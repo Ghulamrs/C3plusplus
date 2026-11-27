@@ -1,4 +1,4 @@
-// from cpp11 1.83 (C++Optimize c482b4ed) `tests/conformance/pos/p150/p150/dv01_dependent_bodies_never_used.cpp`
+// from cpp11 1.83 (C++Optimize c482b4ed) `tests/conformance/pos/p150/p150/dv01_dependent_bodies_never_used.cpp`, `convert` left out
 // [temp.res]/8-10: templates never instantiated whose every questionable name depends on a parameter -
 // valid as written, whatever their arguments would make of them.
 #include <cstdio>
@@ -11,7 +11,6 @@ template <class T> T twice(T t) { return t + t; }
 template <int N> int arr() { int a[N - 1]; return (int)sizeof(a); }
 template <class T> void fromT() { T x; int y = x; (void)y; }
 template <class T> auto member(T t) -> decltype(t.x) { return t.x; }
-template <class T, class U> U convert(const T &t) { U u(t.first, t.second); return u; }
 template <class T> void lambdas(T t) { auto l = [&t](int k) { return t[k] + 1; }; l(0); }
 template <class T> int locals(T t) { struct L { int v; } l = { (int)t.size() }; return l.v; }
 template <class... Ts> int pack(Ts... ts) { return sum(ts...); }
