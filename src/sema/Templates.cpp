@@ -5318,7 +5318,7 @@ void Templates::typedefRecord(std::size_t start, const Substituted &s, const Typ
         if (td.first != n) continue;
         Substituted own = s;
         readStands(start, scope, &own);
-        const RecordLeaf statics(this, &s);
+        const RecordLeaf statics(this, &own);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
         own.leaf = &statics;
         const Substitution u = substitute(own, td.second, Declared);
         if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + " | " +

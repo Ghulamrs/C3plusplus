@@ -26,9 +26,18 @@ bool Parser::dependentAhead(bool angle) const {
             }
             if (const Local *l = lookup_.findLocal(t.text))
                 if (l->trailingParam >= 0 && dependentType(l->type)) return true;
+            if (angle && readStatic(k)) return true;
         }
     }
     return false;
+}
+
+// 3R-f: the name `k` tokens ahead is a static data member of the class a layout read is reading - its value is the made class's.
+bool Parser::readStatic(std::size_t k) const {
+    const Token &t = peekAt(k);
+    return readLayout_ && patternOnly_ && t.kind == TokenKind::Ident && currentClass_ != nullptr && currentClass_->isStructOrUnion() &&
+           !peekAt(k + 1).is("::") && !peekAt(k + 1).is("(") && lookup_.findLocal(t.text) == nullptr &&
+           currentClass_->findStaticMember(t.text) != nullptr;
 }
 
 // Slice 4g: whether the argument ahead is integer literals, non-type parameters and operators alone - what depFromSyntax carries.
@@ -429,6 +438,13 @@ const DepExpr *Parser::depPrimary(bool angle) {
             at_++;
             n.op = DepExpr::FunctionParam;
             n.index = l->trailingParam;
+            return depNode(n);
+        }
+        if (readStatic(0)) {     // 3R-f: `ratio<num, den>` in ratio's read - `num` the read class's, folded under the binding
+            at_++;
+            n.op = DepExpr::QualifiedParamName;
+            n.type = currentClass_;
+            n.name = name;
             return depNode(n);
         }
     }
