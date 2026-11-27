@@ -5320,7 +5320,7 @@ void Templates::typedefRecord(std::size_t start, const Substituted &s, const Typ
         readStands(start, scope, &own);
         const RecordLeaf statics(this, &own);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
         own.leaf = &statics;
-        const Substitution u = substitute(own, td.second, Declared);
+        const Substitution u = need(own, td.second);     // at Made: `ratio<R1::num * R2::num, ...>::type`'s class made in the re-read's place
         if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + " | " +
                                       (u.at != nullptr ? Parser::conversionSpelling(u.at).substr(0, 60) : std::string("?"))]++;
         else if (u.type != t) typedefWhy_["~disagree: " + n + " " + Parser::conversionSpelling(u.type).substr(0, 50) + ", the re-read's " +
