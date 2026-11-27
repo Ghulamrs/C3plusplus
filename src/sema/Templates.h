@@ -244,11 +244,12 @@ public:
     bool substitute_ = false;
     // A specialization's binding as types: each of `from` (the pattern's parameters) is `to`; `values`, a class's by index, bound `T a[N]`.
     // `bounds`: a data member's first bound over the values (`T a[N + 1]`), folded by classShape, by the member's name; packs: by parameter, or none.
+    struct FoldLeaf { virtual ~FoldLeaf() {} virtual bool leaf(const DepExpr *e, long long *out) const = 0; };     // 4d: a size, a static
     struct Substituted { std::vector<const Type *> from, to; std::vector<long long> values; std::map<std::string, long long> bounds; Packs packs;
                          std::map<int, std::string> templates;     // a template template parameter's index: the template bound
                          std::vector<std::pair<const Type *, const Type *> > needed;     // ids its door made at first need: the map's
-                         std::vector<const Type *> valueTypes; };     // 3R-h: a class value parameter's declared type, by index
-    struct FoldLeaf { virtual ~FoldLeaf() {} virtual bool leaf(const DepExpr *e, long long *out) const = 0; };     // 4d: a size, a static
+                         std::vector<const Type *> valueTypes;     // 3R-h: a class value parameter's declared type, by index
+                         const FoldLeaf *leaf = nullptr; };     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
     // none and why counted); under the check held against the replay's ids after it (`replayed`: it succeeded). Counted in `valueReport_`.
     void valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
@@ -401,6 +402,9 @@ public:
     std::size_t typedDefined_ = 0, astDefined_ = 0, typedCompared_ = 0, typedDisagree_ = 0;     // constexpr statics: typed fold or re-read
     std::set<std::string> typedStatics_;     // the symbols the typed fold defined: no replay's value to hold them against
     std::map<std::string, std::size_t> staticWhy_;     // the census's unfolded, by why
+    void typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const std::string &n, const Type *t);     // 3R-f
+    std::size_t typedefAsked_ = 0;
+    std::map<std::string, std::size_t> typedefWhy_;     // 3R-f's census: disagree (`~`), uncarried, absent, by why
     std::size_t ownTypedefAt(std::size_t start, const std::string &n) const;     // `typedef X<num, den> n;`, X its own template
     bool typedefCarried(std::size_t start, const Substituted &s, const Type *read, const std::vector<const Type *> *wanted) const;
     std::size_t typedefByPath(std::size_t start, const Substituted &s, const std::pair<std::string, const Type *> &td) const;     // slice 3u
