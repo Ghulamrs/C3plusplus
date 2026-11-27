@@ -9305,3 +9305,35 @@ front end's, measured on Linux; the outputs of the 12 it accepts only there); th
 row of the gate (no slice ran). Re-measure: `boxkit/m8r4a-lin.sh build|conf|confd|suite|self` (Linux, through ~/slot, over ~/m8r4a
 and ~/m8r4a-conf), `boxkit/m8r4a-winrun.sh` (ships `m8r4a-wtree.tar`: include, lib, tests/cases and the cases under conf/) running
 `m8r4a-win.sh conf|suite ms|gnu` on the Windows box; results in `boxkit/m8r4a-*.txt`.
+
+## R4, slice R4-a: an undeclared name refused at the definition (lane m8r4b, 2026-11-27)
+
+Base 183aa45f (m8-r4a's tip). **src/ +27 / -9** (879eceee; Source.h/.cpp, ParserExpr.cpp, Lookup.cpp, Overload.cpp,
+Templates.cpp/.h). As R4's plan wrote it: `SubstitutionFailure` gains `bool lookup`; `Source::failLookup(pos, message, read)`
+throws it marked when `read` and a trial is open, else is `fail`; the seven "was not declared" sites (ParserExpr.cpp's four,
+Lookup.cpp's two, Overload.cpp's one) call it with `patternBody_`. `Templates::readDeclaration` keeps the read's first marked
+failure - the outer catch and the held-body catch both see it - lets the whole restore run (`p_.at_ = resume` included), leaves
+by the makeWanted re-read's return as before (that read raises for itself), and before `tallyRead` calls `failLookup(pos, why +
+" (in the definition of the template 'x', [temp.res]/10)", true)`: at top level the program's error at the name, inside an outer
+read that read's failure to raise in turn. A SFINAE trial's failure is untouched (only readDeclaration reads the mark). The census
+line `-check=templates read raised (n)` is printed when a raise was taken by an outer trial; a raise at top level ends the unit, so
+a unit that compiles raised nothing.
+
+**THE MEASURE** - R4_A_MEASURE
+
+**Cases** (186c0aff): `tests/cases/two-phase-{dependent-base-function, undeclared-nondependent, undeclared-function,
+undeclared-variable, undeclared-type, member-never-called, undeclared-in-static-member, member-template-body,
+undeclared-used-after}` - p144 tln2, tln3, p150 dt02, dt03, dt04, dt07, dt10, dt12, dt14, each with its provenance line and a
+`.error` holding cxx3's text (clang 19.1.5's gnu run refuses all nine: "use of undeclared identifier", dt04 "unknown type name") -
+and `two-phase-dependent-{bodies,members}-never-used` (dv01, dv02, the accepted side's guard), `.expected` clang's `4 3` and `3 4`
+(cksum 2820486070 and 1458921271, m8r4a's clang run; this lane's `boxkit/m8r4b-wclang.sh` on the Windows box again: gnu
+`-fsyntax-only` refuses the nine at the name - tln2 4:55, dt04 3:32 "unknown type name", the rest "use of undeclared identifier"
+at 3:38, 3:55, 3:57, 3:49 - and accepts dv01, dv02, whose ms-mode build prints `4 3` and `3 4`). No new tests/open entry: no
+case of the eleven disagrees with clang.
+
+**The gate** (`boxkit/m8r4b-{lin,chain,wchain,winbuild,wclang,wnames}.sh`): g++ -Werror build clean on Linux (879eceee); cl
+/W4 /WX on the Windows box clean, 150 s (186c0aff); **run.sh plain on Windows 1358 passed, 0 failed** (993 output, 361 refused
+as recorded - the eleven probes among them, so the nine are refused with the read's text and the two guards print clang's
+output); **the FULL self-compile 102 of 102** (stage 0, 194 s, Linux). R4_A_GATE
+
+**What is owed** - R4_A_OWED
