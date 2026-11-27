@@ -9348,3 +9348,40 @@ wrong answers unchanged (no accepted body is touched: identical 0 differ, dv01/d
 ast-residue, replay-residue), identical x86_64-windows by level (stopped at the hour at -O0), arm64-darwin and tms6747 both
 ways; the p144/p150 re-run of measure (a) on Linux
 (`boxkit/m8r4b-lin.sh conf a1`); the `-check=templates` censuses; dv01's names.sh difference read against cl.
+
+## R4, slice R4-a's close (and R4-b): dv01's names, R4-a's owed checks, a dependent base's miss refused (lane m8r4c, 2026-11-27)
+
+Base 0fcd5634 (m8-r4b's tip). **src/ +4 / -17** (ed328933, ParserExpr.cpp, ParserDependent.cpp, Parser.h).
+
+**THE MEASURE: names.sh on Windows 1,032 passed / 1 failed -> 1,033 passed, 0 failed** (plain, and 0 failed under
+`-templates=subst`). dv01 (two-phase-dependent-bodies-never-used) read with tools/mangled-names on the Windows box (clang 19.1.5)
+and against cl 19.44 (`/std:c++14 /GR-`, `dumpbin /symbols`, `boxkit/m8r4c-wcl.cmd`): every difference is a name cxx1 has and the
+host's library inlines - x86_64-linux `vector(size_t, const int &)`, `~vector`, `std::move<int &>`; x86_64-windows those and
+`<vector>`'s `at()` bringing basic_string, exception, logic_error, out_of_range with their vtables, RTTI and ThrowInfo; arm64-darwin
+`std::move<int &>`. The program's own names agree with clang and with cl (`??$twice@H@@YAHH@Z`, `main`), and neither compiler
+emits a never-used template. No cxx3 fault: recorded as a header difference (e8e26323, `.nonames`, three target lines) and two
+libraries against cl (`.nocl`), each reason printed on every run.
+
+**R4-a's owed checks.** The static gates over 0fcd5634 found R4-a's four Templates.cpp citations stale (+8 after readDeclaration's
+lines): re-pointed (98f196fd), `tools/exclusions --check` 0 uncited, 0 stale; comment cap 0 over; memory gate lower; ast-residue
+not raised; replay-residue +0. Measure (a) re-run on Linux (`boxkit/m8r4c-lin.sh conf n0`, p144 + p150, 32 cases): R4's `neg`
+accepted **10** (tln1, tln4, dt01, dt05, dt06, dt08, dt09, dt11, dt13, dt15) - R4-a's 19 -> 10 shown on Linux; `pos` accepted 7,
+tl1 and tl2 still the plan's wrong answers. overload.sh on Windows 46 agreed, 0 differed both ways. RUN-OWED-PLACEHOLDER
+
+**R4-b, first half: tln1.** A name the read finds nowhere in a class with a dependent base (`leftOutBase`) was held as a
+`syntax::Unfound` result and found at the replay in the instantiated base; it is now the program's error at the definition through
+R4-a's `failLookup` - "'m' was not declared - unqualified lookup looks in no dependent base, so a member of one is written
+'this->m' ([temp.dep]/3)" - so `unfoundResult` and markReadName's `Unfound` branch are deleted (the `Unfound` constant, its dump
+word and Templates.cpp's two reads of it stay, never set now: Templates.cpp is lane m8r3rd10's this wave). EXCLUSIONS.md's six
+ParserExpr.cpp citations re-pointed (150319c4). Cases (ed328933, e0b4c05d): `two-phase-dependent-base-member` (p144 tln1, `.error`;
+clang 19.1.5 refuses at 4:55, "use of undeclared identifier 'm'", cxx3 at 4:55 too) and `two-phase-dependent-base-later-member`
+(the accepted side: a member declared after the inline body, `this->m` and `B<T>::m`; clang's `11` its `.expected`). R4's
+over-acceptances **10 -> 9**. **Not done: tl2** (`count` found as the global at the read must stay the global at the replay,
+`3 2 3` -> clang's `3 40 3`) - R4-b's second half, owed.
+
+**The gate of R4-b** (`boxkit/m8r4c-{linb,chb,wchainz,wnamesz,wprobe,winbuildz}.sh`): g++ -Werror clean (Linux); cl /W4 /WX clean
+(405 s, Windows); the 13 two-phase-* cases plain and under the flag on both boxes as recorded. GATE-PLACEHOLDER
+
+**A fault of the lane's own:** the first Linux chains ran copies of m8r4b's exes, whose include and library paths name m8r4b's
+removed trees - their run.sh (243 "did not compile"), census and identical runs measured nothing and are not counted; they were
+stopped by PID and the trees rebuilt in place.
