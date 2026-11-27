@@ -9453,3 +9453,54 @@ ran out once and were relaunched). Landed before the hour: **subst.sh on ff422fd
 x86_64-linux and x86_64-windows, 1,397 units, class differ in 0 units; identical (Windows) tms6747 under the flag 3,105
 compared, 3 differ - the new probe alone. Owed: identical x86_64-windows by level both ways, arm64-darwin and tms6747 plain,
 x86_64-linux against 183aa45f; open.sh's four agreeing cases moved; syntax.sh's record; `Unfound` deleted.
+
+## R4: the open register and syntax.sh, and R4 ready for a wave (lane m8r4e)
+
+Base f7671c13 (m8-r4d's tip). **src/ +0 / -0** - tests and this entry only (ac36ffe8, 8ac55129, 28192278).
+
+**tests/open.sh: 4 now agree -> 0** (35 still differ, 7 of them on another target only, before and after). The register's
+rule (tests/open.sh's header, tests/open/README: a closed case moves to tests/cases with its `.expected` or `.error` and is
+deleted from the register): `template-left-out-base-unqualified` to tests/cases with its `.error` - closed by **R4-b's first
+half** (ed328933), which refuses `nb` at the definition, as clang does (clang's `REFUSE`); `nested-class-defined-outside` with
+clang's `42` as its `.expected` - closed before R4, not by it (REF 183aa45f compiles it to the same code: identical, below;
+the commit that closed it was not traced);
+`walker-handler-guards-nested` and `walker-static-reference-temporary` deleted - their programs were tests/cases'
+`handler-guards-nested` and `static-reference-to-temporary` already (each open entry only `#include`d it), and the walker
+their tms6747 `.notarget` named is gone (M6d), so **both `.notarget` files are deleted**: tms6747.sh with them out, 1 passed
+each on vm6747 and sim6747 (Linux, RTS6x). tests/open/README records the four.
+
+**tests/syntax.sh: 1 failed -> 0.** Its header has **no rule that lets a record change for a read that now raises** - "each
+recorded dump was read by hand when it was written" - so the record was not re-made over the old case: **the case was
+reshaped so its marks are still read**. `template-read-marks.cpp`'s `C<T>::f` wrote `nb` bare, which R4-b's first half refuses
+at 8:48 ([temp.dep]/3; tests/cases' `two-phase-dependent-base-*` and now `template-left-out-base-unqualified` hold that
+refusal); it now writes `this->nb = 1; return g(B<T>::nb) + this->nb;`, and its record, read by hand, says what the read
+says of a left-out base's member reached the two legal ways: `this->nb` a member access (`member "->nb" (this "this")`),
+`B<T>::nb` `type-dependent dependent-name` ([temp.dep.expr]/5's unknown specialization), `g`'s call `dependent-name found
+"g(int)"` as before. The other three reads' lines are unchanged. The `unfound` mark is no longer recorded by any case;
+`Unfound` itself stays (Templates.cpp reads it, the R3 lanes' file).
+
+**Two more `.notarget` lines named the walker** (tests/cases' `handler-local-past-inner-try`, `inline-static-exit-helpers`):
+tms6747.sh with them out (Linux, scratch copy) - `handler-local-past-inner-try` 1 passed, its `.notarget` deleted;
+`inline-static-exit-helpers` **fails** on the C6000 (its ledger `built=5 gone=5` against the `.expected`'s `built=3 gone=3`, live
+0 both), so its `.notarget` stays - its reason's "the walker" is now stale wording for a C6000 answer still owed (named, not mended).
+
+**R4's owed identicals, against a REF built from 183aa45f on Linux** (`boxkit/m8r4e-{lin,gate}.sh`): x86_64-windows -O0, -O1,
+-O2, plain and under `-templates=subst`, over f7671c13's cases: 2,070 compared, 2 differ at each of the six - gnu and masm of
+the probe `two-phase-dependent-base-global` (REF's `3 2 3`), 0 else; over the final cases (8ac55129): tms6747 plain, arm64-darwin
+plain, x86_64-linux plain and under the flag, -O0/-O1/-O2: 3,108 compared, 3 differ each - the same probe, 0 else; the moved
+`nested-class-defined-outside` (the new compiled case) equal on all of them. **New probes: two-phase-dependent-base-global alone.**
+
+**The gate** (8ac55129; src/ is f7671c13's): g++ -Werror build 0 warnings (Linux); **cl /W4 /WX alone on Windows, 105 s, 0
+warnings**; **FULL self-compile 102 of 102 (172 s)**; **run.sh on Linux 1,391 passed, 0 failed plain and under the flag**; **run.sh
+on Windows 1,363 passed, 0 failed plain and under the flag**; **subst.sh 0 failed** (run -O0/-O2 1,391/0, typed 1,027/0, bodies 19
+unread under 19 in 12 reasons, 53 of 53 shapes, self 102 of 102 and 26 under 26); static: exclusions 130 sites 0 uncited 0 stale
+(outside 554 = baseline, broken 95), comment cap 0 over, memory gate lower, ast-residue and replay-residue not raised (tokens 104,
+at-jumps 17, trials +0); **open.sh 35 still differ, 0 now agree; syntax.sh 7 passed, 0 failed**. names.sh on Windows: NAMES-LINE.
+overload.sh not re-run (no source changed since m8r4d's 46/0 both ways). The `-check=templates` class censuses not re-run (no
+source changed since m8r4d's 0 differ).
+
+**R4-c: not reached** (a change to the replay's unqualified-call lookup and its full gate do not fit beside these). Its first
+measurement, at this base: `dependentCall`'s two fallbacks R4-c deletes, over tests/cases (1,399 units, x86_64-linux, `-check=
+templates`): "a dependent-name call whose name another scope declares" **2** (one unit, `adl-block-declaration-replay`: `g(t)` in
+`call` and `Box::call`, `n::g(E)` by ADL beside the global `g(long)`), "declared again since the definition" **0**. Owed: R4-c as
+its row writes it, R4-d onward; `Unfound`'s deletion (Templates.cpp, the R3 lanes'); `inline-static-exit-helpers` on the C6000.
