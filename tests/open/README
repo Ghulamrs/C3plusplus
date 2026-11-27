@@ -98,3 +98,9 @@ inside a lambda's body named `operator().n`, which no assembler takes - and
 alike. A static local is named by its function's mangled symbol now, and the
 case in tests/cases holds all of those shapes. An empty register is not a
 finished one: the next program that answers differently from clang goes here.
+
+**Four left on 2026-11-27** (lane m8r4e, R4): template-left-out-base-unqualified to
+tests/cases with its .error (R4-b refuses `nb` at the definition, as clang does),
+nested-class-defined-outside with clang's 42, and walker-handler-guards-nested and
+walker-static-reference-temporary, whose programs tests/cases held already - the
+walker they named is gone, and both now run on tms6747 too.
