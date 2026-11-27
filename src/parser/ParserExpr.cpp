@@ -2197,7 +2197,9 @@ ExprPtr Parser::primaryNode(Program *program) {
         // Class scope.
         if (currentClass_ != nullptr) {
             const Local *self = lookup_.findLocal("this");
-            if (const Member *m = currentClass_->findMember(name)) {
+            const Member *m = currentClass_->findMember(name);
+            if (m != nullptr && m->declaredIn != nullptr && boundPastBase_.count(at_ - 1) != 0) m = nullptr;   // [temp.dep]/3
+            if (m != nullptr) {
                 if (m->ambiguous) refuseAmbiguousMember(currentClass_, *m, pos);
                 // **[class.access]/1 applies however the member is spelled**, and this path checked
                 // nothing: `x` inside a derived class reached a private member of its base where
@@ -2237,7 +2239,9 @@ ExprPtr Parser::primaryNode(Program *program) {
             // closure, so the search above looked in the wrong class entirely.
             if (ExprPtr outer = capturedThisPointer()) {
                 const Type *of = outer->type()->pointee();
-                if (const Member *om = of->findMember(name)) {
+                const Member *om = of->findMember(name);
+                if (om != nullptr && om->declaredIn != nullptr && boundPastBase_.count(at_ - 1) != 0) om = nullptr;   // [temp.dep]/3
+                if (om != nullptr) {
                     checkAccessible(of, *om, pos);
                     ExprPtr obj(new Unary('*', std::move(outer)));
                     obj->setType(of);
@@ -2261,6 +2265,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         }
 
         if (ExprPtr f = memberFunctionByName(name, pos)) return f;
+        if (leftOutBase(nullptr)) boundPastBase_.insert(at_ - 1);     // the read binds it past the left-out base
 
         // Namespace scope, last of the three - and within it the nearer declaration, an enumerator or
         // a variable: `Tag` in `namespace q` is q's variable before the global enumerator.

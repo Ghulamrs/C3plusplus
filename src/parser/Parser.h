@@ -235,7 +235,9 @@ private:
     bool patternOnly_ = false;
     // M8.1: a function template's body is being read at its declaration - a dependent local takes no slot, a pattern no linker name.
     bool patternBody_ = false;
-    bool readLayout_ = false;       // a class door's read is laying its class out: Type::DependentLayout
+    // [temp.dep]/3: the names a read bound past a left-out dependent base, by token - the replay finds no base's member for them.
+    std::unordered_set<std::size_t> boundPastBase_;
+    bool readLayout_ = false;      // a class door's read is laying its class out: Type::DependentLayout
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
     // M8.1: the classes a read held incomplete under their tags; what needs one's members is refused by one name.
