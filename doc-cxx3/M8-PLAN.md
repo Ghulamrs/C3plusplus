@@ -9366,7 +9366,9 @@ libraries against cl (`.nocl`), each reason printed on every run.
 lines): re-pointed (98f196fd), `tools/exclusions --check` 0 uncited, 0 stale; comment cap 0 over; memory gate lower; ast-residue
 not raised; replay-residue +0. Measure (a) re-run on Linux (`boxkit/m8r4c-lin.sh conf n0`, p144 + p150, 32 cases): R4's `neg`
 accepted **10** (tln1, tln4, dt01, dt05, dt06, dt08, dt09, dt11, dt13, dt15) - R4-a's 19 -> 10 shown on Linux; `pos` accepted 7,
-tl1 and tl2 still the plan's wrong answers. overload.sh on Windows 46 agreed, 0 differed both ways. RUN-OWED-PLACEHOLDER
+tl1 and tl2 still the plan's wrong answers. overload.sh on Windows 46 agreed, 0 differed both ways. **run.sh on Linux (a fresh build of 0fcd5634 in its own tree)
+1386 passed, 0 failed plain and under the flag.** Still owed of R4-a: identical x86_64-windows by level, arm64-darwin and tms6747
+against 183aa45f (the lane's first runs were void, below); the `-check=templates` censuses; subst.sh (queued at the hour).
 
 **R4-b, first half: tln1.** A name the read finds nowhere in a class with a dependent base (`leftOutBase`) was held as a
 `syntax::Unfound` result and found at the replay in the instantiated base; it is now the program's error at the definition through
@@ -9380,7 +9382,15 @@ over-acceptances **10 -> 9**. **Not done: tl2** (`count` found as the global at 
 `3 2 3` -> clang's `3 40 3`) - R4-b's second half, owed.
 
 **The gate of R4-b** (`boxkit/m8r4c-{linb,chb,wchainz,wnamesz,wprobe,winbuildz}.sh`): g++ -Werror clean (Linux); cl /W4 /WX clean
-(405 s, Windows); the 13 two-phase-* cases plain and under the flag on both boxes as recorded. GATE-PLACEHOLDER
+(405 s, Windows); the 13 two-phase-* cases plain and under the flag on both boxes as recorded; **run.sh on Linux 1388 passed, 0 failed plain and
+under the flag; run.sh plain on Windows 1360 passed, 0 failed; the FULL self-compile 102 of 102** (172 s); static gates as above
+with 0 uncited, 0 stale; **identical.sh against a REF built from 0fcd5634: x86_64-linux -O0/-O1/-O2 3,102 compared, 0 differ,
+under the flag and plain; x86_64-windows -O0 2,068 compared, 0 differ both ways** (tln1, now refused, adds no file). names.sh on
+Windows over R4-b found the guard's first shape comparing C1 beside C2 of two template constructors (`_ZN1BIiEC1Ev`,
+`_ZN1DIiEC1Ev`): reshaped with no constructors (122f2b30, clang still `11`), names.sh on it 1 passed - so **names.sh on R4-b
+1,034 passed, 0 failed** (1,033 the full run, the guard alone after). **Owed of R4-b:** run.sh under the flag on Windows,
+names.sh under the flag and overload.sh both ways on Windows, identical x86_64-windows -O1/-O2, arm64-darwin and tms6747, the
+`-check=templates` censuses, subst.sh, tl2 (above), and the `Unfound` constant's deletion once Templates.cpp is free.
 
 **A fault of the lane's own:** the first Linux chains ran copies of m8r4b's exes, whose include and library paths name m8r4b's
 removed trees - their run.sh (243 "did not compile"), census and identical runs measured nothing and are not counted; they were
