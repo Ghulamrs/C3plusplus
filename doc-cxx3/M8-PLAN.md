@@ -9505,3 +9505,54 @@ measurement, at this base: `dependentCall`'s two fallbacks R4-c deletes, over te
 templates`): "a dependent-name call whose name another scope declares" **2** (one unit, `adl-block-declaration-replay`: `g(t)` in
 `call` and `Box::call`, `n::g(E)` by ADL beside the global `g(long)`), "declared again since the definition" **0**. Owed: R4-c as
 its row writes it, R4-d onward; `Unfound`'s deletion (Templates.cpp, the R3 lanes'); `inline-static-exit-helpers` on the C6000.
+
+## R4, slice R4-c: a dependent call's candidates (lane m8r4f, 2026-11-27)
+
+Base 0d464de2 (m8-r4e's tip). **src/ +56 / -14** (81594c5c; Parser.h, ParserExpr.cpp, Overload.cpp/.h, Templates.cpp).
+As R4-c's row writes it ([temp.dep.candidate]): the read records, by the callee's token (`Parser::definitionFound_`, the
+`boundPastBase_` model: a replay re-reads by index), the functions unqualified lookup finds at the definition for an
+unqualified callee it marks `DependentName` - not a member, not a template-id, not a name a template answers. The replay's
+ordinary call (ParserExpr.cpp's unqualified call branch) hands that list to `resolveOverload` for the one call
+(`definitionCall_`, taken and cleared at its start), and `Overload::definitionAndAdl` keeps, in the set's order, a candidate
+the definition found or one ADL reaches at the instantiation (each class or enumeration argument's innermost enclosing
+namespace, the global one included, a specialization's type arguments asked too); an empty set is clang's error, "call to
+function 'x' that is neither visible in the template definition nor found by argument-dependent lookup". `dependentCall`'s
+two fallbacks ("another scope declares", "declared again since") are deleted: `-templates=subst`'s set (`found` plus no ADL
+for arithmetic arguments) is now the replay's. A member callee, a qualified one, a template's call door and a call through
+a value are untouched.
+
+**Cases** (c6e29f14, 34af8dbb): `two-phase-dependent-not-found-by-adl` (p144 tln4, `.error`, refused at 3:40 as clang
+refuses it), `two-phase-bound-at-definition` (p144 tl1, `.expected` clang's `101 301 2 4` / `4 9 5`), and
+**tests/open/two-phase-lookup-late-name moved to tests/cases with its `.error`** (refused at 5:42, clang's sense; the
+register's rule) - so docs/CONFORMANCE.md's "A name declared after a template is found inside it" and EXCLUSIONS.md's
+"two-phase name lookup is not done" are retired (R4-f's two lines, taken here because they had stopped being true).
+`tools/feature-sweep`'s `two-phase-lookup` row (`refuse`) now lands in a fourth bin, "refused as the standard refuses"
+(the program's error, not a refusal by name), counted apart from the three. CLAUDE.md's "Decisions already taken" line is
+the user's to amend (M8.5's row).
+
+**THE MEASURE** (cpp11 1.83's p144 + p150, 32 cases from c482b4ed, `boxkit/m8r4f-lin.sh conf` on Linux, the lane's exe
+plain and under `-templates=subst` alike; clang's answers m8r4a's and m8r4d's): **R4's over-acceptances 9 -> 8** - tln4
+refused; dt01, dt05, dt06, dt08, dt09, dt11, dt13, dt15 still accepted (R4-e's, R4-e2's and dt15, as the plan names them).
+**Wrong answers among p144/p150 1 -> 0**: tl1 `201 301 3 4 / 1002 9 5` -> clang's `101 301 2 4 / 4 9 5` (`both(2.5)` 101,
+`h.get(1.5)` 2, `lib::use(1.5)` 4; `both(S())` 301 and `lib::use(lib::Tag())` 9 by ADL from the instantiation, `adl(other::X())`
+5); tl2 stays clang's `3 40 3`. dv01, dv02, lb29, lb31, lb37 print clang's output; lb20, lb32, lb36, lb38, lb39, lb50 are
+refused as before. tests/cases' `adl-block-declaration-replay` (the base's only fallback unit) prints `1 1 2` as before.
+
+**clang on the Windows box** (19.1.5, `--target=x86_64-pc-linux-gnu -fsyntax-only`, C3++'s headers; `boxkit/m8r4f-ws.sh
+clang`): tln4 and the late-name case refused by both at the same line and column (3:40, 5:42) in clang's words, cxx3 adding the
+paragraph; tl1 and `adl-block-declaration-replay` accepted by clang, cxx3-msvc printing `101 301 2 4 / 4 9 5` and `1 1 2`.
+
+**The gate** (`boxkit/m8r4f-{lin,lin2,cen4,wb,ws,wc3}.sh`; REF a g++ build of 183aa45f): g++ -Werror build 0 warnings (Linux);
+**cl /W4 /WX alone on Windows, 105 s, 0 warnings**; **FULL self-compile 102 of 102** (162 s); **run.sh on Linux 1,394 passed, 0
+failed plain and under the flag** (1,025 output, 365 refused as recorded: +3, the three cases); **subst.sh 0 failed** (run
+-O0/-O2 1,394/0, typed 1,028/0, bodies 19 unread under 19, 53 of 53 shapes, self 102 of 102 and 26 under 26); **identical.sh
+-O0/-O1/-O2 plain and under the flag: x86_64-linux, arm64-darwin, tms6747 3,111 compared, 6 differ each; x86_64-windows -O1/-O2
+4,148 compared, 8 differ each way** - only `two-phase-bound-at-definition` (the new probe, REF's tl1 answer) and
+`two-phase-dependent-base-global` (R4-b's probe, REF's `3 2 3`), 0 else; static: exclusions 130 sites 0 uncited 0 stale (after
+the eleven re-points of 0d16f86c; outside 554 = baseline, broken 95), comment cap 0 over, memory gate lower, ast-residue and
+replay-residue not raised (tokens 104, at-jumps 17, binds 24, trials +0); **open.sh 34 still differ, 0 now agree** (35 -> 34);
+**syntax.sh 7 passed, 0 failed**; the `-check=templates` census over tests/cases (x86_64-linux, 1,402 units): REF class differ
+0, classes made 2,643, replayed 62 - **NEW class differ 0, classes made 2,636, replayed 62 (not risen)**; the 7 made fewer and
+13 more units refused are R4's 13 `.error` cases (R4-a, R4-b and these two), which REF compiled.
+
+M8R4F-WIN
