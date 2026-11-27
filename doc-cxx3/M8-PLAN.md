@@ -9724,3 +9724,16 @@ signature ids); src/ +24. After it: self-host 78,087 / 78,087 / 0, suite 2,676 /
 EXCLUSIONS citation 5472 -> 5495, comments 0 over, memory and residue gates rc 0, g++ -Werror clean. Owed (the hour
 ended): identical.sh against an 8a08674e REF on four targets plain and under the flag, run.sh both ways, subst.sh, the
 -check=templates censuses, the full self-compile, Windows cl/names/overload.
+
+## R5, slice R5-a: what each body holds (lane m8r5b, 2026-11-27)
+
+**Stopped early (the coordinator, from boxkit/m8r5b-handover.md):** the lane was ended after 12 minutes when the work was
+lowered to fit the week's remaining usage (the user, 2026-11-28). **The measure was not taken.** Landed: e30ad808, m8r5a's
+holds patch typed in by hand (Templates.cpp +38/-1: the census prints `-check=templates body <holds|holds by kind|alone by
+kind|none by kind|refused|unread> (n): <door>: <kind or first reason>` after `falling back=`; "alone" is an upper bound for
+a shape kind - none by kind plus the body's first reason), and eb70c960 (4 EXCLUSIONS citations +37). Gates run: g++ -Werror
+for NEW and REF, exclusions 0/0, comment cap, memory gate, ast-residue and replay-residue. **Owed:** the censuses on both
+ABIs (the node-kind table - bodies held and held back alone, suite and self-host), identical plain and under the flag,
+subst.sh, run.sh under the flag, the REF-vs-NEW census comparison (sums and classes made/replayed unchanged), the probe
+template-subst-kinds, Windows cl/names/overload; then each later R5 slice's real measure written into R5's slice table.
+Re-run with boxkit/m8r5b-ship.sh, m8r5b-build.sh, m8r5b-job.sh, m8r5b-sum.sh.
