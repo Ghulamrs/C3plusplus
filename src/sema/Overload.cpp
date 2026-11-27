@@ -612,10 +612,43 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
     return set;
 }
 
+const std::vector<std::size_t> *Overload::definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
+                                                           const std::vector<const Type *> &types, const std::vector<std::size_t> &set,
+                                                           std::vector<std::size_t> *kept) const {
+    // [basic.lookup.argdep]/2: a class's or an enumeration's innermost enclosing namespace, the global one included.
+    std::vector<std::string> keys;
+    std::vector<const Type *> asked(types);
+    for (std::size_t i = 0; i < asked.size(); i++) {
+        const Type *t = asked[i];
+        while (t != nullptr && (t->isPointer() || t->isReference())) t = t->pointee();
+        if (t == nullptr || (!t->unqualified()->isStructOrUnion() && !t->unqualified()->isEnumeration())) continue;
+        t = t->unqualified();
+        if (t->isStructOrUnion() && t->isSpecialization() && asked.size() < 64)
+            for (const TemplateArg &a : t->templateArgs())
+                if (a.isType && !a.isTemplate && a.type != nullptr) asked.push_back(a.type);
+        std::string scope = t->tag().substr(0, t->tag().find('<'));
+        do {
+            const std::size_t cut = scope.rfind("::");
+            scope = cut == std::string::npos ? std::string() : scope.substr(0, cut);
+        } while (!scope.empty() && p_.lookup_.findTypedef(scope) != nullptr && p_.lookup_.findTypedef(scope)->isStructOrUnion());
+        keys.push_back(scope.empty() ? written : scope + "::" + written);
+    }
+    kept->clear();
+    for (std::size_t q : set) {
+        bool keep = std::find(found.begin(), found.end(), p_.lookup_.functions_[q].symbol) != found.end();
+        for (std::size_t k = 0; k < keys.size() && !keep; k++)
+            if (const std::vector<std::size_t> *s = p_.lookup_.overloadsOf(keys[k])) keep = std::find(s->begin(), s->end(), q) != s->end();
+        if (keep) kept->push_back(q);
+    }
+    return kept->empty() ? nullptr : kept;
+}
+
 Signature Overload::resolveOverload(const std::string &written,
                                           const std::vector<ExprPtr> &args,
                                           std::size_t pos,
                                           const Type *object, bool objectLvalue, const std::string &unqualified) {
+    const std::vector<std::string> *definition = p_.definitionCall_;      // set for this call alone (Parser::definitionFound_)
+    p_.definitionCall_ = nullptr;
     // A pattern's call with a dependent argument is resolved where it is instantiated: a signature of its own arguments.
     bool dependent = false;
     for (std::size_t i = 0; object == nullptr && i < args.size(); i++) dependent = dependent || p_.dependentOperand(args[i]->type());
@@ -640,6 +673,11 @@ Signature Overload::resolveOverload(const std::string &written,
     }
     std::vector<std::size_t> merged;
     const std::vector<std::size_t> *set = candidateSet(name, written, types, object, &merged, unqualified);
+    std::vector<std::size_t> kept;
+    if (definition != nullptr && object == nullptr && set != nullptr && definitionAndAdl(*definition, written, types, *set, &kept) == nullptr)
+        p_.src_.fail(pos, "call to function '" + written + "' that is neither visible in the template definition nor found by "
+                          "argument-dependent lookup ([temp.dep.candidate])");
+    if (definition != nullptr && object == nullptr && set != nullptr) set = &kept;
 
     if (set == nullptr) {
         // Only constructor templates, and none of them deduced from these arguments.

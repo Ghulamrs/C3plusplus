@@ -1140,7 +1140,7 @@ ExprPtr Parser::primary(Program *program) {
         noteCallee(call[0], r.get());
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
-        if (unqualified && patternBody_) noteDefinitionLookup(call[0], name);
+        if (unqualified && patternBody_) noteDefinitionLookup(call[0], name, head);
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
         return note(std::move(r), syntax::Kind::Call, "", tokens_[k].pos, call);
     }
@@ -1188,14 +1188,17 @@ void Parser::markReadName(syntax::NodeId id, const Type *t, bool typenameWritten
 
 // [temp.dep.candidate]: an unqualified dependent-name callee keeps what unqualified lookup finds at the definition - a
 // member, or the functions and the template of the name - and ADL from both contexts is the instantiation's (M8rev M7).
-void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &written) {
+void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at) {
     const std::string name = written.substr(0, written.find('<'));
     const Type *owner = currentClass_ != nullptr ? lookup_.findMemberOwner(currentClass_, name) : nullptr;
     const std::string key = owner != nullptr ? owner->tag() + "::" + name
                                              : lookup_.qualifyForLookup(name, &sema::Lookup::hasFunctionNamed);
+    std::vector<std::string> *kept = owner == nullptr && !isTemplateName(name) && name == written ? &definitionFound_[at] : nullptr;
+    if (kept != nullptr) kept->clear();
     if (const std::vector<std::size_t> *set = lookup_.overloadsOf(key))
         for (std::size_t i : *set) {
             const Signature &f = lookup_.functions_[i];
+            if (kept != nullptr) kept->push_back(f.symbol);
             if (f.fromTemplate) continue;       // a specialization made earlier: the template is the candidate
             std::string spelling = (owner != nullptr ? "member " + name : f.name) + "(";
             for (std::size_t j = 0; j < f.params.size(); j++) spelling += (j != 0 ? ", " : "") + f.params[j]->describe();
@@ -2178,12 +2181,16 @@ ExprPtr Parser::primaryNode(Program *program) {
         }
 
         if (peekAt(1).is("(") && !callsThroughObject) {
+            const std::unordered_map<std::size_t, std::vector<std::string> >::const_iterator seen = definitionFound_.find(at_);
+            const std::vector<std::string> *found = patternBody_ || seen == definitionFound_.end() ? nullptr : &seen->second;
             at_ += 2;
             // The arguments first, then the function: with a set to choose
             // from there is nothing to convert them to until one is chosen.
             std::vector<ExprPtr> args;
             parseArguments(args);
-            const Signature &sig = resolveOverloadBraced(name, args, pos);
+            buildBracedArguments(name, args, pos, nullptr);
+            definitionCall_ = found;        // [temp.dep.candidate]: resolveOverload takes it
+            const Signature &sig = overload_.resolveOverload(name, args, pos);
             applyDefaults(sig, args, pos);
             return completeCall(name, sig.symbol, nullptr, sig.returns, sig.params,
                                 sig.variadic, pos, std::move(args),

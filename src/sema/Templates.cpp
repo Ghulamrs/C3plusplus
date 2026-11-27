@@ -953,16 +953,6 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         set.push_back(q);
     }
     if (set.empty()) return "a dependent-name call the definition's lookup found nothing for, which ADL alone would answer";
-    // The replay looks the name up again where it reads the body: one declared since, or in another scope, is in its set too.
-    const std::string last = st.text(callee);
-    for (std::unordered_map<std::string, std::vector<std::size_t> >::const_iterator k = p_.lookup_.functionIndex_.begin();
-         k != p_.lookup_.functionIndex_.end(); ++k) {
-        const bool named = k->first == last || (k->first.size() > last.size() + 2 &&
-                                                k->first.compare(k->first.size() - last.size() - 2, std::string::npos, "::" + last) == 0);
-        if (named && std::find(k->second.begin(), k->second.end(), set[0]) == k->second.end())
-            return "a dependent-name call whose name another scope declares, which the replay's lookup may find";
-        if (named && k->second != set) return "a dependent-name call of a name declared again since the definition, or specialized";
-    }
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
     std::vector<const Type *> given;

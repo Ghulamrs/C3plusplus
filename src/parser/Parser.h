@@ -237,6 +237,9 @@ private:
     bool patternBody_ = false;
     // [temp.dep]/3: the names a read bound past a left-out dependent base, by token - the replay finds no base's member for them.
     std::unordered_set<std::size_t> boundPastBase_;
+    // [temp.dep.candidate]: a dependent unqualified callee's functions at the definition, by token; the call's while it resolves.
+    std::unordered_map<std::size_t, std::vector<std::string> > definitionFound_;
+    const std::vector<std::string> *definitionCall_ = nullptr;
     bool readLayout_ = false;       // a class door's read is laying its class out: Type::DependentLayout
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
@@ -853,7 +856,7 @@ private:
     void markReadName(syntax::NodeId id, const Type *t, bool typenameWritten, bool dependentName, bool valueDependent = false);
     bool valueDependentName(const std::string &name) const;
     bool valueDependentRead(syntax::NodeId id) const;
-    void noteDefinitionLookup(syntax::NodeId callee, const std::string &written);
+    void noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at);
     ExprPtr note(ExprPtr e, syntax::Kind kind, const std::string &text, std::size_t pos,
                  const std::vector<syntax::NodeId> &children = std::vector<syntax::NodeId>()) {
         if (e && kind == syntax::Kind::Call && !defaultGroups_.empty()) {
