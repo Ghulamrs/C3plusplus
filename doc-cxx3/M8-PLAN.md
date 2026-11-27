@@ -9342,7 +9342,11 @@ constexpr const char *s = "made";`, each defined out of line and read at run tim
 under -check=templates fails at the assembler - `_ZN6BracedI1PE1vE` and `_ZN4TextIcE1sE` "already defined": staticsHeld's re-read
 lays each `constexpr` static down beside the replay's, a wrong answer of the check the re-read owned. The NEW sends both to the
 replay by the two new reasons (made 0, replayed 2), door 0, rc 0 with the check and without; all four runs print `12 m`. It is not a
-case in tests/cases yet (names.sh and the .nocl/.nonames question for in-class constexpr statics owed with it).
+case in tests/cases yet (names.sh and the .nocl/.nonames question for in-class constexpr statics owed with it). **Shape (d)
+reached:** boxkit/m8r3rd10-probe2.cpp, `static constexpr T v = T(5);` over `constexpr Q(int a, int b = 2)` (foldObject refuses the
+default; clang prints `7`): the NEW makes `Dflt<Q>` from the read with the static door 1 and prints `7`; under -check=templates
+it fails at the assembler as the REF did on the first probe (`_ZN4DfltI1QE1vE` already defined) - so the re-read is reachable,
+and wrong under the check, until (d) is decided before the make.
 
 **Gates (Linux against the REF 8a08674e; Windows):** g++ -Werror clean (both builds); **identicals 24 of 24, 0 differ each** -
 x86_64-linux, arm64-darwin, tms6747 1,031 compared each, x86_64-windows 2,062 each (on Linux by level), at -O0, -O1 and -O2, plain
