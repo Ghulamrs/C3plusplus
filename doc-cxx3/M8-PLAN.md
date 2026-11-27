@@ -9487,7 +9487,8 @@ tms6747.sh with them out (Linux, scratch copy) - `handler-local-past-inner-try` 
 **R4's owed identicals, against a REF built from 183aa45f on Linux** (`boxkit/m8r4e-{lin,gate}.sh`): x86_64-windows -O0, -O1,
 -O2, plain and under `-templates=subst`, over f7671c13's cases: 2,070 compared, 2 differ at each of the six - gnu and masm of
 the probe `two-phase-dependent-base-global` (REF's `3 2 3`), 0 else; over the final cases (8ac55129): tms6747 plain, arm64-darwin
-plain, x86_64-linux plain and under the flag, -O0/-O1/-O2: 3,108 compared, 3 differ each - the same probe, 0 else; the moved
+plain, x86_64-linux plain and under the flag, -O0/-O1/-O2: 3,108 compared, 3 differ each - the same probe, 0 else; x86_64-windows
+-O0/-O1/-O2 plain and under the flag: 6,216 compared, 6 differ each way - the probe's gnu and masm at each level, 0 else; the moved
 `nested-class-defined-outside` (the new compiled case) equal on all of them. **New probes: two-phase-dependent-base-global alone.**
 
 **The gate** (8ac55129; src/ is f7671c13's): g++ -Werror build 0 warnings (Linux); **cl /W4 /WX alone on Windows, 105 s, 0
@@ -9495,7 +9496,7 @@ warnings**; **FULL self-compile 102 of 102 (172 s)**; **run.sh on Linux 1,391 pa
 on Windows 1,363 passed, 0 failed plain and under the flag**; **subst.sh 0 failed** (run -O0/-O2 1,391/0, typed 1,027/0, bodies 19
 unread under 19 in 12 reasons, 53 of 53 shapes, self 102 of 102 and 26 under 26); static: exclusions 130 sites 0 uncited 0 stale
 (outside 554 = baseline, broken 95), comment cap 0 over, memory gate lower, ast-residue and replay-residue not raised (tokens 104,
-at-jumps 17, trials +0); **open.sh 35 still differ, 0 now agree; syntax.sh 7 passed, 0 failed**. names.sh on Windows: NAMES-LINE.
+at-jumps 17, trials +0); **open.sh 35 still differ, 0 now agree; syntax.sh 7 passed, 0 failed**. **names.sh on Windows under the flag 1,036 passed, 0 failed** (20 `.nonames` rows open, as recorded), **plain 1,036 passed, 0 failed**.
 overload.sh not re-run (no source changed since m8r4d's 46/0 both ways). The `-check=templates` class censuses not re-run (no
 source changed since m8r4d's 0 differ).
 
