@@ -9399,3 +9399,55 @@ names.sh under the flag and overload.sh both ways on Windows, identical x86_64-w
 **A fault of the lane's own:** the first Linux chains ran copies of m8r4b's exes, whose include and library paths name m8r4b's
 removed trees - their run.sh (243 "did not compile"), census and identical runs measured nothing and are not counted; they were
 stopped by PID and the trees rebuilt in place.
+
+## R4, slice R4-b's second half, and R4 made ready for a wave (lane m8r4d, 2026-11-27)
+
+Base a685a7d0 (m8-r4c's tip). **src/ +7 / -2** (1c56ba7b, Parser.h, ParserExpr.cpp).
+
+**R4-b's second half: tl2.** A name the read binds past a left-out dependent base - `count` in `D<T>::g`, found as the global
+because unqualified lookup at the definition looks in no dependent base ([temp.dep]/3) - was found again at the replay, where
+`B<int>` is complete, as the base's member (`3 2 3`). The read now records the name's token in `Parser::boundPastBase_` where
+it passes class scope with `leftOutBase` true (before namespace scope), and the replay's two class-scope member paths (the
+class's own `findMember` and a lambda's captured `this`) take no member a base declared (`declaredIn` set) for such a token, so
+lookup goes on to the namespace and finds what the read found. A member the class declares itself is untouched, `this->m` and
+`B<T>::m` are found at the instantiation as before, and a non-template class's base (tl2's `NotTemplate`) is never a read.
+Probe `two-phase-dependent-base-global` (p144 tl2, with B's constructor written as a `set()` so names.sh compares no template
+constructor - m8r4c's guard): **clang 19.1.5 on the Windows box accepts it (gnu `-fsyntax-only`) and its ms build prints `3 40
+3`; cxx3 prints `3 40 3` plain and under `-templates=subst`** on Windows.
+
+**THE MEASURE** (cpp11 1.83's p144 + p150, 32 cases, on the Windows box: cxx3-msvc of 1c56ba7b plain and under the flag, clang
+19.1.5 `--target=x86_64-pc-linux-gnu -fsyntax-only` the oracle and its ms build for outputs; `boxkit/m8r4d-wconf.sh`,
+`m8r4d-wgnu.sh`): clang refuses all 19 `neg`; cxx3 accepts **9** both ways (tln4, dt01, dt05, dt06, dt08, dt09, dt11, dt13,
+dt15) - over-acceptances **9 -> 9**: tl2 is a `pos` case and moves the wrong answers, not the over-acceptances. **Wrong answers
+3 -> 2**: tl2 `3 2 3` -> clang's `3 40 3`; tl1 still `201 301 3 4/1002 9 5` against clang's `101 301 2 4/4 9 5` (R4-c's). dv01,
+dv02, lb29, lb31, lb37 print clang's output; lb32, lb38, lb39 refused where clang accepts (outside R4, unchanged); lb20, lb36, lb50
+refused by both.
+
+**subst.sh's census** (R4-a's probe dv01 pushed three fallback reasons over tests/subst-cases.ceiling): the one new reason, "a
+list in parentheses is for a class with a constructor" (dv01's `convert`, `U u(t.first, t.second)`), is not a known reason, so
+the probe was reshaped - `convert` left out, named in its provenance line (ff422fdb); the two known reasons re-recorded for the
+new probe alone, as subst.sh's ceilings were re-recorded for new cases before (fbe8007b): "whether that is a type depends on
+the argument" 2 -> 3 (`calls`' `T::bar()`) and "an array whose bound depends on a template parameter" 3 -> 4 (`arr`'s
+`int a[N - 1]`). No other count raised. EXCLUSIONS.md's two ParserExpr.cpp citations after the edit re-pointed (+5; 044711cb).
+
+**The `Unfound` constant stays**: nothing sets it since ed328933, but Templates.cpp reads it twice (1356, 4994; Templates.cpp is
+lane m8r3rf's beside this one) and `tests/syntax/template-read-marks.syntax` records `unfound` for `nb` - a read that R4-b's first
+half now raises at the definition, so that record and `tests/open/template-left-out-base-unqualified` (the same `nb`, which
+cxx3 now refuses as clang does) are owed with the constant's deletion: the record re-made as the error, the open case moved to
+tests/cases with its `.error`.
+
+**The gate** (`boxkit/m8r4d-{lin,lin2,quickb,wchain,wsuite,winbuild,wrefchain,wid2,wconf,wgnu}.sh`): g++ -Werror build of ff422fdb
+on Linux, 0 warnings; cl /W4 /WX of 1c56ba7b alone on Windows, 0 warnings; **the FULL self-compile 102 of 102** (192 s); **run.sh
+on Linux 1,389 passed, 0 failed plain**; **run.sh under the flag on Windows 1,361 passed, 0 failed**; **names.sh on Windows 0 failed
+plain and under the flag; overload.sh 46 agreed, 0 differed both ways**; identical (Windows, REF a cl build of 183aa45f)
+arm64-darwin -O0/-O1/-O2 under the flag 3,105 compared, 3 differ - all three the new probe (REF's `3 2 3`), none else; static
+gates: exclusions 130 sites 0 uncited 0 stale (SSA part 0/0, outside 554 = baseline), comment cap 0 over, memory gate lower,
+ast-residue and replay-residue not raised (tokens 104, at-jumps 17, trials +0). **open.sh: 4 now agree** (R4's refusals reaching
+open cases - template-left-out-base-unqualified among them; their moves into tests/cases owed). **tests/syntax.sh fails on
+template-read-marks**: the read of `nb` now raises (R4-b's first half, ed328933) - owed with `Unfound`'s deletion, above.
+
+**Owed at the hour** (the Linux slots were held by m8r3rf's and coordw55's jobs from 11:32 to 12:02; the lane's exe waits
+ran out once and were relaunched): subst.sh in full on the final tree (its `bodies` step - the census the ceiling holds - queued
+at 12:15); run.sh under the flag on Linux and run.sh plain on Windows (running at the hour); identical x86_64-windows by level
+both ways, arm64-darwin plain, tms6747 both ways, x86_64-linux against 183aa45f; the `-check=templates` censuses both ABIs
+(running at the hour); open.sh's four agreeing cases moved; syntax.sh's record; `Unfound` deleted.
