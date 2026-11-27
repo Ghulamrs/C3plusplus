@@ -9555,4 +9555,13 @@ replay-residue not raised (tokens 104, at-jumps 17, binds 24, trials +0); **open
 0, classes made 2,643, replayed 62 - **NEW class differ 0, classes made 2,636, replayed 62 (not risen)**; the 7 made fewer and
 13 more units refused are R4's 13 `.error` cases (R4-a, R4-b and these two), which REF compiled.
 
-M8R4F-WIN
+**run.sh under the flag on Windows 1,366 passed, 0 failed** (997 output, 365 refused as recorded). **tools/feature-sweep**
+(Linux, NEW against REF): compiles 90 -> 89, refused by name 6 -> 6, refused naming nothing 0 -> 0, and `two-phase-lookup` in
+the new bin "refused as the standard refuses" 0 -> 1; the other 95 rows unchanged.
+
+**Owed at the hour** (the Windows busy file held 13:28-13:48; the Linux slots held by the coordinator's and m8r3rf2's jobs):
+names.sh under the flag (running at the hour) and plain, overload.sh both ways and run.sh plain on Windows; identical
+x86_64-windows -O0 both ways (queued at the hour, never reached a slot); the census for x86_64-windows and the self-host;
+tl1's names against clang and cl. Not done by R4-c (its row's "must not change" list): a callee named again by a function
+template declared after the definition still goes by the template door and finds it; a hidden friend reached only by ADL and
+an inline namespace's alias prefix are not in `definitionAndAdl`'s keys (no case has either). R4-d onward as planned.
