@@ -9447,7 +9447,9 @@ open cases - template-left-out-base-unqualified among them; their moves into tes
 template-read-marks**: the read of `nb` now raises (R4-b's first half, ed328933) - owed with `Unfound`'s deletion, above.
 
 **Owed at the hour** (the Linux slots were held by m8r3rf's and coordw55's jobs from 11:32 to 12:02; the lane's exe waits
-ran out once and were relaunched): subst.sh in full on the final tree (its `bodies` step - the census the ceiling holds - queued
-at 12:15); run.sh under the flag on Linux and run.sh plain on Windows (running at the hour); identical x86_64-windows by level
-both ways, arm64-darwin plain, tms6747 both ways, x86_64-linux against 183aa45f; the `-check=templates` censuses both ABIs
-(running at the hour); open.sh's four agreeing cases moved; syntax.sh's record; `Unfound` deleted.
+ran out once and were relaunched). Landed before the hour: **subst.sh on ff422fdb, all five steps, 0 failed** (run -O0/-O2
+1,389/0, typed 1,026/0, bodies 19 unread under a ceiling of 19 in 12 reasons and 53 of 53 shapes, self 102 of 102 and 26 under
+26); run.sh under the flag on Linux 1,389/0 and plain on Windows 1,361/0; the `-check=templates` census over tests/cases
+x86_64-linux and x86_64-windows, 1,397 units, class differ in 0 units; identical (Windows) tms6747 under the flag 3,105
+compared, 3 differ - the new probe alone. Owed: identical x86_64-windows by level both ways, arm64-darwin and tms6747 plain,
+x86_64-linux against 183aa45f; open.sh's four agreeing cases moved; syntax.sh's record; `Unfound` deleted.
