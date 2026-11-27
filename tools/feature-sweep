@@ -32,6 +32,8 @@ third at zero:
     compiles              cpp11 accepted it
     refused by name       the message says "not supported yet" or names a standard version
     refused naming nothing  a diagnostic about something else - the invisible bucket
+
+and a `refuse` row refused as the program's error (not by name) is counted apart, as the standard refuses it.
 """
 import os
 import re
@@ -175,7 +177,7 @@ def main():
     cxx1 = os.environ.get("CXX1", os.path.join(ROOT, "cxx3.exe"))
     clangflags = os.environ.get("CLANGFLAGS", "").split()
 
-    bins = {"compiles": [], "refused by name": [], "refused naming nothing": []}
+    bins = {"compiles": [], "refused by name": [], "refused naming nothing": [], "refused as the standard refuses": []}
     oracle_faults = []
     for pid, expect, src in PROBES:
         if clang:
@@ -189,6 +191,10 @@ def main():
         elif NAMED.search(out):
             bins["refused by name"].append(pid)
             verdict = "refused by name"
+        elif expect == "refuse":
+            # A program the standard refuses, refused as the program's error (two-phase-lookup since R4-c, 2026-11-27).
+            bins["refused as the standard refuses"].append(pid)
+            verdict = "refused as the standard refuses: " + " ".join(out.split())[:120]
         else:
             bins["refused naming nothing"].append(pid)
             verdict = "REFUSED NAMING NOTHING: " + " ".join(out.split())[:160]

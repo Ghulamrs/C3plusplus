@@ -199,16 +199,6 @@ is left:
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
   Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3782`
-- **two-phase name lookup is not done, and that is a decision rather than a
-  gap.** A template is instantiated by replaying its tokens, so every name in
-  its body is looked up at instantiation - MSVC's old model - and cxx1
-  therefore *accepts* a program [temp.res]/9 forbids: a non-dependent name
-  declared after the template binds here and is refused by clang. CLAUDE.md
-  "Decisions already taken" records why, `docs/CONFORMANCE.md` records the
-  over-acceptance, and `tests/open/two-phase-lookup-late-name.cpp` counts it:
-  clang refuses it, cxx1 prints 7. A dependent AST is a second parser and a
-  second lookup pass, and it is the decision to revisit first if templates ever
-  feel wrong.
 
 ## Classes, members and friends
 
