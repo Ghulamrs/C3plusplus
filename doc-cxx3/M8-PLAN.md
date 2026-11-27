@@ -9466,7 +9466,7 @@ and the coordinator's jobs) and the Windows box held GATE-WINDOWS-BUSY from 13:3
   depPrimary keeps it as a QualifiedParamName over the read class; typedefRecord's RecordLeaf substitutes through `own`
   (readStands' map), so `ratio<num, den>` in ratio's own body folds to the made class's num and den. **b398a79f**: the EXCLUSIONS
   citation ParserDependent.cpp:68 -> 77.
-- **COMMIT-C**: typedefRecord asks the record at Made (`need`), so `typename ratio<R1::num * R2::num, ...>::type`'s class is made in
+- **679f7364** (ParserDependent.cpp 3 changed, Templates.cpp 1 changed; the branch's src/ +19 / -2 in all): typedefRecord asks the record at Made (`need`), so `typename ratio<R1::num * R2::num, ...>::type`'s class is made in
   the re-read's place; and readStatic asks classStack_.back(), not currentClass_ - 0f6973e2's never fired (a class body's read
   pushes classStack_ and leaves currentClass_ alone; candidate b's census showed `R<0,0>` 78 unchanged).
 
