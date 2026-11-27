@@ -9454,3 +9454,34 @@ signature ids); src/ +24. After it: self-host 78,087 / 78,087 / 0, suite 2,676 /
 EXCLUSIONS citation 5472 -> 5495, comments 0 over, memory and residue gates rc 0, g++ -Werror clean. Owed (the hour
 ended): identical.sh against an 8a08674e REF on four targets plain and under the flag, run.sh both ways, subst.sh, the
 -check=templates censuses, the full self-compile, Windows cl/names/overload.
+
+## R3, slice 3R-f, second commit: typedefs from their records, and the re-read deleted (lane m8r3rf2, 2026-11-27)
+
+Lane m8r3rf2, branch m8-3rf2 from 32d13437 (m8-3rf merged with m8-bis). REF built from 32d13437 on Linux (g++ -Werror clean).
+**Work (1) and (2) committed, (3) not reached**: the hour went mostly to slot waits (two of eight minutes each behind m8r4f's
+and the coordinator's jobs) and the Windows box held GATE-WINDOWS-BUSY from 13:30 to the hour's end.
+
+- **0f6973e2** (src +18 / -1: ParserDependent.cpp +16, Parser.h +1, Templates.cpp 1 changed): `Parser::readStatic` - in a layout
+  read's template argument (dependentAhead with `angle`), a static data member of the class being read is dependent, and
+  depPrimary keeps it as a QualifiedParamName over the read class; typedefRecord's RecordLeaf substitutes through `own`
+  (readStands' map), so `ratio<num, den>` in ratio's own body folds to the made class's num and den. **b398a79f**: the EXCLUSIONS
+  citation ParserDependent.cpp:68 -> 77.
+- **COMMIT-C**: typedefRecord asks the record at Made (`need`), so `typename ratio<R1::num * R2::num, ...>::type`'s class is made in
+  the re-read's place; and readStatic asks classStack_.back(), not currentClass_ - 0f6973e2's never fired (a class body's read
+  pushes classStack_ and leaves currentClass_ alone; candidate b's census showed `R<0,0>` 78 unchanged).
+
+**THE MEASURE** (census without the check, suite x86_64-linux, the NEW at the second commit; the REF's own census not taken -
+slot time): **typedef record asked 959, disagree 0, uncarried 83, absent 0** (m8r3rf's 956 / 0 / 83 / 0 on 4be4e7b2); member-typedef
+re-entries **973** (not lowered: the re-read stays); **classes 2,676 / made 2,653 / replayed 23 = the base, not risen**; class
+differ 0, body differ 0, nonzero rc 354, static record 773 / 0 disagree. What moved: the 78 class template-id lines now name the
+argument the read kept - `R<$X10{... R<$P0,$P1>$read0 ... num}, ...>` where 0f6973e2's and m8r3rf's read `R<0,0>` - so (1)'s read
+is done; the fold under the binding still does not carry it (RecordLeaf through `own` is not reached by the id step's argument
+fold for this DepExpr - not traced), and the 5 dependent member types stay uncarried at Made too. Self-host and x86_64-windows
+not measured at this commit (the self-host census for candidate b was stopped by PID for c's build). **Emitted output: not
+measured by identical.sh** (owed); by the census, nothing the class doors make or replay changed.
+
+**Not reached (owed):** the walk declaring each typedef from its record and the re-read and its jump deleted; typedefByPath and
+ownTypedefAt deleted; typedefCarried's callers 2 -> 0 (still 2); replay-residue 104 / 17 / 24 / 6 unchanged; the gate (identical
+on four targets both ways, run.sh, subst.sh, -check censuses, the full self-compile, static, Windows cl / names / overload).
+No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf2-{lbuild,q,lcen,one,job,ident,tdsum}.sh` (m8r3rf's
+renamed; tdsum sums the typedef record, the member-typedef re-entries and classes made / replayed), Mac boxkit/m8r3rf2-ship.sh.
