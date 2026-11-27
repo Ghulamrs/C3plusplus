@@ -9333,7 +9333,8 @@ case of the eleven disagrees with clang.
 /W4 /WX on the Windows box clean, 150 s (186c0aff); **run.sh plain on Windows 1358 passed, 0 failed** (993 output, 361 refused
 as recorded - the eleven probes among them, so the nine are refused with the read's text and the two guards print clang's
 output); **the FULL self-compile 102 of 102** (stage 0, 194 s, Linux); identical.sh under `-templates=subst` x86_64-linux
--O0/-O1/-O2 against a REF from 183aa45f: 3,099 compared, **0 differ**; overload.sh on Windows 46 agreed, 0 differed; **names.sh
+-O0/-O1/-O2 against a REF from 183aa45f: 3,099 compared, **0 differ**, and plain the same 3,099, 0 differ; **run.sh under the
+flag on Windows 1358 passed, 0 failed**; overload.sh on Windows 46 agreed, 0 differed; **names.sh
 on Windows 1032 passed, 1 failed: two-phase-dependent-bodies-never-used** (dv01, a new probe: its names against cl not yet read -
 no `.nonames`/`.nocl` written without a reason).
 
@@ -9344,6 +9345,6 @@ wrong answers unchanged (no accepted body is touched: identical 0 differ, dv01/d
 
 **What is owed** (the Linux slots were held by the gate m6dw54g and two lanes for 20 of the hour; the Windows busy file held
 39 of 40 turns): run.sh plain and under the flag on Linux, subst.sh, the static gates (exclusions, comment cap, memory gate,
-ast-residue, replay-residue), identical plain x86_64-linux (stopped at the hour), x86_64-windows by level, arm64-darwin and
-tms6747 both ways; run.sh under the flag on Windows (stopped at the hour); the p144/p150 re-run of measure (a) on Linux
+ast-residue, replay-residue), identical x86_64-windows by level (stopped at the hour at -O0), arm64-darwin and tms6747 both
+ways; the p144/p150 re-run of measure (a) on Linux
 (`boxkit/m8r4b-lin.sh conf a1`); the `-check=templates` censuses; dv01's names.sh difference read against cl.
