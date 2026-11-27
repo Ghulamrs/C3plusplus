@@ -1180,11 +1180,6 @@ bool Parser::valueDependentName(const std::string &name) const {
 // M8.1 row 5: a name in a template body read at its declaration whose meaning waits for the arguments is marked so.
 void Parser::markReadName(syntax::NodeId id, const Type *t, bool typenameWritten, bool dependentName, bool valueDependent) {
     if (!patternBody_ || !id.valid()) return;
-    const DepExpr *e = t != nullptr ? t->dependentExpr() : nullptr;
-    if (e != nullptr && e->text == "a name not found, which a left-out base may not declare") {
-        syntaxTree_.mark(id, syntax::Unfound);
-        return;
-    }
     syntaxTree_.mark(id, static_cast<std::uint8_t>((t != nullptr && dependentOperand(t) ? syntax::TypeDependent : 0) |
                                                    (typenameWritten ? syntax::Typename : 0) |
                                                    (dependentName ? syntax::DependentName : 0) |
@@ -2346,7 +2341,10 @@ ExprPtr Parser::primaryNode(Program *program) {
                                       static_cast<long long>(bare.size()) + 1));
             return n;
         }
-        if (leftOutBase(nullptr)) return zeroOf(unfoundResult(name));
+        // [temp.dep]/3: unqualified lookup at the definition looks in no dependent base, so the read's miss is the program's.
+        if (leftOutBase(nullptr))
+            src_.failLookup(pos, "'" + name + "' was not declared - unqualified lookup looks in no dependent base, so a "
+                                 "member of one is written 'this->" + name + "' ([temp.dep]/3)", true);
         src_.failLookup(pos, "'" + name + "' was not declared", patternBody_);
     }
 
