@@ -9385,7 +9385,11 @@ over-acceptances **10 -> 9**. **Not done: tl2** (`count` found as the global at 
 (405 s, Windows); the 13 two-phase-* cases plain and under the flag on both boxes as recorded; **run.sh on Linux 1388 passed, 0 failed plain and
 under the flag; run.sh plain on Windows 1360 passed, 0 failed; the FULL self-compile 102 of 102** (172 s); static gates as above
 with 0 uncited, 0 stale; **identical.sh against a REF built from 0fcd5634: x86_64-linux -O0/-O1/-O2 3,102 compared, 0 differ,
-under the flag and plain; x86_64-windows -O0 2,068 compared, 0 differ both ways** (tln1, now refused, adds no file). names.sh on
+under the flag and plain; x86_64-windows -O0 2,068 compared, 0 differ, -O1/-O2 4,136 compared, 0 differ, both ways** (tln1,
+now refused, adds no file). **subst.sh over 0fcd5634 (R4-a) fails its census**: run.sh -O0/-O2 1386/0 and typed.sh 1024/0 under
+it, but three fallback reasons pass their ceilings - "a list in parentheses is for a class with a constructor" (new, 1), "whether
+that is a type depends on the argument" (3 over 2), "an array whose bound depends on a template parameter" (4 over 3): dv01's
+unread lines (measure (c)'s `U u(a, b)`, "write `typename`" and its bound), brought by R4-a's probe - owed (no ceiling raised). names.sh on
 Windows over R4-b found the guard's first shape comparing C1 beside C2 of two template constructors (`_ZN1BIiEC1Ev`,
 `_ZN1DIiEC1Ev`): reshaped with no constructors (122f2b30, clang still `11`), names.sh on it 1 passed - so **names.sh on R4-b
 1,034 passed, 0 failed** (1,033 the full run, the guard alone after). **Owed of R4-b:** run.sh under the flag on Windows,
