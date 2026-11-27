@@ -4595,6 +4595,16 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
+    for (const MemberRecord &rec : orderOf(start))     // 3R-d: a static staticsFromRead defines from no node goes to the replay here
+        for (const StaticPlace &p : rec.placed) {
+            const Type::StaticMember *m = read->findStaticMember(p.name);
+            const Type *t = m != nullptr ? substitute(*s, m->type).type : nullptr;
+            if (t == nullptr || p_.dependentType(t)) continue;     // staticShape names it
+            if (p.cx && p.init == 0) return "replayed: a constexpr static data member whose initialiser keeps no node (a braced list)";
+            if (p.init != 0 && !p.cx && !t->isInteger()) return "replayed: a static const data member initialised in its class, of no integer type";
+            if (p.init != 0 && p.cx && !t->isInteger() && !t->isFloating() && !t->unqualified()->isStructOrUnion())
+                return "replayed: a constexpr static data member of a type the typed fold defines nothing of";
+        }
     const std::string statics = staticShape(start, *s);
     if (!statics.empty()) return statics;
     std::size_t baseIds = 0;     // slice 3j: `Q : V<I>`, its class made first, as the replay makes it reading the head
