@@ -481,6 +481,7 @@ private:
     std::set<std::uint32_t> declShapes_;
     std::vector<std::string> declShapeTrees_;     // each shape's two trees: the read's, then the first replay's
     std::map<std::string, int> declUnread_[ReadDoors];
+    long readRaised_ = 0;       // R4-a: reads whose name found nowhere was raised as the program's error
     Parser &p_;
     // An instantiation made, keyed by the template's own position and its arguments.
     std::map<std::string, std::size_t> memberTemplateMade_;

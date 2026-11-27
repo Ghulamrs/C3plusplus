@@ -16,11 +16,13 @@ struct SubstitutionFailure {
     // **A feature this compiler has not built is not a substitution failure.**
     bool unsupported;
     std::size_t pos;
+    // R4-a: a name a template's read found nowhere - the program's error at the definition ([temp.res]/10).
+    bool lookup;
 
     // C++11 has no aggregate with a member initialiser, so the braces call this.
     SubstitutionFailure(std::string why = std::string(), bool unsupported = false,
-                        std::size_t pos = 0)
-        : why(std::move(why)), unsupported(unsupported), pos(pos) {}
+                        std::size_t pos = 0, bool lookup = false)
+        : why(std::move(why)), unsupported(unsupported), pos(pos), lookup(lookup) {}
 };
 
 class Source {
@@ -59,6 +61,8 @@ public:
     static Source fromFile(const std::string &path);
 
     [[noreturn]] void fail(std::size_t pos, const std::string &message) const;
+    // fail, its trial's failure marked a lookup's when `read` (a template's read: Templates::readDeclaration raises it).
+    [[noreturn]] void failLookup(std::size_t pos, const std::string &message, bool read) const;
 
 // **A trial: a stretch of parsing whose failure is an answer.** [temp.deduct]/8
 // drops the specialization and issues no diagnostic. The one place here where a

@@ -655,7 +655,7 @@ Signature Overload::resolveOverload(const std::string &written,
                 p_.src_.fail(pos, "'" + name + "(...)' makes a temporary of type '" +
                                cls->describe() + "', which is not supported yet - "
                                "name a variable of that type and use that");
-        p_.src_.fail(pos, "'" + name + "' was not declared - a prototype must come first");
+        p_.src_.failLookup(pos, "'" + name + "' was not declared - a prototype must come first", p_.patternBody_);
     }
 
     std::vector<std::size_t> viable;

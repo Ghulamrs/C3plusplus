@@ -1648,7 +1648,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                     const bool was = absoluteLookup_;
                     absoluteLookup_ = true;
                     if (lookup_.overloadsOf(full) == nullptr)
-                        src_.fail(qpos, "'::" + full + "' was not declared in the global namespace");
+                        src_.failLookup(qpos, "'::" + full + "' was not declared in the global namespace", patternBody_);
                     sig = resolveOverloadBraced(full, args, qpos);
                     absoluteLookup_ = was;
                 }
@@ -1663,7 +1663,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                 if (const EnumConst *e = lookup_.findEnum(full)) v = enumeratorValue(*e);
             if (v == nullptr) v = functionAsValue(full, qpos);
             absoluteLookup_ = was;
-            if (v == nullptr) src_.fail(qpos, "'::" + full + "' was not declared in the global namespace");
+            if (v == nullptr) src_.failLookup(qpos, "'::" + full + "' was not declared in the global namespace", patternBody_);
             return v;
         }
         // `::S(x)`, `::S{x}` - a temporary of a class (or a cast to a type) found from the global namespace.
@@ -1739,7 +1739,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         }
         // `take(N::nl)` - the function itself, written qualified and not called.
         if (ExprPtr f = functionAsValue(full, qpos)) return f;
-        src_.fail(qpos, "'" + full + "' was not declared in '" + scope + "'");
+        src_.failLookup(qpos, "'" + full + "' was not declared in '" + scope + "'", patternBody_);
     }
 
     if (peek().kind == TokenKind::Ident && peekAt(1).is("::") &&
@@ -2347,7 +2347,7 @@ ExprPtr Parser::primaryNode(Program *program) {
             return n;
         }
         if (leftOutBase(nullptr)) return zeroOf(unfoundResult(name));
-        src_.fail(pos, "'" + name + "' was not declared");
+        src_.failLookup(pos, "'" + name + "' was not declared", patternBody_);
     }
 
     src_.fail(peek().pos, "expected an expression");

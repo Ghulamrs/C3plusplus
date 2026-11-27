@@ -1907,6 +1907,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
     const bool partial = door == ReadPartial;
     const std::vector<TemplateParam> &params = partial ? decl.partials[which].params : decl.params;
     std::string why;
+    SubstitutionFailure raise;      // R4-a: the read's first name found nowhere, raised after the restore
     std::vector<const Type *> binding;
     for (std::size_t i = 0; i < params.size(); i++) {
         binding.push_back(p_.types_.templateParam(static_cast<int>(i)));
@@ -2058,6 +2059,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                         if (substitute_ && outermost && pattern.functions.size() > fnsHad) keepRead(bodies[b].start, pattern.functions.back());
                     } catch (const SubstitutionFailure &f) {
                         refused = f.why;
+                        if (f.lookup && !raise.lookup) raise = f;
                     }
                     p_.current_ = &pattern;
                     tallyRead(door, from, refused, true, bodies[b].start);
@@ -2068,6 +2070,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         } catch (const SubstitutionFailure &f) {
             why = (door == ReadFunction || door == ReadAlias || door == ReadMember || tallied ? "" : "the class: ") + f.why;
             tallied = false;
+            if (f.lookup && !raise.lookup) raise = f;
         }
         readPattern_.clear();
         readingTag_.clear();
@@ -2120,6 +2123,10 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
     }
     const std::size_t at = door == ReadPartial ? decl.partials[which].bodyAt : door == ReadOutOfLine ? decl.outOfLine[which].start :
                            door == ReadAlias ? decl.aliasAt : decl.afterParams;
+    if (raise.lookup) {     // inside an outer read, that read's to raise; at top level the program's error
+        readRaised_++;
+        p_.src_.failLookup(raise.pos, raise.why + " (in the definition of the template '" + decl.name + "', [temp.res]/10)", true);
+    }
     if (!tallied) tallyRead(door, mark, why, door != ReadAlias, at);
 }
 
@@ -2210,6 +2217,7 @@ std::string Templates::bodiesReport() const {
         for (std::map<std::string, int>::const_iterator i = declUnread_[door].begin(); i != declUnread_[door].end(); ++i)
             out += "-check=templates unread" + head + " (" + std::to_string(i->second) + "): " + i->first + "\n";
     }
+    if (readRaised_ > 0) out += "-check=templates read raised (" + std::to_string(readRaised_) + ")\n";
     for (std::map<std::string, int>::const_iterator i = substCensus_.begin(); i != substCensus_.end(); ++i)
         out += "-check=templates subst (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, int>::const_iterator i = classCensus_.begin(); i != classCensus_.end(); ++i)
