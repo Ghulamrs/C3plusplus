@@ -9565,3 +9565,9 @@ x86_64-windows -O0 both ways (queued at the hour, never reached a slot); the cen
 tl1's names against clang and cl. Not done by R4-c (its row's "must not change" list): a callee named again by a function
 template declared after the definition still goes by the template door and finds it; a hidden friend reached only by ADL and
 an inline namespace's alias prefix are not in `definitionAndAdl`'s keys (no case has either). R4-d onward as planned.
+
+## Owed to M8.6 / M8.9 (coordinator, 2026-11-28)
+
+| owed | when | on whose word |
+| --- | --- | --- |
+| CLAUDE.md's rung-5 decision ("A template is instantiated by replaying its tokens, giving up two-phase lookup ...") amended; M8.5's two-phase results (R4-a - R4-c: undeclared names refused at the definition, a dependent call's candidates from the definition plus ADL, the open entry closed, feature-sweep's two-phase-lookup row refused as clang refuses it) cited there | at M8.6 (the deletion) or M8.9 (the close) - token replay still exists until M8.6, so the line stays true until then | the user's; no lane edits CLAUDE.md |
