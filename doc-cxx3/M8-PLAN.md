@@ -10162,3 +10162,16 @@ ownTypedefAt deleted; typedefCarried's callers 2 -> 0 (still 2); replay-residue 
 on four targets both ways, run.sh, subst.sh, -check censuses, the full self-compile, static, Windows cl / names / overload).
 No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf2-{lbuild,q,lcen,one,job,ident,tdsum}.sh` (m8r3rf's
 renamed; tdsum sums the typedef record, the member-typedef re-entries and classes made / replayed), Mac boxkit/m8r3rf2-ship.sh.
+
+## R5, slice R5-a: what each body holds (lane m8r5b, 2026-11-27)
+
+**Stopped early (the coordinator, from boxkit/m8r5b-handover.md):** the lane was ended after 12 minutes when the work was
+lowered to fit the week's remaining usage (the user, 2026-11-28). **The measure was not taken.** Landed: e30ad808, m8r5a's
+holds patch typed in by hand (Templates.cpp +38/-1: the census prints `-check=templates body <holds|holds by kind|alone by
+kind|none by kind|refused|unread> (n): <door>: <kind or first reason>` after `falling back=`; "alone" is an upper bound for
+a shape kind - none by kind plus the body's first reason), and eb70c960 (4 EXCLUSIONS citations +37). Gates run: g++ -Werror
+for NEW and REF, exclusions 0/0, comment cap, memory gate, ast-residue and replay-residue. **Owed:** the censuses on both
+ABIs (the node-kind table - bodies held and held back alone, suite and self-host), identical plain and under the flag,
+subst.sh, run.sh under the flag, the REF-vs-NEW census comparison (sums and classes made/replayed unchanged), the probe
+template-subst-kinds, Windows cl/names/overload; then each later R5 slice's real measure written into R5's slice table.
+Re-run with boxkit/m8r5b-ship.sh, m8r5b-build.sh, m8r5b-job.sh, m8r5b-sum.sh.

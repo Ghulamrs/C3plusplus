@@ -27,6 +27,31 @@ static std::string keySpelling(const Type *t) {
     return t->describe();
 }
 
+// R5-a's census of a refused body: every node kind it holds, the kinds refused by kind (or a member door's `?:`) among them,
+// and - with none of those - the door's first reason, which `m8r5a-kind.sh` maps to its kind. Counts only; nothing is made.
+static std::map<std::string, long> bodyKinds;
+static void bodyHolds(const syntax::Tree &st, syntax::NodeId body, const std::string &door, const std::string &why) {
+    typedef syntax::Kind K;
+    std::set<std::string> held, byKind;
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        held.insert(syntax::kindName(n.kind));
+        const bool refused = n.kind == K::StringLit || n.kind == K::WordLit || n.kind == K::Sizeof || n.kind == K::New || n.kind == K::Delete ||
+            n.kind == K::Throw || n.kind == K::Lambda || n.kind == K::Other || n.kind == K::Switch || n.kind == K::Case || n.kind == K::Default ||
+            n.kind == K::Goto || n.kind == K::Label || n.kind == K::Try || n.kind == K::Catch || n.kind == K::Typedef || n.kind == K::MemInit ||
+            (n.kind == K::Conditional && door == "member");
+        if (refused) byKind.insert(syntax::kindName(n.kind));
+    }
+    for (const std::string &k : held) bodyKinds["holds|" + door + ": " + k]++;
+    for (const std::string &k : byKind) bodyKinds["holds by kind|" + door + ": " + k]++;
+    if (byKind.size() == 1) bodyKinds["alone by kind|" + door + ": " + *byKind.begin()]++;
+    if (byKind.empty()) bodyKinds["none by kind|" + door + ": " + why]++;
+    bodyKinds["refused|" + door]++;
+}
+
 // Every base of `cls` that is a specialization of `name`, at any depth - of any template for a pattern's `C<T>`.
 static void basesNamed(const Type *cls, const std::string &name, std::vector<const Type *> *out) {
     int tt;
@@ -2710,6 +2735,10 @@ std::string Templates::builtReport() const {
     long all = 0;
     for (std::size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) all += parts[i], sum += std::string(" ") + partNames[i] + "=" + std::to_string(parts[i]);
     out += "-check=templates falling back=" + std::to_string(all) + sum + "\n";
+    for (std::map<std::string, long>::const_iterator i = bodyKinds.begin(); i != bodyKinds.end(); ++i) {     // R5-a
+        const std::string::size_type bar = i->first.find('|');
+        out += "-check=templates body " + i->first.substr(0, bar) + " (" + std::to_string(i->second) + "): " + i->first.substr(bar + 1) + "\n";
+    }
     for (std::map<std::string, int>::const_iterator i = templatesCensus_.begin(); i != templatesCensus_.end(); ++i)     // R3 3R-h
         out += "-check=templates member template (" + std::to_string(i->second) + "): " + i->first + "\n";
     // R0's measure (D5, D7): the unit's re-entries under a binding by kind, their sum, and each template re-entered by site.
@@ -2819,6 +2848,10 @@ void Templates::instantiatePending() {
                 b.values = specializations_[i].values;
                 if (instantiate(i, b, &why)) { count(BySubstitution); continue; }
                 substCensus_[why]++;
+                if (why.compare(0, 8, "covered:") != 0) {
+                    if (readBody_.count(specializations_[i].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(specializations_[i].start), "function", why);
+                    else bodyKinds["unread|function"]++;
+                }
             }
             std::map<std::size_t, std::vector<FrameEvent> > memberFrames;     // a covered member body's replayed steps, by its start
             const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(specializations_[i].key);
@@ -2827,7 +2860,11 @@ void Templates::instantiatePending() {
                     Bound made;
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(now[b], c->second, &made);
                     memberCensus_[why]++;
-                    if (why.compare(0, 8, "covered:") != 0) continue;
+                    if (why.compare(0, 8, "covered:") != 0) {
+                        if (readBody_.count(now[b].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(now[b].start), "member", why);
+                        else bodyKinds["unread|member"]++;
+                        continue;
+                    }
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
                     if (checkBodies_) memberFrames[now[b].start], replayCensus_["member: beside a replay, under -check=templates"]++;
