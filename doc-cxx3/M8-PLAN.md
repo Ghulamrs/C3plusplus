@@ -10728,3 +10728,37 @@ identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain and under th
 exclusions 0 uncited / 0 stale after re-pointing five citations (Templates.cpp +21: 3135, 3187, 3892, 5696; ParserExpr.cpp
 +2: 3798), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date. **Owed by name** (past the hour):
 clang's .expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses.
+
+## R5, slice R5-c step (1): a member call on a bound class (lane m8r5c1, 2026-12-01)
+
+Base a72c0683 (m8-r5bd). **src/ 80 lines added, 3 deleted** (Templates.cpp +77/-3, Templates.h +3). Two commits.
+**ce8f619e, the census split (counts only):** every Call refusal of substShape now ends "; its callee <shape>"
+(`Templates::calleeShape`: a member of a bound class through `.`/`->` or `this`, of a data member, of a name, of another object;
+an implicit member through `this`, virtual or not; a static member; a free function, qualified or not; a dependent name;
+unresolved). **c5094cd8, the largest member-call shape made:** `f(x)` (and `this->f(x)`) in a member body, which the read
+resolved on the read class with no type-dependent part ([class.mfct.non-static]/2) and nondependentCall refused for its
+`hasThis` - `Templates::implicitMemberCall` takes the class from the record's `this` parameter under the binding (the record
+carries no owner), and the bound class's own non-virtual function of that name whose parameters, return and const are the
+read's under the binding, as memberCallWith calls it on `this`; calls/members as boundMemberCall's, so `Typer::boundCall`
+gives the record and callsUsed marks it used. **Refused by name:** a virtual one (the replay lays a `.vc` slot - the
+virtual-destructor precedent), a base's function (the `.bp` conversion), a class, reference, default or variadic argument,
+a qualified or operator name. calleeShape's first cut read `owner`, which a call's record lacks: ce8f619e's "a free function"
+5,958 under "a call through a value, a member or a class, or one the read did not resolve" were these calls.
+
+**THE MEASURE** (`boxkit/m8r5c1-cen.sh`, `m8r5c1-sum.sh`, x86_64-linux, -templates=subst; base = ce8f619e's census, the same
+tree less the shape): self-host member-door Call first reasons **15,679 -> 10,001**: the 5,958 implicit member calls made,
+**none refused by the new reasons** (no virtual, base or class-argument call among them); 660 stay as a type-dependent
+argument ("an implicit member through this"), 283 free functions. **Falling back 86,031 -> 79,855 (-6,176 bodies made)**
+(86,031 at ce8f619e against m8r5bd's 86,012: Templates.cpp's own source grew). Classes made **78,761 / replayed 0** (not
+risen). Callee shapes at c5094cd8, member door: a qualified free function 4,627 (type-dependent arguments), a dependent name
+2,349, qualified unresolved 733, implicit member 660, a member of a bound class through `.`/`->` 629 (604 of them "beside a
+candidate over a class, a reference, a default..."), a name unresolved 543, free 283, other object 119, other 58; function door
+461 unchanged. Suite (1,416 units): falling back 6,761 -> **6,301**, member Call 1,334 -> 896, classes **2,689 / 23** (+3 made
+= the probe's `Acc<int>`, `Acc<double>`, `Vir<long long>`; replayed not risen).
+Probe `template-subst-implicitcall` (.expected by hand, held by **g++ on Linux**; clang's owed): plain and under the flag =
+.expected; `-check=templates` member (14) covered, frame/shell/made (14) equal; 5 replayed by name - the virtual `kind()`, the
+base's `twice()`, and `this->get()` (2 bodies: its `->` call is no `hasThis` record, "a member of a bound class through this" -
+the next shape, 7 in the suite, none in the self-host).
+
+**Next by count:** the 4,627 qualified free functions over a type-dependent argument (`std::` calls - R5-c step (2)/(3)), the
+2,349 dependent names, then `o.f(x)` over a class argument or a default (604).
