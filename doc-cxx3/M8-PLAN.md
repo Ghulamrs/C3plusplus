@@ -9485,3 +9485,46 @@ ownTypedefAt deleted; typedefCarried's callers 2 -> 0 (still 2); replay-residue 
 on four targets both ways, run.sh, subst.sh, -check censuses, the full self-compile, static, Windows cl / names / overload).
 No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf2-{lbuild,q,lcen,one,job,ident,tdsum}.sh` (m8r3rf's
 renamed; tdsum sums the typedef record, the member-typedef re-entries and classes made / replayed), Mac boxkit/m8r3rf2-ship.sh.
+
+## R3, slice 3R-f, second commit: typedefs from their records, and the re-read deleted - the fold reaches the DepExpr (lane m8r3rf3, 2026-11-30)
+
+Lane m8r3rf3, branch m8-3rf3 from 9dd22155 (m8-3rf2's end). REF built from 9dd22155 on Linux (g++ -Werror clean).
+**Work (1) done for `ratio<num, den>`; (2) and (3) not reached.**
+
+- **Why the fold did not reach the kept DepExpr** (traced with a census key naming where RecordLeaf stops): it did reach it - the
+  leaf failed inside. RecordLeaf substituted the read class (`R<$P0,$P1>$read0`) at Declared, and substituteIn's Declared step
+  sends a read id to specializationIn *before* it asks `s`'s map, so readStands' read-class -> made-class entry was never
+  consulted and the read class's own arguments failed ("a class template-id with an argument the binding does not carry").
+- **aa842907** (src Templates.cpp +9 / -4): the leaf asks Mapped first (readStands' map), Declared only where the map does not
+  carry the class, and names its stop (`why`, carried into the census key). The leaf feeds the census alone: no emitted change.
+  **c685d1ac**: EXCLUSIONS Templates.cpp 2964 -> 2969, 3016 -> 3021, 3721 -> 3726, 5548 -> 5553.
+
+**THE MEASURE** (census without the check, x86_64-linux): **typedef record suite asked 973 / disagree 0 / uncarried 83 -> 5 /
+absent 0; self-host asked 54,673 / disagree 0 / uncarried 24 -> 4 / absent 0.** Member-typedef re-entries 973 / 54,673 (the
+re-read stays). **Classes made / replayed: suite 2,676 / 2,653 / 23, self-host 78,087 / 78,087 / 0 - the base's, not risen.**
+Class differ 0, body differ 0, nonzero rc 354 (suite), 0 (self-host). (Measured on aebdac92 = aa842907 plus a census-only key;
+the counts are the commit's.)
+
+**The 9 left** (suite template-subst-bypath 3, thread-pool 2; self-host Driver.cpp 4): decay's shape, `typedef typename
+If<IsPtr<U>::value, U, U *>::type type;` (`conditional<is_array<U>::value, ...>` in `<type_traits>`) over a member typedef `U`.
+The read keeps `IsPtr<U>::value` as the value 0 - dependentAhead does not see a dependent member typedef, and depPrimary's
+`is_integral<T>::value` path is patternBody_ only and gives an UnresolvedName nothing folds - and argUnder refuses a written
+value in an id over the parameters. Owed: the read keeps it as a QualifiedParamName over the id `IsPtr<U>` (layout read), and
+the leaf folds it at Made (the class `IsPtr<X>` made where the re-read made it, as TrialLeaf does with At). Not tried here: it
+changes what every layout read keeps for such an argument (a refusal there replays the class), so it wants its own gate.
+
+**Not reached (owed):** (2) above; (3) the walk declaring each typedef from its record, the re-read and its jump deleted,
+typedefByPath and ownTypedefAt deleted, typedefCarried's callers 2 -> 0 (still 2), replay-residue lowered (104 / 17 / 24 / 6
+unchanged). The x86_64-windows censuses and the -check=templates censuses were not reached in the hour (slot waits behind other jobs'
+builds): owed to the wave gate.
+
+**Gate on c685d1ac** (REF 9dd22155): g++ -Werror clean; cl /W4 /WX clean (2 min); static: exclusions 0 / 0 (554 / 4), comments
+0 over, memory gate lower, ast-residue not raised, replay-residue 104 / 17 / 24 / 6 not raised, ide up to date.
+identical.sh 0 differ on four targets at -O0, -O1 and -O2, plain and under -templates=subst (x86_64-linux, tms6747,
+arm64-darwin 1,031 each; x86_64-windows 2,062 each, run on Linux by level) - no emitted output changed at any level.
+run.sh 1,375 passed / 0 failed plain and under -templates=subst; tests/subst.sh 0 failed; the FULL self-compile 102 of 102 (197 s); the suite census re-taken on c685d1ac:
+the same numbers.
+Windows (c685d1ac's cxx3-msvc.exe): names.sh 1,031 passed / 0 failed and overload.sh 46 agreed / 0 differed, plain and under
+-templates=subst.
+No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf3-{lbuild,cen,ident,probe,gate}.sh`, Windows
+`work\m8r3rf3-wtests.sh`; Mac boxkit/m8r3rf3-ship.sh, m8r3rf3-winbuild.sh (sources of all in boxkit).
