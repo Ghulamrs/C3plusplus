@@ -1356,6 +1356,36 @@ const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Subs
     return "an element or *p of a name, of a class not bound";
 }
 
+// R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
+const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(call).count == 0) return "none";
+    syntax::NodeId c = st.child(call, 0);
+    while (st.node(c).kind == syntax::Kind::Paren && st.node(c).count == 1) c = st.child(c, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(c.v);
+    const bool resolved = r != p_.resolutions_.end();
+    if (st.node(c).kind == syntax::Kind::Member) {
+        if (boundObjectClass(c, s) != nullptr) return "a member of a bound class through . or ->";
+        if (thisObjectClass(c, s) != nullptr) return "a member of a bound class through this";
+        if (st.node(c).count != 1) return "a member of another object";
+        syntax::NodeId o = st.child(c, 0);
+        while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(o.v);
+        if (st.node(o).kind == syntax::Kind::This) return "a member through this, of a class not bound";
+        if (k != p_.resolutions_.end() && k->second.what == Parser::Resolved::Member) return "a member of a data member through implicit this";
+        if (st.node(o).kind == syntax::Kind::Name) return resolved ? "a member of a name, resolved" : "a member of a name, unresolved";
+        return resolved ? "a member of another object, resolved" : "a member of another object, unresolved";
+    }
+    if (st.node(c).kind != syntax::Kind::Name) return "other";
+    const std::string &t = st.text(c);
+    if (!resolved) return (st.node(c).marks & syntax::DependentName) != 0 ? "a dependent name" : t.find("::") != std::string::npos ? "a qualified name, unresolved" : "a name, unresolved";
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(call.v);
+    const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
+    if (w.owner != nullptr && w.hasThis) return w.indirect ? "an implicit member through this, virtual" : "an implicit member through this";
+    if (w.owner != nullptr) return "a static member";
+    return t.find("::") != std::string::npos ? "a free function, qualified" : "a free function";
+}
+
 // R5-b: `p[i].~T()` of a bound class `d` with a destructor - the parser's destructorCall ([class.dtor]/14): its destructor by
 // symbol, the object's address as `this` (Typer::boundCall). Why it replays, or empty with the call kept.
 std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
@@ -1574,14 +1604,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && boundObjectClass(callee, s) != nullptr) {
                     const Type *full = nullptr;
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
-                    if (!why.empty()) return why;
+                    if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
                 const std::string why = dependentCall(id, s, &chosen);
                 if (why == DeducedCall) { requests->push_back(id); continue; }
-                if (!why.empty()) return why;
+                if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
                 continue;
             }
