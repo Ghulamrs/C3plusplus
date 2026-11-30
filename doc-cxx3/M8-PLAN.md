@@ -9528,3 +9528,41 @@ Windows (c685d1ac's cxx3-msvc.exe): names.sh 1,031 passed / 0 failed and overloa
 -templates=subst.
 No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf3-{lbuild,cen,ident,probe,gate}.sh`, Windows
 `work\m8r3rf3-wtests.sh`; Mac boxkit/m8r3rf3-ship.sh, m8r3rf3-winbuild.sh (sources of all in boxkit).
+
+## R3, slice 3R-f, second commit: typedefs from their records, and the re-read deleted - decay's shape carried (lane m8r3rf4, 2026-11-30)
+
+Lane m8r3rf4, branch m8-3rf4 from a9004e71 (m8-3rf3's end). REF built from a9004e71 on Linux (g++ -Werror clean).
+**Work (1) and (2) done - the typedef record carries every typedef on the suite and the self-host; (3) not started.**
+
+- **228b7cb0** (src ParserDependent.cpp +35 / -1, Parser.h +2): decay's `typedef typename If<IsPtr<U>::value, U, U *>::type`
+  over a member typedef U. A layout read's `X<U>::v` - U a typedef of a dependent type written as X's argument, X a class
+  template, v no template, scope or call (`readTypedef`, `readMemberAhead`) - makes dependentAhead true, and depPrimary keeps it
+  as a QualifiedParamName over the read's id `X<U>` (`sr <type> v`), which RecordLeaf and the kernel's leaf fold under the
+  binding. Narrow by design: a dependent typedef anywhere else in a layout read's argument is read as before.
+  **b877a976**: EXCLUSIONS ParserDependent.cpp:77 -> 98.
+
+**THE MEASURE** (census without the check, x86_64-linux, 228b7cb0): **typedef record suite asked 973 / disagree 0 / uncarried
+5 -> 0 / absent 0; self-host asked 54,673 / disagree 0 / uncarried 4 -> 0 / absent 0.** Member-typedef re-entries 973 / 54,673
+(the re-read stays: (3)). **Classes made / replayed: suite 2,676 / 2,653 / 23, self-host 78,087 / 78,087 / 0 - not risen.**
+Class differ 0, body differ 0, nonzero rc 354 (suite, the base's), 0 (self-host). typedefCarried's callers 2 (unchanged);
+replay-residue 104 / 17 / 24 / 6 (unchanged).
+
+**Not reached (owed): (3).** Both Linux slots held this commit's gate for the rest of the hour, and the deletion wants a gate of
+its own. Its step (a), unbuilt and untested, is kept as boxkit/m8r3rf4-3a-draft.patch: staticsFromRead's typedef arm declares
+from the record (RecordLeaf over readStands' map, need() at the typedef's token) instead of the jump - re-entries "a member
+typedef" -> 0. Step (b): the late set chosen by the record (a typedef its record does not carry at the door's first declare, at
+its TypedefPlace), so typedefByPath and ownTypedefAt go and typedefCarried's two callers fold into need()'s `why`.
+
+**Gate on b877a976** (REF a9004e71; the exe is 228b7cb0's, b877a976 changes docs alone): g++ -Werror clean; cl /W4 /WX
+clean (74 s); static: exclusions 0 / 0 (554 / 4), comments 0 over, memory gate lower, ast-residue not raised, replay-residue
+104 / 17 / 24 / 6 not raised, ide up to date. Censuses without the check, x86_64-windows: suite asked 973 / disagree 0 /
+uncarried 0, classes 2,676 / 2,653 / 23; self-host asked 54,658 / 0 / 0, classes 78,072 / 78,072 / 0 - class and body differ 0.
+-check=templates censuses: class differ 0 on both ABIs; body differ lines x86_64-linux suite 23 / self-host 11, x86_64-windows
+22 / 11; the REF's the same, 23 / 11 and 22 / 11 - not above it. run.sh 1,375 passed / 0 failed plain and under -templates=subst; tests/subst.sh 0 failed; the FULL
+self-compile 102 of 102 (194 s). identical.sh plain x86_64-linux -O0, -O1 and -O2: 1,031 / 0 differ each - no emitted output changed there.
+**Owed to the wave gate:** the other identicals (chain A stopped by PID to give the coordinator's m6dw56g build its slot - its
+make had waited 18 minutes behind this lane's four chains), and names.sh / overload.sh both
+ways (the Windows box stopped answering at about 19:05 - "Operation timed out", "No route to host"; its work\m8r3rf4wa tree
+is still there to remove).
+No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf4-{lbuild,cen,ident,probe,gate,gatec}.sh`, Windows
+`work\m8r3rf4-wtests.sh`; Mac boxkit/m8r3rf4-ship.sh, m8r3rf4-winbuild.sh, m8r3rf4-winrun.sh (sources of all in boxkit).
