@@ -5511,3 +5511,18 @@ R2's 4f; R1's m8-r1m and m8-r1n; m8bis's argsCarried, which mends a class-replay
 2,846 classes replayed -> 0); and the R4 and R5 plans. **Classes made: suite 2,653 of 2,676 (23 replayed), self-host every
 class; re-entries under a binding at instantiation: suite 20,181 -> 17,947, self-host 377,853 -> 271,010; Templates.cpp
 `p_.tokens_[` 143 -> 100, replay-residue 150/19/26/6 -> 104/17/24/6.** Nothing changes without the flag.
+
+**Wave m6d-w56: the three branches merged (lane m8w56), 2026-11-30.** On main 9fe632e5, in order: m8-r4f 794bd69c (R4-a..c:
+undeclared names refused at the definition, a dependent base's miss, a dependent call's candidates from the definition plus
+ADL; it sat on 19f84c3e, before m8bis's mend) = 3a1a5d58; m8-3rf2 9dd22155 (3R-f's typedef records, readStatic) = e3822c8f;
+m8-r5b f680afb9 (R5-a's census code, bodyHolds) = 04bba225. **src/ merged clean all three times** (10 files, +211 / -46 against
+main; ParserDependent.cpp keeps R4's deletion and readStatic both); **argsCarried kept at its four sites** - the class-replay
+mend R4's base lacked. Conflicts were docs only: M8-PLAN.md (4 hunks, every side kept, m8bis's entry once) and EXCLUSIONS.md
+(17 hunks, each citation re-pointed to the line its message is on in the merged source; R4-c's retirement of the two-phase
+entry kept); tools/replay-residue.baseline merged clean. **Measured on Windows over 04bba225 (Linux did not answer):**
+tools/exclusions --check 130 sites, 0 uncited, 0 stale (outside 554 = baseline, broken 95, arm64 4); comment-lines 0 over;
+memory-gate and ast-residue rc 0, not raised; replay-residue 104 / 17 / 24 / 6 = baseline (no re-record); cxx3-msvc.exe by
+cl /W4 /WX 0 warnings; run.sh plain 1,366 passed 0 failed, under -templates=subst 1,366 / 0; names.sh NAMES; overload.sh
+OVERLOAD. **Owed to Linux before the wave lands:** identical.sh on four targets plain and under the flag against main, the
+censuses (classes made / replayed must not rise: suite 23 replayed, self-host 0; re-entries, falling back=), subst.sh, the
+full self-compile, the C6000 shards, and the full wave gate.
