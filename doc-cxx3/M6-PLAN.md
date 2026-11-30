@@ -5549,3 +5549,10 @@ non-dependent errors refused at the definition, [temp.res]/8; R4's over-acceptan
 four targets and three levels (12 rows); census: suite classes 2,699 / 2,676 made / 23 replayed, self-host 78,722 all made on
 both ABIs, no class differ. subst.sh's template-subst-spec lines moved with R5-b (covered and made 5 -> 6, the "no data member
 reached by name" replay gone): tests/subst.sh updated. Windows' names.sh / overload.sh were taken per branch (m8wo3, m8wo4).
+
+**m6d-w57's wave landed, 2026-11-30 (gate m6dw57g at f35b6bc9 against main 572f84b5: 40 passed, 0 failed, 12 rows; 50
+minutes).** R4-d (a non-dependent call keeps the read's choice: two-phase-nondependent-bound `115 2 2` as clang, main
+`225 5 2` - the 12 rows), R4-e (six non-dependent errors refused at the definition; R4's over-acceptances 8 -> 2, dt08 and
+dt15 left), R5-a's census entry, R5-b's member chains (template-subst-spec's body made: subst.sh 5 -> 6). Classes made:
+suite 2,676 of 2,699 (23 replayed), self-host 78,722, every class, both ABIs; replay-residue 104/17/24/6. wave-expected
+emptied.
