@@ -673,7 +673,7 @@ bool Templates::argTypeUnder(const Substituted &s, const Type **t, Templates *ma
 // other member substituted. False where one stays a parameter, `s` binds no such pack or a member does (`List<M>` of a non-type M).
 bool Templates::argUnder(const Substituted &s, TemplateArg *a, bool bound, Templates *maker, std::size_t pos) const {
     if (!a->isPack || a->isTemplate) {
-        if (!a->isType && (argValued(s, a) || (bound && writtenValue(*a)))) return true;
+        if (!a->isType && (argValued(s, a, s.leaf) || (bound && writtenValue(*a)))) return true;
         if (a->isTemplate && a->type->isTemplateName()) return true;     // a class template, bound or written
         if (!a->isType || a->isPack || a->isTemplate || a->expr != nullptr || a->isParam) return false;
         return argTypeUnder(s, &a->type, maker, pos);
@@ -1628,6 +1628,22 @@ private:
     const Templates::Substituted *s_;
     std::size_t pos_;
     const Target *target_;
+};
+
+// 3R-f: a typedef record's leaf - `T::n` a static constant of the class `s` binds T to, as the program declared it (no class made).
+class RecordLeaf : public Templates::FoldLeaf {
+public:
+    RecordLeaf(const Templates *t, const Templates::Substituted *s) : t_(t), s_(s) {}
+    bool leaf(const DepExpr *e, long long *out) const {
+        if (e->op != DepExpr::QualifiedParamName) return false;
+        const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::Declared);
+        const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
+        const Type::StaticMember *m = u != nullptr && u->isStructOrUnion() ? u->findStaticMember(e->name) : nullptr;
+        return m != nullptr && m->folded && ((*out = m->value), true);
+    }
+private:
+    const Templates *t_;
+    const Templates::Substituted *s_;
 };
 }
 
@@ -2714,6 +2730,13 @@ std::string Templates::builtReport() const {
     for (std::map<std::string, std::size_t>::const_iterator i = staticWhy_.begin(); i != staticWhy_.end(); ++i)
         out += "-check=templates static " + std::string(i->first[0] == '~' ? "disagree (" : "unfolded (") + std::to_string(i->second) + "): " +
                i->first.substr(i->first[0] == '~' ? 11 : 0) + "\n";
+    std::size_t tdDisagree = 0, tdUncarried = 0, tdAbsent = 0;     // R3 3R-f's census: the typedef record against the re-read
+    for (std::map<std::string, std::size_t>::const_iterator i = typedefWhy_.begin(); i != typedefWhy_.end(); ++i) {
+        (i->first[0] == '~' ? tdDisagree : i->first[0] == 'u' ? tdUncarried : tdAbsent) += i->second;
+        out += "-check=templates typedef record (" + std::to_string(i->second) + "): " + i->first + "\n";
+    }
+    out += "-check=templates typedef record asked=" + std::to_string(typedefAsked_) + " disagree=" + std::to_string(tdDisagree) +
+           " uncarried=" + std::to_string(tdUncarried) + " absent=" + std::to_string(tdAbsent) + "\n";
     for (std::map<std::size_t, std::set<std::string> >::const_iterator i = reenteredAt_.begin(); i != reenteredAt_.end(); ++i) {
         const std::string where = p_.src_.where(i->first);
         for (const std::string &door : i->second)
@@ -4612,6 +4635,16 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
+    for (const MemberRecord &rec : orderOf(start))     // 3R-d: a static staticsFromRead defines from no node goes to the replay here
+        for (const StaticPlace &p : rec.placed) {
+            const Type::StaticMember *m = read->findStaticMember(p.name);
+            const Type *t = m != nullptr ? substitute(*s, m->type).type : nullptr;
+            if (t == nullptr || p_.dependentType(t)) continue;     // staticShape names it
+            if (p.cx && p.init == 0) return "replayed: a constexpr static data member whose initialiser keeps no node (a braced list)";
+            if (p.init != 0 && !p.cx && !t->isInteger()) return "replayed: a static const data member initialised in its class, of no integer type";
+            if (p.init != 0 && p.cx && !t->isInteger() && !t->isFloating() && !t->unqualified()->isStructOrUnion())
+                return "replayed: a constexpr static data member of a type the typed fold defines nothing of";
+        }
     const std::string statics = staticShape(start, *s);
     if (!statics.empty()) return statics;
     std::size_t baseIds = 0;     // slice 3j: `Q : V<I>`, its class made first, as the replay makes it reading the head
@@ -5220,6 +5253,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
             Parser::StorageClass storage = Parser::StorageNone;
             const Parser::Declared td = p_.declarator(p_.specifiers(&storage));
             p_.lookup_.declareTypeName(tag + (owner == scope ? "::" : "::$held::") + td.name, td.type);
+            typedefRecord(start, s, scope, td.name, td.type);
             continue;
         }
         if (o.second == statics.size()) {     // `enum { ... }` as the class body reads it, its enumerators `tag::a` (`tag::$held::a`)
@@ -5273,6 +5307,25 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
     p_.angleSplit_ = angle;
     p_.at_ = resume;
     unbindTemplateParameters(undo);
+}
+
+// R3 3R-f's census: the read typedef `n`'s record, its pattern Type under `s` (the read class `scope`), against the re-read's `t`.
+void Templates::typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const std::string &n, const Type *t) {
+    typedefAsked_++;
+    for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start)) {
+        if (td.first != n) continue;
+        Substituted own = s;
+        readStands(start, scope, &own);
+        const RecordLeaf statics(this, &own);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
+        own.leaf = &statics;
+        const Substitution u = need(own, td.second);     // at Made: `ratio<R1::num * R2::num, ...>::type`'s class made in the re-read's place
+        if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + " | " +
+                                      (u.at != nullptr ? Parser::conversionSpelling(u.at).substr(0, 60) : std::string("?"))]++;
+        else if (u.type != t) typedefWhy_["~disagree: " + n + " " + Parser::conversionSpelling(u.type).substr(0, 50) + ", the re-read's " +
+                                          Parser::conversionSpelling(t).substr(0, 50)]++;
+        return;
+    }
+    typedefWhy_["absent: no record of its name"]++;
 }
 
 // Under -check=templates: staticsFromRead's members on a class of their own, in the scope of `made`, held against the replay's.

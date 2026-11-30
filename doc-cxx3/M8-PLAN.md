@@ -9708,6 +9708,147 @@ Re-measure: `boxkit/m8r5a-ship.sh <commit>` (to `~/m8r5an`), `m8r5a-build.sh`, `
 the build, then `timeout 1500 m8r5a-cen.sh`), `m8r5a-sum.sh <arch>-<s|h>-<m|c>`, `m8r5a-kind.sh <same>` (the reason-to-kind
 rules); the helpers' table by `git grep -n` over src/sema/Templates.cpp.
 
+## R3, slice 3R-d, tenth lane: the re-read deleted (lane m8r3rd10, 2026-11-27)
+
+Lane m8r3rd10, branch m8-3rd10 from 8a08674e (m8r3rd9's plan; its src/ is 26c7d612's, so m8r3rd9's censuses of 26c7d612 are the
+before line). **src/ +10 / -0** in one commit (3fa8f14c): work (1) for the three shapes decided before the make; 2b795351 re-points
+one citation (Templates.cpp 5472 -> 5482). **The deleting commit (work 2) not made: one shape is not decided before the make.**
+
+**THE MEASURE.** `p_.tokens_[` in Templates.cpp **100** (unchanged), `p_.at_ =` 17, replay-residue **104 / 17 / 24 / 6**
+(unchanged): the re-read, its jump, staticShape and staticInit stay. The static door **0** everywhere measured; **made-class totals unchanged: suite -check 2,345
+(x86_64-linux) / 2,343 (x86_64-windows), self-host -check 74,347 / 74,325**; without the check, suite x86_64-linux 2,373 - the
+REF 8a08674e's own census gives 2,373 too (m8r3rd9's "2,362" is not this census's line). **The classes the new reasons send to the
+replay: 0 on the suite (both ABIs, with the check and without) and on the self-host (both ABIs, the check)** - each reason's line
+counted in every unit, 0 each; they are reached by the probe (below). template-subst-staticid's `Late<double>` is still staticShape's
+("a static data member's initialiser naming a template, before another template named in its class"): it moves only with
+staticShape.
+
+**Work (1): what reaches the re-read, by shape.** staticsFromRead's last branch (`p_.at_ = after`, "jump: a static data member")
+takes every static its record does not define: (a) a `constexpr` static whose initialiser keeps no node - a braced list,
+`static constexpr T v{3, 9};` (defineConstexprStaticMember under patternOnly_ keeps only `= e` as the record's `init`; keeping
+braces wants the read to take `{...}` as a Braced node, `syn(bracedList())`, and staticFolded's walk and foldObject to read one);
+(b) a `static const` written with `= e` whose type under the binding is no integer (`static const T h = 0.5;`, T = double - the
+replay refuses it, [class.static.data]/3); (c) a `constexpr` static of a type no typed fold defines (a pointer, an array:
+`static constexpr const char *s = "made";`); (d) a static whose fold fails - a `static const` integer (a dependent leaf, another
+class's static not folded, the evaluator's no), a floating `constexpr` past 53 bits or rounded by x87, a class-typed `constexpr`
+whose constructor foldObject refuses (a default argument, variadic, an operand converted to its parameter, a constructor not
+public or not constexpr, a candidate over a class). (a)-(c) are read from the order record and the static's substituted type, so
+classShape now names each before staticShape and the class goes to the replay before it is made: "replayed: a constexpr static data
+member whose initialiser keeps no node (a braced list)", "replayed: a static const data member initialised in its class, of no
+integer type", "replayed: a constexpr static data member of a type the typed fold defines nothing of". (d) is known only by folding.
+
+**Why (d) keeps the re-read.** A fold at the shape step is not the make's fold: staticFolded makes `C<N>` at first need at the
+static's token (m8r3rd6's commit 2, the ids' order), reads the made class's own earlier statics (`owner`), and a dry fold there
+(makeAt 0) fails on every `C<N>::v` whose class is not made yet - the 107 of the suite without the check that m8r3rd6 named - so
+it would send those classes to the replay. And the make cannot fall back: staticsFromRead runs after declareTypeName and
+membersFromRead, so the class is the program's when the fold answers. Two ways, each a design step: a fold at the shape step that
+answers three ways (folds / fails / wants a class made) with a scratch table for the own statics, the third left to the make and
+shown to fold there by construction; or the door making the class only after every static's fold, the ids made in the fold's order
+first. Until one lands, the re-read, staticShape (whose order guard is the ids' order) and staticInit (classShape's skip of a
+static's initialiser, which stays as long as staticsFromRead reads those tokens) stay.
+
+**The probe** (boxkit/m8r3rd10-probe.cpp, `Braced<P>` with `static constexpr T v{3, 9};` and `Text<char>` with `static
+constexpr const char *s = "made";`, each defined out of line and read at run time; clang on Windows prints `12 m`). Under
+-templates=subst on x86_64-linux the REF makes both from the read with the static door 2 ("jump: a static data member" (2)), and
+under -check=templates fails at the assembler - `_ZN6BracedI1PE1vE` and `_ZN4TextIcE1sE` "already defined": staticsHeld's re-read
+lays each `constexpr` static down beside the replay's, a wrong answer of the check the re-read owned. The NEW sends both to the
+replay by the two new reasons (made 0, replayed 2), door 0, rc 0 with the check and without; all four runs print `12 m`. It is not a
+case in tests/cases yet (names.sh and the .nocl/.nonames question for in-class constexpr statics owed with it). **Shape (d)
+reached:** boxkit/m8r3rd10-probe2.cpp, `static constexpr T v = T(5);` over `constexpr Q(int a, int b = 2)` (foldObject refuses the
+default; clang prints `7`): the NEW makes `Dflt<Q>` from the read with the static door 1 and prints `7`; under -check=templates
+it fails at the assembler as the REF did on the first probe (`_ZN4DfltI1QE1vE` already defined) - so the re-read is reachable,
+and wrong under the check, until (d) is decided before the make.
+
+**Gates (Linux against the REF 8a08674e; Windows):** g++ -Werror clean (both builds); **identicals 24 of 24, 0 differ each** -
+x86_64-linux, arm64-darwin, tms6747 1,031 compared each, x86_64-windows 2,062 each (on Linux by level), at -O0, -O1 and -O2, plain
+and -templates=subst: **no changed emitted output at -O0, -O1 or -O2 on any target**; **run.sh plain 1,375 passed, 0 failed;
+run.sh -templates=subst 1,375 / 0; subst.sh rc 0** (run -O0 / -O2 1,375 / 0, typed -O0 / -O2 1,022 / 0); censuses -check: suite
+x86_64-linux class differ 0, body 23, nonzero rc 355, re-entries 26,302, record 769 / 0 / 0 / 0; x86_64-windows class 0, body 22,
+nonzero rc 379, re-entries 26,158 (each = m8r3rd9's of the same src/); self-host x86_64-linux 102 rc 0, class 0, body 11, record
+473 / 0 / 0 / 0, re-entries 471,693 -> 471,698 (+5: the self-host compiles this commit's own Templates.cpp - inferred, as m8r3rd9's
++6 was shown); x86_64-windows 102 rc 0, class 0, body 11, re-entries 471,584; suite without the check x86_64-linux class 0, nonzero
+rc 354, re-entries 18,066 (= REF); static gates on the committed tree (2b795351): exclusions 0 uncited, 0 stale (one citation
+re-pointed, Templates.cpp 5472 -> 5482), outside 554 / arm64 4 (= baseline), make comments 0 over the cap, memory gate lower than
+its baseline, ast-residue not raised, replay-residue 104 / 17 / 24 / 6 (unchanged), ide/generate.py up to date; **the FULL self-compile 102 of 102 (159 s)**.
+**Windows: cl /W4 /WX clean** (msvc\build.cmd of 2b795351, 105 s, /affinity 3FF); **names.sh 1,031 passed, 0 failed** (20 .nonames
+rows open, the register's); **overload.sh 46 agreed with clang, 0 differed**; under -templates=subst names.sh 1,031 / 0 and overload.sh 46 / 0.
+
+**What must not change, and did not:** every emitted file (the identicals); class differ 0; body differ lines and nonzero-rc
+units the REF's; the static door 0. Frozen and untouched: 4m-4s and R3's other slices; no new `p_.tokens_[` or `p_.at_ =` in src/sema.
+
+**Owed:** (d) by one of the two ways above, then the deleting commit (the re-read, its jump, staticShape, staticInit;
+replay-residue lowered; `Late<double>` made); (a)'s node for braces. No accepted lines, no wave-expected rows. Re-measure: the
+Linux scripts `m8r3rd10-{lbuild,q,lcen,one,job,ident,mt}.sh` (m8r3rd9's renamed; lcen counts the three reasons), Mac
+boxkit/m8r3rd10-{ship,winbuild,wtests}.sh, the probe boxkit/m8r3rd10-probe.cpp (clang on Windows: `12 m`).
+
+## R3, slice 3R-f: typedefs by path from their records (lane m8r3rf, 2026-11-27)
+
+Lane m8r3rf, branch m8-3rf from 4be4e7b2 (m8r3rd10's plan; src/ = 3fa8f14c's). REF built from 4be4e7b2 on Linux. **src/ +50 / -3**
+in one commit, **9ff69cad** (Templates.cpp +45 / -1, Templates.h +5 / -2): commit 1 of the row, counts only. **Commit 2 (the re-read
+deleted) not made: the record does not yet carry every typedef the re-read reads** - 0 disagree, but 83 / 24 uncarried (below).
+
+**THE MEASURE** (R0's re-entries "jump: a member typedef (typedefByPath)", census without the check): **suite 971 on both ABIs**
+(the REF 4be4e7b2's own census, x86_64-linux, and the NEW's, both ABIs - m8r3a's 973 was da2e6ed2's); **self-host 54,673
+(x86_64-linux) / 54,658 (x86_64-windows)** on the NEW (the self-host compiles its own src, so the NEW's src is its input; m8r3a's
+53,886 was da2e6ed2's; the REF's own self-host census was stopped unstarted for slot time). Unchanged by this commit by
+construction (it re-enters nothing). Made-class totals: suite without the check 2,373 on both ABIs (the REF's line read 2,362
+only because one REF .t had a cut line - include-map-set's bind line, "n made class: ..." - a census artifact); self-host without
+the check 74,345 / 74,323. typedefCarried's callers **2 -> 2**; typedefByPath and ownTypedefAt **not deleted**; replay-residue
+**104 / 17 / 24 / 6, unchanged**; `p_.tokens_[` in Templates.cpp 100 (unchanged).
+
+**The record against the re-read** (`-check=templates typedef record asked= disagree= uncarried= absent=`, and one line by why
+a unit): each typedef staticsFromRead re-reads by path is asked of its record - readTypedefs_'s pattern Type under the binding,
+the read class standing for the class being made (readStands), through the kernel at **Declared** (no class made, so nothing
+moves), the id step's values folded through `RecordLeaf` (new `Substituted::leaf`, foldArg's `wide`: `T::n` a static constant
+of the class `s` binds T to; set only here, so no other substitution changes) - and held against the type the re-read declared.
+
+| census (no check) | asked | disagree | uncarried | absent |
+| --- | --- | --- | --- | --- |
+| suite x86_64-linux | 956 | **0** | 83 | 0 |
+| suite x86_64-windows | 956 | **0** | 83 | 0 |
+| self-host x86_64-linux | 54,673 | **0** | 24 | 0 |
+| self-host x86_64-windows | 54,658 | **0** | 24 | 0 |
+
+**What is uncarried, by case:** (1) **`typedef ratio<num, den> type;` in ratio's own body** (and the probe's `R<num, den>`): the read
+keeps its own statics as the value 0 - `ratio<0,0>`, "a class template-id with an argument the binding does not carry" - since
+`num` names no parameter, dependentAhead says no and constantExpression folds the dependent static to 0. The record wants what the
+row says, an argument over a static a DepExpr naming it: dependentAhead true for a value-dependent static of the class being read,
+depPrimary a QualifiedParamName over the read class (readStands maps it to the class made, RecordLeaf reads its folded static) -
+a parser change under the flag. Suite: chrono-clocks 1 line, template-subst-ratio 1, thread-pool, thread-sleep-yield (ratio<0,0> 63
+in all), template-subst-bypath (R<0,0> 10 + the next 3); self-host: Driver.cpp (ratio<0,0> 19-20). (2) **"a member type whose class
+the binding does not carry"** (5 suite, 4 self-host): `typename ratio<R1::num * R2::num, ...>::type` - RecordLeaf folds the
+arguments, but the class `ratio<6, 1>` is not made yet at Declared; at Made (commit 2's walk) it would be made in the walk's place,
+the re-read's. **asked 956 < jumps 971 on the suite** (15): a re-read whose declarator does not return (a refusal inside the
+re-read, the unit's rc) is never asked - not traced.
+
+**Gates** (Linux against the REF 4be4e7b2; Windows): **g++ -Werror clean**; **identical under the flag x86_64-linux -O0 / -O1 / -O2
+1,031 / 0 each** - no changed emitted output in those; **censuses -check = m8r3rd10's of the same REF src, line for line: suite
+x86_64-linux 1,383 units, nonzero rc 355, class differ 0, body 23, re-entries under the check 26,302, made-class 2,345;
+x86_64-windows 379, 0, 22, 26,158, 2,343; self-host x86_64-linux 102 rc 0, class 0, body 11, made-class 74,347, re-entries
+471,886; x86_64-windows 102 rc 0, class 0, body 11, 74,325, 471,772** (m8r3rd10's 471,698 / 471,584 on its own src: +188 each, the
+self-host compiling this commit's Templates.cpp/.h - inferred, as m8r3rd10's +5 was); suite and self-host without the check above
+(class 0, nonzero 354 / 378, the static door 0, static record 773 / 481 all agreeing); exclusions: four citations re-pointed in
+**80aee89b** (Templates.cpp 2941 -> 2964, 2993 -> 3016, 3698 -> 3721, 5482 -> 5525, each line's text checked). **Windows: cl /W4
+/WX clean** (msvc\build.cmd of 9ff69cad, 120 s, /affinity 3FF); **names.sh 1,031 passed, 0 failed; overload.sh 46 agreed with
+clang, 0 differed**; **under -templates=subst names.sh 1,031 / 0, overload.sh 46 / 0**. **run.sh plain 1,375 passed, 0 failed;
+run.sh -templates=subst 1,375 / 0; subst.sh rc 0** (run -O0 / -O2 1,375 / 0); **the FULL self-compile 102 of 102 (186 s)**; static
+on the committed tree (80aee89b's EXCLUSIONS): exclusions rc 0 (554 / 4 = baseline), make comments 0 over the cap, memory gate
+lower than its baseline, ast-residue not raised, replay-residue 104 / 17 / 24 / 6 (unchanged), ide/generate.py up to date.
+**Owed of the gate: 21 of 24 identicals** - plain on all four targets and under the flag on x86_64-windows, arm64-darwin and
+tms6747 never got a slot in the hour (the box's two slots held by the wave's jobs and the lane's censuses) and were stopped by PID;
+by construction the commit changes nothing but census lines (the record is asked at Declared, which makes no class, and
+`Substituted::leaf` is set only in typedefRecord), as the three x86_64-linux identicals and the censuses' equal lines show.
+
+**What must not change, and did not:** every emitted file (the identicals); class differ 0; body differ lines and nonzero-rc
+units the REF's; `ratio`'s and `duration`'s types (the re-read still declares them; the record agrees wherever it carries).
+Frozen and untouched: 4m-4s and R3's other slices; no new `p_.tokens_[` or `p_.at_ =` in src/sema.
+
+**Owed (commit 2):** case (1)'s DepExpr in the read; the walk declaring each typedef from its record at **Made** (need under the
+leaf) in the re-read's place, so case (2) carries; then the re-read and its jump go, typedefByPath and ownTypedefAt deleted (the
+order among the statics from readOrder_'s typedefsAt), typedefCarried into the kernel's `why`, replay-residue lowered. No accepted
+lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf-{lbuild,q,lcen,one,job,ident,mt}.sh` (m8r3rd10's renamed), Mac
+boxkit/m8r3rf-{ship,winbuild,wtests}.sh; the census lines grep `typedef record`.
+
 ### A measure that went backwards: classes replayed between 0bb0f491 and 8a08674e (lane m8bis), 2026-11-27
 
 The census without the check (CXX1_TEMPLATE_CENSUS=1, -templates=subst, x86_64-linux) at 8a08674e: self-host 78,087
@@ -9990,3 +10131,34 @@ an inline namespace's alias prefix are not in `definitionAndAdl`'s keys (no case
 | owed | when | on whose word |
 | --- | --- | --- |
 | CLAUDE.md's rung-5 decision ("A template is instantiated by replaying its tokens, giving up two-phase lookup ...") amended; M8.5's two-phase results (R4-a - R4-c: undeclared names refused at the definition, a dependent call's candidates from the definition plus ADL, the open entry closed, feature-sweep's two-phase-lookup row refused as clang refuses it) cited there | at M8.6 (the deletion) or M8.9 (the close) - token replay still exists until M8.6, so the line stays true until then | the user's; no lane edits CLAUDE.md |
+
+## R3, slice 3R-f, second commit: typedefs from their records, and the re-read deleted (lane m8r3rf2, 2026-11-27)
+
+Lane m8r3rf2, branch m8-3rf2 from 32d13437 (m8-3rf merged with m8-bis). REF built from 32d13437 on Linux (g++ -Werror clean).
+**Work (1) and (2) committed, (3) not reached**: the hour went mostly to slot waits (two of eight minutes each behind m8r4f's
+and the coordinator's jobs) and the Windows box held GATE-WINDOWS-BUSY from 13:30 to the hour's end.
+
+- **0f6973e2** (src +18 / -1: ParserDependent.cpp +16, Parser.h +1, Templates.cpp 1 changed): `Parser::readStatic` - in a layout
+  read's template argument (dependentAhead with `angle`), a static data member of the class being read is dependent, and
+  depPrimary keeps it as a QualifiedParamName over the read class; typedefRecord's RecordLeaf substitutes through `own`
+  (readStands' map), so `ratio<num, den>` in ratio's own body folds to the made class's num and den. **b398a79f**: the EXCLUSIONS
+  citation ParserDependent.cpp:68 -> 77.
+- **679f7364** (ParserDependent.cpp 3 changed, Templates.cpp 1 changed; the branch's src/ +19 / -2 in all): typedefRecord asks the record at Made (`need`), so `typename ratio<R1::num * R2::num, ...>::type`'s class is made in
+  the re-read's place; and readStatic asks classStack_.back(), not currentClass_ - 0f6973e2's never fired (a class body's read
+  pushes classStack_ and leaves currentClass_ alone; candidate b's census showed `R<0,0>` 78 unchanged).
+
+**THE MEASURE** (census without the check, suite x86_64-linux, the NEW at the second commit; the REF's own census not taken -
+slot time): **typedef record asked 959, disagree 0, uncarried 83, absent 0** (m8r3rf's 956 / 0 / 83 / 0 on 4be4e7b2); member-typedef
+re-entries **973** (not lowered: the re-read stays); **classes 2,676 / made 2,653 / replayed 23 = the base, not risen**; class
+differ 0, body differ 0, nonzero rc 354, static record 773 / 0 disagree. What moved: the 78 class template-id lines now name the
+argument the read kept - `R<$X10{... R<$P0,$P1>$read0 ... num}, ...>` where 0f6973e2's and m8r3rf's read `R<0,0>` - so (1)'s read
+is done; the fold under the binding still does not carry it (RecordLeaf through `own` is not reached by the id step's argument
+fold for this DepExpr - not traced), and the 5 dependent member types stay uncarried at Made too. Self-host and x86_64-windows
+not measured at this commit (the self-host census for candidate b was stopped by PID for c's build). **Emitted output: not
+measured by identical.sh** (owed); by the census, nothing the class doors make or replay changed.
+
+**Not reached (owed):** the walk declaring each typedef from its record and the re-read and its jump deleted; typedefByPath and
+ownTypedefAt deleted; typedefCarried's callers 2 -> 0 (still 2); replay-residue 104 / 17 / 24 / 6 unchanged; the gate (identical
+on four targets both ways, run.sh, subst.sh, -check censuses, the full self-compile, static, Windows cl / names / overload).
+No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf2-{lbuild,q,lcen,one,job,ident,tdsum}.sh` (m8r3rf's
+renamed; tdsum sums the typedef record, the member-typedef re-entries and classes made / replayed), Mac boxkit/m8r3rf2-ship.sh.
