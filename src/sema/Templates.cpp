@@ -1643,14 +1643,19 @@ private:
 // 3R-f: a typedef record's leaf - `T::n` a static constant of the class `s` binds T to, as the program declared it (no class made).
 class RecordLeaf : public Templates::FoldLeaf {
 public:
-    RecordLeaf(const Templates *t, const Templates::Substituted *s) : t_(t), s_(s) {}
+    RecordLeaf(const Templates *t, const Templates::Substituted *s) : why(nullptr), t_(t), s_(s) {}
     bool leaf(const DepExpr *e, long long *out) const {
-        if (e->op != DepExpr::QualifiedParamName) return false;
-        const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::Declared);
+        if (e->op != DepExpr::QualifiedParamName) return why = "leaf: no static", false;
+        const Templates::Substitution mapped = t_->substitute(*s_, e->type, Templates::Mapped);     // the read class: readStands' map first
+        const Templates::Substitution r = mapped.carried() ? mapped : t_->substitute(*s_, e->type, Templates::Declared);
         const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
         const Type::StaticMember *m = u != nullptr && u->isStructOrUnion() ? u->findStaticMember(e->name) : nullptr;
+        if (u == nullptr) why = r.why != nullptr ? r.why : "leaf: no class";
+        else if (m == nullptr) why = u->isStructOrUnion() ? "leaf: no such static" : "leaf: no class type";
+        else if (!m->folded) why = "leaf: a static not folded";
         return m != nullptr && m->folded && ((*out = m->value), true);
     }
+    mutable const char *why;
 private:
     const Templates *t_;
     const Templates::Substituted *s_;
@@ -5321,7 +5326,7 @@ void Templates::typedefRecord(std::size_t start, const Substituted &s, const Typ
         const RecordLeaf statics(this, &own);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
         own.leaf = &statics;
         const Substitution u = need(own, td.second);     // at Made: `ratio<R1::num * R2::num, ...>::type`'s class made in the re-read's place
-        if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + " | " +
+        if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + (statics.why != nullptr ? std::string(" (") + statics.why + ")" : "") + " | " +
                                       (u.at != nullptr ? Parser::conversionSpelling(u.at).substr(0, 60) : std::string("?"))]++;
         else if (u.type != t) typedefWhy_["~disagree: " + n + " " + Parser::conversionSpelling(u.type).substr(0, 50) + ", the re-read's " +
                                           Parser::conversionSpelling(t).substr(0, 50)]++;
