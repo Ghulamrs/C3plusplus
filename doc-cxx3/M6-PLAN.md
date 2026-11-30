@@ -5575,3 +5575,11 @@ on both x86 under the flag. Census (-templates=subst, -check=templates): suite c
 (not risen; +2 = the probe's), self-host 78,761 (x86_64-linux) and 78,722 (x86_64-windows) all made, **replayed 0**; class
 differ 0 units; "a member typedef" re-entries **0** on both ABIs, suite and self-host. Windows' names.sh / overload.sh: lane
 m8wo5's.
+
+**m6d-w58's wave landed, 2026-12-01 (gate m6dw58h at 387db8b3 against main d7116ec7: 40 passed, 0 failed, no rows; 58
+minutes).** 3R-f's step 3 (typedefs declared from their records, the re-read deleted: typedefByPath and ownTypedefAt gone,
+typedefCarried retired; the incomplete-class fault mended - argsUnder keeps a typedef's written value inside its substitution at
+Made) and R5-b's second step (`this->m`, the census split by object). The first gate m6dw58g failed one step: names.sh on
+template-subst-thismember at x86_64-linux - a class template's constructor's extra C1, the difference implicit-move.nonames
+records; 387db8b3 gives it that .nonames. **replay-residue 104/17/24/6 -> 101/16/24/6; "a member typedef" re-entries 0;**
+classes replayed suite 23, self-host 0, both ABIs.
