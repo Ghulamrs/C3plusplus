@@ -5537,3 +5537,15 @@ which tms6747 on Windows read as a difference). m6dw56g's other failures were th
 levels: names bound at the template's definition as clang binds them, where main bound them at instantiation.** Classes
 made: suite 2,677 of 2,700 (23 replayed), self-host every class on both ABIs; replay-residue 104/17/24/6. wave-expected
 emptied.
+
+**Wave m6d-w57: four branches merged (lane m8w57, finished by the coordinator), 2026-11-30.** On main 572f84b5: m8-r4dd
+452a9942 (R4-d: a non-dependent call keeps the read's choice) = fb8270f1; m8-r5c fb20f9ed (R5-a's census taken) = 0b5059e6;
+m8-r5bm 810ac1f4 (R5-b: memberObjectClass, member chains over a bound class) = 944c2a65; m8-r4ee 9ab3a843 (R4-e: six
+non-dependent errors refused at the definition, [temp.res]/8; R4's over-acceptances 8 -> 2) = f1fc9cda, and its plan line
+684ec810. src/ merged clean (Overload.cpp and ParserExpr.cpp keep both sides); four Templates.cpp citations re-pointed (3785,
+5612, 3080, 3028). **Measured on Linux at f1fc9cda against 572f84b5:** g++ -Werror 0 warnings; exclusions 130 sites 0 uncited
+0 stale; ast-residue not raised, memory-gate lower, comments 0 over; replay-residue 104/17/24/6; the FULL self-compile 102 of
+102; run.sh 1,402 passed 0 failed plain and under -templates=subst; identical: only two-phase-nondependent-bound differs, at
+four targets and three levels (12 rows); census: suite classes 2,699 / 2,676 made / 23 replayed, self-host 78,722 all made on
+both ABIs, no class differ. subst.sh's template-subst-spec lines moved with R5-b (covered and made 5 -> 6, the "no data member
+reached by name" replay gone): tests/subst.sh updated. Windows' names.sh / overload.sh were taken per branch (m8wo3, m8wo4).

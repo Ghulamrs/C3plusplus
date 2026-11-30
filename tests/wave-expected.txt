@@ -3,3 +3,17 @@
 # x86_64-linux, x86_64-windows (both spellings), arm64-darwin; <level> 0, 1 or 2. identical, identlnx, identwin,
 # identa64 and emit pass only when the outputs that differ from the wave's base (-w) are exactly these rows; cycles
 # lets a WORSE row through only for a case named here at tms6747 2. A wave empties this file when it lands.
+# m6d-w57: R4-e's six refused cases (two-phase-syntax-error-in-body, -nondependent-conversion, -nondependent-arity,
+# -void-returns-value, -break-outside-loop, -nondependent-member-missing) have a .error, which identical.sh skips: no rows.
+two-phase-nondependent-bound arm64-darwin 0 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound arm64-darwin 1 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound arm64-darwin 2 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound tms6747 0 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound tms6747 1 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound tms6747 2 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound x86_64-linux 0 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound x86_64-linux 1 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound x86_64-linux 2 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound x86_64-windows 0 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound x86_64-windows 1 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
+two-phase-nondependent-bound x86_64-windows 2 R4-d (M8.5): a non-dependent call keeps the read's choice, as clang - main resolved it again at instantiation
