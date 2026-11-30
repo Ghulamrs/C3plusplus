@@ -5602,3 +5602,10 @@ Made) and R5-b's second step (`this->m`, the census split by object). The first 
 template-subst-thismember at x86_64-linux - a class template's constructor's extra C1, the difference implicit-move.nonames
 records; 387db8b3 gives it that .nonames. **replay-residue 104/17/24/6 -> 101/16/24/6; "a member typedef" re-entries 0;**
 classes replayed suite 23, self-host 0, both ABIs.
+
+**m6d-w59's wave landed, 2026-12-01 (gate m6dw59g at ced53b32 against main 4f8e83b3: 40 passed, 0 failed, no rows; 48
+minutes).** R5-b's third step (a pseudo-destructor through `p[i]`, `*p` or `p->` made - `<vector>`'s `items_[n].~T()`;
+self-host bodies made +1,765), R4-e2 (dt08 refused as clang refuses it - "write `typename`" made the program's; R4's
+over-acceptances 2 -> 1, dt15 named outside R4) and R4-f's close (measured: the late-name case refused as clang, feature-sweep
+89/6/0/1, open.sh 34/0). subst.sh's ceilings re-recorded where R4-e2 lowered them. Classes replayed: suite 23, self-host 0,
+both ABIs; replay-residue 101/16/24/6. wave-expected emptied.
