@@ -9815,3 +9815,4 @@ x86_64-windows 6,186 (both spellings) compared each, -O0/-O1/-O2; run.sh under t
 0 failed (run and typed at -O0/-O2 0 failed, self 102 of 102; it notes 2 and 1 counts below the record - not re-recorded here,
 no accepted lines). **Not run:** the probe template-subst-kinds and Windows cl/names/overload (the Windows box was not used:
 nothing in src/ moved since b0ca1857's gates); M6d's S8a-S8h, none started.
+**Windows at 0157b402 (lane m8wo3, 2026-11-30):** cl /W4 /WX alone 69 s, 0 warnings; names.sh 1,031 passed, 0 failed plain and under `-templates=subst` (20 `.nonames` rows OPEN, the register's); overload.sh 46 agreed, 0 differed both ways.
