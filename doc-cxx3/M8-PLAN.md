@@ -10762,3 +10762,16 @@ the next shape, 7 in the suite, none in the self-host).
 
 **Next by count:** the 4,627 qualified free functions over a type-dependent argument (`std::` calls - R5-c step (2)/(3)), the
 2,349 dependent names, then `o.f(x)` over a class argument or a default (604).
+
+**Gate (Linux, at c5094cd8 against REF a72c0683; g++ the probe's oracle):** g++ -Werror rc 0; FULL self-compile stage 0
+**102 of 102** (141 s); run.sh **1,408 / 0** plain and under the flag; static: exclusions 0 uncited / 0 stale after the four
+re-pointed citations, comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date; identical.sh
+x86_64-linux -O0/1/2 plain **3,129 compared, 0 differ**; **under `-templates=subst` 3,129 compared, 30 DIFFER** - ten cases at
+every level (deque-both-ends, include-map-set, library-self-compile-pieces-2, map-move-only-mapped, map-set-comparator,
+map-set-node-stability, member-template-body-unchosen, static-local-braced-list and two more): bodies the made path now emits
+differ from the replay's though each runs right. **Not traced in the hour: a blocker for the merge** (the made implicit call's
+emission against the replay's - a callee's use or inline emission order is the first suspect). tests/subst.sh at c5094cd8: 4
+FAIL lines, all the census suffix on exact-line probes; da7aee0b moves template-subst-mcall's three; **template-subst-fwd's
+"subst (3)" line is owed** (its explicit-argument refusals are now split by callee). **Owed by name:** the 30 differ, subst.sh
+re-run, identical on x86_64-windows, arm64-darwin and tms6747 both ways, -check=templates censuses on both ABIs, the
+x86_64-windows censuses, clang's .expected, cl /W4 /WX, names.sh, overload.sh. No accepted lines, no wave-expected rows.
