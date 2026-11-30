@@ -5556,3 +5556,22 @@ minutes).** R4-d (a non-dependent call keeps the read's choice: two-phase-nondep
 dt15 left), R5-a's census entry, R5-b's member chains (template-subst-spec's body made: subst.sh 5 -> 6). Classes made:
 suite 2,676 of 2,699 (23 replayed), self-host 78,722, every class, both ABIs; replay-residue 104/17/24/6. wave-expected
 emptied.
+
+**Wave m6d-w58: two branches merged (lane m8w58), 2026-12-01.** On main d7116ec7: m8-3rf4 9f0d958e (3R-f step 3: typedefs
+from their records, the re-read deleted - typedefByPath, ownTypedefAt gone) = 8d01fe6a; m8-r5bn 5abfb849 (R5-b second step:
+`this->m` made, the census split by object) = 6e820d1b. src/ auto-merged both times; M8-PLAN kept both sides; four
+Templates.cpp citations re-pointed twice, to their messages' merged lines (3848, 5652, 3143, 3091). 1332ce4a: the probe
+template-subst-thismember's constructor moved out of line (m8wo5's names.sh found its inline C1 names unmatched on
+x86_64-linux; CLAUDE.md's rule); .expected unchanged - cxx3 plain and under -templates=subst and g++ print it, Cell's C1/C2
+names = g++'s. **Measured on Linux at 6e820d1b against d7116ec7:** g++ -Werror 0 warnings; exclusions 130 sites 0 uncited
+0 stale (outside 554, broken 95 = baseline); ast-residue not raised (node-refs 298); memory-gate lower; comments 0 over;
+**replay-residue 101/16/24/6** (104/17/24/6 -> the merged baseline, nothing lower to record); the FULL self-compile 102 of
+102 (165 s); run.sh 1,403 passed 0 failed plain and under -templates=subst; subst.sh 0 failed (run -O0/-O2 1,403/0, typed
+1,031/0; no template-subst-* expectation moved); identical plain: 0 differ on tms6747, x86_64-linux, arm64-darwin (1,040
+each) and x86_64-windows (2,080) at -O0/1/2; under the flag 0 differ on both x86 at three levels - **no rows** (the new probe
+compiles the same under both exes: identical runs both in the wave's tree, and `this->m` changes only what -templates=subst
+makes, not its output); the probe at 1332ce4a against d7116ec7, by hand: the same at four targets x three levels plain and
+on both x86 under the flag. Census (-templates=subst, -check=templates): suite classes 2,701 / 2,678 made / **23 replayed**
+(not risen; +2 = the probe's), self-host 78,761 (x86_64-linux) and 78,722 (x86_64-windows) all made, **replayed 0**; class
+differ 0 units; "a member typedef" re-entries **0** on both ABIs, suite and self-host. Windows' names.sh / overload.sh: lane
+m8wo5's.
