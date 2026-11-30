@@ -10175,3 +10175,31 @@ ABIs (the node-kind table - bodies held and held back alone, suite and self-host
 subst.sh, run.sh under the flag, the REF-vs-NEW census comparison (sums and classes made/replayed unchanged), the probe
 template-subst-kinds, Windows cl/names/overload; then each later R5 slice's real measure written into R5's slice table.
 Re-run with boxkit/m8r5b-ship.sh, m8r5b-build.sh, m8r5b-job.sh, m8r5b-sum.sh.
+
+## R4, slice R4-e: an unused body's non-dependent part (lane m8r4ee, 2026-11-30)
+
+Base 8eed1362 (wave m6d-w56's tip). **src/ +25 / -14** (b61655d0; Source.h/.cpp, ParserExpr.cpp, ParserOverload.cpp,
+ParserStmt.cpp, Overload.cpp, Templates.cpp). As R4-e's row writes it ([temp.res]/8), on R4-a's path: `SubstitutionFailure`
+gains `body`; `Source::failProgram(pos, message, read)` throws the failure marked `lookup` and `body` when `read` and a trial is
+open, else is `fail`; readDeclaration raises it as R4-a's, citing "[temp.res]/8" where `body` is set. **The named list** (each
+site passes `patternBody_`, narrowed where the reason could depend on an argument): "expected an expression" (dt01);
+checkAssignable's `refuse` - a conversion and a value returned from a void function (dt05, dt09) - reached only past its own
+return for a dependent target or operand; Overload's "no function called 'g' takes these N argument(s)" when no candidate's
+count fits, no object, and (by resolveOverload's earlier return) no dependent argument (dt06); `break` and `continue` outside a
+loop (dt11); `.` and `->` over a type that is neither a class nor dependent (dt13). Every other unread reason falls back as before.
+**Each reason's census at the base** (m8r4a's measure (c), both ABIs): none of the six texts is among the suite's 17 unread
+reads (8 units) or the self-host's 2 definitions (25 units) - so 0 in every clang-accepted program the suite and self-host hold.
+
+**Cases** (8d8ffbe8): `tests/cases/two-phase-{syntax-error-in-body, nondependent-conversion, nondependent-arity,
+void-returns-value, break-outside-loop, nondependent-member-missing}` - p150 dt01, dt05, dt06, dt09, dt11, dt13, each with its
+provenance line (bodies byte-equal to c482b4ed's) and a `.error` holding cxx3's text; clang 19.1.5's gnu run refuses all six
+(m8r4a's `m8r4a-conf-gnu.txt`). EXCLUSIONS.md's four Templates.cpp citations +1 (521c58f3).
+
+**THE MEASURE: not taken.** The lane's Linux build waited in `~/slot`'s queue from 20:26 to past 21:06 (the slots held by
+m8r5c's, m8r3rf5's and m8r4dd's chains and a tms6747 shard; the REF of 8eed1362 built at 20:50, g++ -Werror 0 warnings), and the
+Windows box held GATE-WINDOWS-BUSY (gate m6dw56h, its cl builds running) through the hour - no Windows job was started.
+**Owed, all of it:** the lane's g++ -Werror build; the six probes plain and under `-templates=subst` (R4's over-acceptances 8 ->
+2 expected); measure (a) over p144 + p150; run.sh both ways on Linux and Windows; the FULL self-compile; subst.sh; open.sh;
+the static gates (citations re-pointed by reading, not by the tool); identical against the REF on four targets; `-check=templates`
+census (classes made / replayed must not rise); cl /W4 /WX, names.sh, overload.sh. Not built: the `unread-gap` census line and its
+only-down gate. Re-run: `boxkit/m8r4ee-ship.sh`, `m8r4ee-lin.sh b|p|conf|gate|id|idw`, `m8r4ee-wb.sh`, `m8r4ee-ws.sh`.
