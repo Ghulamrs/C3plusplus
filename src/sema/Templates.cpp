@@ -6304,7 +6304,7 @@ std::vector<TemplateDecl> Templates::operatorTemplates(const std::string &name,
     std::vector<TemplateDecl> got;
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator it = fnTemplates_.find(name);
     if (it == fnTemplates_.end()) return got;
-    std::vector<std::string> reach = p_.lookup_.associatedPrefixes(operands);
+    std::vector<std::string> reach = p_.lookup_.associatedPrefixes(operands, true);
     std::string enclosing;
     reach.push_back(enclosing);
     for (const std::string &n : p_.namespaceStack_) reach.push_back(enclosing += n + "::");
