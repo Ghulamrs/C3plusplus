@@ -3,3 +3,5 @@
 # x86_64-linux, x86_64-windows (both spellings), arm64-darwin; <level> 0, 1 or 2. identical, identlnx, identwin,
 # identa64 and emit pass only when the outputs that differ from the wave's base (-w) are exactly these rows; cycles
 # lets a WORSE row through only for a case named here at tms6747 2. A wave empties this file when it lands.
+# m6d-w60 (lane m8w60): no rows - identical 0 differ plain at four targets x three levels and under -templates=subst on both
+# x86; template-subst-destructorbyname is new (the same under both exes), so identical compares it and finds it equal.

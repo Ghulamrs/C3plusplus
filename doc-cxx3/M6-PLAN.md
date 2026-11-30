@@ -5609,3 +5609,19 @@ self-host bodies made +1,765), R4-e2 (dt08 refused as clang refuses it - "write 
 over-acceptances 2 -> 1, dt15 named outside R4) and R4-f's close (measured: the late-name case refused as clang, feature-sweep
 89/6/0/1, open.sh 34/0). subst.sh's ceilings re-recorded where R4-e2 lowered them. Classes replayed: suite 23, self-host 0,
 both ABIs; replay-residue 101/16/24/6. wave-expected emptied.
+
+**Wave m6d-w60: R5-b's fourth step merged (lane m8w60), 2026-12-01.** On main 6413a25c: m8-r5bd a72c0683 (R5-b fourth step:
+a bound class's destructor called by name, `p->~T()` of a class with a non-virtual destructor, made; a virtual one refused by
+name; probe template-subst-destructorbyname) = c6064943 - no conflict (EXCLUSIONS re-pointed by the lane, src/ auto-merged).
+No src/ mend. **Measured on Linux at c6064943 against 6413a25c:** g++ -Werror 0 warnings; exclusions 130 sites 0 uncited 0
+stale (outside 554, broken 95 = baseline); ast-residue not raised (node-refs 298); replay-residue 101/16/24/6 (not raised);
+memory-gate lower; comments 0 over; the FULL self-compile 102 of 102 (161 s); run.sh 1,407 passed 0 failed plain and under
+-templates=subst; **subst.sh 0 failed** (run -O0/-O2 1,407/0, typed 1,033/0; ceilings cases 16/16, self 26/26). Re-recorded with
+`SUBST_RECORD=1 sh tests/subst.sh` (then 0 failed, no advisory): subst-cases.ceiling class-members bodies 13,709 -> 13,712 (the
+probe's). identical plain: 0 differ on tms6747, x86_64-linux, arm64-darwin (1,042 each) and x86_64-windows (2,084) at -O0/1/2;
+under the flag 0 differ on both x86 at three levels - **no rows** (the new probe compiled and equal under both exes; a `#`
+line in wave-expected). Census (-templates=subst): suite classes 2,709 / 2,686 made / **23 replayed** (not risen), self-host
+78,761 (x86_64-linux) and 78,722 (x86_64-windows) all made, **replayed 0**; **falling back on the self-host 86,012 / 86,092**
+(88,767 / 88,847 at m6d-w59); suite falling back 6,761; class differ 0 units; "a member typedef" re-entries **0** on both ABIs.
+Windows (lane m8wo7, at a72c0683): cl /W4 /WX 0 warnings; the probe under clang 19.1.5 = .expected (with the project's headers,
+MSVC's <new> needing C++14); overload.sh 46/0 both ways; names.sh 1,042 passed 0 failed both ways.
