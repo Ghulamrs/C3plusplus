@@ -42,7 +42,7 @@ static void bodyHolds(const syntax::Tree &st, syntax::NodeId body, const std::st
         const bool refused = n.kind == K::StringLit || n.kind == K::WordLit || n.kind == K::Sizeof || n.kind == K::New || n.kind == K::Delete ||
             n.kind == K::Throw || n.kind == K::Lambda || n.kind == K::Other || n.kind == K::Switch || n.kind == K::Case || n.kind == K::Default ||
             n.kind == K::Goto || n.kind == K::Label || n.kind == K::Try || n.kind == K::Catch || n.kind == K::Typedef || n.kind == K::MemInit ||
-            (n.kind == K::Conditional && door == "member");
+            (door == "member" && n.kind == K::Conditional);
         if (refused) byKind.insert(syntax::kindName(n.kind));
     }
     for (const std::string &k : held) bodyKinds["holds|" + door + ": " + k]++;
