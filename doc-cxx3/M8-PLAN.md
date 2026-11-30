@@ -9613,3 +9613,27 @@ failing unit prints none. Next: which arm of specializationIn refuses the id `If
 partial (the `readPartials_` test, or argsUnder), print its why under the probe, and carry it; then commits 1-2 and the gate
 (all owed: identical.sh, run.sh, subst.sh, censuses, the FULL self-compile, static gates; Windows cl /W4 /WX, names, overload -
 GATE-WINDOWS-BUSY stood the whole 20-minute wait). src/ unchanged.
+
+**Lane m8r3rf7 (2026-11-30, one hour, Windows only, cl): the fault mended, measured by census; nothing committed but this
+paragraph, because run.sh was not measured.** A probe (R7_SAY) named the arm:
+**argsUnder**, not `readPartials_`. `If<true, $T0, $T0 *>` is a read id whose first argument is a written value; argValued folds
+only a parameter or an expression, and a written value was kept only in a renamed stand-in's list (3t). So the record of
+`If<...>::type` was "a class template-id with an argument the binding does not carry". A template with no partial never
+reached this: its member typedef resolves while the read is made. The mend has two parts:
+- `recordWritten_`: inside typedefRecord's substitution at Made, argsUnder keeps an id's written value, except in a partial's read
+  class. It is cleared around makeId, so a class made there reads its own ids as before. Keeping the value everywhere at Made
+  (the first try) broke 7 cases: a class's own `V<N>` is a cleared id whose value reads as a written 0 (array length 0).
+- **RecordLeaf** makes the leaf's class at the typedef's place (`At{pos}`) after readStands' map, where it only looked up
+  (Declared). template-subst-bypath's Pick (`If<IsPtr<U>::value, U, U *>`) failed on that: IsPtr<char> was not made.
+
+Commit 1 is kept as boxkit/m8r3rf7-3a.patch (over a6947058, with the 3a draft: Templates.cpp +32 / -36, Templates.h +3 / -2,
+EXCLUSIONS citations 2971/3023/3728/5549). Both commits are boxkit/m8r3rf7-3ab.patch (citations 2971/3023/3728/5532).
+**THE MEASURE (x86_64-windows, cxx3-msvc.exe built by cl /W4 /WX with 0 warnings, REF a6947058 beside it):** under
+-templates=subst, p7 prints 8 and q2 prints 1 (clang's answers). The census over tests/cases covered 1,383 units, nonzero rc
+378, the same set as REF's. Classes total / made / replayed: 2,676 / 2,653 / 23, equal to REF's. Typedef record asked 973 /
+uncarried 0, and no unit says "no size". Exclusions: 0 uncited, 0 stale. **Both commits together measure the same**: p7 8, q2 1; nonzero 378 (REF's set);
+2,676 / 2,653 / 23; asked 973 / uncarried 0; 0/0; cl 0 warnings. **run.sh was not measured (owed, both trees, plain and the flag).**
+A defect of the lane: its suites step ran plain and the flag in one tree, so both wrote one tests/out-run and the result is void.
+They need two trees (as m8wo3 used them); a third pair would also have overrun the box's processors.
+**Owed to Linux:** identical.sh (four targets both ways), the self-host census on both ABIs, the FULL self-compile, g++ -Werror,
+subst.sh; Windows names.sh / overload.sh.
