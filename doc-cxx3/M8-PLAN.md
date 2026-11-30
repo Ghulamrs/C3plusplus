@@ -10296,3 +10296,31 @@ ide/generate.py --check up to date; Windows cl /W4 /WX clean. **Owed to the wave
 m6dw56h and three lanes): identical.sh against a REF on four targets, plain and under the flag; run.sh and subst.sh; the
 self-compile 102 of 102 (the self-host census compiled 102 of 102 rc 0 under `-templates=subst`, which is not the gate's
 stage 0); the census against REF (units differing); names.sh and overload.sh on Windows. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-b, second step: the member's object (lane m8r5bn, 2026-11-30)
+
+Base 810ac1f4 (m8-r5bm); commit ba225ec2. **src/ 58 lines added, 2 deleted** (Templates.cpp +56: `memberObjectShape`, the
+census's split, and `thisObjectClass`, three lines in substShape's Member case and one in `memberObjectClass`; Templates.h +2).
+One commit, not two: the census alone would have left the four EXCLUSIONS citations it moves stale at its own commit.
+(1) **The census line owed**: the refusal "a member that is no data member of a bound class reached by name" now ends "; its
+object <shape>" (counts only). (2) **`this->m` and `(*this).m` made**: `this` under the binding points to the member door's
+own class (readStands puts it in `s`), so its member is reached as a bound name's is; a member the class declared itself
+(`declaredIn` null) is accessible through `this` at any access - the class being made is the right class, and no parser
+current class is asked. A base's non-public member through `this` still refuses as access (S8b's split).
+
+**THE MEASURE** (`boxkit/m8r5bn-cen.sh`, `m8r5bn-sum.sh`, x86_64-linux): **self-host's 6,189 by object: an element or `*p` of
+a name 4,656, a cast 918, a call's result 615; `this->` 0, `(*this).` 0, an overloaded operator's result 0, an element of a
+member 0, a name 0.** So `this->m` is not where the self-host's bodies are (the parser resolves those it can): the self-host's
+Member first reasons stay **7,533** (6,189 / 558 / 786), function door 18; classes made 78,568 / replayed 0 (not risen);
+falling back 90,449. Suite (1,404 units, the probe added): member door Member **179 -> 173** - `this->` **7 made**, one of them
+now refused as access (22 -> 23); bodies made up by 7; classes made 2,679 / replayed **23** (+2 made = the probe's two
+specializations; replayed not risen). The next shape by count is `p[i].m` / `(*p).m` over a name whose type is no bound
+class (4,656; the name's type not yet split - a pointer to an unbound class, or one the read left dependent) - then a cast's
+object (918) and a call's result (615).
+
+**Gates (Linux):** g++ -Werror rc 0; probe `template-subst-thismember` = .expected plain and under `-templates=subst`, g++'s
+answer the same (clang's owed: Windows was not free), under `-check=templates` member (8) covered, made (8) equal (two meminit
+bodies replay); static: exclusions 0/0 after re-pointing four citations (+56), comments 0 over, memory gate, ast-residue,
+replay-residue rc 0, ide up to date. tests/subst.sh's `template-subst-spec` probe lines (made (5), the member refusal) already
+fail at 810ac1f4 - m8r5bm's chain made `w.in.a` - and print the same at ba225ec2; the wave records them again. The rest of
+the gate is in boxkit/m8r5bn-handover.md; what the hour did not reach is owed there by name.
