@@ -10195,8 +10195,10 @@ void-returns-value, break-outside-loop, nondependent-member-missing}` - p150 dt0
 provenance line (bodies byte-equal to c482b4ed's) and a `.error` holding cxx3's text; clang 19.1.5's gnu run refuses all six
 (m8r4a's `m8r4a-conf-gnu.txt`). EXCLUSIONS.md's four Templates.cpp citations +1 (521c58f3).
 
-**THE MEASURE: not taken.** The lane's Linux build waited in `~/slot`'s queue from 20:26 to past 21:06 (the slots held by
-m8r5c's, m8r3rf5's and m8r4dd's chains and a tms6747 shard; the REF of 8eed1362 built at 20:50, g++ -Werror 0 warnings), and the
+**THE MEASURE: not taken.** The lane's Linux build waited in `~/slot`'s queue from 20:26 (the slots held by m8r5c's,
+m8r3rf5's and m8r4dd's chains and a tms6747 shard; the REF of 8eed1362 built at 20:50, g++ -Werror 0 warnings) until the lane's
+own outer `timeout 1500` ended it at 20:51, still queued - a fault of the lane's (the queue wait sat inside the job's cap), not
+seen until 21:14; and the
 Windows box held GATE-WINDOWS-BUSY (gate m6dw56h, its cl builds running) through the hour - no Windows job was started.
 **Owed, all of it:** the lane's g++ -Werror build; the six probes plain and under `-templates=subst` (R4's over-acceptances 8 ->
 2 expected); measure (a) over p144 + p150; run.sh both ways on Linux and Windows; the FULL self-compile; subst.sh; open.sh;
