@@ -315,6 +315,8 @@ public:
                            std::vector<syntax::NodeId> *requests);     // requests: calls a function template answers
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
+    const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
+    const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                 std::size_t *chosen, const Type **full);     // why `o.f(x)` replays, or empty
     std::string valueCast(syntax::NodeId id, const Substituted &s);     // why a cast to no reference replays, or empty

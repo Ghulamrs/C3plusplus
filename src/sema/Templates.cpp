@@ -1302,6 +1302,7 @@ const Type *Templates::memberObjectClass(syntax::NodeId member, const Substitute
     if (st.node(*inner).kind != syntax::Kind::Member || p_.resolutions_.count(inner->v) != 0) return nullptr;
     syntax::NodeId deeper;
     const Type *k = boundObjectClass(*inner, s);
+    if (k == nullptr) k = thisObjectClass(*inner, s);
     if (k == nullptr) k = memberObjectClass(*inner, s, &deeper);
     const std::string &t = st.text(*inner);
     const std::string name = t.size() > 1 ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : std::string();
@@ -1313,6 +1314,58 @@ const Type *Templates::memberObjectClass(syntax::NodeId member, const Substitute
     if (c == nullptr || !c->unqualified()->isStructOrUnion()) return nullptr;
     const bool own = !arrow && !(element && m->type->isPointer());     // the object's own subobject: its cv is the object's
     return own && k->isConst() && !m->isMutable ? p_.types_.withConst(c) : c;
+}
+
+// R5-b: `this->m` or `(*this).m` - the class `this` points to under the binding, cv as the member function's, when it is one
+// bound (a member door's own class stands last in `s`, readStands); else null.
+const Type *Templates::thisObjectClass(syntax::NodeId member, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    if (st.node(member).count != 1) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const bool deref = !arrow && st.node(o).kind == syntax::Kind::Unary && st.text(o) == "*" && st.node(o).count == 1;
+    if (deref) o = st.child(o, 0);
+    if ((!arrow && !deref) || st.node(o).kind != syntax::Kind::This) return nullptr;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    const Type *c = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+    c = c != nullptr && c->isPointer() ? c->pointee() : nullptr;
+    for (std::size_t q = 0; c != nullptr && q < s.to.size(); q++)
+        if (c->unqualified() == boundTo(s.to[q])) return c;
+    return nullptr;
+}
+
+// R5-b's census: the shape of the object of a member substShape refuses as reached by no name - counts only, nothing made.
+const char *Templates::memberObjectShape(syntax::NodeId member, const Substituted &s) const {
+    typedef syntax::Kind Kind;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    if (st.node(member).count != 1) return "other";
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const Kind k = st.node(o).kind;
+    if (k == Kind::This) return arrow ? "this->" : "other";
+    if (k == Kind::Unary && st.text(o) == "*" && st.node(o).count == 1 && st.node(st.child(o, 0)).kind == Kind::This) return "(*this).";
+    if (k == Kind::Call) return "a call's result";
+    if (k == Kind::Member) return "a member";
+    if ((k == Kind::Subscript || k == Kind::Unary) && p_.resolutions_.count(o.v) != 0) return "an overloaded operator's result";
+    if ((k == Kind::Subscript || k == Kind::Unary) && st.node(o).count >= 1) {
+        const Kind x = st.node(st.child(o, 0)).kind;
+        return x == Kind::Member ? "an element or *p of a member" : x == Kind::Name ? "an element or *p of a name" : x == Kind::This ? "*this" : "an element or *p of another";
+    }
+    if (k != Kind::Name) return syntax::kindName(k);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    const Type *c = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+    if (c != nullptr && c->isReference()) c = c->referent();
+    if (c != nullptr && arrow) c = c->isPointer() ? c->pointee() : nullptr;
+    if (c == nullptr || !c->unqualified()->isStructOrUnion()) return "a local or parameter of no class";
+    const std::string &t = st.text(member);
+    const std::string name = t.substr(arrow ? 2 : 1);
+    if (name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
+        return "a local or parameter of a class, no data member of that name";
+    for (std::size_t q = 0; q < s.to.size(); q++)
+        if (c->unqualified() == boundTo(s.to[q])->unqualified()) return "a local or parameter of a bound class";
+    return "a local or parameter of a class not bound";
 }
 
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
@@ -1424,13 +1477,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0) continue;     // a member call's callee: boundMemberCall's
                 syntax::NodeId inner;
                 const Type *c = boundObjectClass(id, s);
+                const Type *self = c == nullptr ? thisObjectClass(id, s) : nullptr;     // through `this`: its own members at any access
+                if (self != nullptr) c = self;
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
-                    return "a member that is no data member of a bound class reached by name";
+                    return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
                 const Member &m = *c->unqualified()->findMember(name);
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
-                if (m.access != Access::Public) return "a bound class's member other than public, whose access the replay checks";
+                if (m.access != Access::Public && (self == nullptr || m.declaredIn != nullptr))
+                    return "a bound class's member other than public, whose access the replay checks";
                 if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end()))
                     return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
                 if (m.inVirtualBase != nullptr || m.anonUnion != nullptr || m.ambiguous)
