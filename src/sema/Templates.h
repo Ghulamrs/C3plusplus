@@ -323,6 +323,8 @@ public:
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                 std::size_t *chosen, const Type **full);     // why `o.f(x)` replays, or empty
+    std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen,
+                                   const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     std::string valueCast(syntax::NodeId id, const Substituted &s);     // why a cast to no reference replays, or empty
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
     bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const;     // an lvalue of a bound class, by its name or a pointer's
