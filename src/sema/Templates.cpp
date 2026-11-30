@@ -440,7 +440,8 @@ Templates::Substitution Templates::specializationIn(const Substituted &s, const 
     }
     const Type *real = p_.lookup_.findTypedef(specializationKey(name, args));
     if (real == nullptr && maker != nullptr && templates_.count(name) != 0) {
-        real = maker->makeId(name, args, pos, nullptr);
+        const bool was = maker->recordWritten_;     // the class made reads its own ids as any read does
+        maker->recordWritten_ = false, real = maker->makeId(name, args, pos, nullptr), maker->recordWritten_ = was;
         maker->classCensus_["made at first need: a class template-id at a door"]++;
     }
     if (real == nullptr) r.why = "a class template-id over the parameters the program has not made";
@@ -651,11 +652,12 @@ static bool writtenValue(const TemplateArg &a) {
 }
 
 // An id's arguments (idUnder's, of template `name`) under `s`: packs expanded, values folded, types substituted; false at one
-// that stays a parameter. With `maker` (the id step at Made), an id among them made too and one not carried a failure.
+// that stays a parameter. With `maker` (the id step at Made), an id among them made too and one not carried a failure; in a
+// typedef's record there (3R-f, recordWritten_) a value written in the id is kept (`If<true, T, T *>`), as a stand-in's (3t).
 bool Templates::argsUnder(const Substituted &s, const Type *o, const std::string &name, std::vector<TemplateArg> *args, Templates *maker,
                           std::size_t pos) const {
     std::string written;
-    const bool bound = readId(o, &written, nullptr) && written != name;     // 3t: a stand-in's list, renamed
+    const bool bound = (readId(o, &written, nullptr) && written != name) || (maker != nullptr && maker->recordWritten_ && readPartials_.count(o) == 0);
     for (std::size_t k = 0; k < args->size(); k++)
         if (!argUnder(s, &(*args)[k], bound, maker, pos)) return false;
     return true;
@@ -1640,14 +1642,14 @@ private:
     const Target *target_;
 };
 
-// 3R-f: a typedef record's leaf - `T::n` a static constant of the class `s` binds T to, as the program declared it (no class made).
-class RecordLeaf : public Templates::FoldLeaf {
+// 3R-f: a typedef record's leaf - `T::n` a static constant of the class `s` binds T to: declared, or made at `pos` as the replay
+class RecordLeaf : public Templates::FoldLeaf {     // makes it there (`IsPtr<U>::value`, U the read class's own typedef)
 public:
-    RecordLeaf(const Templates *t, const Templates::Substituted *s) : why(nullptr), t_(t), s_(s) {}
+    RecordLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos) : why(nullptr), t_(t), s_(s), pos_(pos) {}
     bool leaf(const DepExpr *e, long long *out) const {
         if (e->op != DepExpr::QualifiedParamName) return why = "leaf: no static", false;
         const Templates::Substitution mapped = t_->substitute(*s_, e->type, Templates::Mapped);     // the read class: readStands' map first
-        const Templates::Substitution r = mapped.carried() ? mapped : t_->substitute(*s_, e->type, Templates::Declared);
+        const Templates::Substitution r = mapped.carried() ? mapped : t_->substitute(*s_, e->type, Templates::At{ pos_ });
         const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
         const Type::StaticMember *m = u != nullptr && u->isStructOrUnion() ? u->findStaticMember(e->name) : nullptr;
         if (u == nullptr) why = r.why != nullptr ? r.why : "leaf: no class";
@@ -1657,8 +1659,9 @@ public:
     }
     mutable const char *why;
 private:
-    const Templates *t_;
+    Templates *t_;
     const Templates::Substituted *s_;
+    std::size_t pos_;
 };
 }
 
@@ -2737,13 +2740,12 @@ std::string Templates::builtReport() const {
     for (std::map<std::string, std::size_t>::const_iterator i = staticWhy_.begin(); i != staticWhy_.end(); ++i)
         out += "-check=templates static " + std::string(i->first[0] == '~' ? "disagree (" : "unfolded (") + std::to_string(i->second) + "): " +
                i->first.substr(i->first[0] == '~' ? 11 : 0) + "\n";
-    std::size_t tdDisagree = 0, tdUncarried = 0, tdAbsent = 0;     // R3 3R-f's census: the typedef record against the re-read
+    std::size_t tdUncarried = 0;     // R3 3R-f's census: the typedefs declared from their records at their place
     for (std::map<std::string, std::size_t>::const_iterator i = typedefWhy_.begin(); i != typedefWhy_.end(); ++i) {
-        (i->first[0] == '~' ? tdDisagree : i->first[0] == 'u' ? tdUncarried : tdAbsent) += i->second;
+        tdUncarried += i->second;
         out += "-check=templates typedef record (" + std::to_string(i->second) + "): " + i->first + "\n";
     }
-    out += "-check=templates typedef record asked=" + std::to_string(typedefAsked_) + " disagree=" + std::to_string(tdDisagree) +
-           " uncarried=" + std::to_string(tdUncarried) + " absent=" + std::to_string(tdAbsent) + "\n";
+    out += "-check=templates typedef record asked=" + std::to_string(typedefAsked_) + " uncarried=" + std::to_string(tdUncarried) + "\n";
     for (std::map<std::size_t, std::set<std::string> >::const_iterator i = reenteredAt_.begin(); i != reenteredAt_.end(); ++i) {
         const std::string where = p_.src_.where(i->first);
         for (const std::string &door : i->second)
@@ -5204,8 +5206,9 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
                                 const std::vector<long long> &values, std::vector<Parser::PendingBody> *bodies) {
     const std::vector<Type::StaticMember> &statics = readClass_.at(start)->staticMembers();
     std::vector<std::size_t> typedefs;     // typedefByPath's, among the statics; held apart under the check (`owner` no `scope`)
-    for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start))
-        if (typedefByPath(start, s, td) != 0) typedefs.push_back(typedefByPath(start, s, td));
+    std::map<std::size_t, std::size_t> typedefOf;     // each one's record, by its token
+    for (std::size_t k = 0; k < readTypedefs_.at(start).size(); k++)
+        if (const std::size_t at = typedefByPath(start, s, readTypedefs_.at(start)[k])) typedefs.push_back(at), typedefOf[at] = k;
     bool other = false;
     const std::vector<std::size_t> enums = enumsInOrder(start, &other);     // slice 3m: read in the body's order among the statics
     std::vector<std::pair<std::size_t, std::size_t> > nested;     // slice 3v: read where the class is made, not held apart (no bodies)
@@ -5255,12 +5258,9 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
             continue;
         }
         if (o.second == statics.size() + 1) {
-            p_.at_ = o.first;
-            reentered("jump: a member typedef (typedefByPath)");
-            Parser::StorageClass storage = Parser::StorageNone;
-            const Parser::Declared td = p_.declarator(p_.specifiers(&storage));
-            p_.lookup_.declareTypeName(tag + (owner == scope ? "::" : "::$held::") + td.name, td.type);
-            typedefRecord(start, s, scope, td.name, td.type);
+            const std::pair<std::string, const Type *> &td = readTypedefs_.at(start)[typedefOf.at(o.first)];
+            p_.at_ = o.first;     // 3R-f: from its record, its classes made at its own place, where the re-read made them
+            p_.lookup_.declareTypeName(tag + (owner == scope ? "::" : "::$held::") + td.first, typedefRecord(start, s, scope, td.second));
             continue;
         }
         if (o.second == statics.size()) {     // `enum { ... }` as the class body reads it, its enumerators `tag::a` (`tag::$held::a`)
@@ -5316,23 +5316,19 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
     unbindTemplateParameters(undo);
 }
 
-// R3 3R-f's census: the read typedef `n`'s record, its pattern Type under `s` (the read class `scope`), against the re-read's `t`.
-void Templates::typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const std::string &n, const Type *t) {
+// R3 3R-f: a read typedef's record `read`, its pattern Type under `s` (the read class `scope`) at Made; the census names a failure.
+const Type *Templates::typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const Type *read) {
     typedefAsked_++;
-    for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start)) {
-        if (td.first != n) continue;
-        Substituted own = s;
-        readStands(start, scope, &own);
-        const RecordLeaf statics(this, &own);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
-        own.leaf = &statics;
-        const Substitution u = need(own, td.second);     // at Made: `ratio<R1::num * R2::num, ...>::type`'s class made in the re-read's place
-        if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + (statics.why != nullptr ? std::string(" (") + statics.why + ")" : "") + " | " +
-                                      (u.at != nullptr ? Parser::conversionSpelling(u.at).substr(0, 60) : std::string("?"))]++;
-        else if (u.type != t) typedefWhy_["~disagree: " + n + " " + Parser::conversionSpelling(u.type).substr(0, 50) + ", the re-read's " +
-                                          Parser::conversionSpelling(t).substr(0, 50)]++;
-        return;
-    }
-    typedefWhy_["absent: no record of its name"]++;
+    Substituted own = s;
+    readStands(start, scope, &own);
+    const RecordLeaf statics(this, &own, p_.at_);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
+    own.leaf = &statics;
+    recordWritten_ = true;     // `ratio<R1::num * R2::num, ...>::type`'s class made in the re-read's place, a written value kept
+    const Substitution u = need(own, read);
+    recordWritten_ = false;
+    if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + (statics.why != nullptr ? std::string(" (") + statics.why + ")" : "") + " | " +
+                                  (u.at != nullptr ? Parser::conversionSpelling(u.at).substr(0, 60) : std::string("?"))]++;
+    return u.type;
 }
 
 // Under -check=templates: staticsFromRead's members on a class of their own, in the scope of `made`, held against the replay's.

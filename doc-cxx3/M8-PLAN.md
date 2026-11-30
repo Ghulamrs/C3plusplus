@@ -9614,8 +9614,8 @@ partial (the `readPartials_` test, or argsUnder), print its why under the probe,
 (all owed: identical.sh, run.sh, subst.sh, censuses, the FULL self-compile, static gates; Windows cl /W4 /WX, names, overload -
 GATE-WINDOWS-BUSY stood the whole 20-minute wait). src/ unchanged.
 
-**Lane m8r3rf7 (2026-11-30, one hour, Windows only, cl): the fault mended, measured by census; nothing committed but this
-paragraph, because run.sh was not measured.** A probe (R7_SAY) named the arm:
+**Lane m8r3rf7 (2026-11-30, one hour, Windows only, cl): the fault mended; commit 1 landed (its measure held
+at 22:43); commit 2 is measured by census alone and kept as a patch.** A probe (R7_SAY) named the arm:
 **argsUnder**, not `readPartials_`. `If<true, $T0, $T0 *>` is a read id whose first argument is a written value; argValued folds
 only a parameter or an expression, and a written value was kept only in a renamed stand-in's list (3t). So the record of
 `If<...>::type` was "a class template-id with an argument the binding does not carry". A template with no partial never
@@ -9632,8 +9632,9 @@ EXCLUSIONS citations 2971/3023/3728/5549). Both commits are boxkit/m8r3rf7-3ab.p
 -templates=subst, p7 prints 8 and q2 prints 1 (clang's answers). The census over tests/cases covered 1,383 units, nonzero rc
 378, the same set as REF's. Classes total / made / replayed: 2,676 / 2,653 / 23, equal to REF's. Typedef record asked 973 /
 uncarried 0, and no unit says "no size". Exclusions: 0 uncited, 0 stale. **Both commits together measure the same**: p7 8, q2 1; nonzero 378 (REF's set);
-2,676 / 2,653 / 23; asked 973 / uncarried 0; 0/0; cl 0 warnings. **run.sh was not measured (owed, both trees, plain and the flag).**
-A defect of the lane: its suites step ran plain and the flag in one tree, so both wrote one tests/out-run and the result is void.
-They need two trees (as m8wo3 used them); a third pair would also have overrun the box's processors.
+2,676 / 2,653 / 23; asked 973 / uncarried 0; 0/0; cl 0 warnings. **run.sh on Windows for commit 1 (two trees, boxkit/m8r3rf7-w3.sh): 1,347 passed, 0 failed, both plain
+and under -templates=subst.** That includes template-subst-bypath and thread-pool. Commit 2's run.sh is owed.
+A defect of the lane: its first suites step ran plain and the flag in one tree, so both wrote one tests/out-run and those runs
+are void. Under the box's load one run.sh pair took 24 min.
 **Owed to Linux:** identical.sh (four targets both ways), the self-host census on both ABIs, the FULL self-compile, g++ -Werror,
 subst.sh; Windows names.sh / overload.sh.
