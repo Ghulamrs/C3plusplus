@@ -129,7 +129,9 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(id.v);
     if (c == calls.end()) return out;
     const Signature &f = p_.lookup_.functions_[c->second];
-    out.what = p_.syntaxTree_.node(id).kind == syntax::Kind::Call ? Resolution::Call : Resolution::Callee;
+    // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
+    const bool dtor = p_.syntaxTree_.node(id).kind == syntax::Kind::Member && p_.syntaxTree_.text(id).find('~') != std::string::npos;
+    out.what = p_.syntaxTree_.node(id).kind == syntax::Kind::Call || dtor ? Resolution::Call : Resolution::Callee;
     out.type = TypeTable::id(p_.tmpl_.chosenType(binding_, id.v));
     out.hasThis = p_.tmpl_.bound_.at(binding_).members.count(id.v) != 0;     // a member call's (Templates::boundMemberCall)
     out.symbol = f.symbol;

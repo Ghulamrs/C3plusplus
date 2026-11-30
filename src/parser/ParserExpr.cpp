@@ -2924,6 +2924,8 @@ ExprPtr Parser::explicitDestructorCall(ExprPtr &object, std::size_t pos) {
     // is that the operand is evaluated - the pointer, or the object's address.
     // A read's `p->~T()` over a parameter: which type the name means is substitution's to hold.
     if (!plain->isStructOrUnion()) {
+        if (patternBody_ && (dependentType(named) || dependentType(plain)) && qualifier.empty())
+            destructorNames_[static_cast<std::uint32_t>(pos)] = named;     // the type substitution destroys (Templates::substShape)
         if (named != plain && !(patternBody_ && (dependentType(named) || dependentType(plain))))
             src_.fail(pos, "the pseudo-destructor '~" + name + "' does not name "
                            "the type of this object, which is '" +
