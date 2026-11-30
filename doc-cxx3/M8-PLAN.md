@@ -10207,3 +10207,82 @@ gate, identical, census and the Windows suites are in boxkit/m8r4dd-handover.md 
 named there as owed. **The wave will need:** the new probe's REF-vs-NEW identical rows (`two-phase-nondependent-bound`, REF's
 `225 5 2`) on every target and level, both ways; no other row expected.
 **Windows under `-templates=subst` at 3f7ea80d (lane m8wo3, 2026-11-30):** names.sh 1,038 passed, 0 failed (20 `.nonames` rows OPEN, the register's); overload.sh 46 agreed, 0 differed (cl /W4 /WX 71 s, 0 warnings).
+
+## R5, slice R5-a: what each body holds - the census taken (lanes m8r5c, m8r5d, m8r5e, 2026-11-30)
+
+NEW b0ca1857 (e30ad808's census, eb70c960's citations, b0ca1857 its condition written door-first for ast-residue), REF
+01ec90eb; Linux only, both ABIs, g++ -Werror builds `~/m8r5c-n`, `~/m8r5c-r`. **No src/ change in this entry; counts only.**
+Commands: `boxkit/m8r5c-cen.sh <arch> <s|h> <n|r>` (CXX1_TEMPLATE_CENSUS=1 `-templates=subst`, one `.t` a unit), then
+`m8r5c-sum.sh <arch> <s|h>` (sums, and the body lines summed into `~/m8r5cc-n-<arch>-<s|h>.body`); chains `m8r5c-job.sh` (the
+suite, m8r5d) and `m8r5e-job.sh` (the self-host, identical, run.sh, subst.sh). Static gates on NEW: exclusions 0 uncited / 0
+stale, comments 0 over, memory gate, ast-residue, replay-residue rc 0 (m8r5d).
+
+**NEW against REF.** Suite (1,383 units, 355 nonzero rc - the `.error` set): falling back=6,783 both (functions 611, members
+3,817, sfinae-trials 1,930, member-templates 200, defaults 147, constexpr-ahead 36, classes 23, aliases 19); classes made 2,653 /
+replayed 23 of 2,676; units differing once the body lines are out and the tree path normalised **0 of 1,383, both ABIs**.
+Self-host (102 units, rc 0): x86_64-linux classes made **78,087 / replayed 0** both; falling back=90,199 NEW, 90,163 REF -
+**one unit differs, Templates.cpp, whose source is the census itself** (its own +38 lines: members 2,687 / 2,683, sfinae-trials
+2,401 / 2,369); the other 101 units equal byte for byte with the body lines out. x86_64-windows: classes made **78,072 / replayed 0** both; falling back=90,272 NEW, 90,236 REF - the same one unit, the same
++36 (members 2,688 / 2,684, sfinae-trials 2,401 / 2,369); 101 equal. Its body rows differ from x86_64-linux's by a few: refused
+function 1,129, member 51,680; alone MemInit 11,492; none by kind Call 15,660 and 465, Member 7,524 and 17, over a class object
+3,445 and 418, Cast 42 at the function door, Var of a class by value 16 there (x86_64-linux 0).
+
+**The node kinds, by bodies held and held back alone** (x86_64-linux; x86_64-windows differs only where shown). "holds" = bodies
+holding the kind; "alone" = bodies no other kind refuses - exact for the 17 kinds refused by kind; for a kind refused by shape it
+is the bodies with no kind refused by kind whose first reason is that kind's (`none by kind`), so an **upper bound** (a later
+node of another shape kind may refuse too). Bodies refused: suite function 502 (+22 unread), member 3,632 (+44 unread);
+self-host function 1,126 (+2 unread), member 51,678.
+
+| kind | suite function: holds / alone | suite member: holds / alone | self-host function: holds / alone | self-host member: holds / alone |
+| --- | --- | --- | --- | --- |
+| MemInit (by kind) | - | 416 / 398 | - | 11,789 / **11,500** |
+| Delete (by kind) | 0 | 71 / 51 | 0 | 4,379 / **3,928** |
+| Conditional (by kind at the member door; shape at the function door) | 20 / <= 9 | 673 / 443 | 0 | 4,383 / **1,623** |
+| WordLit `literal` (by kind) | 22 / 21 | 74 / 48 | 110 / 104 | 1,060 / 704 |
+| Sizeof (by kind) | 79 / 76 | 566 / 347 | 0 | 2,759 / 555 |
+| New (by kind) | 3 / 3 | 210 / 19 | 55 / 55 | 5,542 / 507 |
+| Throw (by kind) | 0 | 8 / 7 | 0 | 84 / 53 |
+| StringLit (by kind) | 2 / 0 | 4 / 3 | 0 | 31 / 0 |
+| Typedef, Lambda (by kind) | 13 / 11, 3 / 3 | 0 | 1 / 1, 0 | 0, 1 / 0 |
+| Switch, Case, Default, Try, Catch (by kind) | 2 each / 0 | 0 | 6, 6, 6, 0, 0 / 0 | 0 |
+| **Call** (shape; alone an upper bound) | 223 / 121 (windows 124) | 2,432 / 1,316 | 648 / 461 | 30,863 / **15,637** |
+| **Member** (shape) | 140 / 22 | 805 / 176 | 260 / 18 | 23,084 / **7,531** |
+| an operator, assignment or return over a class object (shape) | - / 46 (43) | - / 275 | - / 419 | - / 3,443 |
+| Cast (shape) | 148 / 39 (33) | 665 / 18 | 108 / 57 | 7,991 / 410 |
+| Var: a class by value; Return of a bound class by value | - / 44 (50); 10 | - / 2; 0 | - / 0; 3 | - / 0; 0 |
+| Names R2 4d and R3 (value-dependent, own static, over the parameter); Var's and Unary's rest | - / 1; 9 | - / 150 | 0 | - / 209 |
+| the door's own (packs 55, non-type 10, decltype 5, a type parameter bound 10; member: its class replayed) | - / 80 | - / 28 | - / 2 | - / 0 |
+
+**What it says.** At the self-host's member door the exact rows are MemInit 11,500, Delete 3,928, Conditional 1,623, WordLit
+704, Sizeof 555, New 507, Throw 53 - **18,870 of 51,678 bodies (37%) wait on one kind refused by kind alone**; MemInit alone is
+22%. The shape kinds' upper bounds are Call 15,637, Member 7,531, over a class object 3,443, Cast 410. R3's classes are made
+(78,087 / 0), so "its class replayed" fell from 4,447 (19f84c3e) to 0 on the self-host and 28 in the suite. **R5's order,
+re-read by the alone rows:** R5-m (MemInit) frees the most bodies alone, then R5-c (Call), R5-b (Member), R5-i (New+Delete
+4,435), R5-d, R5-g, R5-l (WordLit+Sizeof 1,259).
+
+**Each later slice's real measure** (the alone row, self-host member door x86_64-linux / suite member / function doors - the
+number its lane reports moving; holds is the ceiling once every other kind lands):
+
+| slice | alone (self-host member; suite member; self-host + suite function) | holds (self-host member) |
+| --- | --- | --- |
+| R5-b Member | <= 7,531; <= 176; <= 18 + 22 | 23,084 |
+| R5-c Call | <= 15,637; <= 1,316; <= 461 + 121 | 30,863 |
+| R5-d operators over a class object | <= 3,443; <= 275; <= 419 + 46 | - |
+| R5-e Var of a class by value | 0; <= 2; 0 + 44 | - |
+| R5-f Return of a class by value | 0; 0; 3 + 10 | - |
+| R5-g Conditional | 1,623; 443; 0 + <= 9 | 4,383 |
+| R5-h Cast | <= 410; <= 18; <= 57 + 39 | 7,991 |
+| R5-i New, Delete | 507 + 3,928; 19 + 51; 55 + 3 | 5,542, 4,379 |
+| R5-j Throw, Try, Catch | 53; 7; 0 | 84 |
+| R5-k Lambda | 0; 0; 3 (suite function) | 1 |
+| R5-l WordLit, StringLit, Sizeof, Switch, Typedef | 704 + 0 + 555; 48 + 3 + 347; 104 + 1 + 21 + 76 + 11 | 1,060, 31, 2,759 |
+| R5-m MemInit | 11,500; 398; - | 11,789 |
+| R5-n names (R2 4d, R3), Var's and Unary's rest | <= 209; <= 150; <= 1 + 9 | - |
+| R5-o the door's own | 0; 28 (R3's class); 2 + 80 | - |
+
+**Gates on NEW against REF (m8r5e, Linux):** identical.sh 0 differ plain and under `-templates=subst` - x86_64-linux 3,093 and
+x86_64-windows 6,186 (both spellings) compared each, -O0/-O1/-O2; run.sh under the flag 1,375 passed, 0 failed; tests/subst.sh
+0 failed (run and typed at -O0/-O2 0 failed, self 102 of 102; it notes 2 and 1 counts below the record - not re-recorded here,
+no accepted lines). **Not run:** the probe template-subst-kinds and Windows cl/names/overload (the Windows box was not used:
+nothing in src/ moved since b0ca1857's gates); M6d's S8a-S8h, none started.
+**Windows at 0157b402 (lane m8wo3, 2026-11-30):** cl /W4 /WX alone 69 s, 0 warnings; names.sh 1,031 passed, 0 failed plain and under `-templates=subst` (20 `.nonames` rows OPEN, the register's); overload.sh 46 agreed, 0 differed both ways.
