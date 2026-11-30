@@ -10356,6 +10356,14 @@ refusal** (a class with one - the next shape); falling back **90,449 -> 88,684 (
 classes 2,682 / **23** (+3 made = the probe's `Box<P>`, `Store<int>`, `Store<Q>`; replayed not risen). The array and `p[i]->m`
 shapes free no self-host body (the split shows none left); they are the probe's.
 
-**Gates:** see boxkit/m8r5bo-handover.md - probe `template-subst-elementmember` (.expected written by hand and held by **g++
-on Linux**, clang's owed: the Windows box is not this lane's), static gates, the gate's legs. **Owed by name:** clang's
-.expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses, and what the hour does not reach of identical.sh.
+**Gates (Linux, at 47f7f11c against REF 5abfb849):** g++ -Werror rc 0; probe `template-subst-elementmember` = .expected plain
+and under `-templates=subst` (.expected written by hand, held by **g++ on Linux** - clang's owed: the Windows box is not this
+lane's), `-check=templates` member (8) covered, made (8) equal; FULL self-compile stage 0 **102 of 102**; run.sh **1,397 / 0**
+plain and under the flag; identical.sh x86_64-linux -O0/1/2 3,120 compared **0 differ** plain and under the flag, x86_64-windows
+2,080 at each level **0 differ** both ways, arm64-darwin and tms6747 -O0/1/2 6,240 compared **0 differ** both ways; static: exclusions 0/0 after
+re-pointing four citations (+23, af59f6ef), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date.
+tests/subst.sh: run -O0/-O2 1,397 / 0; its 4 FAIL lines are all `template-subst-spec`'s "(5)" lines, which already fail at
+this base (m8r5bm's `w.in.a`, made (6)) and which main moved in f35b6bc9 - not re-recorded here, so the merge is clean; the
+"counts below the record" advisories (4 cases, 1 self) are bodies made risen, SUBST_RECORD owed to the wave. **Owed by name:**
+clang's .expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses. **Next by count:** the 2,812 - a destructor
+of a class with one called through `~T`, which wants the lowering told the class's own destructor rather than the written name.
