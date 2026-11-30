@@ -10205,3 +10205,21 @@ Windows box held GATE-WINDOWS-BUSY (gate m6dw56h, its cl builds running) through
 the static gates (citations re-pointed by reading, not by the tool); identical against the REF on four targets; `-check=templates`
 census (classes made / replayed must not rise); cl /W4 /WX, names.sh, overload.sh. Not built: the `unread-gap` census line and its
 only-down gate. Re-run: `boxkit/m8r4ee-ship.sh`, `m8r4ee-lin.sh b|p|conf|gate|id|idw`, `m8r4ee-wb.sh`, `m8r4ee-ws.sh`.
+
+**The measure and the gate, taken (lane m8r4ee2, 2026-11-30, over e1b19474; REF 8eed1362).** **R4-e's six refused as clang
+refuses them: clang 19.1.5 gnu `-fsyntax-only` on Windows refuses each (one error, the same line); cxx3 refuses each at its
+line with its `.error` text and "[temp.res]/8", plain and under `-templates=subst`, on Linux (g++ build) and Windows
+(cxx3-msvc). R4's over-acceptances 8 -> 2** (dt08, R4-e2's; dt15, named); wrong answers 0, not risen (the other 18
+`two-phase-*` probes agree as before; clang accepts the two guards, cxx3 prints `4 3` / `3 4` both ways). **The six texts'
+census:** the suite's unread reads 25 -> 19 lines, the six dropped exactly R4-e's six cases; the self-host 26 unread under its
+ceiling of 26 (subst.sh), none of the six - 0 in every program clang accepts. **Classes (-check=templates, x86_64-linux, 1,408
+units): made 2,675, replayed 23, again 0, class differ 0 - REF the same, not risen** (NEW's nonzero rc 374 = REF's 368 + the
+six). **Gate:** g++ -Werror 0 warnings (lane and REF); identical vs REF 0 differ on four targets at -O0/-O1/-O2 plain and
+under the flag (3,111 compared each on x86_64-linux, arm64-darwin, tms6747; x86_64-windows 4,148 at -O1/-O2 and 2,074 at
+-O0) - the six probes refused by NEW and so not compared; run.sh on Linux 1,400 passed / 0 failed plain and under the flag
+(1,025 output, 371 refused as recorded); Windows run.sh 1,372 / 0 plain and under the flag (997, 371); subst.sh 0 failed (run -O0/-O2 1,400/0,
+typed 1,028/0); the FULL self-compile 102 of 102 (208 s); exclusions 130 sites, 0 uncited, 0 stale (outside 554 = baseline,
+broken 95: m8r4ee's four re-pointed citations hold); comments 0 over; memory gate lower; ast-residue not raised;
+replay-residue tokens 104, at-jumps 17, binds 24, trials 6 (+0); open.sh 34 still differ, 0 now agree; cl /W4 /WX 0 warnings
+(450 s). **Owed at the hour:** names.sh and overload.sh on Windows, both ways (names.sh plain was stopped unfinished at the
+hour). **Wave rows needed:** the six `two-phase-*` cases as new refused cases (no emitted file; identical's new probes).
