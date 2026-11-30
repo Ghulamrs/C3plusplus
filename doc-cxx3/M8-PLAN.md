@@ -9566,3 +9566,37 @@ ways (the Windows box stopped answering at about 19:05 - "Operation timed out", 
 is still there to remove).
 No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf4-{lbuild,cen,ident,probe,gate,gatec}.sh`, Windows
 `work\m8r3rf4-wtests.sh`; Mac boxkit/m8r3rf4-ship.sh, m8r3rf4-winbuild.sh, m8r3rf4-winrun.sh (sources of all in boxkit).
+
+## R3, slice 3R-f, third commit: typedefs from their records, and the re-read deleted (lane m8r3rf5, 2026-11-30)
+
+Lane m8r3rf5, branch m8-3rf4 at cafee6c9. REF built from cafee6c9 on Linux. **Step (3) coded, not committed: commit 1 (the walk
+declaring from the record) fails three units.** src/ unchanged on the branch; the work is kept as patches.
+
+- **Commit 1, coded** (boxkit/m8r3rf5-3a.patch, from m8r3rf4's draft): staticsFromRead's typedef arm declares from the record -
+  typedefRecord becomes the declaring function (the read class through readStands' map, RecordLeaf, the kernel at Made at the
+  typedef's place; the census keeps asked / uncarried, the re-read's comparison gone) - and the jump and re-read are deleted.
+- **Commit 2, coded** (boxkit/m8r3rf5-3ab.patch, both commits): ownTypedefAt, typedefCarried and typedefByPath deleted.
+  typedefLate (the record's one-declarator place in a class of no written member function or member template, when the
+  bare binding does not carry it) chooses the late set; recordCarried is the kernel's substitution at Mapped, carried or
+  stopped at the class itself or at an id classShape wanted (`at` past declarators); staticShape's laterInOrder asks
+  typedefLate (no token scan for a typedef: `p_.tokens_[` -2); typedefRecord takes its place as `At{pos}` (`p_.at_ =` -1).
+  src/ both commits: Templates.cpp +46 / -68, Templates.h +4 / -5 (commit 1 alone +19 / -28, +2 / -2). g++ -Werror clean. Equivalence of typedefLate / recordCarried with the
+  deleted pair not measured (the measuring build was given up for slot time).
+
+**THE MEASURE on commit 1** (census without the check, x86_64-linux): **member-typedef re-entries 973 -> 0 (suite), 54,673 -> 0
+(self-host)**; typedef record asked 896 / uncarried 0 (suite), 52,807 / 0 (self-host); class differ 0, body differ 0. **But
+nonzero rc 354 -> 356 (template-subst-bypath, thread-pool) and self-host 0 -> 1 (Driver.cpp), each "target: no size for this type
+yet"**; classes 2,529 / 2,506 / 23 and 75,011 / 75,011 / 0 - lower only because those units stop.
+
+**Why** (reduced): a late typedef whose record names an id of a template that has a partial specialization -
+`typedef typename If<true, T, T *>::type type;` in a class of no written member function - gets that class left incomplete
+when the kernel makes it at Made inside staticsFromRead (`typedef If<...> type;` then fails "sizeof needs a complete type").
+The same template with no partial is made complete; the same typedef early (a class with a member function, so the first
+declare's need()) is fine; under -check=templates it is fine (the replay beside makes the class). The draft's `p_.at_` + need()
+and `At{pos}` fail alike. Reproducers: boxkit/m8r3rf5-p7.cpp, m8r3rf5-q2.cpp. Not traced further: what makeClass /
+choosePartial do differently from inside staticsFromRead (its classStack_, currentClass_, bound parameters, DoorAt).
+
+**Not reached (owed):** the mend above, then both commits and their gate; typedefCarried's callers 2 (unchanged on the
+branch); replay-residue 104 / 17 / 24 / 6 unchanged. The dead TypedefPlace fields (head, angled, angledName, ParserType.cpp)
+go with commit 2 once ownTypedefAt does. No accepted lines, no wave-expected rows. Re-measure: Linux
+`~/m8r3rf5-{lbuild,cen,ident,gate}.sh`; Mac boxkit/m8r3rf5-{ship,win,wtests}.sh (sources in boxkit).
