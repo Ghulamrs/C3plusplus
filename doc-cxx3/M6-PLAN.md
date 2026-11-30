@@ -5526,3 +5526,14 @@ cl /W4 /WX 0 warnings; run.sh plain 1,366 passed 0 failed, under -templates=subs
 both ways (20 .nonames rows open, as recorded); overload.sh 46 agreed 0 differed both ways. **Owed to Linux before the wave lands:** identical.sh on four targets plain and under the flag against main, the
 censuses (classes made / replayed must not rise: suite 23 replayed, self-host 0; re-entries, falling back=), subst.sh, the
 full self-compile, the C6000 shards, and the full wave gate.
+
+**m6d-w56's wave landed, 2026-11-30 (gate m6dw56h at 8eed1362 against main 9fe632e5: 40 passed, 0 failed, 24 rows; 66
+minutes).** R4-a..c (m8-r4f: a dependent call sees the definition's candidates plus ADL; tl1 answered as clang does, the open
+two-phase entry closed), 3R-f's typedef records and readStatic (m8-3rf2), R5-a's census code (m8-r5b); and two mends the
+first gate m6dw56g found: d13c0cb7 (R5-a's census condition written door-first - ast-residue had read `Conditional && door`
+as a reference declarator, a false node-refs 298 -> 299) and 8eed1362 (two-phase-bound-at-definition.expected recorded CRLF,
+which tms6747 on Windows read as a difference). m6dw56g's other failures were the Windows box's outage (19:05-19:40). **The
+24 rows are R4's two probes, two-phase-bound-at-definition and two-phase-dependent-base-global, at four targets and three
+levels: names bound at the template's definition as clang binds them, where main bound them at instantiation.** Classes
+made: suite 2,677 of 2,700 (23 replayed), self-host every class on both ABIs; replay-residue 104/17/24/6. wave-expected
+emptied.
