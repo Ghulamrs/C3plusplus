@@ -6297,15 +6297,25 @@ void Templates::definedOutOfLine(const TemplateDecl &mt) {
     p_.at_ = resume;
 }
 
-// **Function templates as overload-resolution candidates.**
-void Templates::instantiateViableTemplates(const std::string &name,
-                                        const std::vector<const Type *> &argTypes,
-                                        std::size_t pos) {
-    std::map<std::string, std::vector<TemplateDecl> >::const_iterator it =
-        fnTemplates_.find(name);
-    if (it == fnTemplates_.end()) return;
-    const std::vector<TemplateDecl> overloads = it->second;
-    instantiateViableTemplates(overloads, argTypes, pos);
+// The enclosing namespaces, the using-directives' and the operands' associated ones (inline aliases too); a
+// template declared in none of them is no candidate - `N::R`'s for an `N::S` (p150 dt15).
+std::vector<TemplateDecl> Templates::operatorTemplates(const std::string &name,
+                                                       const std::vector<const Type *> &operands) const {
+    std::vector<TemplateDecl> got;
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator it = fnTemplates_.find(name);
+    if (it == fnTemplates_.end()) return got;
+    std::vector<std::string> reach = p_.lookup_.associatedPrefixes(operands);
+    std::string enclosing;
+    reach.push_back(enclosing);
+    for (const std::string &n : p_.namespaceStack_) reach.push_back(enclosing += n + "::");
+    for (const std::string &u : p_.lookup_.usingNamespaces_) reach.push_back(u + "::");
+    auto reached = [&](const std::string &prefix) { return std::find(reach.begin(), reach.end(), prefix) != reach.end(); };
+    for (const TemplateDecl &d : it->second) {
+        bool in = reached(d.ns);
+        for (const std::string &alt : p_.lookup_.inlineAliasPrefixes(d.ns)) in = in || reached(alt);
+        if (in) got.push_back(d);
+    }
+    return got;
 }
 
 std::vector<TemplateDecl> Templates::templatesNamed(const std::string &name, const std::string &scope,

@@ -98,6 +98,8 @@ public:
                                         const Type *left,
                                         const Type *right) const;
     std::vector<std::string> lookupKeys(const std::string &name, const std::vector<const Type *> &args) const;
+    // [basic.lookup.argdep]/2: the arguments' associated namespaces, each as a prefix `N::`, inline aliases after.
+    std::vector<std::string> associatedPrefixes(const std::vector<const Type *> &args) const;
 
     // **The four tables the parser fills and this module answers about**: functions, objects, type names and enumerators.
     std::vector<Signature> functions_;

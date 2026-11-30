@@ -551,7 +551,12 @@ std::vector<std::string> Lookup::lookupKeys(const std::string &name, const std::
     };
     add(name);
     add(qualifyForLookup(name, &Lookup::hasFunctionNamed));
+    for (const std::string &prefix : associatedPrefixes(operands)) add(prefix + name);
+    return keys;
+}
 
+std::vector<std::string> Lookup::associatedPrefixes(const std::vector<const Type *> &operands) const {
+    std::vector<std::string> prefixes;
     std::vector<const Type *> asked(operands);
     for (std::size_t i = 0; i < asked.size(); i++) {
         const Type *t = asked[i];
@@ -583,12 +588,12 @@ std::vector<std::string> Lookup::lookupKeys(const std::string &name, const std::
             }
             if (prefix.empty()) continue;   // a global enumeration's namespace is the bare name's
         } else continue;
-        add(prefix + "::" + name);
+        prefixes.push_back(prefix + "::");
         // [basic.lookup.argdep]/2: an inline namespace's class has the enclosing one too.
         const std::vector<std::string> alts = inlineAliasPrefixes(prefix + "::");
-        for (std::size_t a = 0; a < alts.size(); a++) add(alts[a] + name);
+        prefixes.insert(prefixes.end(), alts.begin(), alts.end());
     }
-    return keys;
+    return prefixes;
 }
 
 TableSizes Lookup::tableSizes() const {
