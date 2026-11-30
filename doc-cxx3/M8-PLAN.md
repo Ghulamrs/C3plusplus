@@ -10253,3 +10253,45 @@ x86_64-windows 6,186 (both spellings) compared each, -O0/-O1/-O2; run.sh under t
 0 failed (run and typed at -O0/-O2 0 failed, self 102 of 102; it notes 2 and 1 counts below the record - not re-recorded here,
 no accepted lines). **Not run:** the probe template-subst-kinds and Windows cl/names/overload (the Windows box was not used:
 nothing in src/ moved since b0ca1857's gates); M6d's S8a-S8h, none started.
+
+## R5, slice R5-b: a member of a bound class (lane m8r5bm, 2026-11-30)
+
+Base c381d6b1 (m6d-w56's tip 8eed1362 with m8-r5c merged); commit 9e0f4d54. **src/ 29 lines added, 0 deleted** (Templates.cpp
++28: `Templates::memberObjectClass` and two lines in substShape's Member case; Templates.h +1). **First step only**: the
+Member case reached a member only through a *name* of a bound class (`o.m`, `p->m`, `p[i].m`, `(*p).m`); it now reaches one
+through a data member of one as well - `o.b.m`, `o.p->m`, `o.v[i].m`, any depth - the object's class taken from the inner
+member's type ([expr.ref]/4: `.` and an array element carry the object's const, a `mutable` member drops it, `->` takes the
+pointee's own), and the inner class-typed member marked reached (substShape's `assigned` list), so it is not refused as a copy.
+A reference, bit-field or `volatile` inner member still refuses ("no data member reached by name"). The Typer needed nothing:
+`Typer::boundMember` types any object's member from its class. Not the member action yet: M6d's S8b has not split the parser's
+member step, so this is substShape's shape widened, not R5's walk.
+
+**THE MEASURE** (`boxkit/m8r5bm-cen.sh <arch> <s|h> n`, `m8r5bm-sum.sh`; NEW only - REF c381d6b1's build had no Linux slot in
+25 minutes, so no census of the base was taken in the hour): self-host x86_64-linux, 102 units rc 0, member door, bodies whose
+first reason is Member **7,533** (R5-a's base b0ca1857: 7,531) - no data member reached by name 6,189, other than public 558,
+other than a scalar 786; function door 18 (base 18). Classes made 78,568 / replayed 0; made with no replay: members 9,053,
+functions 3,977; falling back=90,436 (functions 1,129, members 51,941). So **the chained shape is not where the self-host's
+Member bodies are**: 6,189 have an object that is neither a name of a bound class nor a member of one (by elimination: `this->m`
+over a dependent base, a call's or an overloaded operator's result - `it->first`, `v[i].m` over a class's `operator[]` -,
+a class the read named over its parameter), which the census does not split by shape; that split is owed first. The 558 are
+access (below); the 786 a class-typed member under an operator or as a call's argument (R5-d's and R5-c's shapes).
+x86_64-windows self-host: member door 7,526 (6,182 / 558 / 786; base 7,524), function door 17 (base 17), classes 78,529 / 0.
+Suite x86_64-linux (1,403 units - w56's cases and the probe -, 367 nonzero, the `.error` set): member door Member **179**
+(143 / 22 / 14; base 176 at 1,383 units), function door **20** (base 22: the probe's shapes and one more), classes made
+**2,677 / replayed 23** (the brief's 2,677 / 23: not risen); falling back=6,833 (functions 613, members 3,850). The suite's
+x86_64-windows census was running at the hour.
+
+**Owed, R5-b's rest:** (1) access asked of the right class - the member door's class and the function being made, as
+`Parser::checkAccessible` asks (`insideAccessOf`, `isFriendOf`, `memberReachable`), which read the parser's current
+class and function: the walk needs them as arguments (S8b's split), never by moving `p_.currentClass_`; (2) a census line per
+Member shape (object kind: Name, Member, This, Call, Subscript over a class, Unary `*` over a class) to aim (1)-(3); (3) the
+object of `this` and of a call's result; (4) a member in a virtual base or an anonymous union at the replay's offset.
+
+**Gates (Linux NEW, Windows):** g++ -Werror build rc 0; the probe `template-subst-memberchain` (its .expected clang 19.1.5's on
+Windows, `-nostdinc++ -isystem include`) = .expected plain, under `-templates=subst`, and under `-check=templates`, where all
+five bodies are made ("replay (5): beside a replay", no differ); static gates: exclusions 0 uncited / 0 stale (four
+Templates.cpp citations re-pointed, +28), comments 0 over, memory gate, ast-residue and replay-residue rc 0 (not raised),
+ide/generate.py --check up to date; Windows cl /W4 /WX clean. **Owed to the wave gate** (the hour's slot queue held the gate
+m6dw56h and three lanes): identical.sh against a REF on four targets, plain and under the flag; run.sh and subst.sh; the
+self-compile 102 of 102 (the self-host census compiled 102 of 102 rc 0 under `-templates=subst`, which is not the gate's
+stage 0); the census against REF (units differing); names.sh and overload.sh on Windows. No accepted lines, no wave-expected rows.
