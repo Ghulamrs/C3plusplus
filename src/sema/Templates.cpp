@@ -1485,8 +1485,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Member &m = *c->unqualified()->findMember(name);
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
-                if (m.access != Access::Public && (self == nullptr || m.declaredIn != nullptr))
-                    return "a bound class's member other than public, whose access the replay checks";
+                if (self != nullptr && m.declaredIn != nullptr) return "a base's member reached through `this`, which the Typer does not type";
+                if (m.access != Access::Public && self == nullptr) return "a bound class's member other than public, whose access the replay checks";
                 if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end()))
                     return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
                 if (m.inVirtualBase != nullptr || m.anonUnion != nullptr || m.ambiguous)
