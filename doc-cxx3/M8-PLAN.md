@@ -10378,3 +10378,36 @@ replay-residue tokens 104, at-jumps 17, binds 24, trials 6 (+0); open.sh 34 stil
 (450 s). **Owed at the hour:** names.sh and overload.sh on Windows, both ways (names.sh plain was stopped unfinished at the
 hour). **Wave rows needed:** the six `two-phase-*` cases as new refused cases (no emitted file; identical's new probes).
 **The owed, paid (lane m8wo4, Windows, 2026-11-30 22:10-22:44), on 9ab3a843:** cl /W4 /WX 0 warnings (143 s); names.sh 1,037 passed, 0 failed, plain and under `-templates=subst`, the 20 .nonames rows OPEN as recorded (the 1,500 s runs stopped one case short beside another lane; that case ran by names.sh's own `--one`); overload.sh 46 agreed, 0 differed, both ways.
+
+## R4, slice R4-e2: `T::bar()` and `T::s` as dependent values (lane m8r4e9, 2026-12-01)
+
+Base d7116ec7 (wave m6d-w57's tip). **src/ +15 / -8** (95d88fe3; Parser.cpp, ParserType.cpp). As R4-e2's row writes it
+([temp.res]/3): in a read (`patternBody_`), `atTypeName` answers a bound type parameter's `T::x` chain as a type only where a
+name or a keyword follows the chain (`T::t x;`); otherwise it is no type, so `T::s;`, `T::f(k);` and `T::t *x = 0;` read as
+expressions over a dependent value (ParserExpr's existing "waits for the arguments" path). What still reaches the "write
+`typename`" check in declSpecifiers is then only [temp.res]/3's missing keyword, and it is raised as R4-e's are
+(`failProgram(.., patternBody_)`, cited [temp.res]/8). The replay is untouched (`patternBody_` false: `T` is the bound class
+there and `atDeclarationStart`'s class path answers as before). EXCLUSIONS.md: six citations re-pointed for the moved lines.
+**Cases** (e5098cb8): `two-phase-missing-typename` (p150 dt08, provenance line, body byte-equal to c482b4ed's) and
+`two-phase-typename-required` (`T::type x;` in a template never instantiated - the raise's guard), each a `.error`.
+
+**THE MEASURE (Windows, cxx3-msvc built from 95d88fe3+e5098cb8 with cl /W4 /WX: 165 s, 0 warnings).** **dt08 answered as clang
+19.1.5 answers it:** clang gnu `-fsyntax-only` refuses at 3:40 "use of undeclared identifier 'x'"; cxx3 refuses at 3:40 "'x' was
+not declared (in the definition of the template 'f', [temp.res]/10)", plain and under `-templates=subst`. The guard: clang 3:31
+"missing 'typename' prior to dependent type name 'T::type'"; cxx3 3:31 "... write 'typename T::type' (..., [temp.res]/8)", both
+ways. **R4's over-acceptances 2 -> 1** (dt15 left, named); wrong answers 0, not risen (template-read-shapes `3 3 3 4 / 1 8 4 1 11
+1` both ways, clang accepts; dv01 `4 3`, dv02 `3 4` both ways, clang accepts). **The "write `typename`" unread reasons:**
+template-read-shapes.cpp:19-20's two now read (f3 and f4: read 2, unread 8 of its 10, shape 0); dv01's `T::bar()` read (its unread
+1 left: the array bound); the suite's census line 0 (was 3: tests/subst-cases.ceiling's line 8). The self-host had none
+(m8r4a's measure (c)); its census is owed to Linux. **Classes (-check=templates -templates=subst, x86_64-windows, 1,412 units):
+made 2,676, replayed 23, again 0, class differ 0 - not risen.** **Gate (Windows):** run.sh plain 1,376 passed / 0 failed (999
+output, 373 refused as recorded), and under `-templates=subst` the same 1,376 / 0 (999, 373); exclusions --check 130 sites, 0 uncited, 0 stale (outside 554 = baseline, broken 95; the alignas citation
+re-pointed in the entry's commit, Parser.cpp:874); overload.sh 46 agreed, 0 differed, plain and under the flag. Scripts:
+`boxkit/m8r4e9-{wb,ws,wc,cen}.sh`.
+**Owed to Linux:** identical against a REF of d7116ec7 on four targets at -O0/-O1/-O2 both ways (the two new cases are refused,
+so not compared; template-read-shapes' f3/f4 are now read, which under the flag may change what a body is made from - identical
+says); the self-host census and the FULL self-compile 102 of 102; g++ -Werror; subst.sh, whose suite ceiling is now below its
+record (line 8's 3 -> 0, functions read up): `SUBST_RECORD=1` on Linux writes the new record; run.sh both ways on Linux and the
+C6000; static gates (comments, memory, ast-residue, replay-residue). **Owed on Windows:** names.sh both ways (1,500 s each:
+not in the hour). **Wave rows needed:** the two `two-phase-*` cases as
+new refused cases (no emitted file); tests/subst-cases.ceiling re-recorded.
