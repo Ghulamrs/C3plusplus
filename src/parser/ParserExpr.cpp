@@ -2184,6 +2184,8 @@ ExprPtr Parser::primaryNode(Program *program) {
         if (peekAt(1).is("(") && !callsThroughObject) {
             const std::unordered_map<std::size_t, std::vector<std::string> >::const_iterator seen = definitionFound_.find(at_);
             const std::vector<std::string> *found = patternBody_ || seen == definitionFound_.end() ? nullptr : &seen->second;
+            const std::unordered_map<std::size_t, std::string>::const_iterator chose = definitionChosen_.find(at_);
+            const std::size_t callee = at_;
             at_ += 2;
             // The arguments first, then the function: with a set to choose
             // from there is nothing to convert them to until one is chosen.
@@ -2191,7 +2193,11 @@ ExprPtr Parser::primaryNode(Program *program) {
             parseArguments(args);
             buildBracedArguments(name, args, pos, nullptr);
             definitionCall_ = found;        // [temp.dep.candidate]: resolveOverload takes it
+            definitionChoice_ = patternBody_ || chose == definitionChosen_.end() ? nullptr : &chose->second;
             const Signature &sig = overload_.resolveOverload(name, args, pos);
+            bool expands = false;           // `f(Ns...)`: how many arguments is the instantiation's ([temp.variadic]/7)
+            for (std::size_t k = callee + 2; k < at_ && !expands; k++) expands = tokens_[k].is("...");
+            if (patternBody_ && !expands && sig.owner.empty() && sig.symbol.compare(0, 9, "$pattern$") != 0) definitionChosen_[callee] = sig.symbol;
             applyDefaults(sig, args, pos);
             return completeCall(name, sig.symbol, nullptr, sig.returns, sig.params,
                                 sig.variadic, pos, std::move(args),
