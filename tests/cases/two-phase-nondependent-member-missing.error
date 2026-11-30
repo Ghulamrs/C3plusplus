@@ -1,0 +1,1 @@
+'.' needs a struct or union, not 'int' (in the definition of the template 'f', [temp.res]/8)

@@ -10329,3 +10329,51 @@ ide/generate.py --check up to date; Windows cl /W4 /WX clean. **Owed to the wave
 m6dw56h and three lanes): identical.sh against a REF on four targets, plain and under the flag; run.sh and subst.sh; the
 self-compile 102 of 102 (the self-host census compiled 102 of 102 rc 0 under `-templates=subst`, which is not the gate's
 stage 0); the census against REF (units differing); names.sh and overload.sh on Windows. No accepted lines, no wave-expected rows.
+
+## R4, slice R4-e: an unused body's non-dependent part (lane m8r4ee, 2026-11-30)
+
+Base 8eed1362 (wave m6d-w56's tip). **src/ +25 / -14** (b61655d0; Source.h/.cpp, ParserExpr.cpp, ParserOverload.cpp,
+ParserStmt.cpp, Overload.cpp, Templates.cpp). As R4-e's row writes it ([temp.res]/8), on R4-a's path: `SubstitutionFailure`
+gains `body`; `Source::failProgram(pos, message, read)` throws the failure marked `lookup` and `body` when `read` and a trial is
+open, else is `fail`; readDeclaration raises it as R4-a's, citing "[temp.res]/8" where `body` is set. **The named list** (each
+site passes `patternBody_`, narrowed where the reason could depend on an argument): "expected an expression" (dt01);
+checkAssignable's `refuse` - a conversion and a value returned from a void function (dt05, dt09) - reached only past its own
+return for a dependent target or operand; Overload's "no function called 'g' takes these N argument(s)" when no candidate's
+count fits, no object, and (by resolveOverload's earlier return) no dependent argument (dt06); `break` and `continue` outside a
+loop (dt11); `.` and `->` over a type that is neither a class nor dependent (dt13). Every other unread reason falls back as before.
+**Each reason's census at the base** (m8r4a's measure (c), both ABIs): none of the six texts is among the suite's 17 unread
+reads (8 units) or the self-host's 2 definitions (25 units) - so 0 in every clang-accepted program the suite and self-host hold.
+
+**Cases** (8d8ffbe8): `tests/cases/two-phase-{syntax-error-in-body, nondependent-conversion, nondependent-arity,
+void-returns-value, break-outside-loop, nondependent-member-missing}` - p150 dt01, dt05, dt06, dt09, dt11, dt13, each with its
+provenance line (bodies byte-equal to c482b4ed's) and a `.error` holding cxx3's text; clang 19.1.5's gnu run refuses all six
+(m8r4a's `m8r4a-conf-gnu.txt`). EXCLUSIONS.md's four Templates.cpp citations +1 (521c58f3).
+
+**THE MEASURE: not taken.** The lane's Linux build waited in `~/slot`'s queue from 20:26 (the slots held by m8r5c's,
+m8r3rf5's and m8r4dd's chains and a tms6747 shard; the REF of 8eed1362 built at 20:50, g++ -Werror 0 warnings) until the lane's
+own outer `timeout 1500` ended it at 20:51, still queued - a fault of the lane's (the queue wait sat inside the job's cap), not
+seen until 21:14; and the
+Windows box held GATE-WINDOWS-BUSY (gate m6dw56h, its cl builds running) through the hour - no Windows job was started.
+**Owed, all of it:** the lane's g++ -Werror build; the six probes plain and under `-templates=subst` (R4's over-acceptances 8 ->
+2 expected); measure (a) over p144 + p150; run.sh both ways on Linux and Windows; the FULL self-compile; subst.sh; open.sh;
+the static gates (citations re-pointed by reading, not by the tool); identical against the REF on four targets; `-check=templates`
+census (classes made / replayed must not rise); cl /W4 /WX, names.sh, overload.sh. Not built: the `unread-gap` census line and its
+only-down gate. Re-run: `boxkit/m8r4ee-ship.sh`, `m8r4ee-lin.sh b|p|conf|gate|id|idw`, `m8r4ee-wb.sh`, `m8r4ee-ws.sh`.
+
+**The measure and the gate, taken (lane m8r4ee2, 2026-11-30, over e1b19474; REF 8eed1362).** **R4-e's six refused as clang
+refuses them: clang 19.1.5 gnu `-fsyntax-only` on Windows refuses each (one error, the same line); cxx3 refuses each at its
+line with its `.error` text and "[temp.res]/8", plain and under `-templates=subst`, on Linux (g++ build) and Windows
+(cxx3-msvc). R4's over-acceptances 8 -> 2** (dt08, R4-e2's; dt15, named); wrong answers 0, not risen (the other 18
+`two-phase-*` probes agree as before; clang accepts the two guards, cxx3 prints `4 3` / `3 4` both ways). **The six texts'
+census:** the suite's unread reads 25 -> 19 lines, the six dropped exactly R4-e's six cases; the self-host 26 unread under its
+ceiling of 26 (subst.sh), none of the six - 0 in every program clang accepts. **Classes (-check=templates, x86_64-linux, 1,408
+units): made 2,675, replayed 23, again 0, class differ 0 - REF the same, not risen** (NEW's nonzero rc 374 = REF's 368 + the
+six). **Gate:** g++ -Werror 0 warnings (lane and REF); identical vs REF 0 differ on four targets at -O0/-O1/-O2 plain and
+under the flag (3,111 compared each on x86_64-linux, arm64-darwin, tms6747; x86_64-windows 4,148 at -O1/-O2 and 2,074 at
+-O0) - the six probes refused by NEW and so not compared; run.sh on Linux 1,400 passed / 0 failed plain and under the flag
+(1,025 output, 371 refused as recorded); Windows run.sh 1,372 / 0 plain and under the flag (997, 371); subst.sh 0 failed (run -O0/-O2 1,400/0,
+typed 1,028/0); the FULL self-compile 102 of 102 (208 s); exclusions 130 sites, 0 uncited, 0 stale (outside 554 = baseline,
+broken 95: m8r4ee's four re-pointed citations hold); comments 0 over; memory gate lower; ast-residue not raised;
+replay-residue tokens 104, at-jumps 17, binds 24, trials 6 (+0); open.sh 34 still differ, 0 now agree; cl /W4 /WX 0 warnings
+(450 s). **Owed at the hour:** names.sh and overload.sh on Windows, both ways (names.sh plain was stopped unfinished at the
+hour). **Wave rows needed:** the six `two-phase-*` cases as new refused cases (no emitted file; identical's new probes).

@@ -710,6 +710,7 @@ Signature Overload::resolveOverload(const std::string &written,
     // Set when only the object's constness stopped a candidate, for the message.
     bool droppedForConst = false;
     bool droppedForRef = false;
+    bool countFits = false;     // R4-e: no candidate takes this many - in a read past the dependent return above, the program's
 
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
@@ -718,6 +719,7 @@ Signature Overload::resolveOverload(const std::string &written,
         if (f.variadic ? args.size() < leastArguments(f)
                        : (args.size() > f.params.size() ||
                           args.size() < leastArguments(f))) continue;
+        countFits = true;
 
         // **The implicit object parameter goes first**, and ranking it separates `get()` from `get() const`:
         // exact where the constness agrees, a qualification conversion where a const member takes a non-const
@@ -759,7 +761,7 @@ Signature Overload::resolveOverload(const std::string &written,
                           std::to_string(args.size()) + " argument(s)";
         for (std::size_t k = 0; k < set->size(); k++)
             why += "\n    candidate: " + describeSignature(p_.lookup_.functions_[(*set)[k]]);
-        p_.src_.fail(pos, why);
+        p_.src_.failProgram(pos, why, p_.patternBody_ && object == nullptr && !countFits);
     }
     if (viable.size() == 1) {
         p_.refuseDeleted(p_.lookup_.functions_[viable[0]], pos);

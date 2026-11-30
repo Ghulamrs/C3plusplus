@@ -830,9 +830,8 @@ void Parser::checkAssignable(const Expr &from, const Type *to, std::size_t pos,
         src_.fail(pos, what + " is '" + to->describe() + "', a base of '" + ft->describe() +
                        "' that is not accessible here ([class.access.base]/4)");
 
-    auto refuse = [&](const char *tail) {
-        src_.fail(pos, what + " is '" + to->describe() + "' and this is '" +
-                       ft->describe() + "'" + tail);
+    auto refuse = [&](const char *tail) {     // past the dependent return above: in a read, no argument changes it (R4-e)
+        src_.failProgram(pos, what + " is '" + to->describe() + "' and this is '" + ft->describe() + "'" + tail, patternBody_);
     };
 
     if (to->isPointer() && ft->isPointer()) {

@@ -2600,7 +2600,7 @@ Kept Parser::statementBody() {
         const std::size_t pos = peek().pos;
         at_++;
         if (loopDepth_ == 0 && switchDepth_ == 0)
-            src_.fail(pos, "'break' is not inside a loop or a switch");
+            src_.failProgram(pos, "'break' is not inside a loop or a switch", patternBody_);
         expect(";");
         // **Out of a Microsoft handler it leaves the funclet**, and the parent
         // breaks at the label - a `Break` there, inside the loop the try is in.
@@ -2615,7 +2615,7 @@ Kept Parser::statementBody() {
         const std::size_t pos = peek().pos;
         at_++;
         if (loopDepth_ == 0)
-            src_.fail(pos, "'continue' is not inside a loop");
+            src_.failProgram(pos, "'continue' is not inside a loop", patternBody_);
         expect(";");
         if (target_.microsoftNames() && handlersLeftByContinue() > 0 && msExit_ != nullptr)
             return jumpLeaving(jumpStatement(msExitLabel(msExit_->cont, "cont")),
