@@ -10223,3 +10223,4 @@ broken 95: m8r4ee's four re-pointed citations hold); comments 0 over; memory gat
 replay-residue tokens 104, at-jumps 17, binds 24, trials 6 (+0); open.sh 34 still differ, 0 now agree; cl /W4 /WX 0 warnings
 (450 s). **Owed at the hour:** names.sh and overload.sh on Windows, both ways (names.sh plain was stopped unfinished at the
 hour). **Wave rows needed:** the six `two-phase-*` cases as new refused cases (no emitted file; identical's new probes).
+**The owed, paid (lane m8wo4, Windows, 2026-11-30 22:10-22:44), on 9ab3a843:** cl /W4 /WX 0 warnings (143 s); names.sh 1,037 passed, 0 failed, plain and under `-templates=subst`, the 20 .nonames rows OPEN as recorded (the 1,500 s runs stopped one case short beside another lane; that case ran by names.sh's own `--one`); overload.sh 46 agreed, 0 differed, both ways.
