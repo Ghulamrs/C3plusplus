@@ -1279,13 +1279,14 @@ const Type *Templates::boundObjectClass(syntax::NodeId member, const Substituted
     syntax::NodeId o = st.child(member, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const syntax::Node on = st.node(o);
-    const syntax::NodeId named = !arrow && on.count >= 1 && (on.kind == syntax::Kind::Subscript || (on.kind == syntax::Kind::Unary && st.text(o) == "*"))
-                                 ? st.child(o, 0) : o;
+    const bool element = on.count >= 1 && (on.kind == syntax::Kind::Subscript || (on.kind == syntax::Kind::Unary && st.text(o) == "*"));
+    const syntax::NodeId named = element ? st.child(o, 0) : o;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
     const Type *c = st.node(named).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.type != nullptr
                     ? substitute(s, r->second.type).type : nullptr;
     if (c != nullptr && c->isReference()) c = c->referent();
-    if (c != nullptr && (arrow || named.v != o.v)) c = c->isPointer() ? c->pointee() : nullptr;
+    if (c != nullptr && element) c = c->isPointer() || c->isArray() ? c->pointee() : nullptr;     // R5-b: an array's too, `p[i]->m`
+    if (c != nullptr && arrow) c = c->isPointer() ? c->pointee() : nullptr;
     for (std::size_t q = 0; c != nullptr && q < s.to.size(); q++)
         if (c->unqualified() == boundTo(s.to[q])) return c;
     return nullptr;
@@ -1337,6 +1338,22 @@ const Type *Templates::thisObjectClass(syntax::NodeId member, const Substituted 
     return nullptr;
 }
 
+// R5-b's census: `a[i].m`, `(*p).m` or `p[i]->m` refused, by what the name `a` or `p` is under the binding.
+const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Substituted &s) const {
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
+    const Type *c = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+    if (c != nullptr && c->isReference()) c = c->referent();
+    if (c == nullptr) return "an element or *p of a name the read gave no type";
+    if (!c->isPointer() && !c->isArray())
+        return c->unqualified()->isStructOrUnion() ? "an element or *p of a name of a class, its operator" : "an element or *p of a name of no pointer";
+    c = c->pointee();
+    if (arrow) c = c->isPointer() ? c->pointee() : nullptr;
+    if (c == nullptr || !c->unqualified()->isStructOrUnion()) return "an element or *p of a name, of no class";
+    for (std::size_t q = 0; q < s.to.size(); q++)
+        if (c->unqualified() == boundTo(s.to[q])->unqualified()) return "an element or *p of a name, of a bound class";
+    return "an element or *p of a name, of a class not bound";
+}
+
 // R5-b's census: the shape of the object of a member substShape refuses as reached by no name - counts only, nothing made.
 const char *Templates::memberObjectShape(syntax::NodeId member, const Substituted &s) const {
     typedef syntax::Kind Kind;
@@ -1353,6 +1370,7 @@ const char *Templates::memberObjectShape(syntax::NodeId member, const Substitute
     if ((k == Kind::Subscript || k == Kind::Unary) && p_.resolutions_.count(o.v) != 0) return "an overloaded operator's result";
     if ((k == Kind::Subscript || k == Kind::Unary) && st.node(o).count >= 1) {
         const Kind x = st.node(st.child(o, 0)).kind;
+        if (x == Kind::Name) return elementShape(st.child(o, 0), arrow, s);
         return x == Kind::Member ? "an element or *p of a member" : x == Kind::Name ? "an element or *p of a name" : x == Kind::This ? "*this" : "an element or *p of another";
     }
     if (k != Kind::Name) return syntax::kindName(k);
@@ -1479,6 +1497,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0) continue;     // a member call's callee: boundMemberCall's
                 syntax::NodeId inner;
                 const Type *c = boundObjectClass(id, s);
+                if (!name.empty() && name[0] == '~' && c != nullptr) {     // R5-b: `p[i].~T()`, which the lowering's pseudoDestructor makes
+                    const Type *d = c->unqualified();
+                    if (d->isScalar() || (d->isStructOrUnion() && d->isComplete() && !d->hasDestructor())) continue;
+                    return "a bound class's destructor called by name through its parameter, which the replay names";
+                }
                 const Type *self = c == nullptr ? thisObjectClass(id, s) : nullptr;     // through `this`: its own members at any access
                 if (self != nullptr) c = self;
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
