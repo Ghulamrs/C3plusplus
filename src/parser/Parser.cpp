@@ -220,6 +220,14 @@ bool Parser::atTypeName() const {
         return lookup_.findGlobalTypedef(peekAt(1).text) != nullptr;
     if (peek().kind != TokenKind::Ident) return false;
     if (localHidesType()) return false;
+    // [temp.res]/3, in a read: `T::x` over a type parameter is a value without `typename` (`T::s;`, `T::f(k)`,
+    // `T::t *x = 0`); only a name after the chain (`T::t x;`) is a type, refused for its missing `typename`.
+    if (patternBody_ && peekAt(1).is("::") && peekAt(2).kind == TokenKind::Ident &&
+        boundTypeParams_.count(peek().text) != 0) {
+        std::size_t k = 3;
+        while (peekAt(k).is("::") && peekAt(k + 1).kind == TokenKind::Ident) k += 2;
+        return peekAt(k).kind == TokenKind::Ident || peekAt(k).kind == TokenKind::Keyword;
+    }
     // `Box<int> b;` declares a variable, so the name has to answer yes here -
     // but only with a `<` after it, since the bare name is not a type.
     auto tmpl = tmpl_.templates_.find(peek().text);
