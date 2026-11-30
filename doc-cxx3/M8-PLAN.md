@@ -10696,3 +10696,35 @@ slice moved nothing, so R4-e2's are the ones owed); the self-host census; the FU
 replay-residue). **Owed on Windows:** names.sh plain and under the flag (1,500 s each, beyond the hour; overload.sh's 46/0 both ways
 stands from R4-e2, no source changed). **Wave rows needed: none of R4-f's own** (R4-e2's two refused cases and its
 subst-cases.ceiling re-record stand as that entry lists them).
+
+## R5, slice R5-b, fourth step: a bound class's destructor called by name (lane m8r5bd, 2026-12-01)
+
+Base 16933935 (wave m6d-w59). **src/ 30 lines added, 2 deleted** (Templates.cpp +22/-1, Typing.cpp +3/-1, Templates.h +2,
+ParserExpr.cpp +2, Parser.h +1). (1) **Made**: `p[i].~T()`, `(*p).~T()` and `p->~T()` over a bound class with a destructor of
+its own, non-virtual - the call the parser's `destructorCall` makes ([class.dtor]/14): the class's destructor by symbol, the
+object's address as `this`. The read keeps what `~T` names (`destructorNames_`, by the `.`/`->`'s offset, set where the parser
+lets a dependent pseudo-destructor through); `Templates::boundDestructor` holds it against the object's class and records the
+destructor in the binding's `calls`/`members`; `Typer::boundCall` gives the member node a Call record, so the lowering's
+`pseudoDestructor` calls the symbol it already checks against its own `destructor_`; `callsUsed` marks the destructor used as
+`destructorCall` does. (2) **Refused by name**: a qualified or base name (`~Base` destroys that base alone), a class with a
+virtual base, a destructor other than public or deleted, and **a virtual destructor** - the replay keeps `this` in a `.dx` slot
+no local names, so the made frame differs (measured: the probe's `Store<B>` bodies, `-check=templates` frame (2) differ, the
+`onBase` precedent of template-subst-mcall); none of the self-host's 2,812 is virtual.
+
+**THE MEASURE** (`boxkit/m8r5bd-cen.sh`, `m8r5bd-sum.sh`, x86_64-linux, -templates=subst, at 5c5e3ee8): **self-host's "a bound
+class's destructor called by name through its parameter" 2,812 -> 0**, every one made as the non-virtual shape (no destructor
+reason left); **falling back 88,767 -> 86,012 (-2,755 bodies made)**; classes made **78,761 / replayed 0** (not risen). Probe
+`template-subst-destructorbyname` (tests/cases/lifetime.h: A plain, V with a vptr and a plain destructor, D over B's virtual one):
+plain and under `-templates=subst` = .expected, **LEDGER built=10 gone=10 live=0 double=0 phantom=0 over=0 lost=0**; .expected
+written by hand, held by **g++ on Linux** (clang's owed); `-check=templates` at 5c5e3ee8: classes 3 made / 0 replayed, member
+(4) covered, frame/shell/made (4) equal, the 2 virtual ones replayed by the reason above. Suite census (1,415 units): classes
+**2,686 / 23** (+3 made = the probe's `Store<A>`, `Store<V>`, `Store<B>`; replayed not risen), m8r5bo's 30 destructor refusals
+made, 2 left (the probe's virtual). The case uses placement buffers: cxx3's `<new>` declares no one-argument `operator delete`.
+
+**Gates (Linux, at 5c5e3ee8 against REF 16933935):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (164 s);
+run.sh **1,407 / 0** plain and under the flag; tests/subst.sh **0 failed** (no expectation moved; ceiling self 26 of 26);
+identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain and under the flag, x86_64-windows 2,084 at each of
+-O0/1/2 **0 differ** both ways, arm64-darwin and tms6747 -O0/1/2 6,252 compared **0 differ** both ways; static:
+exclusions 0 uncited / 0 stale after re-pointing five citations (Templates.cpp +21: 3135, 3187, 3892, 5696; ParserExpr.cpp
++2: 3798), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date. **Owed by name** (past the hour):
+clang's .expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses.

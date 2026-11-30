@@ -652,6 +652,7 @@ private:
     // What a sizeof, alignof or noexcept node folded to, and its type: the constant the adapter writes (M2.12).
     std::unordered_map<std::uint32_t, std::pair<long long, const Type *> > keywordValues_;
     std::unordered_map<std::uint32_t, const Type *> sizeofTypes_;     // R3 3R-d: a read's dependent `sizeof(T)`, its T
+    std::unordered_map<std::uint32_t, const Type *> destructorNames_;     // R5-b: a read's `p->~T()`, its T, by the `->`'s offset
     const Type *pendingSizeof_ = nullptr;
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
     std::pair<const Type *, std::string> pendingScoped_;

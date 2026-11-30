@@ -1198,6 +1198,8 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         if (p_.syntaxTree_.node(id).kind == syntax::Kind::Call && chosen != calls.end()) { p_.noteUsed(chosen->second); continue; }
+        if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
+            p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Call || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
@@ -1354,6 +1356,23 @@ const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Subs
     return "an element or *p of a name, of a class not bound";
 }
 
+// R5-b: `p[i].~T()` of a bound class `d` with a destructor - the parser's destructorCall ([class.dtor]/14): its destructor by
+// symbol, the object's address as `this` (Typer::boundCall). Why it replays, or empty with the call kept.
+std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
+                                       std::map<std::uint32_t, const Type *> *members) {
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator named = p_.destructorNames_.find(p_.syntaxTree_.node(member).loc);
+    if (named == p_.destructorNames_.end()) return "a bound class's destructor called by a qualified name or one the read did not hold";
+    if (substitute(s, named->second).type->unqualified() != d) return "a bound class's base's destructor called by name, which destroys that base alone";
+    if (!d->isStructOrUnion() || !d->isComplete() || d->hasVirtualBase()) return "a bound class's destructor called by name, of a class with a virtual base";
+    const Signature *dtor = p_.destructorOf(d);
+    if (dtor == nullptr || dtor->deleted || dtor->access != Access::Public)
+        return "a bound class's destructor called by name other than public, whose access the replay checks";
+    if (dtor->isVirtual) return "a bound class's virtual destructor called by name, whose `this` the replay keeps in a slot no local names";
+    (*calls)[member.v] = static_cast<std::size_t>(dtor - &p_.lookup_.functions_[0]);
+    (*members)[member.v] = p_.types_.functionType(p_.types_.voidType(), std::vector<const Type *>(1, p_.types_.pointerTo(d)), false);
+    return std::string();
+}
+
 // R5-b's census: the shape of the object of a member substShape refuses as reached by no name - counts only, nothing made.
 const char *Templates::memberObjectShape(syntax::NodeId member, const Substituted &s) const {
     typedef syntax::Kind Kind;
@@ -1500,7 +1519,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (!name.empty() && name[0] == '~' && c != nullptr) {     // R5-b: `p[i].~T()`, which the lowering's pseudoDestructor makes
                     const Type *d = c->unqualified();
                     if (d->isScalar() || (d->isStructOrUnion() && d->isComplete() && !d->hasDestructor())) continue;
-                    return "a bound class's destructor called by name through its parameter, which the replay names";
+                    const std::string why = boundDestructor(id, d, s, calls, members);
+                    if (!why.empty()) return why;
+                    continue;
                 }
                 const Type *self = c == nullptr ? thisObjectClass(id, s) : nullptr;     // through `this`: its own members at any access
                 if (self != nullptr) c = self;
