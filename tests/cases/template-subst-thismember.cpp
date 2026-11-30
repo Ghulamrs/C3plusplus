@@ -10,12 +10,14 @@ template <class T> class Cell {
     Leaf in;
 public:
     int shown;
-    Cell(T a, int b) : v(a), n(b), shown(b + 1) { in.x = 3; in.d = 0.25; }
+    Cell(T a, int b);
     T get() const { return this->v; }
     int count() const { return (*this).n + this->shown; }
     void bump(int d) { this->n += d; (*this).v = (*this).v + d; this->in.x = this->in.x * d; }
     double inner() const { return this->in.d + (*this).in.x; }
 };
+
+template <class T> Cell<T>::Cell(T a, int b) : v(a), n(b), shown(b + 1) { in.x = 3; in.d = 0.25; }
 
 int main() {
     Cell<int> a(5, 7);
