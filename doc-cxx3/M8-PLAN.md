@@ -10324,3 +10324,13 @@ bodies replay); static: exclusions 0/0 after re-pointing four citations (+56), c
 replay-residue rc 0, ide up to date. tests/subst.sh's `template-subst-spec` probe lines (made (5), the member refusal) already
 fail at 810ac1f4 - m8r5bm's chain made `w.in.a` - and print the same at ba225ec2; the wave records them again. The rest of
 the gate is in boxkit/m8r5bn-handover.md; what the hour did not reach is owed there by name.
+
+**Mended at 9b0ede4b:** run.sh under the flag at ba225ec2 failed `two-phase-dependent-base-later-member` (`this->m` of a
+dependent base's member: "a 'binary' the typer did not type"); a base's member through `this` now refuses by name ("a base's
+member reached through `this`, which the Typer does not type") and only the class's own members are made. FULL self-compile
+102 of 102 and run.sh plain 1,396 / 0 at ba225ec2 (9b0ede4b changes two lines of the shape test); at 9b0ede4b **run.sh under
+the flag 1,396 passed, 0 failed**, the probe and the two-phase case right; the suite's census: classes 2,679 / 23, the other
+Member lines 79 / 42 / 22 / 15 / 14 - **most of the suite's 7 `this->` bodies were a base's member, so the measure at 9b0ede4b
+is about one body made, not seven** (the new reason's count owed). **Owed to the wave:** subst.sh and identical.sh on every
+target (a run of them was voided, boxkit/m8r5bn-handover.md 22:52), clang's .expected on Windows, cl /W4 /WX, names.sh and
+overload.sh, the x86_64-windows censuses.
