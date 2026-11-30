@@ -10175,3 +10175,34 @@ ABIs (the node-kind table - bodies held and held back alone, suite and self-host
 subst.sh, run.sh under the flag, the REF-vs-NEW census comparison (sums and classes made/replayed unchanged), the probe
 template-subst-kinds, Windows cl/names/overload; then each later R5 slice's real measure written into R5's slice table.
 Re-run with boxkit/m8r5b-ship.sh, m8r5b-build.sh, m8r5b-job.sh, m8r5b-sum.sh.
+
+## R4, slice R4-d: a non-dependent call keeps the read's choice (lane m8r4dd, 2026-11-30)
+
+Base 8eed1362 (wave m6d-w56's tip). **src/ +18 / -0** (39775663, 6308306f; Parser.h, ParserExpr.cpp, Overload.cpp). As R4-d's
+row writes it ([temp.nondep]): the read records, by the callee's token (`Parser::definitionChosen_`, R4-c's `definitionFound_`
+model), the function overload resolution chose for an unqualified call with no dependent part - not `$pattern$` (no
+type-dependent argument, so the complement of R4-c's `DependentName` set), not a member (`sig.owner` empty), and not a call
+whose argument tokens hold `...` (`f(Ns...)`: the read sees one argument where the instantiation has as many as the pack -
+nontype-pack-expansion's `add(Ns...)` turned red without this, 6308306f). The replay's ordinary call hands the choice to
+`resolveOverload` (`definitionChoice_`, taken and cleared at its start), which keeps that one candidate when the set it built
+holds it, and the whole set otherwise; so a function declared after the definition, by ordinary lookup or by ADL, is no
+candidate. A call through a value, a member call, an operator and a template's call door are untouched (R5's node kinds).
+c2822ee7 re-points three EXCLUSIONS.md citations the lines moved (ParserExpr.cpp 2407, 3796; Overload.cpp 702).
+
+**THE MEASURE.** The new case `two-phase-nondependent-bound` (348770d4): `g(double)` and `lib::pick(Tag, double)` before the
+templates, `g(int)`, `g(char)` and `lib::pick(Tag, int)` after; `g(1)` and `pick(lib::Tag(), 2)` in a function template, `g('a') +
+g(2)` in a class template's member. **clang 19.1.5 on the Windows box: gnu -fsyntax-only (C3++'s headers) accepts; its own target
+with -fno-delayed-template-parsing builds and prints `115 2 2`** - the `.expected` (LF). cxx3 NEW prints `115 2 2` plain and under
+`-templates=subst` (Linux, and cxx3-msvc plain on Windows); REF 8eed1362 printed `225 5 2` plain and `225 2 2` under the flag (the
+subst path already took the read's choice for Box::get's scalar call, `nondependentCall`; use()'s two calls replayed). No
+p144-p150 case moves: tl1 (`two-phase-bound-at-definition`) `101 301 2 4 / 4 9 5`, tl2 `3 40 3`, adl-block-declaration-replay
+`1 1 2` - NEW = REF both ways. R4's over-acceptances 8 and wrong answers 0: not risen (no refusal added; the outputs above).
+
+**Gates.** g++ -Werror NEW and REF 0 warnings; **cl /W4 /WX alone on Windows, 165 s, 0 warnings**; names.sh plain rc 0,
+**overload.sh plain 46 agreed, 0 differed** (Windows). At 348770d4 (before the `...` mend): FULL self-compile 102 of 102,
+comment cap 0 over, memory gate lower, ast-residue and replay-residue not raised (tokens 104, at-jumps 17, binds 24, trials +0),
+open.sh 34 differ / 0 agree, syntax.sh 7/0, run.sh 1,394 / 1 failed both ways (nontype-pack-expansion, mended in 6308306f).
+Census REF (x86_64-linux, 1,403 units, -check=templates): class differ 0, classes made 2,676, replayed 23. The final tree's
+gate, identical, census and the Windows suites are in boxkit/m8r4dd-handover.md as they landed; what the hour did not reach is
+named there as owed. **The wave will need:** the new probe's REF-vs-NEW identical rows (`two-phase-nondependent-bound`, REF's
+`225 5 2`) on every target and level, both ways; no other row expected.
