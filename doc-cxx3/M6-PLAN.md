@@ -5522,7 +5522,7 @@ mend R4's base lacked. Conflicts were docs only: M8-PLAN.md (4 hunks, every side
 entry kept); tools/replay-residue.baseline merged clean. **Measured on Windows over 04bba225 (Linux did not answer):**
 tools/exclusions --check 130 sites, 0 uncited, 0 stale (outside 554 = baseline, broken 95, arm64 4); comment-lines 0 over;
 memory-gate and ast-residue rc 0, not raised; replay-residue 104 / 17 / 24 / 6 = baseline (no re-record); cxx3-msvc.exe by
-cl /W4 /WX 0 warnings; run.sh plain 1,366 passed 0 failed, under -templates=subst 1,366 / 0; names.sh NAMES; overload.sh
-OVERLOAD. **Owed to Linux before the wave lands:** identical.sh on four targets plain and under the flag against main, the
+cl /W4 /WX 0 warnings; run.sh plain 1,366 passed 0 failed, under -templates=subst 1,366 / 0; names.sh 1,037 passed 0 failed
+both ways (20 .nonames rows open, as recorded); overload.sh 46 agreed 0 differed both ways. **Owed to Linux before the wave lands:** identical.sh on four targets plain and under the flag against main, the
 censuses (classes made / replayed must not rise: suite 23 replayed, self-host 0; re-entries, falling back=), subst.sh, the
 full self-compile, the C6000 shards, and the full wave gate.
