@@ -10411,3 +10411,47 @@ record (line 8's 3 -> 0, functions read up): `SUBST_RECORD=1` on Linux writes th
 C6000; static gates (comments, memory, ast-residue, replay-residue). **Owed on Windows:** names.sh both ways (1,500 s each:
 not in the hour). **Wave rows needed:** the two `two-phase-*` cases as
 new refused cases (no emitted file); tests/subst-cases.ceiling re-recorded.
+
+## R4, slice R4-f: the close (lane m8r4f9, 2026-12-01)
+
+Base c75bb496 (m8-r4e2's tip, on main d7116ec7). **src/ +0 / -0, tests +0 / -0**: this entry only. **R4-f's moves were made by
+R4-c** (m8r4f, 2026-11-27, its entry above): `tests/open/two-phase-lookup-late-name` is `tests/cases/two-phase-lookup-late-name`
+with its `.error`, tests/open/README records its leaving, docs/CONFORMANCE.md's "A name declared after a template is found inside
+it" and EXCLUSIONS.md's "two-phase name lookup is not done" are gone (no line under docs/ but the history and the 10-08 review's
+record names either), and `tools/feature-sweep` counts the row in its fourth bin. So this slice is the measure, re-taken at the
+tip of R4, and nothing to move. **The row's "open.sh 11 -> 10" was never the register's count**: the register held 35 programs
+that differ when R4 began (m8r4e) and 34 since R4-c; the late-name case was one of them, and 34 is its "10".
+
+**THE MEASURE (Windows, cxx3-msvc built from c75bb496 with cl /W4 /WX; `boxkit/m8r4f9-{wb,ws,wc}.sh`, `m8r4f9-wc1.out`).**
+- **The late-name case, refused as clang refuses it.** clang 19.1.5 `--target=x86_64-pc-linux-gnu -fsyntax-only` (C3++'s headers):
+  5:42 "call to function 'later' that is neither visible in the template definition nor found by argument-dependent lookup";
+  clang on the box's own target with `-fno-delayed-template-parsing`: the same, 5:42. cxx3 plain and under `-templates=subst`:
+  5:42, the same words and "([temp.dep.candidate])" - its `.error`.
+- **tests/open.sh: 34 still differ, 0 now agree** (7 of them on another target only) - as at R4-c, R4-d and R4-e.
+- **tools/feature-sweep** (`--clang clang++`, CLANGFLAGS the gnu target over C3++'s include/ and lib/), plain and under the flag
+  alike: **compiles 89, refused by name 6, refused naming nothing 0, refused as the standard refuses 1** (`two-phase-lookup`,
+  5:42's text), 96 probes - R4-c's NEW counts on Linux, so the other 95 rows unchanged. rc 1 for one oracle fault, the sweep's
+  and not cxx3's: clang refuses `lib-tuple-array` over C3++'s `<tuple>`/`<array>` (not traced; no R4 row).
+- **`python tools/exclusions --check docs/EXCLUSIONS.md`: 130 sites, 0 uncited, 0 stale** (outside 554 = baseline, broken 95).
+- **run.sh on Windows: 1,376 passed, 0 failed plain and under `-templates=subst`** (999 output, 373 refused as recorded, each way).
+- **cl /W4 /WX: 270 s, 0 warnings.**
+
+**R4's exit, read against its paragraph:** over-acceptances among p144's and p150's 19 `neg` cases 19 -> **1, dt15** (named:
+`a != b` over `N::S` finding `N::R`'s `operator!=` template, which [over.match.oper]/3's lookup does not reach - a non-template
+call in `main`, the operator lookup's step and not two-phase; still accepted as R4-e2 recorded it, not re-run here: p150 is not in
+the tree); wrong answers tl1 and tl2 -> 0 (R4-c, R4-b); the open register's late-name entry closed; feature-sweep's row refused as
+clang refuses it, the rest unchanged; "not declared", `Unfound`, R4-e's six and R4-e2's `typename` raised. **Not reached in R4:**
+the `unread-gap` census line and its only-down gate (R4-e's row; not built by R4-e or R4-e2). **R4 closes with dt15 outside it.**
+
+**For the user - CLAUDE.md's "Decisions already taken" line** (not edited; the coordinator's 11-28 table holds it for M8.6 or
+M8.9). It would read: "A template is instantiated by replaying its tokens, but its names follow two-phase lookup: a non-dependent
+name is bound, and an undeclared one refused, when the definition is read; a dependent unqualified call sees the definition's
+functions and ADL's at the instantiation alone ([temp.dep.candidate]) - M8.5 (R4-a to R4-f, 2026-11-27 to 12-01). The replay
+goes at M8.6." - its "giving up two-phase lookup (cxx1 accepts some programs clang refuses)" no longer true but for dt15's kind.
+
+**Owed to Linux** (no Linux job in this lane): identical against a REF of d7116ec7 on four targets at -O0/-O1/-O2 both ways (this
+slice moved nothing, so R4-e2's are the ones owed); the self-host census; the FULL self-compile 102 of 102; g++ -Werror; subst.sh
+(with R4-e2's `SUBST_RECORD=1` re-record); run.sh on Linux and the C6000 both ways; static gates (comments, memory, ast-residue,
+replay-residue). **Owed on Windows:** names.sh plain and under the flag (1,500 s each, beyond the hour; overload.sh's 46/0 both ways
+stands from R4-e2, no source changed). **Wave rows needed: none of R4-f's own** (R4-e2's two refused cases and its
+subst-cases.ceiling re-record stand as that entry lists them).
