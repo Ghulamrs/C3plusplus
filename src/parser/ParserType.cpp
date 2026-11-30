@@ -2353,17 +2353,16 @@ const Type *Parser::unqualifiedSpecifiers(StorageClass *storage, Qualifiers *qua
             src_.fail(peek().pos, "'typename' introduces a qualified type "
                                   "name, and this is not one");
     }
-    // **`X::type` with X a template parameter needs the `typename`** -
-    // [temp.res]/3, cl's C7510. The body is replayed with X bound, so the
-    // member is found either way; the rule is kept because cl keeps it (A27).
+    // **`X::type` with X a template parameter needs the `typename`** - [temp.res]/3, cl's C7510 (A27). A read
+    // takes `X::s` as a value wherever it can be one (atTypeName), so what comes here is the program's error (R4-e2).
     if (!sawTypename && peek().kind == TokenKind::Ident && peekAt(1).is("::") &&
         peekAt(2).kind == TokenKind::Ident &&
         boundTypeParams_.find(peek().text) != boundTypeParams_.end())
-        src_.fail(peek().pos, "'" + peek().text + "::" + peekAt(2).text +
-                              "' names a member of the template parameter '" +
-                              peek().text + "', and whether that is a type "
-                              "depends on the argument - write 'typename " +
-                              peek().text + "::" + peekAt(2).text + "'");
+        src_.failProgram(peek().pos, "'" + peek().text + "::" + peekAt(2).text +
+                                     "' names a member of the template parameter '" +
+                                     peek().text + "', and whether that is a type "
+                                     "depends on the argument - write 'typename " +
+                                     peek().text + "::" + peekAt(2).text + "'", patternBody_);
 
     // A class template with its arguments *is* a type. A function template
     // named where a type was expected is not, and is refused by name.
