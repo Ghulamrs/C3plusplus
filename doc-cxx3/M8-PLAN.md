@@ -10723,8 +10723,8 @@ made, 2 left (the probe's virtual). The case uses placement buffers: cxx3's `<ne
 
 **Gates (Linux, at 5c5e3ee8 against REF 16933935):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (164 s);
 run.sh **1,407 / 0** plain and under the flag; tests/subst.sh **0 failed** (no expectation moved; ceiling self 26 of 26);
-identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain (under the flag: boxkit/m8r5bd-handover.md); static:
+identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain and under the flag, x86_64-windows 2,084 at each of
+-O0/1/2 **0 differ** both ways, arm64-darwin and tms6747 -O0/1/2 6,252 compared **0 differ** both ways; static:
 exclusions 0 uncited / 0 stale after re-pointing five citations (Templates.cpp +21: 3135, 3187, 3892, 5696; ParserExpr.cpp
 +2: 3798), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date. **Owed by name** (past the hour):
-identical.sh on x86_64-windows, arm64-darwin and tms6747 both ways, clang's .expected, cl /W4 /WX, names.sh, overload.sh, the
-x86_64-windows censuses.
+clang's .expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses.
