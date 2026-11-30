@@ -2361,7 +2361,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         src_.failLookup(pos, "'" + name + "' was not declared", patternBody_);
     }
 
-    src_.fail(peek().pos, "expected an expression");
+    src_.failProgram(peek().pos, "expected an expression", patternBody_);
 }
 
 // `x`, `p.q`, `p->q->r` and nothing else - what [dcl.type.simple] calls an
@@ -3201,8 +3201,8 @@ ExprPtr Parser::postfix() {
             }
             if (!hopCalls.empty() && asked.valid()) arrowCalls_[asked.v] = hopCalls;
             if (!n->type()->isPointer() || !n->type()->pointee()->isStructOrUnion())
-                src_.fail(pos, "'->' needs a pointer to a struct or union, not '" +
-                               n->type()->describe() + "'");
+                src_.failProgram(pos, "'->' needs a pointer to a struct or union, not '" + n->type()->describe() + "'",
+                                 patternBody_ && !dependentType(n->type()));
             const Type *obj = n->type()->pointee();
             ExprPtr deref(new Unary('*', std::move(n)));
             deref->setType(obj);
@@ -3291,8 +3291,8 @@ ExprPtr Parser::postfix() {
         if (peek().is(".")) {
             at_++;
             if (!n->type()->isStructOrUnion())
-                src_.fail(pos, "'.' needs a struct or union, not '" +
-                               n->type()->describe() + "'");
+                src_.failProgram(pos, "'.' needs a struct or union, not '" + n->type()->describe() + "'",
+                                 patternBody_ && !dependentType(n->type()));
             const Type *obj = n->type();
             // [temp.names]/4: `p->template f<3>()` - the keyword only says a `<` opens arguments, which
             // token replay already knows; it is read and dropped, as `typename` is.

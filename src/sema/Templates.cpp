@@ -2157,7 +2157,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                            door == ReadAlias ? decl.aliasAt : decl.afterParams;
     if (raise.lookup) {     // inside an outer read, that read's to raise; at top level the program's error
         readRaised_++;
-        p_.src_.failLookup(raise.pos, raise.why + " (in the definition of the template '" + decl.name + "', [temp.res]/10)", true);
+        p_.src_.failLookup(raise.pos, raise.why + " (in the definition of the template '" + decl.name + "', [temp.res]/" +
+                                      (raise.body ? "8)" : "10)"), true);
     }
     if (!tallied) tallyRead(door, mark, why, door != ReadAlias, at);
 }

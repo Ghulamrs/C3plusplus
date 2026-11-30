@@ -18,11 +18,13 @@ struct SubstitutionFailure {
     std::size_t pos;
     // R4-a: a name a template's read found nowhere - the program's error at the definition ([temp.res]/10).
     bool lookup;
+    // R4-e: with `lookup`, an error no template argument can change - a body never instantiated is ill-formed ([temp.res]/8).
+    bool body;
 
     // C++11 has no aggregate with a member initialiser, so the braces call this.
     SubstitutionFailure(std::string why = std::string(), bool unsupported = false,
-                        std::size_t pos = 0, bool lookup = false)
-        : why(std::move(why)), unsupported(unsupported), pos(pos), lookup(lookup) {}
+                        std::size_t pos = 0, bool lookup = false, bool body = false)
+        : why(std::move(why)), unsupported(unsupported), pos(pos), lookup(lookup), body(body) {}
 };
 
 class Source {
@@ -63,6 +65,8 @@ public:
     [[noreturn]] void fail(std::size_t pos, const std::string &message) const;
     // fail, its trial's failure marked a lookup's when `read` (a template's read: Templates::readDeclaration raises it).
     [[noreturn]] void failLookup(std::size_t pos, const std::string &message, bool read) const;
+    // The same for R4-e's named list: a syntax error, a jump, a conversion, an arity, `.`/`->`, none of them dependent.
+    [[noreturn]] void failProgram(std::size_t pos, const std::string &message, bool read) const;
 
 // **A trial: a stretch of parsing whose failure is an answer.** [temp.deduct]/8
 // drops the specialization and issues no diagnostic. The one place here where a

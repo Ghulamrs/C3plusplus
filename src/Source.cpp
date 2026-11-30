@@ -176,3 +176,8 @@ void Source::failLookup(std::size_t pos, const std::string &message, bool read) 
     if (read && trials_ > 0) throw SubstitutionFailure(message, false, pos, true);
     fail(pos, message);
 }
+
+void Source::failProgram(std::size_t pos, const std::string &message, bool read) const {
+    if (read && trials_ > 0) throw SubstitutionFailure(message, false, pos, true, true);
+    fail(pos, message);
+}
