@@ -10696,3 +10696,40 @@ slice moved nothing, so R4-e2's are the ones owed); the self-host census; the FU
 replay-residue). **Owed on Windows:** names.sh plain and under the flag (1,500 s each, beyond the hour; overload.sh's 46/0 both ways
 stands from R4-e2, no source changed). **Wave rows needed: none of R4-f's own** (R4-e2's two refused cases and its
 subst-cases.ceiling re-record stand as that entry lists them).
+
+## dt15: [over.match.oper]/3's candidate set (lane m8dt15, 2026-12-01)
+
+Base 6413a25c (main, m6d-w59 landed). **src/ +39 / -17** (91b8ae73 and f21b5888; Lookup.cpp/.h, Overload.cpp, Templates.cpp/.h).
+**Why cxx3 accepted dt15**: `Overload::resolveOperator` instantiated every function template named `operator!=` in
+`fnTemplates_` - whatever namespace declared it (the name form of `instantiateViableTemplates`, its only caller) - and
+ParserTemplate.cpp:1337 files each specialization under the bare name too, which `lookupKeys`' `add(name)` reaches. So `N::R`'s
+template (and, probe v5, an unrelated `M`'s) joined the set for an `N::S`. **The mend**: `Templates::operatorTemplates(name,
+operands)` keeps a template only where [over.match.oper]/3's lookups reach its namespace - the enclosing namespaces, the active
+using-directives', the operands' associated ones (`Lookup::associatedPrefixes`, split out of `lookupKeys`: one implementation), an
+inline namespace's enclosing alias; the name form deleted. Its second commit: a specialization's tag is bare (`basic_string<char>`,
+`array<int,4>`), so with `templates` set `associatedPrefixes` adds its `templateNamespace()` (and a nested class's outermost
+specialization's) - without it 8 library cases stopped compiling (the old set had hidden it); `lookupKeys` passes false and its
+answers are unchanged (a non-template's ADL through a specialization's template namespace stays as it was - not this step's).
+EXCLUSIONS.md: one citation re-pointed (Overload.cpp:702 -> 703). **Cases** (2513385e): `operator-template-nested-namespace` (p150
+dt15, provenance line, body byte-equal to c482b4ed's) `.error`, and `operator-template-reached` (an associated namespace, a
+using-directive at file and at block scope, the enclosing namespace of a function: clang prints `1 2 4 5`) `.expected`.
+A using-declaration of an operator (`using M::operator*;`) is refused by name ("'operator' ... a name after '::' was wanted") -
+met by the guard's first draft and left out of it; outside this step.
+
+**THE MEASURE (Windows, cxx3-msvc built from f21b5888 with cl /W4 /WX: 270 s, 0 warnings; `boxkit/m8dt15-{wb,ws,wc,wg,cen,ex}.sh`,
+`m8dt15-wc{1,2,3}.out`, `m8dt15-wg2.out`).** **dt15 answered as clang 19.1.5 answers it**: clang gnu `-fsyntax-only` refuses at
+3:34 "invalid operands to binary expression ('N::S' and 'N::S')"; cxx3 refuses at 3:34 "'struct N::S' and 'struct N::S' cannot be
+combined with '!=' - ... no 'operator!=' is declared that takes them", plain and under `-templates=subst` (at 6413a25c: accepted,
+rc 0). Probes (`boxkit/m8dt15-probes`): an unrelated namespace's template (v5) refused as clang refuses it (was accepted); a
+non-template in `N::R` refused as before; `using namespace N::R`, a template in `N`, an enclosing namespace's, and the guard
+accepted as clang accepts them, both ways. **R4's over-acceptances 1 -> 0**; wrong answers 0, not risen. **run.sh on Windows:
+1,380 passed, 0 failed plain** (1,002 output, 374 refused as recorded) **and 0 failed under `-templates=subst`**; **overload.sh 46
+agreed, 0 differed, plain and under the flag**; **exclusions --check 130 sites, 0 uncited, 0 stale** (outside 554 = baseline, broken
+95). **Classes (-check=templates -templates=subst, x86_64-windows, 1,416 units): made 2,681, replayed 23, again 0, class differ 0 -
+not risen.**
+**Owed to Linux:** identical against a REF of 6413a25c on four targets at -O0/-O1/-O2 both ways (an operator template is now
+instantiated in fewer places: identical says whether any emitted file moved); the self-host census and the FULL self-compile 102 of
+102 (the change is overload resolution's); g++ -Werror; subst.sh; run.sh on Linux and the C6000 both ways; static gates (comments,
+memory, ast-residue, replay-residue). **Owed on Windows:** names.sh plain and under the flag (1,500 s each, beyond the hour).
+**Wave rows needed:** the two new cases (`operator-template-nested-namespace` refused, no emitted file; `operator-template-reached`
+a new output case - its emitted files new in the golden).
