@@ -5595,3 +5595,10 @@ both exes; the two two-phase probes `.error`, refused - a `#` line in wave-expec
 2,706 / 2,683 made / **23 replayed** (not risen), self-host 78,761 (x86_64-linux) and 78,722 (x86_64-windows) all made,
 **replayed 0**; falling back on the self-host 88,767 / 88,847 (m8r5bo's 88,684 on its own base); class differ 0 units;
 "a member typedef" re-entries **0** on both ABIs, suite and self-host. Windows: the gate's.
+**m6d-w58's wave landed, 2026-12-01 (gate m6dw58h at 387db8b3 against main d7116ec7: 40 passed, 0 failed, no rows; 58
+minutes).** 3R-f's step 3 (typedefs declared from their records, the re-read deleted: typedefByPath and ownTypedefAt gone,
+typedefCarried retired; the incomplete-class fault mended - argsUnder keeps a typedef's written value inside its substitution at
+Made) and R5-b's second step (`this->m`, the census split by object). The first gate m6dw58g failed one step: names.sh on
+template-subst-thismember at x86_64-linux - a class template's constructor's extra C1, the difference implicit-move.nonames
+records; 387db8b3 gives it that .nonames. **replay-residue 104/17/24/6 -> 101/16/24/6; "a member typedef" re-entries 0;**
+classes replayed suite 23, self-host 0, both ABIs.
