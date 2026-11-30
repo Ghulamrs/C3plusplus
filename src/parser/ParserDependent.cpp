@@ -26,7 +26,7 @@ bool Parser::dependentAhead(bool angle) const {
             }
             if (const Local *l = lookup_.findLocal(t.text))
                 if (l->trailingParam >= 0 && dependentType(l->type)) return true;
-            if (angle && readStatic(k)) return true;
+            if (angle && (readStatic(k) || readTypedef(k))) return true;
         }
     }
     return false;
@@ -38,6 +38,27 @@ bool Parser::readStatic(std::size_t k) const {
     const Type *c = classStack_.empty() ? nullptr : classStack_.back();
     return readLayout_ && patternOnly_ && t.kind == TokenKind::Ident && c != nullptr && c->isStructOrUnion() && !peekAt(k + 1).is("::") &&
            !peekAt(k + 1).is("(") && lookup_.findLocal(t.text) == nullptr && c->findStaticMember(t.text) != nullptr;
+}
+
+// 3R-f: the name `k` tokens ahead is a typedef of a dependent type in a layout read's `X<U>::v` - decay's `IsPtr<U>::value`.
+bool Parser::readTypedef(std::size_t k) const {
+    const Token &t = peekAt(k);
+    if (!readLayout_ || !patternOnly_ || t.kind != TokenKind::Ident || k < 2 || !peekAt(k - 1).is("<") || peekAt(k + 1).is("::")) return false;
+    const Type *d = lookup_.findLocal(t.text) == nullptr ? lookup_.findTypedef(t.text) : nullptr;
+    return d != nullptr && dependentType(d) && readMemberAhead(k - 2);
+}
+
+// A layout read's `X<...>::name` at `k` tokens ahead, X a class template and name no template, scope or call.
+bool Parser::readMemberAhead(std::size_t k) const {
+    if (peekAt(k).kind != TokenKind::Ident || !peekAt(k + 1).is("<") || findTemplate(peekAt(k).text) == tmpl_.templates_.end()) return false;
+    std::size_t j = k + 2;
+    for (std::size_t depth = 1; depth > 0 && peekAt(j).kind != TokenKind::End; j++) {
+        if (peekAt(j).is("<")) depth++;
+        else if (peekAt(j).is(">")) depth--;
+        else if (peekAt(j).is(">>") || peekAt(j).is(";")) return false;
+    }
+    return peekAt(j).is("::") && peekAt(j + 1).kind == TokenKind::Ident && !peekAt(j + 2).is("<") && !peekAt(j + 2).is("::") &&
+           !peekAt(j + 2).is("(");
 }
 
 // Slice 4g: whether the argument ahead is integer literals, non-type parameters and operators alone - what depFromSyntax carries.
@@ -447,6 +468,19 @@ const DepExpr *Parser::depPrimary(bool angle) {
             n.name = name;
             return depNode(n);
         }
+    }
+    if (readLayout_ && patternOnly_ && readMemberAhead(0)) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
+        const std::size_t from = at_;
+        at_++;
+        const Type *cls = tmpl_.instantiateClass(findTemplate(tok.text)->second, pos);
+        if (cls != nullptr && cls->isStructOrUnion() && dependentType(cls) && peek().is("::")) {
+            n.op = DepExpr::QualifiedParamName;
+            n.type = cls;
+            n.name = peekAt(1).text;
+            at_ += 2;
+            return depNode(n);
+        }
+        at_ = from;
     }
     // A read's `is_integral<T>::value`: a dependent class's member named as a value, held as an unresolved name.
     if (patternBody_ && tok.kind == TokenKind::Ident && peekAt(1).is("<") && findTemplate(tok.text) != tmpl_.templates_.end()) {

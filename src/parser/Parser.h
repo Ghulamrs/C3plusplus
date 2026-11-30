@@ -1720,6 +1720,8 @@ private:
     // nothing (ParserDependent.cpp). `angle` stops at an argument list's `>`; `comma` lets `,` in.
     bool dependentAhead(bool angle) const;
     bool readStatic(std::size_t k) const;
+    bool readTypedef(std::size_t k) const;
+    bool readMemberAhead(std::size_t k) const;
     const DepExpr *dependentExpression(bool angle, bool comma);
     const DepExpr *depAssignment(bool angle);
     const DepExpr *depBinary(int least, bool angle);
