@@ -399,7 +399,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   parameters in a function template's signature** - a postfix `++` or `--`, a
   lambda, `new`, `throw`, `typeid`, `noexcept`, a C-style cast to a reference
   among them; the signature is refused naming the form rather than spelled by
-  guess. `src/parser/ParserDependent.cpp:77`
+  guess. `src/parser/ParserDependent.cpp:98`
 
 ## Namespaces and lookup
 
