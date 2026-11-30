@@ -403,13 +403,12 @@ public:
     std::size_t typedDefined_ = 0, astDefined_ = 0, typedCompared_ = 0, typedDisagree_ = 0;     // constexpr statics: typed fold or re-read
     std::set<std::string> typedStatics_;     // the symbols the typed fold defined: no replay's value to hold them against
     std::map<std::string, std::size_t> staticWhy_;     // the census's unfolded, by why
-    const Type *typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const Type *read);     // 3R-f
-    bool recordWritten_ = false;     // 3R-f: typedefRecord's need, where argsUnder keeps an id's written value
+    const Type *typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const Type *read, std::size_t at);     // 3R-f
+    bool recordWritten_ = false;     // 3R-f: typedefRecord's substitution, where argsUnder keeps an id's written value
     std::size_t typedefAsked_ = 0;
     std::map<std::string, std::size_t> typedefWhy_;     // 3R-f's census: uncarried, by why
-    std::size_t ownTypedefAt(std::size_t start, const std::string &n) const;     // `typedef X<num, den> n;`, X its own template
-    bool typedefCarried(std::size_t start, const Substituted &s, const Type *read, const std::vector<const Type *> *wanted) const;
-    std::size_t typedefByPath(std::size_t start, const Substituted &s, const std::pair<std::string, const Type *> &td) const;     // slice 3u
+    bool recordCarried(std::size_t start, const Substituted &s, const Type *read, const std::vector<const Type *> *wanted) const;
+    std::size_t typedefLate(std::size_t start, const Substituted &s, const std::pair<std::string, const Type *> &td) const;     // 3R-f
     std::string staticShape(std::size_t start, const Substituted &s) const;     // what keeps the read's static data members from the read
     void staticsFromRead(std::size_t start, const TemplateDecl &decl, const std::string &tag, const Substituted &s, Type *owner, const Type *scope,
                          const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,

@@ -9638,3 +9638,20 @@ A defect of the lane: its first suites step ran plain and the flag in one tree, 
 are void. Under the box's load one run.sh pair took 24 min.
 **Owed to Linux:** identical.sh (four targets both ways), the self-host census on both ABIs, the FULL self-compile, g++ -Werror,
 subst.sh; Windows names.sh / overload.sh.
+
+**Lane m8r3rf8 (2026-11-30, one hour, Windows only, cl): commit 2, the deletions, on 7555cf76.** Commit 2 is
+`git diff 7555cf76 e16c58d5` (m8r3rf7's tree of both commits; 7555cf76's src/ is commit 1's tree efe70ca3 exactly), kept as
+boxkit/m8r3rf8-c2.patch: ownTypedefAt and typedefCarried deleted, typedefByPath becomes typedefLate, recordCarried is the
+kernel's substitution, typedefRecord takes `at` (`p_.at_ =` -1), staticShape's laterInOrder asks typedefLate (no token scan).
+src/: Templates.cpp +34 / -47, Templates.h +4 / -5; EXCLUSIONS citation 5549 -> 5532.
+**THE MEASURE (x86_64-windows, cxx3-msvc.exe by cl /W4 /WX, 0 warnings):** typedefCarried's callers 2 -> **0**, typedefByPath and
+ownTypedefAt **gone** (git grep finds none in src, docs, tools); **replay-residue 104 / 17 / 24 / 6 -> 101 / 16 / 24 / 6** (tokens,
+at-jumps, binds, trials; `python tools/replay-residue --record` on Windows); under -templates=subst p7 prints 8 and q2 prints 1;
+the census over tests/cases (-templates=subst): 1,383 units, nonzero rc 378 (REF's count; REF's list was not kept to compare
+the set), classes 2,676 / 2,653 / 23, typedef record asked 973 / uncarried 0, "a member typedef" re-entries 0, no "no size";
+exclusions --check 0 uncited / 0 stale. **run.sh on Windows: 1,347 passed, 0 failed, plain and under -templates=subst (each
+in its own tree); overload.sh 46 agreed / 0 differed both ways.** names.sh both ways is owed: the lane's first run had JOBS=2 and
+hit its 700 s cap with no verdict, and the coordinator's gate marker stood before the second.
+**Owed to Linux:** identical.sh (four targets both ways), the self-host census on both ABIs, the FULL self-compile, g++ -Werror,
+subst.sh. Also owed: the TypedefPlace fields head, angled and angledName are dead now that ownTypedefAt is gone
+(ParserType.cpp's logTypedef fills them; Entities.h). No accepted lines, no wave-expected rows.

@@ -4947,7 +4947,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     Substituted own = s;     // a pointer to the class itself, or a typedef of it, is one to the class being made
     readStands(start, type, &own);
     for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start))     // step (2): as the replay declares them
-        if (typedefByPath(start, s, td) == 0) p_.lookup_.declareTypeName(tag + "::" + td.first, need(own, td.second).type);
+        if (typedefLate(start, s, td) == 0) p_.lookup_.declareTypeName(tag + "::" + td.first, need(own, td.second).type);
     p_.lookup_.declareTypeName(tag, type);
     membersFromRead(start, tag, s, type, bodies, pos);
     staticsFromRead(start, decl, tag, s, type, type, params, binding, values, bodies);
@@ -5107,22 +5107,6 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
     return ok;
 }
 
-// `typedef X<num, den> n;` in the class's own braces, X its own template and an argument naming one of its static data members:
-// the `typedef`'s token, which staticsFromRead reads after them by the class body's path (the replay's place); 0 where none is.
-std::size_t Templates::ownTypedefAt(std::size_t start, const std::string &n) const {
-    const Type *read = readClass_.at(start);
-    const std::size_t colon = read->templateName().rfind(':');
-    const std::string own = read->templateName().substr(colon == std::string::npos ? 0 : colon + 1);
-    for (const MemberRecord &r : orderOf(start))     // R3 3R-b: as the read's order record took it
-        for (const TypedefPlace &p : r.typedefsAt) {
-            bool onStatic = false;
-            for (const std::string &a : p.angled)
-                for (const Type::StaticMember &m : read->staticMembers()) onStatic = onStatic || a == m.name;
-            if (p.head == own && onStatic && p.angledName == n) return p.at;
-        }
-    return 0;
-}
-
 // Work (1): what keeps a read static data member from being declared by staticsFromRead under `s`, by name; empty when nothing.
 std::string Templates::staticShape(std::size_t start, const Substituted &s) const {
     const Type *read = readClass_.at(start);
@@ -5134,15 +5118,14 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
     };
     const std::size_t colon = read->templateName().rfind(':');
     const std::string own = read->templateName().substr(colon == std::string::npos ? 0 : colon + 1);
-    // Another static data member's initialiser, or ownTypedefAt's typedef: staticsFromRead reads each after this one, in order.
+    // Another static data member's initialiser, or typedefLate's typedef: staticsFromRead reads each after this one, in order.
     const auto laterInOrder = [&](std::size_t t) {
+        const std::map<std::size_t, std::vector<std::pair<std::string, const Type *> > >::const_iterator tds = readTypedefs_.find(start);
+        for (std::size_t k = 0; tds != readTypedefs_.end() && k < tds->second.size(); k++)
+            if (typedefLate(start, s, tds->second[k]) == t) return true;
         std::size_t e = t;
         while (e < p_.tokens_.size() && !p_.tokens_[e].is(";") && !p_.tokens_[e].is("(") && !p_.tokens_[e].is("{") && !p_.tokens_[e].is("=")) e++;
         if (e >= p_.tokens_.size()) return false;
-        if (p_.tokens_[t].is("typedef")) {
-            while (e < p_.tokens_.size() && !p_.tokens_[e].is(";")) e++;
-            return e < p_.tokens_.size() && ownTypedefAt(start, p_.tokens_[e - 1].text) == t;
-        }
         bool cx = false;
         std::size_t name = 0;
         return p_.tokens_[e].is("=") && read->findStaticMember(p_.tokens_[e - 1].text) != nullptr &&
@@ -5205,10 +5188,10 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
                                 const Type *scope, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding,
                                 const std::vector<long long> &values, std::vector<Parser::PendingBody> *bodies) {
     const std::vector<Type::StaticMember> &statics = readClass_.at(start)->staticMembers();
-    std::vector<std::size_t> typedefs;     // typedefByPath's, among the statics; held apart under the check (`owner` no `scope`)
+    std::vector<std::size_t> typedefs;     // typedefLate's, among the statics; held apart under the check (`owner` no `scope`)
     std::map<std::size_t, std::size_t> typedefOf;     // each one's record, by its token
     for (std::size_t k = 0; k < readTypedefs_.at(start).size(); k++)
-        if (const std::size_t at = typedefByPath(start, s, readTypedefs_.at(start)[k])) typedefs.push_back(at), typedefOf[at] = k;
+        if (const std::size_t at = typedefLate(start, s, readTypedefs_.at(start)[k])) typedefs.push_back(at), typedefOf[at] = k;
     bool other = false;
     const std::vector<std::size_t> enums = enumsInOrder(start, &other);     // slice 3m: read in the body's order among the statics
     std::vector<std::pair<std::size_t, std::size_t> > nested;     // slice 3v: read where the class is made, not held apart (no bodies)
@@ -5259,8 +5242,8 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
         }
         if (o.second == statics.size() + 1) {
             const std::pair<std::string, const Type *> &td = readTypedefs_.at(start)[typedefOf.at(o.first)];
-            p_.at_ = o.first;     // 3R-f: from its record, its classes made at its own place, where the re-read made them
-            p_.lookup_.declareTypeName(tag + (owner == scope ? "::" : "::$held::") + td.first, typedefRecord(start, s, scope, td.second));
+            const Type *t = typedefRecord(start, s, scope, td.second, o.first);     // 3R-f: its classes made at its own place
+            p_.lookup_.declareTypeName(tag + (owner == scope ? "::" : "::$held::") + td.first, t);
             continue;
         }
         if (o.second == statics.size()) {     // `enum { ... }` as the class body reads it, its enumerators `tag::a` (`tag::$held::a`)
@@ -5317,14 +5300,14 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
 }
 
 // R3 3R-f: a read typedef's record `read`, its pattern Type under `s` (the read class `scope`) at Made; the census names a failure.
-const Type *Templates::typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const Type *read) {
+const Type *Templates::typedefRecord(std::size_t start, const Substituted &s, const Type *scope, const Type *read, std::size_t at) {
     typedefAsked_++;
     Substituted own = s;
     readStands(start, scope, &own);
-    const RecordLeaf statics(this, &own, p_.at_);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
+    const RecordLeaf statics(this, &own, at);     // the read class's own `num` through readStands' map, as `T::n` through `s`'s
     own.leaf = &statics;
-    recordWritten_ = true;     // `ratio<R1::num * R2::num, ...>::type`'s class made in the re-read's place, a written value kept
-    const Substitution u = need(own, read);
+    recordWritten_ = true;     // `ratio<R1::num * R2::num, ...>::type`'s class made at `at`, a written value kept
+    const Substitution u = substitute(own, read, At{at});
     recordWritten_ = false;
     if (!u.carried()) typedefWhy_[std::string("uncarried: ") + u.why + (statics.why != nullptr ? std::string(" (") + statics.why + ")" : "") + " | " +
                                   (u.at != nullptr ? Parser::conversionSpelling(u.at).substr(0, 60) : std::string("?"))]++;
@@ -5363,7 +5346,7 @@ std::string Templates::staticsHeld(std::size_t start, const TemplateDecl &decl, 
             return "differ: a static data member's value, thread_local or volatile";
     }
     for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start))
-        if (typedefByPath(start, s, td) != 0 && p_.lookup_.findTypedef(tag + "::$held::" + td.first) != p_.lookup_.findTypedef(tag + "::" + td.first))
+        if (typedefLate(start, s, td) != 0 && p_.lookup_.findTypedef(tag + "::$held::" + td.first) != p_.lookup_.findTypedef(tag + "::" + td.first))
             return "differ: a member typedef read by the class body's path";
     return "equal";
 }
@@ -5799,32 +5782,36 @@ std::string Templates::classBefore(std::size_t start, const std::vector<Template
 // Step (2): each of the read's member typedefs and aliases names, under `s`, a type the binding carries; else why not.
 std::string Templates::typedefsCarried(std::size_t start, const Substituted &s, std::vector<const Type *> *wanted) {
     for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start))
-        if (!typedefCarried(start, s, td.second, wanted) && typedefByPath(start, s, td) == 0)     // else read by staticsFromRead
+        if (!recordCarried(start, s, td.second, wanted) && typedefLate(start, s, td) == 0)     // else declared by staticsFromRead
             return "replayed: a member typedef or alias over a type the binding does not carry";
     return std::string();
 }
 
-// One read typedef's type under `s`: one the binding carries, or one whose class classShape wanted made first.
-bool Templates::typedefCarried(std::size_t start, const Substituted &s, const Type *read, const std::vector<const Type *> *wanted) const {
-    const Type *e = substitute(s, read).type;
-    while (e->isPointer() || e->isReference() || e->isArray()) e = e->isReference() ? e->referent() : e->pointee();
-    e = e->unqualified();
-    const Type *of = e->kind() == Kind::DependentMember ? e->pointee()->unqualified() : e;
-    if (wanted != nullptr && std::find(wanted->begin(), wanted->end(), of) != wanted->end()) return true;
-    return e == readClass_.at(start) || !(p_.dependentType(e) || readIds_.count(e) != 0 || (e->isStructOrUnion() && overParameters(e->tag())));
+// The class a typedef's record stops at under the kernel: its `at` past pointers, references and arrays, a member type's class.
+static const Type *stopClass(const Templates::Substitution &u) {
+    const Type *e = u.at;
+    while (e != nullptr && (e->isPointer() || e->isReference() || e->isArray())) e = e->isReference() ? e->referent() : e->pointee();
+    if (e != nullptr) e = e->unqualified();
+    return e != nullptr && e->kind() == Kind::DependentMember ? e->pointee()->unqualified() : e;
 }
 
-// Slice 3u: a typedef staticsFromRead reads by the class body's path, as the replay reads it: ownTypedefAt's, or, in a class of no
-// written member function, one `s`'s binding alone does not carry written `typedef ... n;` with one declarator; else 0.
-std::size_t Templates::typedefByPath(std::size_t start, const Substituted &s, const std::pair<std::string, const Type *> &td) const {
-    const std::size_t own = ownTypedefAt(start, td.first);
+// R3 3R-f: the read typedef's record under `s`, at Mapped: carried, the class itself, or one classShape wanted made first.
+bool Templates::recordCarried(std::size_t start, const Substituted &s, const Type *read, const std::vector<const Type *> *wanted) const {
+    const Substitution u = substitute(s, read);
+    const Type *at = stopClass(u);
+    return u.carried() || at == readClass_.at(start) || (wanted != nullptr && std::find(wanted->begin(), wanted->end(), at) != wanted->end());
+}
+
+// R3 3R-f: where staticsFromRead declares a typedef from its record among the statics: its place of one declarator, in a class of
+// no written member function or member template, when the binding's values alone do not carry it; 0: the first declare's.
+std::size_t Templates::typedefLate(std::size_t start, const Substituted &s, const std::pair<std::string, const Type *> &td) const {
     Substituted bare;     // the same answer at the door, in staticsFromRead and in the skip, whatever ids each one's `s` maps
     bare.values = s.values, bare.packs = s.packs, bare.templates = s.templates;
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator m = readMembers_.find(start);
-    if (own != 0 || typedefCarried(start, bare, td.second, nullptr) || m == readMembers_.end() || !templatesOf(m->second.first).empty()) return own;
+    if (recordCarried(start, bare, td.second, nullptr) || m == readMembers_.end() || !templatesOf(m->second.first).empty()) return 0;
     for (const Signature &f : m->second.second)
         if (!f.implicit) return 0;
-    for (const MemberRecord &r : orderOf(start))     // R3 3R-b: the first `typedef ... n;` of one declarator in the order record
+    for (const MemberRecord &r : orderOf(start))
         for (const TypedefPlace &p : r.typedefsAt)
             if (p.one && p.last == td.first) return p.at;
     return 0;
@@ -5859,7 +5846,7 @@ std::string Templates::classSkip(std::size_t start, const std::string &tag, cons
     const std::vector<std::pair<std::string, const Type *> > &mine = readTypedefs_.at(start), theirs = memberTypedefs(tag, name, typedefsFrom);
     if (mine.size() != theirs.size()) return "differ: the number of member typedefs and aliases";
     for (std::size_t i = 0; i < mine.size(); i++)
-        if (mine[i].first != theirs[i].first || (typedefByPath(start, coveredClass_.at(tag), mine[i]) == 0 && substitute(coveredClass_.at(tag), mine[i].second).type != theirs[i].second))
+        if (mine[i].first != theirs[i].first || (typedefLate(start, coveredClass_.at(tag), mine[i]) == 0 && substitute(coveredClass_.at(tag), mine[i].second).type != theirs[i].second))
             return "differ: a member typedef's or alias's name or type";
     return mine.empty() ? "made from the read: data members, member functions and held bodies alone"
                         : "made from the read: member typedefs or aliases beside them";
