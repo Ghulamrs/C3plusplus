@@ -10334,3 +10334,28 @@ Member lines 79 / 42 / 22 / 15 / 14 - **most of the suite's 7 `this->` bodies we
 is about one body made, not seven** (the new reason's count owed). **Owed to the wave:** subst.sh and identical.sh on every
 target (a run of them was voided, boxkit/m8r5bn-handover.md 22:52), clang's .expected on Windows, cl /W4 /WX, names.sh and
 overload.sh, the x86_64-windows censuses.
+
+## R5, slice R5-b, third step: an element or `*p` as the member's object (lane m8r5bo, 2026-12-01)
+
+Base 5abfb849 (m8-r5bn). **src/ 27 lines added, 3 deleted** (Templates.cpp +26/-3, Templates.h +1). (1) **What the 4,656
+were**: not `p[i].m` of a data member - `boundObjectClass` already took a pointer's element - but the explicit destructor
+call `items_[n].~T()` of `<vector>` (pop_back, clear, resize, erase, the destructor) and `(*this)[i].~T()`'s kin, which the
+syntax notes as the member alone and substShape refused by its `~` name before any shape was asked. (2) **Made**: `p[i].~T()`,
+`(*p).~T()` and `p->~T()` over a bound type that is a scalar or a complete class with no destructor - what the lowering's
+`pseudoDestructor` does nothing for, by the same predicate. A class with a destructor is refused by name ("a bound class's
+destructor called by name through its parameter, which the replay names"): the lowering checks the written `~T` against the
+class's own name, which only the replay's tokens spell. (3) `boundObjectClass` takes an array's element (`a[i].m` of an
+array member) and `p[i]->m` / `(*pp)->m`. (4) The census's "element or *p of a name" is split by the name's type
+(`elementShape`: a bound class, a class not bound, its operator, no class, no type) for what is left.
+
+**THE MEASURE** (`boxkit/m8r5bo-cen.sh`, `m8r5bo-sum.sh`, x86_64-linux, -templates=subst): **self-host's "element or *p of a
+name" 4,656 -> 0**: **1,844 past the reason** (a scalar's or a destructorless class's `p[i].~T()`), **2,812 now the destructor
+refusal** (a class with one - the next shape); falling back **90,449 -> 88,684 (-1,765 bodies made)**; Member first reasons
+**7,533 -> 2,877** (a cast 918, other than a scalar 786, a call's result 615, access 558); function door 18; classes made
+**78,568 / replayed 0** (not risen). Suite (1,405 units): element 79 -> 0, Member 173 -> 100, the destructor refusal 30;
+classes 2,682 / **23** (+3 made = the probe's `Box<P>`, `Store<int>`, `Store<Q>`; replayed not risen). The array and `p[i]->m`
+shapes free no self-host body (the split shows none left); they are the probe's.
+
+**Gates:** see boxkit/m8r5bo-handover.md - probe `template-subst-elementmember` (.expected written by hand and held by **g++
+on Linux**, clang's owed: the Windows box is not this lane's), static gates, the gate's legs. **Owed by name:** clang's
+.expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses, and what the hour does not reach of identical.sh.
