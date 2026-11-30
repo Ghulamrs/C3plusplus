@@ -1,0 +1,1 @@
+'T::type' names a member of the template parameter 'T', and whether that is a type depends on the argument - write 'typename T::type' (in the definition of the template '
