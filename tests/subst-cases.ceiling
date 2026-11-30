@@ -5,10 +5,10 @@
 1 | '' has an incomplete type
 1 | '' has no member type called ''
 1 | '' is not a class, so '' names no member of anything
-2 | '' names a member of the template parameter '', and whether that is a type depends on the argument -
+3 | '' names a member of the template parameter '', and whether that is a type depends on the argument -
 2 | a range-based '' needs an array or a class with '' and '', and this is ''
 1 | a throw of a value whose type waits for the arguments
-3 | an array whose bound depends on a template parameter
+4 | an array whose bound depends on a template parameter
 2 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
 door class-members bodies=13492 read=13492 unread=0 shape=9

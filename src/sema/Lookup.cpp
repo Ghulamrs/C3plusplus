@@ -485,13 +485,13 @@ Lookup::lookupSignature(const std::string &name,
                     return f;
             }
     }
-    p_.src_.fail(pos, "'" + name + "' was not declared - a prototype must come first");
+    p_.src_.failLookup(pos, "'" + name + "' was not declared - a prototype must come first", p_.patternBody_);
 }
 
 const Parser::Signature &Lookup::lookupFunction(const std::string &name,
                                                 std::size_t pos) const {
     if (const Signature *s = findFunction(name)) return *s;
-    p_.src_.fail(pos, "'" + name + "' was not declared - a prototype must come first");
+    p_.src_.failLookup(pos, "'" + name + "' was not declared - a prototype must come first", p_.patternBody_);
 }
 
 // Does class scope, between block scope and the namespace, declare this name - a data member, a

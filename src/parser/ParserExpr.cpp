@@ -1141,7 +1141,7 @@ ExprPtr Parser::primary(Program *program) {
         noteCallee(call[0], r.get());
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
-        if (unqualified && patternBody_) noteDefinitionLookup(call[0], name);
+        if (unqualified && patternBody_) noteDefinitionLookup(call[0], name, head);
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
         return note(std::move(r), syntax::Kind::Call, "", tokens_[k].pos, call);
     }
@@ -1181,11 +1181,6 @@ bool Parser::valueDependentName(const std::string &name) const {
 // M8.1 row 5: a name in a template body read at its declaration whose meaning waits for the arguments is marked so.
 void Parser::markReadName(syntax::NodeId id, const Type *t, bool typenameWritten, bool dependentName, bool valueDependent) {
     if (!patternBody_ || !id.valid()) return;
-    const DepExpr *e = t != nullptr ? t->dependentExpr() : nullptr;
-    if (e != nullptr && e->text == "a name not found, which a left-out base may not declare") {
-        syntaxTree_.mark(id, syntax::Unfound);
-        return;
-    }
     syntaxTree_.mark(id, static_cast<std::uint8_t>((t != nullptr && dependentOperand(t) ? syntax::TypeDependent : 0) |
                                                    (typenameWritten ? syntax::Typename : 0) |
                                                    (dependentName ? syntax::DependentName : 0) |
@@ -1194,14 +1189,17 @@ void Parser::markReadName(syntax::NodeId id, const Type *t, bool typenameWritten
 
 // [temp.dep.candidate]: an unqualified dependent-name callee keeps what unqualified lookup finds at the definition - a
 // member, or the functions and the template of the name - and ADL from both contexts is the instantiation's (M8rev M7).
-void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &written) {
+void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at) {
     const std::string name = written.substr(0, written.find('<'));
     const Type *owner = currentClass_ != nullptr ? lookup_.findMemberOwner(currentClass_, name) : nullptr;
     const std::string key = owner != nullptr ? owner->tag() + "::" + name
                                              : lookup_.qualifyForLookup(name, &sema::Lookup::hasFunctionNamed);
+    std::vector<std::string> *kept = owner == nullptr && !isTemplateName(name) && name == written ? &definitionFound_[at] : nullptr;
+    if (kept != nullptr) kept->clear();
     if (const std::vector<std::size_t> *set = lookup_.overloadsOf(key))
         for (std::size_t i : *set) {
             const Signature &f = lookup_.functions_[i];
+            if (kept != nullptr) kept->push_back(f.symbol);
             if (f.fromTemplate) continue;       // a specialization made earlier: the template is the candidate
             std::string spelling = (owner != nullptr ? "member " + name : f.name) + "(";
             for (std::size_t j = 0; j < f.params.size(); j++) spelling += (j != 0 ? ", " : "") + f.params[j]->describe();
@@ -1649,7 +1647,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                     const bool was = absoluteLookup_;
                     absoluteLookup_ = true;
                     if (lookup_.overloadsOf(full) == nullptr)
-                        src_.fail(qpos, "'::" + full + "' was not declared in the global namespace");
+                        src_.failLookup(qpos, "'::" + full + "' was not declared in the global namespace", patternBody_);
                     sig = resolveOverloadBraced(full, args, qpos);
                     absoluteLookup_ = was;
                 }
@@ -1664,7 +1662,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                 if (const EnumConst *e = lookup_.findEnum(full)) v = enumeratorValue(*e);
             if (v == nullptr) v = functionAsValue(full, qpos);
             absoluteLookup_ = was;
-            if (v == nullptr) src_.fail(qpos, "'::" + full + "' was not declared in the global namespace");
+            if (v == nullptr) src_.failLookup(qpos, "'::" + full + "' was not declared in the global namespace", patternBody_);
             return v;
         }
         // `::S(x)`, `::S{x}` - a temporary of a class (or a cast to a type) found from the global namespace.
@@ -1740,7 +1738,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         }
         // `take(N::nl)` - the function itself, written qualified and not called.
         if (ExprPtr f = functionAsValue(full, qpos)) return f;
-        src_.fail(qpos, "'" + full + "' was not declared in '" + scope + "'");
+        src_.failLookup(qpos, "'" + full + "' was not declared in '" + scope + "'", patternBody_);
     }
 
     if (peek().kind == TokenKind::Ident && peekAt(1).is("::") &&
@@ -2184,12 +2182,16 @@ ExprPtr Parser::primaryNode(Program *program) {
         }
 
         if (peekAt(1).is("(") && !callsThroughObject) {
+            const std::unordered_map<std::size_t, std::vector<std::string> >::const_iterator seen = definitionFound_.find(at_);
+            const std::vector<std::string> *found = patternBody_ || seen == definitionFound_.end() ? nullptr : &seen->second;
             at_ += 2;
             // The arguments first, then the function: with a set to choose
             // from there is nothing to convert them to until one is chosen.
             std::vector<ExprPtr> args;
             parseArguments(args);
-            const Signature &sig = resolveOverloadBraced(name, args, pos);
+            buildBracedArguments(name, args, pos, nullptr);
+            definitionCall_ = found;        // [temp.dep.candidate]: resolveOverload takes it
+            const Signature &sig = overload_.resolveOverload(name, args, pos);
             applyDefaults(sig, args, pos);
             return completeCall(name, sig.symbol, nullptr, sig.returns, sig.params,
                                 sig.variadic, pos, std::move(args),
@@ -2203,7 +2205,9 @@ ExprPtr Parser::primaryNode(Program *program) {
         // Class scope.
         if (currentClass_ != nullptr) {
             const Local *self = lookup_.findLocal("this");
-            if (const Member *m = currentClass_->findMember(name)) {
+            const Member *m = currentClass_->findMember(name);
+            if (m != nullptr && m->declaredIn != nullptr && boundPastBase_.count(at_ - 1) != 0) m = nullptr;   // [temp.dep]/3
+            if (m != nullptr) {
                 if (m->ambiguous) refuseAmbiguousMember(currentClass_, *m, pos);
                 // **[class.access]/1 applies however the member is spelled**, and this path checked
                 // nothing: `x` inside a derived class reached a private member of its base where
@@ -2243,7 +2247,9 @@ ExprPtr Parser::primaryNode(Program *program) {
             // closure, so the search above looked in the wrong class entirely.
             if (ExprPtr outer = capturedThisPointer()) {
                 const Type *of = outer->type()->pointee();
-                if (const Member *om = of->findMember(name)) {
+                const Member *om = of->findMember(name);
+                if (om != nullptr && om->declaredIn != nullptr && boundPastBase_.count(at_ - 1) != 0) om = nullptr;   // [temp.dep]/3
+                if (om != nullptr) {
                     checkAccessible(of, *om, pos);
                     ExprPtr obj(new Unary('*', std::move(outer)));
                     obj->setType(of);
@@ -2267,6 +2273,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         }
 
         if (ExprPtr f = memberFunctionByName(name, pos)) return f;
+        if (leftOutBase(nullptr)) boundPastBase_.insert(at_ - 1);     // the read binds it past the left-out base
 
         // Namespace scope, last of the three - and within it the nearer declaration, an enumerator or
         // a variable: `Tag` in `namespace q` is q's variable before the global enumerator.
@@ -2347,8 +2354,11 @@ ExprPtr Parser::primaryNode(Program *program) {
                                       static_cast<long long>(bare.size()) + 1));
             return n;
         }
-        if (leftOutBase(nullptr)) return zeroOf(unfoundResult(name));
-        src_.fail(pos, "'" + name + "' was not declared");
+        // [temp.dep]/3: unqualified lookup at the definition looks in no dependent base, so the read's miss is the program's.
+        if (leftOutBase(nullptr))
+            src_.failLookup(pos, "'" + name + "' was not declared - unqualified lookup looks in no dependent base, so a "
+                                 "member of one is written 'this->" + name + "' ([temp.dep]/3)", true);
+        src_.failLookup(pos, "'" + name + "' was not declared", patternBody_);
     }
 
     src_.fail(peek().pos, "expected an expression");

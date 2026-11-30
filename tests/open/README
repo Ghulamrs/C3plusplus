@@ -42,10 +42,8 @@ Two rules about what may be added:
     clang built=1 gone=1 live=0: the same program, one leaked exception object,
     and identical output above the ledger line.
 
-One is here now (open.sh counts): two-phase-lookup-late-name, the over-acceptance
-the token-replay decision costs, kept so it is counted rather than described
-(docs/CONFORMANCE.md, "A name declared after a template is found inside it").
-Both halves of the movement below are the point. **Five of
+two-phase-lookup-late-name, the over-acceptance the token-replay decision cost,
+was here until 2026-11-27 (below). Both halves of the movement below are the point. **Five of
 the original fourteen have been mended and moved out** with their .expected,
 which is the movement the rule above asks for: capture-default-this,
 polymorphic-class-template-zts, catch-return-end-catch, and then
@@ -98,3 +96,11 @@ inside a lambda's body named `operator().n`, which no assembler takes - and
 alike. A static local is named by its function's mangled symbol now, and the
 case in tests/cases holds all of those shapes. An empty register is not a
 finished one: the next program that answers differently from clang goes here.
+
+**Four left on 2026-11-27** (lane m8r4e, R4): template-left-out-base-unqualified to
+tests/cases with its .error (R4-b refuses `nb` at the definition, as clang does),
+nested-class-defined-outside with clang's 42, and walker-handler-guards-nested and
+walker-static-reference-temporary, whose programs tests/cases held already - the
+walker they named is gone, and both now run on tms6747 too. **two-phase-lookup-late-name
+left the same day** (lane m8r4f, R4-c) to tests/cases with its .error: a dependent call sees
+the definition's functions and ADL's alone, so `later` is refused as clang refuses it.

@@ -1,0 +1,3 @@
+x86_64-linux  cxx1's own <vector> and <utility> write vector(size_t, const int &), ~vector and std::move<int &> out of line where the host's library inlines them - a header difference; the program's own names (twice<int>, main) agree and neither side emits a never-used template (m8r4c, names.sh on the Windows box beside clang 19.1.5, 2026-11-27).
+x86_64-windows  the same header difference, and cxx1's <vector> brings basic_string, exception, logic_error and out_of_range's members, vtables and ThrowInfo for at() where the host's library inlines them; the program's own names agree.
+arm64-darwin  the same header difference: std::move<int &> from cxx1's <utility> written out of line; the program's own names agree.

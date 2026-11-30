@@ -171,3 +171,8 @@ void Source::fail(std::size_t pos, const std::string &message) const {
     errors_++;
     compileFailed();
 }
+
+void Source::failLookup(std::size_t pos, const std::string &message, bool read) const {
+    if (read && trials_ > 0) throw SubstitutionFailure(message, false, pos, true);
+    fail(pos, message);
+}

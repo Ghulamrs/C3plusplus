@@ -71,6 +71,10 @@ public:
     const std::vector<std::size_t> *candidateSet(const std::string &name, const std::string &written, const std::vector<const Type *> &types,
                                                  const Type *object, std::vector<std::size_t> *merged,
                                                  const std::string &unqualified = std::string()) const;
+    // [temp.dep.candidate]: of a dependent call's set, the definition's functions and what ADL reaches; null if none.
+    const std::vector<std::size_t> *definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
+                                                     const std::vector<const Type *> &types, const std::vector<std::size_t> &set,
+                                                     std::vector<std::size_t> *kept) const;
     // [over.match.funcs]/4: whether a member with this ref-qualifier and const takes the object.
     static bool refQualifierViable(RefQual ref, bool constThis, bool objectLvalue);
     static std::string refQualifierRefusal(const std::string &name, bool objectLvalue);

@@ -1,0 +1,1 @@
+'nb' was not declared - unqualified lookup looks in no dependent base, so a member of one is written 'this->nb' ([temp.dep]/3)
