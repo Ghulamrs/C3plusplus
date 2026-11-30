@@ -9600,3 +9600,16 @@ choosePartial do differently from inside staticsFromRead (its classStack_, curre
 branch); replay-residue 104 / 17 / 24 / 6 unchanged. The dead TypedefPlace fields (head, angled, angledName, ParserType.cpp)
 go with commit 2 once ownTypedefAt does. No accepted lines, no wave-expected rows. Re-measure: Linux
 `~/m8r3rf5-{lbuild,cen,ident,gate}.sh`; Mac boxkit/m8r3rf5-{ship,win,wtests}.sh (sources in boxkit).
+
+**Lane m8r3rf6 (2026-11-30, one hour): the cause narrowed, not mended; nothing committed but this paragraph.** One probe build
+(the try patch plus getenv toggles, boxkit/m8r3rf6-probe.patch) on Linux; REF cafee6c9 beside it. Under `-templates=subst` the
+REF prints clang's 8 (p7) and 1 (q2); the probe fails both "target: no size for this type yet" **under every toggle** - the
+classStack_/currentClass_ swap (the try), `At{p_.at_}` for `At{pos}`, no RecordLeaf, Pick's binding taken back, the outer
+namespaces, and the first declare's own `need(own)` alike. So it is not the walk's state. **The record is not carried:**
+`typedefRecord` returns the read DependentMember unchanged - census `typedef record (1): uncarried: a member type whose class
+the binding does not carry | dependent member type` on both reproducers (asked 2 / 3, uncarried 1), and under -check the same
+(the old re-read made the class; the record never could). m8r3rf5's "uncarried 0" was the census of units that finished: a
+failing unit prints none. Next: which arm of specializationIn refuses the id `If<true, $T0, $T0 *>` of a template with a
+partial (the `readPartials_` test, or argsUnder), print its why under the probe, and carry it; then commits 1-2 and the gate
+(all owed: identical.sh, run.sh, subst.sh, censuses, the FULL self-compile, static gates; Windows cl /W4 /WX, names, overload -
+GATE-WINDOWS-BUSY stood the whole 20-minute wait). src/ unchanged.
