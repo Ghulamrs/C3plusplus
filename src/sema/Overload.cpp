@@ -649,6 +649,8 @@ Signature Overload::resolveOverload(const std::string &written,
                                           const Type *object, bool objectLvalue, const std::string &unqualified) {
     const std::vector<std::string> *definition = p_.definitionCall_;      // set for this call alone (Parser::definitionFound_)
     p_.definitionCall_ = nullptr;
+    const std::string *choice = p_.definitionChoice_;
+    p_.definitionChoice_ = nullptr;
     // A pattern's call with a dependent argument is resolved where it is instantiated: a signature of its own arguments.
     bool dependent = false;
     for (std::size_t i = 0; object == nullptr && i < args.size(); i++) dependent = dependent || p_.dependentOperand(args[i]->type());
@@ -678,6 +680,13 @@ Signature Overload::resolveOverload(const std::string &written,
         p_.src_.fail(pos, "call to function '" + written + "' that is neither visible in the template definition nor found by "
                           "argument-dependent lookup ([temp.dep.candidate])");
     if (definition != nullptr && object == nullptr && set != nullptr) set = &kept;
+    for (std::size_t i = 0; choice != nullptr && object == nullptr && set != nullptr && i < set->size(); i++)
+        if (p_.lookup_.functions_[(*set)[i]].symbol == *choice) {     // [temp.nondep]: the definition's choice, kept
+            const std::size_t q = (*set)[i];
+            kept.assign(1, q);
+            set = &kept;
+            break;
+        }
 
     if (set == nullptr) {
         // Only constructor templates, and none of them deduced from these arguments.
