@@ -10266,9 +10266,10 @@ A reference, bit-field or `volatile` inner member still refuses ("no data member
 `Typer::boundMember` types any object's member from its class. Not the member action yet: M6d's S8b has not split the parser's
 member step, so this is substShape's shape widened, not R5's walk.
 
-**THE MEASURE** (`boxkit/m8r5bm-cen.sh <arch> <s|h> n`, `m8r5bm-sum.sh`; NEW only - REF c381d6b1's build had no Linux slot in
-25 minutes, so no census of the base was taken in the hour): self-host x86_64-linux, 102 units rc 0, member door, bodies whose
-first reason is Member **7,533** (R5-a's base b0ca1857: 7,531) - no data member reached by name 6,189, other than public 558,
+**THE MEASURE** (`boxkit/m8r5bm-cen.sh <arch> <s|h> <n|r>`, `m8r5bm-sum.sh`; REF c381d6b1 measured on the self-host's
+x86_64-linux alone, at the hour's end: **every count below equal to REF's** - Member 7,533, made 9,053 / 3,977, classes 78,568;
+units compared only by sums, the per-unit files differing by their tree path): self-host x86_64-linux, 102 units rc 0, member
+door, bodies whose first reason is Member **7,533** (R5-a's base b0ca1857: 7,531) - no data member reached by name 6,189, other than public 558,
 other than a scalar 786; function door 18 (base 18). Classes made 78,568 / replayed 0; made with no replay: members 9,053,
 functions 3,977; falling back=90,436 (functions 1,129, members 51,941). So **the chained shape is not where the self-host's
 Member bodies are**: 6,189 have an object that is neither a name of a bound class nor a member of one (by elimination: `this->m`
