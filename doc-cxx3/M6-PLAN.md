@@ -5575,3 +5575,23 @@ on both x86 under the flag. Census (-templates=subst, -check=templates): suite c
 (not risen; +2 = the probe's), self-host 78,761 (x86_64-linux) and 78,722 (x86_64-windows) all made, **replayed 0**; class
 differ 0 units; "a member typedef" re-entries **0** on both ABIs, suite and self-host. Windows' names.sh / overload.sh: lane
 m8wo5's.
+
+**Wave m6d-w59: two branches merged (lane m8w59), 2026-12-01.** On m6d-w58's tip 387db8b3: m8-r5bo b9d45a51 (R5-b third
+step: `p[i].~T()`, `(*p).~T()`, `p->~T()` of a scalar or destructorless class made; probe template-subst-elementmember) =
+5d07bc9f - EXCLUSIONS' four Templates.cpp citations re-pointed to their messages' merged lines (3871, 5675, 3166, 3114), src/
+auto-merged; m8-r4fc 54266431 (R4-e2: `T::s`, `T::f(k)` over a type parameter as dependent values, dt08 refused as clang;
+probes two-phase-missing-typename, two-phase-typename-required; R4-f's close) = 455342f9 - M8-PLAN kept both sides, EXCLUSIONS
+and src/ auto-merged. No src/ mend. **Measured on Linux at 455342f9 against 387db8b3:** g++ -Werror 0 warnings; exclusions
+130 sites 0 uncited 0 stale (outside 554, broken 95 = baseline); ast-residue not raised (node-refs 298); replay-residue
+101/16/24/6 (not raised, nothing lower); memory-gate lower; comments 0 over; the FULL self-compile 102 of 102 (170 s); run.sh
+1,406 passed 0 failed plain and under -templates=subst; **subst.sh 0 failed** (run -O0/-O2 1,406/0, typed 1,032/0;
+template-subst-spec's lines main's "(6)"). Re-recorded with `SUBST_RECORD=1 sh tests/subst.sh` (then 0 failed, no advisory):
+subst-cases.ceiling - the reason "names a member of the template parameter ..., whether that is a type depends on the
+argument" 3 -> 0 (R4-e2), unread 19 -> 16, functions unread 14 -> 13, bodies risen (class-members 13,492 -> 13,709, functions
+3,896 -> 4,025, member-templates 536 -> 544, partial-members 653 -> 659); subst-self.ceiling - functions read 7,505 -> 7,507
+(R5-b's). identical plain: 0 differ on tms6747, x86_64-linux, arm64-darwin (1,041 each) and x86_64-windows (2,082) at
+-O0/1/2; under the flag 0 differ on both x86 at three levels - **no rows** (template-subst-elementmember new, the same under
+both exes; the two two-phase probes `.error`, refused - a `#` line in wave-expected). Census (-templates=subst): suite classes
+2,706 / 2,683 made / **23 replayed** (not risen), self-host 78,761 (x86_64-linux) and 78,722 (x86_64-windows) all made,
+**replayed 0**; falling back on the self-host 88,767 / 88,847 (m8r5bo's 88,684 on its own base); class differ 0 units;
+"a member typedef" re-entries **0** on both ABIs, suite and self-host. Windows: the gate's.
