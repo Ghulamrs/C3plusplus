@@ -1289,6 +1289,32 @@ const Type *Templates::boundObjectClass(syntax::NodeId member, const Substituted
     return nullptr;
 }
 
+// R5-b: `o.b.m`, `o.p->m` or `o.v[i].m` - its object `inner` a data member of a bound class reached as substShape's Member
+// case reaches one, of a class, a pointer to one or an array of one: that class as the object has it ([expr.ref]/4's cv).
+const Type *Templates::memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    if (st.node(member).count != 1) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const bool element = !arrow && st.node(o).kind == syntax::Kind::Subscript && st.node(o).count == 2;
+    *inner = element ? st.child(o, 0) : o;
+    if (st.node(*inner).kind != syntax::Kind::Member || p_.resolutions_.count(inner->v) != 0) return nullptr;
+    syntax::NodeId deeper;
+    const Type *k = boundObjectClass(*inner, s);
+    if (k == nullptr) k = memberObjectClass(*inner, s, &deeper);
+    const std::string &t = st.text(*inner);
+    const std::string name = t.size() > 1 ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : std::string();
+    if (k == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos) return nullptr;
+    const Member *m = k->unqualified()->findMember(name);
+    if (m == nullptr || m->type == nullptr || m->type->isReference() || m->isBitField() || m->isVolatile) return nullptr;
+    const Type *c = m->type;
+    if (arrow || element) c = c->isPointer() || c->isArray() ? c->pointee() : nullptr;
+    if (c == nullptr || !c->unqualified()->isStructOrUnion()) return nullptr;
+    const bool own = !arrow && !(element && m->type->isPointer());     // the object's own subobject: its cv is the object's
+    return own && k->isConst() && !m->isMutable ? p_.types_.withConst(c) : c;
+}
+
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
 // memberCallWith ranks them; `full` the record's function type, `this` first - a base's function on the base, as it converts.
 std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1396,7 +1422,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool arrow = t.compare(0, 2, "->") == 0;
                 const std::string name = t.substr(arrow ? 2 : 1);
                 if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0) continue;     // a member call's callee: boundMemberCall's
+                syntax::NodeId inner;
                 const Type *c = boundObjectClass(id, s);
+                if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
                     return "a member that is no data member of a bound class reached by name";
                 const Member &m = *c->unqualified()->findMember(name);
