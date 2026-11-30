@@ -10378,3 +10378,173 @@ replay-residue tokens 104, at-jumps 17, binds 24, trials 6 (+0); open.sh 34 stil
 (450 s). **Owed at the hour:** names.sh and overload.sh on Windows, both ways (names.sh plain was stopped unfinished at the
 hour). **Wave rows needed:** the six `two-phase-*` cases as new refused cases (no emitted file; identical's new probes).
 **The owed, paid (lane m8wo4, Windows, 2026-11-30 22:10-22:44), on 9ab3a843:** cl /W4 /WX 0 warnings (143 s); names.sh 1,037 passed, 0 failed, plain and under `-templates=subst`, the 20 .nonames rows OPEN as recorded (the 1,500 s runs stopped one case short beside another lane; that case ran by names.sh's own `--one`); overload.sh 46 agreed, 0 differed, both ways.
+
+## R3, slice 3R-f, second commit: typedefs from their records, and the re-read deleted - the fold reaches the DepExpr (lane m8r3rf3, 2026-11-30)
+
+Lane m8r3rf3, branch m8-3rf3 from 9dd22155 (m8-3rf2's end). REF built from 9dd22155 on Linux (g++ -Werror clean).
+**Work (1) done for `ratio<num, den>`; (2) and (3) not reached.**
+
+- **Why the fold did not reach the kept DepExpr** (traced with a census key naming where RecordLeaf stops): it did reach it - the
+  leaf failed inside. RecordLeaf substituted the read class (`R<$P0,$P1>$read0`) at Declared, and substituteIn's Declared step
+  sends a read id to specializationIn *before* it asks `s`'s map, so readStands' read-class -> made-class entry was never
+  consulted and the read class's own arguments failed ("a class template-id with an argument the binding does not carry").
+- **aa842907** (src Templates.cpp +9 / -4): the leaf asks Mapped first (readStands' map), Declared only where the map does not
+  carry the class, and names its stop (`why`, carried into the census key). The leaf feeds the census alone: no emitted change.
+  **c685d1ac**: EXCLUSIONS Templates.cpp 2964 -> 2969, 3016 -> 3021, 3721 -> 3726, 5548 -> 5553.
+
+**THE MEASURE** (census without the check, x86_64-linux): **typedef record suite asked 973 / disagree 0 / uncarried 83 -> 5 /
+absent 0; self-host asked 54,673 / disagree 0 / uncarried 24 -> 4 / absent 0.** Member-typedef re-entries 973 / 54,673 (the
+re-read stays). **Classes made / replayed: suite 2,676 / 2,653 / 23, self-host 78,087 / 78,087 / 0 - the base's, not risen.**
+Class differ 0, body differ 0, nonzero rc 354 (suite), 0 (self-host). (Measured on aebdac92 = aa842907 plus a census-only key;
+the counts are the commit's.)
+
+**The 9 left** (suite template-subst-bypath 3, thread-pool 2; self-host Driver.cpp 4): decay's shape, `typedef typename
+If<IsPtr<U>::value, U, U *>::type type;` (`conditional<is_array<U>::value, ...>` in `<type_traits>`) over a member typedef `U`.
+The read keeps `IsPtr<U>::value` as the value 0 - dependentAhead does not see a dependent member typedef, and depPrimary's
+`is_integral<T>::value` path is patternBody_ only and gives an UnresolvedName nothing folds - and argUnder refuses a written
+value in an id over the parameters. Owed: the read keeps it as a QualifiedParamName over the id `IsPtr<U>` (layout read), and
+the leaf folds it at Made (the class `IsPtr<X>` made where the re-read made it, as TrialLeaf does with At). Not tried here: it
+changes what every layout read keeps for such an argument (a refusal there replays the class), so it wants its own gate.
+
+**Not reached (owed):** (2) above; (3) the walk declaring each typedef from its record, the re-read and its jump deleted,
+typedefByPath and ownTypedefAt deleted, typedefCarried's callers 2 -> 0 (still 2), replay-residue lowered (104 / 17 / 24 / 6
+unchanged). The x86_64-windows censuses and the -check=templates censuses were not reached in the hour (slot waits behind other jobs'
+builds): owed to the wave gate.
+
+**Gate on c685d1ac** (REF 9dd22155): g++ -Werror clean; cl /W4 /WX clean (2 min); static: exclusions 0 / 0 (554 / 4), comments
+0 over, memory gate lower, ast-residue not raised, replay-residue 104 / 17 / 24 / 6 not raised, ide up to date.
+identical.sh 0 differ on four targets at -O0, -O1 and -O2, plain and under -templates=subst (x86_64-linux, tms6747,
+arm64-darwin 1,031 each; x86_64-windows 2,062 each, run on Linux by level) - no emitted output changed at any level.
+run.sh 1,375 passed / 0 failed plain and under -templates=subst; tests/subst.sh 0 failed; the FULL self-compile 102 of 102 (197 s); the suite census re-taken on c685d1ac:
+the same numbers.
+Windows (c685d1ac's cxx3-msvc.exe): names.sh 1,031 passed / 0 failed and overload.sh 46 agreed / 0 differed, plain and under
+-templates=subst.
+No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf3-{lbuild,cen,ident,probe,gate}.sh`, Windows
+`work\m8r3rf3-wtests.sh`; Mac boxkit/m8r3rf3-ship.sh, m8r3rf3-winbuild.sh (sources of all in boxkit).
+
+## R3, slice 3R-f, second commit: typedefs from their records, and the re-read deleted - decay's shape carried (lane m8r3rf4, 2026-11-30)
+
+Lane m8r3rf4, branch m8-3rf4 from a9004e71 (m8-3rf3's end). REF built from a9004e71 on Linux (g++ -Werror clean).
+**Work (1) and (2) done - the typedef record carries every typedef on the suite and the self-host; (3) not started.**
+
+- **228b7cb0** (src ParserDependent.cpp +35 / -1, Parser.h +2): decay's `typedef typename If<IsPtr<U>::value, U, U *>::type`
+  over a member typedef U. A layout read's `X<U>::v` - U a typedef of a dependent type written as X's argument, X a class
+  template, v no template, scope or call (`readTypedef`, `readMemberAhead`) - makes dependentAhead true, and depPrimary keeps it
+  as a QualifiedParamName over the read's id `X<U>` (`sr <type> v`), which RecordLeaf and the kernel's leaf fold under the
+  binding. Narrow by design: a dependent typedef anywhere else in a layout read's argument is read as before.
+  **b877a976**: EXCLUSIONS ParserDependent.cpp:77 -> 98.
+
+**THE MEASURE** (census without the check, x86_64-linux, 228b7cb0): **typedef record suite asked 973 / disagree 0 / uncarried
+5 -> 0 / absent 0; self-host asked 54,673 / disagree 0 / uncarried 4 -> 0 / absent 0.** Member-typedef re-entries 973 / 54,673
+(the re-read stays: (3)). **Classes made / replayed: suite 2,676 / 2,653 / 23, self-host 78,087 / 78,087 / 0 - not risen.**
+Class differ 0, body differ 0, nonzero rc 354 (suite, the base's), 0 (self-host). typedefCarried's callers 2 (unchanged);
+replay-residue 104 / 17 / 24 / 6 (unchanged).
+
+**Not reached (owed): (3).** Both Linux slots held this commit's gate for the rest of the hour, and the deletion wants a gate of
+its own. Its step (a), unbuilt and untested, is kept as boxkit/m8r3rf4-3a-draft.patch: staticsFromRead's typedef arm declares
+from the record (RecordLeaf over readStands' map, need() at the typedef's token) instead of the jump - re-entries "a member
+typedef" -> 0. Step (b): the late set chosen by the record (a typedef its record does not carry at the door's first declare, at
+its TypedefPlace), so typedefByPath and ownTypedefAt go and typedefCarried's two callers fold into need()'s `why`.
+
+**Gate on b877a976** (REF a9004e71; the exe is 228b7cb0's, b877a976 changes docs alone): g++ -Werror clean; cl /W4 /WX
+clean (74 s); static: exclusions 0 / 0 (554 / 4), comments 0 over, memory gate lower, ast-residue not raised, replay-residue
+104 / 17 / 24 / 6 not raised, ide up to date. Censuses without the check, x86_64-windows: suite asked 973 / disagree 0 /
+uncarried 0, classes 2,676 / 2,653 / 23; self-host asked 54,658 / 0 / 0, classes 78,072 / 78,072 / 0 - class and body differ 0.
+-check=templates censuses: class differ 0 on both ABIs; body differ lines x86_64-linux suite 23 / self-host 11, x86_64-windows
+22 / 11; the REF's the same, 23 / 11 and 22 / 11 - not above it. run.sh 1,375 passed / 0 failed plain and under -templates=subst; tests/subst.sh 0 failed; the FULL
+self-compile 102 of 102 (194 s). identical.sh plain x86_64-linux -O0, -O1 and -O2: 1,031 / 0 differ each - no emitted output changed there.
+**Owed to the wave gate:** the other identicals (chain A stopped by PID to give the coordinator's m6dw56g build its slot - its
+make had waited 18 minutes behind this lane's four chains), and names.sh / overload.sh both
+ways (the Windows box stopped answering at about 19:05 - "Operation timed out", "No route to host"; its work\m8r3rf4wa tree
+is still there to remove).
+No accepted lines, no wave-expected rows. Re-measure: Linux `~/m8r3rf4-{lbuild,cen,ident,probe,gate,gatec}.sh`, Windows
+`work\m8r3rf4-wtests.sh`; Mac boxkit/m8r3rf4-ship.sh, m8r3rf4-winbuild.sh, m8r3rf4-winrun.sh (sources of all in boxkit).
+
+## R3, slice 3R-f, third commit: typedefs from their records, and the re-read deleted (lane m8r3rf5, 2026-11-30)
+
+Lane m8r3rf5, branch m8-3rf4 at cafee6c9. REF built from cafee6c9 on Linux. **Step (3) coded, not committed: commit 1 (the walk
+declaring from the record) fails three units.** src/ unchanged on the branch; the work is kept as patches.
+
+- **Commit 1, coded** (boxkit/m8r3rf5-3a.patch, from m8r3rf4's draft): staticsFromRead's typedef arm declares from the record -
+  typedefRecord becomes the declaring function (the read class through readStands' map, RecordLeaf, the kernel at Made at the
+  typedef's place; the census keeps asked / uncarried, the re-read's comparison gone) - and the jump and re-read are deleted.
+- **Commit 2, coded** (boxkit/m8r3rf5-3ab.patch, both commits): ownTypedefAt, typedefCarried and typedefByPath deleted.
+  typedefLate (the record's one-declarator place in a class of no written member function or member template, when the
+  bare binding does not carry it) chooses the late set; recordCarried is the kernel's substitution at Mapped, carried or
+  stopped at the class itself or at an id classShape wanted (`at` past declarators); staticShape's laterInOrder asks
+  typedefLate (no token scan for a typedef: `p_.tokens_[` -2); typedefRecord takes its place as `At{pos}` (`p_.at_ =` -1).
+  src/ both commits: Templates.cpp +46 / -68, Templates.h +4 / -5 (commit 1 alone +19 / -28, +2 / -2). g++ -Werror clean. Equivalence of typedefLate / recordCarried with the
+  deleted pair not measured (the measuring build was given up for slot time).
+
+**THE MEASURE on commit 1** (census without the check, x86_64-linux): **member-typedef re-entries 973 -> 0 (suite), 54,673 -> 0
+(self-host)**; typedef record asked 896 / uncarried 0 (suite), 52,807 / 0 (self-host); class differ 0, body differ 0. **But
+nonzero rc 354 -> 356 (template-subst-bypath, thread-pool) and self-host 0 -> 1 (Driver.cpp), each "target: no size for this type
+yet"**; classes 2,529 / 2,506 / 23 and 75,011 / 75,011 / 0 - lower only because those units stop.
+
+**Why** (reduced): a late typedef whose record names an id of a template that has a partial specialization -
+`typedef typename If<true, T, T *>::type type;` in a class of no written member function - gets that class left incomplete
+when the kernel makes it at Made inside staticsFromRead (`typedef If<...> type;` then fails "sizeof needs a complete type").
+The same template with no partial is made complete; the same typedef early (a class with a member function, so the first
+declare's need()) is fine; under -check=templates it is fine (the replay beside makes the class). The draft's `p_.at_` + need()
+and `At{pos}` fail alike. Reproducers: boxkit/m8r3rf5-p7.cpp, m8r3rf5-q2.cpp. Not traced further: what makeClass /
+choosePartial do differently from inside staticsFromRead (its classStack_, currentClass_, bound parameters, DoorAt).
+
+**Not reached (owed):** the mend above, then both commits and their gate; typedefCarried's callers 2 (unchanged on the
+branch); replay-residue 104 / 17 / 24 / 6 unchanged. The dead TypedefPlace fields (head, angled, angledName, ParserType.cpp)
+go with commit 2 once ownTypedefAt does. No accepted lines, no wave-expected rows. Re-measure: Linux
+`~/m8r3rf5-{lbuild,cen,ident,gate}.sh`; Mac boxkit/m8r3rf5-{ship,win,wtests}.sh (sources in boxkit).
+
+**Lane m8r3rf6 (2026-11-30, one hour): the cause narrowed, not mended; nothing committed but this paragraph.** One probe build
+(the try patch plus getenv toggles, boxkit/m8r3rf6-probe.patch) on Linux; REF cafee6c9 beside it. Under `-templates=subst` the
+REF prints clang's 8 (p7) and 1 (q2); the probe fails both "target: no size for this type yet" **under every toggle** - the
+classStack_/currentClass_ swap (the try), `At{p_.at_}` for `At{pos}`, no RecordLeaf, Pick's binding taken back, the outer
+namespaces, and the first declare's own `need(own)` alike. So it is not the walk's state. **The record is not carried:**
+`typedefRecord` returns the read DependentMember unchanged - census `typedef record (1): uncarried: a member type whose class
+the binding does not carry | dependent member type` on both reproducers (asked 2 / 3, uncarried 1), and under -check the same
+(the old re-read made the class; the record never could). m8r3rf5's "uncarried 0" was the census of units that finished: a
+failing unit prints none. Next: which arm of specializationIn refuses the id `If<true, $T0, $T0 *>` of a template with a
+partial (the `readPartials_` test, or argsUnder), print its why under the probe, and carry it; then commits 1-2 and the gate
+(all owed: identical.sh, run.sh, subst.sh, censuses, the FULL self-compile, static gates; Windows cl /W4 /WX, names, overload -
+GATE-WINDOWS-BUSY stood the whole 20-minute wait). src/ unchanged.
+
+**Lane m8r3rf7 (2026-11-30, one hour, Windows only, cl): the fault mended; commit 1 landed (its measure held
+at 22:43); commit 2 is measured by census alone and kept as a patch.** A probe (R7_SAY) named the arm:
+**argsUnder**, not `readPartials_`. `If<true, $T0, $T0 *>` is a read id whose first argument is a written value; argValued folds
+only a parameter or an expression, and a written value was kept only in a renamed stand-in's list (3t). So the record of
+`If<...>::type` was "a class template-id with an argument the binding does not carry". A template with no partial never
+reached this: its member typedef resolves while the read is made. The mend has two parts:
+- `recordWritten_`: inside typedefRecord's substitution at Made, argsUnder keeps an id's written value, except in a partial's read
+  class. It is cleared around makeId, so a class made there reads its own ids as before. Keeping the value everywhere at Made
+  (the first try) broke 7 cases: a class's own `V<N>` is a cleared id whose value reads as a written 0 (array length 0).
+- **RecordLeaf** makes the leaf's class at the typedef's place (`At{pos}`) after readStands' map, where it only looked up
+  (Declared). template-subst-bypath's Pick (`If<IsPtr<U>::value, U, U *>`) failed on that: IsPtr<char> was not made.
+
+Commit 1 is kept as boxkit/m8r3rf7-3a.patch (over a6947058, with the 3a draft: Templates.cpp +32 / -36, Templates.h +3 / -2,
+EXCLUSIONS citations 2971/3023/3728/5549). Both commits are boxkit/m8r3rf7-3ab.patch (citations 2971/3023/3728/5532).
+**THE MEASURE (x86_64-windows, cxx3-msvc.exe built by cl /W4 /WX with 0 warnings, REF a6947058 beside it):** under
+-templates=subst, p7 prints 8 and q2 prints 1 (clang's answers). The census over tests/cases covered 1,383 units, nonzero rc
+378, the same set as REF's. Classes total / made / replayed: 2,676 / 2,653 / 23, equal to REF's. Typedef record asked 973 /
+uncarried 0, and no unit says "no size". Exclusions: 0 uncited, 0 stale. **Both commits together measure the same**: p7 8, q2 1; nonzero 378 (REF's set);
+2,676 / 2,653 / 23; asked 973 / uncarried 0; 0/0; cl 0 warnings. **run.sh on Windows for commit 1 (two trees, boxkit/m8r3rf7-w3.sh): 1,347 passed, 0 failed, both plain
+and under -templates=subst.** That includes template-subst-bypath and thread-pool. Commit 2's run.sh is owed.
+A defect of the lane: its first suites step ran plain and the flag in one tree, so both wrote one tests/out-run and those runs
+are void. Under the box's load one run.sh pair took 24 min.
+**Owed to Linux:** identical.sh (four targets both ways), the self-host census on both ABIs, the FULL self-compile, g++ -Werror,
+subst.sh; Windows names.sh / overload.sh.
+
+**Lane m8r3rf8 (2026-11-30, one hour, Windows only, cl): commit 2, the deletions, on 7555cf76.** Commit 2 is
+`git diff 7555cf76 e16c58d5` (m8r3rf7's tree of both commits; 7555cf76's src/ is commit 1's tree efe70ca3 exactly), kept as
+boxkit/m8r3rf8-c2.patch: ownTypedefAt and typedefCarried deleted, typedefByPath becomes typedefLate, recordCarried is the
+kernel's substitution, typedefRecord takes `at` (`p_.at_ =` -1), staticShape's laterInOrder asks typedefLate (no token scan).
+src/: Templates.cpp +34 / -47, Templates.h +4 / -5; EXCLUSIONS citation 5549 -> 5532.
+**THE MEASURE (x86_64-windows, cxx3-msvc.exe by cl /W4 /WX, 0 warnings):** typedefCarried's callers 2 -> **0**, typedefByPath and
+ownTypedefAt **gone** (git grep finds none in src, docs, tools); **replay-residue 104 / 17 / 24 / 6 -> 101 / 16 / 24 / 6** (tokens,
+at-jumps, binds, trials; `python tools/replay-residue --record` on Windows); under -templates=subst p7 prints 8 and q2 prints 1;
+the census over tests/cases (-templates=subst): 1,383 units, nonzero rc 378 (REF's count; REF's list was not kept to compare
+the set), classes 2,676 / 2,653 / 23, typedef record asked 973 / uncarried 0, "a member typedef" re-entries 0, no "no size";
+exclusions --check 0 uncited / 0 stale. **run.sh on Windows: 1,347 passed, 0 failed, plain and under -templates=subst (each
+in its own tree); overload.sh 46 agreed / 0 differed both ways.** names.sh both ways is owed: the lane's first run had JOBS=2 and
+hit its 700 s cap with no verdict, and the coordinator's gate marker stood before the second.
+**Owed to Linux:** identical.sh (four targets both ways), the self-host census on both ABIs, the FULL self-compile, g++ -Werror,
+subst.sh. Also owed: the TypedefPlace fields head, angled and angledName are dead now that ownTypedefAt is gone
+(ParserType.cpp's logTypedef fills them; Entities.h). No accepted lines, no wave-expected rows.
