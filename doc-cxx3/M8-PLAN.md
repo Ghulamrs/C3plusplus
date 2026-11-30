@@ -10206,3 +10206,4 @@ Census REF (x86_64-linux, 1,403 units, -check=templates): class differ 0, classe
 gate, identical, census and the Windows suites are in boxkit/m8r4dd-handover.md as they landed; what the hour did not reach is
 named there as owed. **The wave will need:** the new probe's REF-vs-NEW identical rows (`two-phase-nondependent-bound`, REF's
 `225 5 2`) on every target and level, both ways; no other row expected.
+**Windows under `-templates=subst` at 3f7ea80d (lane m8wo3, 2026-11-30):** names.sh 1,038 passed, 0 failed (20 `.nonames` rows OPEN, the register's); overload.sh 46 agreed, 0 differed (cl /W4 /WX 71 s, 0 warnings).
