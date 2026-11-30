@@ -2195,7 +2195,9 @@ ExprPtr Parser::primaryNode(Program *program) {
             definitionCall_ = found;        // [temp.dep.candidate]: resolveOverload takes it
             definitionChoice_ = patternBody_ || chose == definitionChosen_.end() ? nullptr : &chose->second;
             const Signature &sig = overload_.resolveOverload(name, args, pos);
-            if (patternBody_ && sig.owner.empty() && sig.symbol.compare(0, 9, "$pattern$") != 0) definitionChosen_[callee] = sig.symbol;
+            bool expands = false;           // `f(Ns...)`: how many arguments is the instantiation's ([temp.variadic]/7)
+            for (std::size_t k = callee + 2; k < at_ && !expands; k++) expands = tokens_[k].is("...");
+            if (patternBody_ && !expands && sig.owner.empty() && sig.symbol.compare(0, 9, "$pattern$") != 0) definitionChosen_[callee] = sig.symbol;
             applyDefaults(sig, args, pos);
             return completeCall(name, sig.symbol, nullptr, sig.returns, sig.params,
                                 sig.variadic, pos, std::move(args),
