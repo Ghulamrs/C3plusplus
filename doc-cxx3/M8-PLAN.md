@@ -10979,7 +10979,21 @@ commit rewrites those returns (not rebuilt in the hour), so the falling back abo
 the suite censuses (sw, sc) were running at the hour's end: the bodies made against the base are **owed**.
 **Probe `template-subst-conditional`:** clang 19.1.5 = .expected = cxx3 plain; member (15) covered, frame/shell/made (15)
 equal, 4 classes made / 0 replayed; made: one type 9, usual conversions 3, pointer 2, void 1. cl /W4 /WX **0 warnings**.
-**Owed:** rebuild at the second commit, the censuses against the base, run.sh both ways, overload.sh, exclusions --check
-(citations +118: 3430, 3482, 4187, 6040, by reading), names.sh; Linux: identical four targets both ways, censuses, the
-FULL self-compile, g++ -Werror, subst.sh, static gates. The gate m6dw62g held the box until 08:50. No accepted lines, no
-wave-expected rows.
+**Measured at 6a4af3b8 (lane m8r5g2, Windows, cl /W4 /WX 0 warnings both trees, base REF f306429d built beside it):**
+self-host (x86_64-windows, -templates=subst -check=templates) **102 of 102 rc 0**; `?:` first reasons **4,347 (base) -> 205**
+(the base's "whose type the read may hold apart"; 4,208 was R5-a's count); made: scalar arms of one type 202; member covered
+18,435 -> **18,637 (+202)**; falling back 104,828 -> 104,887 (+59: the source itself grew - Templates.cpp's own templates,
+sfinae trials +53, member bodies +6 - not a body lost); classes 78,908 made / 0 replayed both; frame differ 0 both. Suite
+census (tests/cases, 1,420 units against 1,419): `?:` first reasons 680 -> **169** (member: void/enumeration/pointer-or-null
+149, an untyped arm 2, two class lvalues 1; built 17); made 172 (one type 165, usual 4, pointer 2, void 1); covered 1,338 ->
+1,501; classes 2,694 / 23 replayed (base 2,690 / 23); **frame differ 0 -> 2, a finding**: template-local-enum-read (3) and
+template-local-enum-twice (2), "a local: typed apart" - a local of the template's own local enumeration (`Colour c = v > 0 ?
+Blue : Red;`), whose body the `?:` refusal used to keep from the frame check; the local's type substitutes to the pattern's
+enumeration, not the instance's - layFrame's, owed (run.sh passes both cases both ways). Probe plain = flag = .expected.
+run.sh **1,384 passed, 0 failed** plain and under -templates=subst; overload.sh 46/0 both ways; `tools/exclusions --check`
+130 sites 0 uncited 0 stale (outside 554, broken 95). names.sh
+(JOBS=5) **1,046 passed, 0 failed** plain and under the flag, after template-subst-conditional.nonames (the first run's one
+failure: x86_64-linux's cxx1-only C1/D1 of Pair<L>'s implicit members, the implicitcall family; windows 44, arm64 40 agree).
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses (self-host and suite), the FULL self-compile,
+g++ -Werror, subst.sh, the static gates (comments, memory-gate, ast-residue). The local-enumeration frame above. No accepted
+lines, no wave-expected rows.
