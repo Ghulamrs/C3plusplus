@@ -1273,6 +1273,10 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
             if (std::find(set.begin(), set.end(), (*found)[q]) == set.end()) set.push_back((*found)[q]);
         }
     }
+    const Type *own = s.to.empty() ? nullptr : s.to.back();     // a member door's own class stands last (readStands)
+    own = own != nullptr && own->isReference() ? own->referent()->unqualified() : own != nullptr ? own->unqualified() : nullptr;
+    if (set.empty() && own != nullptr && own->isStructOrUnion() && p_.lookup_.overloadsOf(own->tag() + "::" + written) != nullptr)
+        return "an ADL-only call naming a member of the bound class, which the read did not record as one";
     if (set.empty()) return "an ADL-only call ADL answers with nothing, which the replay refuses as clang does";
     std::size_t best = 0;
     const std::string ranked = rankedBest(set, argTypes, "an ADL-only call", &best);
