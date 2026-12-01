@@ -1801,14 +1801,15 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Type *made = self != nullptr ? self->unqualified() : nullptr;
     bool own = false;
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
-    const Type *const into = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
-    int base = 0;     // 1: one public non-virtual direct base at offset zero; 2: any other path to it
+    const Type *const into = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    // A base's function on one public non-virtual direct base at offset zero: `this` is its address, as the lowering's toBase gives it.
+    int base = 0;     // 1: that path; 2: any other path to it
     for (std::size_t q = 0; !own && made != nullptr && into != nullptr && into->isStructOrUnion() && q < into->bases().size(); q++) {
         const Type::BaseSpec &b = into->bases()[q];
         if (b.type->unqualified() == made)
             base += b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0 ? 1 : 2;
     }
-    if (!own && base == 1 && !p_.dependentType(ft)) return "a member call through `this` of a base's function, a public non-virtual direct base at offset zero";
+    own = own || base == 1;
     if (!own && base != 0) return "a member call through `this` of a base's function at a nonzero offset or by another path";
     if (!own || p_.dependentType(ft)) return "a member call through `this` of a function the binding does not carry";
     if (ft->isVariadicFn()) return "a member call through `this` of a function with variadic arguments";
