@@ -353,7 +353,10 @@ public:
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const;
     bool foldUnder(syntax::NodeId id, const std::map<std::string, int> &params, const std::map<std::string, int> &consts,
                    int depth, long long *out) const;
-    std::string dependentCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen);   // why it waits, or empty
+    std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                              std::size_t *chosen);                                // why it waits, or empty
+    std::string qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                              std::size_t *chosen);                                // `ns::f(x)` over the definition's set (R5-c)
     std::string templateCandidates(syntax::NodeId call, const Substituted &s);    // a function template deduced at the instantiation
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);

@@ -928,6 +928,7 @@ bool Templates::foldUnder(syntax::NodeId id, const std::map<std::string, int> &p
 
 static const char TemplateCallee[] =
     "a qualified or explicit-argument call a function template may answer, which the replay deduces or specializes";
+static const char DependentArgument[] = "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation";
 
 // [temp.nondep]: a call with no type-dependent part is bound at the definition, so the read's record is the replay's - here
 // a named function of scalars that is no specialization; the rest replays by name. The callee's use is made in callsUsed.
@@ -940,7 +941,7 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
         const std::string::size_type cut = name.rfind("::");
         if (fnTemplates_.count(cut == std::string::npos ? name : name.substr(cut + 2)) != 0)
             return TemplateCallee;
-        return "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation";
+        return DependentArgument;
     }
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
     if ((st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 || st.node(call).count == 0 ||
@@ -958,13 +959,15 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
 
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
 // found and ADL's, which an arithmetic argument has none of ([basic.lookup.argdep]/2), ranked as any call (Overload::bestViable).
-std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen) {
+std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                     std::size_t *chosen) {
     const syntax::Tree &st = p_.syntaxTree_;
     if (st.node(call).count == 0) return nondependentCall(call);
     const syntax::NodeId callee = st.child(call, 0);
     if (st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
         st.text(callee).find_first_of(":<") != std::string::npos) {
         const std::string why = nondependentCall(call);
+        if (why == DependentArgument && p_.qualifiedFound_.count(callee.v) != 0) return qualifiedCall(call, s, calls, chosen);
         return why == TemplateCallee ? templateCandidates(call, s) : why;
     }
     const std::vector<std::string> found = st.foundSymbols(callee);
@@ -1219,6 +1222,31 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
     *chosen = viable[static_cast<std::size_t>(best)];
+    return std::string();
+}
+
+// [temp.dep.candidate] for a qualified callee: the ordinary functions its lookup found at the definition, no ADL added, ranked over
+// the bound argument types (rankedBest); one of scalars or of references bound as they are (bindsAsItIs), as requestCall's.
+std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                     std::size_t *chosen) {
+    const Parser::QualifiedFound &q = p_.qualifiedFound_.at(p_.syntaxTree_.child(call, 0).v);
+    if (q.viaUsing) return "a qualified call across a using-declaration, which the replay resolves";
+    if (q.functions.empty()) return "a qualified call whose name finds no function at the definition, which the replay resolves";
+    for (std::size_t k = 0; k < q.functions.size(); k++)
+        if (p_.lookup_.functions_[q.functions[k]].fromTemplate || !p_.lookup_.functions_[q.functions[k]].owner.empty())
+            return "a qualified call whose name finds a member or a specialization, which the replay resolves";
+    std::vector<const Type *> argTypes;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    if (!why.empty()) return "a qualified call: " + why;
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(q.functions, argTypes, "a qualified call", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
+        !bindsAsItIs(f, argTypes))
+        return "a qualified call of a function over a class, a default, or a reference that binds no local as it is";
+    *chosen = best;
     return std::string();
 }
 
@@ -2032,7 +2060,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
-                const std::string why = dependentCall(id, s, &chosen);
+                const std::string why = dependentCall(id, s, *calls, &chosen);
                 if (why == DeducedCall) { requests->push_back(id); continue; }
                 if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
