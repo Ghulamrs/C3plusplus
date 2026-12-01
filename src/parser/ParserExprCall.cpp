@@ -1114,9 +1114,25 @@ bool Parser::memberReachable(const Type *n, const Type *decl, Access own) const 
     return false;
 }
 
+// S8b: a member named through `object` from inside class `ctx` (or null) and function `fn`, asked of them alone -
+// the class itself, a class nested in it, a derived class for protected, a friend function; true is checkAccessible's yes.
+bool Parser::accessibleIn(const Type *ctx, const std::string &fn, const Type *object, const Member &m) const {
+    if (m.access == Access::Public) return true;
+    const Type *owner = m.declaredIn != nullptr ? m.declaredIn : object;
+    if (owner == nullptr) return false;
+    const Type *want = owner->unqualified();
+    for (const Type *e = ctx; e != nullptr; e = e->enclosing())
+        if (e->unqualified() == want) return true;
+    if (ctx != nullptr && m.access == Access::Protected && derivesFrom(ctx, want)) return true;
+    std::map<std::string, std::vector<std::string> >::const_iterator it = friends_.find(want->tag());
+    for (std::size_t i = 0; !fn.empty() && it != friends_.end() && i < it->second.size(); i++)
+        if (it->second[i] == fn) return true;
+    return false;
+}
+
 void Parser::checkAccessible(const Type *object, const Member &m,
                              std::size_t pos) const {
-    if (m.access == Access::Public) return;
+    if (accessibleIn(currentClass_, currentFunction_, object, m)) return;     // the parser asks from where it stands
     // **Asked about the class that declared it**, not the one it was reached
     // through: a base's members are copied down, so a private member of `B`
     // read through a `D` was asked about `D` and answered yes from inside `D`.

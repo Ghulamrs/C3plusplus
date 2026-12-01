@@ -1804,6 +1804,25 @@ std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, con
     return std::string();
 }
 
+static bool derivesFromClass(const Type *cls, const Type *want) {
+    for (std::size_t i = 0; cls != nullptr && i < cls->unqualified()->bases().size(); i++)
+        if (cls->unqualified()->bases()[i].type->unqualified() == want || derivesFromClass(cls->unqualified()->bases()[i].type, want)) return true;
+    return false;
+}
+
+// R5-b's census: a non-public member of a bound class named through an object, by where the made body stands - counts only.
+const char *Templates::accessShape(const Member &m, const Type *c, const Type *madeClass) const {
+    const Type *owner = (m.declaredIn != nullptr ? m.declaredIn : c)->unqualified();
+    const Type *made = madeClass != nullptr ? madeClass->unqualified() : nullptr;
+    if (made == owner) return m.access == Access::Private ? "private, from the bound class's own member" : "protected, from the bound class's own member";
+    if (made != nullptr && m.access == Access::Protected && derivesFromClass(made, owner)) return "protected, from a member of a bound class derived from it";
+    for (const Type *e = made != nullptr ? made->enclosing() : nullptr; e != nullptr; e = e->enclosing())
+        if (e->unqualified() == owner) return "from a member of a class nested in it";
+    if (p_.friends_.count(owner->tag()) != 0 || p_.friendClasses_.count(owner->tag()) != 0)
+        return made != nullptr ? "from a member of another class, the owner naming friends" : "from a function template, the owner naming friends";
+    return made != nullptr ? "from a member of another class, no friend" : "from a function template, no friend";
+}
+
 // R5-b's census: the shape of the object of a member substShape refuses as reached by no name - counts only, nothing made.
 const char *Templates::memberObjectShape(syntax::NodeId member, const Substituted &s) const {
     typedef syntax::Kind Kind;
@@ -2239,7 +2258,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
                 if (self != nullptr && m.declaredIn != nullptr) return "a base's member reached through `this`, which the Typer does not type";
-                if (m.access != Access::Public && self == nullptr) return "a bound class's member other than public, whose access the replay checks";
+                if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m))     // S8b: asked of the made class
+                    return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
                 if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end()))
                     return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
                 if (m.inVirtualBase != nullptr || m.anonUnion != nullptr || m.ambiguous)
@@ -3332,7 +3352,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     int raised = 0;
     std::vector<int> laid;
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
-    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart]++;
+    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + p_.src_.where(p_.tokens_[body.start].pos)]++;
     const std::string place = p_.src_.where(p_.tokens_[body.start].pos) + ": ";     // a guarded member's frame or pads apart fail it
     if (!apart.empty() && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's frame apart: " + apart);
     if (!apart.empty()) return;

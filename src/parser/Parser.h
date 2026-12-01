@@ -1173,6 +1173,7 @@ private:
     static bool emptyClash(const std::vector<Type::EmptyAt> &have, const Type *t, int off);
     static void addEmpties(std::vector<Type::EmptyAt> &have, const Type *t, int off);
     void checkAccessible(const Type *object, const Member &m, std::size_t pos) const;
+    bool accessibleIn(const Type *ctx, const std::string &fn, const Type *object, const Member &m) const;     // its context named
     // A constructor is keyed in the function table under "Point::Point", so resolving one is resolving an
     // overload set like any other. And the last component of a qualified tag: "Outer::Inner" is "Inner";
     // a '::' inside a template-id's arguments cuts nothing ("std::list<A::B>" is "list<A::B>").
