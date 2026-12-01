@@ -2700,6 +2700,8 @@ ExprPtr Parser::bindReference(const Type *ref, ExprPtr init, std::size_t pos,
         both->setType(baseType);
         return both;
     }
+    // [dcl.init.ref]/5.4.2: the temporary is copy-initialised, so an array decays first - "hi" for `const char *const &`.
+    if (it->isArray() && !referent->isArray()) init = decay(std::move(init));
     checkAssignable(*init, referent, pos, what);
     const Type *store = referent->unqualified();
     const Type *addrType = types_.pointerTo(referent);
