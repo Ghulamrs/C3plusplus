@@ -235,6 +235,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     std::size_t pos = peek().pos;
     // `#pragma pack(n)` in force here caps every alignment the layout reads.
     const int pack = src_.packAt(pos);
+    const unsigned alignasFrom = alignasRead_;
     if (pack != 0 && !target_.loadsUnaligned())
         src_.fail(pos, std::string("this ") + what + " is under '#pragma pack(" +
                        std::to_string(pack) + ")', and the C6000 backend loads words "
@@ -654,7 +655,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     std::size_t logFrom = memberLogFrom_;
     const bool nestedLog = log == nullptr && nestedLogs_ != nullptr && logging_ != nullptr && keysWatched_ &&
                            logging_->classKeyAt != static_cast<std::size_t>(-1);
-    if (log != nullptr) memberLog_ = nullptr;
+    ReadHead *const ownHead = log != nullptr ? readHead_ : nullptr;    // R3 3R-j: the read's own body
+    if (log != nullptr) memberLog_ = nullptr, readHead_ = nullptr;
     else if (nestedLog) logFrom = logging_->classKeyAt, log = &(*nestedLogs_)[logFrom], log->clear();
     struct LogScope { Parser *p; MemberRecord *was; bool watched, nested; ~LogScope() { p->logging_ = was; p->keysWatched_ = watched; p->nestedLogging_ = nested; } }
         logScope = { this, logging_, keysWatched_, nestedLogging_ };
@@ -1046,6 +1048,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     if (init != memberInit_.end()) {
                         memberInit_[tag + "::" + inner[i].name] = init->second;
                         memberInit_.erase(init);
+                        if (memberInitNamesParam_.erase("::" + inner[i].name) != 0) memberInitNamesParam_.insert(tag + "::" + inner[i].name);
                     }
                 }
                 const long long endBits = (at + u->size(target_)) * 8;
@@ -1469,7 +1472,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                               "array of scalars takes a list");
                 }
                 memberInit_[tag + "::" + d.name] = at_;
-                skipMemberInitialiser();
+                if (skipMemberInitialiser()) memberInitNamesParam_.insert(tag + "::" + d.name);
+                else memberInitNamesParam_.erase(tag + "::" + d.name);
             }
             long long endBits = (at + slot->size(target_)) * 8;
             if (kind == Kind::Union) { if (endBits > widestBits) widestBits = endBits; }
@@ -1482,6 +1486,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
     logged();
     if (log != nullptr) logNested(*log, logFrom);
+    if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom;
     expect("}");
     classStack_.pop_back();
 
@@ -1895,6 +1900,7 @@ void Parser::refuseWeakAlignas(int asked, const Type *t, std::size_t pos) {
 // [dcl.align]/2 - one weaker than the type's own is ignored, not an error.
 int Parser::alignasSpecifier() {
     std::size_t pos = peek().pos;
+    alignasRead_++;
     expect("alignas");
     expect("(");
     long long asked;

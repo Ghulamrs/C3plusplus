@@ -1917,7 +1917,10 @@ private:
     typedef sema::MemberRecord MemberRecord;
     std::vector<MemberRecord> *memberLog_ = nullptr;     // taken by the first class body after `memberLogFrom_`: the read's own
     std::size_t memberLogFrom_ = 0;
-    MemberRecord *logging_ = nullptr;     // the record of the declaration being read, while its body logs
+    typedef sema::ReadHead ReadHead;
+    ReadHead *readHead_ = nullptr;     // R3 3R-j: filled at the `}` of the body that takes `memberLog_`
+    unsigned alignasRead_ = 0;     // each `alignas` read, counted
+    MemberRecord *logging_ = nullptr;    // the record of the declaration being read, while its body logs
     std::map<std::size_t, std::vector<MemberRecord> > *nestedLogs_ = nullptr;     // R3 3R-g: a nested body's own, by its class key
     bool nestedLogging_ = false;     // while a nested body logs into `nestedLogs_`
     bool keysWatched_ = false;     // while its decl-specifiers are read
@@ -2238,6 +2241,7 @@ private:
     const Type *qualifiedTypeAt(std::size_t end) const;
 
     std::map<std::string, std::size_t> memberInit_;
+    std::set<std::string> memberInitNamesParam_;     // R3 3R-j: one whose tokens name a parameter the read binds (3q)
     // The members whose initialiser is written `= {...}`, copy-list rather than direct (M1 L4).
     std::set<std::string> memberInitCopy_;
     // While a member's braced initialiser is laid down by emitInit: the member, reached through `this`.
@@ -2258,7 +2262,7 @@ private:
     void refuseDeletedDefaultInit(const Type *t, const std::string &name,
                                   std::size_t pos);
     // To the ',' or ';' that ends one, counting brackets.
-    void skipMemberInitialiser();
+    bool skipMemberInitialiser();
     // The statements a constructor of this class needs for the members it did
     // not initialise itself - [class.base.init]/9, where an initialiser the
     // class wrote stands in for a mem-initialiser nobody wrote.

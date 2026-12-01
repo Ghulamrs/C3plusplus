@@ -2607,18 +2607,20 @@ void Parser::skipDefaultArgument() {
 }
 
 // To the ',' or ';' that ends a member's own initialiser, counting brackets so
-// that a call or a braced list written inside one keeps its own commas.
-void Parser::skipMemberInitialiser() {
+// that a call or a braced list written inside one keeps its own commas. True if a token names a parameter bound now (3q).
+bool Parser::skipMemberInitialiser() {
     int depth = 0;
+    bool names = false;
     for (;;) {
         const Token &t = peek();
         if (t.kind == TokenKind::End)
             src_.fail(t.pos, "this member initialiser never ends");
         if (t.is("(") || t.is("[") || t.is("{")) depth++;
         else if (t.is(")") || t.is("]") || t.is("}")) {
-            if (depth == 0) return;
+            if (depth == 0) return names;
             depth--;
-        } else if (depth == 0 && (t.is(",") || t.is(";"))) return;
+        } else if (depth == 0 && (t.is(",") || t.is(";"))) return names;
+        for (const TemplateParam &q : instantiatingParams_) names = names || (!q.name.empty() && t.text == q.name);
         at_++;
     }
 }

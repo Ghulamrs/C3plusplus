@@ -183,6 +183,9 @@ struct MemberRecord {
     std::uint32_t assertCond;
 };
 
+// R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.
+struct ReadHead { int pack = 0; bool alignasRead = false; };
+
 struct TypedefName {
     std::string name;
     const Type *type;
