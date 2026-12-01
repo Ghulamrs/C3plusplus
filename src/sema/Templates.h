@@ -325,6 +325,7 @@ public:
     const char *calleeShape(syntax::NodeId call, const Substituted &s) const;     // a refused call's callee, for the census (R5-c)
     std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const;     // for the census (R5-d)
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
+    std::string castShape(syntax::NodeId id, const Substituted &s) const;     // a cast's form and target, for the census (R5-h)
     std::string boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,

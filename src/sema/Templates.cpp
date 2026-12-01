@@ -1573,6 +1573,25 @@ std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, 
            (bound ? " of a bound class" : " of a class not bound");
 }
 
+// The census's form and target of a cast (R5-h): `(T)e` is read at its `(`, `T(e)` and `T{e}` at T, the named four by name.
+std::string Templates::castShape(syntax::NodeId id, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::string &t = st.text(id);
+    const char *const named[] = { "static_cast<", "const_cast<", "reinterpret_cast<", "dynamic_cast<" };
+    std::string form;
+    for (const char *k : named)
+        if (t.compare(0, std::string(k).size(), k) == 0) form = std::string(k, std::string(k).size() - 1);
+    const std::size_t at = st.node(id).loc;
+    if (form.empty()) form = at < p_.src_.text().size() && p_.src_.text()[at] == '(' ? "C-style" : "functional";
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(id.v);
+    const Type *to = c != p_.castTypes_.end() && c->second != nullptr ? substitute(s, c->second).type : nullptr;
+    std::string target = p_.refCastTypes_.count(id.v) != 0 || (to == nullptr && t.find('&') != std::string::npos) ? "a reference"
+                       : to == nullptr ? (form == "dynamic_cast" ? "a pointer" : "no type recorded")
+                       : p_.dependentType(to) ? "a dependent type" : to->isVoid() ? "void" : to->isStructOrUnion() ? "a class"
+                       : to->isPointer() ? "a pointer" : to->isMemberPointer() ? "a member pointer" : "a scalar";
+    return "; " + form + " to " + target + (st.node(id).count == 1 ? "" : st.node(id).count == 0 ? ", no operand" : ", operands");
+}
+
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
 // memberCallWith ranks them; `full` the record's function type, `this` first - a base's function on the base, as it converts.
 std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1817,15 +1836,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
                 if (c == p_.refCastTypes_.end() && p_.castTypes_.count(id.v) != 0) {
                     const std::string why = valueCast(id, s);
-                    if (!why.empty()) return why;
+                    if (!why.empty()) return why + castShape(id, s);
                     continue;
                 }
                 if (p_.syntaxTree_.text(id).compare(0, 12, "static_cast<") != 0 || c == p_.refCastTypes_.end())
-                    return "a cast other than a static_cast to a reference, which the read records no type for";
-                if (p_.dependentType(castUnder(s, c->second).first)) return "a static_cast to a member type of a class the binding has not made";
+                    return "a cast other than a static_cast to a reference, which the read records no type for" + castShape(id, s);
+                if (p_.dependentType(castUnder(s, c->second).first))
+                    return "a static_cast to a member type of a class the binding has not made" + castShape(id, s);
                 if (p_.syntaxTree_.node(o).kind != Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr ||
                     valueUnder(s, r->second.type)->unqualified() != castUnder(s, c->second).first->unqualified())
-                    return "a static_cast to a reference over another type, which the replay converts";
+                    return "a static_cast to a reference over another type, which the replay converts" + castShape(id, s);
                 continue;
             }
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
