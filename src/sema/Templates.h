@@ -308,8 +308,7 @@ public:
     struct Binding { std::vector<TypeId> types; std::vector<long long> values; };
     // Specialization `i` built from its template's body read at the declaration, under `b`; false with `why` the reason it replays.
     bool instantiate(std::size_t i, const Binding &b, std::string *why);
-    // R5-i: a made `delete p` of a class - the type freed, and the destructor deleteExpression calls: by symbol, or a deleting slot;
-    // or (placed) a `new (p) T` of a scalar the read took as the program's allocation function, its address a pointer under the binding.
+    // R5-i: a made `delete p` (its class, destructor by symbol or deleting slot) or a placed `new (p) T` of a scalar, under the binding.
     struct Deleted { const Type *made = nullptr, *dtorSig = nullptr; std::string dtor; int dslot = -1; bool placed = false; };
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
