@@ -11225,9 +11225,13 @@ pointer ([expr.new]/14); it lays `Deleted{made, placed}` on `Bound::deletes`, an
 with no allocation function and no placement arguments, which the lowering's newExpression makes as it makes `new (p) T`. A
 class T (113 of the 177) is not made here: its constructor facts are the read's to give (the next step). Probe
 `template-subst-placement` (Vec<int>/<double>/<const char *> made; Vec<L> on the ledger replayed, `p->~T()`).
-**Not measured: the Windows box was held by gate m6dw63g's marker from 13:23 to past this lane's hour** (the lane's scripts
-waited, bounded, and never ran a job beside it). **Owed, all of it:** cl /W4 /WX build of 9f70ad5f; the probe's clang 19.1.5
-.expected (LF) and its plain/flag runs and ledger; the census without the check at 0d519aba and at 9f70ad5f (bodies made), and
+**The Windows box was held by gate m6dw63g's marker from 13:23 to 14:16** (the lane's scripts waited, bounded, and ran no job
+beside it). **Measured in the last minutes (cl's cxx3-msvc.exe at 6a974346 = 9f70ad5f's src):** cl /W4 /WX **0 warnings**
+(135 s); probe (edbd767f): **clang 19.1.5 (x86_64-windows) = .expected = cxx3 plain = under the flag, LEDGER built=5 gone=5,
+0s**; member (12) covered, frame/shell/made (12) equal, classes 4 made / 0 replayed; the 2 bodies of Vec<L> replayed, as meant
+(a placement `new` of a class). A string literal passed to `push(const T &)` with T = `const char *` is refused by cxx3 ("is
+'const char * const' and this is 'const char [3]'") - a refusal stricter than the standard, owed by name. **Owed:** the census
+without the check at 0d519aba and at this tree (bodies made), and
 with it (covered, frame differ 0, classes 0 replayed, the placement rows 64 -> 0 expected, the "another type" split); run.sh
 0 failed both ways at 0d519aba (m8r5i2's 26d0d061) and at this tree, each alone; overload.sh 46/0 both ways; exclusions
 --check on the box (the five Templates.cpp citations re-pointed +27 here by `git blame`: 3521, 3573, 4278, 5842, 6138); names.sh. **Owed to Linux:**
