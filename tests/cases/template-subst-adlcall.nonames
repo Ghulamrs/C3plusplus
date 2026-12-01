@@ -1,0 +1,1 @@
+x86_64-windows  clang for the Microsoft target refuses the case ("call to 'norm' is ambiguous"): its Microsoft-compatible lookup takes the global norm declared after the template as a candidate at the instantiation, where [temp.dep.candidate] admits only geo's by ADL - nothing to compare; run.sh holds the standard answer.

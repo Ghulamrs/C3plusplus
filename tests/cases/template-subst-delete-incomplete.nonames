@@ -1,0 +1,2 @@
+x86_64-linux  cxx1 emits the C1/D1 forms of Own<Rec>'s, List<Val>'s, Node<Val>'s, VList<Val>'s and VNode<Val>'s constructors and destructors, and Holder's D1, beside the C2/D2 clang aliases - the difference template-subst-thismember.nonames and template-subst-classmove.nonames record.
+x86_64-windows  VNode<Val> is polymorphic and its non-polymorphic base Link sits after the vfptr: clang names Link's base-class descriptor ??_R17?0A@EA@Link@@8 where cxx1 writes ??_R4Link@@6B@ - the pre-existing difference delegating-constructor.nonames records.
