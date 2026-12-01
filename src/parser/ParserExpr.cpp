@@ -2067,14 +2067,11 @@ ExprPtr Parser::primaryNode(Program *program) {
             }
         }
 
-        // An unqualified call inside a member function looks for a member of this class first -
-        // [class.mfct.non-static] makes `secret()` mean `this->secret()` - before the free-function
-        // branch calls it undeclared. **A class's own name inside it is not a member function.**
-        bool inherited = false;
-        for (const Type *c = currentClass_; c != nullptr; c = c->base()) {
-            if (name == localOf(c->tag())) break;
-            if (lookup_.overloadsOf(c->tag() + "::" + name) != nullptr) { inherited = true; break; }
-        }
+        // [class.mfct.non-static]: `secret()` in a member is `this->secret()`, the class and every base searched before
+        // the free-function branch - `: Counter, Pad` reaches Pad's (a read leaves a dependent base out). **A class's
+        // own name inside it is not a member function.**
+        const Type *memberOwner = lookup_.findMemberOwner(currentClass_, name);
+        const bool inherited = memberOwner != nullptr && name != localOf(memberOwner->tag());
         // **A static member called by its bare name, from inside the class.**
         // [class.static]/1 makes it `C::f(...)` and not `this->f(...)`: the
         // object is not merely unused, it is absent.
