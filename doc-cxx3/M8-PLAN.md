@@ -11350,3 +11350,18 @@ the ledger 0, -check (frame equal, classes 0 replayed); the census without the c
 replayed, frame differ 0); run.sh both ways alone; overload.sh both ways; exclusions --check; names.sh. **Owed to Linux:** g++
 -Werror (FrameEvent's two brace sites both carry `from`), identical.sh four targets both ways, the FULL self-compile, subst.sh,
 the static gates. Scripts `boxkit/m8r5h2-{wb,wj,ws,pr,cen}.sh` (chain: wb w, wj pr w, copy, excl, cenn, cen, run, overload).
+
+**Measured (lane m8r5h3, 2026-12-01, x86_64-windows, the worktree at 41602659 plus the probe):** cl /W4 /WX 0 warnings (105 s).
+The probe: clang 19.1.5 `3 4` / `9 1 1` / `7 -1 1`, ledger 6/6, 0s; cxx3 plain and -templates=subst equal to it; under -check its
+4 classes made, 0 replayed, no frame differ, 13 members still replayed (4 "a reference or pointer to a bound class's base at a
+nonzero offset", 2 "no data member ... its object cast", 5 no body read, a conditional, a return). Exclusions --check found ten
+ParserExpr.cpp citations stale (ebca9419's +4 there): re-pointed (d371c7d1), 131 sites, 0 uncited, 0 stale. **The census with
+-check:** 102 units rc 0, classes 79,649 / 0 replayed, frame differ 0, the cast row 1,907 -> 42 (C-style to a scalar alone).
+**WITHOUT the check: 67 of 102 units fail (rc 1; at a6a5f08e 0)** - falling back 72,136 -> 70,054, member substituted with no
+replay 28,181 -> 30,286 (2,105 bodies made), but `include/__tree:283`'s `__tree<..>::destroy` "is outside the SSA lowering: a
+'delete' of another type" (Lowering.cpp:6901): the made body's cast is recorded by `castRecord` (`substitute`, Declared - the
+read's cleared shallow `__tree_node<$T0>`) while `boundDelete` makes the deleted class by `need()`, so the operand's pointee and
+`f.made` are two types. **That is where the freed bodies stop next**; not mended here (castRecord predates ebca9419; the mend is
+to take the cast's type as boundDelete takes its class). The probe was committed (32bb4a79) and reverted (920e4589) over it - its
+.expected is above. **Not run: run.sh both ways, overload.sh both ways** - gate GATE-WINDOWS-BUSY.txt from 18:19 past 18:59.
+Owed: all of that, names.sh, and Linux as above. Trees work\m8r5h3w, m8r5h3wf, m8r5h3l left on the box (the marker held it).
