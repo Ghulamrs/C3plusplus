@@ -39,8 +39,9 @@ int main() {
     const char *ss[2] = { 0, 0 };
     Vec<const char *> vs;
     vs.init(ss);
-    vs.push("hi");
-    vs.last(ss + 2, "yo");
+    const char *hi = "hi", *yo = "yo";
+    vs.push(hi);
+    vs.last(ss + 2, yo);
     printf("%s %s\n", ss[0], ss[1]);
     static double raw[4];
     L *ls = reinterpret_cast<L *>(raw);
