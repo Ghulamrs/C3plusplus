@@ -1355,8 +1355,8 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
     bound_.erase(" operand");
     if (v != nullptr && v->isReference()) v = v->referent();
     if (pointer) return pointerCast(v, to);
-    if (v == nullptr || !v->isArithmetic())
-        return "a cast over an operand the typed tree does not type arithmetic, which the replay converts";
+    if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
+        return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
     if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
     return std::string();
