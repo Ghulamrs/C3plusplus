@@ -12015,6 +12015,25 @@ foldsHeld names ahead, by `instantiateForConstant` as the replay does, before th
 and memberFrame drops a nested 'p' .. 'q' run made ahead from the replay's steps before layFrame; then heldBody's refusal
 goes. **Owed (Windows):** the above, run.sh plain, overload.sh both ways, names.sh. **Owed to Linux:** as m8r5c12's entry.
 
+## R5, slice R5-c: the held callee made (lane m8r5c16, 2026-12-02)
+
+Base 0ba89482 (branch m8-r5c12); the mend is f4849003. Windows only, built with cl (/W4 /WX, 0 warnings). **THE MEASURE
+(x86_64-windows, the self-host census, REF 0ba89482 and NEW f4849003 both over NEW's sources):** **325 bodies made** - falling
+back 61,334 -> 61,009, members 22,310 -> 21,985, "member: substituted with no replay" 39,306 -> 39,631; classes 79,914 / 0
+replayed both; under -check=templates **frame differ 9 bodies = the base's 9** (all nine pair constructors of std::map nodes,
+the base's own nested kind - none a held callee's caller) and "member: a held callee the fold makes ahead, made before its
+caller" 325. **The mend:** in the batch, each covered member's `foldsHeld` now names the held bodies its const arithmetic
+locals' initialisers call, and they are made there through `Constexpr::instantiateForConstant` - ahead of the caller, as the
+replay's fold made them, but not inside it; `instantiateForConstant`'s run logs nothing into a caller's `frameLog_` (its frame
+is its own); substShape's heldBody refusal (e6d74b71) goes. A nested frame differ's census key names its body (" @ symbol").
+**The count m8r5c14 owed** was not run: its key read `foldsHeld` after the replay, when `instantiateForConstant` had already
+taken the callee out of its batch, so it would have shown folds=no for the very bodies it was meant to count; NEW's -check run
+is the count instead - no nested differ is left beyond the base's nine. exclusions --check 131 sites 0/0 (six citations +3;
+one refusal site gone); outside 554, broken 95, arm64 4. RUNS
+src/ +6 lines net (Templates.cpp +3, Constexpr.cpp +3). **Owed (Windows):** names.sh; run.sh plain and overload.sh at
+cea597ea themselves (the final tree's runs stand for them). **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, static gates.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
