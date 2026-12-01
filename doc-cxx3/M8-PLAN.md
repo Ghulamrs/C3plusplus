@@ -12156,3 +12156,22 @@ types; the definition's set is unchanged.
 each alone); **overload.sh 46 agreed / 0 differed, plain and under the flag**.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 static gates; names.sh (Windows). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-e: a member type's temporary with no best candidate (lane m8r5c20, 2026-12-02)
+
+Base c34f6cc9, Windows only (cl /W4 /WX 0 warnings each build), REF a cl build of c34f6cc9. Log `boxkit/m8r5c20-handover.md`.
+**THE MEASURE (x86_64-windows self-host, census without the check, 102 units rc 0): "a class temporary of a member type with no
+best candidate" 471 = one cause** - a diagnostic build (ddbbd66b, reverted) split it by each candidate's first failing argument:
+457 "none viable: arity; int->ptr @0" and 14 the same beside a specialization of another arity. Every one is `__hash_table`'s
+`iterator(0, b_, nb_, nb_)` (end(), :73 and :75): a literal 0 for `node *`, which `rankedBest` ranked as an `int` with no
+`nullConstant`. None ambiguous; no default argument, explicit constructor, constructor template or user conversion among them.
+**05e60ba4 (NOT for merge as it stands):** `zeroLiterals` marks a literal 0 argument ([conv.ptr]/1, the replay's isNullConstant
+takes a `Num` of value 0) and `rankedBest` ranks it a null pointer constant, through `constructorFor`'s two uses. **Census over
+NEW's sources, without the check: NEW 59,313 falling back, REF 59,784 - 471 bodies made**; classes 79,914 / 0 replayed both.
+**But with `-check=templates` frame differ is 480, not the base's 9: the 471 made `end()` bodies (`__hash_table:73` 440, `:75`
+31) differ "the read's the frame's size where the replay has a slot no local names"** - the replay keeps a slot for the returned
+temporary the read does not lay. That is the next step: lay that slot (or refuse a returned member type's temporary by name)
+before 05e60ba4 lands. Probe `template-subst-membertemp-null` (literal 0 and 0x0, a ledger class, a mem-initialiser): **clang
+19.1.5 on Windows = cxx3 plain = under `-templates=subst`, -O0 and -O2: "-1 6 4 6 9", ledger 0/0/0/0/0** (LF); its own bodies
+are not the returned shape (frame equal). run.sh, overload.sh and exclusions were not run: GATE-WINDOWS-BUSY.txt stood from
+04:17 past the lane's hour (the chain refused at 40 turns). Owed: the frame fix, then everything the brief lists.
