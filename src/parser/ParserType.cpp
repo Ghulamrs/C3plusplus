@@ -216,7 +216,8 @@ void Parser::logNested(std::vector<MemberRecord> &log, std::size_t start) const 
                       n.is("delete") || n.is("constexpr") ||
                       ((n.is("struct") || n.is("class")) && !(tokens_[i + 1].kind == TokenKind::Ident && tokens_[i + 2].is("{"))));
         }
-        for (std::size_t i = open + 1; i < end && plain; i++) plain = (i > t && i <= close) || tokens_[i].text != tokens_[t + 1].text;
+        for (std::size_t i = open + 1; i < end && plain && !nestedLogging_; i++)     // 3R-g: in a nested body, made with it, named anywhere
+            plain = (i > t && i <= close) || tokens_[i].text != tokens_[t + 1].text;
         for (std::size_t i = close + 2; i < end && plain; i++) plain = !tokens_[i].is("template");     // 3ac: a function after it, held in place
         MemberRecord *on = nullptr;
         for (MemberRecord &r : log) if (r.start <= t) on = &r;
