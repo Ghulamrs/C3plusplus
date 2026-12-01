@@ -11962,6 +11962,39 @@ replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp c
 ceiling 26/26; 2 counts below the record). identical.sh against the REF (a6a5f08e), four targets at -O0/-O1/-O2: x86 9,486 / 0 differ,
 arm64 + tms6747 6,324 / 0, plain and under -templates=subst alike; run.sh 1,420 passed, 0 failed both ways. **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
 
+## R5, slice R5-c: the bound class's static member function (lane m8r5c12, 2026-12-02)
+
+Base 37a84ffc (main, m6d-w65 landed). Windows only, cl's cxx3-msvc.exe, clang 19.1.5 the oracle. **src/ 27 lines added, 7
+deleted** (Templates.cpp, Templates.h). **The cause, in one sentence:** a static member function of the class being made, called by its bare
+name from the class's own members, is a nondependent call whose read record names the read class's symbol, which `readSymbol_`
+maps to one specialization's - so every specialization's made body would call that one's (e4eb9b4f's `__tree::update`), and
+substShape refused it. **51c5adfc:** substShape makes it - the made class's own static member whose parameters and return are
+the read's function type under the binding (`substitute`), chosen into the bound calls map as `dependentCall`'s choice is
+(Typer::boundCall gives it the made function's symbol, callsUsed marks it used); no such member, or a default argument, stays
+refused by name. **e6d74b71:** a static callee whose body is still held for its batch stays refused by name ("its body still
+held, which the replay may make inside the caller's frame") - `Templates::heldBody`, foldsHeld's test taken out as one fact for
+both. EXCLUSIONS: five Templates.cpp citations re-pointed (4025, 4077, 4782, 6350, 6646). **d568c405:** the probe
+`tests/cases/template-subst-static-member.cpp` - `Holder<char>`/`Holder<double>` calling their static members plain (`twice(x)`,
+`size()`), qualified (`Holder::twice`, `Holder<T>::size`), overloaded (`pick(int)`/`pick(double)`), over a pointer (`depth(Link *)`)
+and a base's (`base(x)`, `Root::base(1)`); its members in the class (a nested class or an out-of-line member replays the class
+first). **clang 19.1.5 = .expected = cxx3 plain = under -templates=subst** ("15 22 / 10 24 / 41 118 / 206 206", LF); under -check
+classes 2 made / 0 replayed, at 51c5adfc 16 member bodies covered, at e6d74b71 12 (4 calls of the held `size()` refused), frame
+and made equal (2 replay: `Holder<T>::size()`, a dependent name).
+**THE MEASURE (x86_64-windows self-host census, 102 units rc 0 each, NEW and REF over the same sources):** without the check,
+falling back **62,297 (REF 37a84ffc) -> 61,330 (e6d74b71)**, members 23,285 -> 22,310: **975 bodies made** (member substituted with
+no replay 38,331 -> 39,306); classes 79,914 / 0 replayed both. The first reason's 1,300 -> 0; no other first-reason row moved; **the
+other 325 show next "a static member function of the bound class called by name, its body still held"** (at 51c5adfc, without
+that refusal, the same 325 showed "a const local's initialiser calling a held member body"). **With -check=templates:** at
+51c5adfc classes 79,914 / 0 but **frame differ ~329 bodies in 66 units** ("the read's a block where the replay has a nested
+function's frame" - m8r5c4's +323, `__tree::rebalance`'s kind): the measure failed there; **at e6d74b71 frame differ 9 = the
+base's 9** (the frame's size where the replay has a nested function's frame), classes 79,914 / 0 replayed. Which of the 975 laid
+the 320 frames at 51c5adfc and why heldBody's refusal of the 325 clears them is not traced: owed.
+**Gate (Windows, work\m8r5c12m at e6d74b71):** cl /W4 /WX **0 warnings** (240 s; 51c5adfc 195 s, 0); exclusions --check 131
+sites, 0 uncited, 0 stale, outside 554, broken 95, arm64 4; run.sh under the flag **at 51c5adfc 1,409 passed, 0 failed** (1,031
+printed, 374 refused as recorded), alone; **at e6d74b71 1,409 passed, 0 failed** (the same), alone. **Owed (Windows):** run.sh plain, overload.sh both ways, names.sh.
+**Owed to Linux:** identical.sh four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+the static gates (comments: each group added is one line). No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
