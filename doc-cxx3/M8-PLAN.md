@@ -11005,3 +11005,40 @@ The next lane's target: the outer-layer call - a member body calling a function 
 whose deduction the class's binding would have to supply as the outer layer. **Not run:** names.sh (the hour). **Owed to
 Linux:** the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
 subst.sh, the static gates; names.sh both ways on Windows. No accepted lines, no wave-expected rows.
+
+## R5: a function template called under a class's binding - not landed (lane m8r5ol, 2026-12-01)
+
+Base c304c4ea, Windows only (cxx3-msvc.exe built with cl /W4 /WX, 0 warnings; clang 19.1.5 the oracle). **The shape** (src/
++46/-18, the patch `boxkit/m8r5ol-member-request.patch` with its probe): `memberShape` takes the class's `Specialization` and asks
+each request through `requestCall`, the class's binding the outer layer and the call's deduction the inner, as the function
+path does; `requestAll` (the doors' order, sorted by node) is now shared by `instantiate` and `memberShape`. `requestCall` keeps
+no instantiation key, template name or display for a class, as `instantiatePending`'s member replay has none. An unqualified
+callee that the class or a base declares as a member, overload set or member template (`classDeclares`) refuses by name
+([class.member.lookup] finds it first). The chosen callee is the specialization `requestCall` picked, by its own symbol (m8r5c2).
+No two-layer machinery was needed (R5-p's member templates stay R5-p's). EXCLUSIONS' four Templates.cpp citations are +9.
+**THE MEASURE** (x86_64-windows self-host, 102 units rc 0 both, `boxkit/m8r5ol-vs.sh cen`, base and patch side by side): the
+outer-layer first reason **373 -> 0**. Of those 373, **277 member bodies are covered** ("covered: typed under the class's
+binding" 18,402 -> 18,679). **96 now stop at "under the class's binding, a deduced call of a function over a class, a default,
+or a reference that binds no local as it is"**: `requestCall`'s scalar rule, with `std::move`/`std::forward` over a class
+element. **Bodies made: +4 only** ("made: member: equal" 18,304 -> 18,308). The others fall back after the census:
++247 "made: member: differ: replayed: an exception specification or landing pads" (98 -> 345; a noexcept or guarded member is
+replayed) and **26 "frame: member: differ: a local", with frame differ lines 0 -> 24 (the measure's frame differ 0 fails)**.
+"falling back" rises 104,677 -> 105,549 (+872, every one an SFINAE trial: 35,448 -> 36,320, `requestCall`'s
+`instantiateViableTemplates` at the door). Classes are 78,722 made and 0 replayed, unchanged.
+**The frame differ, named** (a diagnostic build that put the body's place in the census line): every one is
+`include/vector:279`, `vector<T>::erase(first, last)` (`vector<int>`, `vector<const opt::Region *>`). A census of three bodies
+of that shape in one class template shows **`erasePlain`, with no request at all, differs the same way** (`items_[i] =
+items_[i + n]` in place of `std::move`). One loop with no early `return` is equal. So the gap is `memberFrame`/`layFrame`'s,
+not the request's: a body with a `return` before two sibling `for` locals (`i`, `k`). It was hidden before because these bodies
+stopped at the outer-layer reason. **The next lane: that frame shape** (mend `layFrame`'s locals for it, or refuse it by name in
+`memberShape`); then land this patch on top. Then the 96 class-element moves (the scalar rule) and the +247 noexcept/landing-pad
+members.
+**Gate (Windows, on the patch's tree work\m8r5olv):** the probe `template-subst-member-request` (a `Cell<T>` whose in-class
+members call `std::move`, `calc::twice`, `calc::bump` and `thrice` over its members and reference parameters, and
+`std::forward<T &>`, for int, double and long long) = clang 19.1.5 plain and under the flag; under the census its 8 held member
+bodies are "covered" (the 2 explicit-argument ones replay). overload.sh **46 agreed, 0 differed** both ways; `tools/exclusions
+--check` 130 sites, 0 uncited, 0 stale. run.sh on that tree: **1,386 passed, 0 failed** plain (10 min,
+JOBS=7, the diagnostic build beside it) and under `-templates=subst` (8 min, alone).
+**Not landed**: frame differ is not 0. **Owed** once it lands: names.sh both ways on Windows; to Linux, the identical four
+targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror, subst.sh and the static gates.
+No accepted lines, no wave-expected rows.
