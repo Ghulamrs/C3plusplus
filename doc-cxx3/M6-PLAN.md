@@ -5680,3 +5680,22 @@ subst.sh's moved expectations, typed.sh's classcompare (recordDiffers checks a B
 (removed), and names on template-subst-classmove (this library's std::move<T&> emitted - .nonames). **Self-host falling back
 86,029 -> about 74,085 (linux); replay-residue 101/16/24/6 -> 100/14/24/6;** classes replayed suite 23, self-host 0. wave-expected
 emptied.
+
+**Wave m6d-w63: the batch, 2026-12-01 (lane m8w63f).** On main 641ff936: m8-r5i1 (5bda56b1, fast-forward), m8-r5f1 (2e4e33c2),
+m8-r5m2 (adbf2113), m8-r5c5 (41f263dd), m8-r5g1 (ad3c895f) and m8-r5vc (79e9a893). No src conflict; each merge's EXCLUSIONS
+conflicts were the same five Templates.cpp citations, re-pointed to their messages (3715, 3767, 4472, 6040, 6336); M8-PLAN both
+sides. The pre-gate found three, each to 0: (1) identical -templates=subst differed on regex-ecmascript - R5-g's armUnder typed
+`m ? static_cast<size_t>(second - first) : 0` (sub_match::length) as int arms of one type, the read's castTypes_ entry for a
+dependent operand being its stand-in int, and the made body sign-extended the length; 370544ef types a cast arm only when its
+operand types under the binding (replayed again). (2) subst.sh's template-subst-bound: 5 bodies made, not 4 (R5-g's `?:`) -
+bc7ce807. (3) the ceiling: cdd8f2b2 re-records subst-cases.ceiling on Linux - a new reason, out-of-line "the class: '' is a
+function template and no specialization ..." (1, R5-c5's probe template-subst-move-read; its '' name is owed), doors
+class-members 13,753 -> 13,788 (shape 9 -> 11), functions 4,042 -> 4,068, member-templates 545 -> 547, out-of-line 43 -> 50,
+partial-members 663 -> 671; subst-self.ceiling unchanged. **Measured on Linux at 370544ef (+cdd8f2b2) against 641ff936:** g++
+-Werror 0 warnings; exclusions 131 sites 0/0, comments 0 over, memory-gate, ast-residue (node-refs 298), replay-residue, ide all
+rc 0; FULL self-compile 102 of 102 (179 s); run.sh **1,420 passed 0 failed** plain and under -templates=subst; **subst.sh 0
+failed, no advisory** (typed 1,045/0 both levels; ceilings cases 17/17, self 26/26); identical x86_64-linux -O0 1,054 compared:
+plain **0 differ**, under the flag 1 differ - template-subst-move-read, a new probe (the REF refuses it), skipped as new; no rows
+for wave-expected. Census (no -check, x86_64-linux self-host): **falling back about 74,085 -> 70,816**, classes 79,327 made, 0
+replayed. Owed: the IntLit arm typed int whatever its suffix (armUnder; `c ? a_ : 7LL` classes as one type), the '' in the
+out-of-line reason.
