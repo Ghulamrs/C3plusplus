@@ -12029,7 +12029,8 @@ is its own); substShape's heldBody refusal (e6d74b71) goes. A nested frame diffe
 **The count m8r5c14 owed** was not run: its key read `foldsHeld` after the replay, when `instantiateForConstant` had already
 taken the callee out of its batch, so it would have shown folds=no for the very bodies it was meant to count; NEW's -check run
 is the count instead - no nested differ is left beyond the base's nine. exclusions --check 131 sites 0/0 (six citations +3;
-one refusal site gone); outside 554, broken 95, arm64 4. RUNS
+one refusal site gone); outside 554, broken 95, arm64 4. **At f4849003, alone: run.sh plain 1,409 passed / 0 failed, under -templates=subst 1,409 / 0**
+(1,031 printed, 374 refused as recorded, both); **overload.sh 46 agreed / 0 differed both ways.**
 src/ +6 lines net (Templates.cpp +3, Constexpr.cpp +3). **Owed (Windows):** names.sh; run.sh plain and overload.sh at
 cea597ea themselves (the final tree's runs stand for them). **Owed to Linux:** identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, static gates.
