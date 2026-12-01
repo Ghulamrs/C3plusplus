@@ -11962,6 +11962,29 @@ replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp c
 ceiling 26/26; 2 counts below the record). identical.sh against the REF (a6a5f08e), four targets at -O0/-O1/-O2: x86 9,486 / 0 differ,
 arm64 + tms6747 6,324 / 0, plain and under -templates=subst alike; run.sh 1,420 passed, 0 failed both ways. **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
 
+## R5, slice R5-c: step 11 (lane m8r5c11, 2026-12-01)
+
+Base 37a84ffc (main, m6d-w65 landed), Linux only, REF a g++ build of 37a84ffc. Scripts `boxkit/m8r5c11-*.sh`, the log
+`boxkit/m8r5c11-handover.md`. **The census without the check** (`CXX1_TEMPLATE_CENSUS=1 -templates=subst`, x86_64-linux, 102 rc
+0): classes **79,953 made / 0 replayed**; falling back **62,236** (members 23,295, functions 1,120, sfinae-trials 34,790,
+member-templates 1,391, defaults 984, constexpr-ahead 656). Without `-check` a body's first reason is its "body none by kind"
+line (13,660 bodies; 7,216 more stop alone on a kind - meminit 3,231, new 2,798, sizeof 585, literals 482, delete 66, throw 53).
+**The Call first reasons, 8,472, by kind:** a dependent-name call whose definition's set was refused **2,015**; a call with a
+type-dependent argument or a dependent callee 1,811 (a qualified name unresolved 881, a name unresolved 631, a dependent name 233,
+a free function 66); a static member function of the bound class called by name 1,300; an ADL-only call ADL answers with nothing
+1,283 (R5-c step 10's - `iterator(...)`, a functional cast); a call through a value, a member or a class unresolved 787; a member
+call on a bound class beside a candidate over a class 631; an ADL-only call over a call argument 353; the rest 292.
+**014b8ccf, the largest kind split (counts only, the same lines):** dependentCall's one refusal of the definition's set named
+apart - a member (or no recorded function), a default/variadic/deleted, a class or reference return, a class or reference
+parameter. **THE MEASURE** (NEW 014b8ccf and REF over the same sources, no -check): **all 2,015 are "the definition's lookup
+found a member"** - `f(t)` with a type-dependent argument naming the class's own member, which the read marks a dependent name
+and so never reaches implicitMemberCall (m8r5c9's C admits only a callee the read resolved on `this`); 0 a free function over a
+class, a reference, a default or variadic. **Bodies made 0** (a split makes nothing): falling back 62,236 = REF, per-unit equal;
+classes 79,953 / 0 replayed both. **The next to make: the 2,015 - a dependent-name callee whose definition's set is the door's
+own class's members, ranked under the binding as implicitMemberCall ranks (rankedBest over callArgTypes) with `this` passed.**
+Not made in this hour: the census and the split took it.
+GATE_PLACEHOLDER
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
