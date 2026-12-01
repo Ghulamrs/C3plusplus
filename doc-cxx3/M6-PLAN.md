@@ -5699,3 +5699,9 @@ plain **0 differ**, under the flag 1 differ - template-subst-move-read, a new pr
 for wave-expected. Census (no -check, x86_64-linux self-host): **falling back about 74,085 -> 70,816**, classes 79,327 made, 0
 replayed. Owed: the IntLit arm typed int whatever its suffix (armUnder; `c ? a_ : 7LL` classes as one type), the '' in the
 out-of-line reason.
+Gate m6dw63g's two findings, each to 0 (lane m8w63g; the pre-gate had run replay-residue without --check): (1) binds 24 -> 25
+was R5-m2's memberConstructor (8f85b436), a second copy of instantiateViableMemberTemplate's bind-and-deduce; cba584d1 shares
+one, deducesUnderClass - binds 24; 85fcebb0 re-points five citations. (2) names.sh's template-subst-member-move and -move-read
+are std::move<T&>/std::forward<T> of this <utility> (and Box's C1/D1): 01f9c2f2 two .nonames. On Linux at 01f9c2f2(+85fcebb0):
+static all rc 0 (exclusions 131 sites 0/0, replay-residue --check 100/14/24/6), selfc 102/102 (171 s), run.sh 1,420/0 plain
+and subst, subst.sh 0 failed.
