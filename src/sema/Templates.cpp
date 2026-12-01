@@ -1923,6 +1923,19 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     return "a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant";
 }
 
+// R5-l's census: a refused `sizeof`, word or string literal by its form - the split its slice's counts are read by.
+std::string Templates::literalShape(syntax::NodeId id) const {
+    const syntax::Node n = p_.syntaxTree_.node(id);
+    const std::string &t = p_.syntaxTree_.text(id);
+    if (n.kind == syntax::Kind::WordLit) return t == "nullptr" ? "; nullptr" : t == "true" || t == "false" ? "; true or false" : "; another word";
+    if (n.kind != syntax::Kind::Sizeof) return std::string();
+    if (t.compare(0, 9, "sizeof...") == 0) return "; a pack's size";
+    if (t.compare(0, 6, "sizeof") != 0) return "; " + t.substr(0, t.find_first_of("( "));
+    if (p_.keywordValues_.count(id.v) != 0) return "; of a type the read folded";
+    if (p_.sizeofTypes_.count(id.v) == 0) return "; with no type recorded";
+    return n.count == 0 ? "; of a dependent type-id" : "; of a dependent expression";
+}
+
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
                                   std::vector<syntax::NodeId> *requests) {
@@ -2107,7 +2120,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (boundNew(id, s)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
-                return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
+                return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
             }
         }
         bool asked = false;
