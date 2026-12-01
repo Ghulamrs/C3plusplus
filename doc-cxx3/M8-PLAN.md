@@ -11664,3 +11664,38 @@ not dependent"** (the split's answer: no specialization-not-completed, void, arr
 target), a placement `new` of a class through the program's allocation function 113 (the scalar rows 64 -> 0, as meant), and
 `new (p) T(args)` of a class 2. **tests/run.sh at 0d519aba: 1,388 passed, 0 failed plain and under the flag** (1,010 printed,
 374 refused), each alone. **Still owed (Windows):** names.sh both ways (the hour). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
+
+## R5, slice R5-b: access asked of the bound class (lane m8r5ba, 2026-12-01)
+
+Base 003328f1 (main, m6d-w64 landed). Windows only, cl's cxx3-msvc.exe. **src/ +41 / -3** (Templates.cpp +22/-2,
+ParserExprCall.cpp +17/-1, Parser.h +1, Templates.h +1). (1) **The census split** (c535a3e5): "a bound class's member other than
+public, whose access the replay checks" carries where the made body stands (`Templates::accessShape`): private or protected from
+the bound class's own member, protected from a member of a bound class derived from it, from a class nested in it, from another
+class or a function template (the owner naming friends or not). (2) **S8b's split** (fca9a2c9): `Parser::accessibleIn(ctx, fn,
+object, m)` asks a member's access of a named class and function - the class itself, a class nested in it, a derived class for
+protected, a friend function by name; `checkAccessible` asks it first with `currentClass_`/`currentFunction_` (each yes it gives
+was already checkAccessible's), and `substShape` asks it of the made class (`madeClass`), so such a member is made, not refused.
+An inaccessible one still refuses: the replay checks it.
+
+**THE MEASURE** (x86_64-windows self-host, 102 units rc 0, `boxkit/m8r5ba-ws.sh cen/cenc`, two units at a time): **without the
+check, member bodies substituted with no replay 36,049 (c535a3e5) -> 38,597 (fca9a2c9), +2,548 made; falling back= 65,887 ->
+63,343**; classes 80,451 made / 0 replayed both. **With `-check=templates` at fca9a2c9:** classes 80,451 / **0 replayed**; **the
+access first reason 0 left** (every kind made: no row from another class or a function template remained); made member equal
+38,613; **frame differ 9 bodies in 6 units** (C6xPipe 2, Lowering 1, ParserExpr 2, ParserExprLambda 1, Templates 2, Typing 1),
+every one "the read's the frame's size where the replay has a nested function's frame" - **not met by the brief's frame differ
+0; owed by name**: whether the base has them (the census with the check at c535a3e5, by kind) and which bodies (72c918ad names a
+differing member body by its place in the census line) both waited on gate m6dw65g's marker past the hour. Not std::function's
+copy or swap (a probe at both trees: frames equal). The split by kind at the base is owed with it (the census without the check
+prints no first reasons). Probe `template-subst-access` (a class template's private and protected members through another
+object from its own members, a derived template's member for protected, a friend defined in its class): plain and under the
+flag = clang 19.1.5 (Windows); `-check=templates` at fca9a2c9: member (6) covered, frame (6) equal, made (6) equal; at the base
+the same six were 4 access refusals (own private 1, own protected 2, derived protected 1) and their kin. Its first form, members
+defined out of line with `const Box &o` (the injected name) in the parameters, **cxx3 refuses: "this declaration has no type;
+write one"** - a refusal stricter than the standard, owed by name.
+
+**Gates (Windows, cl):** cl /W4 /WX **0 warnings** at c535a3e5 and fca9a2c9 (105 s each); **tests/run.sh at fca9a2c9 with the
+probe: 1,400 passed, 0 failed plain and under `-templates=subst`** (1,022 printed, 374 refused as recorded - every access
+refusal of the suite still one), each alone. Exclusions: five Templates.cpp citations re-pointed +20 (3880, 3932, 4637, 6205,
+6501, read at the new lines). **Owed (Windows, the gate's marker):** overload.sh both ways, exclusions --check on the box,
+names.sh, the base's census with the check, the frame differ's bodies. **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates. Scripts `boxkit/m8r5ba-{wb,wj,ws,wd,chain1,chain3}.sh`.
