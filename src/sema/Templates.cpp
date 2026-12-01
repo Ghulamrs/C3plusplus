@@ -1506,13 +1506,13 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s) const {
 
 // R5-i: `delete p` of a bound class with no allocation function of its own - deleteExpression's facts under the binding: its
 // destructor by symbol, or a virtual one's deleting slot (virtualDestructorCall's type), then the global operator delete.
-bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Parser::NewFacts> *deletes) {
+bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     if (p_.syntaxTree_.node(id).kind != syntax::Kind::Delete || p_.syntaxTree_.node(id).count != 1 || i == p_.newFacts_.end() ||
         i->second.made == nullptr || !i->second.why.empty() || i->second.array || i->second.symbol.empty() || !p_.dependentType(i->second.made))
         return false;
-    Parser::NewFacts f = i->second;
-    f.made = substitute(s, f.made).type;
+    Deleted f;
+    f.made = substitute(s, i->second.made).type;
     const Type *u = f.made != nullptr && !p_.dependentType(f.made) ? f.made->unqualified() : nullptr;
     if (u == nullptr || !u->isStructOrUnion() || !u->isComplete() || u->hasVirtualBase() || p_.classAllocator(u, "operatordelete") != nullptr)
         return false;
@@ -1739,7 +1739,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
 
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
-                                  std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Parser::NewFacts> *deletes) {
+                                  std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes) {
     typedef syntax::Kind Kind;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
@@ -3031,7 +3031,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
          a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
-    for (std::map<std::uint32_t, Parser::NewFacts>::const_iterator d = bound_.at(sp.symbol).deletes.begin(); d != bound_.at(sp.symbol).deletes.end(); ++d)
+    for (std::map<std::uint32_t, Deleted>::const_iterator d = bound_.at(sp.symbol).deletes.begin(); d != bound_.at(sp.symbol).deletes.end(); ++d)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !d->second.dtor.empty(); q++)     // the destructor destructorCall marks
             if (p_.lookup_.functions_[q].symbol == d->second.dtor) { p_.noteUsed(q); break; }
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
