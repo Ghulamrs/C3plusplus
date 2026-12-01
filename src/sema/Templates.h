@@ -528,6 +528,7 @@ public:
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     bool movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const;     // `: m(static_cast<M &&>(x))`
     std::string movedConstructor(const Type *mc, const Signature **chosen);     // the constructor that xvalue builds it by
+    bool templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes);     // a constructor template a candidate
     std::vector<FrameEvent> guardedFrame(const std::vector<FrameEvent> &read, std::size_t guards) const;     // with the guards' slots
     std::string builtApart(const std::string &symbol, const Built &own) const;
     std::vector<std::string> builtFailed_;      // -check=templates: a covered body whose members' constructors differ, by place

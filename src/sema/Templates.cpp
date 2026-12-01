@@ -3649,14 +3649,7 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr) return "a class member's mem-initialiser of a class with no constructor of its own";
-    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
-    for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {     // one that deduces is the replay's candidate
-        std::vector<const Type *> binding;
-        std::vector<long long> values;
-        Packs packs;
-        std::string ignored;
-        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return "a class member's mem-initialiser a constructor template deduces for";
-    }
+    if (templateDeduces(key, argTypes)) return "a class member's mem-initialiser a constructor template deduces for";
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser", &best);
     if (!ranked.empty()) return ranked;
@@ -3683,9 +3676,10 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr) return "a class member's mem-initialiser from an xvalue of a class with no constructor of its own";
-    if (memberTemplates_.count(key) != 0) return "a class member's mem-initialiser from an xvalue of a class with a constructor template";
+    const std::vector<const Type *> argTypes(1, mc);     // an xvalue travels to deduction as its type, a prvalue's spelling
+    if (templateDeduces(key, argTypes)) return "a class member's mem-initialiser from an xvalue a constructor template deduces for";
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, std::vector<const Type *>(1, mc), "a class member's mem-initialiser from an xvalue", &best);
+    const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser from an xvalue", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     const Type *p = f.params.size() == 1 ? f.params[0] : nullptr;
@@ -3694,6 +3688,19 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
         return "a class member's mem-initialiser from an xvalue by a constructor not public, with defaults, or other than its move or copy";
     *chosen = &f;
     return std::string();
+}
+
+// A constructor template of `key` that deduces from the arguments is the replay's candidate, which the read does not rank yet.
+bool Templates::templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes) {
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
+    for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return true;
+    }
+    return false;
 }
 
 // The replay's records of what builds a body's members (not the keys of a base, `^`, `~` or `$`) held against the read's, one for one.
