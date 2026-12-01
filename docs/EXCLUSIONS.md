@@ -102,7 +102,7 @@ goes in the same commit.
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
-| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2407` |
+| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2404` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:267` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3023`, `src/parser/ParserTopLevel.cpp:838` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:766` |
@@ -200,7 +200,7 @@ is left:
   `src/parser/ParserType.cpp:125`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3798`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3797`
 
 ## Classes, members and friends
 
@@ -243,7 +243,7 @@ is left:
   object to be a field of. `src/parser/ParserType.cpp:2593`
 - **a member function of a union** - `src/parser/ParserClass.cpp:2251`
 - **one name holding both a static and a non-static member**, where overload
-  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2114`
+  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2111`
 - **a covariant return that moves the result** - an override may return a
   pointer or reference to a class derived from the base's, and does when that
   base sits at offset 0; where it sits at an offset the result would need a
