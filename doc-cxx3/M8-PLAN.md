@@ -11513,3 +11513,43 @@ fold now (e53daafb, Typing.cpp +2 -1, no codegen change): typed.sh **1,047 passe
 door functions shape 54 -> 55) - recorded (7f84b785); run.sh plain **1,422 / 0**; FULL self-compile **102 of 102** at f35c56a8.
 **Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; subst.sh whole on e53daafb's tree
 after the record (its typed legs and the record ran there; run, census, self ran at f35c56a8).
+
+## R5, slice R5-c: the implicit member calls left (lane m8r5c9, 2026-12-01)
+
+Base 64cbdbb8 (m8-r5l1), Linux only (g++ the oracle), REF a g++ build of 64cbdbb8. **src/ 45 lines added, 14 deleted**
+(Templates.cpp +43/-12, Templates.h +2/-2). Scripts `boxkit/m8r5c9-*.sh`, the log `boxkit/m8r5c9-handover.md`.
+**ef752e90, the split (counts only):** implicitMemberCall's refusals named apart - virtual, a base's function (offset zero / another
+path), a function the binding does not carry, variadic, a default argument, a reference or class return, a reference or class
+argument, other. **Self-host x86_64-linux (102 rc 0, falling back 105,299, classes 79,592 / 0): 0 of every kind** - R5-l's 704 never
+reach implicitMemberCall. They are among **1,438 member-door first reasons "a call with a type-dependent argument or a
+dependent-name callee, resolved at the instantiation; its callee an implicit member through this"**: `f(t)` with `t` of a
+parameter's type, which the `implicit` test turned away by its TypeDependent marks.
+**The shapes, one commit each:** (A, 543eb064) a base's function on one public non-virtual direct base at offset zero - `this` its
+address, as Lowering's toBase gives it; another path or a nonzero offset refused by name. (B, f64a30b5) reference parameters - the
+set ranked by `rankedBest` over `callArgTypes` under the binding as requestCall ranks it, the read's choice its best, each reference
+binding its lvalue as it is (`bindsAsItIs`); a temporary bound or a class by value refused by name. (C, 0c0af34d) a type-dependent
+argument reaches implicitMemberCall when the callee is a name the read resolved on `this` (not `this->f`, not a dependent name), and
+is always ranked as B ranks. A and B alone made no self-host body (nothing reached them); with C they are what the made calls pass.
+**THE MEASURE** (census h at 0c0af34d against ef752e90's): **bodies made 423** (member covered 35,148 -> 35,571); falling back
+105,299 -> 105,300; classes **79,592 / 0 replayed**; **frame differ 439 = the REF's**; made differ 251 -> 252, every one "replayed:
+an exception specification or landing pads" (one more made body with pads, kept as the replay's - not a wrong answer). Of the
+1,438: 423 made; **a function returning a class 442 (the next to make - R5-f's return through `this`)**, returning a reference 1;
+the rest moved on, a dependent-name call of a member 2,966 -> 3,261 (+295) the largest.
+Probes (.expected = **g++ on Linux**, LF; no `long`, no constructor): `template-subst-thisref` (`T &`, `const T &`, `const Box &`
+bound to locals, a temporary to `const T &`, a class by value, `pick(total)` over int/double, `twice(total)`): g++ = plain = subst =
+.expected, REF/NEW -S under the flag 0 lines, 10 bodies covered (made, frame, shell equal), the class by value refused by name.
+`template-subst-thisbase` (a base's `bump`/`seen` at offset zero): g++ = .expected. **A finding, owed:** a class template with two
+bases, `: Counter, Pad`, cannot call the second base's `padded()` by name - the read refuses it ("'padded' was not declared - a
+prototype must come first", REF too) where g++ accepts it; dropped from the probe (dcc6db57).
+**Gate (Linux, 0c0af34d's tree):** g++ -Werror rc 0; static: exclusions 131 sites 0 uncited / 0 stale (five Templates.cpp
+citations +31), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date.
+FULL self-compile stage 0 **102 of 102** (188 s); **tests/subst.sh 0 failed, one whole run** (run under the flag -O0/-O2 1,424 / 0,
+typed 1,049 / 0 both, self 102/102, ceilings 17/17 and 26/26; it notes one count below the record - not re-recorded); run.sh **1,424
+/ 0** plain and under the flag; **identical.sh against REF under `-templates=subst`, -O0/-O1/-O2: x86_64-windows (both spellings)
+and x86_64-linux 9,522 compared, 0 differ; arm64-darwin and tms6747 6,348 compared, 0 differ** (the probes included); probe
+template-subst-thisbase (dcc6db57): g++ = plain = subst = .expected, REF/NEW -S 0 lines, 8 bodies covered, made/frame/shell equal.
+**identical.sh plain**, -O0/-O1/-O2: x86 legs **9,522 / 0 differ**, arm64-darwin and tms6747 **6,348 / 0 differ** (the x86 legs
+re-run after a collision of two of this lane's runs in one directory voided the first).
+**Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; the self-host census on
+x86_64-windows; the two-base over-refusal above.
+No accepted lines, no wave-expected rows.
