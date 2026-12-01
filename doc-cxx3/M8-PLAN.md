@@ -10993,9 +10993,15 @@ is decided). Classes 78,722 made / 0 replayed (none risen); frame differ 0. Prob
 and forwarding `items[i]`, `one` and `p[i]`, reference parameters only, a class M with the ledger) = clang 19.1.5 plain and
 under the flag, ledger built=5 gone=5 and 0 else; under the flag its four member bodies are made ("subst (4): covered").
 **Gate (Windows):** cl /W4 /WX 0 warnings (105 s); `python tools/exclusions --check` 130 sites, 0 uncited, 0 stale.
-**Not landed: no src commit.** run.sh plain and under the flag started 11:44 beside the census (JOBS=4 each) and were not done
-at the hour (12:00, no FAIL printed); stopped by recorded PID. The shape is `boxkit/m8r5vc-member-category.patch` (src,
-EXCLUSIONS, the probe and its .expected). **Owed:** run.sh and overload.sh both ways on Windows on the patch's tree, names.sh;
-the next blocker's name (where the 375 went, by the member door's first reasons at the census, base against the patch); to
-Linux the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
-subst.sh, the static gates. No accepted lines, no wave-expected rows.
+m8r5vc's run.sh (beside the census) did not finish in its hour; **lane m8r5vc2 landed it as a119dad3** on the exact tree run
+(work\m8r5vc2v, cl /W4 /WX 0 warnings): run.sh **1,385 passed, 0 failed** plain (16 min) and under `-templates=subst` (12 min,
+alone, JOBS=7); overload.sh **46 agreed, 0 differed** both ways; the probe = clang 19.1.5 both ways; exclusions 0/0.
+**The wall behind it** (`boxkit/m8r5vc2-vs.sh cen` on base 26d98054 and on a119dad3, every `kind (N): reason` line summed over
+102 units, 117 distinct lines each; `m8r5vc2-diff.sh` the difference): the 375 bodies' first reason is now **373 "a function
+template's call, which the class's binding would ask as the outer layer"** (0 -> 373) and **2 "a bound class's member other
+than public, whose access the replay checks"** (2,168 -> 2,170); no third. Every other line that moved is a reentry count,
+not a first reason (read other: bind +869, read SFINAE trial +181, instantiation SFINAE trial +17, instantiation other +4).
+The next lane's target: the outer-layer call - a member body calling a function template (callee not named by the census)
+whose deduction the class's binding would have to supply as the outer layer. **Not run:** names.sh (the hour). **Owed to
+Linux:** the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
+subst.sh, the static gates; names.sh both ways on Windows. No accepted lines, no wave-expected rows.
