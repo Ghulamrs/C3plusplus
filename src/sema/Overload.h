@@ -85,6 +85,10 @@ public:
     // a member candidate writes no parameter at all.
     OperatorChoice resolveOperator(const std::string &name, const Expr &left,
                                    const Expr *right, std::size_t pos);
+    // resolveOperator's ranking once its templates are instantiated: the function in `chosen`, `ambiguous` the refusal if none is best.
+    OperatorChoice chooseOperator(const std::string &name, const RankedArgument &left, bool leftObjectLvalue,
+                                  const RankedArgument *right, std::size_t *chosen, std::string *ambiguous);
+    RankedArgument ranked(const Expr &arg);     // the node as ranking reads it
 
 private:
     Parser &p_;
