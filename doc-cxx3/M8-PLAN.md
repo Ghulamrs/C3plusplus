@@ -12074,7 +12074,8 @@ under the flag 0 lines on four targets at -O0/1/2; -check: 14 members covered, f
 against REF under `-templates=subst` -O0/1/2: x86_64-windows+x86_64-linux 9,648 compared 0 differ, arm64-darwin+tms6747 6,432 /
 0; the FULL self-compile **102 of 102** (210 s); run.sh **1,438 / 0** plain and under the flag; **tests/subst.sh 0 failed** (typed 1,063 / 0
 both levels, self 102/102, ceilings 17/17 and 26/26; it notes 1 count below the record - not re-recorded, no door moved).
-**Owed by name:** identical.sh plain on arm64-darwin and tms6747 (past the hour), cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
+**Owed by name:** identical.sh plain on the four targets and the static gates with --check (queued 7 min in `~/slot`, stopped
+at the hour; EXCLUSIONS' five citations re-pointed by line arithmetic, not checked), cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
 
 ## Owed defects found by R5 lanes
 
