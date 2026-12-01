@@ -387,9 +387,6 @@ public:
     std::vector<std::pair<std::size_t, std::size_t> > nestedByPath(std::size_t start) const;     // slice 3v: `struct N { ... };`, read by path
     void keepNested(const std::vector<MemberRecord> &order, const std::string &readTag, std::map<std::size_t, std::vector<MemberRecord> > &logs,
                     const std::vector<std::pair<PendingBody, std::string> > &held, std::size_t functionsFrom, std::size_t typedefsFrom);     // 3R-g
-    void nestedAgainst(std::size_t key, const std::string &tag, std::size_t functionsFrom, std::size_t typedefsFrom);     // 3R-g's census
-    std::size_t nestedAsked_ = 0, nestedDisagree_ = 0, nestedAbsent_ = 0;
-    std::map<std::string, std::size_t> nestedWhy_;     // its disagreements, by why
     std::string classBefore(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
                             std::vector<const Type *> *wanted = nullptr);
     void laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
