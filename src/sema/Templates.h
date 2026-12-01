@@ -346,6 +346,9 @@ public:
     std::string templateCandidates(syntax::NodeId call, const Substituted &s);    // a function template deduced at the instantiation
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
+    struct Needing;
+    std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
+                           std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order
     // `calls` the body's records so far, null before any is asked: an argument that is a call then waits for its request.
     std::string callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
                              std::vector<const Type *> *argTypes);
@@ -452,7 +455,8 @@ public:
     std::string bodyKey(std::size_t start, const std::pair<PendingBody, std::string> &h, const std::string &tag, const Substituted &s) const;
     std::string classWhy(const std::string &tag) const;
     std::map<std::string, int> memberCensus_;
-    std::string memberShape(const PendingBody &body, const Substituted &s, Bound *made);     // a covered body: typed beside its replay
+    std::string memberShape(const Specialization cls, const PendingBody &body, const Substituted &s, Bound *made);     // a covered body: typed beside its replay
+    bool classDeclares(const Type *c, const std::string &written) const;
     const Type *chosenType(const std::string &binding, std::uint32_t id) const;     // the function a bound call's node records
     std::map<std::string, int> builtCensus_;
     // Slice 2c, step 1: a read's frame steps by its `afterParams`; the frame they lay under a binding against the replay's.
