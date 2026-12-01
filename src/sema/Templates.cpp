@@ -1230,6 +1230,31 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank);
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
+    if (best < 0 && what == "a class temporary of a member type") {     // DIAG m8r5c20, not for merge
+        std::set<std::string> causes;
+        for (std::size_t k = 0; k < set.size(); k++) {
+            const Signature &f = p_.lookup_.functions_[set[k]];
+            std::string c = f.fromTemplate ? "specialization " : f.isExplicit ? "explicit " : "";
+            if (f.variadic) c += "variadic";
+            else if (f.params.size() != given.size())
+                c += f.params.size() > given.size() && p_.overload_.leastArguments(f) <= given.size() ? "defaults" : "arity";
+            else
+                for (std::size_t q = 0; q < given.size(); q++) {
+                    RankedArgument a;
+                    a.type = given[q]->id(), a.lvalue = argTypes[q]->isReference();
+                    if (p_.overload_.rankArgument(a, f.params[q]) != Rank::None) continue;
+                    const Type *pt = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
+                    const Type *g = given[q]->unqualified();
+                    c += std::string(g->isInteger() ? "int" : g->isPointer() ? "ptr" : g->isStructOrUnion() ? "class" : g->isArithmetic() ? "arith" : "other") + "->" +
+                         (pt->isPointer() ? "ptr" : pt->isStructOrUnion() ? "class" : pt->isInteger() ? "int" : "other") + " @" + std::to_string(q);
+                    break;
+                }
+            causes.insert(c.empty() ? "viable" : c);
+        }
+        std::string all = viable.empty() ? " [none viable:" : " [ambiguous:";
+        for (std::set<std::string>::const_iterator i = causes.begin(); i != causes.end(); ++i) all += " " + *i + ";";
+        return what + " with no best candidate, which the replay refuses" + all + "]";
+    }
     if (best < 0) return what + " with no best candidate, which the replay refuses";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
