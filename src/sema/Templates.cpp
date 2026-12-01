@@ -5223,25 +5223,30 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         }
         return false;
     };
-    // Slice 3g: or in a data member's first bound (`T a[N + 1];`, in the class's own braces), folded into `s->bounds`.
-    const auto boundAt = [&](std::size_t t, std::size_t depth) {
-        std::size_t open = t, close = t, at = 0;
-        for (; open > start && !p_.tokens_[open].is("["); open--)
-            if (p_.tokens_[open].is(";") || p_.tokens_[open].is("{") || p_.tokens_[open].is("}") || p_.tokens_[open].is("]")) return false;
-        while (close + 1 < p_.tokens_.size() && !p_.tokens_[close].is("]") && !p_.tokens_[close].is(";")) close++;
-        long long v = 0;
-        if (depth != 1 || open <= start + 1 || !p_.tokens_[open].is("[") || !p_.tokens_[close].is("]") || p_.tokens_[open - 1].kind != TokenKind::Ident ||
-            !(p_.tokens_[close + 1].is(";") || p_.tokens_[close + 1].is(",")) || !foldBound(p_.tokens_, &(at = open + 1), close, params, s->values, 0, &v) ||
-            at != close || v <= 0)
-            return false;
-        for (std::size_t b = open - 1, parens = 0; b > start; b--) {     // a data member's declarator: inside no `(`, no typedef
-            const Token &x = p_.tokens_[b];
-            if (x.is(";") || x.is("{") || x.is("}")) break;
-            if (x.is("typedef") || x.is("static") || (x.is("(") && parens == 0)) return false;
-            parens += x.is(")"), parens -= x.is("(");
-        }
-        s->bounds[p_.tokens_[open - 1].text] = v;
-        return true;
+    // Slices 3g and 3k, 3R-i: a data member's only bound (`T a[N + 1];`, into `s->bounds`) or a `static_assert`'s condition in the
+    // class's own braces, each the read's node on its record folded by the kernel under the values.
+    const std::map<std::size_t, const Type *>::const_iterator readAt = readClass_.find(start);
+    std::map<std::string, long long> named;
+    for (std::size_t q = 0; q < params.size() && q < s->values.size(); q++)
+        if (params[q].type != nullptr) named[params[q].name] = s->values[q];
+    const auto foldNode = [&](std::uint32_t node, long long *v) {
+        if (node == 0 || readAt == readClass_.end()) return false;
+        std::map<std::string, std::size_t> whys;     // the static census's whys are not this fold's
+        whys.swap(staticWhy_);
+        const bool ok = staticFolded(syntax::NodeId(node), readAt->second, *s, params, named, readTag + "::", v);
+        whys.swap(staticWhy_);
+        return ok;
+    };
+    const auto boundAt = [&](std::size_t t) {
+        for (const MemberRecord &r : orderOf(start))
+            for (const BoundPlace &b : r.bounds) {
+                long long v = 0;
+                if (t > b.open && t < b.close && foldNode(b.node, &v) && v > 0) {
+                    s->bounds[b.name] = v;
+                    return true;
+                }
+            }
+        return false;
     };
     // Slice 3i: or in a static data member's initialiser in the class's own braces (`static const T value = v;`), which
     // staticsFromRead evaluates under the bound values and staticsHeld holds against the replay's; 3R-d: as the record placed it.
@@ -5251,21 +5256,12 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
                 if (depth == 1 && p.end != 0 && t > p.after && t < p.end) return true;
         return false;
     };
-    // Slice 3k: or in a `static_assert` in the class's own braces whose condition folds true under the values, as the replay finds.
-    const auto assertAt = [&](std::size_t t, std::size_t depth) {
-        std::size_t open = t;
-        while (depth == 1 && open > start && !p_.tokens_[open].is("static_assert"))
-            if (p_.tokens_[--open].is(";") || p_.tokens_[open].is("{") || p_.tokens_[open].is("}")) return false;
-        if (!p_.tokens_[open].is("static_assert") || !p_.tokens_[open + 1].is("(")) return false;
-        std::size_t comma = open + 2, at = open + 2;
-        for (int parens = 1; comma < p_.tokens_.size() && !(parens == 1 && p_.tokens_[comma].is(",")); comma++)
-            if (p_.tokens_[comma].is(";") || (parens += p_.tokens_[comma].is("(") ? 1 : p_.tokens_[comma].is(")") ? -1 : 0) == 0) return false;
-        long long a = 0, b = 0;
-        if (comma >= p_.tokens_.size() || t >= comma || !foldBound(p_.tokens_, &at, comma, params, s->values, 0, &a)) return false;
-        if (at == comma) return a != 0;
-        const std::string op = p_.tokens_[at++].text;
-        if (!foldBound(p_.tokens_, &at, comma, params, s->values, 0, &b) || at != comma) return false;
-        return op == "==" ? a == b : op == "!=" ? a != b : op == "<" ? a < b : op == ">" ? a > b : op == "<=" ? a <= b : op == ">=" && a >= b;
+    const auto assertAt = [&](std::size_t t) {     // the condition folds true, as the replay finds
+        for (const MemberRecord &r : orderOf(start)) {
+            long long v = 0;
+            if (r.assertComma != 0 && t >= r.start && t < r.assertComma) return foldNode(r.assertCond, &v) && v != 0;
+        }
+        return false;
     };
     // Slice 3l: or in a member template's declaration, which templatesFromRead reads at its `template` under the values.
     std::vector<std::size_t> heads;
@@ -5306,7 +5302,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (t < p_.tokens_.size() && depth == 1 && (p_.tokens_[t].is(";") || p_.tokens_[t].is("}"))) head = 0;
         if (head != 0) continue;
         if (t < p_.tokens_.size() && ownId(t) != t) { t = ownId(t); continue; }
-        if (depth == 1 && t < p_.tokens_.size() && p_.tokens_[t].is("static_assert") && !assertAt(t, depth)) return "replayed: a static_assert";
+        if (depth == 1 && t < p_.tokens_.size() && p_.tokens_[t].is("static_assert") && !assertAt(t)) return "replayed: a static_assert";
         if (std::find(sized.begin(), sized.end(), t) != sized.end() && !staticInit(t, depth) && !(bare && inEnum(t)))
             return "replayed: a pack or template parameter, bound by name";
         sized.erase(std::remove(sized.begin(), sized.end(), t), sized.end());
@@ -5318,7 +5314,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         for (std::size_t q = 0; q < params.size() && t < p_.tokens_.size(); q++)
             if (params[q].type != nullptr && !params[q].name.empty() && p_.tokens_[t].text == params[q].name &&
                 !(was.is("[") && t + 1 < p_.tokens_.size() && p_.tokens_[t + 1].is("]") && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
-                !boundAt(t, depth) && !staticInit(t, depth) && !assertAt(t, depth))
+                !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
     if (!sized.empty()) return "replayed: a pack or template parameter, bound by name";     // one the second scan did not reach
