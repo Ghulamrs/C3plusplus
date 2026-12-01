@@ -11433,5 +11433,8 @@ implicit-member test walked `c->base()`, the first base only; it asks `Lookup::f
 template-second-base-call (the plain function and plain class beside each) = clang plain and under `-templates=subst`.
 **Gate at 0d9551b7 (work\m8def1w):** cl /W4 /WX 0 warnings; run.sh **1,394 passed, 0 failed** plain and under the flag
 (alone each); overload.sh 46/0 both ways; open.sh 34 still differ, 0 agree, = main; exclusions --check 0/0 after three
-ParserExpr.cpp citations re-pointed (2404, 3797, 2111). **Owed to Linux:** the identical four targets both ways, the FULL
-self-compile, g++ -Werror, subst.sh, the static gates; names.sh both ways. **Rows the wave needs:** the two new cases.
+ParserExpr.cpp citations re-pointed (2404, 3797, 2111). names.sh plain met the first case's out-of-line template constructor
+(`_ZN5StackIPKcEC1Ev`, x86_64-linux, cxx1 only); e4ffdb20 drops it, output unchanged: names.sh under the flag **1,056/0**,
+run.sh plain at e4ffdb20 **1,394/0** again, the case = clang both ways (run.sh under the flag at e4ffdb20 not rerun: the
+hour). **Owed to Linux:** the identical four targets both ways, the FULL self-compile, g++ -Werror, subst.sh, the static
+gates; names.sh plain at e4ffdb20. **Rows the wave needs:** the two new cases.
