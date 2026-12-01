@@ -11718,3 +11718,27 @@ code: 1,401 passed, 0 failed** (1,023 printed, 374 refused as recorded), alone -
 owed. **Still refused, owed by name:**
 a nested class's member, `T Box<T>::Peek::look(const Box &)` (the qualifier `Box<T>::Peek` finds no class in the shallow pattern).
 Scripts `boxkit/m8r5ba2-{wb,wj,ws,chain1,chain2,chain3}.sh`.
+
+**The access branch closed (lane m8r5ba3, 2026-12-01, Windows, cl /W4 /WX 0 warnings each).** (1) **At 484d5477's code**
+(x86_64-windows self-host, 102 units rc 0, two units at a time): **tests/run.sh under `-templates=subst`, alone: 1,401 passed,
+0 failed** (1,023 printed, 374 refused as recorded). **The census without the check: falling back= 63,350** (sfinae-trials
+36,160, members 23,022, member-templates 1,392, functions 1,134, defaults 985, constexpr-ahead 657); classes 80,451 / 0
+replayed. **The top five first reasons** (a body door's "none by kind", `boxkit/m8r5ba3-first.sh`): a dependent-name call of a
+member or of a function over a class 2,012; a static member function of the bound class called by name 1,300; a dependent-name
+call ADL alone would answer 1,196; **R5-b's "a member that is no data member of a bound class reached by name; its object cast"
+924**; a type-dependent call through a qualified name 869 (R5-b's next: "a bound class's member other than a scalar" 799, "its
+object a call's result" 620). **With `-check=templates`:** classes 80,451 / **0 replayed**; **frame differ 9 bodies in the same
+6 units** (C6xPipe 2, Lowering 1, ParserExpr 2, ParserExprLambda 1, Templates 2, Typing 1; utility:27 once, utility:51 eight) -
+the base's 9, not above; made member equal 38,613; falling back= 107,363; access 0. (2) **The nested form is the same mend one
+scope further** (41f12ed0): a qualifier the shallow pattern holds no class for (`Box<T>::Peek`) falls back to its enclosing
+pattern class as the signature's scope (ParserTemplate.cpp, one line, so no citation moves), and `Lookup::classScopeType` walks
+the scope's enclosing classes for the injected name (+5/-2). Case `template-outofline-injected-nested` (`look(const Box &)`,
+`same(const Box *, const Box &)` of `Box<T>::Peek`, int and double) = clang 19.1.5 on Windows, plain and under the flag;
+`template-outofline-injected` unchanged. (3) **R5-b's largest, the cast object (924): not made.** `Templates::castObjectClass`
+(`static_cast<C *>(p)->m`, `static_cast<C &>(o).m`: the read's cast record under the binding, a complete class) took the probe
+(`static_cast<T *>(p)->v` from a class template's members and a function template, = clang 19.1.5 "7 2.5 8" under the flag) but
+**made 0 of the self-host's 924** (members 23,022 -> 23,022, the reason 924 -> 924): the self-host's cast objects are not that
+shape. Not committed; kept as `boxkit/m8r5ba3-cast.patch`. **Owed:** the 924 split by the cast's form (its spelling, the
+record's presence, the target class bound or made or nested) before a mend; names.sh at 41f12ed0; Linux's list (identical four
+targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates). Scripts
+`boxkit/m8r5ba3-{wb,wj,ws,first,chain1,chain2,chain4}.sh`.
