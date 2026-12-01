@@ -2664,7 +2664,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'd')
             for (std::size_t i = now.free.size(); i-- > 0 && at == 0;)
                 if (now.free[i].stored == stored && now.free[i].align >= r.align) { at = now.free[i].offset; now.free.erase(now.free.begin() + static_cast<long>(i)); }
-        if ((r.kind == 'd' && at == 0) || r.kind == 'a') {
+        if (r.kind == 'd' && at != 0) {
+            // a slot a closed scope gave back, taken as Parser::declare takes it: its offset is held below
+        } else if ((r.kind == 'd' && at == 0) || r.kind == 'a') {
             const int align = std::max(objectAlign(stored, p_.target_), r.align);
             now.size = alignTo(now.size + stored->size(p_.target_), align);
             at = now.size;
