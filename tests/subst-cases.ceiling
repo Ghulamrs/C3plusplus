@@ -11,8 +11,8 @@
 4 | an array whose bound depends on a template parameter
 2 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=13817 read=13817 unread=0 shape=11
-door functions bodies=4096 read=4083 unread=13 shape=54
+door class-members bodies=13865 read=13865 unread=0 shape=11
+door functions bodies=4103 read=4090 unread=13 shape=55
 door member-templates bodies=548 read=545 unread=3 shape=6
 door out-of-line bodies=50 read=49 unread=1 shape=1
 door partial-members bodies=675 read=675 unread=0 shape=0
