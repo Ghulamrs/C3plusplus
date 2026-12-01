@@ -11664,3 +11664,174 @@ not dependent"** (the split's answer: no specialization-not-completed, void, arr
 target), a placement `new` of a class through the program's allocation function 113 (the scalar rows 64 -> 0, as meant), and
 `new (p) T(args)` of a class 2. **tests/run.sh at 0d519aba: 1,388 passed, 0 failed plain and under the flag** (1,010 printed,
 374 refused), each alone. **Still owed (Windows):** names.sh both ways (the hour). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
+## R5, slice R5-l: sizeof and the literals (lane m8r5l1, 2026-12-01)
+
+Base 6f1ea373 (m8-r5c8), Linux only (g++ the oracle), REF a g++ build of 6f1ea373. **src/ 49 lines added, 1 deleted**
+(Templates.cpp +44/-1, Templates.h +2, Typing.cpp +3). Commits: 49efff9a the split, b00b2c4e sizeof, 91281537 the word literals,
+18cc0ecf + c8675582 the mends below. Scripts `boxkit/m8r5l1-*.sh`, the log `boxkit/m8r5l1-handover.md`.
+**The split (counts only, `Templates::literalShape`):** a dependent `sizeof` is the one `Parser::sizeofTypes_` records - the
+read's zero Num puts it in `keywordValues_` too, so 49efff9a's first test misnamed all 704 "of a type the read folded"; measured
+again with that line out (census H2): self-host x86_64-linux falling back **105,275**, classes 79,592 / 0; **sizeof 704, every one
+dependent** (none folded by the read, no pack, typeid, alignof or noexcept); **word literal 758, every one `true`/`false`** (member
+door 658, function door 100; `nullptr` 0); **string 0**; other 0.
+**The shape:** substShape's Sizeof case - a read-folded one passes; a dependent one passes when `Templates::sizedUnder` gives its
+recorded type under the binding (Keyed: no class made by the test) complete, not void or a function and no array (a bound the read
+may hold as a value: refused by name); an operand holding a call, `new`, lambda or braced temporary is refused by name (what the
+replay's unevaluated read would make). `Typer::record` folds it at `size(target)` as the parser does, typed `size_t`; constantsApart's
+constantOf reads the same fold. WordLit `true`, `false`, `nullptr` pass (the Typer types them, `Lowering::literal` makes them).
+**THE MEASURE** (census b at c8675582 against H2): sizeof's first reasons **704 -> 0**, the word literals' **758 -> 0**; **bodies
+made 339** (member covered 34,820 -> 35,148, function door 3,984 -> 3,995); falling back 105,275 -> 105,296 (+21: SFINAE trials +19,
+members +2). The rest moved to: an implicit member call through `this` **704** (the next to make - R5-c), a qualified name
+unresolved 323, a member of a name unresolved 88 (function door), a dependent-name call 8, a built cast typed apart 2, an operator
+over a class 1, a member call 1. Classes **79,592 / 0 replayed**; made differ 251 = the base's; **frame differ 441 against the
+REF's 439 - two more, ParserInit.cpp, "differ: a local"; root not found in the hour, owed before the wave takes it.**
+Probe `template-subst-sizeof` (sizeof of T, of T[N] and T[2], of a member, of expressions over T, a read-folded `sizeof(int)`, a
+class template's member's `sizeof(T)` and `sizeof v`, `true`/`false`/`nullptr`; no `long`; .expected = **g++ on Linux**, LF): plain
+and under the flag = .expected; under the flag 8 bodies covered (constants equal 10), 8 replayed - the two array shapes.
+**Gate (Linux, b = c8675582's tree):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (180 s); static: comments 0
+over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; exclusions 5 stale at c8675582
+(Templates.cpp +43 past line 3165) re-pointed in this commit (4545, 6409, 6113, 3840, 3788) - the re-run is owed.
+**identical.sh under `-templates=subst`, four targets -O0/-O1/-O2: 15,840 compared, 12 differ - every one
+`tests/cases/typename-dependent-member` on x86_64-linux, x86_64-windows (both spellings) and arm64-darwin (tms6747 agrees): a
+wrong answer of this slice, root not found in the hour; the slice is not ready to merge until it is 0.** **Not run (owed by
+name):** identical plain, run.sh both ways, tests/subst.sh, the -check=templates suite censuses on both ABIs, cl, names.sh,
+overload.sh; the frame differ +2 above.
+No accepted lines, no wave-expected rows.
+
+**R5-l's two findings to 0 (lane m8r5l2, 2026-12-01).** REF a g++ build of 6f1ea373; log `boxkit/m8r5l2-handover.md`.
+**(1) identical's 12 differ:** not a `sizeof` folded wrongly - NEW did not compile `typename-dependent-member` under the flag at all.
+`U<T>::w`, `return X::value + (int)sizeof(typename X::type);`, was replayed before R5-l because of its sizeof; made now, its
+`X::value` has no resolution in the member door, so the Typer left it and the `+` untyped ("outside the SSA lowering: a 'binary'
+the typer did not type"). Refused by name in substShape, the member door alone: "a qualified name the read did not resolve
+(`X::value`), which the Typer leaves untyped" (6f5e8a7e, held to the member door by f35c56a8 - unheld it took 296 function-door
+bodies the census had covered). The first reason of 721 member bodies, every one refused later anyway: **no body lost** (member
+covered 35,148, function door 3,995 = R5-l's). **(2) frame differ 441:** the two ParserInit.cpp "differ: a local" were layFrame's
+missing branch for a local laid in a slot a closed scope gave back - m8r5ol2's cause; its mend 96611773 brought here (aca9eabd).
+**src/ +7 -2** (Templates.cpp +5 -1, Typing.cpp +2 -1 below). EXCLUSIONS: the five Templates.cpp citations +4 (c0c4ed72).
+**Gate (Linux, f35c56a8; plain legs on c0c4ed72's exe, substShape running only under the flag):** g++ -Werror rc 0; probe NEW -S =
+REF -S, runs = .expected; census x86_64-linux self-host: 102 rc 0, classes 79,592 / 0 replayed, **frame differ 439 = the REF's**,
+made differ 251 = the base's, falling back 105,299 (R5-l's 105,296 +3: SFINAE trials +10); static at c0c4ed72: exclusions 131
+sites 0/0, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; FULL
+self-compile 102 of 102 at c0c4ed72; identical **plain** four targets -O0/1/2 **15,840 / 0 differ**; identical **under
+`-templates=subst`** four targets -O0/1/2 **15,840 / 0 differ** (12 -> 0); run.sh under the flag **1,422 passed, 0 failed**.
+**A third finding, R5-l's, mended:** subst.sh's typed.sh failed 10 cases at -O0 and -O2 - `recordDiffers` held a dependent sizeof's
+fold under the binding against the read's zero ("the folded value on the typed tree is not the parser's"); it skips a `sizedUnder`
+fold now (e53daafb, Typing.cpp +2 -1, no codegen change): typed.sh **1,047 passed, 0 failed** both levels. subst.sh's ceiling: R5-l's probe adds one shape (template-subst-sizeof.cpp:8:31,
+door functions shape 54 -> 55) - recorded (7f84b785); run.sh plain **1,422 / 0**; FULL self-compile **102 of 102** at f35c56a8.
+**Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; subst.sh whole on e53daafb's tree
+after the record (its typed legs and the record ran there; run, census, self ran at f35c56a8).
+
+## R5, slice R5-c: the implicit member calls left (lane m8r5c9, 2026-12-01)
+
+Base 64cbdbb8 (m8-r5l1), Linux only (g++ the oracle), REF a g++ build of 64cbdbb8. **src/ 45 lines added, 14 deleted**
+(Templates.cpp +43/-12, Templates.h +2/-2). Scripts `boxkit/m8r5c9-*.sh`, the log `boxkit/m8r5c9-handover.md`.
+**ef752e90, the split (counts only):** implicitMemberCall's refusals named apart - virtual, a base's function (offset zero / another
+path), a function the binding does not carry, variadic, a default argument, a reference or class return, a reference or class
+argument, other. **Self-host x86_64-linux (102 rc 0, falling back 105,299, classes 79,592 / 0): 0 of every kind** - R5-l's 704 never
+reach implicitMemberCall. They are among **1,438 member-door first reasons "a call with a type-dependent argument or a
+dependent-name callee, resolved at the instantiation; its callee an implicit member through this"**: `f(t)` with `t` of a
+parameter's type, which the `implicit` test turned away by its TypeDependent marks.
+**The shapes, one commit each:** (A, 543eb064) a base's function on one public non-virtual direct base at offset zero - `this` its
+address, as Lowering's toBase gives it; another path or a nonzero offset refused by name. (B, f64a30b5) reference parameters - the
+set ranked by `rankedBest` over `callArgTypes` under the binding as requestCall ranks it, the read's choice its best, each reference
+binding its lvalue as it is (`bindsAsItIs`); a temporary bound or a class by value refused by name. (C, 0c0af34d) a type-dependent
+argument reaches implicitMemberCall when the callee is a name the read resolved on `this` (not `this->f`, not a dependent name), and
+is always ranked as B ranks. A and B alone made no self-host body (nothing reached them); with C they are what the made calls pass.
+**THE MEASURE** (census h at 0c0af34d against ef752e90's): **bodies made 423** (member covered 35,148 -> 35,571); falling back
+105,299 -> 105,300; classes **79,592 / 0 replayed**; **frame differ 439 = the REF's**; made differ 251 -> 252, every one "replayed:
+an exception specification or landing pads" (one more made body with pads, kept as the replay's - not a wrong answer). Of the
+1,438: 423 made; **a function returning a class 442 (the next to make - R5-f's return through `this`)**, returning a reference 1;
+the rest moved on, a dependent-name call of a member 2,966 -> 3,261 (+295) the largest.
+Probes (.expected = **g++ on Linux**, LF; no `long`, no constructor): `template-subst-thisref` (`T &`, `const T &`, `const Box &`
+bound to locals, a temporary to `const T &`, a class by value, `pick(total)` over int/double, `twice(total)`): g++ = plain = subst =
+.expected, REF/NEW -S under the flag 0 lines, 10 bodies covered (made, frame, shell equal), the class by value refused by name.
+`template-subst-thisbase` (a base's `bump`/`seen` at offset zero): g++ = .expected. **A finding, owed:** a class template with two
+bases, `: Counter, Pad`, cannot call the second base's `padded()` by name - the read refuses it ("'padded' was not declared - a
+prototype must come first", REF too) where g++ accepts it; dropped from the probe (dcc6db57).
+**Gate (Linux, 0c0af34d's tree):** g++ -Werror rc 0; static: exclusions 131 sites 0 uncited / 0 stale (five Templates.cpp
+citations +31), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date.
+FULL self-compile stage 0 **102 of 102** (188 s); **tests/subst.sh 0 failed, one whole run** (run under the flag -O0/-O2 1,424 / 0,
+typed 1,049 / 0 both, self 102/102, ceilings 17/17 and 26/26; it notes one count below the record - not re-recorded); run.sh **1,424
+/ 0** plain and under the flag; **identical.sh against REF under `-templates=subst`, -O0/-O1/-O2: x86_64-windows (both spellings)
+and x86_64-linux 9,522 compared, 0 differ; arm64-darwin and tms6747 6,348 compared, 0 differ** (the probes included); probe
+template-subst-thisbase (dcc6db57): g++ = plain = subst = .expected, REF/NEW -S 0 lines, 8 bodies covered, made/frame/shell equal.
+**identical.sh plain**, -O0/-O1/-O2: x86 legs **9,522 / 0 differ**, arm64-darwin and tms6747 **6,348 / 0 differ** (the x86 legs
+re-run after a collision of two of this lane's runs in one directory voided the first).
+**Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; the self-host census on
+x86_64-windows; the two-base over-refusal above.
+No accepted lines, no wave-expected rows.
+
+## R5, slice R5-f, second step: a class returned by value (lane m8r5f2, 2026-12-01)
+
+Base ab65eaa0 (m8-r5c9), Linux only (g++ the oracle), REF a g++ build of ab65eaa0. **src/ 5 lines added, 2 deleted**
+(Templates.cpp). Scripts `boxkit/m8r5f2-*.sh`, the log `boxkit/m8r5f2-handover.md`.
+**c7622f02, the shape:** implicitMemberCall's "a member call through `this` of a function returning a class" (442 self-host first
+reasons at m8r5c9) passes a callee returning a complete class by value: the call's result is the lowering's temporary as any
+call's - `classResult`, `destroyedResult` destroying it at the full expression's end, `elidedLocal` building a class with a copy
+of its own straight into `T x = f(t);` - all read from the typed tree's record (the chosen function type under the binding), so
+nothing new is recorded. A reference return, an incomplete class or a union stay refused by name. **What must not change holds by
+construction:** a body's own `return` is untouched - buildReturned's forms and `pendingReturnBuilt_`'s 1-4 stay the replay's.
+**THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW c7622f02 against REF ab65eaa0; 102 rc 0 both): **the 442 calls
+made - 0 bodies made**: every one of the 442 bodies holds a later refusal - **440 "a dependent-name call the definition's lookup
+found nothing for, which ADL alone would answer" (1,224 -> 1,664)** and 2 "a function template's call, which the class's binding
+would ask as the outer layer"; falling back 105,300 = REF; member covered 35,571 = REF; classes **79,592 / 0 replayed** both;
+**frame differ 439 = REF**; made differ 252 = REF. **The next to make: the ADL-only dependent-name call (1,664).** The body's own
+by-value return (R5-f's 21: by name 15 + 2 + 1, a member 3, `subst`'s 4 "a bound class returned by value") is not begun: the
+read's `return` of a dependent class has no `returnBuilt_` record, and NRVO needs the local laid in the caller's object at its
+declaration - a Typer record under the binding, owed.
+Probe `template-subst-thisclass` (tests/cases/lifetime.h; `Maker<L>`'s `copyOf(x)` discarded, a member read off it, `T c =
+copyOf(x)`, `with(x)` the bound class itself, `drop`; `Plain<P>`'s `swapped(x)` a plain class): .expected = **g++ on Linux**, LF.
+g++ = plain = under the flag = .expected ("6 / 3 / 21 2", **LEDGER built=5 gone=5 live=0 double=0 phantom=0 over=0 lost=0**);
+REF/NEW -S under the flag 0 lines; classes 2 made / 0 replayed; its 8 member bodies replayed by later reasons, named: the callees'
+by-value return (NRVO) 3, a class local by value 2, a member read off a call's result 2, and `drop`'s lone `copyOf(x);` 1 as "a
+dependent-name call of a member ...; its callee a dependent name" (the read's record of that call did not reach implicitMemberCall
+- owed: why `use`'s same call does and `drop`'s does not).
+**Gate (Linux):** g++ -Werror rc 0; static: exclusions 131 sites 0 uncited / 0 stale (five Templates.cpp citations +3, 385e4121),
+outside() 554 = baseline, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date;
+FULL self-compile stage 0 **102 of 102** (177 s).
+**tests/subst.sh 0 failed, one whole run on the final tree** (run under the flag -O0/-O2 1,425 / 0, typed 1,050 / 0 both, self
+102/102, ceilings 17/17 and 26/26; it notes one count below the record - not re-recorded); run.sh **1,425 / 0** plain and under the
+flag; **identical.sh against REF, -O0/-O1/-O2, plain and under `-templates=subst`: x86_64-windows (both spellings) and
+x86_64-linux 9,531 compared, 0 differ; arm64-darwin and tms6747 6,354 compared, 0 differ** each way (the run.sh and identical legs
+over c7622f02's probe; 0a555d93's two added members ran in subst.sh and the probe leg).
+**Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; the self-host census on
+x86_64-windows.
+No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: the dependent-name call by ADL (lane m8r5c10, 2026-12-01)
+
+Base 840dbbd8 (m8-r5f2), Linux only (g++ the oracle), REF a g++ build of 840dbbd8. **src/ 59 lines added, 9 deleted**
+(Overload.cpp/.h, Templates.cpp/.h). Scripts `boxkit/m8r5c10-*.sh`, the log `boxkit/m8r5c10-handover.md`.
+**b8c0fa01, the shape:** `dependentCall`'s "a dependent-name call the definition's lookup found nothing for, which ADL alone would
+answer" is `Templates::adlOnlyCall`: R4-c's set where the definition found nothing - the functions under the keys the replay's
+`definitionAndAdl` keeps (now `Overload::adlKeys`, one implementation for both), each key also one the replay's `candidateSet`
+asks (a nested class's namespace refused by name), the arguments typed under the binding by `callArgTypes`, ranked by
+`rankedBest`, the choice held to `bindsAsItIs` as `qualifiedCall`'s; a name a function template carries goes to
+`templateCandidates` (deduced and requested as the parser's call). A member or a specialization among ADL's set, a class return,
+a default or a variadic stay refused by name. **e09e8b2a** refuses by name an ADL-only call naming a member of the door's class
+(`tag::name`) - it fired 0 times in the self-host (below). **6b3b7765** re-points six EXCLUSIONS citations (+41, +5).
+**THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW e09e8b2a; 102 rc 0): **the 1,664 reached adlOnlyCall - 0 made,
+0 bodies made**: **1,311 "an ADL-only call ADL answers with nothing"** - in a self-host that compiles, so the replay's set is not
+empty: neither the definition's record (none) nor ADL from the arguments' types answers them, and they are not members of the
+door's class by `tag::name` - **named by a debug run** (an env-gated print, never committed, four self-host units): every one
+printed is `__hash_table<...>`'s `iterator(node, buckets, i, n)` - a functional cast building the class's member type
+`iterator`, read as a dependent-name call; **the next: a construction of a dependent member type written as a call**, no ADL in it; **353 "over a call that returns a
+reference, a qualified type or nothing"** (`callArgTypes`, an argument that is a call). Falling back 105,300 -> 105,315 (the
+sfinae-trials count +4; members 61,497, member covered 35,571 = base); classes **79,592 / 0 replayed**; **frame differ 439 = REF**;
+made differ 252 = base.
+Probe `template-subst-adlcall`: `Meter<geo::Pt>`'s `norm(t)` and `area(t)` found by ADL alone (`geo::area` declared after the
+template, a candidate at the instantiation; a global `norm(geo::Pt &)` declared after it, none), `norm(Pt &)` over `norm(const Pt &)`
+ranked for a non-const lvalue and the other for a const one; `Scaler<short>`'s `scale(v)` found at the definition, `scale(short)`
+declared later no candidate. **g++ on Linux = plain = under the flag = .expected ("119 125 70")**, LF; REF/NEW -S under the flag 0
+lines; classes 2 made / 0 replayed; its 3 member bodies covered, frame/shell/made equal.
+**Gate (Linux):** g++ -Werror rc 0; static at 6b3b7765: exclusions 131 sites 0 uncited / 0 stale, outside() 554 = baseline,
+comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date.
+FULL self-compile stage 0 **102 of 102** (168 s). **tests/subst.sh 0 failed, one whole run on the final tree** (run under the flag
+-O0/-O2 1,426 / 0, typed 1,051 / 0 both, self 102/102, ceilings 17/17 and 26/26; it notes one count below the record - not
+re-recorded). **open.sh 34 still differ / 0 agree, NEW = REF**. On b8c0fa01 (e09e8b2a and 6b3b7765 change a refusal's reason and
+docs alone): run.sh **1,426 / 0** plain and under the flag (R4's two-phase cases among them, as recorded); **identical.sh against
+REF, -O0/-O1/-O2, plain and under `-templates=subst`: x86_64-windows and x86_64-linux 9,540 compared, 0 differ; arm64-darwin and
+tms6747 6,360 compared, 0 differ** each way (the new probe compared too).
+**Owed by name:** cl, names.sh, overload.sh (Windows down); the -check=templates suite censuses on both ABIs; the self-host census on
+x86_64-windows; the 1,311's resolution in the replay; e09e8b2a's refusal, 0 hits, to delete once the 1,311 are named.
+No accepted lines, no wave-expected rows.

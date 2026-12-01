@@ -314,6 +314,8 @@ public:
     bool instantiate(std::size_t i, const Binding &b, std::string *why);
     // R5-i: a made `delete p` of a class (its destructor by symbol or deleting slot), or (placed) a scalar's program-allocated `new (p) T`.
     struct Deleted { const Type *made = nullptr, *dtorSig = nullptr; std::string dtor; int dslot = -1; bool placed = false; };
+    std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
+    const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
@@ -344,8 +346,8 @@ public:
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                 std::size_t *chosen, const Type **full);     // why `o.f(x)` replays, or empty
-    std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen,
-                                   const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
+    std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                   std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     std::string valueCast(syntax::NodeId id, const Substituted &s);     // why a cast to no reference replays, or empty
     const Type *armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
@@ -363,6 +365,8 @@ public:
                               std::size_t *chosen);                                // why it waits, or empty
     std::string qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                               std::size_t *chosen);                                // `ns::f(x)` over the definition's set (R5-c)
+    std::string adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            std::size_t *chosen);                                  // `f(x)` the definition found nothing for (R5-c)
     std::string templateCandidates(syntax::NodeId call, const Substituted &s);    // a function template deduced at the instantiation
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);

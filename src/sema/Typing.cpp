@@ -189,6 +189,9 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (parts != p_.forParts_.end()) tree_.setForParts(t, parts->second);
     const auto k = p_.keywordValues_.find(id.v);
     if (k != p_.keywordValues_.end()) tree_.setFolded(t, k->second.first, TypeTable::id(k->second.second));
+    // R5-l: a read's dependent `sizeof` at its type's size under the binding (Templates::sizedUnder, substShape's test)
+    if (!binding_.empty() && p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id) != nullptr)
+        tree_.setFolded(t, p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id)->size(p_.target_), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).folds && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d's
         tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).values.at(id.v)) - 2147483648LL, TypeTable::id(tree_.node(t).type));
     // A case label's value as the parser folded it ([stmt.switch]/2), on the `case` node.
@@ -548,7 +551,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const std::pair<TypeId, bool> to = p.tmpl_.castRecord(id, binding);
     if (n.castType != to.first || n.castXvalue != to.second) return "the cast's type";
     const auto k = p.keywordValues_.find(id);
-    if (k != p.keywordValues_.end() &&
+    const bool sized = !binding.empty() && p.tmpl_.sizedUnder(p.tmpl_.bound_.at(binding).s, n.syntax) != nullptr;     // record's R5-l fold
+    if (k != p.keywordValues_.end() && !sized &&
         (!n.folded.has || n.folded.value != k->second.first || p.types_.type(n.folded.type) != k->second.second))
         return "the folded value";
     const auto lit = p.literalTokens_.find(id);

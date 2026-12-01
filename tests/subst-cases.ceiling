@@ -63,6 +63,7 @@ shape template-sfinae-unresolved.cpp:10:25
 shape template-sfinae-unresolved.cpp:12:25
 shape template-sfinae-unresolved.cpp:8:34
 shape template-sfinae-unresolved.cpp:9:34
+shape template-subst-sizeof.cpp:8:31
 shape template-variadic.cpp:27:37
 shape template-variadic.cpp:31:28
 shape trailing-return-template-decltype.cpp:16:25

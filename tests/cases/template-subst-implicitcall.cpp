@@ -1,6 +1,6 @@
 // R5-c, step (1): a class template's member function calling its own members by name on `this` - `f(x)`,
 // overloaded, const, void and value-returning, through another member - made from the read under -templates=subst;
-// a virtual one and a base's are refused by name and replay.
+// a virtual one is refused by name and replays; a base's at offset zero is made (template-subst-thisbase).
 extern "C" int printf(const char *, ...);
 
 struct Base { int b; int twice(int x) const { return 2 * x + b; } };

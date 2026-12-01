@@ -991,7 +991,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         if (!scalars) return "a dependent-name call of a member, or of a function over a class, a reference, a default or variadic arguments";
         set.push_back(q);
     }
-    if (set.empty()) return "a dependent-name call the definition's lookup found nothing for, which ADL alone would answer";
+    if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
     std::vector<const Type *> given;
@@ -1254,6 +1254,47 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
     if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
         !bindsAsItIs(f, argTypes))
         return "a qualified call of a function over a class, a default, or a reference that binds no local as it is";
+    *chosen = best;
+    return std::string();
+}
+
+// [temp.dep.candidate] where the definition found nothing: ADL's set at the instantiation, the keys the replay's definitionAndAdl
+// keeps (Overload::adlKeys) - each also one its candidateSet asks - ranked by rankedBest; a function template's name deduces.
+std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                   std::size_t *chosen) {
+    const std::string written = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
+    if (fnTemplates_.count(written) != 0) return templateCandidates(call, s);
+    std::vector<const Type *> argTypes, given;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    if (!why.empty()) return "an ADL-only call: " + why;
+    for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
+    const std::vector<std::string> keys = p_.overload_.adlKeys(written, given), prefixes = p_.lookup_.associatedPrefixes(given, false);
+    std::vector<std::size_t> set;
+    for (std::size_t k = 0; k < keys.size(); k++) {
+        const std::vector<std::size_t> *found = p_.lookup_.overloadsOf(keys[k]);
+        if (found == nullptr) continue;
+        bool asked = keys[k] == written;
+        for (std::size_t q = 0; q < prefixes.size() && !asked; q++) asked = prefixes[q] + written == keys[k];
+        if (!asked) return "an ADL-only call whose argument's namespace the replay's candidate set does not ask (a nested class's)";
+        for (std::size_t q = 0; q < found->size(); q++) {
+            const Signature &f = p_.lookup_.functions_[(*found)[q]];
+            if (f.fromTemplate || !f.owner.empty()) return "an ADL-only call reaching a member or a specialization, which the replay resolves";
+            if (std::find(set.begin(), set.end(), (*found)[q]) == set.end()) set.push_back((*found)[q]);
+        }
+    }
+    const Type *own = s.to.empty() ? nullptr : s.to.back();     // a member door's own class stands last (readStands)
+    own = own != nullptr && own->isReference() ? own->referent()->unqualified() : own != nullptr ? own->unqualified() : nullptr;
+    if (set.empty() && own != nullptr && own->isStructOrUnion() && p_.lookup_.overloadsOf(own->tag() + "::" + written) != nullptr)
+        return "an ADL-only call naming a member of the bound class, which the read did not record as one";
+    if (set.empty()) return "an ADL-only call ADL answers with nothing, which the replay refuses as clang does";
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(set, argTypes, "an ADL-only call", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
+        !bindsAsItIs(f, argTypes))
+        return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
     *chosen = best;
     return std::string();
 }
@@ -1890,9 +1931,10 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     return std::string();
 }
 
-// R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class with no type-dependent part:
-// the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it on `this`.
-std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen, const Type **full) {
+// R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class (`f(t)` may be
+// type-dependent): the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it.
+std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                          std::size_t *chosen, const Type **full) {
     const syntax::Tree &st = p_.syntaxTree_;
     const Parser::Resolved &r = p_.resolutions_.at(call.v);
     const std::string &t = st.text(st.child(call, 0));
@@ -1905,16 +1947,46 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Type *made = self != nullptr ? self->unqualified() : nullptr;
     bool own = false;
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
-    if (!own || p_.dependentType(ft))
-        return "a member call through `this` of a base's function or one the binding does not carry";
-    bool scalars = !ft->isVariadicFn() && (ft->returns()->isVoid() || ft->returns()->isScalar()) && st.node(call).count == ft->params().size();
-    for (std::size_t q = 1; scalars && q < ft->params().size(); q++) scalars = ft->params()[q]->isScalar();
-    if (!scalars) return "a member call through `this` of a function over a class, a reference, a default or variadic arguments";
+    const Type *const into = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    // A base's function on one public non-virtual direct base at offset zero: `this` is its address, as the lowering's toBase gives it.
+    int base = 0;     // 1: that path; 2: any other path to it
+    for (std::size_t q = 0; !own && made != nullptr && into != nullptr && into->isStructOrUnion() && q < into->bases().size(); q++) {
+        const Type::BaseSpec &b = into->bases()[q];
+        if (b.type->unqualified() == made)
+            base += b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0 ? 1 : 2;
+    }
+    own = own || base == 1;
+    if (!own && base != 0) return "a member call through `this` of a base's function at a nonzero offset or by another path";
+    if (!own || p_.dependentType(ft)) return "a member call through `this` of a function the binding does not carry";
+    if (ft->isVariadicFn()) return "a member call through `this` of a function with variadic arguments";
+    if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
+    // R5-f: a class returned is the call's temporary, the lowering's as any call's (classResult; destroyedResult at the full end).
+    const Type *rt = ft->returns();
+    if (rt->isReference()) return "a member call through `this` of a function returning a reference";
+    if (!(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
+        return "a member call through `this` of a function returning a class the binding does not complete, or a union";
+    bool refs = (st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;     // ranked: the read's choice may not stand
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) refs = refs || (st.node(st.child(call, c)).marks & syntax::TypeDependent) != 0;
+    for (std::size_t q = 1; q < ft->params().size(); q++) {
+        if (!ft->params()[q]->isScalar() && !ft->params()[q]->isReference()) return "a member call through `this` of a function over a class argument";
+        refs = refs || !ft->params()[q]->isScalar();
+    }
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(made->unqualified()->tag() + "::" + name);
     const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.isVirtual || f.deleted || f.returns != ft->returns()) continue;
+        // A reference parameter or a type-dependent argument: the set ranked over the bound argument types as requestCall ranks it,
+        // the read's choice its best, each reference binding its lvalue as it is (bindsAsItIs) - a class's by `&` alone.
+        std::vector<const Type *> argTypes;
+        std::size_t best = (*set)[k];
+        const std::string why = refs ? callArgTypes(call, s, &calls, &argTypes) : std::string();
+        if (!why.empty()) return "a member call through `this` over a reference or type-dependent argument: " + why;
+        const std::string ranked = refs ? rankedBest(*set, argTypes, "a member call through `this` over a reference or type-dependent argument", &best)
+                                        : std::string();
+        if (!ranked.empty()) return ranked;
+        if (refs && (best != (*set)[k] || !bindsAsItIs(f, argTypes)))
+            return "a member call through `this` over a reference that binds no lvalue of its type as it is, or ranked apart from the read";
         *chosen = (*set)[k], *full = ft;
         return std::string();
     }
@@ -2024,6 +2096,28 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     if (x->unqualified()->isStructOrUnion() || y->unqualified()->isStructOrUnion())
         return "a 'conditional' of class arms of two types or a class and a scalar, which [expr.cond]/3 converts";
     return "a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant";
+}
+
+// R5-l's census: a refused `sizeof`, word or string literal by its form - the split its slice's counts are read by.
+std::string Templates::literalShape(syntax::NodeId id) const {
+    const syntax::Node n = p_.syntaxTree_.node(id);
+    const std::string &t = p_.syntaxTree_.text(id);
+    if (n.kind == syntax::Kind::WordLit) return t == "nullptr" ? "; nullptr" : t == "true" || t == "false" ? "; true or false" : "; another word";
+    if (n.kind != syntax::Kind::Sizeof) return std::string();
+    if (t.compare(0, 9, "sizeof...") == 0) return "; a pack's size";
+    if (t.compare(0, 6, "sizeof") != 0) return "; " + t.substr(0, t.find_first_of("( "));
+    if (p_.sizeofTypes_.count(id.v) != 0) return "; of a dependent type or expression";
+    return p_.keywordValues_.count(id.v) != 0 ? "; of a type the read folded" : "; with no type recorded";
+}
+
+// R5-l: a read's dependent `sizeof`'s type under `s` (one the binding has made: Keyed) when complete and no array.
+const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const {
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = p_.sizeofTypes_.find(id.v);
+    if (z == p_.sizeofTypes_.end() || p_.syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0) return nullptr;
+    for (const Type *a = z->second; a != nullptr && (a->isArray() || a->isReference()); a = a->isArray() ? a->pointee() : a->referent())
+        if (a->isArray()) return nullptr;     // a bound the read may hold as a value, not as the parameter's
+    const Type *m = substitute(s, z->second, Keyed).type;
+    return m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid() ? nullptr : m;
 }
 
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
@@ -2143,12 +2237,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
                 const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
                 bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
-                                self->second.what == Parser::Resolved::Call && self->second.hasThis && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
-                for (std::uint32_t c = 0; implicit && c < n.count; c++)
-                    implicit = (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+                                self->second.what == Parser::Resolved::Call && self->second.hasThis;
+                // A type-dependent argument: `f(t)` by a name the read resolved, ranked under the binding by implicitMemberCall.
+                bool dependent = (n.marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
+                for (std::uint32_t c = 1; c < n.count; c++)
+                    dependent = dependent || (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
+                if (implicit && dependent && (viaThis || (p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0)) implicit = false;
                 if (implicit) {
                     const Type *full = nullptr;
-                    const std::string why = implicitMemberCall(id, s, &chosen, &full);
+                    const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
@@ -2207,17 +2304,39 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
+            case Kind::WordLit:     // R5-l: `true`, `false`, `nullptr` - the Typer's types, the lowering's constants (Lowering::literal)
+                if (p_.syntaxTree_.text(id) == "true" || p_.syntaxTree_.text(id) == "false" || p_.syntaxTree_.text(id) == "nullptr") continue;
+                return std::string("a 'literal' in the body") + literalShape(id);
+            case Kind::Sizeof: {     // R5-l: folded by the read, or at its recorded type's size under the binding (Typer::record)
+                const std::string &t = p_.syntaxTree_.text(id);
+                bool evaluated = false;     // a call, `new` or lambda in the operand: what the replay's unevaluated read makes, unasked
+                for (std::vector<syntax::NodeId> in(1, id); !in.empty() && n.count != 0; ) {
+                    const syntax::NodeId o = in.back();
+                    in.pop_back();
+                    const syntax::Kind k = p_.syntaxTree_.node(o).kind;
+                    evaluated = evaluated || k == Kind::Call || k == Kind::New || k == Kind::Lambda || k == Kind::Other;
+                    for (std::uint32_t c = 0; c < p_.syntaxTree_.node(o).count; c++) in.push_back(p_.syntaxTree_.child(o, c));
+                }
+                if (t.compare(0, 6, "sizeof") != 0 || t.compare(0, 9, "sizeof...") == 0 || evaluated)
+                    return std::string("a 'sizeof' in the body") + literalShape(id) + (evaluated ? ", over a call, `new` or lambda" : "");
+                if (p_.sizeofTypes_.count(id.v) == 0 && p_.keywordValues_.count(id.v) != 0) continue;
+                if (sizedUnder(s, id) == nullptr)
+                    return std::string("a 'sizeof' in the body") + literalShape(id) + ", its type not complete under the binding";
+                continue;
+            }
             case Kind::New: case Kind::Delete:
                 if (boundNew(id, s, deletes) || boundDelete(id, s, deletes)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
-                return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
+                return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
             }
         }
         bool asked = false;
         for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
         if (calls->count(id.v) != 0 || asked) continue;       // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        if (madeClass != nullptr && n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
+            return "a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped";     // the member door's
         // R5-g: a member door's `?:`, or one the read held for a dependent arm, from its two arms typed under the binding.
         if (n.kind == Kind::Conditional && (madeClass != nullptr || (r != p_.resolutions_.end() && r->second.type != nullptr &&
                                                                       p_.dependentType(need(s, r->second.type).type)))) {
@@ -3275,6 +3394,7 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     const Parser &p = p_;
     *has = true;
     if (b != nullptr && b->values.count(id.v) != 0) return static_cast<long long>(b->values.at(id.v)) - 2147483648LL;
+    if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedUnder(b->s, id)->size(p.target_);     // R5-l: Typer::record's fold
     const auto k = p.keywordValues_.find(id.v);
     if (k != p.keywordValues_.end()) return k->second.first;
     const auto c = p.caseFacts_.find(id.v);

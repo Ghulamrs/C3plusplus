@@ -628,6 +628,18 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
 const std::vector<std::size_t> *Overload::definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
                                                            const std::vector<const Type *> &types, const std::vector<std::size_t> &set,
                                                            std::vector<std::size_t> *kept) const {
+    const std::vector<std::string> keys = adlKeys(written, types);
+    kept->clear();
+    for (std::size_t q : set) {
+        bool keep = std::find(found.begin(), found.end(), p_.lookup_.functions_[q].symbol) != found.end();
+        for (std::size_t k = 0; k < keys.size() && !keep; k++)
+            if (const std::vector<std::size_t> *s = p_.lookup_.overloadsOf(keys[k])) keep = std::find(s->begin(), s->end(), q) != s->end();
+        if (keep) kept->push_back(q);
+    }
+    return kept->empty() ? nullptr : kept;
+}
+
+std::vector<std::string> Overload::adlKeys(const std::string &written, const std::vector<const Type *> &types) const {
     // [basic.lookup.argdep]/2: a class's or an enumeration's innermost enclosing namespace, the global one included.
     std::vector<std::string> keys;
     std::vector<const Type *> asked(types);
@@ -646,14 +658,7 @@ const std::vector<std::size_t> *Overload::definitionAndAdl(const std::vector<std
         } while (!scope.empty() && p_.lookup_.findTypedef(scope) != nullptr && p_.lookup_.findTypedef(scope)->isStructOrUnion());
         keys.push_back(scope.empty() ? written : scope + "::" + written);
     }
-    kept->clear();
-    for (std::size_t q : set) {
-        bool keep = std::find(found.begin(), found.end(), p_.lookup_.functions_[q].symbol) != found.end();
-        for (std::size_t k = 0; k < keys.size() && !keep; k++)
-            if (const std::vector<std::size_t> *s = p_.lookup_.overloadsOf(keys[k])) keep = std::find(s->begin(), s->end(), q) != s->end();
-        if (keep) kept->push_back(q);
-    }
-    return kept->empty() ? nullptr : kept;
+    return keys;
 }
 
 Signature Overload::resolveOverload(const std::string &written,
