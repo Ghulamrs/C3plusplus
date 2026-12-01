@@ -740,14 +740,15 @@ std::pair<const Type *, bool> Templates::castUnder(const Substituted &s, const s
     return std::make_pair(w->referent(), w->isRValueReference());
 }
 
-// A node's cast as the typed tree records it (Typer::record) and holds it (recordDiffers): the parser's, under `binding`.
+// A node's cast as the typed tree records it (Typer::record) and holds it (recordDiffers): the parser's, under `binding` -
+// Keyed, so a shallow id is the class need() made (valueCast, boundDelete), not the read's cleared one.
 std::pair<TypeId, bool> Templates::castRecord(std::uint32_t id, const std::string &binding) const {
     const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator ref = p_.refCastTypes_.find(id);
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator cast = p_.castTypes_.find(id);
     std::pair<const Type *, bool> c(ref != p_.refCastTypes_.end() ? ref->second.first : cast != p_.castTypes_.end() ? cast->second : nullptr,
                                     ref != p_.refCastTypes_.end() && ref->second.second);
     if (!binding.empty() && c.first != nullptr)
-        c = ref != p_.refCastTypes_.end() ? castUnder(bound_.at(binding).s, c) : std::make_pair(substitute(bound_.at(binding).s, c.first).type, false);
+        c = ref != p_.refCastTypes_.end() ? castUnder(bound_.at(binding).s, c) : std::make_pair(substitute(bound_.at(binding).s, c.first, Keyed).type, false);
     return std::make_pair(TypeTable::id(c.first), c.second);
 }
 
