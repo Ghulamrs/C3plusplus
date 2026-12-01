@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of Cur<int>'s constructor beside the C2, where clang emits only the C2 the use asks for - the inline-constructor difference implicit-move.nonames records: a member of a class template is inline by nature even when defined out of line, C1 and C2 are identical for a class with no virtual bases and both mergeable.
