@@ -17,13 +17,27 @@ template <class T> struct Cur {
 };
 template <class T> Cur<T>::Cur(T *q, T *const *c, int j) : p(q), b(c), i(j) {}
 
+// As __hash_iterator: four members and a converting constructor template beside the one `stop()` returns by value.
+template <class T, class R> struct Hop {
+    T *n;
+    T *const *b;
+    unsigned nb, i;
+    Hop(T *x, T *const *c, unsigned m, unsigned j);
+    template <class R2> Hop(const Hop<T, R2> &o) : n(o.n), b(o.b), nb(o.nb), i(o.i) {}
+    int at() const { return n != 0 ? *n : static_cast<int>(nb * 10 + i); }
+};
+template <class T, class R> Hop<T, R>::Hop(T *x, T *const *c, unsigned m, unsigned j) : n(x), b(c), nb(m), i(j) {}
+
 template <class T> struct Table {
     typedef Cur<T> iterator;
+    typedef Hop<T, T &> hop;
     typedef L item;
     T data[2];
     T *slots[2];
+    unsigned nb_;
     item keep;
-    Table() : keep(0, 9) {}
+    Table() : nb_(2), keep(0, 9) {}
+    hop stop() { return hop(0, slots, nb_, nb_); }
     int end() { return iterator(0, slots, 1).at(); }
     int hex() { return iterator(0x0, slots, 0).at(); }
     int ledger(int b) const { return item(0, b).v; }
@@ -38,5 +52,6 @@ int main() {
     t.slots[0] = &t.data[1];
     t.slots[1] = 0;
     printf("%d %d %d %d %d\n", t.end(), t.hex(), t.ledger(4), t.from(0).at(), t.keep.v);
+    printf("%d\n", t.stop().at());
     return 0;
 }
