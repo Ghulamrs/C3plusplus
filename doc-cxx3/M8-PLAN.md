@@ -11606,7 +11606,9 @@ a default or a variadic stay refused by name. **e09e8b2a** refuses by name an AD
 **THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW e09e8b2a; 102 rc 0): **the 1,664 reached adlOnlyCall - 0 made,
 0 bodies made**: **1,311 "an ADL-only call ADL answers with nothing"** - in a self-host that compiles, so the replay's set is not
 empty: neither the definition's record (none) nor ADL from the arguments' types answers them, and they are not members of the
-door's class by `tag::name` - what the replay resolves them to is **the next to find**; **353 "over a call that returns a
+door's class by `tag::name` - **named by a debug run** (an env-gated print, never committed, four self-host units): every one
+printed is `__hash_table<...>`'s `iterator(node, buckets, i, n)` - a functional cast building the class's member type
+`iterator`, read as a dependent-name call; **the next: a construction of a dependent member type written as a call**, no ADL in it; **353 "over a call that returns a
 reference, a qualified type or nothing"** (`callArgTypes`, an argument that is a call). Falling back 105,300 -> 105,315 (the
 sfinae-trials count +4; members 61,497, member covered 35,571 = base); classes **79,592 / 0 replayed**; **frame differ 439 = REF**;
 made differ 252 = base.
