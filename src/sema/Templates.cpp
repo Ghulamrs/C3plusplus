@@ -1852,7 +1852,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
                 // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt)
                 const bool built = u != nullptr && n.count >= 1 && !u->isArray() && p_.constructedClass(*m) != nullptr;
-                const bool scalar = built || (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
+                // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes
+                const syntax::NodeId a = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = a.valid() ? p_.resolutions_.find(a.v) : p_.resolutions_.end();
+                const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && r != p_.resolutions_.end() &&
+                                    p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local && r->second.type != nullptr &&
+                                    boundTo(need(s, r->second.type).type) == u;
+                const bool scalar = built || copied || (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
                     own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
