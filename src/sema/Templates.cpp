@@ -5340,11 +5340,8 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     for (std::size_t q = 0; read->dependentBase() && q < keptBases->second.size(); q++)
         if (keptBases->second[q].type == nullptr || !readId(keptBases->second[q].type, nullptr, nullptr))
             return "replayed: a base named through a parameter, which the read laid out as nothing";
-    for (std::size_t t = start, depth = 0; read->dependentBase() && t < p_.tokens_.size(); t++) {     // the read skipped each
-        if (depth == 1 && p_.tokens_[t].is("using")) return "replayed: a using-declaration beside a base over its parameters";
-        depth += p_.tokens_[t].is("{");
-        if (p_.tokens_[t].is("}") && --depth == 0) break;
-    }
+    for (const MemberRecord &m : orderOf(start))     // the read skipped each; 3R-k: from the record, not the tokens
+        if (read->dependentBase() && m.usingWritten) return "replayed: a using-declaration beside a base over its parameters";
     if (read->hasVptr()) {     // slice 3v: a polymorphic first base's table, each read virtual an override in a slot of it
         const std::map<std::string, std::vector<VSlot> > &tables = p_.classes_.vtables_;
         const std::map<std::string, std::vector<VSlot> >::const_iterator mine = tables.find(readTag),

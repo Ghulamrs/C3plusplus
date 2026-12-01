@@ -181,6 +181,7 @@ struct MemberRecord {
     std::vector<BoundPlace> bounds;     // 3R-i: each data member's bound, and a `static_assert`'s `,` and condition's node (0 if none)
     std::size_t assertComma;
     std::uint32_t assertCond;
+    bool usingWritten;     // 3R-k: it begins `using` (a using-declaration, an alias, a member alias template)
 };
 
 // R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.

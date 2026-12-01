@@ -59,7 +59,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     templateParameters(mt.params);
     refuseAfterPack(mt.params);
     mt.afterParams = at_;
-    if (logging_ != nullptr && peek().is("friend")) logging_->kind = MemberRecord::Friend;
+    if (logging_ != nullptr) logging_->kind = peek().is("friend") ? MemberRecord::Friend : logging_->kind, logging_->usingWritten = peek().is("using");
     mt.pos = peek().pos;
     if (peek().is("struct") || peek().is("class") || peek().is("union"))
         src_.fail(peek().pos, "a member class template is not supported "
@@ -676,7 +676,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0 });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using") });
             logging_ = &log->back();
         }
 
