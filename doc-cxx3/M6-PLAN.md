@@ -5705,3 +5705,11 @@ one, deducesUnderClass - binds 24; 85fcebb0 re-points five citations. (2) names.
 are std::move<T&>/std::forward<T> of this <utility> (and Box's C1/D1): 01f9c2f2 two .nonames. On Linux at 01f9c2f2(+85fcebb0):
 static all rc 0 (exclusions 131 sites 0/0, replay-residue --check 100/14/24/6), selfc 102/102 (171 s), run.sh 1,420/0 plain
 and subst, subst.sh 0 failed.
+
+**m6d-w63's wave landed, 2026-12-01 (gate m6dw63h at ab6066b9 against main 641ff936: 40 passed, 0 failed, no rows; 61
+minutes) - the second batch, six branches.** R5-i step 1 (scalar new/delete), R5-f (a return by reference to the operand's own
+bound class), R5-m step 2 (a class member by its constructor), the std::move-under-the-flag mend (`heldForRead`), R5-g (`?:`
+from typed arms; the read's own local enum refused by name) and the value-category fix (`objectCategory`). Gate m6dw63g failed
+on a replay-residue bind R5-m2 added (now shared through `deducesUnderClass`) and two library-header names (.nonames). **Self-host
+falling back about 74,085 -> 70,816 (linux);** classes replayed suite 23, self-host 0; replay-residue 100/14/24/6. wave-expected
+emptied.
