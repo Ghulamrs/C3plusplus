@@ -244,6 +244,7 @@ const Parser::TemplateDecl &Parser::templateTemplateArgument(const TemplateDecl 
         src_.fail(pos, "'" + p.name + "' is a template template parameter of '" + decl.name +
                        "', so its argument is the name of a class template");
     std::string written = peek().text;
+    if (pos == peek().pos && !peekAt(1).is("::")) templateNamed_.insert(at_);
     at_++;
     while (peek().is("::") && peekAt(1).kind == TokenKind::Ident) {
         written += "::" + peekAt(1).text;
@@ -976,6 +977,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                                std::vector<long long> *values,
                                std::vector<TemplateArg> *args,
                                Packs *packs) {
+    if (at_ > 0 && !(at_ > 1 && tokens_[at_ - 2].is("::"))) templateNamed_.insert(at_ - 1);
     expect("<");
     const std::size_t argMark = syntaxTree_.size(), argFrom = tokens_[at_ - 1].pos;
     const bool wasInArgs = inTemplateArgs_;
@@ -1085,6 +1087,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                                                   (pb.isValue ? "values" : "types") + " and '" + p.name +
                                                   "' of '" + decl.name + "' takes " +
                                                   (a.packIsValue ? "values" : "types"));
+                        packExpanded_.insert(at_);
                         at_ += 2;
                         // **In a pattern the pack stands for itself**, and the argument is its expansion -
                         // `JXspT_EE`, `JDpT_E` - which deduction binds from the members it is given.
