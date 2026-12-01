@@ -1468,6 +1468,28 @@ const char *Templates::memInitShape(syntax::NodeId init, const Type *cls) const 
     return k == 0 ? "a scalar member value-initialised" : k == 1 ? "a scalar member from an expression" : "a scalar member from a list";
 }
 
+// R5-i's census: a `new` or `delete` by its form (the read's NewFacts) and the type it makes or frees under the binding.
+std::string Templates::newShape(syntax::NodeId id, const Substituted &s) {
+    const bool del = p_.syntaxTree_.node(id).kind == syntax::Kind::Delete;
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    if (i == p_.newFacts_.end() || i->second.made == nullptr)
+        return del ? "over a held local's member, which the read typed void" : "of a class no pattern had made, which the read recorded none for";
+    const Parser::NewFacts &f = i->second;
+    std::string out = del ? (f.array ? "delete[] p" : "delete p") : f.nothrow ? "new (std::nothrow) T" : f.userArgs != 0 || f.why.find("placement") != std::string::npos
+                    ? "a placement new of the program's allocation function" : f.placed ? "placement new (p) T(args)" : f.array ? "new T[n]" : "new T(args)";
+    const Type *m = substitute(s, f.made).type;
+    if (m == nullptr || p_.dependentType(m)) return out + ", of a type the binding does not carry";
+    const Type *u = m->unqualified();
+    if (u->isScalar()) return out + ", of a scalar";
+    if (!u->isStructOrUnion() || !u->isComplete()) return out + ", of another type";
+    if (p_.classAllocator(u, del ? (f.array ? "operatordelete[]" : "operatordelete") : f.array ? "operatornew[]" : "operatornew") != nullptr)
+        out += ", of a class with its own allocation function";
+    else if (p_.destructorOf(u) != nullptr) out += ", of a class with a destructor";
+    else if (!u->tag().empty() && p_.hasConstructors(u->tag())) out += ", of a class with constructors";
+    else out += ", of a class with neither";
+    return out + (del ? "" : f.init == 0 ? ", no initialiser" : f.init == 1 ? ", value-initialised" : f.init == 2 ? ", one value" : ", a braced list");
+}
+
 // R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
 const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1840,6 +1862,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr && n.count <= 1) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
+            case Kind::New: case Kind::Delete:
+                return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
             }
