@@ -35,6 +35,27 @@ template <class T> struct Holder {
     T sum() const { return first.v + second.v + n + p.a + p.b; }
 };
 
+// A member class with no destructor: its constructor is made with no landing pad (one with a destructor guards, and replays).
+struct K {
+    int v;
+    K(int x);
+    K(int x, int y);
+    K(const K &o);
+};
+K::K(int x) : v(x) { printf("K(%d)\n", v); }
+K::K(int x, int y) : v(x * 10 + y) { printf("K(%d,%d)\n", x, y); }
+K::K(const K &o) : v(o.v + 100) { printf("K copy %d\n", v); }
+
+template <class T> struct Made {
+    K a;
+    T n;
+    K b;
+    Plain p;
+    K c;
+    Made(T k, const K &from, const Plain &q) : c(from), b(k), p(q), n(k + 1), a(k, 1) {}
+    T sum() const { return a.v + n + b.v + p.a + p.b + c.v; }
+};
+
 template <class T> struct Guarded {
     L built;
     T mid;
@@ -51,6 +72,9 @@ int main() {
         printf("%d %d %d %d %d\n", h.first.v, h.n, h.second.v, h.p.a, h.p.b);
         Holder<int> k(4);
         printf("%d\n", k.sum());
+        K from(9);
+        Made<int> m(2, from, q);
+        printf("%d %d %d %d\n", m.a.v, m.b.v, m.c.v, m.sum());
     }
     {
         Guarded<int> g(1);
