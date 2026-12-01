@@ -2116,6 +2116,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
+            case Kind::WordLit:     // R5-l: `true`, `false`, `nullptr` - the Typer's types, the lowering's constants (Lowering::literal)
+                if (p_.syntaxTree_.text(id) == "true" || p_.syntaxTree_.text(id) == "false" || p_.syntaxTree_.text(id) == "nullptr") continue;
+                return std::string("a 'literal' in the body") + literalShape(id);
             case Kind::Sizeof: {     // R5-l: folded by the read, or at its recorded type's size under the binding (Typer::record)
                 const std::string &t = p_.syntaxTree_.text(id);
                 const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = p_.sizeofTypes_.find(id.v);
