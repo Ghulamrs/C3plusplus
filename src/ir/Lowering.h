@@ -64,7 +64,7 @@ public:
     void setMicrosoftThrowInfo(std::function<std::string(TypeId)> f) { msThrowInfo_ = f; }
     void setMicrosoftCatch(std::function<bool(TypeId, std::string &, bool &)> f) { msCatch_ = f; }
     void setMicrosoftUnnamedCaught(std::function<bool(syntax::NodeId, std::string &, bool &, bool &)> f) { msUnnamedCaught_ = f; }
-    void setNewFacts(std::function<bool(syntax::NodeId, sema::NewFacts &)> f) { newFacts_ = f; }
+    void setNewFacts(std::function<bool(syntax::NodeId, sema::TypedId, sema::NewFacts &)> f) { newFacts_ = f; }
     void setRangeCalls(std::function<bool(syntax::NodeId, sema::Resolution &, sema::Resolution &, std::vector<sema::Resolution> &)> f) { rangeCalls_ = f; }
     void setCaughtCopy(std::function<bool(syntax::NodeId, std::string &, TypeId &)> f) { caughtCopy_ = f; }
     // The constructor the parser chose for a member, and a class's destructor - Sema's records, asked by the glue.
@@ -511,7 +511,7 @@ private:
     BlockId msTryPad_;                          // the try that handler is of: its pad's CatchPad lists the exits
     BlockId msTryFunclet_;                      // the handler that try stands in, whose funclet its exits belong to; none in the body
     std::size_t funcletPads_;                   // pads_ where that handler's body began: a pad above it was made inside the funclet
-    std::function<bool(syntax::NodeId, sema::NewFacts &)> newFacts_;
+    std::function<bool(syntax::NodeId, sema::TypedId, sema::NewFacts &)> newFacts_;
     std::function<bool(syntax::NodeId, sema::Resolution &, sema::Resolution &, std::vector<sema::Resolution> &)> rangeCalls_;
     std::function<bool(syntax::NodeId, std::string &, TypeId &)> caughtCopy_;
     std::function<bool(const std::string &, const std::string &, std::uint32_t, std::string &, TypeId &, bool &)> memberBuilt_;

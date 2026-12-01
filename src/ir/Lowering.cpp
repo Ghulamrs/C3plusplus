@@ -6720,7 +6720,7 @@ Lowering::Val Lowering::operatorCall(sema::TypedId id) {
 // The parser's facts for a `new` or `delete` node, which the lowering takes only for a scalar or a plain class.
 sema::NewFacts Lowering::newFacts(sema::TypedId id, const std::string &what) {
     sema::NewFacts f;
-    if (!newFacts_ || !newFacts_(tree_.node(id).syntax, f) || (f.why.empty() && f.symbol.empty()))
+    if (!newFacts_ || !newFacts_(tree_.node(id).syntax, id, f) || (f.why.empty() && f.symbol.empty()))
         broken(std::string("a '") + what + "' not recorded");
     if (!f.why.empty()) outside(f.why);
     const Type &t = T(f.made);
@@ -6893,8 +6893,8 @@ ValueId Lowering::arrayCookie(ValueId raw, ValueId n, const Type &made, int cook
 // function the parser called - which takes a null and does nothing, [expr.delete]/2.
 Lowering::Val Lowering::deleteExpression(sema::TypedId id) {
     sema::NewFacts d;
-    if (newFacts_ && newFacts_(tree_.node(id).syntax, d) && d.why.empty() && (!d.dtor.empty() || d.dslot >= 0)) return deleteDestroying(id, d);
-    if (newFacts_ && newFacts_(tree_.node(id).syntax, d) && d.why.empty() && d.array && !d.vectorLoop.empty()) return deleteArray(id, d);
+    if (newFacts_ && newFacts_(tree_.node(id).syntax, id, d) && d.why.empty() && (!d.dtor.empty() || d.dslot >= 0)) return deleteDestroying(id, d);
+    if (newFacts_ && newFacts_(tree_.node(id).syntax, id, d) && d.why.empty() && d.array && !d.vectorLoop.empty()) return deleteArray(id, d);
     const sema::NewFacts f = newFacts(id, "delete");
     if (count(id) != 1) outside("a 'delete' of " + std::to_string(count(id)) + " parts");
     const Val p = decay(expr(child(id, 0)));

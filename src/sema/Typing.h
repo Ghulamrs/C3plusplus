@@ -223,7 +223,7 @@ public:
     bool microsoftCatchDescriptor(TypeId t, std::string &descriptor, bool &isConst) const;
     bool constructed(TypeId cls) const;          // a class some constructor builds, written or implicit
     bool assigned(TypeId cls) const;             // a class with an operator= of its own, written or implicit
-    bool newFacts(syntax::NodeId id, NewFacts &out) const;  // a `new` or `delete` node's facts; false where none were recorded
+    bool newFacts(syntax::NodeId id, TypedId typed, NewFacts &out) const;  // a `new` or `delete` node's facts (a made body's by `typed`)
     // A range-based for over a class object with pointer iterators: the records of its begin and end calls; false otherwise.
     bool rangeCalls(syntax::NodeId id, Resolution &begin, Resolution &end, std::vector<Resolution> &iter) const;
     bool caughtCopy(syntax::NodeId handler, std::string &symbol, TypeId &signature) const;   // a by-value catch's copy constructor
@@ -322,6 +322,7 @@ private:
     TypeId boundMember(syntax::NodeId id, TypeId object);     // `o.m` or `p->m` of a bound class, recorded as Parser::memberRecord
     std::unordered_map<std::uint32_t, Resolution> boundMembers_;
     std::unordered_map<std::uint32_t, std::pair<std::string, TypeId> > boundAssigns_;     // a made body's, by typed node
+    std::unordered_map<std::uint32_t, NewFacts> boundNew_;     // a made body's `new` and `delete`, by typed node (R5-i)
     const Type *recordedValue(syntax::NodeId id);
     void closureSources(syntax::NodeId id);
     int recorded_ = 0;      // nodes typed from a Value record, the parser's own answer: not independent agreement

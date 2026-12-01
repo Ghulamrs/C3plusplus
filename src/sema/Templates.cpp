@@ -1490,6 +1490,20 @@ std::string Templates::newShape(syntax::NodeId id, const Substituted &s) {
     return out + (del ? "" : f.init == 0 ? ", no initialiser" : f.init == 1 ? ", value-initialised" : f.init == 2 ? ", one value" : ", a braced list");
 }
 
+// R5-i: a `new` or `delete` of a scalar under the binding - the global or placement form the read recorded, no constructor,
+// destructor or cookie, its parts as the lowering's newExpression counts them (Typer::record binds the facts' type).
+bool Templates::boundNew(syntax::NodeId id, const Substituted &s) const {
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    if (i == p_.newFacts_.end() || i->second.made == nullptr) return false;
+    const Parser::NewFacts &f = i->second;
+    const Type *m = substitute(s, f.made).type;
+    if (m == nullptr || p_.dependentType(m) || !m->unqualified()->isScalar() || !f.why.empty() || f.symbol.empty() || f.nothrow ||
+        f.userArgs != 0 || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
+        return false;
+    const std::uint32_t parts = p_.syntaxTree_.node(id).kind == syntax::Kind::Delete ? 1u : (f.placed ? 1u : 0u) + (f.array ? 1u : 0u) + (f.init >= 2 ? 1u : 0u);
+    return p_.syntaxTree_.node(id).count == parts;
+}
+
 // R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
 const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1863,6 +1877,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             case Kind::New: case Kind::Delete:
+                if (boundNew(id, s)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";

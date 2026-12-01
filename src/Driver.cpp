@@ -1447,7 +1447,7 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
     lowering.setMicrosoftUnnamedCaught([&typer](syntax::NodeId id, std::string &d, bool &r, bool &c) {
         return typer.microsoftUnnamedCaught(id, d, r, c);
     });
-    lowering.setNewFacts([&typer](syntax::NodeId id, sema::NewFacts &out) { return typer.newFacts(id, out); });
+    lowering.setNewFacts([&typer](syntax::NodeId id, sema::TypedId t, sema::NewFacts &out) { return typer.newFacts(id, t, out); });
     lowering.setRangeCalls([&typer](syntax::NodeId id, sema::Resolution &b, sema::Resolution &e, std::vector<sema::Resolution> &i) {
         return typer.rangeCalls(id, b, e, i);
     });
