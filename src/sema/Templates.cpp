@@ -1314,18 +1314,23 @@ static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId cal
     return out;
 }
 
+// R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null.
+const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
+        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
+        return nullptr;
+    const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
+    return own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
 bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     std::size_t *chosen, std::string *why) {
     const syntax::Tree &st = p_.syntaxTree_;
-    const syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
-    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
-        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
-        return false;
-    const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
-    const Type *t = own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    const Type *t = memberTypeCalled(st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId(), s);
     if (t == nullptr) return false;
     const Type *cls = t->unqualified();
     std::vector<const Type *> argTypes;
@@ -3277,6 +3282,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (v == nullptr || p_.dependentType(v)) { if (to->pointee()->unqualified()->isStructOrUnion()) return "a cast's operand: a type the binding does not carry"; continue; }
             if (downcastBy(v, to, &viaVirtual) <= 0) continue;
             r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
+        }
+        if (r.kind == 'T') {     // a read's dependent-name call: the replay's temporary slot where the bound class names it a class
+            const Type *u = memberTypeCalled(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s);
+            if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
+            r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
         }
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
