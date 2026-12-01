@@ -11590,3 +11590,39 @@ over c7622f02's probe; 0a555d93's two added members ran in subst.sh and the prob
 **Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; the self-host census on
 x86_64-windows.
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: the dependent-name call by ADL (lane m8r5c10, 2026-12-01)
+
+Base 840dbbd8 (m8-r5f2), Linux only (g++ the oracle), REF a g++ build of 840dbbd8. **src/ 59 lines added, 9 deleted**
+(Overload.cpp/.h, Templates.cpp/.h). Scripts `boxkit/m8r5c10-*.sh`, the log `boxkit/m8r5c10-handover.md`.
+**b8c0fa01, the shape:** `dependentCall`'s "a dependent-name call the definition's lookup found nothing for, which ADL alone would
+answer" is `Templates::adlOnlyCall`: R4-c's set where the definition found nothing - the functions under the keys the replay's
+`definitionAndAdl` keeps (now `Overload::adlKeys`, one implementation for both), each key also one the replay's `candidateSet`
+asks (a nested class's namespace refused by name), the arguments typed under the binding by `callArgTypes`, ranked by
+`rankedBest`, the choice held to `bindsAsItIs` as `qualifiedCall`'s; a name a function template carries goes to
+`templateCandidates` (deduced and requested as the parser's call). A member or a specialization among ADL's set, a class return,
+a default or a variadic stay refused by name. **e09e8b2a** refuses by name an ADL-only call naming a member of the door's class
+(`tag::name`) - it fired 0 times in the self-host (below). **6b3b7765** re-points six EXCLUSIONS citations (+41, +5).
+**THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW e09e8b2a; 102 rc 0): **the 1,664 reached adlOnlyCall - 0 made,
+0 bodies made**: **1,311 "an ADL-only call ADL answers with nothing"** - in a self-host that compiles, so the replay's set is not
+empty: neither the definition's record (none) nor ADL from the arguments' types answers them, and they are not members of the
+door's class by `tag::name` - what the replay resolves them to is **the next to find**; **353 "over a call that returns a
+reference, a qualified type or nothing"** (`callArgTypes`, an argument that is a call). Falling back 105,300 -> 105,315 (the
+sfinae-trials count +4; members 61,497, member covered 35,571 = base); classes **79,592 / 0 replayed**; **frame differ 439 = REF**;
+made differ 252 = base.
+Probe `template-subst-adlcall`: `Meter<geo::Pt>`'s `norm(t)` and `area(t)` found by ADL alone (`geo::area` declared after the
+template, a candidate at the instantiation; a global `norm(geo::Pt &)` declared after it, none), `norm(Pt &)` over `norm(const Pt &)`
+ranked for a non-const lvalue and the other for a const one; `Scaler<short>`'s `scale(v)` found at the definition, `scale(short)`
+declared later no candidate. **g++ on Linux = plain = under the flag = .expected ("119 125 70")**, LF; REF/NEW -S under the flag 0
+lines; classes 2 made / 0 replayed; its 3 member bodies covered, frame/shell/made equal.
+**Gate (Linux):** g++ -Werror rc 0; static at 6b3b7765: exclusions 131 sites 0 uncited / 0 stale, outside() 554 = baseline,
+comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date.
+FULL self-compile stage 0 **102 of 102** (168 s). **tests/subst.sh 0 failed, one whole run on the final tree** (run under the flag
+-O0/-O2 1,426 / 0, typed 1,051 / 0 both, self 102/102, ceilings 17/17 and 26/26; it notes one count below the record - not
+re-recorded). **open.sh 34 still differ / 0 agree, NEW = REF**. On b8c0fa01 (e09e8b2a and 6b3b7765 change a refusal's reason and
+docs alone): run.sh **1,426 / 0** plain and under the flag (R4's two-phase cases among them, as recorded); **identical.sh against
+REF, -O0/-O1/-O2, plain and under `-templates=subst`: x86_64-windows and x86_64-linux 9,540 compared, 0 differ; arm64-darwin and
+tms6747 6,360 compared, 0 differ** each way (the new probe compared too).
+**Owed by name:** cl, names.sh, overload.sh (Windows down); the -check=templates suite censuses on both ABIs; the self-host census on
+x86_64-windows; the 1,311's resolution in the replay; e09e8b2a's refusal, 0 hits, to delete once the 1,311 are named.
+No accepted lines, no wave-expected rows.
