@@ -12012,6 +12012,26 @@ sources' own instantiations (no REF over the same sources: REF waited 27 min for
 identical.sh, run.sh, subst.sh, selfc 102, static gates, the -check census - owed with cl, names.sh, overload.sh, clang's
 .expected. g++ -Werror rc 0. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-c: step 12 (made) (lane m8r5c15, 2026-12-02)
+
+Base fe48868e (m8-r5c11), Linux only, REF a g++ build of 37a84ffc. Scripts `boxkit/m8r5c15-*.sh`, log
+`boxkit/m8r5c15-handover.md`. **Why foundMembers answered false:** the read of a class template runs in its own lookup layer
+(`Templates.cpp`, `pushLayer` ... `popLayer`), which erases the read class's member functions from `lookup_.functions_`, so
+the found symbols the parser noted (spelt `member pick(int)`) matched no table entry. **87d89c90:** `syntax::FoundMember`, set by
+`Parser::noteDefinitionLookup` when the class's own set is what unqualified lookup found; `foundMembers` reads the mark;
+dependentMemberCall is reached. **THE MEASURE** (census without the check, NEW 87d89c90 and REF over NEW's sources, x86_64-linux,
+102 rc 0 both): falling back **62,246 -> 61,099, 1,147 bodies made** (members 23,295 -> 22,148; the rest equal); classes 79,953 /
+0 replayed both. The probe `template-subst-depmember`: 3 of its 4 calls made (member covered 4 -> 7, `-check=templates` frame
+7 member equal, made 7 equal); the 4th, `show(t)` over the class `ns::Tag`, refuses "a dependent-name call of a member over a
+class argument" - by name. [temp.dep.candidate] as written: a member found at the definition takes no ADL
+([basic.lookup.argdep]/3), which g++ confirms (`show(t)` is the member's 16, not `ns::show`). **Gate (Linux, 87d89c90):** g++
+-Werror rc 0; probe g++ = .expected, NEW plain and `-templates=subst` -O0/-O1/-O2 = .expected, REF/NEW `-S` 0 lines apart;
+FULL self-compile **102 of 102** (178 s); run.sh **1,437 / 0** plain and under the flag; **tests/subst.sh 0 failed**; the
+ceiling re-recorded at c1ed7ba1 (door class-members bodies 13,865 -> 13,874). **Not run in the hour:** identical.sh on the four
+targets, the static gates (EXCLUSIONS' 11 citations re-pointed by line arithmetic, not checked), the -check census's frame
+differ over the 102, which first reason the moved bodies show next. **Owed by name:** those, cl, names.sh, overload.sh, clang's
+.expected. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
