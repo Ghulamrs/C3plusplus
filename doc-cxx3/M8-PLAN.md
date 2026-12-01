@@ -10802,3 +10802,18 @@ Static at e4eb9b4f + e79ccc02: exclusions 0 uncited / 0 stale (four Templates.cp
 census and the -check=templates class/frame censuses on both ABIs; the x86_64-windows censuses; making the static member call
 (the 969); cl /W4 /WX, names.sh, overload.sh, clang's .expected for template-subst-implicitcall. No accepted lines, no
 wave-expected rows.
+
+**The owed legs at f221fded (lane m8r5c3, 2026-12-01; REF a72c0683, Linux, g++ -Werror rc 0 both builds).** identical.sh
+x86_64-windows **2,086 compared at each of -O0/-O1/-O2, 0 differ** plain and under `-templates=subst`; arm64-darwin and tms6747
+-O0/1/2 **6,258 compared, 0 differ** both ways. `-check=templates` censuses under the flag, x86_64-linux (`boxkit/m8r5c3-cen.sh`,
+`m8r5c3-sum.sh`): suite 1,416 units (376 nonzero rc - the refused cases), classes **2,687 made / 23 replayed** (not risen), no
+class line differs; shell (9) and made (100) differ lines, frame (14) differ (polymorphic-class-template's block table,
+thread-pool's frame size); self-host 102 units rc 0, classes **78,761 / 0**, the static-member refusal **969**, made (39) differ
+("replayed: an exception specification or landing pads") and **frame (59) differ** in Driver, OptStrings, OptTable and main
+("the read's the frame's size where the replay has a slot no local names") - **not measured against REF's census in the hour:
+owed** (whether a72c0683 shows the same 59), as are the x86_64-windows censuses. **(2), making the static member call, coded
+and not measured** (the slot queue held the censuses 28 minutes): `boxkit/m8r5c3-staticcall.patch` against f221fded - in
+substShape's Call case the bound class's own static function of the read's signature (`calls` on the call and its callee, as
+dependentCall's), refused by name when the class declares none; probe template-subst-staticcall (three specializations each
+printing their own statics; .expected by hand, g++ owed); four EXCLUSIONS citations +14. Not committed: build, probe, census,
+identical, selfc, run.sh, subst.sh owed.
