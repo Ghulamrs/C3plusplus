@@ -1078,8 +1078,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
             if (k != calls->end()) t = p_.lookup_.functions_[k->second].returns;
             else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) t = r->second.type->returns();
-            if (t == nullptr || t->isRValueReference() || t->isVoid())
-                return "a call a function template may answer over a call that returns an rvalue reference or nothing";
+            if (t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
+            if (t->isRValueReference() || t->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
             if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
