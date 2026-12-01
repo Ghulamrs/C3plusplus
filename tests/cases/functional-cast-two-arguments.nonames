@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of Two<int>'s and Box<T>'s constructors beside the C2 clang aliases - the difference template-subst-thismember.nonames and template-subst-classmove.nonames record.
