@@ -11983,7 +11983,14 @@ class, a reference, a default or variadic. **Bodies made 0** (a split makes noth
 classes 79,953 / 0 replayed both. **The next to make: the 2,015 - a dependent-name callee whose definition's set is the door's
 own class's members, ranked under the binding as implicitMemberCall ranks (rankedBest over callArgTypes) with `this` passed.**
 Not made in this hour: the census and the split took it.
-GATE_PLACEHOLDER
+**Gate (Linux, 014b8ccf's tree):** g++ -Werror rc 0; static: exclusions 131 sites 0 uncited / 0 stale, outside() 554 = baseline,
+comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; FULL self-compile stage
+0 **102 of 102** (205 s); run.sh **1,436 / 0** plain and under the flag; **tests/subst.sh 0 failed** (run -O0/-O2 1,436 / 0, typed
+1,061 / 0, self 102/102, ceilings 17/17 and 26/26, shapes 54/54 and 3/3 - nothing moved, nothing re-recorded); **identical.sh
+against REF, -O0/-O1/-O2, plain and under `-templates=subst`: x86_64-windows and x86_64-linux 9,630 compared, 0 differ;
+arm64-darwin and tms6747 6,420 compared, 0 differ** each way. The -check census's frame differ not run (a reason's text alone
+changed; the 2,015 replay as before). **Owed by name:** cl, names.sh, overload.sh; the -check census (frame differ) on both ABIs.
+No accepted lines, no wave-expected rows.
 
 ## Owed defects found by R5 lanes
 
