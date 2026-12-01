@@ -12099,6 +12099,34 @@ same sources; identical.sh plain x86_64-linux at the final tree (stopped at the 
 (Windows); clang's .expected for the probes (g++'s recorded). Scripts `boxkit/m8r5m5-{ship,build,cen0,cen,gate}.sh`. No accepted
 lines, no wave-expected rows.
 
+## R5, slice R5-m: step 6 (lane m8r5m6, 2026-12-02)
+
+Base 791d1c8e. **49d5d008, the -check failure step 5 brought** (src/ 14 lines added, Templates.cpp alone). **The cause:** the
+"nested function's frame" is a `p` step - Parser::clearFunctionState, which every nested door logs into whatever frame log is
+open - that the replay of pair's `second(static_cast<T2 &&>(b))` constructor writes while it builds the member, and the read,
+which chooses T2's written `C(C &&)` without asking any template (step 5's movedConstructor), never writes; the door's
+restoreFunctionState puts frameSize_, frameAlign_ and freeSlots_ back (`q`), so the outer frame is unmoved and only the step
+lists differ - at the guarded member's pad slot, hence the failure. Which door it is was read, not measured: most likely the
+declaration of T2's constructor template (vector's `vector(It, It)`) read while the replay ranks. **The mend lays the frame as
+the replay lays it:** layFrame passes over the replay's balanced `p`..`q` runs the read has not (pastNested; an unclosed run is
+the end, so apart as before). No body returns to the replay; the change reads only under -check. Five EXCLUSIONS citations +14.
+
+**THE MEASURE (x86_64-linux, NEW 49d5d008, `-templates=subst -check=templates`, census env): 102 of 102 units rc 0** (step 5:
+97). Classes **79,953 made / 0 replayed**; frame differ lines **72** (not above 166; step 5's 97 units had 79); made differ
+**252** (step 5's 97 units: 252; the REF's with -check not measured - owed). Without -check, NEW over its own sources: falling
+back **61,852**, member made with no replay 38,707 - step 5's, unchanged, as a check-only change must leave them.
+
+**Probe:** `template-subst-meminit-moved-nested` (map<int, vector<int> > and pair<const int, C> with C's constructor template
+beside its `C(C &&)`) passed -check at step 5's tree too, so it does not reach the shape: dropped (d18723bc). The five units are
+the only witness; a probe that does is owed.
+
+**Gate (Linux, against the REF ffa4f16d):** g++ -Werror rc 0; identical.sh plain x86_64-linux -O0/-O1/-O2 **3,222 compared, 0
+differ** (step 5's owed). Static and the full self-compile: see the lane's handover (boxkit/m8r5m6-handover.md) if they ended
+inside the hour. **Owed by name:** cen0 of the REF over the same sources (running at the hour's end); identical.sh against the REF
+on the four targets plain and under the flag at 49d5d008; run.sh both ways; subst.sh; the made differ of the REF with -check;
+cl, names.sh, overload.sh (Windows); clang's .expected for step 5's probe. Scripts `boxkit/m8r5m6-{ship,build,cen0,cen,gate}.sh`.
+No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
