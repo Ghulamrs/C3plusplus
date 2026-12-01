@@ -525,6 +525,8 @@ public:
     typedef std::vector<std::pair<std::string, std::pair<std::string, const Type *> > > Built;     // memberBuilt_ keys: constructor, type
     std::string membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
                              const Substituted &s);     // what the read builds members by
+    std::string basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,
+                           std::vector<std::string> *guards);     // and its bases and vptrs by
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     bool movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const;     // `: m(static_cast<M &&>(x))`
     std::string movedConstructor(const Type *mc, const Signature **chosen);     // the constructor that xvalue builds it by

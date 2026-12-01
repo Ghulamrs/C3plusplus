@@ -2317,7 +2317,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
                     own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
-                if (scalar && (madeClass->hasVptr() || !madeClass->bases().empty()))     // its vptr stores and bases' constructors: the replay's records
+                // R5-m step 8: a class member's constructor there - membersBuilt records the bases' and the vptrs (basesBuilt)
+                if (scalar && !built && (madeClass->hasVptr() || !madeClass->bases().empty()))
                     return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + ", in a class with a base or a vptr";
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
@@ -3618,6 +3619,10 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
     std::map<std::string, syntax::NodeId> named;     // R5-m: the list's entries, by the member each names
     for (std::uint32_t q = 0; b != bound_.end() && q < st.node(b->second.read).count; q++)
         if (st.node(st.child(b->second.read, q)).kind == syntax::Kind::MemInit) named[st.text(st.child(b->second.read, q))] = st.child(b->second.read, q);
+    if (!named.empty() && (cls->hasVptr() || !cls->bases().empty())) {
+        const std::string why = basesBuilt(body.tag, cls, read, symbol, out, guards);
+        if (!why.empty()) return why;
+    }
     for (const Member &m : cls->members()) {
         const Type *mc = m.declaredIn == nullptr ? p_.constructedClass(m) : nullptr;
         if (mc == nullptr) continue;
@@ -3647,6 +3652,34 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         ps.insert(ps.end(), c->params.begin(), c->params.end());
         out->push_back(std::make_pair(key, std::make_pair(c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false))));
     }
+    return std::string();
+}
+
+// R5-m step 8, [class.base.init]/13: each base by its default constructor (C2), guarded by its D2, then the vptrs - recorded as
+// the replay's assemble records them (`^B`, `~B`, vptrStores_), so the lowering's memberInits builds them in that order.
+std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,
+                                  std::vector<std::string> *guards) {
+    if (cls->hasVirtualBase()) return "a class with a base or a vptr: a virtual base, which the replay's constructor splits";
+    for (std::size_t q = 0; q < cls->bases().size(); q++) {
+        const Type *base = cls->bases()[q].type;
+        if (p_.lookup_.overloadsOf(Parser::constructorKey(base->tag())) == nullptr) continue;
+        const Signature *dc = p_.classes_.defaultConstructorOf(base);
+        if (dc == nullptr || dc->access == Access::Private || dc->deleted || !dc->params.empty())
+            return "a class with a base or a vptr: a base whose default constructor takes defaults, is private or deleted";
+        p_.noteChosen(dc->symbol);     // the replay's markUsed
+        const Type *self = p_.types_.pointerTo(base), *sig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, self), false);
+        out->push_back(std::make_pair(symbol + "|^" + base->tag() + "|0", std::make_pair(p_.linkage_.baseConstructorSymbol(*dc, base), sig)));
+        const Signature *d = p_.destructorOf(base);
+        if (d == nullptr) continue;
+        std::string dtor = d->symbol;
+        if (!p_.target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
+        out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", std::make_pair(dtor, sig)));
+        if (read == nullptr || q >= read->bases().size() || !p_.memberHasDestructor(read->bases()[q].type)) guards->push_back(d->symbol);
+    }
+    if (!cls->hasVptr() || p_.vptrStores_.count(symbol) != 0) return std::string();
+    std::vector<sema::VptrStore> stores;
+    p_.classes_.storeVptrs(tag, cls, 0, &stores);     // its Ast steps unused: the lowering reads the stores
+    p_.vptrStores_[symbol] = stores;
     return std::string();
 }
 
@@ -3752,7 +3785,15 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
             return "member '" + member + "' built by a constructor other than the replay's";
         seen++;
     }
-    return seen == own.size() ? std::string() : "a member built by a constructor the replay records none of";
+    std::size_t members = 0;     // R5-m step 8: a base's `^B` and `~B` (basesBuilt) held against the replay's as they are
+    for (std::size_t q = 0; q < own.size(); q++) {
+        const char c = own[q].first.size() > head.size() ? own[q].first[head.size()] : '^';
+        if (c != '^' && c != '~') { members++; continue; }
+        const std::map<std::string, Parser::MemberBuilt>::const_iterator r = p_.memberBuilt_.find(own[q].first);
+        if (r == p_.memberBuilt_.end() || r->second.symbol != own[q].second.first || r->second.signature != own[q].second.second || r->second.defaulted)
+            return "base " + own[q].first.substr(head.size()) + " built or destroyed by a function other than the replay's";
+    }
+    return seen == members ? std::string() : "a member built by a constructor the replay records none of";
 }
 
 // A covered member's display name under its class's whole name; a constructor's or destructor's C2 or D2 alias on Itanium, as the
