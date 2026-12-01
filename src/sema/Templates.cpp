@@ -5235,6 +5235,12 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
             const Substitution r = makeAt != 0 ? substitute(s, c->second.first, At{makeAt}) : substitute(s, c->second.first, Declared);
             const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
             const Type::StaticMember *sm = u != nullptr && u->isStructOrUnion() ? u->findStaticMember(c->second.second) : nullptr;
+            const std::unordered_map<std::string, std::size_t>::const_iterator ce =     // 3R-e: `same<T, int>::value` an enumerator
+                sm == nullptr && u != nullptr ? p_.lookup_.enumIndex_.find(u->tag() + "::" + c->second.second) : p_.lookup_.enumIndex_.end();
+            if (ce != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[ce->second].valueDependent) {
+                under.values[id.v] = static_cast<std::size_t>(p_.lookup_.enums_[ce->second].value + 2147483648LL);
+                continue;
+            }
             if (sm == nullptr || !sm->folded)
                 return staticWhy_[std::string(u == nullptr ? "another class's static, its class not made: '" : sm == nullptr ?
                                   "another class's static it does not declare: '" : "another class's static, no constant: '") + text.substr(0, 40) + "'"]++, false;
@@ -5461,15 +5467,8 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
             continue;
         }
         if (o.second == statics.size()) {     // `enum [E] { ... }` from its record, its enumerators `tag::a` (`tag::$held::a`)
-            const MemberRecord *rec = nullptr;
-            for (const MemberRecord &r : orderOf(start)) rec = r.enumAt == o.first ? &r : rec;
-            if (rec != nullptr && enumFromRecord(*rec, owner, enumScope != scope ? enumScope : scope, s, params, values)) continue;
-            Parser::StorageClass storage = Parser::StorageNone;
-            if (enumScope != scope) p_.classStack_.push_back(enumScope), p_.currentClass_ = scope;     // its names found in `scope`
-            p_.at_ = o.first;
-            reentered("jump: a member enumeration");
-            p_.specifiers(&storage);
-            p_.classStack_.resize(1), p_.currentClass_ = nullptr;
+            for (const MemberRecord &r : orderOf(start))
+                if (r.enumAt == o.first) enumFromRecord(r, owner, enumScope, s, params, values);
             continue;
         }
         const Type::StaticMember &m = statics[o.second];
