@@ -11237,3 +11237,10 @@ with it (covered, frame differ 0, classes 0 replayed, the placement rows 64 -> 0
 --check on the box (the five Templates.cpp citations re-pointed +27 here by `git blame`: 3521, 3573, 4278, 5842, 6138); names.sh. **Owed to Linux:**
 identical.sh four targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static
 gates (comments: the new groups are three lines and under). Scripts `boxkit/m8r5i3-{wb,wj,ws,cen,chain4}.sh`.
+**Lane m8r5i4 (2026-12-01, Windows, cl's cxx3-msvc.exe):** at 5d6ec37d cl /W4 /WX **0 warnings** (210 s), and at 5bda56b1 and
+0d519aba 0 warnings each; **tests/run.sh plain at 5d6ec37d: 1,389 passed, 0 failed** (1,011 printed, 374 refused as recorded),
+alone on the box. Gate m6dw63h's marker then held the box from 14:45 past the lane's hour (set 14:35:01), so nothing else ran.
+**Still owed (Windows):** run.sh under `-templates=subst` at 5d6ec37d; overload.sh both ways; exclusions --check on the box; the
+self-host censuses without the check at 5bda56b1 and 5d6ec37d (falling back, bodies made) and with it at 5d6ec37d (classes 0
+replayed, frame differ 0, new/delete first reasons and the "another type" split); run.sh at 0d519aba both ways; names.sh both
+ways. **Owed to Linux:** as above. Scripts `boxkit/m8r5i4-{wb,wj,ws,cen,chain1,chain2}.sh`.
