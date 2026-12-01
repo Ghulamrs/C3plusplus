@@ -11,7 +11,7 @@
 2 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
 door class-members bodies=13712 read=13712 unread=0 shape=9
-door functions bodies=4025 read=4012 unread=13 shape=54
+door functions bodies=4029 read=4016 unread=13 shape=54
 door member-templates bodies=544 read=541 unread=3 shape=6
 door out-of-line bodies=43 read=43 unread=0 shape=1
 door partial-members bodies=659 read=659 unread=0 shape=0
