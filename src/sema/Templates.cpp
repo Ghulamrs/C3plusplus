@@ -1384,6 +1384,32 @@ const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Subs
     return "an element or *p of a name, of a class not bound";
 }
 
+// R5-m's census: what a mem-initialiser of the bound class `cls` initialises, and from what - counts only.
+const char *Templates::memInitShape(syntax::NodeId init, const Type *cls) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::string &name = st.text(init);
+    const std::string bare = name.substr(0, name.find('<'));
+    const std::uint32_t k = st.node(init).count;
+    const Member *m = cls != nullptr && cls->isStructOrUnion() ? cls->findMember(name) : nullptr;
+    if (m == nullptr) {
+        for (std::size_t b = 0; cls != nullptr && b < cls->bases().size(); b++) {
+            const Type *bt = cls->bases()[b].type->unqualified();
+            if (bt->tag() == name || bt->localName() == name || (bt->isSpecialization() && bt->templateName() == bare)) return "a base by its constructor";
+        }
+        if (cls != nullptr && (cls->localName() == name || (cls->isSpecialization() && cls->templateName() == bare))) return "the class itself: delegating";
+        return "no member or base of the bound class";
+    }
+    if (m->type->isReference()) return "a reference member";
+    if (m->type->isArray()) return "an array member";
+    if (m->type->unqualified()->isStructOrUnion()) {
+        const syntax::NodeId a = k == 1 ? st.child(init, 0) : syntax::NodeId();
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = a.valid() ? p_.resolutions_.find(a.v) : p_.resolutions_.end();
+        if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local) return "a class member from a local or a parameter";
+        return k == 0 ? "a class member value-initialised" : "a class member by its constructor";
+    }
+    return k == 0 ? "a scalar member value-initialised" : k == 1 ? "a scalar member from an expression" : "a scalar member from a list";
+}
+
 // R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
 const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1741,6 +1767,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     return "a static_cast to a reference over another type, which the replay converts";
                 continue;
             }
+            case Kind::MemInit:
+                return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
             }
