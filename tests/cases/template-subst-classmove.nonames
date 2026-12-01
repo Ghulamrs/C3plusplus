@@ -1,0 +1,3 @@
+x86_64-linux  the case includes <utility> for std::move: clang reads its own library, where std::move is inlined away, and cxx1 reads this one's, where std::move<C&>, <M&> and <P&> are emitted functions - a header difference, not a name.
+x86_64-windows  the same: cxx1 emits ??$move@... for each of the three, clang's library inlines them.
+arm64-darwin  the same, and libc++'s std::move lives in std::__1 - a header difference.
