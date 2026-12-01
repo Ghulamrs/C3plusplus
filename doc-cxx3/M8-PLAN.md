@@ -11574,3 +11574,93 @@ against the record 54 - so a81e0788 drops that call; re-run on the final probe *
 3 shapes of 3). **identical.sh against REF, x86_64-linux, x86_64-windows, arm64-darwin and tms6747 at -O0/-O1/-O2: 15,825
 compared, 0 differ under `-templates=subst`, 15,825 compared, 0 differ plain.** tests/open.sh 34 differ / 0 agree, NEW = REF. **Owed by name:** cl, names.sh, overload.sh; -check=templates suite censuses on both ABIs. R4's two-phase-* cases pass inside run.sh's 1,421
 both ways (no unqualified path changed); tests/open.sh as the handover records. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-i, second step: delete of a class (lane m8r5i2, 2026-12-01)
+
+Base 5bda56b1 (m8-r5i1). Windows only, built with cl (msvc\build.cmd, /W4 /WX, **0 warnings** at every build). **src/ 55 lines
+added, 6 deleted** (Templates.cpp +44/-4, Templates.h +6/-2, Typing.cpp +4, ParserExprNew.cpp +1).
+**3e679d71 (+458177cf, aca9d819: two build mends of mine), `delete p` of a bound class:** `Templates::boundDelete` - a
+non-array `delete p` the read recorded with no `why`, of a complete class with no allocation function of its own, no virtual
+base and a public, undeleted destructor or none - records `Templates::Deleted` in `Bound::deletes`: deleteExpression's facts
+under the binding, the destructor by symbol with `void(T *)` (destructorCall's), or a virtual one's deleting slot with
+virtualDestructorCall's type (Microsoft `void *(T *, unsigned)` given 1, Itanium D0); `Typer::record` lays them over the read's
+facts on the typed node (`boundNew_`), and the lowering's deleteDestroying (null guard, destructor, then the global operator
+delete) or its plain path makes it; madeWithoutReplay marks the destructor used as destructorCall does. **The frame:** the
+read's `delete p` of a dependent pointee logs a 'D' step; `layFrame` lays it as the replay's held-pointer slot ('a') where the
+bound pointee has a destructor, else no step - so the frame stays equal. `delete[] p`, a class's own operator delete, a
+virtual base: replayed as before. **26d0d061:** the same for a read that had typed its class already (no dependent type left).
+7295c1e9: probe `template-subst-deleteclass` (lifetime.h: Box<T>::drop/dropTwice over A (destructor), B (virtual; a D through
+it), D, `const A`, C (constructors only), P (neither), and null): **clang 19.1.5 (x86_64-windows) = .expected = cxx3 plain =
+under the flag, LEDGER built=11 gone=11, 0s**; member (8) covered, frame/shell/made (8) equal, classes 6 made / 0 replayed.
+b72fcf1c: five Templates.cpp citations +40 (3494, 3546, 4251, 5815, 6111): exclusions 131 sites **0 uncited / 0 stale**.
+
+**THE MEASURE (x86_64-windows, `-templates=subst -check=templates` self-host census, 102 units rc 0, member door's first
+reasons):** base 5bda56b1: falling back **105,082** (members 61,347), classes 79,288 / 0, frame differ 0, covered 27,185;
+new/delete first reasons 3,279 - `delete p` of another type 1,825, a class with a destructor 892, with constructors 325, with
+neither 58, the program's placement allocator 177, placement `new (p) T` of a class 2.
+At 3e679d71's src (dependent reads only): new/delete 3,279 -> **3,052**; with a destructor 892 -> **699**, neither 58 -> **0**,
+with constructors 325 -> 325, another type 1,825 -> 1,849; covered 27,185 -> **27,438 (+253)**; classes made 79,288 -> **79,649
+/ replayed 0** (not risen; made rose with the bodies made); **frame differ 0**; falling back 105,082 -> **105,217 (+135)** -
+members 61,347 -> 61,466: the 361 classes more made bring their own bodies, most of which fall back for other reasons (the
+census counts bodies, not the delete's own).
+**At 26d0d061 (reads that typed their class already, too): every class row gone** - with a destructor 699 -> **0**, with
+constructors 325 -> **0**; new/delete first reasons **3,279 (base) -> 2,028** (another type 1,849, the program's placement
+allocator 177, placement `new (p) T` of a class 2); **covered (member bodies made) 27,185 -> 28,462: +1,277** against the base;
+classes 79,649 / **0 replayed**; **frame differ 0**; falling back (this census's count) 105,217, as at 3e679d71: under
+`-check=templates` it does not fall with the covered bodies - the no-check census (m8r5i1-cen0's) on x86_64-windows is owed.
+**Gate (Windows, cl's cxx3-msvc.exe, at 7295c1e9's tree - src = aca9d819, the probe's .expected and b72fcf1c's EXCLUSIONS
+synced in):** cl /W4 /WX 0 warnings; tests/run.sh **1,388 passed, 0 failed** plain (1,010 printed, 374 refused as recorded) and
+**1,388 / 0 under `-templates=subst`**, each alone on the box; overload.sh **46 agreed, 0 differed** both ways; exclusions
+(box python) 0 uncited / 0 stale, outside 554 / broken 95 (baselines). **26d0d061 is gated by the probe and its census alone:
+its run.sh both ways is owed** (the hour). **Owed to Linux:** identical.sh on four targets at -O0/1/2 plain and under the
+flag, the x86_64-linux censuses (both ABIs), the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments,
+memory, ast-residue, replay-residue); and names.sh on Windows. No accepted lines, no wave-expected rows. Scripts
+`boxkit/m8r5i2-{wb,wj,ws,cen,nd,pv,ex,chain2}.sh`.
+**Next by count:** `delete p` of another type (1,849 at 3e679d71: untraced - newShape's `!isStructOrUnion() || !isComplete()`,
+an incomplete specialization the first suspect, e.g. `<__tree>`'s `delete static_cast<__tree_node<V> *>(n)`), `delete[] p` of
+a class (the vector destructor loop and its cookie), and `<vector>`'s placement `new` (177, untouched this step).
+
+## R5, slice R5-i, third step: placement new over a dependent address, and the "another type" census (lane m8r5i3, 2026-12-01)
+
+Base 0d519aba (m8-r5i2). Windows only. **src/ 42 lines added, 11 deleted** (Templates.cpp +34/-7, Templates.h +5/-3, Typing.cpp
++3/-1). **ab3c7bf2, the census (counts only):** newShape's `delete p, of another type` now says which - an incomplete class, a
+specialization not completed, void, an array, a function, no class - and whether the read's type was dependent, so the 1,849
+can be traced before they are made. **9f70ad5f, `<vector>`/`<deque>`'s placement `new` of a scalar:** a read's `new (a) T` whose
+address it typed dependent (`items_ + size_`: dependentOperand's opaque result) took the program's `operator new(size_t, void *)`
+(userArgs 1). `Templates::boundNew` now asks `addressUnder` - the address under the binding, from a name the read resolved,
+`(e)`, `p + n`, `n + p` or `p - n` - and where it is a pointer takes the reserved form, as newExpression chooses it for a
+pointer ([expr.new]/14); it lays `Deleted{made, placed}` on `Bound::deletes`, and `Typer::record` gives the facts `$placed`
+with no allocation function and no placement arguments, which the lowering's newExpression makes as it makes `new (p) T`. A
+class T (113 of the 177) is not made here: its constructor facts are the read's to give (the next step). Probe
+`template-subst-placement` (Vec<int>/<double>/<const char *> made; Vec<L> on the ledger replayed, `p->~T()`).
+**The Windows box was held by gate m6dw63g's marker from 13:23 to 14:16** (the lane's scripts waited, bounded, and ran no job
+beside it). **Measured in the last minutes (cl's cxx3-msvc.exe at 6a974346 = 9f70ad5f's src):** cl /W4 /WX **0 warnings**
+(135 s); probe (edbd767f): **clang 19.1.5 (x86_64-windows) = .expected = cxx3 plain = under the flag, LEDGER built=5 gone=5,
+0s**; member (12) covered, frame/shell/made (12) equal, classes 4 made / 0 replayed; the 2 bodies of Vec<L> replayed, as meant
+(a placement `new` of a class). A string literal passed to `push(const T &)` with T = `const char *` is refused by cxx3 ("is
+'const char * const' and this is 'const char [3]'") - a refusal stricter than the standard, owed by name. **Owed:** the census
+without the check at 0d519aba and at this tree (bodies made), and
+with it (covered, frame differ 0, classes 0 replayed, the placement rows 64 -> 0 expected, the "another type" split); run.sh
+0 failed both ways at 0d519aba (m8r5i2's 26d0d061) and at this tree, each alone; overload.sh 46/0 both ways; exclusions
+--check on the box (the five Templates.cpp citations re-pointed +27 here by `git blame`: 3521, 3573, 4278, 5842, 6138); names.sh. **Owed to Linux:**
+identical.sh four targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static
+gates (comments: the new groups are three lines and under). Scripts `boxkit/m8r5i3-{wb,wj,ws,cen,chain4}.sh`.
+**Lane m8r5i4 (2026-12-01, Windows, cl's cxx3-msvc.exe):** at 5d6ec37d cl /W4 /WX **0 warnings** (210 s), and at 5bda56b1 and
+0d519aba 0 warnings each; **tests/run.sh plain at 5d6ec37d: 1,389 passed, 0 failed** (1,011 printed, 374 refused as recorded),
+alone on the box. Gate m6dw63h's marker then held the box from 14:45 past the lane's hour (set 14:35:01), so nothing else ran.
+**Still owed (Windows):** run.sh under `-templates=subst` at 5d6ec37d; overload.sh both ways; exclusions --check on the box; the
+self-host censuses without the check at 5bda56b1 and 5d6ec37d (falling back, bodies made) and with it at 5d6ec37d (classes 0
+replayed, frame differ 0, new/delete first reasons and the "another type" split); run.sh at 0d519aba both ways; names.sh both
+ways. **Owed to Linux:** as above. Scripts `boxkit/m8r5i4-{wb,wj,ws,cen,chain1,chain2}.sh`.
+**Lane m8r5i5 (2026-12-01, Windows, cl's cxx3-msvc.exe, the box free):** cl /W4 /WX 0 warnings again at 5d6ec37d (150 s),
+5bda56b1 and 0d519aba (240 s each). **tests/run.sh under `-templates=subst` at 5d6ec37d: 1,389 passed, 0 failed** (1,011
+printed, 374 refused as recorded), alone; overload.sh **46 agreed, 0 differed** both ways; exclusions --check (box python):
+131 sites, 0 uncited, 0 stale; outside 554 / broken 95 (baselines), arm64 4. **Self-host census (x86_64-windows, 102 units, rc 0
+each), without the check:** 5bda56b1 falling back **73,298** (members 34,472) -> 5d6ec37d **72,136** (members 33,285): R5-i
+steps 2-3 together make **1,187 more member bodies** (member substituted with no replay 26,875 -> 28,181), classes made 79,288 ->
+79,649, 0 replayed both. **With `-check=templates` at 5d6ec37d:** classes 79,649 made / **0 replayed**; **frame differ 0**;
+covered 28,491; new/delete first reasons 1,964: `delete p` of another type **1,849, every one "an incomplete class, the read's
+not dependent"** (the split's answer: no specialization-not-completed, void, array or function rows - the next step's whole
+target), a placement `new` of a class through the program's allocation function 113 (the scalar rows 64 -> 0, as meant), and
+`new (p) T(args)` of a class 2. **tests/run.sh at 0d519aba: 1,388 passed, 0 failed plain and under the flag** (1,010 printed,
+374 refused), each alone. **Still owed (Windows):** names.sh both ways (the hour). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
