@@ -11992,6 +11992,26 @@ arm64-darwin and tms6747 6,420 compared, 0 differ** each way. The -check census'
 changed; the 2,015 replay as before). **Owed by name:** cl, names.sh, overload.sh; the -check census (frame differ) on both ABIs.
 No accepted lines, no wave-expected rows.
 
+## R5, slice R5-c: step 12 (lane m8r5c13, 2026-12-02)
+
+Base 41207f05 (m8-r5c11), Linux only. Scripts `boxkit/m8r5c13-*.sh`, log `boxkit/m8r5c13-handover.md`. **THE MEASURE: bodies
+made 0 - the door built is not reached.** 3e170464 let a dependent-name callee whose definition's found set is all members
+into implicitMemberCall; the probe showed the read records no call on `this` for such a callee, so nothing moved. 0185167f
+reverts that and adds `Templates::dependentMemberCall` (the bound class's set, or a public non-virtual zero-offset direct
+base's, ranked by rankedBest over callArgTypes; a const body's `this` - `bodyThis_`, set beside `bodyReturns_` - reaches the
+const members alone, a non-const one drops a const member only for its non-const twin; no ADL, [basic.lookup.argdep]/3, which
+g++ confirms: the probe's `show(t)` would be ambiguous with `ns::show` otherwise). **It is not reached either:** the probe's
+4 calls still stop on dependentCall's "found a member (or no recorded function)", so `foundMembers` answers false - most
+likely the read class's members are not in `lookup_.functions_` (the reason's second half). **Next:** dump the probe's found
+spellings and take the bound class's own set when the found symbol is unrecorded but spelt `member f(...)`. Probe
+`template-subst-depmember` (members by unqualified dependent name: overloaded, const and not, a base's, one hiding `::twice`,
+one beside an ADL `ns::show`): **g++ = .expected; NEW plain and `-templates=subst` -O0/-O1/-O2 = .expected.** Census without
+the check, NEW 0185167f over its own sources: 102 rc 0, classes 79,953 / 0 replayed, falling back **62,249** (sfinae 34,802,
+defaults 985; the rest as step 11's) - against step 11's 62,236 over the older sources; the +13 is not split from the new
+sources' own instantiations (no REF over the same sources: REF waited 27 min for a slot and was stopped). **Not run:** REF,
+identical.sh, run.sh, subst.sh, selfc 102, static gates, the -check census - owed with cl, names.sh, overload.sh, clang's
+.expected. g++ -Werror rc 0. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
