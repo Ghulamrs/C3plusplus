@@ -1287,13 +1287,7 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     own = own != nullptr && own->isReference() ? own->referent()->unqualified() : own != nullptr ? own->unqualified() : nullptr;
     if (set.empty() && own != nullptr && own->isStructOrUnion() && p_.lookup_.overloadsOf(own->tag() + "::" + written) != nullptr)
         return "an ADL-only call naming a member of the bound class, which the read did not record as one";
-    if (set.empty()) {     // R5-c's split by cause: a base's member, a function no associated namespace holds, or no function
-        const bool base = own != nullptr && own->isStructOrUnion() && p_.lookup_.findMemberOwner(own, written) != nullptr;
-        const bool named = p_.lookup_.hasFunctionNamed(written) || p_.lookup_.hasFunctionNamed(p_.lookup_.qualifyForLookup(written, &Lookup::hasFunctionNamed));
-        return std::string("an ADL-only call ADL answers with nothing: ") + (base ? "a member of a base of the bound class" :
-               named ? "a function ordinary lookup finds" : "no function of the name") + (keys.empty() ? ", no class argument" : ", a class argument") +
-               " [" + written + "]";
-    }
+    if (set.empty()) return "an ADL-only call ADL answers with nothing, which the replay refuses as clang does";
     std::size_t best = 0;
     const std::string ranked = rankedBest(set, argTypes, "an ADL-only call", &best);
     if (!ranked.empty()) return ranked;

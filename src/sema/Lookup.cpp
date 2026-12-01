@@ -577,6 +577,9 @@ std::vector<std::string> Lookup::associatedPrefixes(const std::vector<const Type
                 if (a.isType && !a.isTemplate && a.type != nullptr) asked.push_back(a.type);
                 if (a.isPack && !a.packIsValue) asked.insert(asked.end(), a.pack.begin(), a.pack.end());
             }
+        // [basic.lookup.argdep]/2: a class's associated classes are its direct and indirect bases too, their namespaces asked.
+        if (t->isStructOrUnion() && asked.size() < 64)
+            for (const Type::BaseSpec &b : t->bases()) asked.push_back(b.type);
         // [basic.lookup.argdep]/2: a class's namespace; and an enumeration's, the innermost namespace
         // around it - a class-scoped one's is its class's - so that `N::A | N::B` reaches N's
         // operator| and not the built-in (1.27, review item 3; the enumeration case was missing).
