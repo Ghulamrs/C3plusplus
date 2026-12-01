@@ -3122,12 +3122,26 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
-        if (one == mc && argTypes[0]->isReference()) return *chosen = nullptr, std::string();
+        *chosen = nullptr;
+        if (one == mc && argTypes[0]->isReference()) return std::string();
         return "a class member's mem-initialiser of a class copied as bytes, from another class";
     }
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
-    if (set == nullptr || memberTemplates_.count(key) != 0) return "a class member's mem-initialiser of a class with a constructor template";
+    if (set == nullptr) return "a class member's mem-initialiser of a class with no constructor of its own";
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
+    for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {     // one that deduces is the replay's candidate
+        Parser::BoundParams bound(&p_);
+        const TemplateDecl &t = mt->second[k];
+        if (!t.classParams.empty()) bindTemplateParameters(t.classParams, t.classBinding, t.classValues, t.classPacks, &bound.undo);
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        const bool deduces = deduceTemplateArguments(t, argTypes, &binding, &values, &packs, &ignored);
+        bound.unbindNow();
+        if (deduces) return "a class member's mem-initialiser a constructor template deduces for";
+    }
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser", &best);
     if (!ranked.empty()) return ranked;
