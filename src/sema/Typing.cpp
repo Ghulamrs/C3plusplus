@@ -513,7 +513,7 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const bool chosen = !binding.empty() && p.tmpl_.bound_.at(binding).calls.count(id) != 0;
     if (chosen) {
         const Signature &f = p.lookup_.functions_[p.tmpl_.bound_.at(binding).calls.at(id)];
-        const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call;
+        const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call || p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Binary;     // boundCall's
         if (n.resolved == 0 || tree.resolution(t).what != (call ? Resolution::Call : Resolution::Callee) || tree.resolution(t).symbol != f.symbol ||
             p.types_.type(tree.resolution(t).type) != p.tmpl_.chosenType(binding, id) ||
             tree.resolution(t).hasThis != (p.tmpl_.bound_.at(binding).members.count(id) != 0))
