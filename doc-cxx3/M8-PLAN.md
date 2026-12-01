@@ -11211,3 +11211,25 @@ memory, ast-residue, replay-residue); and names.sh on Windows. No accepted lines
 **Next by count:** `delete p` of another type (1,849 at 3e679d71: untraced - newShape's `!isStructOrUnion() || !isComplete()`,
 an incomplete specialization the first suspect, e.g. `<__tree>`'s `delete static_cast<__tree_node<V> *>(n)`), `delete[] p` of
 a class (the vector destructor loop and its cookie), and `<vector>`'s placement `new` (177, untouched this step).
+
+## R5, slice R5-i, third step: placement new over a dependent address, and the "another type" census (lane m8r5i3, 2026-12-01)
+
+Base 0d519aba (m8-r5i2). Windows only. **src/ 42 lines added, 11 deleted** (Templates.cpp +34/-7, Templates.h +5/-3, Typing.cpp
++3/-1). **ab3c7bf2, the census (counts only):** newShape's `delete p, of another type` now says which - an incomplete class, a
+specialization not completed, void, an array, a function, no class - and whether the read's type was dependent, so the 1,849
+can be traced before they are made. **9f70ad5f, `<vector>`/`<deque>`'s placement `new` of a scalar:** a read's `new (a) T` whose
+address it typed dependent (`items_ + size_`: dependentOperand's opaque result) took the program's `operator new(size_t, void *)`
+(userArgs 1). `Templates::boundNew` now asks `addressUnder` - the address under the binding, from a name the read resolved,
+`(e)`, `p + n`, `n + p` or `p - n` - and where it is a pointer takes the reserved form, as newExpression chooses it for a
+pointer ([expr.new]/14); it lays `Deleted{made, placed}` on `Bound::deletes`, and `Typer::record` gives the facts `$placed`
+with no allocation function and no placement arguments, which the lowering's newExpression makes as it makes `new (p) T`. A
+class T (113 of the 177) is not made here: its constructor facts are the read's to give (the next step). Probe
+`template-subst-placement` (Vec<int>/<double>/<const char *> made; Vec<L> on the ledger replayed, `p->~T()`).
+**Not measured: the Windows box was held by gate m6dw63g's marker from 13:23 to past this lane's hour** (the lane's scripts
+waited, bounded, and never ran a job beside it). **Owed, all of it:** cl /W4 /WX build of 9f70ad5f; the probe's clang 19.1.5
+.expected (LF) and its plain/flag runs and ledger; the census without the check at 0d519aba and at 9f70ad5f (bodies made), and
+with it (covered, frame differ 0, classes 0 replayed, the placement rows 64 -> 0 expected, the "another type" split); run.sh
+0 failed both ways at 0d519aba (m8r5i2's 26d0d061) and at this tree, each alone; overload.sh 46/0 both ways; exclusions
+--check on the box (the five Templates.cpp citations re-pointed +27 here by `git blame`: 3521, 3573, 4278, 5842, 6138); names.sh. **Owed to Linux:**
+identical.sh four targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static
+gates (comments: the new groups are three lines and under). Scripts `boxkit/m8r5i3-{wb,wj,ws,cen,chain4}.sh`.
