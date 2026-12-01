@@ -1931,17 +1931,17 @@ std::string Templates::literalShape(syntax::NodeId id) const {
     if (n.kind != syntax::Kind::Sizeof) return std::string();
     if (t.compare(0, 9, "sizeof...") == 0) return "; a pack's size";
     if (t.compare(0, 6, "sizeof") != 0) return "; " + t.substr(0, t.find_first_of("( "));
-    if (p_.sizeofTypes_.count(id.v) != 0) return n.count == 0 ? "; of a dependent type-id" : "; of a dependent expression";
+    if (p_.sizeofTypes_.count(id.v) != 0) return "; of a dependent type or expression";
     return p_.keywordValues_.count(id.v) != 0 ? "; of a type the read folded" : "; with no type recorded";
 }
 
-// R5-l: a read's dependent `sizeof`'s type under `s` - made at first need (`make`) or the Keyed one - when complete and no array.
-const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id, bool make) {
+// R5-l: a read's dependent `sizeof`'s type under `s` (one the binding has made: Keyed) when complete and no array.
+const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const {
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = p_.sizeofTypes_.find(id.v);
     if (z == p_.sizeofTypes_.end() || p_.syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0) return nullptr;
     for (const Type *a = z->second; a != nullptr && (a->isArray() || a->isReference()); a = a->isArray() ? a->pointee() : a->referent())
         if (a->isArray()) return nullptr;     // a bound the read may hold as a value, not as the parameter's
-    const Type *m = make ? need(s, z->second).type : substitute(s, z->second, Keyed).type;
+    const Type *m = substitute(s, z->second, Keyed).type;
     return m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid() ? nullptr : m;
 }
 
@@ -2141,7 +2141,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (t.compare(0, 6, "sizeof") != 0 || t.compare(0, 9, "sizeof...") == 0 || evaluated)
                     return std::string("a 'sizeof' in the body") + literalShape(id) + (evaluated ? ", over a call, `new` or lambda" : "");
                 if (p_.sizeofTypes_.count(id.v) == 0 && p_.keywordValues_.count(id.v) != 0) continue;
-                if (sizedUnder(s, id, true) == nullptr)
+                if (sizedUnder(s, id) == nullptr)
                     return std::string("a 'sizeof' in the body") + literalShape(id) + ", its type not complete under the binding";
                 continue;
             }
@@ -3205,6 +3205,7 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     const Parser &p = p_;
     *has = true;
     if (b != nullptr && b->values.count(id.v) != 0) return static_cast<long long>(b->values.at(id.v)) - 2147483648LL;
+    if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedUnder(b->s, id)->size(p.target_);     // R5-l: Typer::record's fold
     const auto k = p.keywordValues_.find(id.v);
     if (k != p.keywordValues_.end()) return k->second.first;
     const auto c = p.caseFacts_.find(id.v);
