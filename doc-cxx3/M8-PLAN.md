@@ -11500,9 +11500,16 @@ the typer did not type"). Refused by name in substShape, the member door alone: 
 bodies the census had covered). The first reason of 721 member bodies, every one refused later anyway: **no body lost** (member
 covered 35,148, function door 3,995 = R5-l's). **(2) frame differ 441:** the two ParserInit.cpp "differ: a local" were layFrame's
 missing branch for a local laid in a slot a closed scope gave back - m8r5ol2's cause; its mend 96611773 brought here (aca9eabd).
-**src/ +5 -1** (Templates.cpp). EXCLUSIONS: the five Templates.cpp citations +4 (c0c4ed72).
+**src/ +7 -2** (Templates.cpp +5 -1, Typing.cpp +2 -1 below). EXCLUSIONS: the five Templates.cpp citations +4 (c0c4ed72).
 **Gate (Linux, f35c56a8; plain legs on c0c4ed72's exe, substShape running only under the flag):** g++ -Werror rc 0; probe NEW -S =
 REF -S, runs = .expected; census x86_64-linux self-host: 102 rc 0, classes 79,592 / 0 replayed, **frame differ 439 = the REF's**,
 made differ 251 = the base's, falling back 105,299 (R5-l's 105,296 +3: SFINAE trials +10); static at c0c4ed72: exclusions 131
 sites 0/0, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; FULL
-self-compile 102 of 102 at c0c4ed72; identical **plain** four targets -O0/1/2 **15,840 / 0 differ**.
+self-compile 102 of 102 at c0c4ed72; identical **plain** four targets -O0/1/2 **15,840 / 0 differ**; identical **under
+`-templates=subst`** four targets -O0/1/2 **15,840 / 0 differ** (12 -> 0); run.sh under the flag **1,422 passed, 0 failed**.
+**A third finding, R5-l's, mended:** subst.sh's typed.sh failed 10 cases at -O0 and -O2 - `recordDiffers` held a dependent sizeof's
+fold under the binding against the read's zero ("the folded value on the typed tree is not the parser's"); it skips a `sizedUnder`
+fold now (e53daafb, Typing.cpp +2 -1, no codegen change): typed.sh **1,047 passed, 0 failed** both levels. subst.sh's ceiling: R5-l's probe adds one shape (template-subst-sizeof.cpp:8:31,
+door functions shape 54 -> 55) - recorded (7f84b785); run.sh plain **1,422 / 0**; FULL self-compile **102 of 102** at f35c56a8.
+**Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; subst.sh whole on e53daafb's tree
+after the record (its typed legs and the record ran there; run, census, self ran at f35c56a8).
