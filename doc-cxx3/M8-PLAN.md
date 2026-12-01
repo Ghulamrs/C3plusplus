@@ -11456,3 +11456,34 @@ against the record 54 - so a81e0788 drops that call; re-run on the final probe *
 3 shapes of 3). **identical.sh against REF, x86_64-linux, x86_64-windows, arm64-darwin and tms6747 at -O0/-O1/-O2: 15,825
 compared, 0 differ under `-templates=subst`, 15,825 compared, 0 differ plain.** tests/open.sh 34 differ / 0 agree, NEW = REF. **Owed by name:** cl, names.sh, overload.sh; -check=templates suite censuses on both ABIs. R4's two-phase-* cases pass inside run.sh's 1,421
 both ways (no unqualified path changed); tests/open.sh as the handover records. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-l: sizeof and the literals (lane m8r5l1, 2026-12-01)
+
+Base 6f1ea373 (m8-r5c8), Linux only (g++ the oracle), REF a g++ build of 6f1ea373. **src/ 49 lines added, 1 deleted**
+(Templates.cpp +44/-1, Templates.h +2, Typing.cpp +3). Commits: 49efff9a the split, b00b2c4e sizeof, 91281537 the word literals,
+18cc0ecf + c8675582 the mends below. Scripts `boxkit/m8r5l1-*.sh`, the log `boxkit/m8r5l1-handover.md`.
+**The split (counts only, `Templates::literalShape`):** a dependent `sizeof` is the one `Parser::sizeofTypes_` records - the
+read's zero Num puts it in `keywordValues_` too, so 49efff9a's first test misnamed all 704 "of a type the read folded"; measured
+again with that line out (census H2): self-host x86_64-linux falling back **105,275**, classes 79,592 / 0; **sizeof 704, every one
+dependent** (none folded by the read, no pack, typeid, alignof or noexcept); **word literal 758, every one `true`/`false`** (member
+door 658, function door 100; `nullptr` 0); **string 0**; other 0.
+**The shape:** substShape's Sizeof case - a read-folded one passes; a dependent one passes when `Templates::sizedUnder` gives its
+recorded type under the binding (Keyed: no class made by the test) complete, not void or a function and no array (a bound the read
+may hold as a value: refused by name); an operand holding a call, `new`, lambda or braced temporary is refused by name (what the
+replay's unevaluated read would make). `Typer::record` folds it at `size(target)` as the parser does, typed `size_t`; constantsApart's
+constantOf reads the same fold. WordLit `true`, `false`, `nullptr` pass (the Typer types them, `Lowering::literal` makes them).
+**THE MEASURE** (census b at c8675582 against H2): sizeof's first reasons **704 -> 0**, the word literals' **758 -> 0**; **bodies
+made 339** (member covered 34,820 -> 35,148, function door 3,984 -> 3,995); falling back 105,275 -> 105,296 (+21: SFINAE trials +19,
+members +2). The rest moved to: an implicit member call through `this` **704** (the next to make - R5-c), a qualified name
+unresolved 323, a member of a name unresolved 88 (function door), a dependent-name call 8, a built cast typed apart 2, an operator
+over a class 1, a member call 1. Classes **79,592 / 0 replayed**; made differ 251 = the base's; **frame differ 441 against the
+REF's 439 - two more, ParserInit.cpp, "differ: a local"; root not found in the hour, owed before the wave takes it.**
+Probe `template-subst-sizeof` (sizeof of T, of T[N] and T[2], of a member, of expressions over T, a read-folded `sizeof(int)`, a
+class template's member's `sizeof(T)` and `sizeof v`, `true`/`false`/`nullptr`; no `long`; .expected = **g++ on Linux**, LF): plain
+and under the flag = .expected; under the flag 8 bodies covered (constants equal 10), 8 replayed - the two array shapes.
+**Gate (Linux, b = c8675582's tree):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (180 s); static: comments 0
+over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; exclusions 5 stale at c8675582
+(Templates.cpp +43 past line 3165) re-pointed in this commit (4545, 6409, 6113, 3840, 3788) - the re-run is owed. **Not run in the
+hour (owed by name):** run.sh both ways, tests/subst.sh, identical.sh on the four targets both ways (the subst spelling was
+running at the hour), the -check=templates suite censuses on both ABIs, cl, names.sh, overload.sh; the frame differ +2 above.
+No accepted lines, no wave-expected rows.
