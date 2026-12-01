@@ -12161,6 +12161,40 @@ replay-residue, ide); FULL self-compile stage 0 **102 of 102** (190 s).
 **Owed by name:** cl, names.sh, overload.sh (Windows); clang's .expected for this probe and step 5's; step 7's change. Scripts
 `boxkit/m8r5m7-{ship,build,cen,cen0,gate}.sh`. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-m: step 8 (lanes m8r5m8 and m8r5m9, 2026-12-02)
+
+Base 7313370d. **10cbd95a (m8r5m8):** substShape lets a class member's `: m(args)` through in a class with a base or a vptr;
+basesBuilt (from membersBuilt, only where the list names something) records each non-virtual base's default C2, its D2 with a
+guard, and Classes::storeVptrs' stores - [class.base.init]/13's order - and refuses virtual bases by name; builtApart holds
+`^B`/`~B` against the replay's. 84f08177: five EXCLUSIONS citations +41. **Measured by m8r5m9** (the build waited 34 min for a slot).
+
+**THE MEASURE (x86_64-linux, census env, NEW 10cbd95a and REF 7313370d over the SAME sources, 10cbd95a's):** `-check=templates`
+NEW **102 of 102 rc 0, classes 79,955 / 0 replayed, builtApart 0 failed, made differ 252 (= REF's 252), frame differ 93 - ABOVE
+the 72 bound** (REF 72; +21, all "the frame's size where the replay has a slot no local names", in C6xPipe 1, Lowering 1, OptJumps
+1, OptTable 1, Parser 3, ParserTopLevel 4, SsaInline 1, Templates 9). The base-or-vptr door's 272 + 62 lines are gone from
+NEW's census (the 62 "from a local or a parameter" pass too: `built` holds for them). Without -check: falling back **61,898 ->
+61,857** (-41), made with no replay 38,718 -> 38,759 (+41); the one first reason that moved: **+21 "a class member's
+mem-initialiser beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask"**.
+**Not done: the +21 frame differs are the step's open defect** - the made constructor's frame lacks a slot the replay lays
+(most likely the base's guard, guardedFrame counting guards that the replay keeps elsewhere); without -check these bodies are made,
+so identical.sh against the REF is what must say whether their output moved.
+
+**Probe `template-subst-meminit-base`:** as m8r5m8 wrote it (constructors out of line) it **did not reach the shape** - its three
+constructors were "replayed: no body read at the declaration", NEW's census = REF's; g++ = plain = subst = REF subst, ledger
+built 3 gone 3, live/double/phantom/over/lost 0. Moved in the class here (a body read at its declaration); its run there is owed.
+**The open question** (a constructor with an empty mem-initialiser list in a base-or-vptr class): an out-of-line probe did not reach
+it either (same census both trees, output = g++, ledger 0); membersBuilt calls basesBuilt only where the list names something,
+so such a body records no `^B`/vptr stores - an in-class probe (`~/m8r5m9-q/m8r5m9-inclass.cpp`) was queued, not run: owed.
+
+**Gate (Linux, NEW 10cbd95a + 84f08177's docs):** g++ -Werror rc 0; static --check all rc 0 (exclusions 131 sites 0 uncited / 0
+stale, comments 0 over, memory gate, ast-residue, replay-residue, ide up to date); FULL self-compile stage 0 **102 of 102** (197 s);
+identical.sh four targets -O0/1/2 under the flag **16,125 compared, 0 differ** (the in-class probe among them, so the +21 frames
+moved no test's output). **run.sh plain and under the flag both rc 123 within a minute with no summary - not read, owed.**
+**Owed (the hour ran out in the slot queue):** identical.sh plain (stopped at hand-back); run.sh both ways (the rc 123);
+subst.sh; the in-class probe's run and its .expected (g++, LF); the .nonames checked; the +21 frame differs; cl, names.sh,
+overload.sh, clang's .expected. Scripts `boxkit/m8r5m8-{ship,build,cen,cen0,gate}.sh`, `boxkit/m8r5m9-q.sh`. No accepted lines,
+no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**

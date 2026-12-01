@@ -40,29 +40,26 @@ template <class T> struct Derived : Base {
     K a;
     T n;
     K b;
-    Derived(T k, const K &from);
+    Derived(T k, const K &from) : b(from), a(k, 1) { n = k; }     // in the class: a body read at its declaration
     int kind() const { return 2 + a.v + b.v + n; }
 };
-template <class T> Derived<T>::Derived(T k, const K &from) : b(from), a(k, 1) { n = k; }
 
 // A vptr of its own and no base.
 template <class T> struct Own {
     K a;
     T n;
-    Own(T k);
+    Own(T k) : a(k) { n = k + 1; }
     virtual int get() const { return a.v + n; }
     virtual ~Own() {}
 };
-template <class T> Own<T>::Own(T k) : a(k) { n = k + 1; }
 
 // A base with no destructor and no vptr, and a member whose constructor throws: the base is not destroyed, nothing leaks.
 template <class T> struct Guarded : Plain {
     L built;
     T mid;
     L later;
-    Guarded(T v);
+    Guarded(T v) : later(v), built(5) { mid = v; }
 };
-template <class T> Guarded<T>::Guarded(T v) : later(v), built(5) { mid = v; }
 
 int main() {
     lfWatch();
