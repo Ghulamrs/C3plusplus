@@ -10975,3 +10975,27 @@ free function, qualified; 3,344 a dependent name; 969 a static member; 829 a qua
 0 replayed (none risen); frame differ 0. **Not run:** names.sh (the hour). **Owed to Linux:** the identical four targets both
 ways, the x86_64-linux censuses (suite and self-host), the FULL self-compile (selfc 102/102), g++ -Werror, subst.sh, the static
 gates (make test's four, the comment cap); names.sh both ways on Windows.
+
+## R5: a data member's value category under the binding (lane m8r5vc, 2026-12-01)
+
+Base 09f27290 (m8-r5c5's mend), Windows only (cxx3-msvc.exe built with cl, clang 19.1.5 the oracle); the wave gate m6dw62i held
+the box 11:01-11:41. **The shape** (src/ +24/-2): `Templates::objectCategory` - in `callArgTypes`, after `argumentCategory`, a
+name resolved as a data member (implicit `this`, [expr.prim.id]/2), a static member or a global is an lvalue, and `m[i]` over
+such a name or a local is one when `typeUnder` types it a pointer or an array under the binding ([expr.sub]/1); the member's
+type is the parser's record under `Typer`'s binding (Typing.cpp's Member resolution), as R5-b's member action has it. The
+refusal left names the argument's kind. EXCLUSIONS' four Templates.cpp citations +21 (3392, 3444, 4149, 5957).
+**THE MEASURE** (x86_64-windows self-host, 102 units rc 0, `-templates=subst -check=templates`, `boxkit/m8r5vc-vs.sh cen`):
+the value-category first reason **375 -> 0** (249 a data member by name, 126 `m[i]` over a member - every one decided now);
+Call first reasons 15,076 -> 14,701 ("a qualified name, unresolved" 829 -> 454); **bodies made 0**: falling back 104,671 ->
+104,677 (+6; sfinae-trials 35,442 -> 35,448, the six new `std::move`/`std::forward` trials) - the 375 met a later first reason
+outside the Call door's callee lines, not yet named (the next blocker to count: the census's member-door reasons after the call
+is decided). Classes 78,722 made / 0 replayed (none risen); frame differ 0. Probe `template-subst-member-move` (Box<T> moving
+and forwarding `items[i]`, `one` and `p[i]`, reference parameters only, a class M with the ledger) = clang 19.1.5 plain and
+under the flag, ledger built=5 gone=5 and 0 else; under the flag its four member bodies are made ("subst (4): covered").
+**Gate (Windows):** cl /W4 /WX 0 warnings (105 s); `python tools/exclusions --check` 130 sites, 0 uncited, 0 stale.
+**Not landed: no src commit.** run.sh plain and under the flag started 11:44 beside the census (JOBS=4 each) and were not done
+at the hour (12:00, no FAIL printed); stopped by recorded PID. The shape is `boxkit/m8r5vc-member-category.patch` (src,
+EXCLUSIONS, the probe and its .expected). **Owed:** run.sh and overload.sh both ways on Windows on the patch's tree, names.sh;
+the next blocker's name (where the 375 went, by the member door's first reasons at the census, base against the patch); to
+Linux the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
+subst.sh, the static gates. No accepted lines, no wave-expected rows.
