@@ -5730,3 +5730,6 @@ advisory above; c90.sh 447 passed 0 failed, 9 refused as recorded. Census (no -c
 70,816 -> 65,821**, classes 80,489 made, 0 replayed. **Owed by the lane's hour (slots shared with m8r5l1):** subst.sh re-run on
 the recorded ceiling; run.sh plain and subst; identical.sh against 92386000 on four targets -O0/1/2 plain and subst
 (the rows are m8cond's measure, not re-measured on the merged tree).
+Lane m8w64h: gate m6dw64g's tms6747 failure of conditional-char-arms line 11 (`c a 101` for `a c 98`) is no miscompile - the
+case read `argc > 0`, and sim6747 --run gives main argc 0 (tests/tms6747-sim.txt's f8a entries); the same .s gives `a c 98` on
+vm6747, and the sim leg fails at -O0/1/2 alike. Mend in the case: `argc >= 0`; tms6747 SIM=0/1 -O0/1/2, x86_64-linux and g++ agree.

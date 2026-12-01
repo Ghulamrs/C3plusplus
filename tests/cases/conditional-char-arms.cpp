@@ -8,7 +8,7 @@ static const char *which(short) { return "short"; }
 static const char *which(int) { return "int"; }
 static const char *which(bool) { return "bool"; }
 int main(int argc, char **) {
-    bool c = argc > 0;
+    bool c = argc >= 0;   // sim6747 --run passes argc 0 (tests/tms6747-sim.txt); true everywhere, not folded
     char ch = 'a', dh = 'b';
     const char kh = 'k';
     signed char sc = 1;
