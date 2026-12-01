@@ -11472,3 +11472,36 @@ differ 75 lines in both - the same 81 lines unit for unit (md5 equal)**: landing
 nested-function frame - the base's, none 3R-i's. So 3R-i changes nothing the self-host measures; the REF's own-source figures
 (79,288 / 70,904) stay the baseline for its own text. **3R-j not begun** (the hour; the box was unreachable 21:09-21:13 and a
 coordinator gate held it from 21:40). Scripts `boxkit/m8r3rj-{chain,wb,wj,cen,cmp,dif}.sh`, the probe `boxkit/m8r3rj-probe.patch`.
+
+## R3, slice 3R-j: fromReadWhyNot from the read's records (lane m8r3rk, 2026-12-01)
+
+Base b9cdfd90. **Windows only** (cxx3-msvc.exe built with cl). Commits **ae7d2bf0** (the records), **ff740ef9** (the scans
+deleted, the baseline), **6eb174d4** (EXCLUSIONS citations). src/ **+41 / -31** (Templates.cpp +17 / -23, ParserClass.cpp +6 / -4,
+ParserType.cpp +8 / -2, Parser.h +5 / -1, Entities.h +3, Templates.h +2 / -1).
+- **The records.** `ReadHead` (Entities.h): the read class's `#pragma pack` at its head and whether an `alignas` was read in it
+  (a count of alignasSpecifier's reads from the class's head to its `}`), filled at the `}` of the body that takes `memberLog_`,
+  kept as `readHeads_[start]`. `memberInitNamesParam_`: skipMemberInitialiser, which walks each member initialiser at the read,
+  marks one whose tokens name a parameter in `instantiatingParams_` (the read's own: readClassBody sets it to the door's
+  `useParams`); an anonymous union's member carries its mark to the class as its `memberInit_` entry does.
+- **fromReadWhyNot** answers from them and from `isFinal()` (the parser's `final` on the head): pack, 3q's member initialiser,
+  alignas, final; its three token scans deleted and its `params` argument with them.
+- **Not done, owed:** the member initialiser and default arguments **as nodes**. The read skips an initialiser (a complete-class
+  context: it may name a member declared after it), so no node exists at the read to mark; 3q's question moved to the parser's
+  walk of the same tokens, as 3R-i moved boundAt's shape. A node wants the initialiser parsed after the class's `}` at the read
+  (R5's MemInit consumes it). Narrower than the scan, by construction: an `alignas` inside a held member body is no longer a
+  reason (the body is the body's read); none in the suite or the self-host (no class template there writes `alignas`).
+
+**THE MEASURE: tools/replay-residue tokens 87 -> 84** (at-jumps 14, binds 24, trials 6 unchanged), `--check` rc 0 on the box.
+**Suite census, x86_64-windows, `-templates=subst -check=templates`, NEW = REF (b9cdfd90) over the same tests:** 1,428 units,
+nonzero 401 (set sum 03e620e6b20a both), classes 2,733 made / 23 replayed / 0 again, falling back 8,569 (members 4,798,
+sfinae-trials 2,135, functions 1,198), frame differ 0, class differ 31 lines (the base's). **Self-host census without the check,
+both compilers over ff740ef9's 102 sources:** both **79,830 made / 0 replayed / 0 again, falling back 70,988** (members 32,059,
+sfinae-trials 34,766, member-templates 1,388, functions 1,134, defaults 985, constexpr-ahead 656), 102 units rc 0, and the sorted
+`replayed:` reason lines equal (md5 534178dd2b5c both).
+**Gate (Windows, cl):** cl /W4 /WX **0 warnings** (new and REF); overload.sh **46 agreed, 0 differed** plain and under the flag;
+exclusions **131 sites, 0 uncited, 0 stale** after re-pointing 33 citations (ParserType.cpp 27, ParserClass.cpp 3023 -> 3025,
+Templates.cpp 3710 -> 3715, 3762 -> 3767, 4467 -> 4472, 6031 -> 6025, 6327 -> 6321). **Not run (the hour; a coordinator gate held
+the box 22:42-22:58 and an ssh dropped 23:09-23:19):** run.sh both ways (the flag run started 23:32 and was stopped by PID at the
+hour), the self-host `-check=templates` census. **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts
+`boxkit/m8r3rk-{chain,wb,wj,ws,cen}.sh`.
