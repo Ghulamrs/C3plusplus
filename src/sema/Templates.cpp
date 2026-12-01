@@ -1494,17 +1494,41 @@ std::string Templates::newShape(syntax::NodeId id, const Substituted &s) {
 }
 
 // R5-i: a `new` or `delete` of a scalar under the binding - the global or placement form the read recorded, no constructor,
-// destructor or cookie, its parts as the lowering's newExpression counts them (Typer::record binds the facts' type).
-bool Templates::boundNew(syntax::NodeId id, const Substituted &s) const {
+// destructor or cookie, its parts as newExpression counts them; a read's `new (a) T` that took the program's allocation function
+// over a dependent address is the reserved form where `a` is a pointer under the binding ([expr.new]/14), on `deletes` as placed.
+bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     if (i == p_.newFacts_.end() || i->second.made == nullptr) return false;
     const Parser::NewFacts &f = i->second;
     const Type *m = substitute(s, f.made).type;
+    const syntax::Node n = p_.syntaxTree_.node(id);
+    const Type *at = f.userArgs == 1 && n.kind == syntax::Kind::New && n.count != 0 ? addressUnder(p_.syntaxTree_.child(id, 0), s) : nullptr;
+    const bool placed = f.placed || (at != nullptr && at->isPointer() && !f.array);
     if (m == nullptr || p_.dependentType(m) || !m->unqualified()->isScalar() || !f.why.empty() || f.symbol.empty() || f.nothrow ||
-        f.userArgs != 0 || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
+        (f.userArgs != 0 && !placed) || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
         return false;
-    const std::uint32_t parts = p_.syntaxTree_.node(id).kind == syntax::Kind::Delete ? 1u : (f.placed ? 1u : 0u) + (f.array ? 1u : 0u) + (f.init >= 2 ? 1u : 0u);
-    return p_.syntaxTree_.node(id).count == parts;
+    const std::uint32_t parts = n.kind == syntax::Kind::Delete ? 1u : (placed ? 1u : 0u) + (f.array ? 1u : 0u) + (f.init >= 2 ? 1u : 0u);
+    if (n.count != parts) return false;
+    if (f.userArgs != 0) (*deletes)[id.v].made = m, (*deletes)[id.v].placed = true;
+    return true;
+}
+
+// The type of a placement `new`'s address under the binding: a name the read resolved, `(e)`, or `p + n`, `n + p`, `p - n`.
+const Type *Templates::addressUnder(syntax::NodeId id, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::Node n = st.node(id);
+    if (n.kind == syntax::Kind::Paren && n.count == 1) return addressUnder(st.child(id, 0), s);
+    if (n.kind == syntax::Kind::Binary && n.count == 2 && (st.text(id) == "+" || st.text(id) == "-")) {
+        const Type *l = addressUnder(st.child(id, 0), s), *r = addressUnder(st.child(id, 1), s);
+        const bool lp = l != nullptr && l->isPointer(), rp = r != nullptr && r->isPointer();
+        return lp && !rp && r != nullptr && r->isInteger() ? l : st.text(id) == "+" && rp && l != nullptr && l->isInteger() ? r : nullptr;
+    }
+    if (n.kind == syntax::Kind::IntLit) return p_.types_.intType();
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return nullptr;
+    const Type *t = substitute(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t == nullptr || p_.dependentType(t) ? nullptr : t->unqualified();
 }
 
 // R5-i: `delete p` of a bound class with no allocation function of its own - deleteExpression's facts under the binding: its
@@ -1911,7 +1935,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             case Kind::New: case Kind::Delete:
-                if (boundNew(id, s) || boundDelete(id, s, deletes)) continue;
+                if (boundNew(id, s, deletes) || boundDelete(id, s, deletes)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";

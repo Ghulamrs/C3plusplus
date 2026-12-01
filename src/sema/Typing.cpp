@@ -156,7 +156,9 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (!binding_.empty() && newFacts(id, TypedId(), f)) f.made = bound(f.made), f.cookie = 0, boundNew_[t.v] = f;
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && newFacts(id, TypedId(), f)) {     // boundDelete's
         const Templates::Deleted &d = p_.tmpl_.bound_.at(binding_).deletes.at(id.v);
-        f.made = d.made->id(), f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, boundNew_[t.v] = f;
+        f.made = d.made->id(), f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
+        if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form
+        boundNew_[t.v] = f;
     }
     const Resolution chosen = boundCall(id);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);

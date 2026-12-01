@@ -308,8 +308,9 @@ public:
     struct Binding { std::vector<TypeId> types; std::vector<long long> values; };
     // Specialization `i` built from its template's body read at the declaration, under `b`; false with `why` the reason it replays.
     bool instantiate(std::size_t i, const Binding &b, std::string *why);
-    // R5-i: a made `delete p` of a class - the type freed, and the destructor deleteExpression calls: by symbol, or a deleting slot.
-    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr; std::string dtor; int dslot = -1; };
+    // R5-i: a made `delete p` of a class - the type freed, and the destructor deleteExpression calls: by symbol, or a deleting slot;
+    // or (placed) a `new (p) T` of a scalar the read took as the program's allocation function, its address a pointer under the binding.
+    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr; std::string dtor; int dslot = -1; bool placed = false; };
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
@@ -328,7 +329,8 @@ public:
     std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const;     // for the census (R5-d)
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
-    bool boundNew(syntax::NodeId id, const Substituted &s) const;     // one the lowering makes from the read's facts, its type bound
+    bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
+    const Type *addressUnder(syntax::NodeId id, const Substituted &s) const;     // a placement `new`'s address under the binding
     bool boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes);     // `delete p` of a class
     std::string boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
