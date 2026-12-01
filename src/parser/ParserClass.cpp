@@ -2551,7 +2551,6 @@ bool Parser::packParameter(std::vector<const Type *> *types,
     std::vector<const Type *> members = pk->second.types;
     const bool pattern = members.size() == 1 &&
                          members[0]->kind() == Kind::TemplateParam;
-    packExpanded_.insert(at_ + nameAt);
     at_ += n;
     for (std::size_t i = 0; i < members.size(); i++) members[i] = wrapPackMember(members[i], wrap);
     std::string base;
