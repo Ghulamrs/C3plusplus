@@ -28,9 +28,6 @@ public:
     // Try every function template named `name` against these argument types,
     // instantiating each that deduces - a substitution failure just drops that
     // one.
-    void instantiateViableTemplates(const std::string &name,
-                                    const std::vector<const Type *> &argTypes,
-                                    std::size_t pos);
     void instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
                                     const std::vector<const Type *> &argTypes, std::size_t pos);
     // The function templates a call of `name` names, [basic.lookup.qual] and [basic.lookup.unqual]:
@@ -39,6 +36,8 @@ public:
     bool functionHidesTemplates(const std::string &name) const;
     std::vector<TemplateDecl> templatesNamed(const std::string &name, const std::string &scope,
                                              std::string *ns) const;
+    // [over.match.oper]/3: the non-member operator templates unqualified lookup or the operands' ADL reaches.
+    std::vector<TemplateDecl> operatorTemplates(const std::string &name, const std::vector<const Type *> &operands) const;
     // The same, for a member function template of `cls`.
     void instantiateViableMemberTemplates(const Type *cls,
                                           const std::string &name,

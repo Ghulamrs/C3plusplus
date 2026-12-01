@@ -551,7 +551,12 @@ std::vector<std::string> Lookup::lookupKeys(const std::string &name, const std::
     };
     add(name);
     add(qualifyForLookup(name, &Lookup::hasFunctionNamed));
+    for (const std::string &prefix : associatedPrefixes(operands, false)) add(prefix + name);
+    return keys;
+}
 
+std::vector<std::string> Lookup::associatedPrefixes(const std::vector<const Type *> &operands, bool templates) const {
+    std::vector<std::string> prefixes;
     std::vector<const Type *> asked(operands);
     for (std::size_t i = 0; i < asked.size(); i++) {
         const Type *t = asked[i];
@@ -559,6 +564,10 @@ std::vector<std::string> Lookup::lookupKeys(const std::string &name, const std::
             t = t->pointee();
         if (t == nullptr) continue;
         t = t->unqualified();
+        // A specialization's tag is bare (`basic_string<char>`): its template's namespace, and a nested class's outermost's.
+        if (templates)
+            for (const Type *c = t; c != nullptr && c->isStructOrUnion(); c = c->enclosing())
+                if (c->isSpecialization() && !c->templateNamespace().empty()) prefixes.push_back(c->templateNamespace());
         // [basic.lookup.argdep]/2: a specialization's type arguments are asked as arguments, `vector<n::X>` reaches n.
         if (t->isStructOrUnion() && t->isSpecialization() && asked.size() < 64)
             for (const TemplateArg &a : t->templateArgs()) {
@@ -583,12 +592,12 @@ std::vector<std::string> Lookup::lookupKeys(const std::string &name, const std::
             }
             if (prefix.empty()) continue;   // a global enumeration's namespace is the bare name's
         } else continue;
-        add(prefix + "::" + name);
+        prefixes.push_back(prefix + "::");
         // [basic.lookup.argdep]/2: an inline namespace's class has the enclosing one too.
         const std::vector<std::string> alts = inlineAliasPrefixes(prefix + "::");
-        for (std::size_t a = 0; a < alts.size(); a++) add(alts[a] + name);
+        prefixes.insert(prefixes.end(), alts.begin(), alts.end());
     }
-    return keys;
+    return prefixes;
 }
 
 TableSizes Lookup::tableSizes() const {

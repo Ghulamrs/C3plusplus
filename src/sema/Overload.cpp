@@ -408,10 +408,11 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
     // instantiate every one that applies before ranking, so `a + b` for a
     // class template reaches `template <int N> V<N> operator+(V<N>, V<N>)`.
     {
-        std::vector<const Type *> argTypes;
+        std::vector<const Type *> argTypes, operands(1, left.type());
         argTypes.push_back(p_.tmpl_.deductionArgType(left));
         if (right != nullptr) argTypes.push_back(p_.tmpl_.deductionArgType(*right));
-        p_.tmpl_.instantiateViableTemplates(name, argTypes, pos);
+        if (right != nullptr) operands.push_back(right->type());
+        p_.tmpl_.instantiateViableTemplates(p_.tmpl_.operatorTemplates(name, operands), argTypes, pos);
     }
 
     // **A member operator may be a template too**, `H * x` where operator* is
