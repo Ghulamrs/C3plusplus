@@ -1847,7 +1847,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         return op == "+" && a->isInteger() && b->isPointer() ? b->unqualified() : nullptr;
     case SK::Cast: {
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(arm.v);
-        const Type *t = c != p_.castTypes_.end() && p_.refCastTypes_.count(arm.v) == 0 ? need(s, c->second).type : nullptr;
+        const Type *t = c != p_.castTypes_.end() && p_.refCastTypes_.count(arm.v) == 0 && (a != nullptr || b != nullptr) ? need(s, c->second).type : nullptr;
         return t != nullptr && (t->isArithmetic() || t->isPointer()) ? t : nullptr;
     }
     default: return nullptr;
