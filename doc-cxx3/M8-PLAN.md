@@ -10728,3 +10728,44 @@ identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain and under th
 exclusions 0 uncited / 0 stale after re-pointing five citations (Templates.cpp +21: 3135, 3187, 3892, 5696; ParserExpr.cpp
 +2: 3798), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date. **Owed by name** (past the hour):
 clang's .expected, cl /W4 /WX, names.sh, overload.sh, the x86_64-windows censuses.
+
+## R3, slice 3R-e: member enumerations from their records (lane m8r3re, 2026-12-01)
+
+Base 707f78d5 (wave m6d-w60). REF built from it on Linux. Two commits. **src/ 79 lines added, 16 deleted** (Templates.cpp
++66 / -14, ParserType.cpp +6 / -2, Entities.h +3, Templates.h +4; both commits together).
+- **505cfcd9, the record and the walk.** At the read, enumSpecifier fills the member declaration's record (`MemberRecord`,
+  the one whose `enumAt` is this `enum`): `enumEnd` (its `}`), `enumTag` (its name, empty if none) and `listed` - each
+  enumerator with its `= value`'s node (constantExpression's), 0 where none is written. staticsFromRead's enumeration arm calls
+  `Templates::enumFromRecord`: each enumerator `within::a` (`tag::a`, under the check `tag::$held::a`) folded from its node by
+  `staticFolded` - the 3R-d kernel, a non-type parameter at its value, an earlier enumerator by `enumsAt` - narrowed as
+  enumSpecifier narrows, the next one +1; a named one's type `within::E` made as enumSpecifier makes it (display tag, enum
+  scope, `E::a` keys, its enumerators). Where a value does not fold, everything it declared is taken back and the re-read
+  runs (counted in the census, `enumerator record: unfolded: <why>`). classShape's `inEnum` answers from the record's
+  `enumAt`/`enumEnd` (its token scan gone). Census (suite, no check): re-entries 215 -> 11, the 11 all
+  "another class's static it does not declare: `same<T,int>::value`" - a class whose `value` is an enumerator.
+- **Second commit, the re-read deleted.** staticFolded's `C<...>::v` takes the made class's non-dependent enumerator
+  `C<...>::v` where C declares no such static; the arm's jump, `reentered("jump: a member enumeration")`, the `specifiers`
+  re-read and its class-stack push are deleted.
+
+**THE MEASURE** (census without the check, `boxkit/m8r3re-cen.sh`, `m8r3re-sum.sh`, -templates=subst):
+**re-entries "a member enumeration" 215 -> 0 (suite) and 531 -> 0 (self-host) on x86_64-linux and x86_64-windows** (the plan's
+213 was an earlier base's); enumerator record asked 215 / 531, unfolded 0; classShape's inEnum's token scan 1 -> 0;
+**tools/replay-residue 101 / 16 / 24 / 6 -> 100 / 15 / 24 / 6** (tokens, at-jumps, binds, trials; `--record` on Linux).
+Classes made / replayed: suite **2,686 / 23** (= REF, both ABIs), self-host x86_64-linux **78,943 / 0** (REF 78,761 / 0),
+x86_64-windows 78,904 / 0. Replayed did not rise; made rose +182 self-host (+6 in each unit including `<functional>`):
+include/functional:43's `enum { value = !is_same<F, std::nullptr_t>::value && !is_same<F, Fn>::value };` - the fold
+substitutes both operands' classes where the re-read's constant evaluator stopped at the `&&`; a named member's class is
+instantiated whether evaluated or not, and nothing emitted changed (identical below). Suite nonzero rc 375 (the REF's set);
+x86_64-windows 399. **Under -check=templates, equal to the REF's**: suite x86_64-linux nonzero 376 (the same set), 2,684 / 23,
+differ lines made 100 / shell 9 / frame 14 (thread-pool's), self-host made 39 / frame 59 (Driver, OptStrings, OptTable, main)
+- each the REF's count; no "member enumerator" differ (staticsHeld's value, type and `valueDependent` check) anywhere;
+x86_64-windows suite 2,684 / 23, nonzero 400, made 114 / shell 9, no frame differ.
+
+**Gates (Linux, at 0f32cffc against REF 707f78d5):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (203 s);
+run.sh **1,407 / 0** plain and under the flag; tests/subst.sh **0 failed** (no expectation moved; ceiling self 26 of 26);
+identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain and under the flag, x86_64-windows 2,084 at each of
+-O0/1/2 **0 differ** both ways, arm64-darwin and tms6747 -O0/1/2 6,252 compared **0 differ** both ways; static: exclusions 0 uncited / 0 stale after re-pointing
+sixteen citations (ParserType.cpp +4: 2140, 2161, 2204, 2217, 2232, 2239, 2299, 2542, 2587, 2766, 2935, 3184; Templates.cpp
++3: 3138, 3190, 3895; +52: 5748), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date.
+**Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); the REF's x86_64-windows censuses (the new tree's are above).
+No accepted lines, no wave-expected rows.
