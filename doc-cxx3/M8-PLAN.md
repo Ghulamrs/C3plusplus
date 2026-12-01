@@ -12114,15 +12114,16 @@ the end, so apart as before). No body returns to the replay; the change reads on
 **THE MEASURE (x86_64-linux, NEW 49d5d008, `-templates=subst -check=templates`, census env): 102 of 102 units rc 0** (step 5:
 97). Classes **79,953 made / 0 replayed**; frame differ lines **72** (not above 166; step 5's 97 units had 79); made differ
 **252** (step 5's 97 units: 252; the REF's with -check not measured - owed). Without -check, NEW over its own sources: falling
-back **61,852**, member made with no replay 38,707 - step 5's, unchanged, as a check-only change must leave them.
+back **61,852**, member made with no replay 38,707 - step 5's, unchanged, as a check-only change must leave them; **the REF
+ffa4f16d over the same sources: 62,241 and 38,328** - the branch falls back 389 fewer than the REF (step 5's owed cen0 r n).
 
 **Probe:** `template-subst-meminit-moved-nested` (map<int, vector<int> > and pair<const int, C> with C's constructor template
 beside its `C(C &&)`) passed -check at step 5's tree too, so it does not reach the shape: dropped (d18723bc). The five units are
 the only witness; a probe that does is owed.
 
 **Gate (Linux, against the REF ffa4f16d):** g++ -Werror rc 0; identical.sh plain x86_64-linux -O0/-O1/-O2 **3,222 compared, 0
-differ** (step 5's owed). Static and the full self-compile: see the lane's handover (boxkit/m8r5m6-handover.md) if they ended
-inside the hour. **Owed by name:** cen0 of the REF over the same sources (running at the hour's end); identical.sh against the REF
+differ** (step 5's owed); static --check all rc 0 (exclusions 131 sites 0 uncited / 0 stale, comments 0 over, memory gate,
+ast-residue, replay-residue, ide up to date); FULL self-compile stage 0 **102 of 102** (179 s). **Owed by name:** identical.sh against the REF
 on the four targets plain and under the flag at 49d5d008; run.sh both ways; subst.sh; the made differ of the REF with -check;
 cl, names.sh, overload.sh (Windows); clang's .expected for step 5's probe. Scripts `boxkit/m8r5m6-{ship,build,cen0,cen,gate}.sh`.
 No accepted lines, no wave-expected rows.
