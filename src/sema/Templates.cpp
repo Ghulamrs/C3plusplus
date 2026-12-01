@@ -2210,12 +2210,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     bool classBound = false;
     for (std::size_t q = 0; q < s.to.size(); q++) classBound = classBound || boundTo(s.to[q])->isStructOrUnion();
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
+    std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
     for (int pass = 1; pass <= 2; pass++)
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
         work.pop_back();
         const syntax::Node n = p_.syntaxTree_.node(id);       // a copy: a reference to `Node` reads as Ast residue
-        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        const bool call1 = pass == 1 && n.kind == Kind::Call, deferred = call1 && argsFirst.insert(id.v).second;
+        if (deferred) work.push_back(id);
+        const std::uint32_t from = deferred ? 1 : 0, to = call1 && !deferred ? std::min<std::uint32_t>(1, n.count) : n.count;
+        for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (pass == 1) {
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
