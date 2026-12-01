@@ -607,8 +607,11 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             self.instantiationDisplay_.clear();
             const bool wasInline = p_.replayingInline_;
             const std::size_t resume = p_.at_;
+            std::vector<FrameEvent> *const wasLog = p_.frameLog_;     // its frame is its own: the caller's log takes none of it
+            self.frameLog_ = nullptr;
             self.tmpl_.countAhead(body.tag, constructor);
             self.replayInlineBodies(std::vector<Parser::PendingBody>(1, body));
+            self.frameLog_ = wasLog;
             self.at_ = resume;
             self.replayingInline_ = wasInline;
             self.instantiationKey_ = wasKey;

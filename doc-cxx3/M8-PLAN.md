@@ -12051,6 +12051,78 @@ arm64-darwin+tms6747 6,426 / 0; plain x86_64 9,639 / 0, arm64+tms6747 6,426 / 0.
 waited 17 min in `~/slot`): the next Call kind is the 689 above or REF's type-dependent-argument rows (1,193 qualified, 631 a
 name, 428 a free function). **Owed by name:** cl, names.sh, overload.sh, clang's .expected. No accepted lines, no
 wave-expected rows.
+## R5, slice R5-c: the bound class's static member function (lane m8r5c12, 2026-12-02)
+
+Base 37a84ffc (main, m6d-w65 landed). Windows only, cl's cxx3-msvc.exe, clang 19.1.5 the oracle. **src/ 27 lines added, 7
+deleted** (Templates.cpp, Templates.h). **The cause, in one sentence:** a static member function of the class being made, called by its bare
+name from the class's own members, is a nondependent call whose read record names the read class's symbol, which `readSymbol_`
+maps to one specialization's - so every specialization's made body would call that one's (e4eb9b4f's `__tree::update`), and
+substShape refused it. **51c5adfc:** substShape makes it - the made class's own static member whose parameters and return are
+the read's function type under the binding (`substitute`), chosen into the bound calls map as `dependentCall`'s choice is
+(Typer::boundCall gives it the made function's symbol, callsUsed marks it used); no such member, or a default argument, stays
+refused by name. **e6d74b71:** a static callee whose body is still held for its batch stays refused by name ("its body still
+held, which the replay may make inside the caller's frame") - `Templates::heldBody`, foldsHeld's test taken out as one fact for
+both. EXCLUSIONS: five Templates.cpp citations re-pointed (4025, 4077, 4782, 6350, 6646). **d568c405:** the probe
+`tests/cases/template-subst-static-member.cpp` - `Holder<char>`/`Holder<double>` calling their static members plain (`twice(x)`,
+`size()`), qualified (`Holder::twice`, `Holder<T>::size`), overloaded (`pick(int)`/`pick(double)`), over a pointer (`depth(Link *)`)
+and a base's (`base(x)`, `Root::base(1)`); its members in the class (a nested class or an out-of-line member replays the class
+first). **clang 19.1.5 = .expected = cxx3 plain = under -templates=subst** ("15 22 / 10 24 / 41 118 / 206 206", LF); under -check
+classes 2 made / 0 replayed, at 51c5adfc 16 member bodies covered, at e6d74b71 12 (4 calls of the held `size()` refused), frame
+and made equal (2 replay: `Holder<T>::size()`, a dependent name).
+**THE MEASURE (x86_64-windows self-host census, 102 units rc 0 each, NEW and REF over the same sources):** without the check,
+falling back **62,297 (REF 37a84ffc) -> 61,330 (e6d74b71)**, members 23,285 -> 22,310: **975 bodies made** (member substituted with
+no replay 38,331 -> 39,306); classes 79,914 / 0 replayed both. The first reason's 1,300 -> 0; no other first-reason row moved; **the
+other 325 show next "a static member function of the bound class called by name, its body still held"** (at 51c5adfc, without
+that refusal, the same 325 showed "a const local's initialiser calling a held member body"). **With -check=templates:** at
+51c5adfc classes 79,914 / 0 but **frame differ ~329 bodies in 66 units** ("the read's a block where the replay has a nested
+function's frame" - m8r5c4's +323, `__tree::rebalance`'s kind): the measure failed there; **at e6d74b71 frame differ 9 = the
+base's 9** (the frame's size where the replay has a nested function's frame), classes 79,914 / 0 replayed. Which of the 975 laid
+the 320 frames at 51c5adfc and why heldBody's refusal of the 325 clears them is not traced: owed.
+**Gate (Windows, work\m8r5c12m at e6d74b71):** cl /W4 /WX **0 warnings** (240 s; 51c5adfc 195 s, 0); exclusions --check 131
+sites, 0 uncited, 0 stale, outside 554, broken 95, arm64 4; run.sh under the flag **at 51c5adfc 1,409 passed, 0 failed** (1,031
+printed, 374 refused as recorded), alone; **at e6d74b71 1,409 passed, 0 failed** (the same), alone. **Owed (Windows):** run.sh plain, overload.sh both ways, names.sh.
+**Owed to Linux:** identical.sh four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+the static gates (comments: each group added is one line). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: the held callee (lane m8r5c14, 2026-12-02)
+
+Base cea597ea (branch m8-r5c12). Windows only; **no box job ran**: gate m6dw66g's GATE-WINDOWS-BUSY.txt stood from 01:12 (box
+clock) through the lane's two bounded waits (40 turns of 30 s each, refused at 01:43 and 02:04, nothing started). **src/ 0 lines.**
+**THE MEASURE, not taken:** (1) run.sh plain and overload.sh both ways at cea597ea stay owed; (2) the cause is read from the
+code, not yet counted. **The cause, in one sentence:** the frame that differs is the caller's - its replay folds a const
+arithmetic local whose initialiser calls the held static callee (`const int bf = height(..) - height(..)` in `__tree::rebalance`,
+m8r5c4's trace), `Constexpr::instantiateForConstant` replays that held body there and then (`replayInlineBodies`), and the
+callee's whole frame ('p' .. 'q') lands inside the caller's replay where the read has its next block. Neither slot counts nor a
+constant folded wrongly: an inlined callee's frame. **Why e6d74b71 clears it:** `memberFrame` (the -check path) does not ask
+`foldsHeld`, which already keeps the same bodies replayed in the made path (`makeMember`) - at 51c5adfc the census without
+-check showed those 325 as foldsHeld's "a const local's initialiser calling a held member body" (never made), while -check
+laid their frames against the replay's; heldBody's refusal in substShape keeps them out of both. **The hold is kept**, and the
+count is owed: boxkit/m8r5c14-h/Templates.cpp (d568c405's file + a census key naming each nested-frame differ's body and
+whether foldsHeld refuses it) with boxkit/m8r5c14-{wb,ws,chain}.sh builds work\m8r5c14h and runs the -check census; the claim
+holds if every nested-frame differ is folds=yes. **The mend owed, to make the 325:** the made path makes each held callee
+foldsHeld names ahead, by `instantiateForConstant` as the replay does, before the caller (the emission order the replay has),
+and memberFrame drops a nested 'p' .. 'q' run made ahead from the replay's steps before layFrame; then heldBody's refusal
+goes. **Owed (Windows):** the above, run.sh plain, overload.sh both ways, names.sh. **Owed to Linux:** as m8r5c12's entry.
+
+## R5, slice R5-c: the held callee made (lane m8r5c16, 2026-12-02)
+
+Base 0ba89482 (branch m8-r5c12); the mend is f4849003. Windows only, built with cl (/W4 /WX, 0 warnings). **THE MEASURE
+(x86_64-windows, the self-host census, REF 0ba89482 and NEW f4849003 both over NEW's sources):** **325 bodies made** - falling
+back 61,334 -> 61,009, members 22,310 -> 21,985, "member: substituted with no replay" 39,306 -> 39,631; classes 79,914 / 0
+replayed both; under -check=templates **frame differ 9 bodies = the base's 9** (all nine pair constructors of std::map nodes,
+the base's own nested kind - none a held callee's caller) and "member: a held callee the fold makes ahead, made before its
+caller" 325. **The mend:** in the batch, each covered member's `foldsHeld` now names the held bodies its const arithmetic
+locals' initialisers call, and they are made there through `Constexpr::instantiateForConstant` - ahead of the caller, as the
+replay's fold made them, but not inside it; `instantiateForConstant`'s run logs nothing into a caller's `frameLog_` (its frame
+is its own); substShape's heldBody refusal (e6d74b71) goes. A nested frame differ's census key names its body (" @ symbol").
+**The count m8r5c14 owed** was not run: its key read `foldsHeld` after the replay, when `instantiateForConstant` had already
+taken the callee out of its batch, so it would have shown folds=no for the very bodies it was meant to count; NEW's -check run
+is the count instead - no nested differ is left beyond the base's nine. exclusions --check 131 sites 0/0 (six citations +3;
+one refusal site gone); outside 554, broken 95, arm64 4. **At f4849003, alone: run.sh plain 1,409 passed / 0 failed, under -templates=subst 1,409 / 0**
+(1,031 printed, 374 refused as recorded, both); **overload.sh 46 agreed / 0 differed both ways.**
+src/ +6 lines net (Templates.cpp +3, Constexpr.cpp +3). **Owed (Windows):** names.sh; run.sh plain and overload.sh at
+cea597ea themselves (the final tree's runs stand for them). **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, static gates.
 
 ## Owed defects found by R5 lanes
 
