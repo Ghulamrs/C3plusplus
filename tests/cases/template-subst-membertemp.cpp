@@ -1,6 +1,6 @@
 // R5-e: a class template building a temporary of its own member type in functional form, `iterator(data, j)` - which the
-// read takes for a dependent-name call - read off, passed on, discarded, of a class with a destructor (the ledger's), and of
-// a member type naming a dependent base's; made from the read under -templates=subst.
+// read takes for a dependent-name call - read off, passed on, discarded, returned, of a class with a destructor (the ledger's),
+// and of a member type naming a dependent base's; made from the read under -templates=subst.
 #include "lifetime.h"
 
 struct L { int v; L(int a, int b); L(const L &o); ~L(); };
@@ -29,6 +29,8 @@ template <class T> struct Table : Base<T> {
     void drop(int j) { (void)iterator(data, j); }
     int ledger(int a, int b) const { return item(a, b).v; }
     int viaBase(int j) { return cursor(data, j).at(); }
+    iterator from(int j) { return iterator(data, j); }
+    item made(int a, int b) const { return item(a, b); }
 };
 
 int main() {
@@ -40,5 +42,6 @@ int main() {
     t.data[2] = 7;
     t.drop(0);
     printf("%d %d %d %d %d\n", t.peek(1), t.pass(2), t.ledger(3, 4), t.viaBase(0), z.v);
+    printf("%d %d\n", t.from(2).at(), t.made(5, 6).v);
     return 0;
 }
