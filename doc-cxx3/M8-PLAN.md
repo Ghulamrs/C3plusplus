@@ -10957,3 +10957,53 @@ sixteen citations (ParserType.cpp +4: 2140, 2161, 2204, 2217, 2232, 2239, 2299, 
 +3: 3138, 3190, 3895; +52: 5748), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date.
 **Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); the REF's x86_64-windows censuses (the new tree's are above).
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-m, first step: a constructor's member initialisers (lane m8r5m1, 2026-12-01)
+
+Base f306429d (wave m6d-w62's tip). REF built from it on Linux. **src/ 39 lines added, 0 deleted** (Templates.cpp +38,
+Templates.h +1). Four commits. **0a186560, the census split (counts only):** substShape's MemInit refusal ends "; <shape>"
+(`Templates::memInitShape`, by the bound class's member or base the entry names: a scalar member from an expression, value-
+initialised or from a list; a class member by its constructor, from a local or a parameter, value-initialised; a base by its
+constructor; the class itself (delegating); a reference member; an array member; no member or base). **5c1fedbb, the largest
+shape made:** a scalar member's `: m(v)` or `: m()` (arithmetic, enumeration, pointer, member pointer; not in an anonymous
+union or a virtual base) passes substShape, so the lowering's memberInits stores the typed value, in declaration order, as it
+does the replay's - no constructor chosen, nothing recorded; refused by name beside a member's own initialiser (`int x = 5;`:
+the replay makes it the constructor's entry in memberDefaults_). **3d6848d2:** refused by name in a class with a base or a vptr
+(5c1fedbb made 7 run.sh cases under the flag die "a vptr the parser recorded no store for" / "a base built by no constructor
+the parser recorded": the made constructor has neither record). 4bf197a3 and 3d6848d2 re-point four EXCLUSIONS citations
+(Templates.cpp 3350, 3402, 4107, 5960).
+
+**THE MEASURE** (x86_64-linux, `-templates=subst`, the census env; `boxkit/m8r5m1-cen.sh` with -check=templates,
+`m8r5m1-cen0.sh` without). The split at 0a186560, self-host member door, MemInit first reasons **9,405**: a scalar member
+from an expression **8,107**, a class member by its constructor 1,002, a class member from a local or a parameter 131, a
+scalar member value-initialised 70, a base 57, a class member value-initialised 31, a reference member 7 (no delegating, no
+array); alone by kind (R5-a's) 11,587. At 4bf197a3 (before 3d6848d2's refusal): MemInit first reasons 9,405 -> **1,481**
+(the scalar shapes 8,177 -> 0; "a class member from a local or a parameter" 131 -> 378 - bodies whose later entry is one),
+alone by kind 11,587 -> 3,917; classes 78,947 / 0; frame differ 59 (the REF's four units, R5-c's (a)); made differ 39 -> 250,
+all "replayed: an exception specification or landing pads" (a covered constructor with a guard replays: madeWithoutReplay).
+**At 3d6848d2, without -check (the falling-back measure), self-host 102 units rc 0: falling back 81,502 (REF f306429d) ->
+74,085 - 7,417 bodies made** (members 42,831 -> 35,386, functions 1,131 unchanged); member made with no replay 18,355 ->
+25,800; classes **78,947 made / 0 replayed** both (not risen); "replayed: an exception specification or landing pads" 98 -> 309.
+The split after it is owed (the -check census of 3d6848d2 was not re-run in the hour); **next by count:** a class member by
+its constructor (1,002 first reasons, R5-e's action), then a class member from a local or a parameter (its copy constructor).
+
+**Probe `template-subst-meminit`** (tests/cases/lifetime.h; `Pair<T>`'s two constructors out of declaration order, `: a()`,
+`Guarded<T>` whose later scalar entry throws after its class member `L` is built): **g++ on Linux (the oracle) = .expected**,
+cxx3 plain and under the flag = .expected, **LEDGER built=2 gone=2 live=0 double=0 phantom=0 over=0 lost=0**;
+`-check=templates` classes 3 made / 0 replayed, member (5) covered, frame/shell (5) equal, made (4) equal and 1 "replayed:
+landing pads" (Guarded's throwing constructor: the guard is the replay's, as above). Its .nonames gives
+template-subst-thismember's reason.
+
+**Gate (Linux, at 3d6848d2 against REF f306429d; g++ the probe's oracle):** g++ -Werror rc 0 (each of the three builds); FULL
+self-compile stage 0 **102 of 102** (199 s; 207 s at 4bf197a3); identical.sh x86_64-linux -O0/1/2 under `-templates=subst`
+**3,138 compared, 0 differ** (4bf197a3: 21 differ, the 7 cases above - 3d6848d2's cause); run.sh plain **1,412 / 0** at
+4bf197a3 (3d6848d2 adds a refusal on the flag's path alone); run.sh under the flag **1,412 / 0** at 3d6848d2 (4bf197a3:
+1,405 / 7, the cases above); tests/subst.sh **2 FAIL lines, both the REF's own**: template-subst-spec and
+template-subst-fwdclass expect the exact line "subst (1): replayed: an operator, an assignment or a return over a class's
+object", which R5-d's operatorShape suffix (`; binary `+` left, ...`, `; a return, ...`) moved - f306429d prints the same lines
+as 3d6848d2 for both; owed to R5-d's expectations, not moved here; ceiling self 26 of 26; static at 4bf197a3 (3d6848d2 moved only
+the four citations, re-pointed): exclusions 130 sites 0 uncited / 0 stale, comments 0 over, memory gate, ast-residue,
+replay-residue rc 0, ide up to date. **Owed by name (past the hour):** identical.sh plain on x86_64-linux and both ways on
+x86_64-windows, arm64-darwin and tms6747; the -check=templates censuses at 3d6848d2 (suite and self-host, both ABIs) and
+the split after the shape; run.sh plain and static re-run at 3d6848d2; cl /W4 /WX, names.sh, overload.sh; clang's
+.expected for the probe. No accepted lines, no wave-expected rows.
