@@ -11256,3 +11256,30 @@ not dependent"** (the split's answer: no specialization-not-completed, void, arr
 target), a placement `new` of a class through the program's allocation function 113 (the scalar rows 64 -> 0, as meant), and
 `new (p) T(args)` of a class 2. **tests/run.sh at 0d519aba: 1,388 passed, 0 failed plain and under the flag** (1,010 printed,
 374 refused), each alone. **Still owed (Windows):** names.sh both ways (the hour). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
+
+## R5, slice R5-i, fourth step: delete of a class the read saw incomplete (lane m8r5i6, 2026-12-01)
+
+Base d57109cc (m8-r5i3; src = 5d6ec37d's). Windows only, cl's cxx3-msvc.exe. **src/ 5 lines added, 3 deleted** (Templates.cpp).
+**What the 1,849 were** (a debug build, never committed, printing newShape's type): not a class completed after the read, but
+`<__tree>`'s `delete static_cast<__tree_node<V> *>(n)` (erase, destroy; 70 in ParserExprNew.cpp alone). The read names
+`__tree_node<$T0>` over the parameters as a shallow id, and the read's end clears its arguments (`readIds_` keeps them for the
+class door), so `substitute(s, made)` at Mapped handed back the cleared shallow class - incomplete, no specialization, and
+"not dependent" by dependentType. **08453c4a:** `Templates::boundDelete` takes a made type that is such an id by `need()` (Made at
+`p_.at_`, as the replay's makeId makes it reading the id) and checks the substitution carried; newShape's delete row asks
+Declared. Probe `template-subst-delete-incomplete` (List<Val>/VList<Val> deleting `static_cast<Node<T> *>(x)` and
+`static_cast<VNode<T> *>(x)`, a virtual destructor, Node and VNode declared before the lists and completed after; Own<Rec> made
+while Rec was incomplete): **clang 19.1.5 (x86_64-windows) = .expected = cxx3 plain = under the flag, LEDGER built=14 gone=14,
+0s**; under -check frame (4) equal, classes 4 made / 1 replayed (VNode, a virtual function - the class door's, not this step's);
+the two destroy members move from the delete row (base) to the cast row, as in the self-host. cl /W4 /WX **0 warnings** (105 s).
+**Self-host census (x86_64-windows, 102 units, rc 0 each), without the check:** falling back **72,136 -> 72,136** (members
+33,285, unchanged), member substituted with no replay 28,181 -> 28,181: **no body newly made** - each of the 1,849 meets the
+`static_cast<__tree_node<V> *>(n)` under it next. **With `-check=templates`:** classes 79,649 made / **0 replayed**; **frame
+differ 0**; covered 28,491 (unchanged); new/delete first reasons **1,964 -> 115** (the "another type" row 1,849 -> 0; the 113
+placement `new`s of a class and `new (p) T(args)` 2 left); **"a cast to a type other than an arithmetic type or void under the
+binding, which the replay converts" -> 1,907** (under 923 at the base: all 1,849 moved there; every other top row identical).
+**The next step (R5-i's fifth, or R5-f's):** `valueCast` - a static_cast of a pointer to a base (`__tree_link *`) to a pointer to
+a bound class derived from it, the downcast's offset the class's; then these 1,849 bodies are made. exclusions --check (box
+python): 131 sites, 0 uncited, 0 stale; outside 554 / broken 95, arm64 4 (five Templates.cpp citations re-pointed +2: 3523,
+3575, 4280, 5844, 6140). RUNOWED **Owed (Windows):** names.sh both ways. **Owed to Linux:** identical.sh four
+targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments:
+the changed group is three lines). Scripts `boxkit/m8r5i6-{wb,wj,ws,cen,pr,chain}.sh`.
