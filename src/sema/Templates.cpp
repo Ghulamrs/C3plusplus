@@ -1235,17 +1235,45 @@ bool Templates::overRead(const Type *read) const {
 // `t`, `*p`, `p[i]` or `(t)` where `t` names a bound class (a reference to one) and `p` a pointer to one: no copy is made of it.
 // Without a class bound, the class is one the read named over the parameters (`basic_string<C> &`), which an id answers.
 bool Templates::boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const {
+    bool unnamed = false;
+    return boundObjectType(id, s, classBound, &unnamed) != nullptr || unnamed;
+}
+
+// boundObject's class, its cv kept; null with `unnamed` where it is `*e` or `e[i]` of no resolved name.
+const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Node n = st.node(id);
-    if (n.kind == syntax::Kind::Paren && n.count == 1) return boundObject(st.child(id, 0), s, classBound);
+    if (n.kind == syntax::Kind::Paren && n.count == 1) return boundObjectType(st.child(id, 0), s, classBound, unnamed);
     const bool deref = (n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2);
     const syntax::NodeId named = deref ? st.child(id, 0) : id;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
-    if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return deref;
+    if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = substitute(s, r->second.type).type;
     if (t->isReference()) t = t->referent();
     if (deref) t = t->isPointer() ? t->pointee() : nullptr;
-    return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type));
+    return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
+}
+
+// R5-d: `a = b` of one class, each a name, `*p` or `p[i]` boundObject answers - the operator= assignValue calls (copyAssignFor,
+// the lvalue's), or the class's bytes; on `assigns` by the value's node, as `a.m = b.m`'s.
+std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
+                                   std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *to = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    const Type *from = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete())
+        return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
+    const Type *cls = to->unqualified();
+    const Signature *op = p_.copyAssignFor(cls, false);
+    if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference()))
+        return "an assignment over a class's object whose operator= is other than public or by reference, which the replay checks";
+    if (op == nullptr) {
+        const Signature *mv = p_.classes_.moveConstructorOf(cls);
+        if (mv != nullptr && !mv->implicit) return "an assignment over a class's object whose copy assignment its move constructor deletes";
+    }
+    if (op != nullptr) (*assigns)[st.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
+    return std::string();
 }
 
 // `(T)e`, `T(e)` or `static_cast<T>(e)` to an arithmetic type or void, its record the read's under the binding (castRecord),
@@ -1356,6 +1384,36 @@ const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Subs
     return "an element or *p of a name, of a class not bound";
 }
 
+// R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
+const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(call).count == 0) return "none";
+    syntax::NodeId c = st.child(call, 0);
+    while (st.node(c).kind == syntax::Kind::Paren && st.node(c).count == 1) c = st.child(c, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(c.v);
+    const bool resolved = r != p_.resolutions_.end();
+    if (st.node(c).kind == syntax::Kind::Member) {
+        if (boundObjectClass(c, s) != nullptr) return "a member of a bound class through . or ->";
+        if (thisObjectClass(c, s) != nullptr) return "a member of a bound class through this";
+        if (st.node(c).count != 1) return "a member of another object";
+        syntax::NodeId o = st.child(c, 0);
+        while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(o.v);
+        if (st.node(o).kind == syntax::Kind::This) return "a member through this, of a class not bound";
+        if (k != p_.resolutions_.end() && k->second.what == Parser::Resolved::Member) return "a member of a data member through implicit this";
+        if (st.node(o).kind == syntax::Kind::Name) return resolved ? "a member of a name, resolved" : "a member of a name, unresolved";
+        return resolved ? "a member of another object, resolved" : "a member of another object, unresolved";
+    }
+    if (st.node(c).kind != syntax::Kind::Name) return "other";
+    const std::string &t = st.text(c);
+    if (!resolved) return (st.node(c).marks & syntax::DependentName) != 0 ? "a dependent name" : t.find("::") != std::string::npos ? "a qualified name, unresolved" : "a name, unresolved";
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(call.v);
+    const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
+    if (w.hasThis) return w.indirect ? "an implicit member through this, virtual" : "an implicit member through this";
+    if (w.owner != nullptr) return "a static member";
+    return t.find("::") != std::string::npos ? "a free function, qualified" : "a free function";
+}
+
 // R5-b: `p[i].~T()` of a bound class `d` with a destructor - the parser's destructorCall ([class.dtor]/14): its destructor by
 // symbol, the object's address as `this` (Typer::boundCall). Why it replays, or empty with the call kept.
 std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
@@ -1405,6 +1463,30 @@ const char *Templates::memberObjectShape(syntax::NodeId member, const Substitute
     for (std::size_t q = 0; q < s.to.size(); q++)
         if (c->unqualified() == boundTo(s.to[q])->unqualified()) return "a local or parameter of a bound class";
     return "a local or parameter of a class not bound";
+}
+
+// R5-d's census: the node (its kind, operator and the class operand's place) and the operand's form - counts only.
+std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const {
+    typedef syntax::Kind Kind;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Kind k = st.node(op).kind;
+    std::string out = k == Kind::Return ? "a return" : std::string(syntax::kindName(k)) + " `" + st.text(op) + "`";
+    if (st.node(op).count == 2) out += st.child(op, 0).v == operand.v ? " left" : " right";
+    syntax::NodeId o = operand;
+    while (st.node(o).kind == Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const bool deref = (st.node(o).kind == Kind::Unary && st.text(o) == "*" && st.node(o).count == 1) || (st.node(o).kind == Kind::Subscript && st.node(o).count == 2);
+    const syntax::NodeId named = deref ? st.child(o, 0) : o;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
+    if (st.node(named).kind != Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr)
+        return out + ", its operand an element or *p of " + (st.node(named).kind == Kind::Name ? "a name unresolved" : syntax::kindName(st.node(named).kind));
+    const Type *t = substitute(s, r->second.type).type;
+    const bool ref = t->isReference();
+    if (ref) t = t->referent();
+    if (deref) t = t->isPointer() ? t->pointee() : t;
+    bool bound = false;
+    for (std::size_t q = 0; q < s.to.size(); q++) bound = bound || t->unqualified() == boundTo(s.to[q])->unqualified();
+    return out + ", its operand " + (deref ? (st.node(o).kind == Kind::Subscript ? "p[i]" : "*p") : ref ? "a reference" : "a name") +
+           (bound ? " of a bound class" : " of a class not bound");
 }
 
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
@@ -1473,11 +1555,49 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     return std::string();
 }
 
+// R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class with no type-dependent part:
+// the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it on `this`.
+std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen, const Type **full) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Parser::Resolved &r = p_.resolutions_.at(call.v);
+    const std::string &t = st.text(st.child(call, 0));
+    const std::string name = st.node(st.child(call, 0)).kind == syntax::Kind::Member ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : t;
+    if (r.indirect || r.vslot >= 0) return "a virtual member function called through `this`, which the replay calls through its slot";
+    if (r.type == nullptr || !r.type->isFunction() || r.type->params().empty() || name.find_first_of(":<~ ") != std::string::npos)
+        return "a member call through `this` by a qualified, operator or template name, or one the read recorded no function type for";
+    const Type *ft = substitute(s, r.type).type;
+    const Type *self = ft != nullptr && ft->isFunction() && ft->params()[0]->isPointer() ? ft->params()[0]->pointee() : nullptr;
+    const Type *made = self != nullptr ? self->unqualified() : nullptr;
+    bool own = false;
+    for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
+    if (!own || p_.dependentType(ft))
+        return "a member call through `this` of a base's function or one the binding does not carry";
+    bool scalars = !ft->isVariadicFn() && (ft->returns()->isVoid() || ft->returns()->isScalar()) && st.node(call).count == ft->params().size();
+    for (std::size_t q = 1; scalars && q < ft->params().size(); q++) scalars = ft->params()[q]->isScalar();
+    if (!scalars) return "a member call through `this` of a function over a class, a reference, a default or variadic arguments";
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(made->unqualified()->tag() + "::" + name);
+    const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
+    for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
+        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+        if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.isVirtual || f.deleted || f.returns != ft->returns()) continue;
+        *chosen = (*set)[k], *full = ft;
+        return std::string();
+    }
+    return "a member call through `this` whose function the bound class does not declare with the read's signature";
+}
+
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
                                   std::vector<syntax::NodeId> *requests) {
     typedef syntax::Kind Kind;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
+    // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
+    const Type *const madeClass = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    const auto staticOfBound = [&](syntax::NodeId call) {
+        const std::string &f = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
+        return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
+               f.find_first_of(":<") == std::string::npos && p_.lookup_.overloadsOf(madeClass->tag() + "::" + f) != nullptr;
+    };
     bool classBound = false;
     for (std::size_t q = 0; q < s.to.size(); q++) classBound = classBound || boundTo(s.to[q])->isStructOrUnion();
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
@@ -1492,8 +1612,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
-            for (std::uint32_t c = 0; op && c < n.count; c++)
-                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound)) return "an operator, an assignment or a return over a class's object";
+            const std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns) : std::string("-");
+            for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
+                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
+                    return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
@@ -1568,20 +1690,36 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Do: case Kind::For: case Kind::Break: case Kind::Continue: case Kind::Null: case Kind::Var: case Kind::Function:
                 continue;
             case Kind::Call: {
+                if (nondependentCall(id).empty() && staticOfBound(id))
+                    return "a static member function of the bound class called by name, whose read symbol names one specialization's; its callee a static member";
                 if (nondependentCall(id).empty()) continue;
                 std::size_t chosen = 0;
                 const syntax::NodeId callee = n.count != 0 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
+                const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
+                bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
+                                self->second.what == Parser::Resolved::Call && self->second.hasThis && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+                for (std::uint32_t c = 0; implicit && c < n.count; c++)
+                    implicit = (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+                if (implicit) {
+                    const Type *full = nullptr;
+                    const std::string why = implicitMemberCall(id, s, &chosen, &full);
+                    if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
+                    (*calls)[id.v] = chosen, (*members)[id.v] = full;
+                    if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
+                    continue;
+                }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && boundObjectClass(callee, s) != nullptr) {
                     const Type *full = nullptr;
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
-                    if (!why.empty()) return why;
+                    if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
                 const std::string why = dependentCall(id, s, &chosen);
                 if (why == DeducedCall) { requests->push_back(id); continue; }
-                if (!why.empty()) return why;
+                if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
                 continue;
             }
@@ -2757,7 +2895,8 @@ bool Templates::madeMember(const PendingBody &body) {
     bool cx = p_.constant_.constexprCtorSymbols_.count(sp.symbol) != 0;     // slice 3y: a constexpr member replays by name
     for (std::size_t t = body.start; t < p_.tokens_.size() && !p_.tokens_[t].is("(") && !cx; t++) cx = p_.tokens_[t].is("constexpr");
     why = cx ? "a constexpr member, whose constant the definition's path keeps"
-        : wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : membersBuilt(body, sp.symbol, &built, &guards, s);
+        : wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
+    if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
         p_.noteChosen(built[q].second.first);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.first, built[q].second.second, false, false });
@@ -2768,6 +2907,41 @@ bool Templates::madeMember(const PendingBody &body) {
     }
     replayCensus_["member: replayed: " + why]++;
     return false;
+}
+
+// The replay folds a const arithmetic local's initialiser, and a call there to a body still held makes that body at once
+// (Constexpr::instantiateForConstant), ahead of its batch: the made body would emit it later. Such a body replays.
+std::string Templates::foldsHeld(const std::string &symbol) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Bound &b = bound_.at(symbol);
+    std::set<std::string> callees;
+    for (std::vector<syntax::NodeId> work(1, b.read); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        const std::unordered_map<std::uint32_t, Local>::const_iterator l = n.kind == syntax::Kind::Var ? p_.declaredLocals_.find(id.v) : p_.declaredLocals_.end();
+        if (l == p_.declaredLocals_.end() || n.count != 1 || l->second.type == nullptr) continue;
+        const Type *t = p_.dependentType(l->second.type) ? substitute(b.s, l->second.type).type : l->second.type;
+        if (t == nullptr || !t->isConst() || !(t->isInteger() || t->isFloating())) continue;
+        for (std::vector<syntax::NodeId> in(1, st.child(id, 0)); !in.empty(); ) {
+            const syntax::NodeId e = in.back();
+            in.pop_back();
+            for (std::uint32_t c = 0; c < st.node(e).count; c++) in.push_back(st.child(e, c));
+            const std::map<std::uint32_t, std::size_t>::const_iterator k = b.calls.find(e.v);
+            const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(e.v);
+            if (st.node(e).kind != syntax::Kind::Call) continue;
+            if (k != b.calls.end()) callees.insert(p_.lookup_.functions_[k->second].symbol);
+            else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
+        }
+    }
+    for (std::size_t i = 0; i < specializations_.size() && !callees.empty(); i++)
+        for (std::size_t q = 0; specializations_[i].isClass && q < specializations_[i].bodies.size(); q++) {
+            const std::size_t w = specializations_[i].bodies[q].which;
+            if (w < p_.lookup_.functions_.size() && callees.count(p_.lookup_.functions_[w].symbol) != 0)
+                return "a const local's initialiser calling a held member body, which the replay's fold makes ahead of its batch";
+        }
+    return std::string();
 }
 
 // A constructor made from the read builds each class-typed member the list leaves as the replay's constructMember does: by its
