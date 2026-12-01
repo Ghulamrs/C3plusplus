@@ -1,0 +1,2 @@
+x86_64-linux  main's static local `raw`: cxx1 names a function-local static by its function's symbol and the object's own, `main.raw`, where Itanium spells it `_ZZ4mainE3raw` - the difference CLAUDE.md's history "A function-local static is named `f.n`" records.
+x86_64-windows  the same static: cxx1's name for it differs from cl's `?raw@?1??main@@9@4PANA` - the same recorded difference.

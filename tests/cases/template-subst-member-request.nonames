@@ -1,0 +1,2 @@
+x86_64-linux  cxx1 emits the C1 form of Cell<double>'s, Cell<int>'s and Cell<long long>'s implicit constructor beside the C2, and std::move<double&> from this library's <utility> - the differences template-subst-thismember.nonames and template-subst-classmove.nonames record.
+x86_64-windows  std::move from this library's <utility> is an emitted function, clang's library inlines it - a header difference.
