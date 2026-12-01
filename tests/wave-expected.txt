@@ -5,3 +5,27 @@
 # lets a WORSE row through only for a case named here at tms6747 2. A wave empties this file when it lands.
 # m6d-w65: new cases, skipped by identical as new - template-literal-to-pointer-ref template-second-base-call (m8-def1)
 # m6d-w65: the batch's new probes, likewise - template-subst-adlcall -sizeof -thisbase -thisclass -thisref -delete-incomplete -downcast
+template-literal-to-pointer-ref arm64-darwin 0 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref arm64-darwin 1 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref arm64-darwin 2 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref tms6747 0 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref tms6747 1 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref tms6747 2 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref x86_64-linux 0 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref x86_64-linux 1 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref x86_64-linux 2 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref x86_64-windows 0 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref x86_64-windows 1 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-literal-to-pointer-ref x86_64-windows 2 a string literal binding const T& with T = const char * - main refused it (bindReference checked the array before decaying it); clang's answer
+template-second-base-call arm64-darwin 0 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call arm64-darwin 1 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call arm64-darwin 2 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call tms6747 0 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call tms6747 1 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call tms6747 2 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call x86_64-linux 0 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call x86_64-linux 1 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call x86_64-linux 2 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call x86_64-windows 0 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call x86_64-windows 1 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
+template-second-base-call x86_64-windows 2 a second non-dependent base's function called by name in a class template - main refused it (searched the first base only); clang's answer
