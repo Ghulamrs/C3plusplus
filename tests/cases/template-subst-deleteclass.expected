@@ -1,0 +1,16 @@
+~A 1
+~A 2
+2
+~B 3
+~D 5
+~B 4
+~D 7
+~B 6
+~B 8
+2
+~D 10
+~B 9
+~A 11
+12
+27
+LEDGER built=11 gone=11 live=0 double=0 phantom=0 over=0 lost=0

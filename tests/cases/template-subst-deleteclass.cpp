@@ -1,7 +1,6 @@
 // R5-i: a class template's member that `delete`s its T where T is a class - made under the binding: a destructor called
 // by symbol then the global operator delete, a virtual one through its deleting slot (a derived object through its base),
 // a class with constructors and no destructor, one with neither, and a null pointer; the ledger balances.
-#include <new>
 #include "lifetime.h"
 
 struct A { int v; A(int x); ~A(); };
