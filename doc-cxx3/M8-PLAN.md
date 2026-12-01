@@ -11490,3 +11490,19 @@ wrong answer of this slice, root not found in the hour; the slice is not ready t
 name):** identical plain, run.sh both ways, tests/subst.sh, the -check=templates suite censuses on both ABIs, cl, names.sh,
 overload.sh; the frame differ +2 above.
 No accepted lines, no wave-expected rows.
+
+**R5-l's two findings to 0 (lane m8r5l2, 2026-12-01).** REF a g++ build of 6f1ea373; log `boxkit/m8r5l2-handover.md`.
+**(1) identical's 12 differ:** not a `sizeof` folded wrongly - NEW did not compile `typename-dependent-member` under the flag at all.
+`U<T>::w`, `return X::value + (int)sizeof(typename X::type);`, was replayed before R5-l because of its sizeof; made now, its
+`X::value` has no resolution in the member door, so the Typer left it and the `+` untyped ("outside the SSA lowering: a 'binary'
+the typer did not type"). Refused by name in substShape, the member door alone: "a qualified name the read did not resolve
+(`X::value`), which the Typer leaves untyped" (6f5e8a7e, held to the member door by f35c56a8 - unheld it took 296 function-door
+bodies the census had covered). The first reason of 721 member bodies, every one refused later anyway: **no body lost** (member
+covered 35,148, function door 3,995 = R5-l's). **(2) frame differ 441:** the two ParserInit.cpp "differ: a local" were layFrame's
+missing branch for a local laid in a slot a closed scope gave back - m8r5ol2's cause; its mend 96611773 brought here (aca9eabd).
+**src/ +5 -1** (Templates.cpp). EXCLUSIONS: the five Templates.cpp citations +4 (c0c4ed72).
+**Gate (Linux, f35c56a8; plain legs on c0c4ed72's exe, substShape running only under the flag):** g++ -Werror rc 0; probe NEW -S =
+REF -S, runs = .expected; census x86_64-linux self-host: 102 rc 0, classes 79,592 / 0 replayed, **frame differ 439 = the REF's**,
+made differ 251 = the base's, falling back 105,299 (R5-l's 105,296 +3: SFINAE trials +10); static at c0c4ed72: exclusions 131
+sites 0/0, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; FULL
+self-compile 102 of 102 at c0c4ed72; identical **plain** four targets -O0/1/2 **15,840 / 0 differ**.

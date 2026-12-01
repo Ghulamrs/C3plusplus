@@ -545,7 +545,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const std::pair<TypeId, bool> to = p.tmpl_.castRecord(id, binding);
     if (n.castType != to.first || n.castXvalue != to.second) return "the cast's type";
     const auto k = p.keywordValues_.find(id);
-    if (k != p.keywordValues_.end() &&
+    const bool sized = !binding.empty() && p.tmpl_.sizedUnder(p.tmpl_.bound_.at(binding).s, n.syntax) != nullptr;     // record's R5-l fold
+    if (k != p.keywordValues_.end() && !sized &&
         (!n.folded.has || n.folded.value != k->second.first || p.types_.type(n.folded.type) != k->second.second))
         return "the folded value";
     const auto lit = p.literalTokens_.find(id);
