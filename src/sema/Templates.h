@@ -179,6 +179,8 @@ public:
     std::vector<std::size_t> seatedOrder(std::size_t n) const;
     const Type *makeClass(const TemplateDecl &decl, const std::string &tag, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                           const std::vector<TemplateArg> &args, const Packs &packs, std::size_t pos);
+    const Type *heldForRead(const TemplateDecl &decl, const std::string &tag, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                            const std::vector<TemplateArg> &args, const Packs &packs, std::size_t pos);
 
     // **The census of the doors** (M8.0): what each instantiation was, counted where it is made; CXX1_TEMPLATE_CENSUS prints it.
     enum Door { FunctionBody, ClassBody, MemberBody, MemberTemplate, DependentBase, SfinaeTrial, SfinaeFailed, AliasId,

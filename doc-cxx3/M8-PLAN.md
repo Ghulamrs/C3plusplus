@@ -10939,7 +10939,7 @@ first form's tree only, which is not the patch: **owed** on the patch's tree, wi
 calls are not taken as a function template's (fnTemplates_ by the unqualified name). Owed to Linux as every R5 step. No accepted
 lines, no wave-expected rows.
 
-## R5, slice R5-c step (2): a function template called from a template body under the flag - mended, not landed (lane m8r5c6, 2026-12-01)
+## R5, slice R5-c step (2): a function template called from a template body under the flag - mended (lane m8r5c6), landed on Windows (lane m8r5c7), 2026-12-01
 
 Base cae3a156 (m8-r5c5; m8r5c5's patch discarded, kept in `boxkit/m8r5c5-movearg.patch`), Windows only (cxx3-msvc.exe built
 with cl, clang 19.1.5 the oracle). The wave gate m6dw62h held the box from 09:35 past 09:56; this lane went on after 20 minutes.
@@ -10963,3 +10963,15 @@ and step (2)'s second half - read only: `nondependentCall` (Templates.cpp:933) a
 `std::`/namespace-qualified), and `dependentCall` takes only an unqualified DependentName - a qualified ordinary call has no
 ranking at the instantiation yet; to be counted by callee. **Owed:** Linux (run.sh, selfc 102/102, ssa), names.sh, the census.
 No accepted lines, no wave-expected rows.
+
+**Landed (lane m8r5c7, Windows only, on the tree of the commit that carries this - 97d61a56 plus the patch):** the box held by
+gate m6dw62h until 10:37; cxx3-msvc.exe built with cl /W4 /WX, 0 warnings (135 s). t1's four (QA-QD) print 3, 0, 8 0, 2 0 plain
+and under `-templates=subst`; probe `template-subst-move-read` = clang 19.1.5 (3 4 8 2 42) both ways. tests/run.sh on Windows
+1,384 passed, 0 failed plain and under the flag (1,007 printed, 373 refused as recorded); overload.sh 46 agreed, 0 differed
+both ways; `python tools/exclusions --check` 130 sites, 0 uncited, 0 stale. Self-host census (x86_64-windows, -templates=subst
+-check=templates, 102 sources, rc 0 all): falling back 104,671 = the base's at ef313702 (**0 bodies made** beyond the base - the
+mend refuses nothing new and makes nothing new in the compiler's own sources); Call first reasons 15,076 = the base's (7,118 a
+free function, qualified; 3,344 a dependent name; 969 a static member; 829 a qualified name, unresolved); classes 78,722 made,
+0 replayed (none risen); frame differ 0. **Not run:** names.sh (the hour). **Owed to Linux:** the identical four targets both
+ways, the x86_64-linux censuses (suite and self-host), the FULL self-compile (selfc 102/102), g++ -Werror, subst.sh, the static
+gates (make test's four, the comment cap); names.sh both ways on Windows.

@@ -554,6 +554,7 @@ const Type *Templates::makeId(const std::string &name, const std::vector<Templat
         vals.push_back(args[k].isType || args[k].isPack ? 0 : args[k].value);
         if (args[k].isPack && k < packed.size()) packed[k] = PackMembers(args[k].pack), packed[k].values = args[k].packValues;
     }
+    if (p_.patternUses_) return heldForRead(decl, tag, types, vals, args, packed, pos);     // in a read, held as the replay's door holds it
     const Parser::Nesting deep(&p_, pos, "template instantiation");
     if (made != nullptr) *made = true;
     return makeClass(decl, tag, types, vals, args, packed, pos);
@@ -4406,22 +4407,26 @@ const Type *Templates::instantiateClass(const TemplateDecl &decl, std::size_t po
         asked(tag, pos);
         return had;
     }
-    // A class cannot be unmade when the read's layer goes: one the program has not asked for is held incomplete under its tag;
-    // what needs its members refuses there by name, and the read is made again with the class made below it (makeWanted).
-    if (p_.patternUses_) {
-        Type *named = p_.types_.structType(Kind::Struct, tag);
-        if (!named->isSpecialization()) {
-            named->setSpecialization(decl.name, args);
-            named->setTemplateNamespace(decl.ns);
-            named->noteClassKey(decl.classKey);
-        }
-        if (!named->isComplete()) {
-            p_.readHeld_.insert(named);
-            if (held_.count(named) == 0) held_[named] = Held{ decl, binding, values, args, packs, pos };
-        }
-        return named;
-    }
+    if (p_.patternUses_) return heldForRead(decl, tag, binding, values, args, packs, pos);
     return makeClass(decl, tag, binding, values, args, packs, pos);
+}
+
+// A class cannot be unmade when the read's layer goes: one the program has not asked for is held incomplete under its tag;
+// what needs its members refuses there by name, and the read is made again with the class made below it (makeWanted).
+const Type *Templates::heldForRead(const TemplateDecl &decl, const std::string &tag, const std::vector<const Type *> &binding,
+                                   const std::vector<long long> &values, const std::vector<TemplateArg> &args, const Packs &packs,
+                                   std::size_t pos) {
+    Type *named = p_.types_.structType(Kind::Struct, tag);
+    if (!named->isSpecialization()) {
+        named->setSpecialization(decl.name, args);
+        named->setTemplateNamespace(decl.ns);
+        named->noteClassKey(decl.classKey);
+    }
+    if (!named->isComplete()) {
+        p_.readHeld_.insert(named);
+        if (held_.count(named) == 0) held_[named] = Held{ decl, binding, values, args, packs, pos };
+    }
+    return named;
 }
 
 // The class `tag` made for good: its partial chosen, its body read under the arguments, its member bodies owed.
