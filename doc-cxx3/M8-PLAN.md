@@ -11208,3 +11208,53 @@ value, a local or parameter by name ..., its operand a reference of a bound clas
 **subst.sh at 896ef920: 0 failed** (ceiling self 26 of 26).
 **Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); clang's .expected for the probe; the x86_64-windows and suite
 `-check=templates` censuses. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r5f1-{ship,build,cen,sum,gate,chain}.sh`.
+## R5, slice R5-m, second step: class members and bases (lane m8r5m2, 2026-12-01)
+
+Base 52bd6662 (wave m6d-w62's tip). REF built from it on Linux. **src/ 114 lines added, 30 deleted** (Templates.cpp +109 -28,
+Templates.h +5 -2). **c605a0df, a class member by its constructor and from a local or a parameter:** substShape passes `: m(args)`
+of a member whose class has constructors (constructedClass; not an array, an anonymous union's or a virtual base's; still refused
+by name beside a member's own initialiser and in a class with a base or a vptr); `Templates::membersBuilt`, which already recorded
+the default constructor of each class member the list leaves, now finds the list's entries among the read's children and asks
+`memberConstructor` for each one named: the arguments typed under the binding (callArgTypes, from child 0), the member class's
+constructor set ranked as requestCall ranks a deduced call's (`rankedBest`, factored out of requestCall with its reasons
+unchanged), the best one public, not deleted, taking every argument written (no defaults) and binding each as it is
+(`bindsAsItIs`: a scalar by value, a reference to an lvalue of its own type); recorded under `symbol|m|<the entry's position>`
+as constructMember keys it, with constructMember's signature, so the lowering's buildMember calls it in declaration order and
+guards it as the replay does. A class with no copy constructor of its own copied from an object of its type is constructMember's
+`$bytes`. **4ed4f9b7:** a class member with no constructor at all copied from a local of its own type (`: p(q)`) passes (memberInits
+copies it as its bytes; no record). **8f85b436:** memberConstructor's `return *chosen = nullptr, std::string();` made cxx3's own
+self-compile refuse Templates.cpp ("a class copied on return from what is not an object") - written as two statements; a member
+class with a constructor template is made where no constructor template deduces for the entry's arguments (deduceTemplateArguments
+under the class's binding, as instantiateViableMemberTemplate asks), else refused by name. c1045bfa re-points four EXCLUSIONS
+citations (Templates.cpp 3492, 3544, 4249, 6102). **Bases (57) not reached in the hour**: a base's entry needs the made
+constructor to record `^B` and `~B` and, with a vptr, the stores - the refusal "in a class with a base or a vptr" stands.
+
+**THE MEASURE** (x86_64-linux self-host, `-templates=subst`, the census env without -check, `boxkit/m8r5m2-cen0.sh`, 102 units rc 0
+both): **falling back 74,092 (REF 52bd6662) -> 73,813, -279 bodies** (members 35,385 -> 35,085; sfinae-trials 34,558 -> 34,578,
++20 - the constructor-template deduction memberConstructor asks is counted as a trial; defaults 982 -> 983); member made with no
+replay 25,802 -> **26,113 (+311)**; classes **78,947 made / 0 replayed** both (not risen). The bodies that moved to another first
+reason: "a class member's mem-initialiser: ... an argument whose value category the read does not decide here" **383** (callArgTypes'
+argumentCategory: a string literal, a name that is no local, `a.b.c` - the next step's), "an exception specification or landing
+pads" 310 (= the REF's 310: a constructor whose member has a destructor in the read replays, madeFromRead), "beside a candidate
+over a class that takes a temporary" 6, "a constructor template deduces for" 4. The -check census split by shape at this commit
+is owed (MemInit first reasons were 1,002 / 131 / 57 at 0a186560).
+
+**Probe `template-subst-meminit-class`** (tests/cases/lifetime.h): `Holder<T>` (class members `L` by `(k, 2)`, by `(k)`, from a
+`const L &` parameter by the copy constructor, a plain `Plain` copied; out of declaration order), `Made<T>` (the same over `K`,
+which has no destructor, so its constructor is made with no landing pad), `Guarded<T>` (`L` built, then `Boom`'s constructor throws:
+the built `L` destroyed). **g++ on Linux (the oracle) = .expected**, cxx3 plain and under the flag = .expected, **LEDGER built=8
+gone=8 live=0 double=0 phantom=0 over=0 lost=0**; -check=templates: classes 3 made / 0 replayed, member (6) covered, frame/shell (6)
+equal, made (3) equal (Made's constructor and the two `sum`s), 3 "replayed: landing pads" (Holder's two constructors and
+Guarded's: L has a destructor - the throwing case is the replay's, as in R5-m's first probe).
+
+**Gate (Linux, at 8f85b436 + the probe's .expected and the citations, against REF 52bd6662):** g++ -Werror rc 0 (both builds);
+FULL self-compile stage 0 **102 of 102** (206 s); run.sh plain **1,415 / 0** and under the flag **1,415 / 0** (the base's 1,414
+and the probe); identical.sh -O0/-O1/-O2 under `-templates=subst`: x86_64-linux **3,147 compared, 0 differ**, x86_64-windows,
+arm64-darwin and tms6747 **12,588 compared, 0 differ**; plain: x86_64-linux **3,147, 0 differ**, the other three **12,588, 0 differ**;
+tests/subst.sh **0 failed** - one count read above its record, door class-members 13,747 -> 13,753 (the probe's six member
+bodies), re-recorded in 128eaa92; ceiling self 26 of 26; static: exclusions 130 sites 0 uncited / 0 stale (lowering 554 / 95 at
+their baselines), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date. **Owed by name:** the
+-check=templates censuses (suite and self-host, both ABIs) and the MemInit split after the shape; cl /W4 /WX, names.sh and
+overload.sh (Windows); clang's .expected for the probe (g++'s is recorded). **Next:** bases (57: `^B`/`~B` records and vptr
+stores for the made constructor); the 383 value-category entries (a string literal decayed, a name that is no local).
+Scripts `boxkit/m8r5m2-{ship,build,cen,cen0,gate}.sh`. No accepted lines, no wave-expected rows.

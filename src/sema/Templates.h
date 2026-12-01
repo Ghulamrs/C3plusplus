@@ -348,9 +348,11 @@ public:
     std::string templateCandidates(syntax::NodeId call, const Substituted &s);    // a function template deduced at the instantiation
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
+    std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
+                           std::size_t *chosen);     // Overload::bestViable over the bound argument types, or why not
     // `calls` the body's records so far, null before any is asked: an argument that is a call then waits for its request.
     std::string callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                             std::vector<const Type *> *argTypes);
+                             std::vector<const Type *> *argTypes, std::uint32_t first = 1);
     std::string nondependentCall(syntax::NodeId call) const;       // why a call in a read body waits for the instantiation, or empty
     void callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
@@ -493,7 +495,8 @@ public:
     std::string foldsHeld(const std::string &symbol) const;     // why a const local's fold would make a held body ahead, or empty
     typedef std::vector<std::pair<std::string, std::pair<std::string, const Type *> > > Built;     // memberBuilt_ keys: constructor, type
     std::string membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
-                             const Substituted &s) const;     // what the read builds members by
+                             const Substituted &s);     // what the read builds members by
+    std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     std::vector<FrameEvent> guardedFrame(const std::vector<FrameEvent> &read, std::size_t guards) const;     // with the guards' slots
     std::string builtApart(const std::string &symbol, const Built &own) const;
     std::vector<std::string> builtFailed_;      // -check=templates: a covered body whose members' constructors differ, by place

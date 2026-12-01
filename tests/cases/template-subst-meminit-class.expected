@@ -1,0 +1,24 @@
+L(5)
+L(3,2)
+L copy 105
+32 3 105 1 2
+L(4)
+L(4)
+12
+K(9)
+K(2,1)
+K(2)
+K copy 109
+21 2 109 138
+~L 4
+~L 4
+~L 105
+~L 32
+~L 5
+L(7)
+1 1
+~L 7
+L(7)
+~L 7
+caught -1
+LEDGER built=8 gone=8 live=0 double=0 phantom=0 over=0 lost=0
