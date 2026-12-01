@@ -1535,18 +1535,15 @@ ExprPtr Parser::primaryNode(Program *program) {
                              "approximated: write it as a 'double', or as a "
                              "hexadecimal float once those arrive");
         ExprPtr n(new Num(t.dvalue));
-        n->setType(types_.get(t.suffixF ? Kind::Float
-                            : t.suffixL ? Kind::LongDouble : Kind::Double));
+        n->setType(literalType(t));
         at_++;
         return n;
     }
 
     if (peek().kind == TokenKind::Num) {
         const Token &t = peek();
-        // The literal's type is the dialect's: C90 6.1.3.2's ladders or [lex.icon] table 6's, and 'a' int or char (M7).
-        const Type *ty = rules().integerLiteralType(t);
         ExprPtr n(new Num(t.value));
-        n->setType(ty);
+        n->setType(literalType(t));
         at_++;
         return n;
     }
@@ -3804,4 +3801,15 @@ ExprPtr Parser::unaryNode() {
         return n;
     }
     return postfix();
+}
+
+// A number's type: [lex.fcon]'s suffix, or the dialect's ladder - C90 6.1.3.2's or [lex.icon] table 6's, 'a' int or char (M7).
+const Type *Parser::literalType(const Token &t) const {
+    if (t.isFloat) return types_.get(t.suffixF ? Kind::Float : t.suffixL ? Kind::LongDouble : Kind::Double);
+    return rules().integerLiteralType(t);
+}
+
+const Type *Parser::literalType(syntax::NodeId id) const {
+    const std::unordered_map<std::uint32_t, std::size_t>::const_iterator at = literalTokens_.find(id.v);
+    return at != literalTokens_.end() && tokens_[at->second].kind == TokenKind::Num ? literalType(tokens_[at->second]) : nullptr;
 }

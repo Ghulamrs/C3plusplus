@@ -1838,8 +1838,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
     if (b != nullptr && b->isArray()) b = p_.types_.pointerTo(b->pointee());
     switch (n.kind) {
     case SK::Paren: *lvalue = la; return n.count == 1 ? a : nullptr;
-    case SK::IntLit: case SK::CharLit: return p_.types_.get(Kind::Int);     // its kind alone is asked: arithmetic
-    case SK::FloatLit: return p_.types_.get(Kind::Double);
+    case SK::IntLit: case SK::CharLit: case SK::FloatLit: return p_.literalType(arm);     // the parser's, by its token
     case SK::WordLit: return op == "true" || op == "false" ? p_.types_.get(Kind::Bool) : nullptr;
     case SK::Name: case SK::Member: case SK::This: {
         if (read == nullptr && n.kind == SK::Member) {
