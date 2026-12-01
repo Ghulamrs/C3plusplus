@@ -10938,3 +10938,28 @@ first form's tree only, which is not the patch: **owed** on the patch's tree, wi
 **Next:** the `std::move` refusal at the base; the type of a data member under the binding (the 375); why the 7,118 qualified
 calls are not taken as a function template's (fnTemplates_ by the unqualified name). Owed to Linux as every R5 step. No accepted
 lines, no wave-expected rows.
+
+## R5, slice R5-c step (2): a function template called from a template body under the flag - mended, not landed (lane m8r5c6, 2026-12-01)
+
+Base cae3a156 (m8-r5c5; m8r5c5's patch discarded, kept in `boxkit/m8r5c5-movearg.patch`), Windows only (cxx3-msvc.exe built
+with cl, clang 19.1.5 the oracle). The wave gate m6dw62h held the box from 09:35 past 09:56; this lane went on after 20 minutes.
+**THE MEASURE:** `boxkit/m8r5c5-t1.cpp`'s four `std::move` reproducers (over `items[1]`, a member, a global, `p[1]`) print 3, 0,
+8 0, 2 0 plain and under `-templates=subst` (each refused under the flag at the base); probe `template-subst-move-read` (the four
+forms and a `T &` parameter moved) = clang 19.1.5 (3 4 8 2 42) plain and under the flag.
+**The cause:** `Templates::makeId` made a class for good even inside a definition's read (`p_.patternUses_`), where the replay's
+door (`instantiateClass`) holds it incomplete - so the flag's SFINAE trial (`sfinaeSubstituted`, an `At` substitution) for the
+non-dependent `std::move(g)` in `Box<T>::c`'s read made `remove_reference<int &>` complete, the read's layer dropped its typedef,
+and every later trial of `move<int &>` met "struct remove_reference<int &> is defined twice" (`classFromRead`) and dropped the
+candidate - the refusal. Bisected by `boxkit/m8r5c6-t3.cpp`: a dependent `std::move(t)` in another body does not poison it; a
+non-dependent one does. **The mend** (src/ +22/-15: the door's hold moved out of instantiateClass as `heldForRead`, asked by makeId too):
+in a read, makeId holds the class as the door does; the trial then re-reads as the plain path does.
+**Gate:** cl /W4 /WX 0 warnings (285 s); `python tools/exclusions --check` 130 sites, 0 uncited, 0 stale (four Templates.cpp
+citations re-pointed: 3371, 3423, 4128, 5936). **run.sh and overload.sh did not finish inside the hour** (started 09:58 beside
+the gate, about 5,100 of the outputs written each way, no FAIL line printed; stopped by PID at 10:15), so **no src commit**: the
+mend is `boxkit/m8r5c6-move-read.patch` (src, EXCLUSIONS, the probe and its .expected), owed run.sh and overload.sh both ways.
+**Not measured (the hour went to the gate's hold):** the self-host census (bodies made, Call first reasons, classes, frame differ),
+and step (2)'s second half - read only: `nondependentCall` (Templates.cpp:933) answers TemplateCallee only when the bare name is in
+`fnTemplates_`, so the 7,118 qualified calls with a type-dependent argument name no function template at all (ordinary functions,
+`std::`/namespace-qualified), and `dependentCall` takes only an unqualified DependentName - a qualified ordinary call has no
+ranking at the instantiation yet; to be counted by callee. **Owed:** Linux (run.sh, selfc 102/102, ssa), names.sh, the census.
+No accepted lines, no wave-expected rows.
