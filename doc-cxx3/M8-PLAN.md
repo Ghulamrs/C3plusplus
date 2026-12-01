@@ -11254,5 +11254,5 @@ steps 2-3 together make **1,187 more member bodies** (member substituted with no
 covered 28,491; new/delete first reasons 1,964: `delete p` of another type **1,849, every one "an incomplete class, the read's
 not dependent"** (the split's answer: no specialization-not-completed, void, array or function rows - the next step's whole
 target), a placement `new` of a class through the program's allocation function 113 (the scalar rows 64 -> 0, as meant), and
-`new (p) T(args)` of a class 2. **Still owed (Windows):** run.sh at 0d519aba under the flag; names.sh both ways (see the lane's
-handover for 0d519aba plain). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
+`new (p) T(args)` of a class 2. **tests/run.sh at 0d519aba: 1,388 passed, 0 failed plain and under the flag** (1,010 printed,
+374 refused), each alone. **Still owed (Windows):** names.sh both ways (the hour). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
