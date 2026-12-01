@@ -11662,3 +11662,19 @@ selfnode and typedefid**; run.sh plain and under the flag 1,424 passed, 3 failed
 **Owed by name:** the regression above; cl, names.sh, overload.sh; subst.sh; the -check=templates suite censuses on both ABIs;
 the self-host census on x86_64-windows; the expression statement `T(a, b);` refused by the parser; e09e8b2a's 0-hit refusal.
 No accepted lines, no wave-expected rows.
+**The regression mended (lane m8r5e3, 2026-12-01; log `boxkit/m8r5e3-handover.md`, scripts `boxkit/m8r5e3-*.sh`, REF 1872d1b5).**
+**The cause:** `Typer::temporaryBuilt` found the made call's constructor through `binding_`, which `typeBody` clears before the
+lowering asks - so the lowering's `builtTemporary` saw no constructor and `returnConstructed` refused the made `return T(x);`
+(shape, type and `constructedClass` were right; measured by a debug print, reverted). **788b7bd2:** `Typer::lowered_`, the binding
+of the read `typeBody` last returned, asked when `binding_` is empty (the lowering of each body follows its typing at once).
+**b1a5ae68:** `recordDiffers` (-check=typed) holds the made temporary as `boundCall` writes it (Temporary / TypeName / the class) -
+typed.sh's "copied record" for selfnode and typedefid, copy 4 -> 0. **c3e0199a:** the probe returns a member type's temporary and a
+ledger class's with a copy of its own (g++ on Linux = .expected "7 56", built=3 gone=3). src/ 12 lines added, 5 deleted.
+**Gate (Linux, NEW 788b7bd2 + c3e0199a unless named):** g++ -Werror rc 0 (and at b1a5ae68); selfnode, typedefid, membertemp plain and
+under the flag at -O0/1/2 = .expected (12/12); **run.sh 1,427 passed, 0 failed, plain and under the flag**; **identical.sh under the
+flag x86 9,549 / 0 differ**; tests/subst.sh: run -O0/-O2 1,427 / 0, typed.sh 2 failed (selfnode, typedefid - mended by b1a5ae68,
+copy=0 measured per case, typed.sh not re-run whole), and "door class-members shape 12, above the record of 11" (a body made now
+that the two return: the ceiling wants `SUBST_RECORD=1`, not re-recorded here).
+**Owed by name:** identical under the flag arm64+tms6747 and plain on four targets; subst.sh whole on b1a5ae68 and the ceiling
+re-record; the census h (bodies made, frame differ against 439); the FULL self-compile; static gates; cl, names.sh, overload.sh;
+the parser's refusal of the statement `iterator(data, j);` (stricter than the standard).
