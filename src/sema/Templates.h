@@ -339,6 +339,10 @@ public:
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen,
                                    const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     std::string valueCast(syntax::NodeId id, const Substituted &s);     // why a cast to no reference replays, or empty
+    const Type *armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                         const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
+    std::string conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                 const std::map<std::uint32_t, const Type *> &members, std::string *shape);     // why `?:` replays (R5-g)
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
     bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const;     // an lvalue of a bound class, by its name or a pointer's
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
@@ -465,6 +469,7 @@ public:
     std::string bodyKey(std::size_t start, const std::pair<PendingBody, std::string> &h, const std::string &tag, const Substituted &s) const;
     std::string classWhy(const std::string &tag) const;
     std::map<std::string, int> memberCensus_;
+    std::map<std::string, int> conditionalCensus_;     // R5-g: each `?:` of a body substShape passed, by its shape
     std::string memberShape(const PendingBody &body, const Substituted &s, Bound *made);     // a covered body: typed beside its replay
     const Type *chosenType(const std::string &binding, std::uint32_t id) const;     // the function a bound call's node records
     std::map<std::string, int> builtCensus_;

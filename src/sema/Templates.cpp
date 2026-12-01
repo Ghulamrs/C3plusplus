@@ -27,7 +27,7 @@ static std::string keySpelling(const Type *t) {
     return t->describe();
 }
 
-// R5-a's census of a refused body: every node kind it holds, the kinds refused by kind (or a member door's `?:`) among them,
+// R5-a's census of a refused body: every node kind it holds, the kinds refused by kind among them (R5-g: `?:` is a shape),
 // and - with none of those - the door's first reason, which `m8r5a-kind.sh` maps to its kind. Counts only; nothing is made.
 static std::map<std::string, long> bodyKinds;
 static void bodyHolds(const syntax::Tree &st, syntax::NodeId body, const std::string &door, const std::string &why) {
@@ -41,8 +41,7 @@ static void bodyHolds(const syntax::Tree &st, syntax::NodeId body, const std::st
         held.insert(syntax::kindName(n.kind));
         const bool refused = n.kind == K::StringLit || n.kind == K::WordLit || n.kind == K::Sizeof || n.kind == K::New || n.kind == K::Delete ||
             n.kind == K::Throw || n.kind == K::Lambda || n.kind == K::Other || n.kind == K::Switch || n.kind == K::Case || n.kind == K::Default ||
-            n.kind == K::Goto || n.kind == K::Label || n.kind == K::Try || n.kind == K::Catch || n.kind == K::Typedef || n.kind == K::MemInit ||
-            (door == "member" && n.kind == K::Conditional);
+            n.kind == K::Goto || n.kind == K::Label || n.kind == K::Try || n.kind == K::Catch || n.kind == K::Typedef || n.kind == K::MemInit;
         if (refused) byKind.insert(syntax::kindName(n.kind));
     }
     for (const std::string &k : held) bodyKinds["holds|" + door + ": " + k]++;
@@ -1762,11 +1761,118 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     return "a member call through `this` whose function the bound class does not declare with the read's signature";
 }
 
+// R5-g: a `?:` arm's type under `s`, `*lvalue` set for an lvalue: the read's record of a name, member or call, the bound class's
+// member, a made call's function, or a built-in operator's rule over such operands; null where none answers.
+const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                const std::map<std::uint32_t, const Type *> &members, bool *lvalue) {
+    typedef syntax::Kind SK;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::Node n = st.node(arm);
+    const std::string &op = st.text(arm);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(arm.v);
+    const Type *read = r != p_.resolutions_.end() ? r->second.type : nullptr;
+    *lvalue = false;
+    bool la = false, lb = false;
+    const Type *a = n.count > 0 && n.kind != SK::Call ? armUnder(st.child(arm, 0), s, calls, members, &la) : nullptr;
+    const Type *b = n.count > 1 && n.kind != SK::Call ? armUnder(st.child(arm, 1), s, calls, members, &lb) : nullptr;
+    if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && n.kind != SK::Call) return nullptr;     // a class's operator
+    if (a != nullptr && a->isArray()) a = p_.types_.pointerTo(a->pointee());
+    if (b != nullptr && b->isArray()) b = p_.types_.pointerTo(b->pointee());
+    switch (n.kind) {
+    case SK::Paren: *lvalue = la; return n.count == 1 ? a : nullptr;
+    case SK::IntLit: case SK::CharLit: return p_.types_.get(Kind::Int);     // its kind alone is asked: arithmetic
+    case SK::FloatLit: return p_.types_.get(Kind::Double);
+    case SK::WordLit: return op == "true" || op == "false" ? p_.types_.get(Kind::Bool) : nullptr;
+    case SK::Name: case SK::Member: case SK::This: {
+        if (read == nullptr && n.kind == SK::Member) {
+            const Type *c = boundObjectClass(arm, s);
+            if (c == nullptr) c = thisObjectClass(arm, s);
+            const Member *m = c != nullptr ? c->unqualified()->findMember(op.substr(op.compare(0, 2, "->") == 0 ? 2 : 1)) : nullptr;
+            if (m == nullptr || m->type->isReference()) return nullptr;
+            *lvalue = true;
+            return c->isConst() ? p_.types_.withConst(m->type) : m->type;
+        }
+        typedef Parser::Resolved R;
+        if (read == nullptr || !(r->second.what == R::Local || r->second.what == R::Global || r->second.what == R::Member ||
+                                 r->second.what == R::StaticMember || r->second.what == R::Enumerator || r->second.what == R::This)) return nullptr;
+        const Type *t = need(s, read).type;
+        *lvalue = r->second.what != R::Enumerator && r->second.what != R::This;
+        return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
+    }
+    case SK::Call: {
+        const std::map<std::uint32_t, const Type *>::const_iterator m = members.find(arm.v);
+        const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(arm.v);
+        const Type *f = m != members.end() ? m->second : r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call ? need(s, read).type : nullptr;
+        const Type *t = m == members.end() && k != calls.end() ? p_.lookup_.functions_[k->second].returns : f != nullptr && f->isFunction() ? f->returns() : nullptr;
+        return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
+    }
+    case SK::Unary:
+        if (a == nullptr || n.count != 1) return nullptr;
+        if (op == "*") return a->isPointer() && !a->pointee()->isFunction() ? (*lvalue = true, a->pointee()) : nullptr;
+        if (op == "&") return la ? p_.types_.pointerTo(a) : nullptr;
+        if (op == "!") return a->isScalar() ? p_.rules().truthType() : nullptr;
+        if (op == "++" || op == "--") return la && (a->isArithmetic() || a->isPointer()) ? (*lvalue = true, a) : nullptr;
+        return (op == "-" || op == "+" || op == "~") && a->isArithmetic() ? p_.promote(a) : nullptr;
+    case SK::Postfix: return a != nullptr && la && (a->isArithmetic() || a->isPointer()) ? a->unqualified() : nullptr;
+    case SK::Subscript:
+        if (a != nullptr && b != nullptr && a->isPointer() && b->isInteger()) return *lvalue = true, a->pointee();
+        return a != nullptr && b != nullptr && b->isPointer() && a->isInteger() ? (*lvalue = true, b->pointee()) : nullptr;
+    case SK::Binary:
+        if (a == nullptr || b == nullptr || !a->isScalar() || !b->isScalar()) return nullptr;
+        if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=" || op == "&&" || op == "||") return p_.rules().truthType();
+        if (op == "<<" || op == ">>") return a->isInteger() && b->isInteger() ? p_.promote(a) : nullptr;
+        if (a->isArithmetic() && b->isArithmetic()) return p_.usualArithmetic(a, b);
+        if ((op == "+" || op == "-") && a->isPointer() && b->isInteger()) return a->unqualified();
+        return op == "+" && a->isInteger() && b->isPointer() ? b->unqualified() : nullptr;
+    case SK::Cast: {
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(arm.v);
+        const Type *t = c != p_.castTypes_.end() && p_.refCastTypes_.count(arm.v) == 0 ? need(s, c->second).type : nullptr;
+        return t != nullptr && (t->isArithmetic() || t->isPointer()) ? t : nullptr;
+    }
+    default: return nullptr;
+    }
+}
+
+// R5-g: why `c ? a : b` replays, or empty with `shape` its kind - [expr.cond] over its two arms typed under `s`, as the Typer
+// and the lowering make it with no slot of the replay's: void, arithmetic, pointer arms of one type.
+std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                        const std::map<std::uint32_t, const Type *> &members, std::string *shape) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool lx = false, ly = false;
+    const Type *x = st.node(id).count == 3 ? armUnder(st.child(id, 1), s, calls, members, &lx) : nullptr;
+    const Type *y = st.node(id).count == 3 ? armUnder(st.child(id, 2), s, calls, members, &ly) : nullptr;
+    if (x == nullptr || y == nullptr || p_.dependentType(x) || p_.dependentType(y))
+        return "a 'conditional' with an arm no name, member, call, literal or built-in operator types under the binding";
+    for (std::vector<syntax::NodeId> work(1, id); !work.empty(); ) {
+        const syntax::NodeId e = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < st.node(e).count; c++) work.push_back(st.child(e, c));
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(e.v);
+        bool lv = false;
+        const Type *t = st.node(e).kind == syntax::Kind::Call ? armUnder(e, s, calls, members, &lv) : nullptr;
+        if ((r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary) || (t != nullptr && !lv && t->unqualified()->isStructOrUnion()))
+            return "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken";
+    }
+    *shape = x->isVoid() && y->isVoid() ? "two void arms"
+           : (x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified() ? "scalar arms of one type"
+           : x->isArithmetic() && y->isArithmetic() ? "arithmetic arms by the usual conversions"
+           : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type" : "";
+    if (!shape->empty()) return std::string();
+    if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types, which [expr.cond]/6's composite pointer type meets";
+    if (x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified())
+        return lx && ly ? "a 'conditional' of two lvalues of one class, whose use the made path does not yet hold apart from a copy"
+                        : "a 'conditional' of a class prvalue arm, which the replay builds in a slot of its own";
+    if (x->unqualified()->isStructOrUnion() || y->unqualified()->isStructOrUnion())
+        return "a 'conditional' of class arms of two types or a class and a scalar, which [expr.cond]/3 converts";
+    return "a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant";
+}
+
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
                                   std::vector<syntax::NodeId> *requests) {
     typedef syntax::Kind Kind;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
+    std::vector<std::string> conditionals;    // R5-g: each `?:` made, by its shape, counted once the body passes
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
     const Type *const madeClass = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
     const auto staticOfBound = [&](syntax::NodeId call) {
@@ -1952,6 +2058,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
         if (calls->count(id.v) != 0 || asked) continue;       // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        // R5-g: a member door's `?:`, or one the read held for a dependent arm, from its two arms typed under the binding.
+        if (n.kind == Kind::Conditional && (madeClass != nullptr || (r != p_.resolutions_.end() && r->second.type != nullptr &&
+                                                                      p_.dependentType(need(s, r->second.type).type)))) {
+            std::string shape;
+            const std::string why = conditionalShape(id, s, *calls, *members, &shape);
+            if (!why.empty()) return why;
+            conditionals.push_back(shape);
+            continue;
+        }
         if (r != p_.resolutions_.end() && r->second.type != nullptr && p_.dependentType(need(s, r->second.type).type))
             return std::string("a '") + syntax::kindName(n.kind) + "' the read resolved to a type the binding does not carry";
         if (n.kind == Kind::Unary && p_.syntaxTree_.text(id) == "+" && n.count == 1 &&
@@ -1962,7 +2077,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (n.kind == Kind::Var && declared != nullptr && (p_.dependentType(declared) ||     // a member pointer `substituted` keeps as written
             (declared->unqualified()->isMemberPointer() && p_.dependentType(declared->unqualified()->pointee()))))
             return "a 'var' declared with a type the binding does not carry";
+        // The read's own local enumeration (`$read$f::E`) is no instance's: the replay declares its own ([basic.scope.block]).
+        if (n.kind == Kind::Var && declared != nullptr && declared->unqualified()->isEnumeration() && Parser::underRead(declared->unqualified()->tag()))
+            return "a 'var' of the read's own local enumeration, which the replay declares anew";
     }
+    for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();
 }
 
@@ -2744,6 +2863,8 @@ std::string Templates::bodiesReport() const {
         out += "-check=templates shell (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, int>::const_iterator i = madeCensus_.begin(); i != madeCensus_.end(); ++i)
         out += "-check=templates made (" + std::to_string(i->second) + "): " + i->first + "\n";
+    for (std::map<std::string, int>::const_iterator i = conditionalCensus_.begin(); i != conditionalCensus_.end(); ++i)
+        out += "-check=templates conditional (" + std::to_string(i->second) + "): " + i->first + "\n";
     return out;
 }
 
@@ -6588,7 +6709,6 @@ std::string Templates::memberShape(const PendingBody &body, const Substituted &s
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) return "replayed: a static member of its own class";
         if (r != p_.resolutions_.end() && (overRead(s, r->second.owner) || overRead(s, r->second.type))) return "replayed: a member of a class the read named over its parameter";
-        if (n.kind == syntax::Kind::Conditional) return "replayed: a 'conditional', whose type the read may hold apart from its replay";
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];

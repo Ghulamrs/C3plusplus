@@ -11326,3 +11326,67 @@ free function, qualified; 3,344 a dependent name; 969 a static member; 829 a qua
 0 replayed (none risen); frame differ 0. **Not run:** names.sh (the hour). **Owed to Linux:** the identical four targets both
 ways, the x86_64-linux censuses (suite and self-host), the FULL self-compile (selfc 102/102), g++ -Werror, subst.sh, the static
 gates (make test's four, the comment cap); names.sh both ways on Windows.
+
+## R5, slice R5-g: `?:` from two typed arms (lane m8r5g1, 2026-12-01)
+
+Base f306429d, Windows only (cl; clang 19.1.5 the oracle). **src/ 126 lines added, 4 deleted** (Templates.cpp +121/-4,
+Templates.h +5). Commits 90fe5cf4 (the shape) and the one after (its returns made self-compilable). memberShape's blanket
+refusal is gone; substShape's second pass judges every member door `?:`, and a function door's whose read record the
+binding does not carry, by `Templates::conditionalShape` over `armUnder` (each arm typed under the binding from the read's
+record of a name, member or call, the bound class's member, a made call's function, a literal, a built-in operator).
+**Made:** two void arms, scalar arms of one type, arithmetic arms by the usual conversions, pointer arms of one type (an
+lvalue of scalars too). **Refused by name:** two lvalues of one class (cppp2's const-apart class arm stays the replay's), a
+class prvalue arm, class arms by [expr.cond]/3, pointer arms of two types, an arm building a class temporary, an untyped arm.
+Census line `-check=templates conditional (N): <shape>`; bodyHolds no longer counts `?:` by kind.
+
+**THE MEASURE (90fe5cf4, x86_64-windows self-host census, -templates=subst -check=templates):** member-door `?:` first
+reasons **4,208 (R5-a) -> 205** (all "a void and a value, an enumeration and another type, or a scalar and a pointer or null
+constant"); `?:` made in bodies that passed: scalar arms of one type 202. Member covered 18,637; falling back 104,887;
+classes **78,908 made / 0 replayed**; frame differ 0. **But 101 of 102 units rc 0: Templates.cpp refused** - cxx3 itself
+lowers no `return *shape = "...", std::string();` ("a class copied on return from what is not an object"); the second
+commit rewrites those returns (not rebuilt in the hour), so the falling back above lacks one unit. The base's census (hc),
+the suite censuses (sw, sc) were running at the hour's end: the bodies made against the base are **owed**.
+**Probe `template-subst-conditional`:** clang 19.1.5 = .expected = cxx3 plain; member (15) covered, frame/shell/made (15)
+equal, 4 classes made / 0 replayed; made: one type 9, usual conversions 3, pointer 2, void 1. cl /W4 /WX **0 warnings**.
+**Measured at 6a4af3b8 (lane m8r5g2, Windows, cl /W4 /WX 0 warnings both trees, base REF f306429d built beside it):**
+self-host (x86_64-windows, -templates=subst -check=templates) **102 of 102 rc 0**; `?:` first reasons **4,347 (base) -> 205**
+(the base's "whose type the read may hold apart"; 4,208 was R5-a's count); made: scalar arms of one type 202; member covered
+18,435 -> **18,637 (+202)**; falling back 104,828 -> 104,887 (+59: the source itself grew - Templates.cpp's own templates,
+sfinae trials +53, member bodies +6 - not a body lost); classes 78,908 made / 0 replayed both; frame differ 0 both. Suite
+census (tests/cases, 1,420 units against 1,419): `?:` first reasons 680 -> **169** (member: void/enumeration/pointer-or-null
+149, an untyped arm 2, two class lvalues 1; built 17); made 172 (one type 165, usual 4, pointer 2, void 1); covered 1,338 ->
+1,501; classes 2,694 / 23 replayed (base 2,690 / 23); **frame differ 0 -> 2, a finding**: template-local-enum-read (3) and
+template-local-enum-twice (2), "a local: typed apart" - a local of the template's own local enumeration (`Colour c = v > 0 ?
+Blue : Red;`), whose body the `?:` refusal used to keep from the frame check; the local's type substitutes to the pattern's
+enumeration, not the instance's - layFrame's, owed (run.sh passes both cases both ways). Probe plain = flag = .expected.
+run.sh **1,384 passed, 0 failed** plain and under -templates=subst; overload.sh 46/0 both ways; `tools/exclusions --check`
+130 sites 0 uncited 0 stale (outside 554, broken 95). names.sh
+(JOBS=5) **1,046 passed, 0 failed** plain and under the flag, after template-subst-conditional.nonames (the first run's one
+failure: x86_64-linux's cxx1-only C1/D1 of Pair<L>'s implicit members, the implicitcall family; windows 44, arm64 40 agree).
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses (self-host and suite), the FULL self-compile,
+g++ -Werror, subst.sh, the static gates (comments, memory-gate, ast-residue). The local-enumeration frame above. No accepted
+lines, no wave-expected rows.
+**The suite's two frame differs, mended and not measured (lane m8r5g3, 2026-12-01; 3dc7590b on 8baf93a5).** **Cause:** the
+read types a function template's own local enumeration as `$read$f::E` (ParserType.cpp's `readLocal`), dependent only while
+`patternBody_` is set, so after the read `substitute` keeps it and substShape's 'var' check lets it through; layFrame then finds
+the local typed apart from the replay's own `E` - the `?:` refusal had kept every such body from the frame check. **Mend**
+(src +4/-1: Templates.cpp +3, Parser.h +1, ParserTemplate.cpp 1 changed): substShape refuses by name "a 'var' of the read's
+own local enumeration, which the replay declares anew"; `Parser::underRead` (was file-static) is the one test of a read's
+own tag. EXCLUSIONS: four Templates.cpp citations +3 (3433, 3485, 4190, 6043). **Not measured:** the Windows gate marker
+(m6dw62h) was held from 09:54 past the lane's hour (10:53); no build ran. **Owed on Windows** (scripts
+`boxkit/m8r5g3-{chain,wb,wj,ws,cen}.sh`, ready): cl /W4 /WX; both cases plain and under the flag = .expected; the suite
+census (frame differ 2 -> 0 expected, the bodies returned to the replay counted by the new reason); the self-host's `?:`
+first reasons (~205) and classes 0 replayed; run.sh 0 failed both ways; overload.sh 46/0 both ways; exclusions --check 0/0.
+**Owed to Linux:** as R5-g's above. No accepted lines, no wave-expected rows.
+**The mend measured on Windows (lane m8r5g4, 2026-12-01; 05376bfc, x86_64-windows, `boxkit/m8r5g4-*.sh`).** **The suite's frame
+differ 2 -> 0**; the new reason returns 5 bodies to the replay (template-local-enum-read 3, -twice 2), so the suite's `?:` made
+falls 172 -> 167 (scalar one type 160, usual conversions 4, pointers 2, two void 1) and its `?:` first reasons stay 169; covered
+1,501; classes made 2,694 / replayed 23; falling back 8,465 (1,420 units). cl /W4 /WX 0 warnings (330 s). Both cases = .expected
+plain and under -templates=subst (twice: frame (2) equal, shell equal, made equal). **Self-host census: 102/102 rc 0**; `?:` first
+reasons 205, made 202; classes 78,908 / 0 replayed; frame differ 0; covered 18,637; falling back 104,887; the new reason 0
+(identical to m8r5g2's at 6a4af3b8). run.sh plain 1,384/0 (1,006 printed, 374 refused as recorded); overload.sh 46/0 plain and
+flag; exclusions --check 130 sites 0 uncited 0 stale (outside 554, broken 95); names.sh plain 1,046/0; names.sh flag 1,046/0.
+**Not measured: run.sh under the flag** - capped at 1,500 s with no failure before the cap, slowed by names.sh run beside it
+(the lane's own scheduling); owed on Windows, alone. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses (self-host and suite), the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments, memory-gate,
+ast-residue). No src/ change, no accepted lines, no wave-expected rows.

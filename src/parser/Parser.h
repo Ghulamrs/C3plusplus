@@ -1722,6 +1722,7 @@ private:
     bool hasOrdinaryMember(const Type *cls, const std::string &name);
     // Does this type mention a template parameter - the one test the pattern read's stand-ins ask.
     bool dependentType(const Type *t) const;
+    static bool underRead(const std::string &tag);     // a read's own class, closure or enumeration, by its tag
     // A read's local whose type is dependent or a pack's expansion (`Ts... rest`): no slot, no size, no alignment.
     bool slotless(const Type *t) const { return patternBody_ && (dependentType(t) || t->kind() == Kind::PackExpansion); }
     bool dependentArgs(const std::vector<TemplateArg> &args) const;
