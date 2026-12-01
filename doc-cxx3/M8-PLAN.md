@@ -11420,3 +11420,38 @@ The next lane's target: the outer-layer call - a member body calling a function 
 whose deduction the class's binding would have to supply as the outer layer. **Not run:** names.sh (the hour). **Owed to
 Linux:** the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
 subst.sh, the static gates; names.sh both ways on Windows. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: a qualified free call (lane m8r5c8, 2026-12-01)
+
+Base ab6066b9 (wave m6d-w63's tip), Linux only (g++ the oracle), REF a g++ build of ab6066b9. **src/ 59 lines added, 5
+deleted** (Parser.h +5, ParserExpr.cpp +11, Templates.cpp +39/-4, Templates.h +4/-1). Four commits.
+**87f3f0b6, the census split (counts only):** the read records what a qualified callee with a type-dependent argument finds at
+the definition (`Parser::qualifiedFound_`, by its node: the indices `qualifyForLookup`'s key names, and whether a
+using-declaration led there); calleeShape splits "a free function, qualified" into one ordinary function, ordinary functions
+overloaded, function templates only, both, and across a using-declaration. **Self-host (x86_64-linux, 102 units rc 0): all
+7,334 are across a using-declaration** - `std::memcpy`, `memmove`, `memcmp`, `malloc`, `free`, `strlen`, which <cstring> and
+<cstdlib> bring into std by `using ::memcpy;` (a debug build printed the keys); 0 of every other kind (a name a template answers
+never reaches here: nondependentCall sends it to templateCandidates).
+**5666cf0e + 9a9284e2, the shape:** `Templates::qualifiedCall`, asked by dependentCall for such a callee - [temp.dep.candidate]:
+the ordinary functions the qualified name found at the definition, no ADL ([basic.lookup.qual]), a using-declaration's
+introduced declarations being the name's ([namespace.udecl]); ranked by `rankedBest` over `callArgTypes` under the binding; one of
+scalars or of references bound as they are (`bindsAsItIs`, requestCall's test) is made, its record and callee's through `calls`
+as dependentCall's. Refused by name: a member or a specialization in the set, nothing found, a default argument ("no best
+candidate": the set's arity), a class or reference that does not bind as it is. A later-declared overload is no candidate (g++
+agrees: `boxkit/m8r5c8-late.cpp` prints `1 1`).
+**THE MEASURE** (`boxkit/m8r5c8-cen.sh`, `m8r5c8-sum.sh`, `m8r5c8-diff.sh`; base = 87f3f0b6's census, REF in behaviour): the
+qualified free calls' first reasons **7,334 -> 0**, every one ranked and chosen; **bodies made 0**: falling back 105,258 ->
+105,268 (+10, three SFINAE trials and seven held-body jumps more). The 7,334 bodies' next first reasons: **a placement new of the
+program's allocation function 1,974** (a class with a destructor 1,082, with constructors 418, a scalar 344, neither 130) and **a
+'sizeof' in the body 704** (R5-i's and the sizeof row's - the next to make), member of an element 14, cast 5; "covered beside the
+replay" +4,639 (the calls now typed). Classes **79,592 made / 0 replayed** (not risen); frame differ 439 and made differ 251 =
+the base's. Probe `template-subst-qualcall` (one function, three overloads with a promotion, `T &`, `const lib::Box &`, `using
+::glob`; .expected = **g++ on Linux**, LF): plain and under the flag = .expected; under the flag 8 bodies covered, 1 replayed (a
+class by value).
+**Gate (Linux, b = 9a9284e2's src, the a81e0788 probe and EXCLUSIONS):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of
+102** (179 s); run.sh **1,421 / 0** plain and under the flag; static: comments 0 over, memory gate lower, ast-residue node-refs
+298, replay-residue 100/14/24/6, ide up to date, exclusions 131 sites 0 uncited / 0 stale after eleven re-points (ParserExpr.cpp
++11, Templates.cpp +35). subst.sh at 9a9284e2 failed one line - the probe's then default-argument call made the door shape 55
+against the record 54 - so a81e0788 drops that call; its re-run and identical.sh are in boxkit/m8r5c8-handover.md as they
+landed. **Owed by name:** cl, names.sh, overload.sh; -check=templates suite censuses on both ABIs. R4's two-phase-* cases pass inside run.sh's 1,421
+both ways (no unqualified path changed); tests/open.sh as the handover records. No accepted lines, no wave-expected rows.
