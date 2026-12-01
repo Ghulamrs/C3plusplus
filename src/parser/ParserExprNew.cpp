@@ -2138,6 +2138,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
 
     // **The destructor runs before the memory goes back**, as clang emits it.
     const Signature *dtor = destructorOf(t->pointee());
+    if (patternBody_ && !array && dependentType(t->pointee())) logFrame('D', t, 0, frameSize_);     // the slot below, if bound to one
     pendingNew_ = NewFacts();
     pendingNew_.made = t->pointee();
     pendingNew_.array = array;

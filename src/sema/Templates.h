@@ -311,7 +311,7 @@ public:
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
-                           std::vector<syntax::NodeId> *requests);     // requests: calls a function template answers
+                           std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Parser::NewFacts> *deletes);     // requests: calls a function template answers
     const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) const;     // boundObject's class
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const;     // why `a = b` replays (R5-d)
@@ -327,6 +327,7 @@ public:
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
     bool boundNew(syntax::NodeId id, const Substituted &s) const;     // one the lowering makes from the read's facts, its type bound
+    bool boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Parser::NewFacts> *deletes);     // `delete p` of a class
     std::string boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -376,7 +377,8 @@ public:
     int offsetUnder(const Substituted &s, const Type *owner, const std::string &spelled, int offset) const;     // a read member's in `s`'s class
     // Slice 2b: a covered specialization's read body and its parameters' types, by symbol; what the lowering made of each.
     struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
-                   std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false; };
+                   std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false;
+                   std::map<std::uint32_t, Parser::NewFacts> deletes; };     // deletes: `delete p` of a class, deleteExpression's facts bound
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node
     std::map<std::string, Bound> bound_;

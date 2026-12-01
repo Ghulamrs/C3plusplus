@@ -323,6 +323,7 @@ private:
     std::unordered_map<std::uint32_t, Resolution> boundMembers_;
     std::unordered_map<std::uint32_t, std::pair<std::string, TypeId> > boundAssigns_;     // a made body's, by typed node
     std::unordered_map<std::uint32_t, NewFacts> boundNew_;     // a made body's `new` and `delete`, by typed node (R5-i)
+    static bool copiedNew(const std::pair<const std::uint32_t, Parser::NewFacts> *f, NewFacts &out);
     const Type *recordedValue(syntax::NodeId id);
     void closureSources(syntax::NodeId id);
     int recorded_ = 0;      // nodes typed from a Value record, the parser's own answer: not independent agreement

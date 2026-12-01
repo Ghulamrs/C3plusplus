@@ -154,6 +154,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).assigns.count(id.v) != 0) boundAssigns_[t.v] = std::make_pair(p_.tmpl_.bound_.at(binding_).assigns.at(id.v).first, TypeTable::id(p_.tmpl_.bound_.at(binding_).assigns.at(id.v).second));
     NewFacts f;     // R5-i: a made body's `new` or `delete` of a scalar (Templates::boundNew) - the read's facts, its type bound
     if (!binding_.empty() && newFacts(id, TypedId(), f)) f.made = bound(f.made), f.cookie = 0, boundNew_[t.v] = f;
+    const std::map<std::uint32_t, Parser::NewFacts> *deletes = binding_.empty() ? nullptr : &p_.tmpl_.bound_.at(binding_).deletes;
+    if (deletes != nullptr && deletes->count(id.v) != 0) copiedNew(&*deletes->find(id.v), boundNew_[t.v]);     // Templates::boundDelete's
     const Resolution chosen = boundCall(id);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     if (chosen.what != Resolution::None) {
@@ -746,6 +748,11 @@ bool Typer::newFacts(syntax::NodeId id, TypedId typed, NewFacts &out) const {
     if (typed.valid() && b != boundNew_.end()) return out = b->second, true;
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator f = p_.newFacts_.find(id.v);
     if (f == p_.newFacts_.end() || f->second.made == nullptr) return false;
+    return copiedNew(&*f, out);
+}
+
+// A `new` or `delete`'s facts as the parser keeps them (or Templates::boundDelete made them), by type id.
+bool Typer::copiedNew(const std::pair<const std::uint32_t, Parser::NewFacts> *f, NewFacts &out) {
     out.symbol = f->second.symbol;
     out.why = f->second.why;
     out.made = f->second.made->id();

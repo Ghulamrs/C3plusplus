@@ -802,7 +802,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
-    const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests);
+    const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
@@ -1504,6 +1504,37 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s) const {
     return p_.syntaxTree_.node(id).count == parts;
 }
 
+// R5-i: `delete p` of a bound class with no allocation function of its own - deleteExpression's facts under the binding: its
+// destructor by symbol, or a virtual one's deleting slot (virtualDestructorCall's type), then the global operator delete.
+bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Parser::NewFacts> *deletes) {
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    if (p_.syntaxTree_.node(id).kind != syntax::Kind::Delete || p_.syntaxTree_.node(id).count != 1 || i == p_.newFacts_.end() ||
+        i->second.made == nullptr || !i->second.why.empty() || i->second.array || i->second.symbol.empty() || !p_.dependentType(i->second.made))
+        return false;
+    Parser::NewFacts f = i->second;
+    f.made = substitute(s, f.made).type;
+    const Type *u = f.made != nullptr && !p_.dependentType(f.made) ? f.made->unqualified() : nullptr;
+    if (u == nullptr || !u->isStructOrUnion() || !u->isComplete() || u->hasVirtualBase() || p_.classAllocator(u, "operatordelete") != nullptr)
+        return false;
+    const Signature *dtor = p_.destructorOf(u);
+    if (dtor != nullptr && (dtor->deleted || dtor->access != Access::Public)) return false;
+    const Type *pt = p_.types_.pointerTo(f.made);
+    if (dtor != nullptr && !dtor->isVirtual)
+        f.dtor = dtor->symbol, f.dtorSig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, pt), false);
+    if (dtor != nullptr && dtor->isVirtual) {
+        const bool ms = p_.target_.microsoftNames();
+        const std::vector<VSlot> &slots = p_.classes_.vtables_[u->tag()];
+        for (std::size_t k = 0; k < slots.size() && f.dslot < 0; k++)
+            if (slots[k].name == (ms ? "~" : "~$deleting")) f.dslot = static_cast<int>(k);
+        if (f.dslot < 0) return false;
+        std::vector<const Type *> full(1, pt);
+        if (ms) full.push_back(p_.types_.get(Kind::UInt));
+        f.dtorSig = p_.types_.functionType(ms ? p_.types_.pointerTo(p_.types_.get(Kind::Void)) : p_.types_.get(Kind::Void), full, false);
+    }
+    (*deletes)[id.v] = f;
+    return true;
+}
+
 // R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
 const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1708,7 +1739,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
 
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
-                                  std::vector<syntax::NodeId> *requests) {
+                                  std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Parser::NewFacts> *deletes) {
     typedef syntax::Kind Kind;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
@@ -1877,7 +1908,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             case Kind::New: case Kind::Delete:
-                if (boundNew(id, s)) continue;
+                if (boundNew(id, s) || boundDelete(id, s, deletes)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
@@ -2712,6 +2743,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (!u->isStructOrUnion() || !p_.abi_.returnsIndirectly(*u, p_.target_, r.align != 0)) continue;
             r.kind = 'S', r.type = nullptr;
         }
+        if (r.kind == 'D') {     // a read's `delete p` of a dependent pointee: deleteExpression's held pointer where it binds to a destructor
+            const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
+            if (p_.dependentType(u)) return "a delete's held pointer: a type the binding does not carry";
+            if (!u->isPointer() || p_.destructorOf(u->pointee()) == nullptr) continue;
+            r.kind = 'a', r.type = u;
+        }
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) return "the read's " + step + " where the replay has " + frameStepName(y.kind);
@@ -2994,6 +3031,9 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
          a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
+    for (std::map<std::uint32_t, Parser::NewFacts>::const_iterator d = bound_.at(sp.symbol).deletes.begin(); d != bound_.at(sp.symbol).deletes.end(); ++d)
+        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !d->second.dtor.empty(); q++)     // the destructor destructorCall marks
+            if (p_.lookup_.functions_[q].symbol == d->second.dtor) { p_.noteUsed(q); break; }
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
     return true;
 }
@@ -6474,7 +6514,7 @@ std::string Templates::memberShape(const PendingBody &body, const Substituted &s
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
-    const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests);
+    const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     if (!shape.empty()) return "replayed: " + shape;
     if (!requests.empty()) return "replayed: a function template's call, which the class's binding would ask as the outer layer";
     return "covered: typed under the class's binding beside the replay";
