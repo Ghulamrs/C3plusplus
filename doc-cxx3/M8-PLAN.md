@@ -11380,4 +11380,5 @@ g++ on Linux = cxx3 plain = -templates=subst = .expected (`3 4` / `9 1 1` / `7 -
 replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp citations +1, 23e1b785) 131 sites, 0 uncited, 0 stale, outside 554, broken 95; make comments
 0 over the cap (Templates.h's Deleted comment, 2 over 1 since 9f70ad5f2, made one line); memory-gate lower; ast-residue, replay-residue
 (binds 24), ide pass. g++ -Werror build rc 0; the FULL self-compile 102 of 102 (178 s); subst.sh 0 failed (self 102/102,
-ceiling 26/26; 2 counts below the record). LINUXRES **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
+ceiling 26/26; 2 counts below the record). identical.sh against the REF (a6a5f08e), four targets at -O0/-O1/-O2: x86 9,486 / 0 differ,
+arm64 + tms6747 6,324 / 0, plain and under -templates=subst alike; run.sh 1,420 passed, 0 failed both ways. **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
