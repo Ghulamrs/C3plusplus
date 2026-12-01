@@ -12123,3 +12123,36 @@ shape. Not committed; kept as `boxkit/m8r5ba3-cast.patch`. **Owed:** the 924 spl
 record's presence, the target class bound or made or nested) before a mend; names.sh at 41f12ed0; Linux's list (identical four
 targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates). Scripts
 `boxkit/m8r5ba3-{wb,wj,ws,first,chain1,chain2,chain4}.sh`.
+
+## R5, slice R5-c: the ADL-only call (lane m8r5c18, 2026-12-02)
+
+Base cb07cbd2, Windows only (cl /W4 /WX 0 warnings each build), REF a cl build of cb07cbd2. **src/ 5 lines added, 0 deleted**
+(Lookup.cpp, Overload.cpp). Scripts `boxkit/m8r5c18-{wb,ws,diag,chain,first,probe}.sh`, the log `boxkit/m8r5c18-handover.md`.
+**THE MEASURE (x86_64-windows self-host, census without the check, 102 units rc 0): "an ADL-only call ADL answers with nothing"
+is 0 at cb07cbd2** - split by cause by a diagnostic build (3d7bcd5d, reverted: a base's member of the bound class / a function
+ordinary lookup finds / no function of the name, each with or without a class argument), every cause 0. m8r5ba3's 1,196 were
+counted at 484d5477, before R5-e (a46efed1, merged in m6d-w66): they were `__hash_table`'s `iterator(node, ...)`, a member type's
+temporary read as a call, which `memberTypeTemporary` takes now - **their next first reasons: "a class temporary of a member type
+with no best candidate" 471 and "a class temporary of a member type: ... over a call that returns a reference, a qualified type
+or nothing" 353** (member door). So no cause was left to make; the probe found a wrong answer instead.
+**ab8ac192, [basic.lookup.argdep]/2:** a class argument's direct and indirect bases are associated classes, so their namespaces
+are asked - `Lookup::associatedPrefixes` (the replay's `candidateSet` through `lookupKeys`) and `Overload::adlKeys` (the replay's
+`definitionAndAdl` and `adlOnlyCall`) push each base as an argument. At cb07cbd2 `weigh(t)` over `geo::Pt : root::Root` was
+refused "'weigh' was not declared" plain and under the flag where clang 19.1.5 finds `root::weigh` declared after the template.
+**Probe `template-subst-adlbase`** (68640f9a): `Meter<geo::Pt>`'s `weigh(t)` through the base's namespace (overloaded with an
+`int` one) and `mass(t)` from the argument's own (`Pt &` over `const Pt &` for a non-const lvalue, the other for a const one),
+both declared after the template: **clang 19.1.5 on Windows = cxx3 plain = under `-templates=subst`, -O0 and -O2: "127 112"**
+(LF); under the flag `measure` stays replayed ("an ADL-only call beside a candidate over a class that takes a temporary" - a
+`const Root &` bound to a `Pt`, R5-c's refusal by name), frame equal, 1 class made / 0 replayed. **0970db54:** one EXCLUSIONS
+citation re-pointed (Overload.cpp 720 -> 722).
+**Census over NEW's sources, without the check: NEW 59,777 falling back = REF 59,777 - 0 bodies made, 0 lost** (members 20,740,
+sfinae-trials 34,879 both); classes 79,914 / 0 replayed both. **With `-check=templates` (NEW): classes 79,914 / 0 replayed; frame
+differ 9 bodies (utility:27 once, utility:51 eight, the nested pair constructors) = the base's 9**; falling back 105,583.
+[temp.dep.candidate] kept: at the instantiation only ADL adds candidates, from the associated namespaces of the bound arguments'
+types; the definition's set is unchanged.
+**Gate (Windows):** exclusions at ab8ac192: 131 sites, 1 uncited / 1 stale (the 720 citation, re-pointed by 0970db54), outside
+554 = baseline, broken 95, arm64 4; **at 0970db54: 0 uncited / 0 stale**. At ab8ac192 (0970db54 and this entry are docs):
+**tests/run.sh plain 1,413 passed, 0 failed, and under `-templates=subst` 1,413 / 0** (1,035 printed, 374 refused as recorded;
+each alone); **overload.sh 46 agreed / 0 differed, plain and under the flag**.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+static gates; names.sh (Windows). No accepted lines, no wave-expected rows.
