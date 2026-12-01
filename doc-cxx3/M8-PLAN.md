@@ -10775,3 +10775,30 @@ FAIL lines, all the census suffix on exact-line probes; da7aee0b moves template-
 "subst (3)" line is owed** (its explicit-argument refusals are now split by callee). **Owed by name:** the 30 differ, subst.sh
 re-run, identical on x86_64-windows, arm64-darwin and tms6747 both ways, -check=templates censuses on both ABIs, the
 x86_64-windows censuses, clang's .expected, cl /W4 /WX, names.sh, overload.sh. No accepted lines, no wave-expected rows.
+
+**The blocker traced and mended (lane m8r5c2, 2026-12-01; base 0f79dc73, REF a72c0683).** Two causes, two commits (src +47 -1).
+**589c63dd, an order:** the replay folds a const arithmetic local's initialiser (`Constexpr::constantInitialiser` -> `fold` ->
+`enterConstexprCall` -> `instantiateForConstant`), and a call there to a body still held in a class specialization makes that
+body at once, nested, ahead of its batch: replaying `__tree::rebalance`, `const int bf = height(..) - height(..)` emitted
+`height` before `rebalance`; the made `rebalance` (made since c5094cd8: its `rotateLeft` is an implicit member call) folds
+nothing, so `height` waited for the next batch (static-local-braced-list, member-template-body-unchosen: one function moved).
+`Templates::foldsHeld`, asked in madeMember, replays such a body by name. **e4eb9b4f, a wrong call:** the made
+`rotateLeft`/`rotateRight` of every `__tree` specialization called ONE specialization's static `update` - `update(x)`, a
+static member called by name, passed nondependentCall as a free function and kept its read symbol, which readSymbol_ maps to
+one specialization's (map-set-comparator and the other eight); it ran right only because every `update` is the same code. Every
+earlier made body that called a static member of its own class by name carried the same fault. substShape refuses it by name:
+"a static member function of the bound class called by name, whose read symbol names one specialization's; its callee a static
+member" (969 first reasons in the self-host). Making it - the bound class's static function of the read's signature, as
+implicitMemberCall chooses - is the next shape.
+**THE MEASURE:** identical x86_64-linux under `-templates=subst` -O0/1/2 against REF a72c0683: **30 -> 24 (589c63dd) -> 0
+differ** (3,129 compared); plain 3,129 / 0 differ. FULL self-compile stage 0 **102 of 102** (154 s). Self-host census (x86_64-linux, 102 units rc 0): classes **78,761 / 0**; falling back 79,855 ->
+80,729 (589c63dd; the fold refusal 303) -> **81,355** at e4eb9b4f: **4,676 of c5094cd8's 6,176 made bodies kept**, 1,500
+back to the replay by the two refusals by name; member made with no replay 18,320. run.sh **1,408 / 0** plain and under the flag. 135e5f47: subst.sh's template-subst-fwd
+"subst (3)" line (owed by m8r5c1) split by the callee suffix into (1) "a dependent name" and (2) "a qualified name, unresolved"; **subst.sh 0 failed** at 135e5f47 (self 102 of 102
+reached the count; its ceiling-cases note "1 counts are below the record" asks a re-record, not written here).
+Static at e4eb9b4f + e79ccc02: exclusions 0 uncited / 0 stale (four Templates.cpp citations re-pointed twice: 3255, 3307,
+4012, 5816), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date; g++ -Werror rc 0.
+**Owed by name (the hour did not reach them):** identical on x86_64-windows, arm64-darwin and tms6747 both ways; the suite
+census and the -check=templates class/frame censuses on both ABIs; the x86_64-windows censuses; making the static member call
+(the 969); cl /W4 /WX, names.sh, overload.sh, clang's .expected for template-subst-implicitcall. No accepted lines, no
+wave-expected rows.
