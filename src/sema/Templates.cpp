@@ -2664,8 +2664,13 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 std::vector<Parser::MemberRecord> order;     // R3 3R-a: the body's declarations, in order, as the parser read them
                 std::map<std::size_t, std::vector<Parser::MemberRecord> > nestedOrder;     // 3R-g: each nested body's, by its key
                 struct OrderBack { Parser *p; std::vector<Parser::MemberRecord> *was; std::map<std::size_t, std::vector<Parser::MemberRecord> > *nested;
-                                   ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; } } orderBack = { &p_, p_.memberLog_, p_.nestedLogs_ };
+                                   ReadHead *head;
+                                   ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; p->readHead_ = head; } }
+                    orderBack = { &p_, p_.memberLog_, p_.nestedLogs_, p_.readHead_ };
                 if (substitute_ && outermost && door != ReadOutOfLine) {
+                    ReadHead &head = readHeads_[partial ? decl.partials[which].bodyAt : decl.afterParams];     // 3R-j
+                    head = ReadHead();
+                    p_.readHead_ = &head;
                     p_.memberLog_ = &order;
                     p_.nestedLogs_ = &nestedOrder;
                     p_.memberLogFrom_ = partial ? decl.partials[which].bodyAt : decl.afterParams;
@@ -4826,7 +4831,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
         if (ahead != nullptr) readStands(start, ahead, &s);     // the class itself, as an id's argument, the tag declared ahead
         std::vector<const Type *> wanted;
         const std::string first = classBefore(start, useParams, useBinding, &s, &wanted);
-        met = first.compare(0, 18, "made from the read") != 0 ? first : fromReadWhyNot(start, useParams);
+        met = first.compare(0, 18, "made from the read") != 0 ? first : fromReadWhyNot(start);
         for (std::size_t k = 0; met.empty() && k < wanted.size(); k++) {
             const Substitution m = substitute(s, wanted[k], At{pos});
             if (m.carried()) s.from.push_back(wanted[k]), s.to.push_back(m.type);     // an id's argument, as the next one reads it
@@ -4835,7 +4840,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
     const std::string before = substitute_ && !p_.patternUses_ ? classBefore(start, useParams, useBinding, &early) : std::string();
     const std::size_t typedefsFrom = p_.lookup_.typedefs_.size();
     // Step (1): a class the door takes made from the read, its written members and held bodies too; the replay beside under the check.
-    std::string fromRead = before.compare(0, 18, "made from the read") == 0 ? fromReadWhyNot(start, useParams) : "-";
+    std::string fromRead = before.compare(0, 18, "made from the read") == 0 ? fromReadWhyNot(start) : "-";
     if (fromRead.empty() && checkBodies_) fromRead = "beside: the replay the program's, under -check=templates";
     Substituted bound;
     bound.values = useValues, bound.packs = early.packs;
@@ -5617,21 +5622,15 @@ void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOu
 static bool nestedAt(const std::vector<std::pair<std::size_t, std::size_t> > &nested, std::size_t t, bool within = false);
 
 // What a class made from the read cannot carry yet, by name: a pack, a member initialiser over a parameter, alignas, final.
-std::string Templates::fromReadWhyNot(std::size_t start, const std::vector<TemplateParam> &params) const {
-    if (p_.src_.packAt(p_.tokens_[start].pos) != 0) return "replayed: under '#pragma pack'";
+std::string Templates::fromReadWhyNot(std::size_t start) const {
+    const ReadHead &head = readHeads_.at(start);     // R3 3R-j: each answer as the read kept it
+    if (head.pack != 0) return "replayed: under '#pragma pack'";
     const std::string &readTag = readMembers_.at(start).first;
-    for (const Member &m : readClass_.at(start)->members()) {     // slice 3q: one naming no parameter, read where the replay's is
-        const std::map<std::string, std::size_t>::const_iterator init = p_.memberInit_.find(readTag + "::" + m.name);
-        if (init == p_.memberInit_.end()) continue;
+    const Type *read = readClass_.at(start);
+    for (const Member &m : read->members()) {     // slice 3q: one naming no parameter, read where the replay's is
+        if (p_.memberInit_.count(readTag + "::" + m.name) == 0) continue;
         if (p_.hasConstructors(readTag)) return "replayed: a member initialiser beside a written constructor";
-        for (std::size_t t = init->second, depth = 0; t < p_.tokens_.size(); t++) {
-            const Token &k = p_.tokens_[t];
-            if (depth == 0 && (k.is(";") || k.is(","))) break;
-            if (k.is("(") || k.is("[") || k.is("{")) depth++;
-            else if ((k.is(")") || k.is("]") || k.is("}")) && depth-- == 0) break;
-            for (const TemplateParam &q : params)
-                if (!q.name.empty() && k.text == q.name) return "replayed: a member initialiser naming a template parameter";
-        }
+        if (p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0) return "replayed: a member initialiser naming a template parameter";
     }
     // A defaulted special is kept by the read's tag; each held body is a written member's.
     if (p_.defaulted_.count(readTag) != 0) return "replayed: a defaulted special member";
@@ -5641,13 +5640,8 @@ std::string Templates::fromReadWhyNot(std::size_t start, const std::vector<Templ
     }
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start))     // a nested class's: its own path's (3v)
         if (!written[h.second] && !nestedAt(nestedByPath(start), h.first.start, true)) return "replayed: a held body of no written member";
-    for (std::size_t t = start, depth = 0; t < p_.tokens_.size(); t++) {
-        const Token &k = p_.tokens_[t];
-        if (k.is("alignas")) return "replayed: alignas";
-        if (depth == 0 && k.is("final")) return "replayed: a final class";
-        if (k.is("{")) depth++;
-        else if (k.is("}") && --depth == 0) break;
-    }
+    if (head.alignasRead) return "replayed: alignas";
+    if (read->isFinal()) return "replayed: a final class";
     return std::string();
 }
 
