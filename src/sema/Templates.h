@@ -315,6 +315,8 @@ public:
     const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) const;     // boundObject's class
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const;     // why `a = b` replays (R5-d)
+    std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
+                              std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)

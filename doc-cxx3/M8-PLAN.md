@@ -10956,4 +10956,51 @@ identical.sh x86_64-linux -O0/1/2 3,126 compared **0 differ** plain and under th
 sixteen citations (ParserType.cpp +4: 2140, 2161, 2204, 2217, 2232, 2239, 2299, 2542, 2587, 2766, 2935, 3184; Templates.cpp
 +3: 3138, 3190, 3895; +52: 5748), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date.
 **Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); the REF's x86_64-windows censuses (the new tree's are above).
+
+## R5, slice R5-d, second step: `==`, `<` and `a = std::move(b)` over a bound class's object (lane m8r5d2, 2026-12-01)
+
+Base 19aeb5c8 (m8-r5d1), Windows only (cxx3-msvc.exe built with cl, clang 19.1.5 the oracle). **src/ 98 lines added, 14 deleted**
+(Templates.cpp +65/-4, Overload.cpp +25/-9, Overload.h +4, Templates.h +2, Typing.cpp +2/-1). One commit.
+**`resolveOperator` split:** its ranking is `Overload::chooseOperator` over `RankedArgument`s (the chosen function out, an
+ambiguity returned, not failed); `resolveOperator` instantiates its templates as before, ranks through it (`Overload::ranked`
+reads an `Expr` as `rankArgument(Expr)` did) and fails on the ambiguity - one implementation (overload.sh 46/0 both ways).
+**`Templates::boundOperator`:** a Binary over two of boundObject's lvalues (a name, a reference, `*p`, `p[i]`) takes
+`chooseOperator`'s function, on `calls` (a member's full type on `members`, `this` first), the Typer recording it as the
+operator's Call (`boundCall`), `callsUsed` marking it used, the lowering's `operatorCall` calling it; refused (the census
+reason kept) where a function template of that name deduces for the operands or the class declares a member template of it
+(the replay instantiates those - order and symbol, m8r5c2's two causes), where the operator takes other than `const`-fitting
+references to its operands' own classes or returns a class, is a base's, or a member other than public, non-virtual and
+unqualified. **`boundAssign` takes `a = std::move(b)`** (b one of boundObject's, not const): `copyAssignFor(cls, true)`, the
+move assignment where declared, else the copy, else bytes.
+
+**THE MEASURE** (x86_64-windows self-host, 102 units, rc 0, `boxkit/m8r5d2-vcen.sh`): **"over a class's object" 4,003 ->
+3,895 (-108)**: `p[i] = std::move(...)` 96 -> 0, a reference `=` of a bound class 7 -> 0, `*p =` of a bound class 1 -> 0, `*p =`
+of a class not bound 12 -> 10, **`<` 78 -> 76**; **`==` 173 -> 173** (133 over `basic_string<C> &`, 35 and 5 over bound
+classes: every one has an `operator==` template that deduces - `<string>`'s, `<utility>`'s, `<vector>`'s - so it stays the
+replay's). **0 bodies made**: falling back 104,662 -> 104,671 (sfinae-trials +7, members +1, defaults +1 - Templates.cpp's
+and Overload.cpp's own growth); the 108 moved to a later first reason, chiefly the `std::move` call itself ("a call a function
+template may answer over an argument whose value category the read does not decide here", as the probe shows) and "a 'new' in
+the body" (180, unchanged). Classes **78,722 made / 0 replayed**; frame differ 0. The ==/< tree alone (w, before the move
+shape) measured 4,001 and found the lane's own defect: `return (*calls)[id.v] = chosen, std::string();` in Templates.cpp was
+refused by the self-compile ("a class copied on return from what is not an object") - written as a block.
+**Suite** (x86_64-windows, `-templates=subst -check=templates`): "over a class's object" **326 -> 322** (`p[i] =` 2 -> 0, a reference `=` 2 -> 0); classes
+**2,690 / 23 -> 2,703 / 23** (+13 = the two probes' specializations; replayed not risen); frame differ 0.
+
+**Probes** (tests/cases/lifetime.h, LEDGER built=3 gone=3 live=0 double=0 phantom=0 over=0 lost=0 each):
+`template-subst-classcompare` (`p[i] == p[j]`, `p[i] < p[j]`, `*p == x`, `a == b`, `a != b` by a member, a free and a class
+template's member operator, `W<int>` and `W<char>` each its own symbol): clang 19.1.5 = .expected, cxx3 plain and under the flag
+= .expected; -check=templates member (9) covered (every `Seq` member), member (2) replayed (W's operator==: printf, variadic),
+frame/shell/made equal. `template-subst-classmove` (`p[i] = std::move(p[i + 1])`, `a = std::move(b)`; bytes, copy-only, move
+assignment): clang 19.1.5 with `-nostdinc++ -isystem include` (MSVC's <utility> needs C++14) = .expected, cxx3 both ways =
+.expected; its bodies replay at the `std::move` call (above). `template-subst-classassign` unchanged = .expected.
+
+**Gate (Windows):** cl /W4 /WX 0 warnings (195 s); `python tools/exclusions --check` 130 sites, 0 uncited, 0 stale
+(Overload.cpp:702 -> 718; Templates.cpp +61: 3370, 3422, 4127, 5931); run.sh **1,383 passed, 0 failed** plain and under
+`-templates=subst` (1,006 output, 373 refused as recorded) - on the first v tree, whose src differed from this commit only in
+that comma return (a second 21-minute pass did not fit the hour); overload.sh **46 agreed, 0 differed** both ways (first v
+tree) and again on this commit's tree. Scripts `boxkit/m8r5d2-{wb,ws,wj,cen,chain,vb,vs,vj,vcen,vchain,vchain2,why,one,runsum}.sh`.
+**Owed to Linux:** identical.sh on four targets at -O0/1/2 both ways against a REF of 19aeb5c8; the x86_64-linux censuses; the
+FULL self-compile 102 of 102; g++ -Werror; subst.sh; run.sh on the C6000; static gates (comments, memory, ast-residue,
+replay-residue). **Owed on Windows:** names.sh both ways; run.sh on this commit's own tree. **Next:** `==`/`<` need the
+operator templates' deduction made as requestCall makes a call's (the 173 and 76); `std::move`'s argument category typed.
 No accepted lines, no wave-expected rows.

@@ -42,7 +42,7 @@ std::string Overload::refQualifierMixRefusal(RefQual written, RefQual other) {
 }
 
 
-Rank Overload::rankArgument(const Expr &arg, const Type *param) {
+RankedArgument Overload::ranked(const Expr &arg) {
     RankedArgument a;
     a.type = TypeTable::id(arg.type());
     if (arg.type() != nullptr) {
@@ -52,7 +52,11 @@ Rank Overload::rankArgument(const Expr &arg, const Type *param) {
     }
     a.stringLiteral = dynamic_cast<const StrLit *>(&arg) != nullptr;
     a.constructs = [this, &arg](const Type *to) { return p_.convertingConstructor(to, arg) != nullptr; };
-    return rankArgument(a, param);
+    return a;
+}
+
+Rank Overload::rankArgument(const Expr &arg, const Type *param) {
+    return rankArgument(ranked(arg), param);
 }
 
 Rank Overload::rankArgument(const RankedArgument &arg, const Type *param) {
@@ -425,7 +429,16 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
             p_.tmpl_.instantiateViableMemberTemplates(p_.declaringClassOf(lp, name), name, one, pos);
         }
     }
+    const RankedArgument r = right != nullptr ? ranked(*right) : RankedArgument();
+    std::size_t chosen = 0;
+    std::string ambiguous;
+    const OperatorChoice choice = chooseOperator(name, ranked(left), objectIsLvalue(left), right != nullptr ? &r : nullptr, &chosen, &ambiguous);
+    if (!ambiguous.empty()) p_.src_.fail(pos, ambiguous);
+    return choice;
+}
 
+OperatorChoice Overload::chooseOperator(const std::string &name, const RankedArgument &left, bool leftObjectLvalue,
+                                        const RankedArgument *right, std::size_t *chosen, std::string *ambiguous) {
     // A unary operator is the same question with one operand: a member takes it as
     // its implicit object and writes no parameter, a non-member writes one. One
     // rank each way, so the comparison is the same comparison.
@@ -434,7 +447,8 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
     std::vector<std::size_t> which;      // index into functions_
     std::vector<bool> member;
 
-    const Type *lt = left.type();
+    const Type *lt = p_.types_.type(left.type);
+    const Type *rt = right != nullptr ? p_.types_.type(right->type) : nullptr;
     const Type *plain = lt->unqualified();
     if (plain->isStructOrUnion()) {
         const Type *owner = p_.lookup_.findMemberOwner(plain, name);
@@ -448,7 +462,7 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
                     // where the constness agrees, a qualification conversion for a
                     // const member on a non-const object, no match the other way.
                     if (lt->isConst() && !f.constThis) continue;
-                    if (!refQualifierViable(f.refThis, f.constThis, objectIsLvalue(left))) continue;
+                    if (!refQualifierViable(f.refThis, f.constThis, leftObjectLvalue)) continue;
                     std::vector<Rank> r;
                     r.push_back(lt->isConst() == f.constThis ? Rank::Identity
                                                              : Rank::Qualification);
@@ -465,7 +479,7 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
     }
 
     const std::vector<std::string> keys =
-        p_.lookup_.lookupKeys(name, lt, right != nullptr ? right->type() : nullptr);
+        p_.lookup_.lookupKeys(name, lt, rt);
     for (std::size_t ki = 0; ki < keys.size(); ki++)
     if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(keys[ki]))
         for (std::size_t k = 0; k < set->size(); k++) {
@@ -475,13 +489,13 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
             if (f.params.size() != written + 1) continue;
             // [over.match.oper]/3.2: with no operand of class type, a non-member is a candidate only if a
             // parameter takes an operand's enumeration itself - `op == __fn_clone` is no call (M1).
-            if (!plain->isStructOrUnion() && (right == nullptr || !right->type()->unqualified()->isStructOrUnion())) {
+            if (!plain->isStructOrUnion() && (right == nullptr || !rt->unqualified()->isStructOrUnion())) {
                 auto takes = [](const Type *param, const Type *operand) {
                     const Type *e = operand->unqualified();
                     const Type *p = param->isReference() ? param->referent() : param;
                     return e->isEnumeration() && p->unqualified() == e;
                 };
-                if (!takes(f.params[0], lt) && !(right != nullptr && takes(f.params[1], right->type()))) continue;
+                if (!takes(f.params[0], lt) && !(right != nullptr && takes(f.params[1], rt))) continue;
             }
             Rank a = rankArgument(left, f.params[0]);
             if (a == Rank::None) continue;
@@ -501,7 +515,7 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
 
     rankingGiven_.clear();
     rankingGiven_.push_back(lt);
-    if (right != nullptr) rankingGiven_.push_back(right->type());
+    if (right != nullptr) rankingGiven_.push_back(rt);
     std::size_t best = 0;
     for (std::size_t k = 1; k < which.size(); k++)
         if (betterCandidate(ranks[k], ranks[best],
@@ -518,9 +532,11 @@ OperatorChoice Overload::resolveOperator(const std::string &name,
                 why += std::string("\n    candidate: ") +
                        (member[j] ? "member " : "") +
                        describeSignature(p_.lookup_.functions_[which[j]]);
-            p_.src_.fail(pos, why);
+            *ambiguous = why;
+            break;
         }
     }
+    *chosen = which[best];
     return member[best] ? OperatorChoice::Member : OperatorChoice::NonMember;
 }
 

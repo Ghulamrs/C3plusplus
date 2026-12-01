@@ -1197,7 +1197,8 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         work.pop_back();
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
-        if (p_.syntaxTree_.node(id).kind == syntax::Kind::Call && chosen != calls.end()) { p_.noteUsed(chosen->second); continue; }
+        const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's: boundOperator's operator
+        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary) && chosen != calls.end()) { p_.noteUsed(chosen->second); continue; }
         if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
             p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
@@ -1262,10 +1263,15 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     bool unnamed = false;
     const Type *to = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *from = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
-    if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete())
+    // `a = std::move(b)`: b's xvalue, the move assignment where the class declares one (copyAssignFor's rvalue).
+    const syntax::NodeId v = st.node(id).count == 2 ? st.child(id, 1) : syntax::NodeId();
+    const bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
+    if (moved) from = boundObjectType(st.child(v, 1), s, classBound, &unnamed);
+    if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
+        (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
     const Type *cls = to->unqualified();
-    const Signature *op = p_.copyAssignFor(cls, false);
+    const Signature *op = p_.copyAssignFor(cls, moved);
     if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference()))
         return "an assignment over a class's object whose operator= is other than public or by reference, which the replay checks";
     if (op == nullptr) {
@@ -1273,6 +1279,58 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
         if (mv != nullptr && !mv->implicit) return "an assignment over a class's object whose copy assignment its move constructor deletes";
     }
     if (op != nullptr) (*assigns)[st.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
+    return std::string();
+}
+
+// R5-d: a binary operator over two of boundObject's lvalues, its function the one resolveOperator ranks (Overload::chooseOperator)
+// where no template of that name deduces and every operand binds a reference to its own class; on `calls`, a member's on `members`.
+std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
+                                     std::map<std::uint32_t, const Type *> *members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
+        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
+    const std::string name = "operator" + st.text(id);
+    std::vector<const Type *> argTypes;
+    argTypes.push_back(p_.types_.referenceTo(l)), argTypes.push_back(p_.types_.referenceTo(r));
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
+    for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
+            return "a binary operator over a class's object a function template of that name deduces for, which the replay instantiates";
+    }
+    const Type *declaring = p_.declaringClassOf(l->unqualified(), name);
+    if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
+        return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
+    RankedArgument a, b;
+    a.type = TypeTable::id(l), b.type = TypeTable::id(r);
+    a.lvalue = b.lvalue = true;
+    std::size_t chosen = 0;
+    std::string ambiguous;
+    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, &b, &chosen, &ambiguous);
+    if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
+    const Signature &f = p_.lookup_.functions_[chosen];
+    const bool member = choice == OperatorChoice::Member;
+    bool exact = f.params.size() == (member ? 1u : 2u) && !f.variadic && !f.deleted && !f.fromTemplate && (f.returns->isVoid() || f.returns->isScalar());
+    for (std::size_t q = 0; exact && q < f.params.size(); q++) {
+        const Type *o = member ? r : q == 0 ? l : r;
+        exact = f.params[q]->isReference() && !f.params[q]->isRValueReference() && f.params[q]->referent()->unqualified() == o->unqualified() &&
+                (f.params[q]->referent()->isConst() || !o->isConst());
+    }
+    if (!exact) return "a binary operator over a class's object whose operator takes other than references to its operands' classes or returns a class";
+    if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
+    const Type *owner = p_.lookup_.findMemberOwner(l->unqualified(), name);
+    if (owner != l->unqualified()) return "a binary operator over a class's object its base declares, whose conversion the replay lays a slot for";
+    if (f.access != Access::Public || f.isVirtual || f.isStaticMember || f.refThis != RefQual::None)
+        return "a binary operator over a class's object whose member operator is other than public, non-virtual and unqualified";
+    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
+    params.insert(params.end(), f.params.begin(), f.params.end());
+    (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
     return std::string();
 }
 
@@ -1612,7 +1670,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
-            const std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns) : std::string("-");
+            const bool binary = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
+                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
+            const std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
+                                  : binary ? boundOperator(id, s, classBound, calls, members) : std::string("-");
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);

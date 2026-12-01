@@ -1,0 +1,30 @@
+K== 4 4
+same01 1
+K== 4 9
+same12 0
+K< 4 9
+less02 1
+K< 9 4
+less20 0
+K== 4 9
+first 0
+K== 4 4
+equal 1
+K== 4 4
+K== 4 4
+K== 9 4
+tally 2
+W4== 1
+wi same 1
+W1== 0
+wc same 0
+W4== 1
+wi equal 1
+wc differ 1
+W4== 1
+W4== 1
+wi tally 2
+W1== 0
+W1== 1
+wc tally 1
+LEDGER built=3 gone=3 live=0 double=0 phantom=0 over=0 lost=0
