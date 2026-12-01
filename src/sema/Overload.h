@@ -75,6 +75,8 @@ public:
     const std::vector<std::size_t> *definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
                                                      const std::vector<const Type *> &types, const std::vector<std::size_t> &set,
                                                      std::vector<std::size_t> *kept) const;
+    // The keys definitionAndAdl asks: each class or enumeration argument's innermost enclosing namespace's `written`.
+    std::vector<std::string> adlKeys(const std::string &written, const std::vector<const Type *> &types) const;
     // [over.match.funcs]/4: whether a member with this ref-qualifier and const takes the object.
     static bool refQualifierViable(RefQual ref, bool constThis, bool objectLvalue);
     static std::string refQualifierRefusal(const std::string &name, bool objectLvalue);

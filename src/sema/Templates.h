@@ -359,6 +359,8 @@ public:
                               std::size_t *chosen);                                // why it waits, or empty
     std::string qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                               std::size_t *chosen);                                // `ns::f(x)` over the definition's set (R5-c)
+    std::string adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            std::size_t *chosen);                                  // `f(x)` the definition found nothing for (R5-c)
     std::string templateCandidates(syntax::NodeId call, const Substituted &s);    // a function template deduced at the instantiation
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);

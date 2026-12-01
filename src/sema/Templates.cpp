@@ -983,7 +983,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         if (!scalars) return "a dependent-name call of a member, or of a function over a class, a reference, a default or variadic arguments";
         set.push_back(q);
     }
-    if (set.empty()) return "a dependent-name call the definition's lookup found nothing for, which ADL alone would answer";
+    if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
     std::vector<const Type *> given;
@@ -1245,6 +1245,43 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
     if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
         !bindsAsItIs(f, argTypes))
         return "a qualified call of a function over a class, a default, or a reference that binds no local as it is";
+    *chosen = best;
+    return std::string();
+}
+
+// [temp.dep.candidate] where the definition found nothing: ADL's set at the instantiation, the keys the replay's definitionAndAdl
+// keeps (Overload::adlKeys) - each also one its candidateSet asks - ranked by rankedBest; a function template's name deduces.
+std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                   std::size_t *chosen) {
+    const std::string written = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
+    if (fnTemplates_.count(written) != 0) return templateCandidates(call, s);
+    std::vector<const Type *> argTypes, given;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    if (!why.empty()) return "an ADL-only call: " + why;
+    for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
+    const std::vector<std::string> keys = p_.overload_.adlKeys(written, given), prefixes = p_.lookup_.associatedPrefixes(given, false);
+    std::vector<std::size_t> set;
+    for (std::size_t k = 0; k < keys.size(); k++) {
+        const std::vector<std::size_t> *found = p_.lookup_.overloadsOf(keys[k]);
+        if (found == nullptr) continue;
+        bool asked = keys[k] == written;
+        for (std::size_t q = 0; q < prefixes.size() && !asked; q++) asked = prefixes[q] + written == keys[k];
+        if (!asked) return "an ADL-only call whose argument's namespace the replay's candidate set does not ask (a nested class's)";
+        for (std::size_t q = 0; q < found->size(); q++) {
+            const Signature &f = p_.lookup_.functions_[(*found)[q]];
+            if (f.fromTemplate || !f.owner.empty()) return "an ADL-only call reaching a member or a specialization, which the replay resolves";
+            if (std::find(set.begin(), set.end(), (*found)[q]) == set.end()) set.push_back((*found)[q]);
+        }
+    }
+    if (set.empty()) return "an ADL-only call ADL answers with nothing, which the replay refuses as clang does";
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(set, argTypes, "an ADL-only call", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
+        !bindsAsItIs(f, argTypes))
+        return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
     *chosen = best;
     return std::string();
 }
