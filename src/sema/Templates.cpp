@@ -2156,8 +2156,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
         if (calls->count(id.v) != 0 || asked) continue;       // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
-            return "a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped";     // m8r5l2
+        if (madeClass != nullptr && n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
+            return "a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped";     // the member door's
         // R5-g: a member door's `?:`, or one the read held for a dependent arm, from its two arms typed under the binding.
         if (n.kind == Kind::Conditional && (madeClass != nullptr || (r != p_.resolutions_.end() && r->second.type != nullptr &&
                                                                       p_.dependentType(need(s, r->second.type).type)))) {
