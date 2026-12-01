@@ -11244,3 +11244,15 @@ alone on the box. Gate m6dw63h's marker then held the box from 14:45 past the la
 self-host censuses without the check at 5bda56b1 and 5d6ec37d (falling back, bodies made) and with it at 5d6ec37d (classes 0
 replayed, frame differ 0, new/delete first reasons and the "another type" split); run.sh at 0d519aba both ways; names.sh both
 ways. **Owed to Linux:** as above. Scripts `boxkit/m8r5i4-{wb,wj,ws,cen,chain1,chain2}.sh`.
+**Lane m8r5i5 (2026-12-01, Windows, cl's cxx3-msvc.exe, the box free):** cl /W4 /WX 0 warnings again at 5d6ec37d (150 s),
+5bda56b1 and 0d519aba (240 s each). **tests/run.sh under `-templates=subst` at 5d6ec37d: 1,389 passed, 0 failed** (1,011
+printed, 374 refused as recorded), alone; overload.sh **46 agreed, 0 differed** both ways; exclusions --check (box python):
+131 sites, 0 uncited, 0 stale; outside 554 / broken 95 (baselines), arm64 4. **Self-host census (x86_64-windows, 102 units, rc 0
+each), without the check:** 5bda56b1 falling back **73,298** (members 34,472) -> 5d6ec37d **72,136** (members 33,285): R5-i
+steps 2-3 together make **1,187 more member bodies** (member substituted with no replay 26,875 -> 28,181), classes made 79,288 ->
+79,649, 0 replayed both. **With `-check=templates` at 5d6ec37d:** classes 79,649 made / **0 replayed**; **frame differ 0**;
+covered 28,491; new/delete first reasons 1,964: `delete p` of another type **1,849, every one "an incomplete class, the read's
+not dependent"** (the split's answer: no specialization-not-completed, void, array or function rows - the next step's whole
+target), a placement `new` of a class through the program's allocation function 113 (the scalar rows 64 -> 0, as meant), and
+`new (p) T(args)` of a class 2. **Still owed (Windows):** run.sh at 0d519aba under the flag; names.sh both ways (see the lane's
+handover for 0d519aba plain). **Owed to Linux:** as above. Scripts `boxkit/m8r5i5-{wb,wj,ws,cen,chain1,chain2}.sh`.
