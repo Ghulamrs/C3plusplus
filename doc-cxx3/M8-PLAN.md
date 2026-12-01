@@ -11110,6 +11110,8 @@ the bind is still not 0 - 3R-g's note expected it at 0, so the bind serves more 
 owed by name to R3's close). Classes made 2,708 / replayed 23 / again 0 = REF; nonzero units the REF's (376 linux, 400 windows).
 Self-host x86_64-linux: made 78,947 -> 78,996, replayed 0 -> 0, bind 19,209 -> 19,222 (windows NEW 78,957 / 0, bind 19,215).
 **Gates:** g++ -Werror clean; the FULL self-compile 102 of 102 (200 s); run.sh 1,414 passed, 0 failed plain and under the flag;
-identical x86_64-linux -O0/-O1/-O2 3,144 / 0 differ plain and under the flag, x86_64-windows, arm64-darwin and tms6747 at -O0
-2,096 / 0 each way; exclusions, comments, memory gate, ast-residue, replay-residue, ide rc 0. Owed: the `-check=templates`
-censuses, Windows (cl /W4 /WX, names.sh, overload.sh).
+identical 0 differ plain and under the flag at -O0/-O1/-O2 on all four targets (x86_64-linux 3,144; x86_64-windows 2,096 at -O0
+and 4,192 at -O1/-O2; arm64-darwin with tms6747 the same counts); exclusions, comments, memory gate, ast-residue, replay-residue,
+ide rc 0. **subst.sh 2 failed: typed.sh at -O0 and -O2, `template-subst-classcompare` ("the record the instantiation chose ... is
+not the parser's", lines 20-30) - the REF f531ad07 fails it alike, line for line**: the wave tip's, not the merge's (R5-d's case).
+Owed: the `-check=templates` censuses, Windows (cl /W4 /WX, names.sh, overload.sh).
