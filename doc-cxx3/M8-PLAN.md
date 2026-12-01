@@ -11365,3 +11365,19 @@ read's cleared shallow `__tree_node<$T0>`) while `boundDelete` makes the deleted
 to take the cast's type as boundDelete takes its class). The probe was committed (32bb4a79) and reverted (920e4589) over it - its
 .expected is above. **Not run: run.sh both ways, overload.sh both ways** - gate GATE-WINDOWS-BUSY.txt from 18:19 past 18:59.
 Owed: all of that, names.sh, and Linux as above. Trees work\m8r5h3w, m8r5h3wf, m8r5h3l left on the box (the marker held it).
+
+**The fault mended (lane m8r5h4, 2026-12-01, Linux only; 36f2f61e, 09a07b23, 23e1b785):** `castRecord` substitutes a pointer
+cast's type `Keyed` - a shallow id under the binding is the class `need()` made (valueCast, boundDelete), not the read's cleared
+`__tree_node<$T0>` (Templates.cpp +1 line); the probe restored from 32bb4a79 with its clang .expected. **The census WITHOUT the
+check, a6a5f08e -> here: 102 of 102 units rc 0 on both ABIs** (m8r5h3: 67 failed). x86_64-linux falling back 72,048 -> 69,966,
+member substituted with no replay 28,205 -> 30,310; x86_64-windows 72,136 -> 70,054, 28,181 -> 30,286 - **2,105 bodies made**;
+classes 0 replayed. **With -check:** 102 rc 0 both; classes 79,688 / 79,649, 0 replayed; falling back 105,189 / 105,250; member
+covered 30,620 / 30,596; frame differ linux 59 (= REF a6a5f08e) / windows 0; made differ 251 / 310; cast rows 57 / 42 (C-style to a
+scalar). **Where they stop next** (first reasons, windows): a dependent call whose callee is a qualified free function 7,144; a
+conditional 4,354; a dependent-name call of a member 2,477; a member other than public 2,173; an operator/return over a class's
+object 1,753 + 1,244; a meminit 1,009; a static member called by name 975; a member reached through a cast object 923. The probe:
+g++ on Linux = cxx3 plain = -templates=subst = .expected (`3 4` / `9 1 1` / `7 -1 1`, ledger 6/6, 0s); -check 4 made 0
+replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp citations +1, 23e1b785) 131 sites, 0 uncited, 0 stale, outside 554, broken 95; make comments
+0 over the cap (Templates.h's Deleted comment, 2 over 1 since 9f70ad5f2, made one line); memory-gate lower; ast-residue, replay-residue
+(binds 24), ide pass. g++ -Werror build rc 0; the FULL self-compile 102 of 102 (178 s); subst.sh 0 failed (self 102/102,
+ceiling 26/26; 2 counts below the record). LINUXRES **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
