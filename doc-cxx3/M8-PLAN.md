@@ -11390,6 +11390,18 @@ flag; exclusions --check 130 sites 0 uncited 0 stale (outside 554, broken 95); n
 (the lane's own scheduling); owed on Windows, alone. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses (self-host and suite), the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments, memory-gate,
 ast-residue). No src/ change, no accepted lines, no wave-expected rows.
+**A literal arm typed as its token (lane m8r5g5, 2026-12-01, x86_64-linux, g++ 11.5.0 the oracle; REF 2f87e41b).** armUnder typed
+every integer or char literal int and every float double; it now asks `Parser::literalType` (the parser's own: [lex.fcon]'s suffix,
+`rules().integerLiteralType`), which the Ast path calls too (src +16/-7). Probe `template-subst-literalarms` (7LL, 3u, 0x80000000,
+5000000000, 'c', 1.5f): REF and NEW print g++'s answer plain and under the flag (the made bodies are the Typer's); the census
+moves the shapes, REF usual conversions 2 / one type 4 -> NEW **4 / 2** (four literal arms change type). **Findings, owed:**
+`sizeof(c ? ch : 'c')` is 4 and `which(c ? ch : 'c')` picks `which(int)` plain, outside templates too (g++: 1, `which(char)`) - the
+probe prints no sizeof of that arm; and -check=templates sends the probe's 4 usual-conversion bodies back to the replay, "a
+'conditional' resolved apart from its replay: its type", at REF and NEW alike (the read's record of the `?:` itself).
+Measured: g++ -Werror rc 0; identical x86_64-linux -O0/1/2 3,165 compared 0 differ plain and under the flag; selfc 102/102;
+self-host census `?:` made 202 in both trees, apart 0 (no self-host literal arm changes type); static gates rc 0 (131 sites 0/0);
+run.sh 1,421 passed 0 failed plain and under the flag; subst.sh 0 failed, one advisory "1 counts are below the record" (the
+ceiling, re-recorded at the wave). Owed: identical on the other three targets.
 
 ## R5: a data member's value category under the binding (lane m8r5vc, 2026-12-01)
 
