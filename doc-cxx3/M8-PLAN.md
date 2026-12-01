@@ -11835,3 +11835,129 @@ tms6747 6,360 compared, 0 differ** each way (the new probe compared too).
 **Owed by name:** cl, names.sh, overload.sh (Windows down); the -check=templates suite censuses on both ABIs; the self-host census on
 x86_64-windows; the 1,311's resolution in the replay; e09e8b2a's refusal, 0 hits, to delete once the 1,311 are named.
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-i, fourth step: delete of a class the read saw incomplete (lane m8r5i6, 2026-12-01)
+
+Base d57109cc (m8-r5i3; src = 5d6ec37d's). Windows only, cl's cxx3-msvc.exe. **src/ 5 lines added, 3 deleted** (Templates.cpp).
+**What the 1,849 were** (a debug build, never committed, printing newShape's type): not a class completed after the read, but
+`<__tree>`'s `delete static_cast<__tree_node<V> *>(n)` (erase, destroy; 70 in ParserExprNew.cpp alone). The read names
+`__tree_node<$T0>` over the parameters as a shallow id, and the read's end clears its arguments (`readIds_` keeps them for the
+class door), so `substitute(s, made)` at Mapped handed back the cleared shallow class - incomplete, no specialization, and
+"not dependent" by dependentType. **08453c4a:** `Templates::boundDelete` takes a made type that is such an id by `need()` (Made at
+`p_.at_`, as the replay's makeId makes it reading the id) and checks the substitution carried; newShape's delete row asks
+Declared. Probe `template-subst-delete-incomplete` (List<Val>/VList<Val> deleting `static_cast<Node<T> *>(x)` and
+`static_cast<VNode<T> *>(x)`, a virtual destructor, Node and VNode declared before the lists and completed after; Own<Rec> made
+while Rec was incomplete): **clang 19.1.5 (x86_64-windows) = .expected = cxx3 plain = under the flag, LEDGER built=14 gone=14,
+0s**; under -check frame (4) equal, classes 4 made / 1 replayed (VNode, a virtual function - the class door's, not this step's);
+the two destroy members move from the delete row (base) to the cast row, as in the self-host. cl /W4 /WX **0 warnings** (105 s).
+**Self-host census (x86_64-windows, 102 units, rc 0 each), without the check:** falling back **72,136 -> 72,136** (members
+33,285, unchanged), member substituted with no replay 28,181 -> 28,181: **no body newly made** - each of the 1,849 meets the
+`static_cast<__tree_node<V> *>(n)` under it next. **With `-check=templates`:** classes 79,649 made / **0 replayed**; **frame
+differ 0**; covered 28,491 (unchanged); new/delete first reasons **1,964 -> 115** (the "another type" row 1,849 -> 0; the 113
+placement `new`s of a class and `new (p) T(args)` 2 left); **"a cast to a type other than an arithmetic type or void under the
+binding, which the replay converts" -> 1,907** (under 923 at the base: all 1,849 moved there; every other top row identical).
+**The next step (R5-i's fifth, or R5-f's):** `valueCast` - a static_cast of a pointer to a base (`__tree_link *`) to a pointer to
+a bound class derived from it, the downcast's offset the class's; then these 1,849 bodies are made. exclusions --check (box
+python): 131 sites, 0 uncited, 0 stale; outside 554 / broken 95, arm64 4 (five Templates.cpp citations re-pointed +2: 3523,
+3575, 4280, 5844, 6140). **tests/run.sh at 08453c4a: 1,390 passed, 0 failed plain and under the flag** (1,012 printed, 374
+refused; the probe the one new), each alone; overload.sh **46 agreed, 0 differed** both ways. **Owed (Windows):** names.sh both ways. **Owed to Linux:** identical.sh four
+targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments:
+the changed group is three lines). Scripts `boxkit/m8r5i6-{wb,wj,ws,cen,pr,chain}.sh`.
+
+## R5, slice R5-h: casts (lane m8r5h1, 2026-12-01)
+
+Base 641ff936 (wave m6d-w62 landed). REF built from it on Linux; g++ the probe's oracle. **src/ 51 lines added, 11 deleted**
+(Templates.cpp +49/-11, Templates.h +2). Commits: **6984ee3d, the census split (counts only):** every Cast first reason ends
+"; <form> to <target>" (`Templates::castShape`: `(T)e` known by its `(`, `T(e)`/`T{e}` functional, the four named by name;
+the target the read's type under the binding - a scalar, a pointer, a member pointer, a class, void, a reference, a dependent
+type, no type recorded). **c07663a5, the largest form made:** const_cast and reinterpret_cast take valueCast's path beside
+static_cast, and a cast to a pointer from a pointer passes (`Templates::pointerCast`: neither pointee a class, or one class, or
+void either side) - the same address the lowering's `convert` (or reinterpret's bitcast) makes; refused by name: a pointer
+from what the typed tree does not type a pointer, pointers to functions, pointers to classes apart (a step to a base or back).
+**eec28939:** the operand any scalar but a member pointer (`(void)p`, `(int)e`, `(bool)p`). 963346f7 and f5a2601f move
+subst.sh's template-subst-cast lines (the suffix; its pointer cast made, 5 -> 6) and add the probe. EXCLUSIONS: five
+Templates.cpp citations re-pointed (3453, 3505, 4210, 5774, 6070).
+
+**THE MEASURE** (x86_64-linux, `-templates=subst`, the census env; `boxkit/m8r5h1-cen.sh` with -check, `m8r5h1-cen0.sh`
+without). **The split at 6984ee3d:** self-host member door **664, every one `const_cast` to a pointer** ("a cast other than a
+static_cast to a reference, which the read records no type for" - valueCast took only static_cast's spelling); function door 57,
+all C-style to a scalar (42 an operand not arithmetic, 15 its own type); no static_cast, reinterpret_cast, dynamic_cast or
+functional first reason in the self-host. Suite: member 31 (const_cast to a pointer 23, static_cast to a scalar of its own type
+6, functional 2), function 41 (C-style to a scalar 14, functional `T()` no operand 14, static_cast 5, functional 4, a C-style
+pointer 1, void 1, a functional class 1). **After (eec28939): member door 664 -> 0, function door 57 -> 57** (42 now "an
+operand the typed tree does not type a scalar", 15 own type). **Bodies made (without -check, self-host 102 rc 0): falling back
+74,129 (REF) -> 73,898 - members 35,400 -> 35,150, 250 bodies made**; functions 1,131 unchanged; sfinae-trials +19 (Templates.cpp's
+own growth); member made with no replay 25,807 -> 26,061. The 414 not made moved to a later first reason (chiefly Call's and
+Delete's rows, as R5-a's holds said). **Classes 78,996 made / 0 replayed** = REF (not risen); frame differ 59 = the REF's four
+units (R5-c's (a)); suite classes 2,706 / 23.
+
+**Probe `template-subst-castptr`** (C-style, `Ptr(p)` through a typedef, static_cast to and from `void *`, const_cast,
+reinterpret_cast, `(void)p`, `(bool)p`, `(int)e`): **g++ on Linux (the oracle) = .expected**, cxx3 plain and under the flag =
+.expected; -check=templates subst (8) covered, frame/shell/made (8) equal; 2 replayed - `Ptr(p)` (its own type) and one of
+`flag`'s two specializations, "a cast to a type other than an arithmetic type or void; static_cast to a scalar" (untraced: owed).
+
+**Gate (Linux, at eec28939 against REF 641ff936):** g++ -Werror rc 0; identical.sh x86_64-linux -O0/1/2 **3,147 compared, 0
+differ** plain and under `-templates=subst` (the probe included); run.sh **1,415 passed, 0 failed** plain and under the flag
+(1,037 output, 374 refused as recorded); the FULL self-compile stage 0 **102 of 102** (172 s); tests/subst.sh 5 FAIL on the
+box tree's old script, all template-subst-cast's moved lines (moved by 963346f7 and f5a2601f); with them tests/subst.sh **0 failed** (self 102 of 102,
+ceiling self 26 of 26; it notes 1 count below the record, not re-recorded); static: exclusions
+131 sites 0 uncited / 0 stale, comments 0 over, memory gate, ast-residue, replay-residue, ide rc 0.
+**Owed by name:** the 57 function-door C-style casts (an operand the typed tree does not type: a class or an untyped name);
+`dynamic_cast` (no first reason in either census; `dynamic_cast<void *>` on both ABIs untouched); identical.sh on x86_64-windows,
+arm64-darwin and tms6747 (past the hour); the x86_64-windows censuses; cl /W4 /WX, names.sh, overload.sh. No
+accepted lines, no wave-expected rows.
+
+## R5, slice R5-h, second step: a downcast to the bound class (lane m8r5h2, 2026-12-01)
+
+Base a6a5f08e (m8-r5i6), merged with m8-r5h1 (141a64e9: Templates.h both sides' declarations, both plan entries, five
+Templates.cpp citations to the merged lines). Windows only. **src/ 30 lines added, 9 deleted** (Templates.cpp +27/-4,
+Templates.h +2/-1, ParserExpr.cpp +5/-1, Parser.h +3/-2, Entities.h +1/-1). **ebca9419, the downcast:** `Templates::pointerCast`
+takes a `static_cast` from a pointer to a base to a pointer to a bound class derived from it - `Templates::downcastBy` asks the
+parser's own `downcastOffset` (the derived class under the binding, the base's offset in it, accessible steps), and the lowering's
+`toBase` (cast) steps back by that offset with the null check where it is nonzero; a way down through a virtual base ("a
+static_cast down from a virtual base") and a cast taking const off replay, where the parser refuses them by name. A C-style,
+const_cast or reinterpret_cast between classes still replays. **The frame:** the read's `static_cast` to a pointer with a dependent
+side logs a 'C' step (`FrameEvent::from`, the operand's type); `layFrame` lays it as downcastPointer's `char *` slot ('a') where
+the bound offset is nonzero, else no step; an operand the binding does not carry, cast to a class pointer, refuses the frame by
+name. EXCLUSIONS: five Templates.cpp citations +23 (3584, 3636, 4341, 5905, 6201). Probe `tests/cases/template-subst-downcast.cpp`
+(First<T> - the base first; Second<T> - Pad first, the base at a nonzero offset, a null kept null, const; `Self<T>::from` casting
+to itself; deletes through both; lifetime.h) **written, its clang .expected owed and so not committed**.
+**Nothing measured: gate m6dw64g's GATE-WINDOWS-BUSY.txt held the Windows box from the lane's start (17:06) past 17:43, so no
+cl build ran.** **Owed (Windows, all of it):** cl /W4 /WX; the probe by clang 19.1.5 (.expected, LF), plain and under the flag,
+the ledger 0, -check (frame equal, classes 0 replayed); the census without the check at 141a64e9 and at ebca9419 (falling back
+72,136 at a6a5f08e; the bodies made, the next first reason named); with the check (the cast row 1,907 at a6a5f08e, classes 0
+replayed, frame differ 0); run.sh both ways alone; overload.sh both ways; exclusions --check; names.sh. **Owed to Linux:** g++
+-Werror (FrameEvent's two brace sites both carry `from`), identical.sh four targets both ways, the FULL self-compile, subst.sh,
+the static gates. Scripts `boxkit/m8r5h2-{wb,wj,ws,pr,cen}.sh` (chain: wb w, wj pr w, copy, excl, cenn, cen, run, overload).
+
+**Measured (lane m8r5h3, 2026-12-01, x86_64-windows, the worktree at 41602659 plus the probe):** cl /W4 /WX 0 warnings (105 s).
+The probe: clang 19.1.5 `3 4` / `9 1 1` / `7 -1 1`, ledger 6/6, 0s; cxx3 plain and -templates=subst equal to it; under -check its
+4 classes made, 0 replayed, no frame differ, 13 members still replayed (4 "a reference or pointer to a bound class's base at a
+nonzero offset", 2 "no data member ... its object cast", 5 no body read, a conditional, a return). Exclusions --check found ten
+ParserExpr.cpp citations stale (ebca9419's +4 there): re-pointed (d371c7d1), 131 sites, 0 uncited, 0 stale. **The census with
+-check:** 102 units rc 0, classes 79,649 / 0 replayed, frame differ 0, the cast row 1,907 -> 42 (C-style to a scalar alone).
+**WITHOUT the check: 67 of 102 units fail (rc 1; at a6a5f08e 0)** - falling back 72,136 -> 70,054, member substituted with no
+replay 28,181 -> 30,286 (2,105 bodies made), but `include/__tree:283`'s `__tree<..>::destroy` "is outside the SSA lowering: a
+'delete' of another type" (Lowering.cpp:6901): the made body's cast is recorded by `castRecord` (`substitute`, Declared - the
+read's cleared shallow `__tree_node<$T0>`) while `boundDelete` makes the deleted class by `need()`, so the operand's pointee and
+`f.made` are two types. **That is where the freed bodies stop next**; not mended here (castRecord predates ebca9419; the mend is
+to take the cast's type as boundDelete takes its class). The probe was committed (32bb4a79) and reverted (920e4589) over it - its
+.expected is above. **Not run: run.sh both ways, overload.sh both ways** - gate GATE-WINDOWS-BUSY.txt from 18:19 past 18:59.
+Owed: all of that, names.sh, and Linux as above. Trees work\m8r5h3w, m8r5h3wf, m8r5h3l left on the box (the marker held it).
+
+**The fault mended (lane m8r5h4, 2026-12-01, Linux only; 36f2f61e, 09a07b23, 23e1b785):** `castRecord` substitutes a pointer
+cast's type `Keyed` - a shallow id under the binding is the class `need()` made (valueCast, boundDelete), not the read's cleared
+`__tree_node<$T0>` (Templates.cpp +1 line); the probe restored from 32bb4a79 with its clang .expected. **The census WITHOUT the
+check, a6a5f08e -> here: 102 of 102 units rc 0 on both ABIs** (m8r5h3: 67 failed). x86_64-linux falling back 72,048 -> 69,966,
+member substituted with no replay 28,205 -> 30,310; x86_64-windows 72,136 -> 70,054, 28,181 -> 30,286 - **2,105 bodies made**;
+classes 0 replayed. **With -check:** 102 rc 0 both; classes 79,688 / 79,649, 0 replayed; falling back 105,189 / 105,250; member
+covered 30,620 / 30,596; frame differ linux 59 (= REF a6a5f08e) / windows 0; made differ 251 / 310; cast rows 57 / 42 (C-style to a
+scalar). **Where they stop next** (first reasons, windows): a dependent call whose callee is a qualified free function 7,144; a
+conditional 4,354; a dependent-name call of a member 2,477; a member other than public 2,173; an operator/return over a class's
+object 1,753 + 1,244; a meminit 1,009; a static member called by name 975; a member reached through a cast object 923. The probe:
+g++ on Linux = cxx3 plain = -templates=subst = .expected (`3 4` / `9 1 1` / `7 -1 1`, ledger 6/6, 0s); -check 4 made 0
+replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp citations +1, 23e1b785) 131 sites, 0 uncited, 0 stale, outside 554, broken 95; make comments
+0 over the cap (Templates.h's Deleted comment, 2 over 1 since 9f70ad5f2, made one line); memory-gate lower; ast-residue, replay-residue
+(binds 24), ide pass. g++ -Werror build rc 0; the FULL self-compile 102 of 102 (178 s); subst.sh 0 failed (self 102/102,
+ceiling 26/26; 2 counts below the record). identical.sh against the REF (a6a5f08e), four targets at -O0/-O1/-O2: x86 9,486 / 0 differ,
+arm64 + tms6747 6,324 / 0, plain and under -templates=subst alike; run.sh 1,420 passed, 0 failed both ways. **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.

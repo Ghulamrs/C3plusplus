@@ -353,7 +353,8 @@ public:
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
     std::string conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                  const std::map<std::uint32_t, const Type *> &members, std::string *shape);     // why `?:` replays (R5-g)
-    std::string pointerCast(const Type *v, const Type *to) const;     // why a cast to the pointer `to` from `v` replays (R5-h)
+    std::string pointerCast(const Type *v, const Type *to, bool stat) const;     // why a cast to the pointer `to` from `v` replays (R5-h)
+    int downcastBy(const Type *v, const Type *to, bool *viaVirtual) const;     // a static_cast's step back from a base (R5-h), or -1
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
     bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const;     // an lvalue of a bound class, by its name or a pointer's
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding

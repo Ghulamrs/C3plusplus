@@ -309,7 +309,11 @@ ExprPtr Parser::staticCast(std::size_t pos) {
     ExprPtr v;
     { OverloadTarget hold(*this, to); v = expr(); }
     expect(")");
-    if (patternBody_ && (dependentType(to) || dependentOperand(v->type()))) return zeroOf(to);
+    if (patternBody_ && (dependentType(to) || dependentOperand(v->type()))) {
+        if (to->isPointer() && v->type() != nullptr && v->type()->isPointer())     // downcastPointer's slot, if bound to one
+            logFrame('C', to, 0, frameSize_, 0, nullptr, false, 0, v->type());
+        return zeroOf(to);
+    }
 
     if (to->isReference()) {
         const Type *referent = to->referent();

@@ -1917,8 +1917,9 @@ private:
     typedef sema::FrameEvent FrameEvent;
     std::vector<FrameEvent> *frameLog_ = nullptr;
     std::map<std::size_t, std::vector<FrameEvent> > *bodyFrames_ = nullptr;     // slice 3b: replayInlineBodies logs a body keyed here by its start
-    void logFrame(char kind, const Type *t, int align, int offset, int serial = 0, const std::string *name = nullptr, bool param = false, int block = 0) {
-        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block });
+    void logFrame(char kind, const Type *t, int align, int offset, int serial = 0, const std::string *name = nullptr, bool param = false, int block = 0,
+                  const Type *from = nullptr) {
+        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from });
     }
     // R3 3R-a: one record per member declaration of the class body that takes `memberLog_`, in order.
     typedef sema::MemberRecord MemberRecord;
