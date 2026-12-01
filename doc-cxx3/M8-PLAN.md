@@ -11962,6 +11962,96 @@ replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp c
 ceiling 26/26; 2 counts below the record). identical.sh against the REF (a6a5f08e), four targets at -O0/-O1/-O2: x86 9,486 / 0 differ,
 arm64 + tms6747 6,324 / 0, plain and under -templates=subst alike; run.sh 1,420 passed, 0 failed both ways. **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
 
+## R5, slice R5-c: step 11 (lane m8r5c11, 2026-12-01)
+
+Base 37a84ffc (main, m6d-w65 landed), Linux only, REF a g++ build of 37a84ffc. Scripts `boxkit/m8r5c11-*.sh`, the log
+`boxkit/m8r5c11-handover.md`. **The census without the check** (`CXX1_TEMPLATE_CENSUS=1 -templates=subst`, x86_64-linux, 102 rc
+0): classes **79,953 made / 0 replayed**; falling back **62,236** (members 23,295, functions 1,120, sfinae-trials 34,790,
+member-templates 1,391, defaults 984, constexpr-ahead 656). Without `-check` a body's first reason is its "body none by kind"
+line (13,660 bodies; 7,216 more stop alone on a kind - meminit 3,231, new 2,798, sizeof 585, literals 482, delete 66, throw 53).
+**The Call first reasons, 8,472, by kind:** a dependent-name call whose definition's set was refused **2,015**; a call with a
+type-dependent argument or a dependent callee 1,811 (a qualified name unresolved 881, a name unresolved 631, a dependent name 233,
+a free function 66); a static member function of the bound class called by name 1,300; an ADL-only call ADL answers with nothing
+1,283 (R5-c step 10's - `iterator(...)`, a functional cast); a call through a value, a member or a class unresolved 787; a member
+call on a bound class beside a candidate over a class 631; an ADL-only call over a call argument 353; the rest 292.
+**014b8ccf, the largest kind split (counts only, the same lines):** dependentCall's one refusal of the definition's set named
+apart - a member (or no recorded function), a default/variadic/deleted, a class or reference return, a class or reference
+parameter. **THE MEASURE** (NEW 014b8ccf and REF over the same sources, no -check): **all 2,015 are "the definition's lookup
+found a member"** - `f(t)` with a type-dependent argument naming the class's own member, which the read marks a dependent name
+and so never reaches implicitMemberCall (m8r5c9's C admits only a callee the read resolved on `this`); 0 a free function over a
+class, a reference, a default or variadic. **Bodies made 0** (a split makes nothing): falling back 62,236 = REF, per-unit equal;
+classes 79,953 / 0 replayed both. **The next to make: the 2,015 - a dependent-name callee whose definition's set is the door's
+own class's members, ranked under the binding as implicitMemberCall ranks (rankedBest over callArgTypes) with `this` passed.**
+Not made in this hour: the census and the split took it.
+**Gate (Linux, 014b8ccf's tree):** g++ -Werror rc 0; static: exclusions 131 sites 0 uncited / 0 stale, outside() 554 = baseline,
+comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; FULL self-compile stage
+0 **102 of 102** (205 s); run.sh **1,436 / 0** plain and under the flag; **tests/subst.sh 0 failed** (run -O0/-O2 1,436 / 0, typed
+1,061 / 0, self 102/102, ceilings 17/17 and 26/26, shapes 54/54 and 3/3 - nothing moved, nothing re-recorded); **identical.sh
+against REF, -O0/-O1/-O2, plain and under `-templates=subst`: x86_64-windows and x86_64-linux 9,630 compared, 0 differ;
+arm64-darwin and tms6747 6,420 compared, 0 differ** each way. The -check census's frame differ not run (a reason's text alone
+changed; the 2,015 replay as before). **Owed by name:** cl, names.sh, overload.sh; the -check census (frame differ) on both ABIs.
+No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: step 12 (lane m8r5c13, 2026-12-02)
+
+Base 41207f05 (m8-r5c11), Linux only. Scripts `boxkit/m8r5c13-*.sh`, log `boxkit/m8r5c13-handover.md`. **THE MEASURE: bodies
+made 0 - the door built is not reached.** 3e170464 let a dependent-name callee whose definition's found set is all members
+into implicitMemberCall; the probe showed the read records no call on `this` for such a callee, so nothing moved. 0185167f
+reverts that and adds `Templates::dependentMemberCall` (the bound class's set, or a public non-virtual zero-offset direct
+base's, ranked by rankedBest over callArgTypes; a const body's `this` - `bodyThis_`, set beside `bodyReturns_` - reaches the
+const members alone, a non-const one drops a const member only for its non-const twin; no ADL, [basic.lookup.argdep]/3, which
+g++ confirms: the probe's `show(t)` would be ambiguous with `ns::show` otherwise). **It is not reached either:** the probe's
+4 calls still stop on dependentCall's "found a member (or no recorded function)", so `foundMembers` answers false - most
+likely the read class's members are not in `lookup_.functions_` (the reason's second half). **Next:** dump the probe's found
+spellings and take the bound class's own set when the found symbol is unrecorded but spelt `member f(...)`. Probe
+`template-subst-depmember` (members by unqualified dependent name: overloaded, const and not, a base's, one hiding `::twice`,
+one beside an ADL `ns::show`): **g++ = .expected; NEW plain and `-templates=subst` -O0/-O1/-O2 = .expected.** Census without
+the check, NEW 0185167f over its own sources: 102 rc 0, classes 79,953 / 0 replayed, falling back **62,249** (sfinae 34,802,
+defaults 985; the rest as step 11's) - against step 11's 62,236 over the older sources; the +13 is not split from the new
+sources' own instantiations (no REF over the same sources: REF waited 27 min for a slot and was stopped). **Not run:** REF,
+identical.sh, run.sh, subst.sh, selfc 102, static gates, the -check census - owed with cl, names.sh, overload.sh, clang's
+.expected. g++ -Werror rc 0. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: step 12 (made) (lane m8r5c15, 2026-12-02)
+
+Base fe48868e (m8-r5c11), Linux only, REF a g++ build of 37a84ffc. Scripts `boxkit/m8r5c15-*.sh`, log
+`boxkit/m8r5c15-handover.md`. **Why foundMembers answered false:** the read of a class template runs in its own lookup layer
+(`Templates.cpp`, `pushLayer` ... `popLayer`), which erases the read class's member functions from `lookup_.functions_`, so
+the found symbols the parser noted (spelt `member pick(int)`) matched no table entry. **87d89c90:** `syntax::FoundMember`, set by
+`Parser::noteDefinitionLookup` when the class's own set is what unqualified lookup found; `foundMembers` reads the mark;
+dependentMemberCall is reached. **THE MEASURE** (census without the check, NEW 87d89c90 and REF over NEW's sources, x86_64-linux,
+102 rc 0 both): falling back **62,246 -> 61,099, 1,147 bodies made** (members 23,295 -> 22,148; the rest equal); classes 79,953 /
+0 replayed both. The probe `template-subst-depmember`: 3 of its 4 calls made (member covered 4 -> 7, `-check=templates` frame
+7 member equal, made 7 equal); the 4th, `show(t)` over the class `ns::Tag`, refuses "a dependent-name call of a member over a
+class argument" - by name. [temp.dep.candidate] as written: a member found at the definition takes no ADL
+([basic.lookup.argdep]/3), which g++ confirms (`show(t)` is the member's 16, not `ns::show`). **Gate (Linux, 87d89c90):** g++
+-Werror rc 0; probe g++ = .expected, NEW plain and `-templates=subst` -O0/-O1/-O2 = .expected, REF/NEW `-S` 0 lines apart;
+FULL self-compile **102 of 102** (178 s); run.sh **1,437 / 0** plain and under the flag; **tests/subst.sh 0 failed**; the
+ceiling re-recorded at c1ed7ba1 (door class-members bodies 13,865 -> 13,874). **Not run in the hour:** identical.sh on the four
+targets, the static gates (EXCLUSIONS' 11 citations re-pointed by line arithmetic, not checked), the -check census's frame
+differ over the 102, which first reason the moved bodies show next. **Owed by name:** those, cl, names.sh, overload.sh, clang's
+.expected. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c: step 12's owed checks (lane m8r5c17, 2026-12-02)
+
+At cb6b3e46 (m8-r5c11), Linux only, REF a g++ build of 37a84ffc; scripts `boxkit/m8r5c17-*.sh`, log
+`boxkit/m8r5c17-handover.md`; no src/ change. **THE MEASURE** (the `-check=templates` census, NEW and REF over NEW's 102
+sources, x86_64-linux, rc 0 all): frame differ **440 NEW = 440 REF** (equal 42,592 -> 43,739, member equal 38,596 -> 39,743);
+made differ **252 NEW = 252 REF** (equal 85,372 -> 87,666: constants and member +1,147 each); classes 79,953 made, **0
+replayed** both. **The moved bodies' first reasons** (REF minus NEW per reason): REF's 3,264 "a dependent-name call of a
+member, or of a function over a class..." split into 1,147 covered and 2,117 refused by name - over a call returning a
+reference, a qualified type or nothing 689; an argument whose value category the read does not decide, a subscript 489; an
+argument that holds a call 348; a member returning a class or a reference 245; a conditional argument 202; an argument the
+typed tree does not type 45; beside a candidate over a class taking a temporary 43; a `new` argument 28; a local or parameter
+of a class by value 25; beside a static/variadic/defaulted one 2; an unresolved qualified name 1. **Static (--check):**
+exclusions 131 sites 0 uncited 0 stale (the 11 re-pointed citations hold; outside() 554, broken() 95 = baseline); comment
+cap 0 over; memory gate lower; ast-residue ExprPtr 2,012; replay-residue tokens 100, trials 6 (+0); ide up to date.
+**identical.sh against REF, -O0/1/2:** under `-templates=subst` x86_64-windows+x86_64-linux 9,639 compared 0 differ,
+arm64-darwin+tms6747 6,426 / 0; plain x86_64 9,639 / 0, arm64+tms6747 6,426 / 0. **Step 13 not begun** (the hour went to the slots: the census
+waited 17 min in `~/slot`): the next Call kind is the 689 above or REF's type-dependent-argument rows (1,193 qualified, 631 a
+name, 428 a free function). **Owed by name:** cl, names.sh, overload.sh, clang's .expected. No accepted lines, no
+wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
