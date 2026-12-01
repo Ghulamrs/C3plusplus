@@ -1032,9 +1032,9 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                                    std::vector<const Type *> *argTypes) {
+                                    std::vector<const Type *> *argTypes, std::uint32_t first) {
     const syntax::Tree &st = p_.syntaxTree_;
-    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
+    for (std::uint32_t c = first; c < st.node(call).count; c++) {
         const syntax::NodeId a = st.child(call, c);
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
         const Type *t = nullptr;
@@ -1100,6 +1100,17 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
     return "a call no function template it reaches deduces for, which the replay resolves or refuses";
 }
 
+// Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`.
+static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes) {
+    for (std::size_t k = 0; k < f.params.size(); k++) {
+        const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+        if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
+                                             (!given->isScalar() && f.params[k]->isRValueReference())
+                                       : !f.params[k]->isScalar()) return false;
+    }
+    return true;
+}
+
 // The specialization a deduced call asks for, requested where and as the replay's call door does (instantiateViableTemplates
 // in the instantiation's context), then ranked with the other candidates of the door's index (Overload::bestViable).
 std::string Templates::requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
@@ -1139,18 +1150,37 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     p_.instantiationKey_ = wasKey, p_.instantiationOf_ = wasOf, p_.instantiationDisplay_ = wasDisplay, p_.instantiationDepth_ = wasDepth;
     unbindTemplateParameters(undo);
     if (set == nullptr) return "a deduced call whose specialization was not made, which the replay refuses";
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(*set, argTypes, "a deduced call", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    // A reference returned is to a scalar (the call an lvalue or an xvalue); a reference parameter binds the lvalue - a class's
+    // by `&` alone - directly ([dcl.init.ref]/5: the same type, so no temporary), its address passed as the replay's call does.
+    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
+                   (f.returns->isVoid() || ret->isScalar());
+    if (!scalars || !bindsAsItIs(f, argTypes)) return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
+    *chosen = best;
+    return std::string();
+}
+
+// Overload::bestViable over `set` for the bound argument types (an lvalue as a reference): a class candidate is ranked with the
+// rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
+// `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
+std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
+                                  std::size_t *chosen) {
+    std::vector<const Type *> given;
+    for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
-    for (std::size_t k = 0; k < set->size(); k++) {
-        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+    for (std::size_t k = 0; k < set.size(); k++) {
+        const Signature &f = p_.lookup_.functions_[set[k]];
         if (f.params.size() != given.size() || f.variadic) continue;
-        // A class candidate is ranked with the rest: a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar
-        // reaches it by no converting constructor, nor does a `C` its own class; any other asks one, which the read does not.
         for (std::size_t q = 0; q < f.params.size(); q++) {
             const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
             if (c->isStructOrUnion() && c != given[q]->unqualified() &&
                 (!f.params[q]->isReference() || f.params[q]->isRValueReference() || f.params[q]->referent()->isConst()))
-                return "a deduced call beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
+                return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
         }
         std::vector<Rank> rank;
         bool constructs = false;
@@ -1161,22 +1191,11 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
             a.constructs = [&constructs](const Type *) { return !(constructs = true); };
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
-        if (constructs) return "a deduced call whose ranking asks a converting constructor, which the read does not ask";
-        if (rank.empty() || rank.back() != Rank::None) viable.push_back((*set)[k]), ranks.push_back(rank);
+        if (constructs) return what + " whose ranking asks a converting constructor, which the read does not ask";
+        if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank);
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
-    if (best < 0) return "a deduced call with no best candidate, which the replay refuses";
-    const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
-    // A reference returned is to a scalar (the call an lvalue or an xvalue); a reference parameter binds the lvalue - a class's
-    // by `&` alone - directly ([dcl.init.ref]/5: the same type, so no temporary), its address passed as the replay's call does.
-    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
-    bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
-                   (f.returns->isVoid() || ret->isScalar());
-    for (std::size_t k = 0; scalars && k < f.params.size(); k++)
-        scalars = f.params[k]->isReference() ? argTypes[k]->isReference() && f.params[k]->referent()->unqualified() == given[k]->unqualified() &&
-                                                   (given[k]->isScalar() || !f.params[k]->isRValueReference())
-                                             : f.params[k]->isScalar();
-    if (!scalars) return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
+    if (best < 0) return what + " with no best candidate, which the replay refuses";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
@@ -1831,13 +1850,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
                 const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
-                const bool scalar = u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer());
+                // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt)
+                const bool built = u != nullptr && n.count >= 1 && !u->isArray() && p_.constructedClass(*m) != nullptr;
+                const bool scalar = built || (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
                     own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
                 if (scalar && (madeClass->hasVptr() || !madeClass->bases().empty()))     // its vptr stores and bases' constructors: the replay's records
                     return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + ", in a class with a base or a vptr";
-                if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr && n.count <= 1) continue;
+                if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             default:
@@ -3046,17 +3067,28 @@ std::string Templates::foldsHeld(const std::string &symbol) const {
 // A constructor made from the read builds each class-typed member the list leaves as the replay's constructMember does: by its
 // class's default constructor - here one taking nothing, public; what is not that replays the body. Keyed as memberBuilt_.
 std::string Templates::membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
-                                    const Substituted &s) const {
+                                    const Substituted &s) {
     const Type *const read = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : nullptr;     // the class read
     const Type *const cls = p_.lookup_.findTypedef(body.tag);
     if (cls == nullptr || body.key != Parser::constructorKey(body.tag)) return std::string();
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    std::map<std::string, syntax::NodeId> named;     // R5-m: the list's entries, by the member each names
+    for (std::uint32_t q = 0; b != bound_.end() && q < st.node(b->second.read).count; q++)
+        if (st.node(st.child(b->second.read, q)).kind == syntax::Kind::MemInit) named[st.text(st.child(b->second.read, q))] = st.child(b->second.read, q);
     for (const Member &m : cls->members()) {
         const Type *mc = m.declaredIn == nullptr ? p_.constructedClass(m) : nullptr;
         if (mc == nullptr) continue;
         if (cls->kind() == Kind::Union || m.anonUnion != nullptr || m.type->isArray() || p_.memberInit_.count(body.tag + "::" + m.name) != 0)
             return "a class-typed member in a union or an array, or with an initialiser of its own";
-        const Signature *c = p_.classes_.defaultConstructorOf(mc);
-        if (c == nullptr || c->access != Access::Public || c->deleted || !c->params.empty())
+        const std::map<std::string, syntax::NodeId>::const_iterator e = named.find(m.name);
+        const Signature *c = e != named.end() ? nullptr : p_.classes_.defaultConstructorOf(mc);
+        std::string key = symbol + "|" + m.name + "|0";
+        if (e != named.end()) {
+            const std::string why = memberConstructor(e->second, mc, s, b->second, &c);
+            if (!why.empty()) return why;
+            key = symbol + "|" + m.name + "|" + std::to_string(st.node(e->second).loc);
+        } else if (c == nullptr || c->access != Access::Public || c->deleted || !c->params.empty())
             return "a class-typed member whose default constructor takes defaults or is not public";
         // One with a destructor guards the rest as the replay's assemble does: its destructor is the pad's, public and not deleted -
         // a slot the read lays itself where its class was no parameter's (its pads then replay the body: madeFromRead).
@@ -3065,9 +3097,38 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
             return "a class-typed member whose destructor is not public or destroys virtual bases";
         const Member *had = read != nullptr ? read->findMember(m.name) : nullptr;
         if (d != nullptr && (had == nullptr || !p_.memberHasDestructor(had->type))) guards->push_back(d->symbol);
-        const std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
-        out->push_back(std::make_pair(symbol + "|" + m.name + "|0", std::make_pair(c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false))));
+        std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
+        if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
+            out->push_back(std::make_pair(key, std::make_pair(std::string("$bytes"), m.type)));
+            continue;
+        }
+        ps.insert(ps.end(), c->params.begin(), c->params.end());
+        out->push_back(std::make_pair(key, std::make_pair(c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false))));
     }
+    return std::string();
+}
+
+// R5-m: the constructor `: m(args)` builds a class member of `mc` by, chosen from the arguments typed under the binding as the
+// replay's constructMember resolves them - one public, not deleted, taking them all as they are; null where `mc` is copied as bytes.
+std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen) {
+    std::vector<const Type *> argTypes;
+    const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
+    if (!why.empty()) return "a class member's mem-initialiser: " + why;
+    const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
+    if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
+        if (one == mc && argTypes[0]->isReference()) return *chosen = nullptr, std::string();
+        return "a class member's mem-initialiser of a class copied as bytes, from another class";
+    }
+    const std::string key = Parser::constructorKey(mc->tag());
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    if (set == nullptr || memberTemplates_.count(key) != 0) return "a class member's mem-initialiser of a class with a constructor template";
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))
+        return "a class member's mem-initialiser by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
+    *chosen = &f;
     return std::string();
 }
 
