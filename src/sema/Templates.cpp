@@ -1727,7 +1727,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const bool binary = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                            boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
             const std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
-                                  : binary ? boundOperator(id, s, classBound, calls, members) : std::string("-");
+                                  : binary ? boundOperator(id, s, classBound, calls, members)
+                                  : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
