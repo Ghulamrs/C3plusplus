@@ -1235,17 +1235,45 @@ bool Templates::overRead(const Type *read) const {
 // `t`, `*p`, `p[i]` or `(t)` where `t` names a bound class (a reference to one) and `p` a pointer to one: no copy is made of it.
 // Without a class bound, the class is one the read named over the parameters (`basic_string<C> &`), which an id answers.
 bool Templates::boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const {
+    bool unnamed = false;
+    return boundObjectType(id, s, classBound, &unnamed) != nullptr || unnamed;
+}
+
+// boundObject's class, its cv kept; null with `unnamed` where it is `*e` or `e[i]` of no resolved name.
+const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Node n = st.node(id);
-    if (n.kind == syntax::Kind::Paren && n.count == 1) return boundObject(st.child(id, 0), s, classBound);
+    if (n.kind == syntax::Kind::Paren && n.count == 1) return boundObjectType(st.child(id, 0), s, classBound, unnamed);
     const bool deref = (n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2);
     const syntax::NodeId named = deref ? st.child(id, 0) : id;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
-    if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return deref;
+    if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = substitute(s, r->second.type).type;
     if (t->isReference()) t = t->referent();
     if (deref) t = t->isPointer() ? t->pointee() : nullptr;
-    return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type));
+    return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
+}
+
+// R5-d: `a = b` of one class, each a name, `*p` or `p[i]` boundObject answers - the operator= assignValue calls (copyAssignFor,
+// the lvalue's), or the class's bytes; on `assigns` by the value's node, as `a.m = b.m`'s.
+std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
+                                   std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *to = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    const Type *from = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete())
+        return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
+    const Type *cls = to->unqualified();
+    const Signature *op = p_.copyAssignFor(cls, false);
+    if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference()))
+        return "an assignment over a class's object whose operator= is other than public or by reference, which the replay checks";
+    if (op == nullptr) {
+        const Signature *mv = p_.classes_.moveConstructorOf(cls);
+        if (mv != nullptr && !mv->implicit) return "an assignment over a class's object whose copy assignment its move constructor deletes";
+    }
+    if (op != nullptr) (*assigns)[st.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
+    return std::string();
 }
 
 // `(T)e`, `T(e)` or `static_cast<T>(e)` to an arithmetic type or void, its record the read's under the binding (castRecord),
@@ -1584,7 +1612,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
-            for (std::uint32_t c = 0; op && c < n.count; c++)
+            const std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns) : std::string("-");
+            for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =

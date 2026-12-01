@@ -10820,3 +10820,42 @@ identical, selfc, run.sh, subst.sh owed.
 x86_64-windows censuses (06:17): suite classes **2,687 / 23**, no class or frame line differs (made (114), shell (9)); self-host
 102 rc 0, classes **78,722 / 0**, the static-member refusal 969, **no frame differ** (made (98)) - the 59 frame differ are
 x86_64-linux's alone. The units' .t files are kept on Linux in ~/m8r5c3c-n-*.
+
+## R5, slice R5-d, first step: operators over a class's object (lane m8r5d1, 2026-12-01)
+
+Base f96bfc4c (m8-r5c1's tip), Windows only (cxx3-msvc.exe built with cl, clang 19.1.5 the oracle). **src/ 61 lines added, 5
+deleted** (Templates.cpp +59/-5, Templates.h +4). Two commits. **0d003fbd, the census split (counts only):** substShape's "an
+operator, an assignment or a return over a class's object" now ends "; <kind> `op` <left|right>, its operand <a name | a
+reference | *p | p[i] | an element or *p of another node> of a bound class | of a class not bound" (`Templates::operatorShape`;
+its four EXCLUSIONS citations left +25 stale until the second commit re-points them). **The second commit, `a = b` made:** an
+Assign `=` whose two operands are a name, a reference, `*p` or `p[i]` of one bound class (boundObject's lvalues;
+`boundObjectType` keeps its class and cv) takes the operator= `assignValue` calls - `copyAssignFor(cls, false)`, an lvalue's -
+on `assigns` by the value's node, as `a.m = b.m`'s (M8.2 2f), or the class's bytes where it declares none; refused (the census
+reason kept) for a const or incomplete left side, another class or a converted right side, an operator= other than public or
+by reference, and a class whose move constructor deletes its copy assignment.
+
+**THE MEASURE** (`boxkit/m8r5d1-cen.sh`, x86_64-windows, `-templates=subst -check=templates`, the census env; c = 0d003fbd,
+w = the shape). **Self-host (102 units, rc 0): "over a class's object" 4,059 -> 4,003**, by shape at c: a return 3,550 (`p[i]`
+1,750, `*this` 1,242, a name of a class not bound 243, a call's result 181, `*p` 81, a reference 28, a name 18, other 7) -
+R5-f's, not an operator; **assign `=` 243** (`p[i]` of a bound class 151, an element of a call 38, of a member 32, `*p` of a
+class not bound 12, a reference 7, `*p` 2, other 1); `==` 173 (a reference of a class not bound 133, of a bound class 35, `*p`
+5); `<` 78; unary `!` 12, `--` 2, `*` 1. **Made: `p[i] = x` 151 -> 96 and `*p = x` 2 -> 1 (56 first reasons)** - and **0
+bodies made**: the 55 member bodies (`<vector>`'s growth paths) now refuse first at "a 'new' in the body" (125 -> 180, R5-i's),
+so falling back 104,660 -> 104,662 (the census's `back`; +2 = sfinae trials over Templates.cpp's own growth). Classes **78,722
+made / 0 replayed** (not risen); frame differ 0. **Suite (1,416 + the probe): 329 -> 326** (`p[i] =` 4 -> 2, a name of a class
+not bound 1 -> 0); classes **2,687 / 23 -> 2,690 / 23** (+3 = the probe's `Store<P>`, `Store<C>`, `Store<L>`; replayed not
+risen); frame differ 0. The 96 `p[i] =` left are a right side that is no lvalue of the class (a call's result, `T()`, a
+converted value): the rvalue's operator= (`copyAssignFor(cls, true)`) and `resolveOperator`'s converting choice are the next
+shape; `==`/`<` through `resolveOperator` after it.
+
+**Probe `template-subst-classassign`** (tests/cases/lifetime.h; P by bytes, C with a printing operator=, L on the ledger; `p[i]
+= x`, `*p = x`, `a = b`, `p[0] = p[1]`): **clang 19.1.5 (the box's target) prints .expected**; cxx3 plain and under
+`-templates=subst` = .expected, **LEDGER built=3 gone=3 live=0 double=0 phantom=0 over=0 lost=0**; `-check=templates` classes 3
+made / 0 replayed, member (10) covered, frame/shell/made (10) equal.
+
+**Gate (Windows, at the shape's tree):** cl /W4 /WX 0 warnings (0d003fbd 105 s, the shape 255 s); `python tools/exclusions
+--check` 130 sites, 0 uncited, 0 stale (four Templates.cpp citations +54: 3309, 3361, 4066, 5870); run.sh **1,381 passed, 0 failed** plain and under `-templates=subst` (1,004 output, 373 refused as recorded, each way, separate trees); overload.sh **46 agreed, 0 differed** plain and under the flag. Scripts `boxkit/m8r5d1-{wb,wbt,ws,wj,cen,chain,gate,rdiff}.sh`.
+**Owed to Linux:** identical.sh on four targets at -O0/1/2 both ways against a REF of f96bfc4c; the x86_64-linux censuses; the
+FULL self-compile 102 of 102; g++ -Werror; subst.sh (the census suffix moves exact-line probes' "over a class's object" lines,
+if any); run.sh on the C6000; static gates (comments, memory, ast-residue, replay-residue). **Owed on Windows:** names.sh both
+ways (past the hour). No accepted lines, no wave-expected rows.
