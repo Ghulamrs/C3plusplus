@@ -11962,6 +11962,18 @@ replayed, 13 members fall back. Static: exclusions --check (five Templates.cpp c
 ceiling 26/26; 2 counts below the record). identical.sh against the REF (a6a5f08e), four targets at -O0/-O1/-O2: x86 9,486 / 0 differ,
 arm64 + tms6747 6,324 / 0, plain and under -templates=subst alike; run.sh 1,420 passed, 0 failed both ways. **Owed to Windows:** cl /W4 /WX, run.sh, overload.sh, names.sh.
 
+## R5, slice R5-m: step 3 (lane m8r5m3, 2026-12-01)
+
+Base ffa4f16d (wave m6d-w65's gated tree). **The split first (x86_64-linux self-host, `-templates=subst`, the census env, the REF
+built from ffa4f16d, 102 units rc 0; `boxkit/m8r5m3-cen0.sh` without -check, `m8r5m3-cen.sh` with it).** Without -check: falling
+back **62,236**, classes 79,953 made / 0 replayed, member made with no replay 38,328; bodies holding a meminit 3,265 (alone by
+kind 3,231). The MemInit first reasons by kind - the replay's side (madeMember, no -check): **a class member from an xvalue,
+"value category ... a cast" 387** (std::pair's `second(static_cast<T2 &&>(b))`), a candidate over a class that takes a temporary
+6, a constructor template deduces 4 (and "landing pads" 311, which is every member's, not MemInit's alone); substShape's side
+(printed only under -check): a class member by its constructor in a class with a base or a vptr 271, from a local or a parameter
+there 62, a scalar member there 14 (347 in all), a base by its constructor 57, a class member value-initialised 36, a reference
+member 7, a class member by its constructor 4. The largest kind is the xvalue's.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
