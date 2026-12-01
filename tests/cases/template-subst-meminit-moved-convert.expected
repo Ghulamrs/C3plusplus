@@ -1,0 +1,23 @@
+C(1)
+C(2)
+C copy 101
+C move 1002
+101 1002 1 -1
+M(3)
+M(4)
+M copy 103
+M copy 104
+103 104
+G(5)
+G(6)
+G copy 105
+G move 1006
+105 1006
+H(7)
+H move 1007
+1007
+~C 1002
+~C 101
+~C -1
+~C 1
+LEDGER built=4 gone=4 live=0 double=0 phantom=0 over=0 lost=0
