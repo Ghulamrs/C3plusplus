@@ -330,7 +330,7 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
     Declared d = declarator(base);
     // `R C::f(Row)`, `T Box<T>::sum(const Box &)`: past the qualifier the parameters are read in C's scope ([basic.lookup.unqual]/8).
     if (signatureClass_ == nullptr && !d.qualifier.empty())
-        if (const Type *c = lookup_.findTypedef(d.qualifier))
+        if (const Type *c = lookup_.findTypedef(d.qualifier) ? lookup_.findTypedef(d.qualifier) : lookup_.findTypedef(d.qualifier.substr(0, d.qualifier.rfind("::"))))
             if (c->isStructOrUnion()) signatureClass_ = c;
 
     // **The declarator records where the parameter list is, and does not read it.**

@@ -324,8 +324,11 @@ const Type *Lookup::classScopeType(const std::string &name) const {
         if (const Type *t = lookupInClass(p_.currentClass_, name)) return t;
     if (const Type *scope = p_.lambdaScope())
         if (const Type *t = lookupInClass(scope, name)) return t;
-    if (const Type *sc = p_.signatureClass_)      // and a pattern's injected name, [temp.local]/1: `const Box &`
-        if (const Type *t = lookupInClass(sc, name) ? lookupInClass(sc, name) : sc->isSpecialization() && sc->templateName() == name ? sc : nullptr) return t;
+    if (const Type *sc = p_.signatureClass_) {     // and a pattern's injected name, its own or an enclosing one's ([temp.local]/1)
+        if (const Type *t = lookupInClass(sc, name)) return t;
+        for (const Type *c = sc; c != nullptr; c = c->enclosing())     // `Box<T>::Peek::look(const Box &)`
+            if (c->isSpecialization() && c->templateName() == name) return c;
+    }
 
     // **A held body is replayed at file scope, and its return type is read before
     // anything says which class it belongs to.** `Holder *self()` is the case, and
