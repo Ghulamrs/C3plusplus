@@ -7405,4 +7405,19 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     p_.memberTemplateBody_ = wasBody;
 }
 
+// R5-e: the class a bound call's chosen function constructs (memberTypeTemporary), or null - Typer::boundCall's and temporaryBuilt's.
+const Type *Templates::boundTemporary(std::size_t f) const {
+    const Signature &s = p_.lookup_.functions_[f];
+    const std::vector<std::size_t> *ctors = s.owner.empty() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(s.owner));
+    if (ctors == nullptr || std::find(ctors->begin(), ctors->end(), f) == ctors->end()) return nullptr;
+    return p_.lookup_.findTypedef(s.owner);
+}
+
+const Type *Templates::temporarySignature(std::size_t f) const {
+    const Signature &s = p_.lookup_.functions_[f];
+    std::vector<const Type *> ps(1, p_.types_.pointerTo(boundTemporary(f)));
+    ps.insert(ps.end(), s.params.begin(), s.params.end());
+    return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
+}
+
 }   // namespace sema

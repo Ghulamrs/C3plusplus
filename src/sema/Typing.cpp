@@ -4,7 +4,6 @@
 #include "../parser/Parser.h"
 #include "../Source.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -135,10 +134,9 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's is its operator's call (Templates::boundOperator)
     out.what = k == syntax::Kind::Call || k == syntax::Kind::Binary || dtor ? Resolution::Call : Resolution::Callee;
     out.type = TypeTable::id(p_.tmpl_.chosenType(binding_, id.v));
-    if (const Type *cls = boundTemporary(c->second)) {     // R5-e: a temporary's constructor, the parser's Temporary and TypeName
+    if (p_.tmpl_.boundTemporary(c->second) != nullptr) {     // R5-e: a temporary's constructor, the parser's Temporary and TypeName
         out.what = k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;
-        out.type = TypeTable::id(cls);
-        if (k != syntax::Kind::Call) out.symbol.clear();
+        out.type = TypeTable::id(p_.tmpl_.boundTemporary(c->second));
     }
     out.hasThis = p_.tmpl_.bound_.at(binding_).members.count(id.v) != 0;     // a member call's (Templates::boundMemberCall)
     out.symbol = f.symbol;
@@ -800,22 +798,11 @@ bool Typer::rangeCalls(syntax::NodeId id, Resolution &begin, Resolution &end, st
     return true;
 }
 
-// R5-e: the class a bound call's chosen function constructs (Templates::memberTypeTemporary), or null.
-const Type *Typer::boundTemporary(std::size_t f) const {
-    const Signature &s = p_.lookup_.functions_[f];
-    const std::vector<std::size_t> *ctors = s.owner.empty() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(s.owner));
-    if (ctors == nullptr || std::find(ctors->begin(), ctors->end(), f) == ctors->end()) return nullptr;
-    return p_.lookup_.findTypedef(s.owner);
-}
-
 bool Typer::temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signature, bool &zeroFirst) const {
-    const std::map<std::uint32_t, std::size_t> *calls = binding_.empty() ? nullptr : &p_.tmpl_.bound_.at(binding_).calls;
-    const std::map<std::uint32_t, std::size_t>::const_iterator c = calls != nullptr ? calls->find(id.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
-    if (calls != nullptr && c != calls->end() && boundTemporary(c->second) != nullptr) {     // R5-e: the constructor, `this` first
-        const Signature &f = p_.lookup_.functions_[c->second];
-        std::vector<const Type *> ps(1, p_.types_.pointerTo(boundTemporary(c->second)));
-        ps.insert(ps.end(), f.params.begin(), f.params.end());
-        symbol = f.symbol, signature = TypeTable::id(p_.types_.functionType(p_.types_.get(Kind::Void), ps, false)), zeroFirst = false;
+    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).calls.count(id.v) != 0 &&
+        p_.tmpl_.boundTemporary(p_.tmpl_.bound_.at(binding_).calls.at(id.v)) != nullptr) {     // R5-e: the constructor, `this` first
+        const std::size_t f = p_.tmpl_.bound_.at(binding_).calls.at(id.v);
+        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), zeroFirst = false;
         return true;
     }
     const std::unordered_map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator i = p_.temporaryBuilt_.find(id.v);
