@@ -1230,7 +1230,6 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
 std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                      std::size_t *chosen) {
     const Parser::QualifiedFound &q = p_.qualifiedFound_.at(p_.syntaxTree_.child(call, 0).v);
-    if (q.viaUsing) return "a qualified call across a using-declaration, which the replay resolves";
     if (q.functions.empty()) return "a qualified call whose name finds no function at the definition, which the replay resolves";
     for (std::size_t k = 0; k < q.functions.size(); k++)
         if (p_.lookup_.functions_[q.functions[k]].fromTemplate || !p_.lookup_.functions_[q.functions[k]].owner.empty())
