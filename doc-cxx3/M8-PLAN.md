@@ -11420,3 +11420,41 @@ The next lane's target: the outer-layer call - a member body calling a function 
 whose deduction the class's binding would have to supply as the outer layer. **Not run:** names.sh (the hour). **Owed to
 Linux:** the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
 subst.sh, the static gates; names.sh both ways on Windows. No accepted lines, no wave-expected rows.
+
+## R3, slices 3R-i and 3R-j: bounds, asserts, initialisers and defaults from their nodes (lane m8r3ri, 2026-12-01)
+
+Base 92386000 (main, m6d-w63 landed). **Windows only** (cxx3-msvc.exe built with cl; REF built from the base on the box).
+**3R-i done; 3R-j not begun** (the hour). src/ **+60 / -40** (Templates.cpp +32 / -36, ParserType.cpp +19 / -2, ParserConst.cpp
++5 / -2, Entities.h +4). Commits **4697e395** (the records) and **1c1af80e** (the scans deleted, the baseline, EXCLUSIONS.md).
+- **The records.** `MemberRecord::bounds` (`BoundPlace`: name, `[`, `]`, the read's node): arraySuffix, at a read laying its class
+  out, keeps a dependent bound as its node where it is the declarator's only bound, the name before it an identifier, `;` or `,`
+  after it, and no `typedef`, `static` or open `(` in the declaration before it (boundAt's shape, now the parser's).
+  `assertComma` / `assertCond`: staticAssertion, at a class body's record's own `static_assert`, keeps its `,` and the condition's
+  node (kept or folded alike).
+- **The scans deleted.** classShape's boundAt and assertAt answer from `orderOf(start)`: a token inside a record's bound, or
+  inside a record's `static_assert` before its `,`, folds the node by **`staticFolded`** (3R-d's kernel: each non-type parameter
+  at its value, sizeof, a class's own enumerator, another class's static) under `*s`, the read class the owner, the census's
+  whys kept apart; a bound > 0 goes into `s->bounds` (3g), a condition must fold non-zero (3k). The token-level `foldBound`
+  (`a` or `a op b`) is no longer asked for either.
+
+**THE MEASURE: tools/replay-residue tokens 100 -> 87** (boundAt 7, assertAt 6; at-jumps 14, binds 24, trials 6 unchanged),
+`--record` and `--check` rc 0 on the box. **Suite census, x86_64-windows, `-templates=subst -check=templates` (`boxkit/m8r3ri-cen.sh`),
+the new tree = the REF exactly:** 1,428 units, nonzero rc 401 (the same set), classes **2,733 made / 23 replayed / 0 again**,
+falling back 8,569 (members 4,798, sfinae-trials 2,135, functions 1,198), **frame differ 0**, class differ lines 31 both (the
+base's: landing pads, polymorphic-class-template's block table); "a non-type parameter named outside its member bodies" 4 both.
+**Self-host census without the check (102 units, rc 0 both): classes made 79,288 -> 79,469 (+181), replayed 0 -> 0; falling back
+70,904 -> 70,927 (+23: members 31,991 -> 32,018, sfinae-trials 34,751 -> 34,747)** - a RISE against the brief's "falling back not
+risen", unexplained by name in the hour: the likely cause is the kernel folding a condition the token fold refused (`a && b`,
+another class's static) and so making classes and their bodies the scan replayed or never made (3R-e's +182 had that shape); owed
+first: the self-host `-check=templates` census (stopped at the hour) and the unit-by-unit split of the +23.
+
+**Gate (Windows, cl, 1c1af80e's src):** cl /W4 /WX **0 warnings** (new and REF); overload.sh **46 agreed, 0 differed** plain and
+under the flag; exclusions **131 sites, 0 uncited, 0 stale** after re-pointing seven citations (ParserConst.cpp 213 -> 216, 264 ->
+267; ParserType.cpp 2772 -> 2789, 2941 -> 2958, 3190 -> 3207; Templates.cpp 6035 -> 6031, 6331 -> 6327); run.sh **1,392 passed, 0 failed** under `-templates=subst` and plain (1,014 printed, 374 refused as recorded;
+each alone, on 1c1af80e's src).
+**What must not change**, held: 3g's bounds (`s->bounds` by the member's name) and 3k's folds (a condition true under the values)
+- the suite census equal to the REF's. Frozen and untouched: 4m-4s, R3's other slices; no new `p_.tokens_[` or `p_.at_ =` in
+src/sema. **Owed to Linux:** identical.sh four targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile,
+g++ -Werror, subst.sh, comments / memory / ast-residue. **Owed:** names.sh both ways (Windows); **3R-j** whole (member
+initialisers and default arguments as nodes, fromReadWhyNot's 3 token lines). No accepted lines, no wave-expected rows. Scripts
+`boxkit/m8r3ri-{wb,wj,ws,cen,chain}.sh`.
