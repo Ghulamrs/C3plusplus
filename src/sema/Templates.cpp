@@ -802,6 +802,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
+    bodyReturns_ = fn != readFnAt_.end() && readFns_[fn->second].returns() != nullptr ? substitute(made.s, readFns_[fn->second].returns()).type : nullptr;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests);
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
@@ -1554,7 +1555,9 @@ std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, 
     typedef syntax::Kind Kind;
     const syntax::Tree &st = p_.syntaxTree_;
     const Kind k = st.node(op).kind;
-    std::string out = k == Kind::Return ? "a return" : std::string(syntax::kindName(k)) + " `" + st.text(op) + "`";
+    const std::string returned = k == Kind::Return ? boundReturn(operand, s, true) : std::string();
+    std::string out = k == Kind::Return ? "a return " + (returned.empty() ? std::string("by reference to its class") : returned)
+                                        : std::string(syntax::kindName(k)) + " `" + st.text(op) + "`";
     if (st.node(op).count == 2) out += st.child(op, 0).v == operand.v ? " left" : " right";
     syntax::NodeId o = operand;
     while (st.node(o).kind == Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
@@ -1571,6 +1574,31 @@ std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, 
     for (std::size_t q = 0; q < s.to.size(); q++) bound = bound || t->unqualified() == boundTo(s.to[q])->unqualified();
     return out + ", its operand " + (deref ? (st.node(o).kind == Kind::Subscript ? "p[i]" : "*p") : ref ? "a reference" : "a name") +
            (bound ? " of a bound class" : " of a class not bound");
+}
+
+// R5-f: `return e;`, e boundObject's: by a reference to e's own class (its cv kept or added) nothing is copied - the address is
+// returned, as the read's; by value the caller's object is built by buildReturned's forms, which the replay records. Why not.
+std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound) const {
+    typedef syntax::Kind Kind;
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *obj = boundObjectType(operand, s, classBound, &unnamed);
+    const Type *rt = bodyReturns_;
+    if (rt == nullptr || p_.dependentType(rt)) return "with a return type the binding does not carry";
+    if (!rt->isReference()) {
+        syntax::NodeId o = operand;
+        while (st.node(o).kind == Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        const bool deref = (st.node(o).kind == Kind::Unary && st.node(o).count == 1) || st.node(o).kind == Kind::Subscript;
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find((deref ? st.child(o, 0) : o).v);
+        const Parser::Resolved::What w = r != p_.resolutions_.end() ? r->second.what : Parser::Resolved::None;
+        if (deref) return w == Parser::Resolved::This ? "by value, *this copied" : "by value, *p or p[i] copied";
+        return w == Parser::Resolved::Local ? "by value, a local or parameter by name (NRVO when a local)"
+             : w == Parser::Resolved::Member ? "by value, a member copied" : "by value, other";
+    }
+    if (rt->isRValueReference()) return "by an rvalue reference";
+    if (obj == nullptr || rt->referent()->unqualified() != obj->unqualified()) return "by reference to another class, a base or what the read does not name";
+    if (obj->isConst() && !rt->referent()->isConst()) return "by reference dropping its const";
+    return std::string();
 }
 
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
@@ -6435,6 +6463,7 @@ std::string Templates::memberShape(const PendingBody &body, const Substituted &s
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
+    bodyReturns_ = p_.lookup_.functions_[body.which].returns != nullptr ? substitute(s, p_.lookup_.functions_[body.which].returns).type : nullptr;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests);
     if (!shape.empty()) return "replayed: " + shape;
     if (!requests.empty()) return "replayed: a function template's call, which the class's binding would ask as the outer layer";
