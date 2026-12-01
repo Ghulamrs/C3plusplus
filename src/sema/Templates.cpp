@@ -1481,7 +1481,10 @@ std::string Templates::newShape(syntax::NodeId id, const Substituted &s) {
     if (m == nullptr || p_.dependentType(m)) return out + ", of a type the binding does not carry";
     const Type *u = m->unqualified();
     if (u->isScalar()) return out + ", of a scalar";
-    if (!u->isStructOrUnion() || !u->isComplete()) return out + ", of another type";
+    if (!u->isStructOrUnion() || !u->isComplete())     // R5-i's third step: which other type, and whether the read's was dependent
+        return out + ", of another type: " + (u->isStructOrUnion() ? (u->templateName().empty() ? "an incomplete class" : "a specialization not completed")
+                                              : u->isVoid() ? "void" : u->isArray() ? "an array" : u->isFunction() ? "a function" : "a type that is no class") +
+               (p_.dependentType(f.made) ? ", the read's dependent" : ", the read's not dependent");
     if (p_.classAllocator(u, del ? (f.array ? "operatordelete[]" : "operatordelete") : f.array ? "operatornew[]" : "operatornew") != nullptr)
         out += ", of a class with its own allocation function";
     else if (p_.destructorOf(u) != nullptr) out += ", of a class with a destructor";
