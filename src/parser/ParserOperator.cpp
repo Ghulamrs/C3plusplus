@@ -1030,10 +1030,11 @@ ExprPtr Parser::conditionalNode() {
     }
 
     if (ta->isArithmetic() && tb->isArithmetic()) {
-        // [expr.cond]/6: two arms of one enumeration give that enumeration, not its promotion.
-        const bool oneEnum = ta->unqualified() == tb->unqualified() &&
-                             ta->unqualified()->isEnumeration();
-        result = oneEnum ? ta->unqualified() : usualArithmetic(ta, tb);
+        // [expr.cond]/6: two arms of one type give that type, not its promotion - `c ? ch : 'c'` is a char;
+        // C90's 6.3.15 promotes them, an enumeration aside.
+        const bool oneType = ta->unqualified() == tb->unqualified() &&
+                             (ta->unqualified()->isEnumeration() || dialect() != Dialect::C90);
+        result = oneType ? ta->unqualified() : usualArithmetic(ta, tb);
         a = convert(std::move(a), result);
         b = convert(std::move(b), result);
     } else if (ta->unqualified()->isStructOrUnion() ||
