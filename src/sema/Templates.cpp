@@ -3176,12 +3176,14 @@ static const char *frameStepName(char kind) {
 }
 
 // R5-m: past the replay's nested frames from `j` that the read has not (a constructor template's declaration read while its
-// constructMember ranks, [temp.deduct]): restoreFunctionState puts the outer frame back whole, so none moves it. Unclosed: the end.
-static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t j) {
+// constructMember ranks, [temp.deduct]): only a run that closes and whose 'q' puts back `size`, the outer frame, is passed over.
+static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t j, int size, int *passed) {
     while (j < replay.size() && replay[j].kind == 'p') {
+        std::size_t e = j;
         int depth = 0;
-        do depth += replay[j].kind == 'p' ? 1 : replay[j].kind == 'q' ? -1 : 0; while (++j < replay.size() && depth > 0);
-        if (depth > 0) return replay.size() + 1;
+        do depth += replay[e].kind == 'p' ? 1 : replay[e].kind == 'q' ? -1 : 0; while (++e < replay.size() && depth > 0);
+        if (depth > 0 || replay[e - 1].offset != size) return j;     // unclosed or not put back: held step by step, apart by name
+        j = e, ++*passed;
     }
     return j;
 }
@@ -3192,7 +3194,7 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
 std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut) {
     struct Frame { int size, align; std::vector<Parser::FreeSlot> free; };
     Frame now = { 0, 16, std::vector<Parser::FreeSlot>() };
-    int nested = 0;
+    int nested = 0, passed = 0;
     *raised = 0;
     std::vector<Frame> saved;
     std::vector<int> laid(read.size(), 0);
@@ -3220,7 +3222,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (downcastBy(v, to, &viaVirtual) <= 0) continue;
             r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
         }
-        if (held && r.kind != 'p') j = pastNested(replay, j);
+        if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
@@ -3281,8 +3283,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
     }
-    if (held && k == read.size()) j = pastNested(replay, j);
+    if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
     if (held && (k != read.size() || j != replay.size())) return "the read's " + std::to_string(read.size()) + " steps against the replay's " + std::to_string(replay.size());
+    if (passed > 0) frameCensus_["passed over: a replay's nested frame, closed, the outer frame put back at its size"] += passed;
     *laidOut = laid;
     return std::string();
 }
