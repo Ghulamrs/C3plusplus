@@ -9,19 +9,20 @@ int show(double) { return 2; }
 int show(long long) { return 3; }
 void bump(int &x) { x += 10; }
 int area(const Box &b) { return b.w * b.h; }
-int scaled(int x, int k = 3) { return x * k; }
 }
+int glob(int x) { return x + 100; }
+namespace wrap { using ::glob; }
+template <class T> int wrapped(T t) { return wrap::glob(t); }
 template <class T> int one(T t) { return lib::twice(t); }
 template <class T> int overloaded(T t) { return lib::show(t) * 10 + ::lib::show(t); }
 template <class T> T bumped(T t) { lib::bump(t); return t; }
 template <class T> int measured(T b) { return lib::area(b); }
-template <class T> int defaulted(T t) { return lib::scaled(t); }
 int main() {
     lib::Box b;
     b.w = 3, b.h = 4;
     std::printf("%d %d\n", one(5), one('a'));
     std::printf("%d %d %d %d\n", overloaded(1), overloaded(2.5), overloaded('c'), overloaded(7LL));
     std::printf("%d %d\n", bumped(1), measured(b));
-    std::printf("%d\n", defaulted(4));
+    std::printf("%d\n", wrapped(5));
     return 0;
 }
