@@ -2259,8 +2259,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             p_.lookup_.functions_[set[k]].returns != ft->returns() || p_.lookup_.functions_[set[k]].variadic)) k++;
                     if (ft == nullptr || p_.dependentType(ft) || k == set.size() || n.count != ft->params().size() + 1)
                         return "a static member function of the bound class called by name, which the made class declares with no signature the read's is under the binding, or with a default";
-                    if (heldBody(p_.lookup_.functions_[set[k]].symbol))     // the replay may lay its frame inside this one (m8r5c4's 323)
-                        return "a static member function of the bound class called by name, its body still held, which the replay may make inside the caller's frame";
                     (*calls)[id.v] = (*calls)[callee.v] = set[k];
                     continue;
                 }
@@ -3311,7 +3309,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     int raised = 0;
     std::vector<int> laid;
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
-    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart]++;
+    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
     const std::string place = p_.src_.where(p_.tokens_[body.start].pos) + ": ";     // a guarded member's frame or pads apart fail it
     if (!apart.empty() && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's frame apart: " + apart);
     if (!apart.empty()) return;
@@ -3569,7 +3567,7 @@ bool Templates::madeMember(const PendingBody &body) {
 
 // The replay folds a const arithmetic local's initialiser, and a call there to a body still held makes that body at once
 // (Constexpr::instantiateForConstant), ahead of its batch: the made body would emit it later. Such a body replays.
-std::string Templates::foldsHeld(const std::string &symbol) const {
+std::string Templates::foldsHeld(const std::string &symbol, std::vector<std::string> *held) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const Bound &b = bound_.at(symbol);
     std::set<std::string> callees;
@@ -3593,9 +3591,10 @@ std::string Templates::foldsHeld(const std::string &symbol) const {
             else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
         }
     }
+    bool any = false;
     for (std::set<std::string>::const_iterator c = callees.begin(); c != callees.end(); ++c)
-        if (heldBody(*c)) return "a const local's initialiser calling a held member body, which the replay's fold makes ahead of its batch";
-    return std::string();
+        if (heldBody(*c)) { any = true; if (held != nullptr) held->push_back(*c); }
+    return any ? "a const local's initialiser calling a held member body, which the replay's fold makes ahead of its batch" : std::string();
 }
 
 // Whether `symbol` is a class specialization's member body still held for its batch.
@@ -3892,6 +3891,10 @@ void Templates::instantiatePending() {
                         continue;
                     }
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
+                    std::vector<std::string> held;     // a held body its const fold calls is made now, ahead of the caller and not inside it
+                    foldsHeld(p_.lookup_.functions_[now[b].which].symbol, &held);
+                    for (std::size_t h = 0; h < held.size(); h++)
+                        if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
                     if (checkBodies_) memberFrames[now[b].start], replayCensus_["member: beside a replay, under -check=templates"]++;
                     else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, c->second);
