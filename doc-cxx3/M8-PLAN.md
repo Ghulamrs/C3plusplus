@@ -11054,3 +11054,18 @@ x86_64-windows census (frame differ and bodies made against c304c4ea's 0 and 18,
 uncommitted in the lane worktree (its citations now 3403, 3455, 4160, 5968) and in `boxkit/m8r5ol-member-request.patch`
 (citations +9 over c304c4ea, so +11 over 313305d1). `boxkit/m8r5ol3-c3.sh` is the whole remaining chain, in order. **Owed**
 as above, plus names.sh.
+
+**The frame mend's measure finished, and the outer-layer patch landed on the branch (lane m8r5ol4, 2026-12-01, Windows, cl).**
+m8r5ol3-c3.sh as written, after rebuilding the m tree it removed (`boxkit/m8r5ol4-c4.sh`). **(1) 96611773 with 313305d1's
+citations:** cl /W4 /WX clean; overload.sh 46/0 plain and under `-templates=subst`; exclusions 0 uncited, 0 stale (outside
+554, broken 95); the x86_64-windows census over 102 units equals c304c4ea's base line for line - frame differ 0, falling back
+104,677, classes made 78,722 replayed 0, 117 reason lines: the mend frees no body by itself (its 24 differ were the patch's).
+**(2) 72521591, the patch (src +28 net):** run.sh **1,386 passed, 0 failed** plain and under `-templates=subst` (alone, JOBS=7);
+overload 46/0 both; the probe template-subst-member-request = clang 19.1.5 (= .expected) both, its frames 8 equal; exclusions
+0/0. Census against (1): "outer layer" replays **373 -> 0**; frame differ **0** (was 24 before the mend); member bodies
+covered, framed equal and shells equal 18,402 -> 18,679 (+277); made: member: equal 18,304 -> 18,334 (+30); built:
+substituted +67; classes 78,722 made, 0 replayed. New and owed: 96 "under the class's binding, a deduced call of a function
+over a class, a default, or a reference that binds no local" stay replayed; "made: member: differ: replayed: an exception
+specification or landing pads" 98 -> 345 (+247); falling back 104,677 -> 105,549 (+872, all sfinae-trials - more bodies
+typed, more trials). **Owed to Linux** (not run, the lane was Windows only): run.sh, names.sh, the full stage-0
+self-compile 102/102 and the Linux census; names.sh on Windows too.
