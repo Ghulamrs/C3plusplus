@@ -2247,11 +2247,22 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Do: case Kind::For: case Kind::Break: case Kind::Continue: case Kind::Null: case Kind::Var: case Kind::Function:
                 continue;
             case Kind::Call: {
-                if (nondependentCall(id).empty() && staticOfBound(id))
-                    return "a static member function of the bound class called by name, whose read symbol names one specialization's; its callee a static member";
-                if (nondependentCall(id).empty()) continue;
                 std::size_t chosen = 0;
                 const syntax::NodeId callee = n.count != 0 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                if (nondependentCall(id).empty() && staticOfBound(id)) {
+                    // The made class's own static member of the read's signature under the binding: never the read symbol (one specialization's).
+                    const Type *ft = substitute(s, p_.resolutions_.at(id.v).type).type;
+                    const std::vector<std::size_t> &set = *p_.lookup_.overloadsOf(madeClass->tag() + "::" + p_.syntaxTree_.text(callee));
+                    std::size_t k = 0;
+                    while (ft != nullptr && !p_.dependentType(ft) && k < set.size() &&
+                           (!p_.lookup_.functions_[set[k]].isStaticMember || p_.lookup_.functions_[set[k]].params != ft->params() ||
+                            p_.lookup_.functions_[set[k]].returns != ft->returns() || p_.lookup_.functions_[set[k]].variadic)) k++;
+                    if (ft == nullptr || p_.dependentType(ft) || k == set.size() || n.count != ft->params().size() + 1)
+                        return "a static member function of the bound class called by name, which the made class declares with no signature the read's is under the binding, or with a default";
+                    (*calls)[id.v] = (*calls)[callee.v] = set[k];
+                    continue;
+                }
+                if (nondependentCall(id).empty()) continue;
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
                 const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
                 bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
