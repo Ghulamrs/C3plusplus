@@ -395,6 +395,8 @@ public:
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
     std::vector<std::pair<std::size_t, std::size_t> > nestedByPath(std::size_t start) const;     // slice 3v: `struct N { ... };`, read by path
+    void keepNested(const std::vector<MemberRecord> &order, const std::string &readTag, std::map<std::size_t, std::vector<MemberRecord> > &logs,
+                    const std::vector<std::pair<PendingBody, std::string> > &held, std::size_t functionsFrom, std::size_t typedefsFrom);     // 3R-g
     std::string classBefore(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
                             std::vector<const Type *> *wanted = nullptr);
     void laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
@@ -403,7 +405,8 @@ public:
     std::string fromReadWhyNot(std::size_t start, const std::vector<TemplateParam> &params) const;     // step (1): what a class made from the read cannot carry yet, by name
     const Type *classFromRead(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
                               const std::vector<TemplateArg> &args, const Substituted &s, std::size_t pos, std::vector<PendingBody> *bodies,
-                              const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values);
+                              const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                              const Type *enclosing = nullptr);     // 3R-g: with `enclosing`, its nested class `tag` (`start` its key)
     std::size_t staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init = nullptr) const;     // a static member's declarator
     void staticAgainst(std::uint32_t init, const Type *owner, const std::string &n, const Substituted &s, const std::vector<TemplateParam> &params,
                        const std::vector<long long> &values, const std::string &enums);     // 3R-d's census: the read's node folded

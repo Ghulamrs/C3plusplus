@@ -2418,9 +2418,12 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 }
                 if (!own.empty()) { readingTag_ = own; readingRead_ = readTag; }
                 std::vector<Parser::MemberRecord> order;     // R3 3R-a: the body's declarations, in order, as the parser read them
-                struct OrderBack { Parser *p; std::vector<Parser::MemberRecord> *was; ~OrderBack() { p->memberLog_ = was; } } orderBack = { &p_, p_.memberLog_ };
+                std::map<std::size_t, std::vector<Parser::MemberRecord> > nestedOrder;     // 3R-g: each nested body's, by its key
+                struct OrderBack { Parser *p; std::vector<Parser::MemberRecord> *was; std::map<std::size_t, std::vector<Parser::MemberRecord> > *nested;
+                                   ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; } } orderBack = { &p_, p_.memberLog_, p_.nestedLogs_ };
                 if (substitute_ && outermost && door != ReadOutOfLine) {
                     p_.memberLog_ = &order;
+                    p_.nestedLogs_ = &nestedOrder;
                     p_.memberLogFrom_ = partial ? decl.partials[which].bodyAt : decl.afterParams;
                 }
                 const Type *made = readClassBody(decl, readTag, partial, partial ? decl.partials[which].bodyAt : decl.afterParams,
@@ -2442,6 +2445,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     for (const Parser::PendingBody &b : bodies)
                         held.push_back(std::make_pair(b, b.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[b.which].symbol : std::string()));
                     readTypedefs_[key] = memberTypedefs(readTag, decl.name, layer.sizes.typedefs);
+                    keepNested(order, readTag, nestedOrder, held, layer.sizes.functions, layer.sizes.typedefs);
                     readOrder_[key].swap(order);
                 }
                 p_.replayingInline_ = true;
@@ -5357,17 +5361,23 @@ std::string Templates::fromReadWhyNot(std::size_t start, const std::vector<Templ
 const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
                                      const std::vector<TemplateArg> &args, const Substituted &s, std::size_t pos,
                                      std::vector<Parser::PendingBody> *bodies,
-                                     const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values) {
+                                     const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                     const Type *enclosing) {
     const DoorAt madeDoor(this, "made class");     // D1: a class made from the read, and what it reads again
     const Type *read = readClass_.at(start);
     const Kind kind = partial ? Kind::Struct : read->kind();
     Type *type = p_.types_.structType(kind, tag);
     if (type->isComplete()) p_.src_.fail(pos, "struct " + tag + " is defined twice");
-    type->setLocalName(tag);
-    type->setSpecialization(read->templateName(), args);
-    type->setTemplateNamespace(decl.ns);
-    p_.lookup_.declareTypeName(tag + "::" + read->templateName(), type);
-    type->setDeclaredClass(!partial && decl.classKey);
+    if (enclosing != nullptr) {     // R3 3R-g: a nested class `tag::N`, as the parser's head names one in its class
+        type->setLocalName(read->localName());
+        type->setEnclosing(enclosing);
+    } else {
+        type->setLocalName(tag);
+        type->setSpecialization(read->templateName(), args);
+        type->setTemplateNamespace(decl.ns);
+        p_.lookup_.declareTypeName(tag + "::" + read->templateName(), type);
+    }
+    type->setDeclaredClass(enclosing != nullptr ? read->declaredClass() : !partial && decl.classKey);
     type->setBeingDefined();
     const std::string &readTag = readMembers_.at(start).first;
     for (const Member &m : read->members()) {     // slice 3q: its initialiser's tokens, read where the replay records them
@@ -5716,20 +5726,21 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
     const std::vector<std::string> outerStack = p_.namespaceStack_;
     if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     for (const std::pair<std::size_t, std::size_t> &o : order) {
-        if (o.second == statics.size() + 2) {     // slice 3v: `struct N { ... };` as the class body reads it, its bodies held with the class's
-            std::vector<Parser::PendingBody> outerPending;
+        if (o.second == statics.size() + 2) {     // R3 3R-g: `struct N { ... };` made from its records under the class's binding,
+            std::vector<Parser::PendingBody> outerPending;     // its bodies held with the class's
             outerPending.swap(p_.pendingBodies_);
-            const bool wasDeferring = p_.deferSpecializationBodies_;
-            const std::string outerInline = p_.inlineOwner_;
-            p_.deferSpecializationBodies_ = true, p_.inlineOwner_.clear();
-            Parser::StorageClass storage = Parser::StorageNone;
-            p_.at_ = o.first;
-            reentered("jump: a nested class (nestedByPath)");
-            p_.specifiers(&storage);
-            p_.deferSpecializationBodies_ = wasDeferring, p_.inlineOwner_ = outerInline;
+            const std::map<std::size_t, const Type *>::const_iterator read = readClass_.find(o.first);
+            std::size_t pos = 0;
+            for (const MemberRecord &r : orderOf(start))
+                for (std::size_t i = 0; i < r.nested.size() && i < r.nestedNames.size(); i++) if (r.nested[i].first == o.first) pos = r.nestedNames[i].second;
+            if (read == readClass_.end()) p_.src_.fail(pos, "a nested class of a class template, its read keeping no record of it, is not supported yet");
+            std::vector<Parser::PendingBody> mine;
+            classFromRead(decl, tag + "::" + read->second->localName(), false, o.first, std::vector<TemplateArg>(), s, pos, &mine,
+                          params, binding, values, owner);
+            mine.insert(mine.end(), p_.pendingBodies_.begin(), p_.pendingBodies_.end());
             std::vector<Parser::PendingBody>::iterator at = bodies->end();     // 3ac: before the class's bodies after its `}`, the replay's order
             while (at != bodies->begin() && (at - 1)->start > o.first && (at - 1)->start < classEnd) --at;
-            bodies->insert(at, p_.pendingBodies_.begin(), p_.pendingBodies_.end());
+            bodies->insert(at, mine.begin(), mine.end());
             p_.pendingBodies_.swap(outerPending);
             continue;
         }
@@ -6243,6 +6254,31 @@ std::vector<std::pair<std::size_t, std::size_t> > Templates::nestedByPath(std::s
     std::vector<std::pair<std::size_t, std::size_t> > at;     // R3 3R-c: as the read's order record took them (Parser::logNested)
     for (const MemberRecord &r : orderOf(start)) at.insert(at.end(), r.nested.begin(), r.nested.end());
     return at;
+}
+
+// R3 3R-g: each of nestedByPath's classes in `order` keeps the read's records by its key - its read Type `readTag::N`, its functions,
+// held bodies, typedefs and its own order record (Parser::nestedLogs_), and so on down the classes nested in it.
+void Templates::keepNested(const std::vector<MemberRecord> &order, const std::string &readTag, std::map<std::size_t, std::vector<MemberRecord> > &logs,
+                           const std::vector<std::pair<PendingBody, std::string> > &held, std::size_t functionsFrom, std::size_t typedefsFrom) {
+    for (const MemberRecord &r : order)
+        for (std::size_t i = 0; i < r.nested.size() && i < r.nestedNames.size(); i++) {
+            const std::pair<std::size_t, std::size_t> &n = r.nested[i];
+            const std::string &name = r.nestedNames[i].first, tag = readTag + "::" + name;
+            const Type *read = p_.lookup_.findTypedef(p_.tagKey("struct", tag));
+            if (read == nullptr || !read->isStructOrUnion() || read->tag() != tag) continue;     // the census's absent
+            readClass_[n.first] = read;
+            std::pair<std::string, std::vector<Signature> > &kept = readMembers_[n.first];
+            kept.first = tag, kept.second.clear();
+            for (std::size_t f = functionsFrom; f < p_.lookup_.functions_.size(); f++)
+                if (p_.lookup_.functions_[f].owner == tag) kept.second.push_back(p_.lookup_.functions_[f]);
+            std::vector<std::pair<PendingBody, std::string> > &mine = readBodies_[n.first];
+            mine.clear();
+            for (const std::pair<PendingBody, std::string> &h : held) if (h.first.start > n.first && h.first.start < n.second) mine.push_back(h);
+            readTypedefs_[n.first] = memberTypedefs(tag, name, typedefsFrom);
+            std::vector<MemberRecord> &own = readOrder_[n.first];
+            own.swap(logs[n.first]);
+            keepNested(own, tag, logs, mine, functionsFrom, typedefsFrom);
+        }
 }
 
 // Whether token `t` is the key of one of nestedByPath's classes, or (within) inside one's braces.
