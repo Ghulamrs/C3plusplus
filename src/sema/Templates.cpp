@@ -1801,11 +1801,23 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Type *made = self != nullptr ? self->unqualified() : nullptr;
     bool own = false;
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
-    if (!own || p_.dependentType(ft))
-        return "a member call through `this` of a base's function or one the binding does not carry";
-    bool scalars = !ft->isVariadicFn() && (ft->returns()->isVoid() || ft->returns()->isScalar()) && st.node(call).count == ft->params().size();
-    for (std::size_t q = 1; scalars && q < ft->params().size(); q++) scalars = ft->params()[q]->isScalar();
-    if (!scalars) return "a member call through `this` of a function over a class, a reference, a default or variadic arguments";
+    const Type *const into = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
+    int base = 0;     // 1: one public non-virtual direct base at offset zero; 2: any other path to it
+    for (std::size_t q = 0; !own && made != nullptr && into != nullptr && into->isStructOrUnion() && q < into->bases().size(); q++) {
+        const Type::BaseSpec &b = into->bases()[q];
+        if (b.type->unqualified() == made)
+            base += b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0 ? 1 : 2;
+    }
+    if (!own && base == 1 && !p_.dependentType(ft)) return "a member call through `this` of a base's function, a public non-virtual direct base at offset zero";
+    if (!own && base != 0) return "a member call through `this` of a base's function at a nonzero offset or by another path";
+    if (!own || p_.dependentType(ft)) return "a member call through `this` of a function the binding does not carry";
+    if (ft->isVariadicFn()) return "a member call through `this` of a function with variadic arguments";
+    if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
+    if (!(ft->returns()->isVoid() || ft->returns()->isScalar()))
+        return ft->returns()->isReference() ? "a member call through `this` of a function returning a reference" : "a member call through `this` of a function returning a class";
+    for (std::size_t q = 1; q < ft->params().size(); q++)
+        if (!ft->params()[q]->isScalar())
+            return ft->params()[q]->isReference() ? "a member call through `this` of a function over a reference argument" : "a member call through `this` of a function over a class argument";
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(made->unqualified()->tag() + "::" + name);
     const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
