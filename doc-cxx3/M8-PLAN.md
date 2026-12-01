@@ -10886,7 +10886,8 @@ template may answer over an argument whose value category the read does not deci
 the body" (180, unchanged). Classes **78,722 made / 0 replayed**; frame differ 0. The ==/< tree alone (w, before the move
 shape) measured 4,001 and found the lane's own defect: `return (*calls)[id.v] = chosen, std::string();` in Templates.cpp was
 refused by the self-compile ("a class copied on return from what is not an object") - written as a block.
-**Suite** (x86_64-windows, `-templates=subst -check=templates`): SUITE_LINE
+**Suite** (x86_64-windows, `-templates=subst -check=templates`): "over a class's object" **326 -> 322** (`p[i] =` 2 -> 0, a reference `=` 2 -> 0); classes
+**2,690 / 23 -> 2,703 / 23** (+13 = the two probes' specializations; replayed not risen); frame differ 0.
 
 **Probes** (tests/cases/lifetime.h, LEDGER built=3 gone=3 live=0 double=0 phantom=0 over=0 lost=0 each):
 `template-subst-classcompare` (`p[i] == p[j]`, `p[i] < p[j]`, `*p == x`, `a == b`, `a != b` by a member, a free and a class
@@ -10900,7 +10901,7 @@ assignment): clang 19.1.5 with `-nostdinc++ -isystem include` (MSVC's <utility> 
 (Overload.cpp:702 -> 718; Templates.cpp +61: 3370, 3422, 4127, 5931); run.sh **1,383 passed, 0 failed** plain and under
 `-templates=subst` (1,006 output, 373 refused as recorded) - on the first v tree, whose src differed from this commit only in
 that comma return (a second 21-minute pass did not fit the hour); overload.sh **46 agreed, 0 differed** both ways (first v
-tree) OVERLOAD2. Scripts `boxkit/m8r5d2-{wb,ws,wj,cen,chain,vb,vs,vj,vcen,vchain,vchain2,why,one,runsum}.sh`.
+tree) and again on this commit's tree. Scripts `boxkit/m8r5d2-{wb,ws,wj,cen,chain,vb,vs,vj,vcen,vchain,vchain2,why,one,runsum}.sh`.
 **Owed to Linux:** identical.sh on four targets at -O0/1/2 both ways against a REF of 19aeb5c8; the x86_64-linux censuses; the
 FULL self-compile 102 of 102; g++ -Werror; subst.sh; run.sh on the C6000; static gates (comments, memory, ast-residue,
 replay-residue). **Owed on Windows:** names.sh both ways; run.sh on this commit's own tree. **Next:** `==`/`<` need the
