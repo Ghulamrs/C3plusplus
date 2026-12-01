@@ -319,6 +319,7 @@ public:
     const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census
     const char *elementShape(syntax::NodeId named, bool arrow, const Substituted &s) const;     // its `a[i]` or `*p` by `a`'s type
     const char *calleeShape(syntax::NodeId call, const Substituted &s) const;     // a refused call's callee, for the census (R5-c)
+    std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const;     // for the census (R5-d)
     std::string boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,

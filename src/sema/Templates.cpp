@@ -1437,6 +1437,30 @@ const char *Templates::memberObjectShape(syntax::NodeId member, const Substitute
     return "a local or parameter of a class not bound";
 }
 
+// R5-d's census: the node (its kind, operator and the class operand's place) and the operand's form - counts only.
+std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const {
+    typedef syntax::Kind Kind;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Kind k = st.node(op).kind;
+    std::string out = k == Kind::Return ? "a return" : std::string(syntax::kindName(k)) + " `" + st.text(op) + "`";
+    if (st.node(op).count == 2) out += st.child(op, 0).v == operand.v ? " left" : " right";
+    syntax::NodeId o = operand;
+    while (st.node(o).kind == Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const bool deref = (st.node(o).kind == Kind::Unary && st.text(o) == "*" && st.node(o).count == 1) || (st.node(o).kind == Kind::Subscript && st.node(o).count == 2);
+    const syntax::NodeId named = deref ? st.child(o, 0) : o;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
+    if (st.node(named).kind != Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr)
+        return out + ", its operand an element or *p of " + (st.node(named).kind == Kind::Name ? "a name unresolved" : syntax::kindName(st.node(named).kind));
+    const Type *t = substitute(s, r->second.type).type;
+    const bool ref = t->isReference();
+    if (ref) t = t->referent();
+    if (deref) t = t->isPointer() ? t->pointee() : t;
+    bool bound = false;
+    for (std::size_t q = 0; q < s.to.size(); q++) bound = bound || t->unqualified() == boundTo(s.to[q])->unqualified();
+    return out + ", its operand " + (deref ? (st.node(o).kind == Kind::Subscript ? "p[i]" : "*p") : ref ? "a reference" : "a name") +
+           (bound ? " of a bound class" : " of a class not bound");
+}
+
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
 // memberCallWith ranks them; `full` the record's function type, `this` first - a base's function on the base, as it converts.
 std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1561,7 +1585,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             for (std::uint32_t c = 0; op && c < n.count; c++)
-                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound)) return "an operator, an assignment or a return over a class's object";
+                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
+                    return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
