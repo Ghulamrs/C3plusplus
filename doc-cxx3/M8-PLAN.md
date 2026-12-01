@@ -11420,3 +11420,18 @@ The next lane's target: the outer-layer call - a member body calling a function 
 whose deduction the class's binding would have to supply as the outer layer. **Not run:** names.sh (the hour). **Owed to
 Linux:** the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
 subst.sh, the static gates; names.sh both ways on Windows. No accepted lines, no wave-expected rows.
+
+## Owed defects found by R5 lanes
+
+**Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
+(a) `s.push("hi")` for `push(const T &)` of T = `const char *` (m8r5i3): main 92386000 refused "argument 2 of 'push' is
+'const char * const' and this is 'const char [3]'" - bindReference's temporary path ran checkAssignable on the undecayed
+array; [dcl.init.ref]/5.4.2 copy-initialises the temporary, so the array decays first (0d9551b7, +2 lines). (b) a class
+template `: Counter, Pad` calling `grow()`/`padded()` by bare name (m8r5c9): main refused "'grow' was not declared" - the
+implicit-member test walked `c->base()`, the first base only; it asks `Lookup::findMemberOwner` now, every base (a9debf98,
+-3 lines; a read still leaves a dependent base out, [temp.dep]/3). Cases template-literal-to-pointer-ref and
+template-second-base-call (the plain function and plain class beside each) = clang plain and under `-templates=subst`.
+**Gate at 0d9551b7 (work\m8def1w):** cl /W4 /WX 0 warnings; run.sh **1,394 passed, 0 failed** plain and under the flag
+(alone each); overload.sh 46/0 both ways; open.sh 34 still differ, 0 agree, = main; exclusions --check 0/0 after three
+ParserExpr.cpp citations re-pointed (2404, 3797, 2111). **Owed to Linux:** the identical four targets both ways, the FULL
+self-compile, g++ -Werror, subst.sh, the static gates; names.sh both ways. **Rows the wave needs:** the two new cases.
