@@ -11452,6 +11452,7 @@ class by value).
 102** (179 s); run.sh **1,421 / 0** plain and under the flag; static: comments 0 over, memory gate lower, ast-residue node-refs
 298, replay-residue 100/14/24/6, ide up to date, exclusions 131 sites 0 uncited / 0 stale after eleven re-points (ParserExpr.cpp
 +11, Templates.cpp +35). subst.sh at 9a9284e2 failed one line - the probe's then default-argument call made the door shape 55
-against the record 54 - so a81e0788 drops that call; its re-run and identical.sh are in boxkit/m8r5c8-handover.md as they
-landed. **Owed by name:** cl, names.sh, overload.sh; -check=templates suite censuses on both ABIs. R4's two-phase-* cases pass inside run.sh's 1,421
+against the record 54 - so a81e0788 drops that call; re-run on the final probe **subst.sh 0 failed** (self ceiling 26 under 26,
+3 shapes of 3). **identical.sh against REF, x86_64-linux, x86_64-windows, arm64-darwin and tms6747 at -O0/-O1/-O2: 15,825
+compared, 0 differ under `-templates=subst`, 15,825 compared, 0 differ plain.** tests/open.sh 34 differ / 0 agree, NEW = REF. **Owed by name:** cl, names.sh, overload.sh; -check=templates suite censuses on both ABIs. R4's two-phase-* cases pass inside run.sh's 1,421
 both ways (no unqualified path changed); tests/open.sh as the handover records. No accepted lines, no wave-expected rows.
