@@ -11530,3 +11530,24 @@ ParserType.cpp +2 / -2, Entities.h +1).
 under the flag (started 00:26, stopped by PID at the hour), overload.sh both ways, the suite census. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows.
 Scripts `boxkit/m8r3rl-{chain,chain3,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-k: step 2 (lane m8r3rm, 2026-12-02)
+
+Base 3e14dcd7. **Windows only** (cxx3-msvc.exe built with cl). Commits **2c964759** (src/ Templates.cpp +4 / -12) and **d807462c**.
+- **The base's differ lines are old.** Self-host census WITH `-check=templates`, main 003328f1's exe over 003328f1's 102 sources:
+  102 units rc 0, 80,451 made / 0 replayed / 0 again, falling back 107,347, **frame differ 6, class differ 75** - 3e14dcd7's own
+  counts. By kind: frame 6 (3 `frame (1)`, 3 `frame (2)`); class 75, every one `made (n)` (34 of them `made (1)`). Nothing 3R-i/j/k added.
+- **The step.** classShape's first scan began by scanning back from a partial's `{` to its class key and forward over the
+  written arguments' brackets - which lands on `start` itself, since `start` is the partial's record `Partial::bodyAt`, set by
+  the parser just past partialArguments' `>` (a `{`, or a `:` when bases follow). The scan now starts at `start`; its 4 token
+  lines are deleted. Not the largest part: what is left of classShape's token half is the first scan's pack / template-parameter
+  detection (**16 token lines**: the mem-initializer and body skips, the brackets, `expanded`, `counted`, `ttId`), **idArg 11**
+  and **ownId 2** - each owed a record of the read (where a parameter name stands in a template-id's arguments or a pack expansion).
+
+**THE MEASURE: tools/replay-residue tokens 81 -> 77** (at-jumps 14, binds 24, trials 6); the baseline written by the tool's
+`--record` at 2c964759 on the box (CRLF made LF), `--check` rc 0. **Gate (Windows, cl):** cl /W4 /WX **0 warnings** (003328f1,
+3e14dcd7, 2c964759); exclusions **131 sites, 0 uncited, 0 stale** (Templates.cpp 6318 -> 6310, 6022 -> 6014); run.sh at 2c964759
+**1,392 passed, 0 failed** under `-templates=subst` and plain (each alone); overload.sh **46 / 0** both ways. **Not run:** the
+censuses NEW (2c964759) = REF (3e14dcd7), suite and self-host - gate m6dw66g's marker held Windows from 01:12 to the hour's end.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rm-{chain,chain2,chain3,wb,wj,ws,cen}.sh`.
