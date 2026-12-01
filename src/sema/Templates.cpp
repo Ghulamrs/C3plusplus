@@ -818,24 +818,32 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     }
     if (trailing && ret != p_.declaredReturns_.end() && ret->second != nullptr && unnotedOperand(ret->second->unqualified()->dependentExpr()))
         return *why = "replayed: a trailing 'decltype' over a sizeof, cast or qualified name, which the read notes in other parts", false;
-    // The requests in the replay's order: a call's node is noted as its door fires, after its arguments, so the read's node
-    // order is the doors' - an argument that is a call is asked, and recorded, before the call it is passed to. `sp` may move.
-    std::vector<std::uint32_t> order;
-    for (std::size_t q = 0; q < requests.size(); q++) order.push_back(requests[q].v);
-    std::sort(order.begin(), order.end());
-    for (std::size_t q = 0; q < order.size(); q++) requests[q] = syntax::NodeId(order[q]);
-    const Specialization outer = sp;
-    for (std::size_t q = 0; q < requests.size(); q++) {
-        std::size_t chosen = 0;
-        needing_ = &needing;
-        const std::string asked = requestCall(outer, requests[q], made.s, made.calls, &chosen);
-        needing_ = outerNeeding;
-        if (!asked.empty()) return *why = "replayed: " + asked, false;
-        made.calls[requests[q].v] = made.calls[p_.syntaxTree_.child(requests[q], 0).v] = chosen;
-    }
+    const Specialization outer = sp;     // `sp` may move
+    const std::string asked = requestAll(outer, &requests, made.s, &made.calls, &needing);
+    if (!asked.empty()) return *why = "replayed: " + asked, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
+}
+
+// The requests in the replay's order: a call's node is noted as its door fires, after its arguments, so the read's node
+// order is the doors' - an argument that is a call is asked, and recorded, before the call it is passed to.
+std::string Templates::requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
+                                  std::map<std::uint32_t, std::size_t> *calls, Needing *needing) {
+    std::vector<std::uint32_t> order;
+    for (std::size_t q = 0; q < requests->size(); q++) order.push_back((*requests)[q].v);
+    std::sort(order.begin(), order.end());
+    Needing *const outerNeeding = needing_;
+    for (std::size_t q = 0; q < order.size(); q++) {
+        const syntax::NodeId call(order[q]);
+        std::size_t chosen = 0;
+        if (needing != nullptr) needing_ = needing;
+        const std::string asked = requestCall(outer, call, s, *calls, &chosen);
+        needing_ = outerNeeding;
+        if (!asked.empty()) return asked;
+        (*calls)[call.v] = (*calls)[p_.syntaxTree_.child(call, 0).v] = chosen;
+    }
+    return std::string();
 }
 
 // Slice 2f (M8rev L2): a value-dependent name in the read is worth what the replay folds it to - a non-type parameter of type
@@ -1155,7 +1163,8 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     const std::string wasKey = p_.instantiationKey_, wasOf = p_.instantiationOf_, wasDisplay = p_.instantiationDisplay_;
     const int wasDepth = p_.instantiationDepth_;
     const bool wasInline = p_.replayingInline_;
-    p_.instantiationKey_ = sp.key, p_.instantiationOf_ = sp.name, p_.instantiationDisplay_ = sp.display;
+    p_.instantiationKey_ = sp.isClass ? std::string() : sp.key, p_.instantiationOf_ = sp.isClass ? std::string() : sp.name;
+    p_.instantiationDisplay_ = sp.isClass ? std::string() : sp.display;     // a class's member body replays with none (instantiatePending)
     p_.instantiationDepth_ = sp.depth, p_.replayingInline_ = true;
     const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
     instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc);
@@ -2967,7 +2976,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'd')
             for (std::size_t i = now.free.size(); i-- > 0 && at == 0;)
                 if (now.free[i].stored == stored && now.free[i].align >= r.align) { at = now.free[i].offset; now.free.erase(now.free.begin() + static_cast<long>(i)); }
-        if ((r.kind == 'd' && at == 0) || r.kind == 'a') {
+        if (r.kind == 'd' && at != 0) {
+            // a slot a closed scope gave back, taken as Parser::declare takes it: its offset is held below
+        } else if ((r.kind == 'd' && at == 0) || r.kind == 'a') {
             const int align = std::max(objectAlign(stored, p_.target_), r.align);
             now.size = alignTo(now.size + stored->size(p_.target_), align);
             at = now.size;
@@ -3606,7 +3617,7 @@ void Templates::instantiatePending() {
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
                     Bound made;
-                    const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(now[b], c->second, &made);
+                    const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
                         if (readBody_.count(now[b].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(now[b].start), "member", why);
@@ -6746,10 +6757,19 @@ std::vector<std::size_t> Templates::seatedOrder(std::size_t n) const {
     return order;
 }
 
+// Whether an unqualified call `written` finds a member of class `c` or a base first ([class.member.lookup]), not a namespace's template.
+bool Templates::classDeclares(const Type *c, const std::string &written) const {
+    if (written.find_first_of(":<") != std::string::npos) return false;
+    const std::string key = c->tag() + "::" + written;
+    if (c->findMember(written) != nullptr || p_.lookup_.overloadsOf(key) != nullptr || memberTemplates_.count(key) != 0) return true;
+    for (const Type::BaseSpec &b : c->bases()) if (classDeclares(b.type->unqualified(), written)) return true;
+    return false;
+}
+
 // Made while a held class is: entered in the log, and seated by its key with what its own making logged before it.
 // Step 2's census: a held member body of a covered class, the function path's shape test under the class's binding; `this` and
 // the class's own members wait for the made class, so a body reaching them replays by name.
-std::string Templates::memberShape(const PendingBody &body, const Substituted &s, Bound *made) {
+std::string Templates::memberShape(const Specialization cls, const PendingBody &body, const Substituted &s, Bound *made) {
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(body.start);
     if (read == readBody_.end()) return "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
@@ -6773,7 +6793,13 @@ std::string Templates::memberShape(const PendingBody &body, const Substituted &s
     bodyReturns_ = p_.lookup_.functions_[body.which].returns != nullptr ? substitute(s, p_.lookup_.functions_[body.which].returns).type : nullptr;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests);
     if (!shape.empty()) return "replayed: " + shape;
-    if (!requests.empty()) return "replayed: a function template's call, which the class's binding would ask as the outer layer";
+    // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
+    const Type *own = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
+    for (std::size_t q = 0; q < requests.size(); q++)
+        if (own == nullptr || !own->isStructOrUnion() || classDeclares(own, p_.syntaxTree_.text(p_.syntaxTree_.child(requests[q], 0))))
+            return "replayed: a function template's call its class's member of the name may hide";
+    const std::string asked = requestAll(cls, &requests, s, &made->calls, nullptr);
+    if (!asked.empty()) return "replayed: under the class's binding, " + asked;
     return "covered: typed under the class's binding beside the replay";
 }
 
