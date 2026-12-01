@@ -674,7 +674,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {} });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0 });
             logging_ = &log->back();
         }
 
@@ -2698,7 +2698,24 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             continue;
         }
         // A class read's bound over its parameters waits for them: the member is laid out as nothing, as `int v[N];` is.
-        if (readLayout_ && dependentAhead(false)) { decay(conditional()); dims.push_back(-1); expect("]"); skipAttributes(); continue; }
+        if (readLayout_ && dependentAhead(false)) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
+            const std::size_t open = at_ - 1;
+            ExprPtr bound = conditional();
+            const syntax::NodeId node = syn(bound);
+            decay(std::move(bound));
+            dims.push_back(-1);
+            expect("]");
+            bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",")) && tokens_[open - 1].kind == TokenKind::Ident;
+            for (std::size_t b = open - 1, parens = 0; member && b > 0; b--) {     // inside no `(`, no typedef, no static
+                const Token &x = tokens_[b];
+                if (x.is(";") || x.is("{") || x.is("}")) break;
+                member = !(x.is("typedef") || x.is("static") || (x.is("(") && parens == 0));
+                parens += x.is(")"), parens -= x.is("(");
+            }
+            if (member) logging_->bounds.push_back(sema::BoundPlace{ tokens_[open - 1].text, open, at_ - 1, node.v });
+            skipAttributes();
+            continue;
+        }
         // A function read's bound over a parameter is value-dependent ([temp.dep.type]/8): refused by name, never folded with 0.
         if (patternBody_ && !readLayout_ && dependentAhead(false)) throw SubstitutionFailure("an array whose bound depends on a template parameter");
         // `long long`, not `long`: this compiler is built by cl on one of its three
