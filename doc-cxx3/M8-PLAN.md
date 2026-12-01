@@ -11483,7 +11483,10 @@ class template's member's `sizeof(T)` and `sizeof v`, `true`/`false`/`nullptr`; 
 and under the flag = .expected; under the flag 8 bodies covered (constants equal 10), 8 replayed - the two array shapes.
 **Gate (Linux, b = c8675582's tree):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (180 s); static: comments 0
 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date; exclusions 5 stale at c8675582
-(Templates.cpp +43 past line 3165) re-pointed in this commit (4545, 6409, 6113, 3840, 3788) - the re-run is owed. **Not run in the
-hour (owed by name):** run.sh both ways, tests/subst.sh, identical.sh on the four targets both ways (the subst spelling was
-running at the hour), the -check=templates suite censuses on both ABIs, cl, names.sh, overload.sh; the frame differ +2 above.
+(Templates.cpp +43 past line 3165) re-pointed in this commit (4545, 6409, 6113, 3840, 3788) - the re-run is owed.
+**identical.sh under `-templates=subst`, four targets -O0/-O1/-O2: 15,840 compared, 12 differ - every one
+`tests/cases/typename-dependent-member` on x86_64-linux, x86_64-windows (both spellings) and arm64-darwin (tms6747 agrees): a
+wrong answer of this slice, root not found in the hour; the slice is not ready to merge until it is 0.** **Not run (owed by
+name):** identical plain, run.sh both ways, tests/subst.sh, the -check=templates suite censuses on both ABIs, cl, names.sh,
+overload.sh; the frame differ +2 above.
 No accepted lines, no wave-expected rows.
