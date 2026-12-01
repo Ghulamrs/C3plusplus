@@ -11042,3 +11042,15 @@ JOBS=7, the diagnostic build beside it) and under `-templates=subst` (8 min, alo
 **Not landed**: frame differ is not 0. **Owed** once it lands: names.sh both ways on Windows; to Linux, the identical four
 targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror, subst.sh and the static gates.
 No accepted lines, no wave-expected rows.
+**The frame mend, measured (lanes m8r5ol2 and m8r5ol3, 2026-12-01).** m8r5ol2 named the gap: `layFrame` had no branch for a
+`'d'` whose slot came off the free list, so a second sibling loop's local reusing the first's slot fell to "a local" (the early
+`return` was not the cause); 96611773 adds that branch (+2 src lines; the reduced case's member frames 3 differ -> 4 equal).
+313305d1 re-points EXCLUSIONS' four Templates.cpp citations +2 (3394, 3446, 4151, 5959). **On 96611773's own tree (work\m8r5ol3m,
+`git archive`, Windows):** cl /W4 /WX 0 warnings; run.sh **1,385 passed, 0 failed** plain (alone, 10 min, JOBS=7) and under
+`-templates=subst` (12 min; the coordinator's w63 re-gate began beside it at 14:35). **Not measured (the gate's marker held the
+box from 14:35 past the lane's hour):** overload.sh both ways, `tools/exclusions --check` with 313305d1's citations, and the
+x86_64-windows census (frame differ and bodies made against c304c4ea's 0 and 18,304 "made: member: equal", falling back
+104,677) - so how many bodies the mend frees is not yet known. **(2), the outer-layer patch on top, not started**; it stays
+uncommitted in the lane worktree (its citations now 3403, 3455, 4160, 5968) and in `boxkit/m8r5ol-member-request.patch`
+(citations +9 over c304c4ea, so +11 over 313305d1). `boxkit/m8r5ol3-c3.sh` is the whole remaining chain, in order. **Owed**
+as above, plus names.sh.
