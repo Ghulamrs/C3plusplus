@@ -11100,3 +11100,16 @@ construction: nothing logs without the flag); run.sh plain; subst.sh; the `-chec
 differ) both ABIs and the self-host census; on Windows cl /W4 /WX, names.sh and overload.sh. Commit 1 (3c6eefb4) was not built
 alone: its fallback is the census tree's code, and one census print shares a line with the next statement (legal; undone by
 ba590527). No accepted lines, no wave-expected rows. Re-measure: `boxkit/m8r3rg-{ship,build,cen,sum,gate}.sh`.
+
+**Merged onto wave m6d-w62's tip f531ad07 (lane m8r3rg2, 2026-12-01; merge eb833c81, REF f531ad07, Linux).** Conflicts kept both
+slices: MemberRecord holds 3R-e's enumEnd / enumTag / listed and 3R-g's nestedNames; the Declaration record's initialiser fills
+both; EXCLUSIONS.md 27 citations re-pointed (0 uncited, 0 stale); replay-residue re-recorded **100 / 15 / 24 / 6 -> 100 / 14 / 24 / 6**.
+No mend was needed. **Census without the check, suite, both ABIs alike: "a nested class" 18 -> 0; "a member enumeration" 0 -> 0;
+staticsFromRead's bind 1,187 -> 1,197** (+10: the nested doors' own staticsFromRead binds under the outer binding; with 3R-e in,
+the bind is still not 0 - 3R-g's note expected it at 0, so the bind serves more than shape (d) and the member enumeration;
+owed by name to R3's close). Classes made 2,708 / replayed 23 / again 0 = REF; nonzero units the REF's (376 linux, 400 windows).
+Self-host x86_64-linux: made 78,947 -> 78,996, replayed 0 -> 0, bind 19,209 -> 19,222 (windows NEW 78,957 / 0, bind 19,215).
+**Gates:** g++ -Werror clean; the FULL self-compile 102 of 102 (200 s); run.sh 1,414 passed, 0 failed plain and under the flag;
+identical x86_64-linux -O0/-O1/-O2 3,144 / 0 differ plain and under the flag, x86_64-windows, arm64-darwin and tms6747 at -O0
+2,096 / 0 each way; exclusions, comments, memory gate, ast-residue, replay-residue, ide rc 0. Owed: the `-check=templates`
+censuses, Windows (cl /W4 /WX, names.sh, overload.sh).
