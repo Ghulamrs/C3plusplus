@@ -11974,6 +11974,41 @@ kind 3,231). The MemInit first reasons by kind - the replay's side (madeMember, 
 there 62, a scalar member there 14 (347 in all), a base by its constructor 57, a class member value-initialised 36, a reference
 member 7, a class member by its constructor 4. The largest kind is the xvalue's.
 
+**aeff9b83, the xvalue made** (src/ 32 lines added, 0 deleted: Templates.cpp +30, Templates.h +2): memberConstructor asks first
+whether the entry's one argument is a `static_cast` to an rvalue reference whose referent under the binding is the member's own
+class (`movedMember`, castUnder over refCastTypes_); if so `movedConstructor` ranks the member class's constructor set over one rvalue
+of that class (rankedBest, `lvalue` false: `M &&` over `const M &`, [over.ics.rank]/3.2.3) and takes the best only if it is public,
+not deleted, of one parameter and no defaults, a reference to the class - its move constructor, or a copy constructor over `const M
+&` where it has no move; recorded as the other entries are (membersBuilt's `|<position>` key), so the lowering's buildMember calls it
+in declaration order. Refused by name: a class with a constructor template (one could deduce for the xvalue), no constructor of its
+own (the bytes copy from an xvalue is not asked), no best candidate. 661b7f37 re-points five EXCLUSIONS citations (+30).
+
+**THE MEASURE** (x86_64-linux self-host, no -check, NEW and REF over the same sources - aeff9b83's tree, 102 units rc 0 both):
+**falling back 62,241 (REF ffa4f16d) -> 62,017, -224 bodies made** (members 23,295 -> 23,071); member made with no replay 38,328
+-> **38,552 (+224)**; classes **79,953 made / 0 replayed** both. The xvalue's 387 first reasons -> 0, and behind them: "from an
+xvalue of a class with a constructor template" 117, "from an xvalue with no best candidate" 46 (a class whose copy is the
+compiler's: no constructor of its own takes the xvalue) - the next step's, with the base-or-vptr 347 and the bases 57. With -check
+(the NEW's own tree): substShape's MemInit split unchanged (271 / 62 / 57 / 36 / 14 / 7 / 4), classes 79,953 / 0, **frame differ
+216** (the REF's 440 over ffa4f16d's sources: not above), made differ 252 (= the REF's 252).
+
+**Probe `template-subst-meminit-moved`** (tests/cases/lifetime.h): `Two<T1, T2>(const T1 &a, T2 &&b) : first(a),
+second(static_cast<T2 &&>(b))` over `M` (copy and move constructors, a destructor), `C` (a copy constructor alone) and `<int, M>`
+from a temporary. **g++ on Linux (the oracle) = .expected** (cb181daf), cxx3 plain and under the flag = .expected, **LEDGER built=6
+gone=6 live=0 double=0 phantom=0 over=0 lost=0**; -check=templates classes 3 made / 0 replayed, member (3) covered, frame/shell (3)
+equal, made (3) equal. Its .nonames gives template-subst-meminit-class's reason.
+
+**Gate (Linux, at aeff9b83 + the .expected and citations, against the REF ffa4f16d):** g++ -Werror rc 0 (both builds); FULL
+self-compile stage 0 **102 of 102** (208 s); run.sh under the flag **1,437 passed, 0 failed**; identical.sh -O0/-O1/-O2 under
+`-templates=subst`: x86_64-linux **3,213 compared, 0 differ**, x86_64-windows, arm64-darwin and tms6747 **12,852 compared, 0
+differ**; plain: x86_64-linux **3,213, 0 differ**; tests/subst.sh **0 failed** (self 102 of 102, ceiling self 26 of 26) - one count
+read above its record (the probe's bodies, as R5-m's second step's), the SUBST_RECORD=1 re-record owed; static --check: exclusions
+131 sites 0 uncited / 0 stale (lowering 554 / 95 at their baselines), comments 0 over, memory gate, ast-residue, replay-residue rc 0,
+ide up to date. **Owed by name (past the hour):** run.sh plain, identical.sh plain on x86_64-windows, arm64-darwin and tms6747, the
+ceiling's re-record; cl /W4 /WX, names.sh and overload.sh (Windows); clang's .expected for the probe (g++'s is recorded).
+**Next:** the xvalue's 117 (a constructor template - ask deducesUnderClass as memberConstructor does instead of refusing) and 46
+(the compiler's copy), then the class with a base or a vptr (347) and the bases (57). Scripts `boxkit/m8r5m3-{ship,build,cen0,cen,
+gate}.sh`. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
