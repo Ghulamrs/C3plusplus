@@ -804,6 +804,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
     bodyReturns_ = fn != readFnAt_.end() && readFns_[fn->second].returns() != nullptr ? substitute(made.s, readFns_[fn->second].returns()).type : nullptr;
+    bodyThis_ = -1;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
@@ -2022,6 +2023,54 @@ bool Templates::foundMembers(syntax::NodeId callee) const {
     return members;
 }
 
+// R5-c step 12: `f(t)` by a dependent name whose definition's lookup found members: no ADL ([basic.lookup.argdep]/3); the bound
+// class's set (or a zero-offset base's) ranked over the bound argument types, the body's `this` the implied object.
+std::string Templates::dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                           std::size_t *chosen, const Type **full) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::string name = st.text(st.child(call, 0));
+    const Type *into = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    if (into == nullptr || !into->isStructOrUnion() || bodyThis_ < 0 || name.find_first_of(":<~ ") != std::string::npos)
+        return "a dependent-name call of a member outside a bound class's member function, or by an operator or template name";
+    const Type *owner = p_.lookup_.findMemberOwner(into, name);
+    bool base = owner == into;
+    for (std::size_t q = 0; !base && owner != nullptr && q < into->bases().size(); q++) {
+        const Type::BaseSpec &b = into->bases()[q];
+        base = b.type->unqualified() == owner->unqualified() && b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0;
+    }
+    const std::vector<std::size_t> *set = owner != nullptr ? p_.lookup_.overloadsOf(owner->unqualified()->tag() + "::" + name) : nullptr;
+    if (!base || set == nullptr) return "a dependent-name call of a member of a base at a nonzero offset or by another path, or of none";
+    // The implied object: a const body's `this` reaches the const members alone; a non-const one prefers a non-const twin.
+    std::vector<std::size_t> viable;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+        if (f.isStaticMember || f.variadic || p_.overload_.leastArguments(f) != f.params.size())
+            return "a dependent-name call of a member beside a static, variadic or defaulted one";
+        bool twin = false;
+        for (std::size_t j = 0; f.constThis && bodyThis_ == 0 && j < set->size(); j++)
+            twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
+        if (f.constThis && bodyThis_ == 0 && !twin) return "a dependent-name call of a member beside a const one with no non-const twin";
+        if (f.constThis == (bodyThis_ == 1)) viable.push_back((*set)[k]);
+    }
+    std::vector<const Type *> argTypes;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    if (!why.empty()) return "a dependent-name call of a member: " + why;
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
+    if (!(f.returns->isVoid() || f.returns->isScalar())) return "a dependent-name call of a member returning a class or a reference";
+    for (std::size_t q = 0; q < f.params.size(); q++)
+        if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
+    if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
+    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
+    params.insert(params.end(), f.params.begin(), f.params.end());
+    *full = p_.types_.functionType(f.returns, params, f.variadic);
+    *chosen = best;
+    return std::string();
+}
+
 // R5-g: a `?:` arm's type under `s`, `*lvalue` set for an lvalue: the read's record of a name, member or call, the bound class's
 // member, a made call's function, or a built-in operator's rule over such operands; null where none answers.
 const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -2271,9 +2320,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 bool dependent = (n.marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
                 for (std::uint32_t c = 1; c < n.count; c++)
                     dependent = dependent || (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
-                // A dependent-name callee whose definition's lookup found the class's members: no ADL ([basic.lookup.argdep]/3), ranked so too.
-                if (implicit && dependent && (viaThis || ((p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 &&
-                                                          !foundMembers(callee)))) implicit = false;
+                if (implicit && dependent && (viaThis || (p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0)) implicit = false;
+                if (!implicit && callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Name &&
+                    (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee)) {
+                    const Type *full = nullptr;
+                    const std::string why = dependentMemberCall(id, s, *calls, &chosen, &full);
+                    if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    (*members)[id.v] = (*members)[callee.v] = full;
+                    continue;
+                }
                 if (implicit) {
                     const Type *full = nullptr;
                     const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full);
@@ -7052,6 +7108,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     made->s = s;
     std::vector<syntax::NodeId> requests;
     bodyReturns_ = p_.lookup_.functions_[body.which].returns != nullptr ? substitute(s, p_.lookup_.functions_[body.which].returns).type : nullptr;
+    bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     if (!shape.empty()) return "replayed: " + shape;
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.

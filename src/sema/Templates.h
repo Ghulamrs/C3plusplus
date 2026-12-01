@@ -349,6 +349,9 @@ public:
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
+    std::string dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                    std::size_t *chosen, const Type **full);     // why such a `f(t)` replays, or empty (R5-c step 12)
+    int bodyThis_ = -1;     // the made member body's `this`: 1 const, 0 not, -1 no member body (R5-c step 12)
     std::string valueCast(syntax::NodeId id, const Substituted &s);     // why a cast to no reference replays, or empty
     const Type *armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
