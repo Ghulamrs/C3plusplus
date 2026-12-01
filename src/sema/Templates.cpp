@@ -3354,16 +3354,11 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     if (set == nullptr) return "a class member's mem-initialiser of a class with no constructor of its own";
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
     for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {     // one that deduces is the replay's candidate
-        Parser::BoundParams bound(&p_);
-        const TemplateDecl &t = mt->second[k];
-        if (!t.classParams.empty()) bindTemplateParameters(t.classParams, t.classBinding, t.classValues, t.classPacks, &bound.undo);
         std::vector<const Type *> binding;
         std::vector<long long> values;
         Packs packs;
         std::string ignored;
-        const bool deduces = deduceTemplateArguments(t, argTypes, &binding, &values, &packs, &ignored);
-        bound.unbindNow();
-        if (deduces) return "a class member's mem-initialiser a constructor template deduces for";
+        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return "a class member's mem-initialiser a constructor template deduces for";
     }
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser", &best);
@@ -7143,6 +7138,15 @@ void Templates::instantiateConstructorTemplates(const Type *cls, const std::vect
     instantiateConstructorTemplates(cls, argTypes, pos);
 }
 
+// A member template's arguments deduced under its class's binding, opened for the deduction alone.
+bool Templates::deducesUnderClass(const TemplateDecl &mt, const std::vector<const Type *> &argTypes, std::vector<const Type *> *binding,
+                                  std::vector<long long> *values, Packs *packs, std::string *why) {
+    Parser::BoundParams bound(&p_);
+    if (!mt.classParams.empty())
+        bindTemplateParameters(mt.classParams, mt.classBinding, mt.classValues, mt.classPacks, &bound.undo);
+    return deduceTemplateArguments(mt, argTypes, binding, values, packs, why);
+}
+
 // One member template as a candidate: deduced, and instantiated where that works.
 void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
                                              const std::vector<const Type *> &argTypes,
@@ -7153,14 +7157,8 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     Packs packs;
     std::string why;
     const DoorAt trialDoor(this, "SFINAE trial");
-    Parser::BoundParams bound(&p_);
-    if (!mt.classParams.empty())
-        bindTemplateParameters(mt.classParams, mt.classBinding, mt.classValues, mt.classPacks, &bound.undo);
     const long defaultsBefore = deducedDefaults_;
-    const bool ok = deduceTemplateArguments(mt, argTypes, &binding, &values,
-                                            &packs, &why);
-    bound.unbindNow();
-    if (!ok) return;
+    if (!deducesUnderClass(mt, argTypes, &binding, &values, &packs, &why)) return;
     const bool defaulted = deducedDefaults_ != defaultsBefore;
 
     const std::vector<TemplateArg> args = argumentsFromBinding(mt.params, binding, values, packs);

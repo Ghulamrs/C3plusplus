@@ -150,6 +150,8 @@ public:
     void requireDeducibleAfterPack(const TemplateDecl &decl, const Type *fn);
     void instantiateViableMemberTemplate(const TemplateDecl &mt,
                                          const std::vector<const Type *> &argTypes, std::size_t pos);
+    bool deducesUnderClass(const TemplateDecl &mt, const std::vector<const Type *> &argTypes, std::vector<const Type *> *binding,
+                           std::vector<long long> *values, Packs *packs, std::string *why);
     bool deduceFromArgument(const Type *param, const Type *arg, std::vector<const Type *> *binding,
                             std::vector<long long> *values, std::string *why, Packs *packs = nullptr);
 
