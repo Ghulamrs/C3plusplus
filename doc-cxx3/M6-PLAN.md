@@ -5733,3 +5733,12 @@ the recorded ceiling; run.sh plain and subst; identical.sh against 92386000 on f
 Lane m8w64h: gate m6dw64g's tms6747 failure of conditional-char-arms line 11 (`c a 101` for `a c 98`) is no miscompile - the
 case read `argc > 0`, and sim6747 --run gives main argc 0 (tests/tms6747-sim.txt's f8a entries); the same .s gives `a c 98` on
 vm6747, and the sim leg fails at -O0/1/2 alike. Mend in the case: `argc >= 0`; tms6747 SIM=0/1 -O0/1/2, x86_64-linux and g++ agree.
+
+**m6d-w64's wave landed, 2026-12-01 (gate m6dw64h at 06c45884 against main 92386000, its names step re-run with -k at aceb6419
+after the Windows box's outage: 40 passed, 0 failed; 12 rows) - the third batch, six branches.** R5-h (const_cast /
+reinterpret_cast to a pointer), m8-cond (a plain wrong answer fixed: two `?:` arms of one type keep it in C++ - the 12 rows are
+conditional-char-arms, g++'s answer), R5-g's literal arms (`Parser::literalType`), the outer-layer request with layFrame's mend
+for a freed slot, R5-c's qualified calls across `using ::x`, R5-i steps 2-3 (class `delete p`, scalar placement new). Gate
+m6dw64g's three failures: two library/name differences (.nonames) and the C6000 simulator's argc 0 (the case now reads
+`argc >= 0`). **Self-host falling back about 70,816 -> 65,821 (linux);** classes replayed suite 23, self-host 0. wave-expected
+emptied.
