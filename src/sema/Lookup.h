@@ -98,8 +98,7 @@ public:
                                         const Type *left,
                                         const Type *right) const;
     std::vector<std::string> lookupKeys(const std::string &name, const std::vector<const Type *> &args) const;
-    // [basic.lookup.argdep]/2: the arguments' associated namespaces, each as a prefix `N::`, inline aliases after;
-    // `templates` adds a specialization's template namespace (lookupKeys leaves it out, as it always has).
+    // [basic.lookup.argdep]/2's namespaces as `N::` prefixes; `templates` adds a specialization's template namespace.
     std::vector<std::string> associatedPrefixes(const std::vector<const Type *> &args, bool templates) const;
 
     // **The four tables the parser fills and this module answers about**: functions, objects, type names and enumerators.
