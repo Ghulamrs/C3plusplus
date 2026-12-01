@@ -11699,3 +11699,20 @@ refusal of the suite still one), each alone. Exclusions: five Templates.cpp cita
 6501, read at the new lines). **Owed (Windows, the gate's marker):** overload.sh both ways, exclusions --check on the box,
 names.sh, the base's census with the check, the frame differ's bodies. **Owed to Linux:** identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates. Scripts `boxkit/m8r5ba-{wb,wj,ws,wd,chain1,chain3}.sh`.
+
+**The owed half (lane m8r5ba2, 2026-12-01, Windows, cl /W4 /WX 0 warnings each).** (1) **The 9 frame differs are old.** The
+census with `-check=templates` at the base (c535a3e5 with 72c918ad's naming line, tree d8357796): 102 units rc 0, classes 80,451
+/ 0 replayed, **frame differ 9 bodies in the same 6 units** (C6xPipe 2, Lowering 1, ParserExpr 2, ParserExprLambda 1, Templates
+2, Typing 1), the same reason; at 61f574a9 the same 9. By place: `include/utility:27:5`, pair's `pair(const T1 &, T2 &&)` (1,
+C6xPipe), and `include/utility:51:5`, the same constructor of `pair<const T1, T2>`, a map's element (8) - the moved-in second
+member, whose replay lays a nested function's frame the made body does not. Not R5-b's; owed to the frame slice. (2) **The split
+by kind at the base**: 2,623 "private, from the bound class's own member", no row of any other kind; at 61f574a9 0 left. With the
+check, made member equal 36,065 -> 38,613 (+2,548); falling back= 107,356 -> 107,360. **overload.sh at 61f574a9: 46 agreed, 0
+differed, plain and under `-templates=subst`**; `tools/exclusions --check` on the box: 131 sites, 0 uncited, 0 stale; outside 554,
+broken 95 (baselines). (3) **The injected name in an out-of-line member's parameters** (484d5477): `T Box<T>::sum(const Box &o)`
+read the qualifier's pattern class as no scope (`!isSpecialization()`) and the shallow pattern holds no injected typedef, so
+`Box` was "this declaration has no type". The pattern class is now the signature's scope and `Lookup::classScopeType` answers
+it for its own template's name ([basic.lookup.unqual]/8, [temp.local]/1); src/ lines unchanged (+4/-4). Case
+`template-outofline-injected` (sum, a `Box` return, a `const Box *`) = clang 19.1.5 on Windows. **Still refused, owed by name:**
+a nested class's member, `T Box<T>::Peek::look(const Box &)` (the qualifier `Box<T>::Peek` finds no class in the shallow pattern).
+Scripts `boxkit/m8r5ba2-{wb,wj,ws,chain1,chain2,chain3}.sh`.
