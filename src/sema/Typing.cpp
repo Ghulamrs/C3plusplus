@@ -799,9 +799,10 @@ bool Typer::rangeCalls(syntax::NodeId id, Resolution &begin, Resolution &end, st
 }
 
 bool Typer::temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signature, bool &zeroFirst) const {
-    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).calls.count(id.v) != 0 &&
-        p_.tmpl_.boundTemporary(p_.tmpl_.bound_.at(binding_).calls.at(id.v)) != nullptr) {     // R5-e: the constructor, `this` first
-        const std::size_t f = p_.tmpl_.bound_.at(binding_).calls.at(id.v);
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // the lowering asks once the body is typed
+    if (!under.empty() && p_.tmpl_.bound_.at(under).calls.count(id.v) != 0 &&
+        p_.tmpl_.boundTemporary(p_.tmpl_.bound_.at(under).calls.at(id.v)) != nullptr) {     // R5-e: the constructor, `this` first
+        const std::size_t f = p_.tmpl_.bound_.at(under).calls.at(id.v);
         symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), zeroFirst = false;
         return true;
     }
@@ -1025,10 +1026,12 @@ bool Typer::fromTemplate(const std::string &symbol) const {
 
 TypedId Typer::typeBody(syntax::NodeId fn, const std::string &symbol) {
     const std::map<std::string, Templates::Bound>::const_iterator b = p_.tmpl_.bound_.find(symbol);
+    lowered_.clear();
     if (b != p_.tmpl_.bound_.end() && fn.v == b->second.read.v) {
         binding_ = symbol;     // step 2's end: no replay, the read typed under the binding is the body
         const TypedId read = typeFunction(fn);
         binding_.clear();
+        lowered_ = symbol;
         p_.tmpl_.builtCensus_["substituted with no replay"]++;
         return read;
     }
@@ -1043,6 +1046,7 @@ TypedId Typer::typeBody(syntax::NodeId fn, const std::string &symbol) {
         const std::string apart = typedApart(own, read, serials, locals);
         for (std::size_t i = 0; apart.empty() && i < locals.size(); i++) tree_.setResolution(locals[i].second, tree_.resolution(locals[i].first));
         p_.tmpl_.builtCensus_[apart.empty() ? "substituted" : "replayed: " + apart]++;
+        if (apart.empty()) lowered_ = symbol;
         return apart.empty() ? read : own;
     }
     return typeFunction(fn);
