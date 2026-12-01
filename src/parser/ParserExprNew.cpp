@@ -590,7 +590,7 @@ const Parser::Signature *Parser::convertingConstructor(const Type *to,
         const Type *bare = want->isReference() ? want->pointee()->unqualified()
                                                : want->unqualified();
         if (bare == plain) continue;                 // the copy constructor
-        const Rank r = overload_.rankArgument(from, want);
+        const Rank r = overload_.rankArgument(overload_.ranked(from), want);
         if (r == Rank::None) continue;
         if (found == nullptr) { found = &c; foundRank = r; continue; }
         const std::vector<Rank> a(1, r), b(1, foundRank);
@@ -671,7 +671,7 @@ bool Parser::constructorViable(const Type *cls, const std::vector<ExprPtr> &args
                           args.size() < overload_.leastArguments(f))) continue;
         bool ok = true;
         for (std::size_t i = 0; i < args.size() && ok && i < f.params.size(); i++)
-            if (overload_.rankArgument(*args[i], f.params[i]) == Rank::None) ok = false;
+            if (overload_.rankArgument(overload_.ranked(*args[i]), f.params[i]) == Rank::None) ok = false;
         if (ok) return true;
     }
     return false;

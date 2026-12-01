@@ -189,7 +189,7 @@ void Parser::buildBracedArguments(const std::string &key, std::vector<ExprPtr> &
         bool viable = true;
         for (std::size_t j = 0; j < args.size() && j < f.params.size() && viable; j++) {
             if (const Init *in = bracedInitOf(*args[j])) viable = bracedListViable(f.params[j], *in);
-            else if (overloadArgOf(*args[j]) == nullptr) viable = overload_.rankArgument(*args[j], f.params[j]) != Rank::None;
+            else if (overloadArgOf(*args[j]) == nullptr) viable = overload_.rankArgument(overload_.ranked(*args[j]), f.params[j]) != Rank::None;
         }
         if (viable) asked.push_back((*set)[k]);
     }
@@ -246,7 +246,7 @@ void Parser::pickOverloadArguments(const std::string &key, std::vector<ExprPtr> 
             bool viable = true;
             for (std::size_t j = 0; j < args.size() && j < f.params.size() && viable; j++)
                 if (j != i && overloadArgOf(*args[j]) == nullptr && !isBracedPlaceholder(*args[j]))
-                    viable = overload_.rankArgument(*args[j], f.params[j]) != Rank::None;
+                    viable = overload_.rankArgument(overload_.ranked(*args[j]), f.params[j]) != Rank::None;
             if (!viable) continue;
             const Signature *one = pickByTarget(oa->set, oa->cls, f.params[i]);
             if (one == nullptr) continue;

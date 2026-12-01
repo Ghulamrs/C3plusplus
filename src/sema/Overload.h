@@ -54,7 +54,7 @@ public:
     // Whether two parameters are the same match either way round.
     static bool sameMatchEitherWay(const Type *pa, const Type *pb);
     static std::string describeSignature(const Signature &f);
-    Rank rankArgument(const Expr &arg, const Type *param);      // the node read into a RankedArgument
+    RankedArgument ranked(const Expr &arg);     // the node as ranking reads it: rankArgument(ranked(e), param)
     Rank rankArgument(const RankedArgument &arg, const Type *param);
     // `object` is the type the call is made on for a member function and null for a free
     // one: **the implicit object parameter is ranked like any other**, which is what
@@ -88,7 +88,6 @@ public:
     // resolveOperator's ranking once its templates are instantiated: the function in `chosen`, `ambiguous` the refusal if none is best.
     OperatorChoice chooseOperator(const std::string &name, const RankedArgument &left, bool leftObjectLvalue,
                                   const RankedArgument *right, std::size_t *chosen, std::string *ambiguous);
-    RankedArgument ranked(const Expr &arg);     // the node as ranking reads it
 
 private:
     Parser &p_;

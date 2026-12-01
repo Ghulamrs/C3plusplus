@@ -55,10 +55,6 @@ RankedArgument Overload::ranked(const Expr &arg) {
     return a;
 }
 
-Rank Overload::rankArgument(const Expr &arg, const Type *param) {
-    return rankArgument(ranked(arg), param);
-}
-
 Rank Overload::rankArgument(const RankedArgument &arg, const Type *param) {
     const Type *given = p_.types_.type(arg.type);
     // A read's `resize(n, 0)` against `resize(size_type, C)`: a parameter over the pattern's own takes any argument.
@@ -759,7 +755,7 @@ Signature Overload::resolveOverload(const std::string &written,
         bool ok = true;
         for (std::size_t i = 0; i < args.size() && ok; i++) {
             if (i >= f.params.size()) continue;      // reached by the ellipsis
-            r[first + i] = rankArgument(*args[i], f.params[i]);
+            r[first + i] = rankArgument(ranked(*args[i]), f.params[i]);
             if (r[first + i] == Rank::None) ok = false;
         }
         if (!ok) continue;
