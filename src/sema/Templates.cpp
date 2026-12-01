@@ -2259,6 +2259,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             p_.lookup_.functions_[set[k]].returns != ft->returns() || p_.lookup_.functions_[set[k]].variadic)) k++;
                     if (ft == nullptr || p_.dependentType(ft) || k == set.size() || n.count != ft->params().size() + 1)
                         return "a static member function of the bound class called by name, which the made class declares with no signature the read's is under the binding, or with a default";
+                    if (heldBody(p_.lookup_.functions_[set[k]].symbol))     // the replay may lay its frame inside this one (m8r5c4's 323)
+                        return "a static member function of the bound class called by name, its body still held, which the replay may make inside the caller's frame";
                     (*calls)[id.v] = (*calls)[callee.v] = set[k];
                     continue;
                 }
@@ -3591,13 +3593,19 @@ std::string Templates::foldsHeld(const std::string &symbol) const {
             else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
         }
     }
-    for (std::size_t i = 0; i < specializations_.size() && !callees.empty(); i++)
+    for (std::set<std::string>::const_iterator c = callees.begin(); c != callees.end(); ++c)
+        if (heldBody(*c)) return "a const local's initialiser calling a held member body, which the replay's fold makes ahead of its batch";
+    return std::string();
+}
+
+// Whether `symbol` is a class specialization's member body still held for its batch.
+bool Templates::heldBody(const std::string &symbol) const {
+    for (std::size_t i = 0; i < specializations_.size(); i++)
         for (std::size_t q = 0; specializations_[i].isClass && q < specializations_[i].bodies.size(); q++) {
             const std::size_t w = specializations_[i].bodies[q].which;
-            if (w < p_.lookup_.functions_.size() && callees.count(p_.lookup_.functions_[w].symbol) != 0)
-                return "a const local's initialiser calling a held member body, which the replay's fold makes ahead of its batch";
+            if (w < p_.lookup_.functions_.size() && p_.lookup_.functions_[w].symbol == symbol) return true;
         }
-    return std::string();
+    return false;
 }
 
 // A constructor made from the read builds each class-typed member the list leaves as the replay's constructMember does: by its
