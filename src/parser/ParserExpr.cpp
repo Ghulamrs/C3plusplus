@@ -1142,6 +1142,8 @@ ExprPtr Parser::primary(Program *program) {
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
         if (unqualified && patternBody_) noteDefinitionLookup(call[0], name, head);
+        if (patternBody_ && argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos)
+            noteQualifiedLookup(call[0], name);
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
         return note(std::move(r), syntax::Kind::Call, "", tokens_[k].pos, call);
     }
@@ -1207,6 +1209,15 @@ void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &writ
             syntaxTree_.noteFound(callee, spelling, f.symbol);
         }
     if (owner == nullptr && isTemplateName(name)) syntaxTree_.noteFound(callee, "template " + name, std::string());
+}
+
+// [basic.lookup.qual]: what a qualified callee names at the definition - no ADL is added at the instantiation ([temp.dep.candidate]).
+void Parser::noteQualifiedLookup(syntax::NodeId callee, const std::string &written) {
+    const std::string name = written.compare(0, 2, "::") == 0 ? written.substr(2) : written;
+    const std::string key = lookup_.qualifyForLookup(name, &sema::Lookup::hasFunctionNamed);
+    QualifiedFound &kept = qualifiedFound_[callee.v];
+    kept.viaUsing = key != name && (key.size() < name.size() + 2 || key.compare(key.size() - name.size() - 2, std::string::npos, "::" + name) != 0);
+    if (const std::vector<std::size_t> *set = lookup_.overloadsOf(key)) kept.functions = *set;
 }
 
 // The operator a name spells after `operator`, from token k - `+`, `()`, `[]` - added to `name`; the token after it.

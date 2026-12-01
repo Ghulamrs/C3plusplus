@@ -243,6 +243,10 @@ private:
     // [temp.nondep]: the function a read chose for an unqualified call with no dependent part, by token; the call's likewise.
     std::unordered_map<std::size_t, std::string> definitionChosen_;
     const std::string *definitionChoice_ = nullptr;
+    // [temp.dep.candidate]: a qualified callee with a type-dependent argument - the functions its lookup finds at the definition
+    // (indices in lookup_.functions_), by its node, and whether a using-declaration named them (R5-c).
+    struct QualifiedFound { bool viaUsing = false; std::vector<std::size_t> functions; };
+    std::unordered_map<std::uint32_t, QualifiedFound> qualifiedFound_;
     bool readLayout_ = false;       // a class door's read is laying its class out: Type::DependentLayout
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
@@ -864,6 +868,7 @@ private:
     bool valueDependentName(const std::string &name) const;
     bool valueDependentRead(syntax::NodeId id) const;
     void noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at);
+    void noteQualifiedLookup(syntax::NodeId callee, const std::string &written);
     ExprPtr note(ExprPtr e, syntax::Kind kind, const std::string &text, std::size_t pos,
                  const std::vector<syntax::NodeId> &children = std::vector<syntax::NodeId>()) {
         if (e && kind == syntax::Kind::Call && !defaultGroups_.empty()) {

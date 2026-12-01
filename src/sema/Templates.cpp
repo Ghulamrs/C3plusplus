@@ -1577,7 +1577,15 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
     const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
     if (w.hasThis) return w.indirect ? "an implicit member through this, virtual" : "an implicit member through this";
     if (w.owner != nullptr) return "a static member";
-    return t.find("::") != std::string::npos ? "a free function, qualified" : "a free function";
+    if (t.find("::") == std::string::npos) return "a free function";
+    const std::unordered_map<std::uint32_t, Parser::QualifiedFound>::const_iterator q = p_.qualifiedFound_.find(c.v);
+    if (q == p_.qualifiedFound_.end()) return "a free function, qualified, its lookup not recorded";
+    std::size_t ordinary = 0;
+    for (std::size_t k = 0; k < q->second.functions.size(); k++) ordinary += p_.lookup_.functions_[q->second.functions[k]].fromTemplate ? 0 : 1;
+    const bool templates = fnTemplates_.count(t.substr(t.rfind("::") + 2)) != 0;
+    if (q->second.viaUsing) return "a free function, qualified, across a using-declaration";
+    if (templates) return ordinary != 0 ? "a free function, qualified, both ordinary functions and templates" : "a free function, qualified, function templates only";
+    return ordinary == 1 ? "a free function, qualified, one ordinary function" : "a free function, qualified, ordinary functions overloaded";
 }
 
 // R5-b: `p[i].~T()` of a bound class `d` with a destructor - the parser's destructorCall ([class.dtor]/14): its destructor by
