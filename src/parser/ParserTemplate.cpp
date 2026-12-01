@@ -1099,6 +1099,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                                                   "' of '" + decl.name + "' takes " +
                                                   (a.packIsValue ? "values" : "types"));
                         packExpanded_.insert(at_);
+                        if (a.packIsValue && tokens_[at_ - 1].is("<") && (tokens_[at_ + 2].is(">") || tokens_[at_ + 2].is(">>"))) valueArgs_[at_] = at_ + 2;
                         at_ += 2;
                         // **In a pattern the pack stands for itself**, and the argument is its expansion -
                         // `JXspT_EE`, `JDpT_E` - which deduction binds from the members it is given.
@@ -1122,6 +1123,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                         (peekAt(1).is(",") || peekAt(1).is(">") || peekAt(1).is(">>"))) {
                         a.pack.push_back(types_.templateParam(nonTypePatternParams_[peek().text]));
                         a.packValues.push_back(0);
+                        valueArgs_[at_] = at_ + 1;
                         at_++;
                         continue;
                     }
@@ -1133,12 +1135,14 @@ void Parser::templateArguments(const TemplateDecl &decl,
                         if (read == nullptr) at_ = from;
                         DepExpr tree = read != nullptr ? *read : *dependentExpression(true, false);
                         tree.text = depText(from, at_);
+                        valueArgs_[from] = at_;
                         a.packExprs.resize(a.pack.size(), nullptr);
                         a.pack.push_back(a.type), a.packValues.push_back(0), a.packExprs.push_back(types_.intern(tree));
                         continue;
                     }
-                    const std::size_t argPos = peek().pos;
+                    const std::size_t argPos = peek().pos, valueFrom = at_;
                     const long long v = constantExpression("a template argument");
+                    valueArgs_[valueFrom] = at_;
                     tmpl_.checkNonTypeArgument(a.type, v, argPos);
                     a.pack.push_back(a.type);
                     a.packValues.push_back(v);
@@ -1188,6 +1192,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
             a.isType = true;
             a.type = d.type;
         } else {
+            const std::size_t valueFrom = at_;
             const Type *pt = paramTypeIn(p, *binding);
             if (!pt->isInteger() && pt->kind() != Kind::TemplateParam)
                 src_.fail(p.pos, "a non-type template parameter of type '" +
@@ -1243,6 +1248,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                 a.value = v;
                 a.dependentValue = namesParam;
             }
+            valueArgs_[valueFrom] = at_;
         }
         args->push_back(a);
     }

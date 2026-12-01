@@ -1926,6 +1926,7 @@ private:
     std::set<std::size_t> packCounted_;     // R3 3R-k: the name of each `sizeof...(name)` read, by token index
     std::set<std::size_t> packExpanded_;     // 3R-k: a pack's name read as expanded, `X<Ts...>`, `(Ts &&... ts)`, `f(Ns...)`
     std::set<std::size_t> templateNamed_;     // 3R-k: a name read as a template-id's template, `C<T>`, or as a whole argument for one
+    std::map<std::size_t, std::size_t> valueArgs_;     // 3R-k: a non-type template argument read, its first token to its `,` or `>`
     bool keysWatched_ = false;     // while its decl-specifiers are read
     void loggedKey(bool isEnum) {
         if (logging_ == nullptr || !keysWatched_) return;

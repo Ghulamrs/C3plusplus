@@ -5175,31 +5175,16 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (p_.tokens_[t + 2 + 2 * q].text != params[q].name || !p_.tokens_[t + 3 + 2 * q].is(q + 1 < params.size() ? "," : ">")) return t;
         return t + 1 + 2 * params.size();
     };
-    const auto idArg = [&](std::size_t t) {     // `N` a whole argument of a class template-id (`V<N>`, `Mx<M, N>`), made by its value
-        bool packed = false;     // slice 3ab: `<Ns...>`, a non-type pack the whole list (`<Ns..., 0>` the check finds differ)
-        for (std::size_t q = 0; q < params.size() && t > start && t + 2 < p_.tokens_.size(); q++)
-            packed = packed || (params[q].isPack && params[q].type != nullptr && p_.tokens_[t].text == params[q].name && p_.tokens_[t - 1].is("<") &&
-                                p_.tokens_[t + 1].is("...") && p_.tokens_[t + 2].is(">"));
-        const std::size_t whole = t + (packed ? 2 : 1);
-        std::size_t lo = t, hi = whole, at = 0;     // 3h: or in one foldBound folds (`V<N + 1>`), which argValued folds as well
-        long long v = 0;
-        const auto stops = [&](std::size_t k) { return p_.tokens_[k].is(";") || p_.tokens_[k].is("{") || p_.tokens_[k].is("}"); };
-        for (int parens = 0; lo > start + 1 && !stops(lo - 1) && (parens > 0 || !(p_.tokens_[lo - 1].is("<") || p_.tokens_[lo - 1].is(","))); lo--)
-            parens += (p_.tokens_[lo - 1].is(")") ? 1 : 0) - (p_.tokens_[lo - 1].is("(") ? 1 : 0);
-        for (int parens = 0; hi < p_.tokens_.size() && !stops(hi) && (parens > 0 || !(p_.tokens_[hi].is(">") || p_.tokens_[hi].is(","))); hi++)
-            parens += (p_.tokens_[hi].is("(") ? 1 : 0) - (p_.tokens_[hi].is(")") ? 1 : 0);
-        if (hi >= p_.tokens_.size() || lo <= start + 1 || !(p_.tokens_[lo - 1].is("<") || p_.tokens_[lo - 1].is(",")) || !(p_.tokens_[hi].is(">") || p_.tokens_[hi].is(",")) ||
-            (hi != whole || lo != t ? !foldBound(p_.tokens_, &(at = lo), hi, params, s->values, 0, &v) || at != hi || v < 0 : false))
-            return false;
-        for (std::size_t b = lo - 1, angles = 0; b > start; b--) {
-            const Token &x = p_.tokens_[b];
-            if (x.is(";") || x.is("{") || x.is("}") || x.is("(") || x.is(")") || x.is("=")) return false;
-            if (x.is(">")) angles++;
-            else if (x.is("<") && angles > 0) angles--;
-            else if (x.is("<")) {
-                const std::string &n = p_.tokens_[b - 1].text;
-                return !n.empty() && (std::isalpha(static_cast<unsigned char>(n[0])) || n[0] == '_') && n != "template" && n != "operator";
-            }
+    // `N` a non-type argument of a template-id as the parser read it (3R-k): whole (`V<N>`), a pack the whole list (slice 3ab,
+    // `<Ns...>`), or one foldBound folds (3h, `V<N + 1>`), made by its value.
+    const auto idArg = [&](std::size_t t) {
+        for (std::map<std::size_t, std::size_t>::const_iterator a = p_.valueArgs_.upper_bound(t); a != p_.valueArgs_.begin(); ) {
+            if ((--a)->first <= start) return false;
+            if (t >= a->second) continue;
+            std::size_t at = a->first;
+            long long v = 0;
+            return (a->first == t && (a->second == t + 1 || (a->second == t + 2 && p_.packExpanded_.count(t) != 0))) ||
+                   (foldBound(p_.tokens_, &at, a->second, params, s->values, 0, &v) && at == a->second && v >= 0);
         }
         return false;
     };
