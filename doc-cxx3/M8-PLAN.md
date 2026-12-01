@@ -11580,3 +11580,28 @@ Base 33464ec5. **Windows only** (cl). Commits **f8e4a2b3** (the step) and **1bbe
   template parameter, bound by name", among them closure-temporary-lifetime's `class (2)`. A place the scan saw lexically that neither
   record holds (a read the parser skipped or reads elsewhere - a dependent id, a lambda's head); the next step finds which, by unit,
   from `work\m8r3rol\cen-{osco,nsco}`'s successor. Tokens stay 75. **Owed to Linux** as before. Scripts `boxkit/m8r3ro-{chain,chain3,wb,wj,wj2,ws,cen,dif}.sh`.
+
+## R3, slice 3R-k: step 3, second part (made) (lane m8r3rp, 2026-12-02)
+
+Base b838e14c. **Windows only** (cl). Commit **3ee69e3b**: f8e4a2b3 re-applied with the mend; src/ **+15 / -13** (Parser.h +2,
+ParserClass.cpp +1, ParserExprCall.cpp +1, ParserTemplate.cpp +6, Templates.cpp +5 / -13).
+- **The five classes, one cause.** A temporary check beside the records (the old scan's `expanded` / `ttId` printed where they
+  differ on a pack or template parameter's name, never committed) found one place in the suite and the self-host alike:
+  `class = typename enable_if<__fn_callable<F, function<R(Args...)> >::value>::type` in <functional>'s two member templates of
+  `function<R(Args...)>`. **A type default inside a class is kept as tokens and not read** (typeDefaultRead: "read inside a class
+  or a pattern"), so neither packExpanded_ nor templateNamed_ held `Args...`; the old scan saw it lexically. The five classes are
+  `function` specializations of closure-temporary-lifetime (2), ssa-lambda-locals, std-function-ledger and std-function; on the
+  self-host the same line in 51 of 102 units (f8e4a2b3's self-host census, not in m8r3ro's entry: made 79,487 / replayed 343).
+- **The mend.** templateParameters' skip over a kept default records what a read would: a known pack's `name...` in packExpanded_
+  and `name<` (not after `::`) in templateNamed_ (2 lines). The skip already walks those tokens; it is the parser's.
+
+**THE MEASURE (x86_64-windows): suite census -check over 3ee69e3b's sources, NEW (3ee69e3b) = REF (b838e14c):** 1,428 units, 401
+nonzero, made 2,733 / replayed 23 / again 0, falling back 8,569, frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not md5
+1ccaab7f5767. **tools/replay-residue tokens 75 -> 70** (at-jumps 14, binds 24, trials 6; `--record` at 3ee69e3b's tree on the box,
+CRLF made LF, `--check` rc 0). **Self-host census -check over 3ee69e3b's 102 sources, NEW = REF:** 102 units rc 0, made 79,830 /
+replayed 0 / again 0, falling back 105,471, frame differ 6, class differ 75, differ md5 a03c891dff48, why-not md5 cfca18ba1caa.
+**Gate (Windows, cl):** cl /W4 /WX **0 warnings** (b838e14c, 3ee69e3b's tree); exclusions **131 sites, 0 uncited, 0 stale**
+(ParserTemplate.cpp's citations past line 149 +3); overload.sh **46 / 0** plain and under `-templates=subst`; run.sh under `-templates=subst` **1,392 passed, 0 failed** (alone).
+**Not run:** run.sh plain at 3ee69e3b - gate m6dw67g's marker held Windows from 04:12 to the hour's end; owed with the rest.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rp-{chain1,chain2,wb,wj,ws,cen,diag}.sh`.
