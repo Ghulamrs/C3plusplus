@@ -12128,6 +12128,39 @@ on the four targets plain and under the flag at 49d5d008; run.sh both ways; subs
 cl, names.sh, overload.sh (Windows); clang's .expected for step 5's probe. Scripts `boxkit/m8r5m6-{ship,build,cen0,cen,gate}.sh`.
 No accepted lines, no wave-expected rows.
 
+## R5, slice R5-m: step 7 (lane m8r5m7, 2026-12-02)
+
+Base 10b44768. **Step 6's owed checks first; step 7 (the base-or-vptr kind) measured, not made.** **b95d4826, pastNested held
+as an oracle** (src/ Templates.cpp +10 -7): a replay's `p`..`q` run is passed over only where it closes and its `q` puts back
+the outer frame's size (`now.size`, the replay's own by then, every step before held equal); any other run is held step by step,
+apart by name. Each run passed is counted: `-check=templates frame (n): passed over: a replay's nested frame, closed, the outer
+frame put back at its size`. Five EXCLUSIONS citations +3.
+
+**THE MEASURE (x86_64-linux, `-templates=subst -check=templates`, census env, both over b95d4826's sources):** NEW b95d4826
+**102 of 102 rc 0, classes 79,953 / 0 replayed, made differ 252, frame differ 72**; **passed over 7 runs in 5 units** (C6xPipe,
+Lowering, ParserExpr, Templates, Typing - step 5's five), every one closed with the outer frame put back (a run that was not
+would now differ, and the 72 did not move). **The REF ffa4f16d: 102 rc 0, made differ 252, frame differ 440** (431 "the
+frame's size where the replay has a slot no local names", 9 "... a nested function's frame") - NEW's 252 and 72 not above.
+
+**Probe `template-subst-meminit-moved-pairkey`** (C6xPipe.cpp's key: `pair<pair<int, long>, pair<pair<int, string>, vector<int> > >`
+from two make_pairs - the second's pair has the converting constructor template beside the implicit move): **it reaches step
+6's shape** - NEW -check rc 0, `passed over (1)`, member frames 35 equal; the REF -check member differ 2 "a nested function's
+frame". g++ on Linux = .expected (LF) = cxx3 plain = `-templates=subst`.
+
+**Step 7, the base-or-vptr 347, split by shape (NEW's -check census):** 271 a class member by its constructor, 62 a class member
+from a local or a parameter, 14 a scalar member from an expression - all "in a class with a base or a vptr" (Templates.cpp's
+MemInit case: the vptr stores and the bases' constructors are the replay's records). Not made in the hour: the next step makes
+the 271 (membersBuilt recording `^B`/`~B` and the vptr stores), then the bases 57.
+
+**Gate (Linux, NEW b95d4826 + the probe, against the REF ffa4f16d):** g++ -Werror rc 0 both; identical.sh four targets
+-O0/-O1/-O2 under the flag **16,110 compared, 0 differ**, plain **16,110, 0 differ** (the probe among them); run.sh plain and
+under the flag **1,440 passed, 0 failed** each; subst.sh 0 failed, then SUBST_RECORD=1 0 failed (self 102/102, ceiling 26/26;
+the probe's bodies: class-members 13,869 -> 14,149, functions 4,103 -> 4,153, member-templates 554 -> 565, partial-members
+675 -> 693); static --check all rc 0 (exclusions 131 sites 0 uncited / 0 stale, comments 0 over, memory gate, ast-residue,
+replay-residue, ide); FULL self-compile stage 0 **102 of 102** (190 s).
+**Owed by name:** cl, names.sh, overload.sh (Windows); clang's .expected for this probe and step 5's; step 7's change. Scripts
+`boxkit/m8r5m7-{ship,build,cen,cen0,gate}.sh`. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
