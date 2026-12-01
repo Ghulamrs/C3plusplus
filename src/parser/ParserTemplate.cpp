@@ -2280,7 +2280,7 @@ bool Parser::dependentArgs(const std::vector<TemplateArg> &args) const {
 }
 
 // A read's own class, closure or enumeration: local to the read function (`$read$f::L`), or nested in the read class (`C<$T0>$read3::D`).
-static bool underRead(const std::string &tag) {
+bool Parser::underRead(const std::string &tag) {
     if (tag.compare(0, 6, "$read$") == 0) return true;
     for (std::size_t at = tag.find("$read"); at != std::string::npos; at = tag.find("$read", at + 5))
         if (at + 5 < tag.size() && tag[at + 5] >= '0' && tag[at + 5] <= '9' && tag.find("::", at) != std::string::npos) return true;
