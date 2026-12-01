@@ -11280,6 +11280,7 @@ binding, which the replay converts" -> 1,907** (under 923 at the base: all 1,849
 **The next step (R5-i's fifth, or R5-f's):** `valueCast` - a static_cast of a pointer to a base (`__tree_link *`) to a pointer to
 a bound class derived from it, the downcast's offset the class's; then these 1,849 bodies are made. exclusions --check (box
 python): 131 sites, 0 uncited, 0 stale; outside 554 / broken 95, arm64 4 (five Templates.cpp citations re-pointed +2: 3523,
-3575, 4280, 5844, 6140). RUNOWED **Owed (Windows):** names.sh both ways. **Owed to Linux:** identical.sh four
+3575, 4280, 5844, 6140). **tests/run.sh at 08453c4a: 1,390 passed, 0 failed plain and under the flag** (1,012 printed, 374
+refused; the probe the one new), each alone; overload.sh **46 agreed, 0 differed** both ways. **Owed (Windows):** names.sh both ways. **Owed to Linux:** identical.sh four
 targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments:
 the changed group is three lines). Scripts `boxkit/m8r5i6-{wb,wj,ws,cen,pr,chain}.sh`.
