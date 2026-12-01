@@ -21,11 +21,13 @@ template <class T> struct Maker {
         return a + c.v;
     }
     int chain(const T &x) const { return with(x).k; }
+    void drop(const T &x) const { copyOf(x); }
 };
 
 template <class T> struct Plain {
     P swapped(const T &x) const { P r; r.a = x.b; r.b = x.a; return r; }
     int sum(const T &x) const { P q = swapped(x); return q.a * 10 + swapped(x).b; }
+    int first(const T &x) const { P q = swapped(x); return q.a; }
 };
 
 int main() {
@@ -37,11 +39,12 @@ int main() {
         x.v = 2;
         printf("%d\n", m.use(x));
         printf("%d\n", m.chain(x));
+        m.drop(x);
     }
     Plain<P> q;
     P p;
     p.a = 1;
     p.b = 2;
-    printf("%d\n", q.sum(p));
+    printf("%d %d\n", q.sum(p), q.first(p));
     return 0;
 }
