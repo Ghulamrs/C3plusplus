@@ -1788,7 +1788,8 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
 
 // R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class with no type-dependent part:
 // the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it on `this`.
-std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, std::size_t *chosen, const Type **full) {
+std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                          std::size_t *chosen, const Type **full) {
     const syntax::Tree &st = p_.syntaxTree_;
     const Parser::Resolved &r = p_.resolutions_.at(call.v);
     const std::string &t = st.text(st.child(call, 0));
@@ -1816,14 +1817,26 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
     if (!(ft->returns()->isVoid() || ft->returns()->isScalar()))
         return ft->returns()->isReference() ? "a member call through `this` of a function returning a reference" : "a member call through `this` of a function returning a class";
-    for (std::size_t q = 1; q < ft->params().size(); q++)
-        if (!ft->params()[q]->isScalar())
-            return ft->params()[q]->isReference() ? "a member call through `this` of a function over a reference argument" : "a member call through `this` of a function over a class argument";
+    bool refs = false;
+    for (std::size_t q = 1; q < ft->params().size(); q++) {
+        if (!ft->params()[q]->isScalar() && !ft->params()[q]->isReference()) return "a member call through `this` of a function over a class argument";
+        refs = refs || !ft->params()[q]->isScalar();
+    }
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(made->unqualified()->tag() + "::" + name);
     const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.isVirtual || f.deleted || f.returns != ft->returns()) continue;
+        // A reference parameter: the set ranked over the bound argument types as requestCall ranks it, the read's choice its best,
+        // each reference binding its lvalue as it is (bindsAsItIs) - a class's by `&` alone.
+        std::vector<const Type *> argTypes;
+        std::size_t best = (*set)[k];
+        const std::string why = refs ? callArgTypes(call, s, &calls, &argTypes) : std::string();
+        if (!why.empty()) return "a member call through `this` over a reference argument: " + why;
+        const std::string ranked = refs ? rankedBest(*set, argTypes, "a member call through `this` over a reference argument", &best) : std::string();
+        if (!ranked.empty()) return ranked;
+        if (refs && (best != (*set)[k] || !bindsAsItIs(f, argTypes)))
+            return "a member call through `this` over a reference that binds no lvalue of its type as it is, or ranked apart from the read";
         *chosen = (*set)[k], *full = ft;
         return std::string();
     }
@@ -2080,7 +2093,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     implicit = (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
                 if (implicit) {
                     const Type *full = nullptr;
-                    const std::string why = implicitMemberCall(id, s, &chosen, &full);
+                    const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
