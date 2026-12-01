@@ -3,3 +3,6 @@
 # x86_64-linux, x86_64-windows (both spellings), arm64-darwin; <level> 0, 1 or 2. identical, identlnx, identwin,
 # identa64 and emit pass only when the outputs that differ from the wave's base (-w) are exactly these rows; cycles
 # lets a WORSE row through only for a case named here at tms6747 2. A wave empties this file when it lands.
+# m6d-w61 (dt15, lane m8w61): no rows - identical 0 differ on four targets x three levels plain, both x86 under the flag.
+# operator-template-reached: new output case, compiled and equal under both exes (1,043 compared, was 1,042).
+# operator-template-nested-namespace: new .error case (refused now, as clang refuses it) - no emitted file to compare.

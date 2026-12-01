@@ -5631,3 +5631,22 @@ minutes).** R5-b's fourth step: a bound class's destructor called by name (`p[i]
 a destructor) made through the class's own destructor symbol; a virtual, qualified, base, deleted or non-public destructor
 replays, refused by name. **Self-host bodies falling back 88,767 -> 86,012 (linux), 88,847 -> 86,092 (windows);** classes
 replayed suite 23, self-host 0; the lifetime ledger's probe 0 live, double, phantom, over, lost. wave-expected emptied.
+
+**Wave m6d-w61: dt15's fix merged (lane m8w61), 2026-12-01.** On main 707f78d5: m8-dt15 5d4f2d89 (`Templates::operatorTemplates`
+keeps only the enclosing, using-directive and associated namespaces' operator templates, [over.match.oper]/3 - R4's
+over-acceptances 1 -> 0; cases operator-template-nested-namespace `.error`, operator-template-reached `.expected` "1 2 4 5") =
+1d57608d - one conflict, doc-cxx3/M8-PLAN.md (both entries kept); src/ and EXCLUSIONS auto-merged. **One mend, 2891c119**: the
+comment cap failed on dt15's own `associatedPrefixes` comment (Lookup.h:101, 2 lines over 1 line of code) - one line now, no code.
+**Measured on Linux at 1d57608d (+2891c119) against 707f78d5:** g++ -Werror 0 warnings; exclusions 130 sites 0 uncited 0 stale
+(outside 554, broken 95 = baseline); ast-residue not raised (node-refs 298); replay-residue 101/16/24/6; memory-gate lower;
+comments 0 over; the FULL self-compile 102 of 102 (167 s); run.sh **1,409 passed 0 failed** plain and under -templates=subst;
+**subst.sh 0 failed** (run -O0/-O2 1,409/0, typed 1,034/0; ceilings cases 16/16, self 26/26); its advisory "1 counts are below
+the record" re-recorded with `SUBST_RECORD=1` (then 0 failed): subst-cases.ceiling door functions bodies 4,025 -> 4,029 (read
+4,012 -> 4,016; the new case's). identical plain: **0 differ** on tms6747, x86_64-linux, arm64-darwin (1,043 each) and
+x86_64-windows (2,086) at -O0/1/2; under the flag 0 differ on both x86 at three levels - **no rows**: no library case's emitted
+file moved, so no operator template that left the candidate set was one a case called. (arm64-darwin -O1's first run, 215
+differ, met cxx3.exe mid-relink after the mend's header was copied in - "Permission denied"; run again: 0 differ.) Census
+(-templates=subst): suite classes 2,709 / 2,686 made / **23 replayed** (not risen), self-host 78,765 (x86_64-linux) and 78,726
+(x86_64-windows) all made, **replayed 0**; **falling back on the self-host 86,029 / 86,109** (86,012 / 86,092 at m6d-w60: +17
+each, the self-host's sources grew by dt15's code); suite falling back 6,765 (6,761); class differ 0 units.
+Windows (lane m8wo8, at 5d4f2d89): cl /W4 /WX 0 warnings; names.sh 1,042 passed 0 failed plain and under -templates=subst.
