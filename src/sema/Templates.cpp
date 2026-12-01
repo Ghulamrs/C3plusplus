@@ -3303,13 +3303,26 @@ static const char *frameStepName(char kind) {
     return "a step the check does not know";
 }
 
+// R5-m: past the replay's nested frames from `j` that the read has not (a constructor template's declaration read while its
+// constructMember ranks, [temp.deduct]): only a run that closes and whose 'q' puts back `size`, the outer frame, is passed over.
+static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t j, int size, int *passed) {
+    while (j < replay.size() && replay[j].kind == 'p') {
+        std::size_t e = j;
+        int depth = 0;
+        do depth += replay[e].kind == 'p' ? 1 : replay[e].kind == 'q' ? -1 : 0; while (++e < replay.size() && depth > 0);
+        if (depth > 0 || replay[e - 1].offset != size) return j;     // unclosed or not put back: held step by step, apart by name
+        j = e, ++*passed;
+    }
+    return j;
+}
+
 // **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
 // replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
 // the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
 std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut) {
     struct Frame { int size, align; std::vector<Parser::FreeSlot> free; };
     Frame now = { 0, 16, std::vector<Parser::FreeSlot>() };
-    int nested = 0;
+    int nested = 0, passed = 0;
     *raised = 0;
     std::vector<Frame> saved;
     std::vector<int> laid(read.size(), 0);
@@ -3337,6 +3350,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (downcastBy(v, to, &viaVirtual) <= 0) continue;
             r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
         }
+        if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
+        if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) return "the read's " + step + " where the replay has " + frameStepName(y.kind);
@@ -3396,7 +3411,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
     }
+    if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
     if (held && (k != read.size() || j != replay.size())) return "the read's " + std::to_string(read.size()) + " steps against the replay's " + std::to_string(replay.size());
+    if (passed > 0) frameCensus_["passed over: a replay's nested frame, closed, the outer frame put back at its size"] += passed;
     *laidOut = laid;
     return std::string();
 }
@@ -3772,6 +3789,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
 // R5-m: the constructor `: m(args)` builds a class member of `mc` by, chosen from the arguments typed under the binding as the
 // replay's constructMember resolves them - one public, not deleted, taking them all as they are; null where `mc` is copied as bytes.
 std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen) {
+    if (movedMember(init, mc, s)) return movedConstructor(mc, chosen);
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
@@ -3789,14 +3807,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr) return what + " of a class with no constructor of its own";
-    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
-    for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {     // one that deduces is the replay's candidate
-        std::vector<const Type *> binding;
-        std::vector<long long> values;
-        Packs packs;
-        std::string ignored;
-        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return what + " a constructor template deduces for";
-    }
+    if (templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, what, &best);
     if (!ranked.empty()) return ranked;
@@ -3805,6 +3816,65 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();
+}
+
+// R5-m: `: m(static_cast<T &&>(x))`, an xvalue of the member's own class `mc` under the binding ([expr.static.cast]/3) - pair's.
+bool Templates::movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::NodeId a = st.node(init).count == 1 ? st.child(init, 0) : syntax::NodeId();
+    if (!a.valid() || st.node(a).kind != syntax::Kind::Cast || st.text(a).compare(0, 12, "static_cast<") != 0) return false;
+    const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator c = p_.refCastTypes_.find(a.v);
+    if (c == p_.refCastTypes_.end()) return false;
+    const std::pair<const Type *, bool> under = castUnder(s, c->second);
+    return under.second && under.first != nullptr && under.first->unqualified() == mc;
+}
+
+// The constructor an xvalue of `mc` builds it by, ranked as an rvalue of its class ([over.ics.rank]/3.2.3: `C &&` over `const C &`).
+std::string Templates::movedConstructor(const Type *mc, const Signature **chosen) {
+    const std::string key = Parser::constructorKey(mc->tag());
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    if (set == nullptr) return "a class member's mem-initialiser from an xvalue of a class with no constructor of its own";
+    const std::vector<const Type *> argTypes(1, mc);     // an xvalue travels to deduction as its type, a prvalue's spelling
+    // A deduced template's parameter is then `C &&` at best, which ties with a written `C(C &&)` that wins as no template
+    // ([over.match.best]/1.6), or a binding ranked below it ([over.ics.rank]/3.2.3, 3.2.6).
+    const Signature *mv = p_.classes_.moveConstructorOf(mc);
+    const bool moves = mv != nullptr && !mv->fromTemplate && mv->params[0]->referent() == mc->unqualified();
+    if (!moves && templateDeduces(key, argTypes)) return "a class member's mem-initialiser from an xvalue a constructor template deduces for";
+    *chosen = nullptr;     // the compiler's trivial copy, as memberConstructor's bytes from a reference to the class
+    if (p_.classes_.copyConstructorOf(mc) == nullptr && mv == nullptr) return std::string();
+    // A candidate over another class converts the xvalue (derived-to-base or user-defined), ranked below the copy or move's
+    // identity binding ([over.ics.rank]/2, /3.2) - so it is no candidate here, and the choice below must be that identity.
+    std::vector<std::size_t> own;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &g = p_.lookup_.functions_[(*set)[k]];
+        const Type *q = g.params.size() == 1 ? g.params[0] : nullptr;
+        const Type *c = q == nullptr ? nullptr : (q->isReference() ? q->referent() : q)->unqualified();
+        if (c == nullptr || !c->isStructOrUnion() || c == mc->unqualified() ||
+            (q->isReference() && !q->isRValueReference() && !q->referent()->isConst())) own.push_back((*set)[k]);
+    }
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(own, argTypes, "a class member's mem-initialiser from an xvalue", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    const Type *p = f.params.size() == 1 ? f.params[0] : nullptr;
+    if (f.access != Access::Public || f.deleted || f.fromTemplate || p_.overload_.leastArguments(f) != f.params.size() || p == nullptr || !p->isReference() ||
+        p->referent()->unqualified() != mc || !(p->isRValueReference() || p->referent()->isConst()))
+        return "a class member's mem-initialiser from an xvalue by a constructor not public, with defaults, or other than its move or copy";
+    *chosen = &f;
+    return std::string();
+}
+
+// A constructor template of `key` that deduces from the arguments is the replay's candidate, which the read does not rank yet.
+bool Templates::templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes) {
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
+    for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return true;
+    }
+    return false;
 }
 
 // The replay's records of what builds a body's members (not the keys of a base, `^`, `~` or `$`) held against the read's, one for one.

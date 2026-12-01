@@ -537,6 +537,9 @@ public:
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
     const Type *temporarySignature(std::size_t f) const;     // R5-e: constructor `f`'s function type, `this` first
+    bool movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const;     // `: m(static_cast<M &&>(x))`
+    std::string movedConstructor(const Type *mc, const Signature **chosen);     // the constructor that xvalue builds it by
+    bool templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes);     // a constructor template a candidate
     std::vector<FrameEvent> guardedFrame(const std::vector<FrameEvent> &read, std::size_t guards) const;     // with the guards' slots
     std::string builtApart(const std::string &symbol, const Built &own) const;
     std::vector<std::string> builtFailed_;      // -check=templates: a covered body whose members' constructors differ, by place

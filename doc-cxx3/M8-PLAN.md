@@ -12123,6 +12123,204 @@ one refusal site gone); outside 554, broken 95, arm64 4. **At f4849003, alone: r
 src/ +6 lines net (Templates.cpp +3, Constexpr.cpp +3). **Owed (Windows):** names.sh; run.sh plain and overload.sh at
 cea597ea themselves (the final tree's runs stand for them). **Owed to Linux:** identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, static gates.
+## R5, slice R5-m: step 3 (lane m8r5m3, 2026-12-01)
+
+Base ffa4f16d (wave m6d-w65's gated tree). **The split first (x86_64-linux self-host, `-templates=subst`, the census env, the REF
+built from ffa4f16d, 102 units rc 0; `boxkit/m8r5m3-cen0.sh` without -check, `m8r5m3-cen.sh` with it).** Without -check: falling
+back **62,236**, classes 79,953 made / 0 replayed, member made with no replay 38,328; bodies holding a meminit 3,265 (alone by
+kind 3,231). The MemInit first reasons by kind - the replay's side (madeMember, no -check): **a class member from an xvalue,
+"value category ... a cast" 387** (std::pair's `second(static_cast<T2 &&>(b))`), a candidate over a class that takes a temporary
+6, a constructor template deduces 4 (and "landing pads" 311, which is every member's, not MemInit's alone); substShape's side
+(printed only under -check): a class member by its constructor in a class with a base or a vptr 271, from a local or a parameter
+there 62, a scalar member there 14 (347 in all), a base by its constructor 57, a class member value-initialised 36, a reference
+member 7, a class member by its constructor 4. The largest kind is the xvalue's.
+
+**aeff9b83, the xvalue made** (src/ 32 lines added, 0 deleted: Templates.cpp +30, Templates.h +2): memberConstructor asks first
+whether the entry's one argument is a `static_cast` to an rvalue reference whose referent under the binding is the member's own
+class (`movedMember`, castUnder over refCastTypes_); if so `movedConstructor` ranks the member class's constructor set over one rvalue
+of that class (rankedBest, `lvalue` false: `M &&` over `const M &`, [over.ics.rank]/3.2.3) and takes the best only if it is public,
+not deleted, of one parameter and no defaults, a reference to the class - its move constructor, or a copy constructor over `const M
+&` where it has no move; recorded as the other entries are (membersBuilt's `|<position>` key), so the lowering's buildMember calls it
+in declaration order. Refused by name: a class with a constructor template (one could deduce for the xvalue), no constructor of its
+own (the bytes copy from an xvalue is not asked), no best candidate. 661b7f37 re-points five EXCLUSIONS citations (+30).
+
+**THE MEASURE** (x86_64-linux self-host, no -check, NEW and REF over the same sources - aeff9b83's tree, 102 units rc 0 both):
+**falling back 62,241 (REF ffa4f16d) -> 62,017, -224 bodies made** (members 23,295 -> 23,071); member made with no replay 38,328
+-> **38,552 (+224)**; classes **79,953 made / 0 replayed** both. The xvalue's 387 first reasons -> 0, and behind them: "from an
+xvalue of a class with a constructor template" 117, "from an xvalue with no best candidate" 46 (a class whose copy is the
+compiler's: no constructor of its own takes the xvalue) - the next step's, with the base-or-vptr 347 and the bases 57. With -check
+(the NEW's own tree): substShape's MemInit split unchanged (271 / 62 / 57 / 36 / 14 / 7 / 4), classes 79,953 / 0, **frame differ
+216** (the REF's 440 over ffa4f16d's sources: not above), made differ 252 (= the REF's 252).
+
+**Probe `template-subst-meminit-moved`** (tests/cases/lifetime.h): `Two<T1, T2>(const T1 &a, T2 &&b) : first(a),
+second(static_cast<T2 &&>(b))` over `M` (copy and move constructors, a destructor), `C` (a copy constructor alone) and `<int, M>`
+from a temporary. **g++ on Linux (the oracle) = .expected** (cb181daf), cxx3 plain and under the flag = .expected, **LEDGER built=6
+gone=6 live=0 double=0 phantom=0 over=0 lost=0**; -check=templates classes 3 made / 0 replayed, member (3) covered, frame/shell (3)
+equal, made (3) equal. Its .nonames gives template-subst-meminit-class's reason.
+
+**Gate (Linux, at aeff9b83 + the .expected and citations, against the REF ffa4f16d):** g++ -Werror rc 0 (both builds); FULL
+self-compile stage 0 **102 of 102** (208 s); run.sh under the flag **1,437 passed, 0 failed**; identical.sh -O0/-O1/-O2 under
+`-templates=subst`: x86_64-linux **3,213 compared, 0 differ**, x86_64-windows, arm64-darwin and tms6747 **12,852 compared, 0
+differ**; plain: x86_64-linux **3,213, 0 differ**; tests/subst.sh **0 failed** (self 102 of 102, ceiling self 26 of 26) - one count
+read above its record (the probe's bodies, as R5-m's second step's), the SUBST_RECORD=1 re-record owed; static --check: exclusions
+131 sites 0 uncited / 0 stale (lowering 554 / 95 at their baselines), comments 0 over, memory gate, ast-residue, replay-residue rc 0,
+ide up to date. **Owed by name (past the hour):** run.sh plain, identical.sh plain on x86_64-windows, arm64-darwin and tms6747, the
+ceiling's re-record; cl /W4 /WX, names.sh and overload.sh (Windows); clang's .expected for the probe (g++'s is recorded).
+**Next:** the xvalue's 117 (a constructor template - ask deducesUnderClass as memberConstructor does instead of refusing) and 46
+(the compiler's copy), then the class with a base or a vptr (347) and the bases (57). Scripts `boxkit/m8r5m3-{ship,build,cen0,cen,
+gate}.sh`. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-m: step 4 (lane m8r5m4, 2026-12-02)
+
+Base 9fb31701. **Step 3's owed first (Linux, the REF built from ffa4f16d, NEW 9fb31701):** identical.sh plain on x86_64-windows,
+arm64-darwin and tms6747 -O0/-O1/-O2 **12,852 compared, 0 differ**. run.sh plain and the ceiling's re-record were moved to step
+4's final tree (below) rather than run twice.
+
+**c6c2afcc + 22a2b419, the xvalue's 163** (src/ 20 lines added, 10 deleted: Templates.cpp +19/-10, Templates.h +1):
+movedConstructor no longer refuses a member class with a constructor template; it asks `templateDeduces` - deducesUnderClass over
+each of the class's constructor templates, the loop memberConstructor had, now one helper both call - with the xvalue as its type
+(deductionArgType's spelling for a non-lvalue). One that deduces is still refused by name (the replay's candidate); none that
+deduces leaves the ranking as step 3's. Then the 46 "no best candidate": a member class whose set holds no copy and no move
+constructor (Classes::declareImplicit* wrote none: its copy is the compiler's trivial one) is copied as its bytes, memberConstructor's
+`$bytes` from a reference to the class. Five EXCLUSIONS citations +9.
+
+**THE MEASURE** (x86_64-linux self-host, `-templates=subst`, census env, no -check, NEW 22a2b419 and REF ffa4f16d over the SAME
+sources - 22a2b419's, 102 units rc 0 both): **falling back 62,241 (REF) -> 61,956, -285** (step 3's 62,017 -> 61,956: **-61 this
+step**; members 23,295 -> 23,010); member made with no replay 38,328 -> **38,613**; classes **79,953 made / 0 replayed** both. The
+xvalue's 163 first reasons -> **84** "beside a candidate over a class that takes a temporary" (rankedBest, Templates.cpp:1218: the
+member class has a one-parameter constructor over another class - an allocator, an initializer_list, a converting source - that
+an xvalue could reach only through that class's converting constructor, which the read does not ask) + **18** "a constructor
+template deduces for" (a `U &&` or `const U &` constructor template the replay would rank). Those 102 are the next step's, with the
+base-or-vptr 347 and the bases 57.
+
+**Probe `template-subst-meminit-moved-template`** (lifetime.h): `Two<T1, T2>`'s `second(static_cast<T2 &&>(b))` over `K` (copy,
+move, a destructor, and constructor templates over a range's two iterators and a pointer - neither deduces from K), `F` (a copy
+constructor and `template <class U> F(U &&)`, which deduces: refused, replayed, prints "F forward") and `B` (only `B(int)`: the
+bytes). **g++ on Linux = .expected** (22c111e0), cxx3 plain and under the flag = .expected, **LEDGER built=5 gone=5, the rest 0**;
+-check=templates classes 3 made / 0 replayed, member (3) covered, shell (2) equal, made equal, frame (2) equal and (1) "differ: the
+read's frame's size where the replay has a nested function's frame". .flags `-templates=subst`; .nonames as step 3's probe.
+
+**With -check** (22a2b419's own tree, 102 rc 0): classes 79,953 / 0, **frame differ 166** (step 3's 216: not above, -50), made
+differ 252 (= the REF's 252).
+
+**Gate (Linux, at 22a2b419 + the .expected, against the REF ffa4f16d):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102**
+(180 s); run.sh **1,438 passed, 0 failed** plain and under the flag; identical.sh -O0/-O1/-O2 under `-templates=subst`:
+x86_64-linux **3,216 compared, 0 differ**, x86_64-windows, arm64-darwin and tms6747 **12,864, 0 differ**; plain x86_64-linux
+**3,216, 0 differ**; tests/subst.sh with SUBST_RECORD=1 **0 failed** (self 102 of 102, ceiling self 26 of 26) - 0caab637
+re-records the ceiling: door class-members bodies 13,865 -> 13,867, member-templates 548 -> 551 (steps 3's and 4's probes); static
+--check: exclusions 131 sites 0 uncited / 0 stale (lowering 554 / 95 at baseline), comments 0 over, memory gate, ast-residue,
+replay-residue rc 0, ide up to date. **Owed by name (past the hour):** identical.sh plain on x86_64-windows, arm64-darwin and
+tms6747 at the final tree (run at 9fb31701: 0 differ; stopped at the hour on 22a2b419); cl /W4 /WX, names.sh and overload.sh
+(Windows); clang's .expected for both probes (g++'s recorded). **Next:** the 84 (a converting constructor of a class a candidate
+takes - ask whether the xvalue's class reaches it, else keep refusing) and the 18, then the base-or-vptr 347 and the bases 57.
+Scripts `boxkit/m8r5m4-{ship,build,cen0,cen,gate}.sh`. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-m: step 5 (lane m8r5m5, 2026-12-02)
+
+Base 71fdb925. **14c66a79, the xvalue's 102** (src/ 18 lines added, 4 deleted, Templates.cpp alone): movedConstructor ranks an
+xvalue of the member's own class over the candidates that bind it as a class of its own - a one-parameter candidate over another
+class (an allocator, an initializer_list, a converting source, a base) reaches it only by a derived-to-base or user-defined
+conversion, ranked below the copy or move's identity binding ([over.ics.rank]/2, /3.2), so it is dropped rather than asked; the
+choice must then be that identity (no template, public, `C &&` or `const C &`). The brief's "ask the converting constructor" is
+not needed: that constructor is never the best. A deducing constructor template no longer refuses where a written non-template
+`C(C &&)` stands: its parameter is `C &&` at best (a tie the non-template wins, [over.match.best]/1.6) or a binding ranked below
+(3.2.3, 3.2.6). Five EXCLUSIONS citations +14.
+
+**THE MEASURE** (x86_64-linux self-host, `-templates=subst`, census env, no -check, NEW 14c66a79 over its own sources, 102 rc 0):
+**falling back 61,956 -> 61,852, -104** (members 23,010 -> 22,916); member made with no replay 38,613 -> **38,707**; classes
+**79,953 made / 0 replayed**. The xvalue's 84 -> **0**, its 18 -> **8** (a deducing template beside no written `C(C &&)` - the
+template may win, so the replay's, refused by name). Left among mem-initialisers: 6 "beside a candidate" (memberConstructor, not
+an xvalue) and 4 "a constructor template deduces for". **The REF over the same sources (cen0 r n) was not run** - the census ran
+20 minutes under shared slots; owed (the REF at ffa4f16d gave 62,241 over 22a2b419's sources, which differ from these only in
+Templates.cpp).
+
+**Probe `template-subst-meminit-moved-convert`** (lifetime.h): `Two<T1, T2>`'s `second(static_cast<T2 &&>(b))` over `C` (copy,
+move, `C(const D &)`: move), `M` (copy, `M(D)`: copy), `G` (copy, move, `template <class U> G(U &&)` and a two-parameter
+template: move) and `One<H>` over `H` (move, `template <class U> H(const U &)`: move). **g++ on Linux = .expected** (94c58cf9),
+cxx3 plain and under the flag = .expected, **LEDGER built=4 gone=4, the rest 0**; -check=templates classes 4 made / 0 replayed,
+member (4) covered, shell equal, made equal, frame (1) equal and (3) differ (the nested function's frame 2, a slot no local
+names 1). .flags `-templates=subst`; .nonames as step 4's probe.
+
+**Gate (Linux, at 14c66a79 + the .expected, against the REF ffa4f16d):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of
+102** (177 s); run.sh **1,439 passed, 0 failed** plain and under the flag; identical.sh -O0/-O1/-O2 on x86_64-windows,
+arm64-darwin and tms6747 **12,876 compared, 0 differ** under `-templates=subst` and plain (plain there also discharges step 4's
+owed at 71fdb925: the change reads only under the flag); static --check: exclusions 131 sites 0 uncited / 0 stale, comments 0
+over, memory gate, ast-residue, replay-residue rc 0, ide up to date; identical.sh under the flag x86_64-linux **3,219, 0 differ**;
+tests/subst.sh with SUBST_RECORD=1 **0 failed** (self 102 of 102, ceiling self 26 of 26) - 733bd331 re-records the ceiling
+(class-members bodies 13,867 -> 13,869, member-templates 551 -> 554, the probe's).
+
+**FAILED - with -check** (14c66a79's own tree): **5 of 102 units rc 1** (C6xPipe, Lowering, ParserExpr, Templates, Typing), 7
+lines "-check=templates failed: include/utility:51:5 (one at :27:5): a guarded member's frame apart: the read's a slot no local
+names where the replay has a nested function's frame" - pair's `second(static_cast<T2 &&>(b))` constructors now made from the
+read where the member's class has a destructor; the code is the same (identical 0 differ, run.sh 0 failed), the -check frame
+comparison is not. Over the other 97 units: classes 71,099 / 0, frame differ lines 79, made differ 252. **The next step's first
+item**: the read's frame for a guarded member built by a chosen move constructor (lay the slot as the replay's nested frame, or
+refuse that shape by name), then the 8 and the base-or-vptr 347. **Owed by name:** that -check failure; cen0 of the REF over the
+same sources; identical.sh plain x86_64-linux at the final tree (stopped at the hour); cl /W4 /WX, names.sh and overload.sh
+(Windows); clang's .expected for the probes (g++'s recorded). Scripts `boxkit/m8r5m5-{ship,build,cen0,cen,gate}.sh`. No accepted
+lines, no wave-expected rows.
+
+## R5, slice R5-m: step 6 (lane m8r5m6, 2026-12-02)
+
+Base 791d1c8e. **49d5d008, the -check failure step 5 brought** (src/ 14 lines added, Templates.cpp alone). **The cause:** the
+"nested function's frame" is a `p` step - Parser::clearFunctionState, which every nested door logs into whatever frame log is
+open - that the replay of pair's `second(static_cast<T2 &&>(b))` constructor writes while it builds the member, and the read,
+which chooses T2's written `C(C &&)` without asking any template (step 5's movedConstructor), never writes; the door's
+restoreFunctionState puts frameSize_, frameAlign_ and freeSlots_ back (`q`), so the outer frame is unmoved and only the step
+lists differ - at the guarded member's pad slot, hence the failure. Which door it is was read, not measured: most likely the
+declaration of T2's constructor template (vector's `vector(It, It)`) read while the replay ranks. **The mend lays the frame as
+the replay lays it:** layFrame passes over the replay's balanced `p`..`q` runs the read has not (pastNested; an unclosed run is
+the end, so apart as before). No body returns to the replay; the change reads only under -check. Five EXCLUSIONS citations +14.
+
+**THE MEASURE (x86_64-linux, NEW 49d5d008, `-templates=subst -check=templates`, census env): 102 of 102 units rc 0** (step 5:
+97). Classes **79,953 made / 0 replayed**; frame differ lines **72** (not above 166; step 5's 97 units had 79); made differ
+**252** (step 5's 97 units: 252; the REF's with -check not measured - owed). Without -check, NEW over its own sources: falling
+back **61,852**, member made with no replay 38,707 - step 5's, unchanged, as a check-only change must leave them; **the REF
+ffa4f16d over the same sources: 62,241 and 38,328** - the branch falls back 389 fewer than the REF (step 5's owed cen0 r n).
+
+**Probe:** `template-subst-meminit-moved-nested` (map<int, vector<int> > and pair<const int, C> with C's constructor template
+beside its `C(C &&)`) passed -check at step 5's tree too, so it does not reach the shape: dropped (d18723bc). The five units are
+the only witness; a probe that does is owed.
+
+**Gate (Linux, against the REF ffa4f16d):** g++ -Werror rc 0; identical.sh plain x86_64-linux -O0/-O1/-O2 **3,222 compared, 0
+differ** (step 5's owed); static --check all rc 0 (exclusions 131 sites 0 uncited / 0 stale, comments 0 over, memory gate,
+ast-residue, replay-residue, ide up to date); FULL self-compile stage 0 **102 of 102** (179 s). **Owed by name:** identical.sh against the REF
+on the four targets plain and under the flag at 49d5d008; run.sh both ways; subst.sh; the made differ of the REF with -check;
+cl, names.sh, overload.sh (Windows); clang's .expected for step 5's probe. Scripts `boxkit/m8r5m6-{ship,build,cen0,cen,gate}.sh`.
+No accepted lines, no wave-expected rows.
+
+## R5, slice R5-m: step 7 (lane m8r5m7, 2026-12-02)
+
+Base 10b44768. **Step 6's owed checks first; step 7 (the base-or-vptr kind) measured, not made.** **b95d4826, pastNested held
+as an oracle** (src/ Templates.cpp +10 -7): a replay's `p`..`q` run is passed over only where it closes and its `q` puts back
+the outer frame's size (`now.size`, the replay's own by then, every step before held equal); any other run is held step by step,
+apart by name. Each run passed is counted: `-check=templates frame (n): passed over: a replay's nested frame, closed, the outer
+frame put back at its size`. Five EXCLUSIONS citations +3.
+
+**THE MEASURE (x86_64-linux, `-templates=subst -check=templates`, census env, both over b95d4826's sources):** NEW b95d4826
+**102 of 102 rc 0, classes 79,953 / 0 replayed, made differ 252, frame differ 72**; **passed over 7 runs in 5 units** (C6xPipe,
+Lowering, ParserExpr, Templates, Typing - step 5's five), every one closed with the outer frame put back (a run that was not
+would now differ, and the 72 did not move). **The REF ffa4f16d: 102 rc 0, made differ 252, frame differ 440** (431 "the
+frame's size where the replay has a slot no local names", 9 "... a nested function's frame") - NEW's 252 and 72 not above.
+
+**Probe `template-subst-meminit-moved-pairkey`** (C6xPipe.cpp's key: `pair<pair<int, long>, pair<pair<int, string>, vector<int> > >`
+from two make_pairs - the second's pair has the converting constructor template beside the implicit move): **it reaches step
+6's shape** - NEW -check rc 0, `passed over (1)`, member frames 35 equal; the REF -check member differ 2 "a nested function's
+frame". g++ on Linux = .expected (LF) = cxx3 plain = `-templates=subst`.
+
+**Step 7, the base-or-vptr 347, split by shape (NEW's -check census):** 271 a class member by its constructor, 62 a class member
+from a local or a parameter, 14 a scalar member from an expression - all "in a class with a base or a vptr" (Templates.cpp's
+MemInit case: the vptr stores and the bases' constructors are the replay's records). Not made in the hour: the next step makes
+the 271 (membersBuilt recording `^B`/`~B` and the vptr stores), then the bases 57.
+
+**Gate (Linux, NEW b95d4826 + the probe, against the REF ffa4f16d):** g++ -Werror rc 0 both; identical.sh four targets
+-O0/-O1/-O2 under the flag **16,110 compared, 0 differ**, plain **16,110, 0 differ** (the probe among them); run.sh plain and
+under the flag **1,440 passed, 0 failed** each; subst.sh 0 failed, then SUBST_RECORD=1 0 failed (self 102/102, ceiling 26/26;
+the probe's bodies: class-members 13,869 -> 14,149, functions 4,103 -> 4,153, member-templates 554 -> 565, partial-members
+675 -> 693); static --check all rc 0 (exclusions 131 sites 0 uncited / 0 stale, comments 0 over, memory gate, ast-residue,
+replay-residue, ide); FULL self-compile stage 0 **102 of 102** (190 s).
+**Owed by name:** cl, names.sh, overload.sh (Windows); clang's .expected for this probe and step 5's; step 7's change. Scripts
+`boxkit/m8r5m7-{ship,build,cen,cen0,gate}.sh`. No accepted lines, no wave-expected rows.
 
 ## Owed defects found by R5 lanes
 
