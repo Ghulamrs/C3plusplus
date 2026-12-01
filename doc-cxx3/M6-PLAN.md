@@ -5625,3 +5625,9 @@ line in wave-expected). Census (-templates=subst): suite classes 2,709 / 2,686 m
 (88,767 / 88,847 at m6d-w59); suite falling back 6,761; class differ 0 units; "a member typedef" re-entries **0** on both ABIs.
 Windows (lane m8wo7, at a72c0683): cl /W4 /WX 0 warnings; the probe under clang 19.1.5 = .expected (with the project's headers,
 MSVC's <new> needing C++14); overload.sh 46/0 both ways; names.sh 1,042 passed 0 failed both ways.
+
+**m6d-w60's wave landed, 2026-12-01 (gate m6dw60g at c1110982 against main 6413a25c: 40 passed, 0 failed, no rows; 49
+minutes).** R5-b's fourth step: a bound class's destructor called by name (`p[i].~T()`, `(*p).~T()`, `p->~T()` for a class with
+a destructor) made through the class's own destructor symbol; a virtual, qualified, base, deleted or non-public destructor
+replays, refused by name. **Self-host bodies falling back 88,767 -> 86,012 (linux), 88,847 -> 86,092 (windows);** classes
+replayed suite 23, self-host 0; the lifetime ledger's probe 0 live, double, phantom, over, lost. wave-expected emptied.
