@@ -11155,6 +11155,6 @@ stage 0 **102 of 102** (193 s). `-check=templates` self-host census (x86_64-linu
 249af4f5: 2 FAIL lines, both this slice's: template-subst-fwdclass's exact return line, moved by the suffix (now "a return by
 value, a local or parameter by name ..., its operand a reference of a bound class"), and the cases' door class-members shape 9 ->
 10, the new probe's one replay that differs from its read in shape - **896ef920 moves the line and raises that one record**.
-SUBST-RERUN
+**subst.sh at 896ef920: 0 failed** (ceiling self 26 of 26).
 **Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); clang's .expected for the probe; the x86_64-windows and suite
 `-check=templates` censuses. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r5f1-{ship,build,cen,sum,gate,chain}.sh`.
