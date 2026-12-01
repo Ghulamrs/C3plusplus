@@ -332,6 +332,16 @@ bool Parser::atConditionDeclaration() const {
 
 bool Parser::atDeclarationStart() const {
     if (atTemporaryMemberAccess()) return false;
+    // [stmt.ambig]/1: `T(a, b);` cannot declare - a parenthesised declarator holds no top-level comma.
+    if (const std::size_t close = temporaryCallEnd()) {
+        int depth = 0;
+        for (std::size_t k = close - 1; depth >= 0; k--) {
+            const Token &t = peekAt(k);
+            if (t.is(")") || t.is("]") || t.is("}")) depth++;
+            else if (t.is("(") || t.is("[") || t.is("{")) depth--;
+            else if (depth == 0 && t.is(",")) return false;
+        }
+    }
     // **`Counter::total = 1;` is a statement, not a declaration**, though it opens
     // with a name that names a type: a declaration spelled `C::something` needs a
     // nested class, so a class name before '::' always begins an expression here.
