@@ -11551,3 +11551,16 @@ Base 3e14dcd7. **Windows only** (cxx3-msvc.exe built with cl). Commits **2c96475
 censuses NEW (2c964759) = REF (3e14dcd7), suite and self-host - gate m6dw66g's marker held Windows from 01:12 to the hour's end.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rm-{chain,chain2,chain3,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-k: step 3, first part (lane m8r3rn, 2026-12-02)
+
+Base 05bd9219. **Windows only** (cl). Commits **67675787** (src/ +3 / -3: Parser.h +1, ParserExpr.cpp +1, Templates.cpp +1 / -2) and the baseline.
+- **The step.** classShape's first scan's `counted` (`sizeof...(Ts)`) is the parser's record `Parser::packCounted_` (the name's token
+  index, set where ParserExpr reads `sizeof...(name)`), not the tokens around it. A counted name the read did not parse (a member
+  template's head, a default argument) only reaches the second scan's same refusal; a static's initialiser and a plain enum the read parses.
+
+**THE MEASURE: tools/replay-residue tokens 77 -> 75** (`--record` at 67675787 on the box, `--check` rc 0). **Suite census -check, NEW
+(67675787) = REF (2c964759) over 67675787's sources:** 1,428 units, 401 nonzero, made 2,733 / replayed 23 / again 0, falling back 8,569,
+frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not md5 1ccaab7f5767 - equal. cl /W4 /WX 0 warnings; exclusions 131 / 0 / 0.
+**Not run (gate m6dw66g's marker held Windows 01:12-02:20):** measure (1) (2c964759 vs 3e14dcd7), the self-host census, run.sh both
+ways, overload.sh. Left of the first scan: `expanded` 2, `ttId` 3, the skips 5, the rest; idArg 11, ownId 2. Owed to Linux as before.
