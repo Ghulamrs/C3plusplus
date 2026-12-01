@@ -12032,6 +12032,26 @@ targets, the static gates (EXCLUSIONS' 11 citations re-pointed by line arithmeti
 differ over the 102, which first reason the moved bodies show next. **Owed by name:** those, cl, names.sh, overload.sh, clang's
 .expected. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-c: step 12's owed checks (lane m8r5c17, 2026-12-02)
+
+At cb6b3e46 (m8-r5c11), Linux only, REF a g++ build of 37a84ffc; scripts `boxkit/m8r5c17-*.sh`, log
+`boxkit/m8r5c17-handover.md`; no src/ change. **THE MEASURE** (the `-check=templates` census, NEW and REF over NEW's 102
+sources, x86_64-linux, rc 0 all): frame differ **440 NEW = 440 REF** (equal 42,592 -> 43,739, member equal 38,596 -> 39,743);
+made differ **252 NEW = 252 REF** (equal 85,372 -> 87,666: constants and member +1,147 each); classes 79,953 made, **0
+replayed** both. **The moved bodies' first reasons** (REF minus NEW per reason): REF's 3,264 "a dependent-name call of a
+member, or of a function over a class..." split into 1,147 covered and 2,117 refused by name - over a call returning a
+reference, a qualified type or nothing 689; an argument whose value category the read does not decide, a subscript 489; an
+argument that holds a call 348; a member returning a class or a reference 245; a conditional argument 202; an argument the
+typed tree does not type 45; beside a candidate over a class taking a temporary 43; a `new` argument 28; a local or parameter
+of a class by value 25; beside a static/variadic/defaulted one 2; an unresolved qualified name 1. **Static (--check):**
+exclusions 131 sites 0 uncited 0 stale (the 11 re-pointed citations hold; outside() 554, broken() 95 = baseline); comment
+cap 0 over; memory gate lower; ast-residue ExprPtr 2,012; replay-residue tokens 100, trials 6 (+0); ide up to date.
+**identical.sh against REF, -O0/1/2:** under `-templates=subst` x86_64-windows+x86_64-linux 9,639 compared 0 differ,
+arm64-darwin+tms6747 6,426 / 0; plain x86_64 9,639 / 0, arm64+tms6747 6,426 / 0. **Step 13 not begun** (the hour went to the slots: the census
+waited 17 min in `~/slot`): the next Call kind is the 689 above or REF's type-dependent-argument rows (1,193 qualified, 631 a
+name, 428 a free function). **Owed by name:** cl, names.sh, overload.sh, clang's .expected. No accepted lines, no
+wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
