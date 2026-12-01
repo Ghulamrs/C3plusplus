@@ -348,6 +348,7 @@ public:
                                 std::size_t *chosen, const Type **full);     // why `o.f(x)` replays, or empty
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
+    bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
     std::string valueCast(syntax::NodeId id, const Substituted &s);     // why a cast to no reference replays, or empty
     const Type *armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)

@@ -2011,6 +2011,17 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     return "a member call through `this` whose function the bound class does not declare with the read's signature";
 }
 
+bool Templates::foundMembers(syntax::NodeId callee) const {
+    const std::vector<std::string> found = p_.syntaxTree_.foundSymbols(callee);
+    bool members = !found.empty();
+    for (std::size_t i = 0; members && i < found.size(); i++) {
+        std::size_t q = 0;
+        while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != found[i]) q++;
+        members = !found[i].empty() && q < p_.lookup_.functions_.size() && !p_.lookup_.functions_[q].owner.empty();
+    }
+    return members;
+}
+
 // R5-g: a `?:` arm's type under `s`, `*lvalue` set for an lvalue: the read's record of a name, member or call, the bound class's
 // member, a made call's function, or a built-in operator's rule over such operands; null where none answers.
 const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -2260,7 +2271,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 bool dependent = (n.marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
                 for (std::uint32_t c = 1; c < n.count; c++)
                     dependent = dependent || (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
-                if (implicit && dependent && (viaThis || (p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0)) implicit = false;
+                // A dependent-name callee whose definition's lookup found the class's members: no ADL ([basic.lookup.argdep]/3), ranked so too.
+                if (implicit && dependent && (viaThis || ((p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 &&
+                                                          !foundMembers(callee)))) implicit = false;
                 if (implicit) {
                     const Type *full = nullptr;
                     const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full);
