@@ -322,7 +322,8 @@ private:
     TypeId boundMember(syntax::NodeId id, TypeId object);     // `o.m` or `p->m` of a bound class, recorded as Parser::memberRecord
     std::unordered_map<std::uint32_t, Resolution> boundMembers_;
     std::unordered_map<std::uint32_t, std::pair<std::string, TypeId> > boundAssigns_;     // a made body's, by typed node
-    std::unordered_map<std::uint32_t, NewFacts> boundNew_;     // a made body's `new` and `delete`, by typed node (R5-i)    const Type *recordedValue(syntax::NodeId id);
+    std::unordered_map<std::uint32_t, NewFacts> boundNew_;     // a made body's `new` and `delete`, by typed node (R5-i)
+    const Type *recordedValue(syntax::NodeId id);
     void closureSources(syntax::NodeId id);
     int recorded_ = 0;      // nodes typed from a Value record, the parser's own answer: not independent agreement
     // Where a node's type came from, if not the typer's own rule: 'e' an entity's record, 'v' a Value record (C3).
