@@ -986,10 +986,10 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         std::size_t q = 0;
         while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != found[i]) q++;
         const Signature &f = p_.lookup_.functions_[q < p_.lookup_.functions_.size() ? q : 0];
-        bool scalars = q < p_.lookup_.functions_.size() && f.owner.empty() && !f.variadic && !f.deleted &&
-                       p_.overload_.leastArguments(f) == f.params.size() && (f.returns->isVoid() || f.returns->isScalar());
-        for (std::size_t k = 0; scalars && k < f.params.size(); k++) scalars = f.params[k]->isScalar();
-        if (!scalars) return "a dependent-name call of a member, or of a function over a class, a reference, a default or variadic arguments";
+        if (q == p_.lookup_.functions_.size() || !f.owner.empty()) return "a dependent-name call the definition's lookup found a member (or no recorded function) for";
+        const char *why = f.variadic || f.deleted || p_.overload_.leastArguments(f) != f.params.size() ? "a dependent-name call of a function with a default, variadic arguments or deleted" : !(f.returns->isVoid() || f.returns->isScalar()) ? "a dependent-name call of a function returning a class or a reference" : nullptr;
+        for (std::size_t k = 0; why == nullptr && k < f.params.size(); k++) why = f.params[k]->isScalar() ? nullptr : "a dependent-name call of a function over a class or a reference";
+        if (why != nullptr) return why;
         set.push_back(q);
     }
     if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
