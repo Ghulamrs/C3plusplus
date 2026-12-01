@@ -1375,16 +1375,18 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     return std::string();
 }
 
-// `(T)e`, `T(e)` or `static_cast<T>(e)` to an arithmetic type or void, its record the read's under the binding (castRecord),
-// over an operand the typed tree types arithmetic: the conversion the lowering makes of any cast ([expr.cast]/4).
+// `(T)e`, `T(e)` or a named cast but dynamic_cast to an arithmetic type, void or a pointer, its record the read's under the
+// binding (castRecord), over an operand typed to match: the conversion the lowering makes of any cast ([expr.cast]/4).
 std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string &t = st.text(id);
     const Type *read = p_.castTypes_.at(id.v), *to = need(s, read).type;
-    const bool named = t.compare(0, 12, "static_cast<") == 0 && t.find('&') == std::string::npos;
+    const bool named = (t.compare(0, 12, "static_cast<") == 0 || t.compare(0, 11, "const_cast<") == 0 ||
+                        t.compare(0, 17, "reinterpret_cast<") == 0) && t.find('&') == std::string::npos;
     if (st.node(id).count == 0 || !(named || t == read->describe()))
         return "a cast other than a static_cast to a reference, which the read records no type for";
-    if (to == nullptr || p_.dependentType(to) || !(to->isVoid() || to->isArithmetic()))
+    const bool pointer = to != nullptr && !p_.dependentType(to) && to->isPointer();
+    if (!pointer && (to == nullptr || p_.dependentType(to) || !(to->isVoid() || to->isArithmetic())))
         return "a cast to a type other than an arithmetic type or void under the binding, which the replay converts";
     if (st.node(id).count != 1) return "a cast other than a static_cast to a reference, which the read records no type for";
     Bound under;
@@ -1392,9 +1394,25 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
     bound_[" operand"] = under;
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
-    if (v == nullptr || !(v->isReference() ? v->referent() : v)->isArithmetic())
-        return "a cast over an operand the typed tree does not type arithmetic, which the replay converts";
-    if ((v->isReference() ? v->referent() : v)->unqualified() == to->unqualified())
+    if (v != nullptr && v->isReference()) v = v->referent();
+    if (pointer) return pointerCast(v, to);
+    if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
+        return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
+    if (v->unqualified() == to->unqualified())
+        return "a cast to its operand's own type, which the replay records as its operand";
+    return std::string();
+}
+
+// R5-h: a cast to a pointer from a pointer, neither pointee a class or both one class - the same address, which the
+// lowering's convert makes; a step to a base or back, a function pointer and an integer's address replay.
+std::string Templates::pointerCast(const Type *v, const Type *to) const {
+    if (v == nullptr || !v->isPointer())
+        return "a cast to a pointer from what the typed tree does not type a pointer, which the replay converts";
+    const Type *a = v->pointee()->unqualified(), *b = to->pointee()->unqualified();
+    if (a->isFunction() || b->isFunction()) return "a cast between pointers to functions, which the replay converts";
+    if ((a->isStructOrUnion() || b->isStructOrUnion()) && a != b && !a->isVoid() && !b->isVoid())
+        return "a cast between pointers to classes apart, which the replay steps to a base or back";
+    if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
     return std::string();
 }
@@ -1683,6 +1701,25 @@ std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s,
     if (obj == nullptr || rt->referent()->unqualified() != obj->unqualified()) return "by reference to another class, a base or what the read does not name";
     if (obj->isConst() && !rt->referent()->isConst()) return "by reference dropping its const";
     return std::string();
+}
+
+// The census's form and target of a cast (R5-h): `(T)e` is read at its `(`, `T(e)` and `T{e}` at T, the named four by name.
+std::string Templates::castShape(syntax::NodeId id, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::string &t = st.text(id);
+    const char *const named[] = { "static_cast<", "const_cast<", "reinterpret_cast<", "dynamic_cast<" };
+    std::string form;
+    for (const char *k : named)
+        if (t.compare(0, std::string(k).size(), k) == 0) form = std::string(k, std::string(k).size() - 1);
+    const std::size_t at = st.node(id).loc;
+    if (form.empty()) form = at < p_.src_.text().size() && p_.src_.text()[at] == '(' ? "C-style" : "functional";
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(id.v);
+    const Type *to = c != p_.castTypes_.end() && c->second != nullptr ? substitute(s, c->second).type : nullptr;
+    std::string target = p_.refCastTypes_.count(id.v) != 0 || (to == nullptr && t.find('&') != std::string::npos) ? "a reference"
+                       : to == nullptr ? (form == "dynamic_cast" ? "a pointer" : "no type recorded")
+                       : p_.dependentType(to) ? "a dependent type" : to->isVoid() ? "void" : to->isStructOrUnion() ? "a class"
+                       : to->isPointer() ? "a pointer" : to->isMemberPointer() ? "a member pointer" : "a scalar";
+    return "; " + form + " to " + target + (st.node(id).count == 1 ? "" : st.node(id).count == 0 ? ", no operand" : ", operands");
 }
 
 // [over.match.call]/3: `o.f(x)` or `p->f(x)` over a bound class, ranked over the class's members of that name as the replay's
@@ -2037,15 +2074,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
                 if (c == p_.refCastTypes_.end() && p_.castTypes_.count(id.v) != 0) {
                     const std::string why = valueCast(id, s);
-                    if (!why.empty()) return why;
+                    if (!why.empty()) return why + castShape(id, s);
                     continue;
                 }
                 if (p_.syntaxTree_.text(id).compare(0, 12, "static_cast<") != 0 || c == p_.refCastTypes_.end())
-                    return "a cast other than a static_cast to a reference, which the read records no type for";
-                if (p_.dependentType(castUnder(s, c->second).first)) return "a static_cast to a member type of a class the binding has not made";
+                    return "a cast other than a static_cast to a reference, which the read records no type for" + castShape(id, s);
+                if (p_.dependentType(castUnder(s, c->second).first))
+                    return "a static_cast to a member type of a class the binding has not made" + castShape(id, s);
                 if (p_.syntaxTree_.node(o).kind != Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr ||
                     valueUnder(s, r->second.type)->unqualified() != castUnder(s, c->second).first->unqualified())
-                    return "a static_cast to a reference over another type, which the replay converts";
+                    return "a static_cast to a reference over another type, which the replay converts" + castShape(id, s);
                 continue;
             }
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's

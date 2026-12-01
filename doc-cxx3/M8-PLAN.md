@@ -11420,3 +11420,45 @@ The next lane's target: the outer-layer call - a member body calling a function 
 whose deduction the class's binding would have to supply as the outer layer. **Not run:** names.sh (the hour). **Owed to
 Linux:** the identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (selfc 102/102), g++ -Werror,
 subst.sh, the static gates; names.sh both ways on Windows. No accepted lines, no wave-expected rows.
+## R5, slice R5-h: casts (lane m8r5h1, 2026-12-01)
+
+Base 641ff936 (wave m6d-w62 landed). REF built from it on Linux; g++ the probe's oracle. **src/ 51 lines added, 11 deleted**
+(Templates.cpp +49/-11, Templates.h +2). Commits: **6984ee3d, the census split (counts only):** every Cast first reason ends
+"; <form> to <target>" (`Templates::castShape`: `(T)e` known by its `(`, `T(e)`/`T{e}` functional, the four named by name;
+the target the read's type under the binding - a scalar, a pointer, a member pointer, a class, void, a reference, a dependent
+type, no type recorded). **c07663a5, the largest form made:** const_cast and reinterpret_cast take valueCast's path beside
+static_cast, and a cast to a pointer from a pointer passes (`Templates::pointerCast`: neither pointee a class, or one class, or
+void either side) - the same address the lowering's `convert` (or reinterpret's bitcast) makes; refused by name: a pointer
+from what the typed tree does not type a pointer, pointers to functions, pointers to classes apart (a step to a base or back).
+**eec28939:** the operand any scalar but a member pointer (`(void)p`, `(int)e`, `(bool)p`). 963346f7 and f5a2601f move
+subst.sh's template-subst-cast lines (the suffix; its pointer cast made, 5 -> 6) and add the probe. EXCLUSIONS: five
+Templates.cpp citations re-pointed (3453, 3505, 4210, 5774, 6070).
+
+**THE MEASURE** (x86_64-linux, `-templates=subst`, the census env; `boxkit/m8r5h1-cen.sh` with -check, `m8r5h1-cen0.sh`
+without). **The split at 6984ee3d:** self-host member door **664, every one `const_cast` to a pointer** ("a cast other than a
+static_cast to a reference, which the read records no type for" - valueCast took only static_cast's spelling); function door 57,
+all C-style to a scalar (42 an operand not arithmetic, 15 its own type); no static_cast, reinterpret_cast, dynamic_cast or
+functional first reason in the self-host. Suite: member 31 (const_cast to a pointer 23, static_cast to a scalar of its own type
+6, functional 2), function 41 (C-style to a scalar 14, functional `T()` no operand 14, static_cast 5, functional 4, a C-style
+pointer 1, void 1, a functional class 1). **After (eec28939): member door 664 -> 0, function door 57 -> 57** (42 now "an
+operand the typed tree does not type a scalar", 15 own type). **Bodies made (without -check, self-host 102 rc 0): falling back
+74,129 (REF) -> 73,898 - members 35,400 -> 35,150, 250 bodies made**; functions 1,131 unchanged; sfinae-trials +19 (Templates.cpp's
+own growth); member made with no replay 25,807 -> 26,061. The 414 not made moved to a later first reason (chiefly Call's and
+Delete's rows, as R5-a's holds said). **Classes 78,996 made / 0 replayed** = REF (not risen); frame differ 59 = the REF's four
+units (R5-c's (a)); suite classes 2,706 / 23.
+
+**Probe `template-subst-castptr`** (C-style, `Ptr(p)` through a typedef, static_cast to and from `void *`, const_cast,
+reinterpret_cast, `(void)p`, `(bool)p`, `(int)e`): **g++ on Linux (the oracle) = .expected**, cxx3 plain and under the flag =
+.expected; -check=templates subst (8) covered, frame/shell/made (8) equal; 2 replayed - `Ptr(p)` (its own type) and one of
+`flag`'s two specializations, "a cast to a type other than an arithmetic type or void; static_cast to a scalar" (untraced: owed).
+
+**Gate (Linux, at eec28939 against REF 641ff936):** g++ -Werror rc 0; identical.sh x86_64-linux -O0/1/2 **3,147 compared, 0
+differ** plain and under `-templates=subst` (the probe included); run.sh **1,415 passed, 0 failed** plain and under the flag
+(1,037 output, 374 refused as recorded); the FULL self-compile stage 0 **102 of 102** (172 s); tests/subst.sh 5 FAIL on the
+box tree's old script, all template-subst-cast's moved lines (moved by 963346f7 and f5a2601f); with them tests/subst.sh **0 failed** (self 102 of 102,
+ceiling self 26 of 26; it notes 1 count below the record, not re-recorded); static: exclusions
+131 sites 0 uncited / 0 stale, comments 0 over, memory gate, ast-residue, replay-residue, ide rc 0.
+**Owed by name:** the 57 function-door C-style casts (an operand the typed tree does not type: a class or an untyped name);
+`dynamic_cast` (no first reason in either census; `dynamic_cast<void *>` on both ABIs untouched); identical.sh on x86_64-windows,
+arm64-darwin and tms6747 (past the hour); the x86_64-windows censuses; cl /W4 /WX, names.sh, overload.sh. No
+accepted lines, no wave-expected rows.

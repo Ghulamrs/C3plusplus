@@ -335,6 +335,7 @@ public:
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
     bool boundNew(syntax::NodeId id, const Substituted &s) const;     // one the lowering makes from the read's facts, its type bound
+    std::string castShape(syntax::NodeId id, const Substituted &s) const;     // a cast's form and target, for the census (R5-h)
     std::string boundDestructor(syntax::NodeId member, const Type *d, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -346,6 +347,7 @@ public:
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
     std::string conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                  const std::map<std::uint32_t, const Type *> &members, std::string *shape);     // why `?:` replays (R5-g)
+    std::string pointerCast(const Type *v, const Type *to) const;     // why a cast to the pointer `to` from `v` replays (R5-h)
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
     bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const;     // an lvalue of a bound class, by its name or a pointer's
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
