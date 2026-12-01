@@ -3636,6 +3636,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
 // R5-m: the constructor `: m(args)` builds a class member of `mc` by, chosen from the arguments typed under the binding as the
 // replay's constructMember resolves them - one public, not deleted, taking them all as they are; null where `mc` is copied as bytes.
 std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen) {
+    if (movedMember(init, mc, s)) return movedConstructor(mc, chosen);
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
@@ -3662,6 +3663,35 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))
         return "a class member's mem-initialiser by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
+    *chosen = &f;
+    return std::string();
+}
+
+// R5-m: `: m(static_cast<T &&>(x))`, an xvalue of the member's own class `mc` under the binding ([expr.static.cast]/3) - pair's.
+bool Templates::movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::NodeId a = st.node(init).count == 1 ? st.child(init, 0) : syntax::NodeId();
+    if (!a.valid() || st.node(a).kind != syntax::Kind::Cast || st.text(a).compare(0, 12, "static_cast<") != 0) return false;
+    const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator c = p_.refCastTypes_.find(a.v);
+    if (c == p_.refCastTypes_.end()) return false;
+    const std::pair<const Type *, bool> under = castUnder(s, c->second);
+    return under.second && under.first != nullptr && under.first->unqualified() == mc;
+}
+
+// The constructor an xvalue of `mc` builds it by, ranked as an rvalue of its class ([over.ics.rank]/3.2.3: `C &&` over `const C &`).
+std::string Templates::movedConstructor(const Type *mc, const Signature **chosen) {
+    const std::string key = Parser::constructorKey(mc->tag());
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    if (set == nullptr) return "a class member's mem-initialiser from an xvalue of a class with no constructor of its own";
+    if (memberTemplates_.count(key) != 0) return "a class member's mem-initialiser from an xvalue of a class with a constructor template";
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(*set, std::vector<const Type *>(1, mc), "a class member's mem-initialiser from an xvalue", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    const Type *p = f.params.size() == 1 ? f.params[0] : nullptr;
+    if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || p == nullptr || !p->isReference() ||
+        p->referent()->unqualified() != mc || !(p->isRValueReference() || p->referent()->isConst()))
+        return "a class member's mem-initialiser from an xvalue by a constructor not public, with defaults, or other than its move or copy";
     *chosen = &f;
     return std::string();
 }
