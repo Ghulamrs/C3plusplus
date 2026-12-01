@@ -11713,6 +11713,8 @@ broken 95 (baselines). (3) **The injected name in an out-of-line member's parame
 read the qualifier's pattern class as no scope (`!isSpecialization()`) and the shallow pattern holds no injected typedef, so
 `Box` was "this declaration has no type". The pattern class is now the signature's scope and `Lookup::classScopeType` answers
 it for its own template's name ([basic.lookup.unqual]/8, [temp.local]/1); src/ lines unchanged (+4/-4). Case
-`template-outofline-injected` (sum, a `Box` return, a `const Box *`) = clang 19.1.5 on Windows. **Still refused, owed by name:**
+`template-outofline-injected` (sum, a `Box` return, a `const Box *`) = clang 19.1.5 on Windows; **tests/run.sh plain at 484d5477's
+code: 1,401 passed, 0 failed** (1,023 printed, 374 refused as recorded), alone - under the flag, the census and names.sh at it
+owed. **Still refused, owed by name:**
 a nested class's member, `T Box<T>::Peek::look(const Box &)` (the qualifier `Box<T>::Peek` finds no class in the shallow pattern).
 Scripts `boxkit/m8r5ba2-{wb,wj,ws,chain1,chain2,chain3}.sh`.
