@@ -1920,7 +1920,7 @@ private:
     typedef sema::ReadHead ReadHead;
     ReadHead *readHead_ = nullptr;     // R3 3R-j: filled at the `}` of the body that takes `memberLog_`
     unsigned alignasRead_ = 0;     // each `alignas` read, counted
-    MemberRecord *logging_ = nullptr;    // the record of the declaration being read, while its body logs
+    MemberRecord *logging_ = nullptr;     // the record of the declaration being read, while its body logs
     std::map<std::size_t, std::vector<MemberRecord> > *nestedLogs_ = nullptr;     // R3 3R-g: a nested body's own, by its class key
     bool nestedLogging_ = false;     // while a nested body logs into `nestedLogs_`
     bool keysWatched_ = false;     // while its decl-specifiers are read
