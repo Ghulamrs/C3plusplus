@@ -5135,23 +5135,15 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     // Slice 3f: a pack or template parameter its class names in member bodies alone (replayed by name, as instantiate's door
     // asks) is in its tag alone; a partial's scan from its record's bodyAt, past its written arguments (`is_function<R(A...)>`).
     std::vector<std::size_t> sized;
+    std::map<std::size_t, std::size_t> heldBodies;     // 3R-k: each member function's body and mem-initialisers, as the read held them
+    for (const MemberRecord &r : orderOf(start))
+        if (r.bodyTo != 0) heldBodies[r.bodyFrom] = r.bodyTo;
     for (std::size_t t = start, depth = 0; t < p_.tokens_.size(); t++) {
-        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
-        if (depth == 1 && k.is(":") && (was.is(")") || was.is("noexcept")))     // a mem-initializer list, replayed with its body
-            for (int parens = 0; t + 1 < p_.tokens_.size() && !(parens == 0 && p_.tokens_[t + 1].is("{") &&
-                 (p_.tokens_[t].is(")") || p_.tokens_[t].is("}"))); t++)
-                parens += p_.tokens_[t + 1].is("(") || p_.tokens_[t + 1].is("{") ? 1 : p_.tokens_[t + 1].is(")") || p_.tokens_[t + 1].is("}") ? -1 : 0;
-        const Token &at = p_.tokens_[t], &before = p_.tokens_[t > 0 ? t - 1 : 0];
-        if (depth == 1 && at.is("{") && (before.is(")") || before.is("}") || before.is("const") || before.is("volatile") || before.is("override") ||
-                                         before.is("noexcept")))
-            for (std::size_t inner = 0; t < p_.tokens_.size(); t++) {     // a member function's body, to its `}`
-                inner += p_.tokens_[t].is("{");
-                if (p_.tokens_[t].is("}") && --inner == 0) break;
-            }
-        else if (at.is("{")) depth++;
-        else if ((at.is("}") && --depth == 0) || (depth == 0 && at.is(";"))) break;
-        if (t >= p_.tokens_.size()) break;
+        const std::map<std::size_t, std::size_t>::const_iterator held = depth == 1 ? heldBodies.find(t) : heldBodies.end();
+        if (held != heldBodies.end()) { t = held->second - 1; continue; }
         const Token &n = p_.tokens_[t];
+        if (n.is("{")) depth++;
+        else if ((n.is("}") && --depth == 0) || (depth == 0 && n.is(";"))) break;
         if (t > 0 && p_.tokens_[t - 1].is("operator") && !n.is("(")) continue;     // `operator<`, `operator>>`: no bracket
         // A pack expanded in a parameter list, `R(Args...)`, or a template-id's arguments, `X<Ts...>` (3R-k: as the parser read it).
         const bool expanded = p_.packExpanded_.count(t) != 0;

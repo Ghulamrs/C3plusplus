@@ -405,7 +405,7 @@ private:
     // `sawInit`, when given, says the declaration ended at a `;` having passed
     // an `=` at depth zero - which is a static data member of a class template
     // being *defined* out of line, not a member left undefined.
-    bool skipTemplatedDefinition(bool *sawInit = nullptr, bool *sawParen = nullptr);
+    bool skipTemplatedDefinition(bool *sawInit = nullptr, bool *sawParen = nullptr, std::pair<std::size_t, std::size_t> *held = nullptr);
     void skipTemplateArguments();
     // `Box<T>::Box(` or `Box<T>::~Box(`.
     bool atOutOfLineSpecial(std::string *what, std::string *nested = nullptr);
@@ -1937,6 +1937,8 @@ private:
     typedef sema::StaticPlace StaticPlace;
     typedef sema::TypedefPlace TypedefPlace;
     void logStatic(const std::string &name, bool cx);     // R3 3R-b: into `logging_`, at the read
+    void logBody(std::size_t from, std::size_t to) { if (logging_ != nullptr && !nestedLogging_) logging_->bodyFrom = from, logging_->bodyTo = to; }
+    void skipHeldBody() { const std::size_t from = at_; skipBracedBlock(); logBody(from, at_); }     // 3R-k: a member function's, logged
     void logTypedef();
     void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
     int alignasSpecifier();

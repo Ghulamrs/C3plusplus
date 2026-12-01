@@ -400,8 +400,9 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
 // From here to the `;` that ends the declaration, or to the `}` that closes
 // the body. Nothing inside is looked at - that is what "no instantiation"
 // means. Answers whether a body was there.
-bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen) {
+bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen, std::pair<std::size_t, std::size_t> *held) {
     bool body = false, initialiser = false;
+    if (held != nullptr) *held = std::make_pair(std::size_t(0), std::size_t(0));     // 3R-k: its body, from `:` or `{` to past `}`
     int depth = 0, parens = 0;
     if (sawInit != nullptr) *sawInit = false;
     if (sawParen != nullptr) *sawParen = false;
@@ -418,12 +419,19 @@ bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen) {
         if (depth == 0 && parens == 0 && peek().is("=") && !opName) initialiser = true;
         if (sawInit != nullptr && depth == 0 && peek().is("=") && !opName) *sawInit = true;
         if (sawParen != nullptr && depth == 0 && peek().is("(")) *sawParen = true;
+        if (held != nullptr && held->first == 0 && depth == 0 && parens == 0 && !initialiser && at_ > 0 &&
+            (peek().is("{") || peek().is("try") || (peek().is(":") && (tokens_[at_ - 1].is(")") || tokens_[at_ - 1].is("noexcept")))))
+            held->first = at_;
         // Braces after that `=` are a list, `C<T>::arr[2] = { 1, 2 };`, and no body.
         if (peek().is("{")) { depth++; body = body || !initialiser; at_++; continue; }
         if (peek().is("}")) {
             at_++;
             // A function try block's handlers follow its braces and are the body too.
-            if (--depth == 0 && !(body && peek().is("catch"))) { consume(";"); return body; }
+            if (--depth == 0 && !(body && peek().is("catch"))) {
+                if (held != nullptr && held->first != 0 && body) held->second = at_;
+                consume(";");
+                return body;
+            }
             continue;
         }
         if (peek().is(";") && depth == 0) { at_++; return body; }

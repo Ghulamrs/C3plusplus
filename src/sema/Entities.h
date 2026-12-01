@@ -182,6 +182,7 @@ struct MemberRecord {
     std::size_t assertComma;
     std::uint32_t assertCond;
     bool usingWritten;     // 3R-k: it begins `using` (a using-declaration, an alias, a member alias template)
+    std::size_t bodyFrom, bodyTo;     // 3R-k: a member function's held body, its mem-initialisers' `:` (or `{`, `try`) to past its `}`; 0 if none
 };
 
 // R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.

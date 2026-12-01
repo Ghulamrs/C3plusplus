@@ -120,7 +120,9 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
             }
         }
     at_ = mt.afterParams;
-    mt.defined = skipTemplatedDefinition();
+    std::pair<std::size_t, std::size_t> held;
+    mt.defined = skipTemplatedDefinition(nullptr, nullptr, &held);
+    if (held.second != 0) logBody(held.first, held.second);
     if (!mt.defined && (!mt.classParams.empty() || mt.isConstructor))
         src_.fail(mt.pos, std::string("a ") + (mt.isConstructor ? "constructor template" :
                           "member function template of a class template") + " declared inside "
@@ -676,7 +678,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using") });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using"), 0, 0 });
             logging_ = &log->back();
         }
 
@@ -812,7 +814,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     tag, itemStart, local, constructorKey(tag),
                     signatureAddedUnder(constructorKey(tag), sigAt) });
                 markInlineBody(pendingBodies_.back().which);
-                skipBracedBlock();
+                skipHeldBody();
                 continue;
             }
             expect(";");
@@ -863,7 +865,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     tag, itemStart, local, destructorKey(tag),
                     signatureAddedUnder(destructorKey(tag), sigAt) });
                 markInlineBody(pendingBodies_.back().which);
-                skipBracedBlock();
+                skipHeldBody();
                 continue;
             }
             expect(";");
@@ -954,7 +956,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             friends_[tag].push_back(
                 lookup_.lookupSignature(fd.name, fparams, fvariadic, fd.pos).symbol);
             // A definition ends at its '}' and has no ';' to consume.
-            if (friendHasBody) skipBracedBlock();
+            if (friendHasBody) skipHeldBody();
             else expect(";");
             continue;
         }
@@ -1374,7 +1376,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                         tag, itemStart, local, tag + "::" + d.name,
                         signatureAddedUnder(tag + "::" + d.name, sigAt) });
                     markInlineBody(pendingBodies_.back().which);
-                    skipBracedBlock();
+                    skipHeldBody();
                     heldBody = true;
                     break;
                 }
