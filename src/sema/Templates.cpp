@@ -3352,8 +3352,9 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     int raised = 0;
     std::vector<int> laid;
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
-    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + p_.src_.where(p_.tokens_[body.start].pos)]++;
-    const std::string place = p_.src_.where(p_.tokens_[body.start].pos) + ": ";     // a guarded member's frame or pads apart fail it
+    const std::string where = p_.src_.where(p_.tokens_[body.start].pos);
+    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where]++;
+    const std::string place = where + ": ";     // a guarded member's frame or pads apart fail it
     if (!apart.empty() && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's frame apart: " + apart);
     if (!apart.empty()) return;
     Specialization sp;
