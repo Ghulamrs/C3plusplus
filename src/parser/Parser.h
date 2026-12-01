@@ -649,6 +649,8 @@ private:
     // A literal's token, and the type a C-style cast names, by node: what typing either reads.
     std::unordered_map<std::uint32_t, std::size_t> literalTokens_;
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
+    const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
+    const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none
     // What a sizeof, alignof or noexcept node folded to, and its type: the constant the adapter writes (M2.12).
     std::unordered_map<std::uint32_t, std::pair<long long, const Type *> > keywordValues_;
     std::unordered_map<std::uint32_t, const Type *> sizeofTypes_;     // R3 3R-d: a read's dependent `sizeof(T)`, its T
