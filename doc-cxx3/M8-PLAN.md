@@ -12052,6 +12052,30 @@ waited 17 min in `~/slot`): the next Call kind is the 689 above or REF's type-de
 name, 428 a free function). **Owed by name:** cl, names.sh, overload.sh, clang's .expected. No accepted lines, no
 wave-expected rows.
 
+## R5, slice R5-c: step 13 (lane m8r5c19, 2026-12-02)
+
+Base 9f83dc59 (m8-r5c11's tip), Linux only, REF a g++ build of 9f83dc59. Scripts `boxkit/m8r5c19-*.sh`, log
+`boxkit/m8r5c19-handover.md`. **src/ 4 lines added, 2 deleted** (Templates.cpp). **49902c48:** `callArgTypes` takes a call
+argument as its callee declares the result - `T &` an lvalue of T (a reference in the argument list), any other a prvalue, a
+non-class one's cv dropped ([expr]/6); `T &&` and void still refuse by name; five EXCLUSIONS Templates.cpp citations +2.
+**THE MEASURE** (the `-check=templates` census, NEW 49902c48 and REF over NEW's 102 sources, x86_64-linux, rc 0 all): **0 bodies
+made** - falling back 105,499 = REF; frame and made lines equal REF's (classes 79,953 / 0 replayed). The 689 (and ADL's 353)
+only moved to the new wording: **the argument call has no chosen function at all** - substShape visits a call before its
+arguments, so the body's `calls` holds none yet, and the read records none for a dependent call; a reference return was never
+what stopped them. **1e8ca05e** names that case apart ("a call whose function the body and the read have not chosen", counts
+only); its census (102 rc 0): **all 689 and ADL's 353 are that case**, frame differ 440 = REF, made differ 252 = REF; the
+rest of the dependent-name rows as step 12's (subscript 489, holds a call 348, returns a class or reference 245, conditional 202,
+...). **The next step:** visit a call's argument calls first (or rank the argument call in callArgTypes), then this
+widening applies. Probe `template-subst-depref` (members called by dependent name over `int &`, `const int &`, `const int`,
+`const Pt` and `T &` results, a void member as a statement; 1a094ec9 dropped its `static_cast`s, R5-h's own-type row):
+**g++ on Linux = .expected ("36 6" / "52 12 8")**, LF; NEW plain and `-templates=subst` -O0/1/2 = .expected; REF/NEW `-S`
+under the flag 0 lines on four targets at -O0/1/2; -check: 14 members covered, frame and made 14 equal, 2 classes 0 replayed
+- REF the same (its calls are not where the self-host's stop). **Gate (Linux, 49902c48):** g++ -Werror rc 0; identical.sh
+against REF under `-templates=subst` -O0/1/2: x86_64-windows+x86_64-linux 9,648 compared 0 differ, arm64-darwin+tms6747 6,432 /
+0; the FULL self-compile **102 of 102** (210 s); run.sh **1,438 / 0** plain and under the flag; **tests/subst.sh 0 failed** (typed 1,063 / 0
+both levels, self 102/102, ceilings 17/17 and 26/26; it notes 1 count below the record - not re-recorded, no door moved).
+**Owed by name:** identical.sh plain on arm64-darwin and tms6747 (past the hour), cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
