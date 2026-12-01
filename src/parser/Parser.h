@@ -1917,6 +1917,8 @@ private:
     std::vector<MemberRecord> *memberLog_ = nullptr;     // taken by the first class body after `memberLogFrom_`: the read's own
     std::size_t memberLogFrom_ = 0;
     MemberRecord *logging_ = nullptr;     // the record of the declaration being read, while its body logs
+    std::map<std::size_t, std::vector<MemberRecord> > *nestedLogs_ = nullptr;     // R3 3R-g: a nested body's own, by its class key
+    bool nestedLogging_ = false;     // while a nested body logs into `nestedLogs_`
     bool keysWatched_ = false;     // while its decl-specifiers are read
     void loggedKey(bool isEnum) {
         if (logging_ == nullptr || !keysWatched_) return;
@@ -1929,7 +1931,7 @@ private:
     typedef sema::TypedefPlace TypedefPlace;
     void logStatic(const std::string &name, bool cx);     // R3 3R-b: into `logging_`, at the read
     void logTypedef();
-    void logNested(std::vector<MemberRecord> &log) const;     // 3R-c, at the read's `}`
+    void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
     int alignasSpecifier();
     void refuseWeakAlignas(int asked, const Type *t, std::size_t pos);
     void declareStaticLocal(const std::string &name, const Type *type,

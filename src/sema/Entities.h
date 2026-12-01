@@ -176,6 +176,7 @@ struct MemberRecord {
     std::size_t enumEnd;     // 3R-e: the `enum` at enumAt: its `}`, its name, each enumerator with its `= value`'s node (0 if none)
     std::string enumTag;
     std::vector<std::pair<std::string, std::uint32_t> > listed;
+    std::vector<std::pair<std::string, std::size_t> > nestedNames;     // 3R-g: each one's name, and its key's position
 };
 
 struct TypedefName {

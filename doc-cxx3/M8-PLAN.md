@@ -11054,3 +11054,49 @@ replay-residue rc 0, ide up to date. **Owed by name (past the hour):** identical
 x86_64-windows, arm64-darwin and tms6747; the -check=templates censuses at 3d6848d2 (suite and self-host, both ABIs) and
 the split after the shape; run.sh plain and static re-run at 3d6848d2; cl /W4 /WX, names.sh, overload.sh; clang's
 .expected for the probe. No accepted lines, no wave-expected rows.
+
+## R3, slice 3R-g: nested classes as pattern Types (lane m8r3rg, 2026-12-01)
+
+Base 148ff6b4 (main, m6d-w61 landed). REF built from 148ff6b4 on Linux. **Linux only.** Commits **3c6eefb4** (the record and the
+door, the re-read kept where no record was kept, with its census), **ba590527** (the re-read, its jump and the census deleted;
+replay-residue re-recorded), **e18fc95e** (a nested body's by-path classes recorded however their class names them), this entry
+(with EXCLUSIONS.md: 27 citations moved by `boxkit/m8r3rb-excl.py`, the new refusal cited). src/ +78 / -30 over the base
+(Templates.cpp +55 / -17, ParserType.cpp +17 / -9, Templates.h +4 / -1, Parser.h +3 / -1, Entities.h +1).
+
+**The record.** At the read, a nested body logs too (`Parser::nestedLogs_`, keyed by its class key; `nestedLogging_` keeps a member
+template's `layered` as before), and `MemberRecord::nestedNames` keeps each by-path class's name and position, so Sema reads no
+token for it. `Templates::keepNested` keeps each of nestedByPath's classes by its key as the outer class is kept: its read Type
+`readTag::N`, its functions, its held bodies (those inside its braces), its typedefs and its own order record, and so on down.
+**The door.** staticsFromRead makes `tag::N` by `classFromRead(..., enclosing)` - no specialization, the read's local name and
+`enclosing` as the parser's head sets them, `completeClass` as before - under the class's binding, its bodies in 3ac's place.
+In a nested body, logNested records a class however its own class names it (the outer level keeps 3R-c's rule): the first
+commit 2 tree left `Outer<T>::Mid::Deep` (named in Mid's `both()`) off Mid's record, and two cases aborted (map::at).
+
+**THE MEASURE** (census without the check, suite, `boxkit/m8r3rg-cen.sh`, `m8r3rg-sum.sh`). **The census of commit 1's record
+beside the re-read (tree 4a058754): nested record asked 18, disagree 0, absent 0 on both ABIs** (14 nested classes hold nothing of
+their own, 4 hold one nested class). **On e18fc95e, against the REF 148ff6b4 (both ABIs alike): re-entries "a nested class"
+18 -> 0; made-class re-entries 1,415 -> 1,409** - the nested class's door runs staticsFromRead of its own, so "a member
+enumeration" 215 -> 217 and staticsFromRead's bind 1,182 -> 1,192 (a nested class holding anything binds again; the re-read had
+read those inside its own jump, uncounted). **Classes made 2,686 / replayed 23 / again 0 = the REF's; the nonzero-rc units the REF's
+set** (x86_64-linux 376, x86_64-windows 400, the same sets by hash). **replay-residue 101 / 16 / 24 / 6 -> 101 / 15 / 24 / 6**
+(at-jumps -1, re-recorded by `--record`). **Not reached: staticsFromRead's bind 1,182 -> 0 and binds -1**: the bind serves the
+member enumeration's jump (lane m8r3re's 3R-e) and 3R-d's shape (d) re-read, both still in this base; with 3R-e in, the bind is
+reached only by shape (d) (0 on the suite and self-host), and the nested door's own bind should go with it (it binds again under
+the outer class's binding). The self-host has no nested class by path (0 before), so its census is unchanged by construction.
+
+**Gates** (Linux, e18fc95e's src against the REF). **g++ -Werror clean** (the census tree, ba590527's and e18fc95e's builds);
+**identical under the flag at -O0: x86_64-linux 1,043 / 0, x86_64-windows, arm64-darwin and tms6747 4,172 / 0 differ**; static:
+**exclusions rc 0 (131 sites, 0 uncited, 0 stale)**, comments 0 over, memory gate and ast-residue rc 0, **replay-residue --check rc
+0 at 101 / 15 / 24 / 6**, ide up to date. (ba590527 alone: identical plain x86_64-windows -O0 2,086 / 0; under the flag 4 differ -
+the two aborting cases, mended by e18fc95e.) **The FULL self-compile 102 of 102 (166 s); run.sh -templates=subst 1,409
+passed, 0 failed** (1,031 printed, 374 refused as recorded).
+
+**What must not change.** 3ac's body order (the bodies inserted where the re-read's were); a nested class's names (`tag::N`, its
+enclosing class); its held bodies keyed to it (bodyKey, retagged from `readTag::N`). Frozen and untouched: 4m-4s, R3's other slices
+(member enumerations are lane m8r3re's); no new `p_.tokens_[` or `p_.at_ =` in src/sema.
+
+**Owed.** identical at -O1 / -O2 on four targets both ways and plain at -O0 on the other three (plain is identical by
+construction: nothing logs without the flag); run.sh plain; subst.sh; the `-check=templates` censuses (class differ, frame
+differ) both ABIs and the self-host census; on Windows cl /W4 /WX, names.sh and overload.sh. Commit 1 (3c6eefb4) was not built
+alone: its fallback is the census tree's code, and one census print shares a line with the next statement (legal; undone by
+ba590527). No accepted lines, no wave-expected rows. Re-measure: `boxkit/m8r3rg-{ship,build,cen,sum,gate}.sh`.
