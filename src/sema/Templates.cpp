@@ -1509,8 +1509,8 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s) const {
 bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     if (p_.syntaxTree_.node(id).kind != syntax::Kind::Delete || p_.syntaxTree_.node(id).count != 1 || i == p_.newFacts_.end() ||
-        i->second.made == nullptr || !i->second.why.empty() || i->second.array || i->second.symbol.empty() || !p_.dependentType(i->second.made))
-        return false;
+        i->second.made == nullptr || !i->second.why.empty() || i->second.array || i->second.symbol.empty())
+        return false;     // a read that typed its class already is made from the same facts, its own
     Deleted f;
     f.made = substitute(s, i->second.made).type;
     const Type *u = f.made != nullptr && !p_.dependentType(f.made) ? f.made->unqualified() : nullptr;
