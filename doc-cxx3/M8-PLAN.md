@@ -11327,3 +11327,26 @@ ceiling self 26 of 26; it notes 1 count below the record, not re-recorded); stat
 `dynamic_cast` (no first reason in either census; `dynamic_cast<void *>` on both ABIs untouched); identical.sh on x86_64-windows,
 arm64-darwin and tms6747 (past the hour); the x86_64-windows censuses; cl /W4 /WX, names.sh, overload.sh. No
 accepted lines, no wave-expected rows.
+
+## R5, slice R5-h, second step: a downcast to the bound class (lane m8r5h2, 2026-12-01)
+
+Base a6a5f08e (m8-r5i6), merged with m8-r5h1 (141a64e9: Templates.h both sides' declarations, both plan entries, five
+Templates.cpp citations to the merged lines). Windows only. **src/ 30 lines added, 9 deleted** (Templates.cpp +27/-4,
+Templates.h +2/-1, ParserExpr.cpp +5/-1, Parser.h +3/-2, Entities.h +1/-1). **ebca9419, the downcast:** `Templates::pointerCast`
+takes a `static_cast` from a pointer to a base to a pointer to a bound class derived from it - `Templates::downcastBy` asks the
+parser's own `downcastOffset` (the derived class under the binding, the base's offset in it, accessible steps), and the lowering's
+`toBase` (cast) steps back by that offset with the null check where it is nonzero; a way down through a virtual base ("a
+static_cast down from a virtual base") and a cast taking const off replay, where the parser refuses them by name. A C-style,
+const_cast or reinterpret_cast between classes still replays. **The frame:** the read's `static_cast` to a pointer with a dependent
+side logs a 'C' step (`FrameEvent::from`, the operand's type); `layFrame` lays it as downcastPointer's `char *` slot ('a') where
+the bound offset is nonzero, else no step; an operand the binding does not carry, cast to a class pointer, refuses the frame by
+name. EXCLUSIONS: five Templates.cpp citations +23 (3584, 3636, 4341, 5905, 6201). Probe `tests/cases/template-subst-downcast.cpp`
+(First<T> - the base first; Second<T> - Pad first, the base at a nonzero offset, a null kept null, const; `Self<T>::from` casting
+to itself; deletes through both; lifetime.h) **written, its clang .expected owed and so not committed**.
+**Nothing measured: gate m6dw64g's GATE-WINDOWS-BUSY.txt held the Windows box from the lane's start (17:06) past 17:43, so no
+cl build ran.** **Owed (Windows, all of it):** cl /W4 /WX; the probe by clang 19.1.5 (.expected, LF), plain and under the flag,
+the ledger 0, -check (frame equal, classes 0 replayed); the census without the check at 141a64e9 and at ebca9419 (falling back
+72,136 at a6a5f08e; the bodies made, the next first reason named); with the check (the cast row 1,907 at a6a5f08e, classes 0
+replayed, frame differ 0); run.sh both ways alone; overload.sh both ways; exclusions --check; names.sh. **Owed to Linux:** g++
+-Werror (FrameEvent's two brace sites both carry `from`), identical.sh four targets both ways, the FULL self-compile, subst.sh,
+the static gates. Scripts `boxkit/m8r5h2-{wb,wj,ws,pr,cen}.sh` (chain: wb w, wj pr w, copy, excl, cenn, cen, run, overload).
