@@ -11995,6 +11995,26 @@ printed, 374 refused as recorded), alone; **at e6d74b71 1,409 passed, 0 failed**
 **Owed to Linux:** identical.sh four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates (comments: each group added is one line). No accepted lines, no wave-expected rows.
 
+## R5, slice R5-c: the held callee (lane m8r5c14, 2026-12-02)
+
+Base cea597ea (branch m8-r5c12). Windows only; **no box job ran**: gate m6dw66g's GATE-WINDOWS-BUSY.txt stood from 01:12 (box
+clock) through the lane's two bounded waits (40 turns of 30 s each, refused at 01:43 and 02:04, nothing started). **src/ 0 lines.**
+**THE MEASURE, not taken:** (1) run.sh plain and overload.sh both ways at cea597ea stay owed; (2) the cause is read from the
+code, not yet counted. **The cause, in one sentence:** the frame that differs is the caller's - its replay folds a const
+arithmetic local whose initialiser calls the held static callee (`const int bf = height(..) - height(..)` in `__tree::rebalance`,
+m8r5c4's trace), `Constexpr::instantiateForConstant` replays that held body there and then (`replayInlineBodies`), and the
+callee's whole frame ('p' .. 'q') lands inside the caller's replay where the read has its next block. Neither slot counts nor a
+constant folded wrongly: an inlined callee's frame. **Why e6d74b71 clears it:** `memberFrame` (the -check path) does not ask
+`foldsHeld`, which already keeps the same bodies replayed in the made path (`makeMember`) - at 51c5adfc the census without
+-check showed those 325 as foldsHeld's "a const local's initialiser calling a held member body" (never made), while -check
+laid their frames against the replay's; heldBody's refusal in substShape keeps them out of both. **The hold is kept**, and the
+count is owed: boxkit/m8r5c14-h/Templates.cpp (d568c405's file + a census key naming each nested-frame differ's body and
+whether foldsHeld refuses it) with boxkit/m8r5c14-{wb,ws,chain}.sh builds work\m8r5c14h and runs the -check census; the claim
+holds if every nested-frame differ is folds=yes. **The mend owed, to make the 325:** the made path makes each held callee
+foldsHeld names ahead, by `instantiateForConstant` as the replay does, before the caller (the emission order the replay has),
+and memberFrame drops a nested 'p' .. 'q' run made ahead from the replay's steps before layFrame; then heldBody's refusal
+goes. **Owed (Windows):** the above, run.sh plain, overload.sh both ways, names.sh. **Owed to Linux:** as m8r5c12's entry.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
