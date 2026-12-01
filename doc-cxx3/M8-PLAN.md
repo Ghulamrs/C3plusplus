@@ -11553,3 +11553,40 @@ re-run after a collision of two of this lane's runs in one directory voided the 
 **Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; the self-host census on
 x86_64-windows; the two-base over-refusal above.
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-f, second step: a class returned by value (lane m8r5f2, 2026-12-01)
+
+Base ab65eaa0 (m8-r5c9), Linux only (g++ the oracle), REF a g++ build of ab65eaa0. **src/ 5 lines added, 2 deleted**
+(Templates.cpp). Scripts `boxkit/m8r5f2-*.sh`, the log `boxkit/m8r5f2-handover.md`.
+**c7622f02, the shape:** implicitMemberCall's "a member call through `this` of a function returning a class" (442 self-host first
+reasons at m8r5c9) passes a callee returning a complete class by value: the call's result is the lowering's temporary as any
+call's - `classResult`, `destroyedResult` destroying it at the full expression's end, `elidedLocal` building a class with a copy
+of its own straight into `T x = f(t);` - all read from the typed tree's record (the chosen function type under the binding), so
+nothing new is recorded. A reference return, an incomplete class or a union stay refused by name. **What must not change holds by
+construction:** a body's own `return` is untouched - buildReturned's forms and `pendingReturnBuilt_`'s 1-4 stay the replay's.
+**THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW c7622f02 against REF ab65eaa0; 102 rc 0 both): **the 442 calls
+made - 0 bodies made**: every one of the 442 bodies holds a later refusal - **440 "a dependent-name call the definition's lookup
+found nothing for, which ADL alone would answer" (1,224 -> 1,664)** and 2 "a function template's call, which the class's binding
+would ask as the outer layer"; falling back 105,300 = REF; member covered 35,571 = REF; classes **79,592 / 0 replayed** both;
+**frame differ 439 = REF**; made differ 252 = REF. **The next to make: the ADL-only dependent-name call (1,664).** The body's own
+by-value return (R5-f's 21: by name 15 + 2 + 1, a member 3, `subst`'s 4 "a bound class returned by value") is not begun: the
+read's `return` of a dependent class has no `returnBuilt_` record, and NRVO needs the local laid in the caller's object at its
+declaration - a Typer record under the binding, owed.
+Probe `template-subst-thisclass` (tests/cases/lifetime.h; `Maker<L>`'s `copyOf(x)` discarded, a member read off it, `T c =
+copyOf(x)`, `with(x)` the bound class itself, `drop`; `Plain<P>`'s `swapped(x)` a plain class): .expected = **g++ on Linux**, LF.
+g++ = plain = under the flag = .expected ("6 / 3 / 21 2", **LEDGER built=5 gone=5 live=0 double=0 phantom=0 over=0 lost=0**);
+REF/NEW -S under the flag 0 lines; classes 2 made / 0 replayed; its 8 member bodies replayed by later reasons, named: the callees'
+by-value return (NRVO) 3, a class local by value 2, a member read off a call's result 2, and `drop`'s lone `copyOf(x);` 1 as "a
+dependent-name call of a member ...; its callee a dependent name" (the read's record of that call did not reach implicitMemberCall
+- owed: why `use`'s same call does and `drop`'s does not).
+**Gate (Linux):** g++ -Werror rc 0; static: exclusions 131 sites 0 uncited / 0 stale (five Templates.cpp citations +3, 385e4121),
+outside() 554 = baseline, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to date;
+FULL self-compile stage 0 **102 of 102** (177 s).
+**tests/subst.sh 0 failed, one whole run on the final tree** (run under the flag -O0/-O2 1,425 / 0, typed 1,050 / 0 both, self
+102/102, ceilings 17/17 and 26/26; it notes one count below the record - not re-recorded); run.sh **1,425 / 0** plain and under the
+flag; **identical.sh against REF, -O0/-O1/-O2, plain and under `-templates=subst`: x86_64-windows (both spellings) and
+x86_64-linux 9,531 compared, 0 differ; arm64-darwin and tms6747 6,354 compared, 0 differ** each way (the run.sh and identical legs
+over c7622f02's probe; 0a555d93's two added members ran in subst.sh and the probe leg).
+**Owed by name:** cl, names.sh, overload.sh; the -check=templates suite censuses on both ABIs; the self-host census on
+x86_64-windows.
+No accepted lines, no wave-expected rows.
