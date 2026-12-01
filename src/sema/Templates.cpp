@@ -1354,7 +1354,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
     if (v != nullptr && v->isReference()) v = v->referent();
-    if (pointer) return pointerCast(v, to);
+    if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
     if (v->unqualified() == to->unqualified())
@@ -1363,17 +1363,32 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
 }
 
 // R5-h: a cast to a pointer from a pointer, neither pointee a class or both one class - the same address, which the
-// lowering's convert makes; a step to a base or back, a function pointer and an integer's address replay.
-std::string Templates::pointerCast(const Type *v, const Type *to) const {
+// lowering's convert makes; and a static_cast from a base to its class, which toBase steps back by the base's offset.
+std::string Templates::pointerCast(const Type *v, const Type *to, bool stat) const {
     if (v == nullptr || !v->isPointer())
         return "a cast to a pointer from what the typed tree does not type a pointer, which the replay converts";
     const Type *a = v->pointee()->unqualified(), *b = to->pointee()->unqualified();
     if (a->isFunction() || b->isFunction()) return "a cast between pointers to functions, which the replay converts";
+    bool viaVirtual = false;
+    if (stat && downcastBy(v, to, &viaVirtual) >= 0) {
+        if (v->pointee()->isConst() && !to->pointee()->isConst()) return "a static_cast down that takes const off, which the replay refuses";
+        return std::string();
+    }
+    if (viaVirtual) return "a static_cast down from a virtual base, which the replay refuses";
     if ((a->isStructOrUnion() || b->isStructOrUnion()) && a != b && !a->isVoid() && !b->isVoid())
         return "a cast between pointers to classes apart, which the replay steps to a base or back";
     if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
     return std::string();
+}
+
+// [expr.static.cast]/11: the offset of `v`'s pointee class in `to`'s, a base of it the parser's static_cast steps back
+// from (downcastOffset), or -1 - `viaVirtual` set where the way down is through a virtual base.
+int Templates::downcastBy(const Type *v, const Type *to, bool *viaVirtual) const {
+    if (!v->isPointer() || !to->isPointer()) return -1;
+    const Type *a = v->pointee()->unqualified(), *b = to->pointee()->unqualified();
+    if (!a->isStructOrUnion() || !b->isStructOrUnion() || a == b) return -1;
+    return p_.downcastOffset(to->pointee(), v->pointee(), viaVirtual);
 }
 
 // `o.m` or `p->m`: its object a name of a bound class (`.`) or of a pointer to one (`->`), or `*p` or `p[i]` of such a
@@ -2816,6 +2831,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (!u->isPointer() || p_.destructorOf(u->pointee()) == nullptr) continue;
             r.kind = 'a', r.type = u;
         }
+        if (r.kind == 'C') {     // a read's static_cast of a dependent pointer: downcastPointer's held pointer where it steps back
+            const Type *to = need(s, r.type).type, *v = need(s, r.from).type;
+            if (to == nullptr || p_.dependentType(to)) return "a cast's held pointer: a type the binding does not carry";
+            bool viaVirtual = false;
+            if (v == nullptr || p_.dependentType(v)) { if (to->pointee()->unqualified()->isStructOrUnion()) return "a cast's operand: a type the binding does not carry"; continue; }
+            if (downcastBy(v, to, &viaVirtual) <= 0) continue;
+            r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
+        }
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) return "the read's " + step + " where the replay has " + frameStepName(y.kind);
@@ -3112,7 +3135,7 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     std::size_t end = out.size();
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || p_.target_.microsoftNames()) return out;
-    const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0 };
+    const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
     return out;
 }
