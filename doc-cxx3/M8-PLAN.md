@@ -11672,9 +11672,9 @@ typed.sh's "copied record" for selfnode and typedefid, copy 4 -> 0. **c3e0199a:*
 ledger class's with a copy of its own (g++ on Linux = .expected "7 56", built=3 gone=3). src/ 12 lines added, 5 deleted.
 **Gate (Linux, NEW 788b7bd2 + c3e0199a unless named):** g++ -Werror rc 0 (and at b1a5ae68); selfnode, typedefid, membertemp plain and
 under the flag at -O0/1/2 = .expected (12/12); **run.sh 1,427 passed, 0 failed, plain and under the flag**; **identical.sh under the
-flag x86 9,549 / 0 differ**; tests/subst.sh: run -O0/-O2 1,427 / 0, typed.sh 2 failed (selfnode, typedefid - mended by b1a5ae68,
+flag x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0 (b1a5ae68)**; FULL self-compile 102 of 102 (178 s, b1a5ae68); tests/subst.sh: run -O0/-O2 1,427 / 0, typed.sh 2 failed (selfnode, typedefid - mended by b1a5ae68,
 copy=0 measured per case, typed.sh not re-run whole), and "door class-members shape 12, above the record of 11" (a body made now
 that the two return: the ceiling wants `SUBST_RECORD=1`, not re-recorded here).
-**Owed by name:** identical under the flag arm64+tms6747 and plain on four targets; subst.sh whole on b1a5ae68 and the ceiling
-re-record; the census h (bodies made, frame differ against 439); the FULL self-compile; static gates; cl, names.sh, overload.sh;
+**Owed by name:** identical plain on four targets; subst.sh whole on b1a5ae68 and the ceiling re-record; the census h (bodies
+made, frame differ against 439); static gates; cl, names.sh, overload.sh;
 the parser's refusal of the statement `iterator(data, j);` (stricter than the standard).
