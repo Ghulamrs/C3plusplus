@@ -3677,15 +3677,29 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr) return "a class member's mem-initialiser from an xvalue of a class with no constructor of its own";
     const std::vector<const Type *> argTypes(1, mc);     // an xvalue travels to deduction as its type, a prvalue's spelling
-    if (templateDeduces(key, argTypes)) return "a class member's mem-initialiser from an xvalue a constructor template deduces for";
+    // A deduced template's parameter is then `C &&` at best, which ties with a written `C(C &&)` that wins as no template
+    // ([over.match.best]/1.6), or a binding ranked below it ([over.ics.rank]/3.2.3, 3.2.6).
+    const Signature *mv = p_.classes_.moveConstructorOf(mc);
+    const bool moves = mv != nullptr && !mv->fromTemplate && mv->params[0]->referent() == mc->unqualified();
+    if (!moves && templateDeduces(key, argTypes)) return "a class member's mem-initialiser from an xvalue a constructor template deduces for";
     *chosen = nullptr;     // the compiler's trivial copy, as memberConstructor's bytes from a reference to the class
-    if (p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) return std::string();
+    if (p_.classes_.copyConstructorOf(mc) == nullptr && mv == nullptr) return std::string();
+    // A candidate over another class converts the xvalue (derived-to-base or user-defined), ranked below the copy or move's
+    // identity binding ([over.ics.rank]/2, /3.2) - so it is no candidate here, and the choice below must be that identity.
+    std::vector<std::size_t> own;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &g = p_.lookup_.functions_[(*set)[k]];
+        const Type *q = g.params.size() == 1 ? g.params[0] : nullptr;
+        const Type *c = q == nullptr ? nullptr : (q->isReference() ? q->referent() : q)->unqualified();
+        if (c == nullptr || !c->isStructOrUnion() || c == mc->unqualified() ||
+            (q->isReference() && !q->isRValueReference() && !q->referent()->isConst())) own.push_back((*set)[k]);
+    }
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser from an xvalue", &best);
+    const std::string ranked = rankedBest(own, argTypes, "a class member's mem-initialiser from an xvalue", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     const Type *p = f.params.size() == 1 ? f.params[0] : nullptr;
-    if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || p == nullptr || !p->isReference() ||
+    if (f.access != Access::Public || f.deleted || f.fromTemplate || p_.overload_.leastArguments(f) != f.params.size() || p == nullptr || !p->isReference() ||
         p->referent()->unqualified() != mc || !(p->isRValueReference() || p->referent()->isConst()))
         return "a class member's mem-initialiser from an xvalue by a constructor not public, with defaults, or other than its move or copy";
     *chosen = &f;
