@@ -1786,8 +1786,8 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     return std::string();
 }
 
-// R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class with no type-dependent part:
-// the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it on `this`.
+// R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class (`f(t)` may be
+// type-dependent): the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it.
 std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                           std::size_t *chosen, const Type **full) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1817,7 +1817,8 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
     if (!(ft->returns()->isVoid() || ft->returns()->isScalar()))
         return ft->returns()->isReference() ? "a member call through `this` of a function returning a reference" : "a member call through `this` of a function returning a class";
-    bool refs = false;
+    bool refs = (st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;     // ranked: the read's choice may not stand
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) refs = refs || (st.node(st.child(call, c)).marks & syntax::TypeDependent) != 0;
     for (std::size_t q = 1; q < ft->params().size(); q++) {
         if (!ft->params()[q]->isScalar() && !ft->params()[q]->isReference()) return "a member call through `this` of a function over a class argument";
         refs = refs || !ft->params()[q]->isScalar();
@@ -1827,13 +1828,14 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.isVirtual || f.deleted || f.returns != ft->returns()) continue;
-        // A reference parameter: the set ranked over the bound argument types as requestCall ranks it, the read's choice its best,
-        // each reference binding its lvalue as it is (bindsAsItIs) - a class's by `&` alone.
+        // A reference parameter or a type-dependent argument: the set ranked over the bound argument types as requestCall ranks it,
+        // the read's choice its best, each reference binding its lvalue as it is (bindsAsItIs) - a class's by `&` alone.
         std::vector<const Type *> argTypes;
         std::size_t best = (*set)[k];
         const std::string why = refs ? callArgTypes(call, s, &calls, &argTypes) : std::string();
-        if (!why.empty()) return "a member call through `this` over a reference argument: " + why;
-        const std::string ranked = refs ? rankedBest(*set, argTypes, "a member call through `this` over a reference argument", &best) : std::string();
+        if (!why.empty()) return "a member call through `this` over a reference or type-dependent argument: " + why;
+        const std::string ranked = refs ? rankedBest(*set, argTypes, "a member call through `this` over a reference or type-dependent argument", &best)
+                                        : std::string();
         if (!ranked.empty()) return ranked;
         if (refs && (best != (*set)[k] || !bindsAsItIs(f, argTypes)))
             return "a member call through `this` over a reference that binds no lvalue of its type as it is, or ranked apart from the read";
@@ -2088,9 +2090,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
                 const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
                 bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
-                                self->second.what == Parser::Resolved::Call && self->second.hasThis && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
-                for (std::uint32_t c = 0; implicit && c < n.count; c++)
-                    implicit = (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+                                self->second.what == Parser::Resolved::Call && self->second.hasThis;
+                // A type-dependent argument: `f(t)` by a name the read resolved, ranked under the binding by implicitMemberCall.
+                bool dependent = (n.marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
+                for (std::uint32_t c = 1; c < n.count; c++)
+                    dependent = dependent || (p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
+                if (implicit && dependent && (viaThis || (p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0)) implicit = false;
                 if (implicit) {
                     const Type *full = nullptr;
                     const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full);
