@@ -5720,12 +5720,13 @@ Templates.cpp/.h only, both sides kept (castShape beside boundReturn; memberShap
 conditionalCensus_; both substShape calls keep bodyReturns_ and take r5i3's `&deletes`); M8-PLAN both sides; EXCLUSIONS ours,
 then 947a7c63 re-points nine citations to their messages (ParserExpr.cpp 1695, 2122, 2415, 3806; Templates.cpp 3860, 3912,
 4617, 6185, 6481). The pre-gate found: make comments 1 over (r5i3's Deleted comment, Templates.h) - 303d7c67; subst.sh's advisory
-"4 counts below the record" - the ceiling's re-record is owed (below); 9c3902e9 writes wave-expected's twelve rows,
+"4 counts below the record" - the ceiling re-recorded on Linux (SUBST_RECORD=1, 0 failed): doors class-members 13,788 ->
+13,817, functions 4,068 -> 4,096, member-templates 547 -> 548, partial-members 671 -> 675 (the new probes; shapes unchanged); 9c3902e9 writes wave-expected's twelve rows,
 conditional-char-arms on four targets at -O0/1/2 (m8-cond's [expr.cond] fix, measured by lane m8cond: those outputs alone differ,
 plain and subst). **Measured on Linux at 034be584+303d7c67+947a7c63:** g++ -Werror rc 0; exclusions 131 sites 0/0, comments 0
 over, memory-gate, ast-residue --check (node-refs 298), replay-residue --check 100/14/24/6, ide all rc 0; FULL self-compile 102
 of 102 (183 s); subst.sh 0 failed (typed 1,052/0 both levels; ceilings cases 17/17, self 26/26; 6,249 bodies replayed) with the
 advisory above; c90.sh 447 passed 0 failed, 9 refused as recorded. Census (no -check, x86_64-linux self-host): **falling back
-70,816 -> 65,821**, classes 80,489 made, 0 replayed. **Owed by the lane's hour (slots shared with m8r5l1):** SUBST_RECORD=1
-subst.sh and its ceiling commit; run.sh plain and subst; identical.sh against 92386000 on four targets -O0/1/2 plain and subst
+70,816 -> 65,821**, classes 80,489 made, 0 replayed. **Owed by the lane's hour (slots shared with m8r5l1):** subst.sh re-run on
+the recorded ceiling; run.sh plain and subst; identical.sh against 92386000 on four targets -O0/1/2 plain and subst
 (the rows are m8cond's measure, not re-measured on the merged tree).
