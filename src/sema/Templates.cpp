@@ -2116,6 +2116,25 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
+            case Kind::Sizeof: {     // R5-l: folded by the read, or at its recorded type's size under the binding (Typer::record)
+                const std::string &t = p_.syntaxTree_.text(id);
+                const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = p_.sizeofTypes_.find(id.v);
+                const Type *m = z != p_.sizeofTypes_.end() && t.compare(0, 9, "sizeof...") != 0 ? need(s, z->second).type : nullptr;
+                bool evaluated = false;     // a call, `new` or lambda in the operand: what the replay's unevaluated read makes, unasked
+                for (std::vector<syntax::NodeId> in(1, id); !in.empty() && n.count != 0; ) {
+                    const syntax::NodeId o = in.back();
+                    in.pop_back();
+                    const syntax::Kind k = p_.syntaxTree_.node(o).kind;
+                    evaluated = evaluated || k == Kind::Call || k == Kind::New || k == Kind::Lambda || k == Kind::Other;
+                    for (std::uint32_t c = 0; c < p_.syntaxTree_.node(o).count; c++) in.push_back(p_.syntaxTree_.child(o, c));
+                }
+                if (t.compare(0, 6, "sizeof") != 0 || t.compare(0, 9, "sizeof...") == 0 || evaluated)
+                    return std::string("a 'sizeof' in the body") + literalShape(id) + (evaluated ? ", over a call, `new` or lambda" : "");
+                if (p_.keywordValues_.count(id.v) != 0) continue;
+                if (m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid())
+                    return std::string("a 'sizeof' in the body") + literalShape(id) + ", its type not complete under the binding";
+                continue;
+            }
             case Kind::New: case Kind::Delete:
                 if (boundNew(id, s)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);

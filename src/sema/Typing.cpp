@@ -183,6 +183,10 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (parts != p_.forParts_.end()) tree_.setForParts(t, parts->second);
     const auto k = p_.keywordValues_.find(id.v);
     if (k != p_.keywordValues_.end()) tree_.setFolded(t, k->second.first, TypeTable::id(k->second.second));
+    const auto z = p_.sizeofTypes_.find(id.v);     // R5-l: a read's dependent `sizeof` at its type's size under the binding (substShape)
+    if (!binding_.empty() && k == p_.keywordValues_.end() && z != p_.sizeofTypes_.end() && p_.types_.type(bound(TypeTable::id(z->second)))->isComplete() &&
+        !p_.dependentType(p_.types_.type(bound(TypeTable::id(z->second)))) && p_.syntaxTree_.text(id).compare(0, 9, "sizeof...") != 0)
+        tree_.setFolded(t, p_.types_.type(bound(TypeTable::id(z->second)))->size(p_.target_), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).folds && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d's
         tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).values.at(id.v)) - 2147483648LL, TypeTable::id(tree_.node(t).type));
     // A case label's value as the parser folded it ([stmt.switch]/2), on the `case` node.
