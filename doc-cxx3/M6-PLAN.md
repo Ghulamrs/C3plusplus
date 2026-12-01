@@ -5742,3 +5742,24 @@ for a freed slot, R5-c's qualified calls across `using ::x`, R5-i steps 2-3 (cla
 m6dw64g's three failures: two library/name differences (.nonames) and the C6000 simulator's argc 0 (the case now reads
 `argc >= 0`). **Self-host falling back about 70,816 -> 65,821 (linux);** classes replayed suite 23, self-host 0. wave-expected
 emptied.
+
+**Wave m6d-w65: the batch, 2026-12-01 (lane m8w65f).** On main 003328f1: m8-r5c10 1872d1b5 (395fdfba; the chain of R5-l's
+dependent sizeof and true/false, R5-c9's type-dependent `f(t)`, R5-f2's class return through implicitMemberCall, R5-c10's
+adlOnlyCall and `Overload::adlKeys`), m8-r5h2 f2d5b5fd (d09bb7ae; R5-i6's boundDelete `need()`, the downcast with `downcastBy`
+and castRecord Keyed) and, added by the coordinator, m8-def1 e4fdf8db (841fd1fa; bindReference decays a string literal first,
+the implicit-member test through Lookup::findMemberOwner). src conflicts in Templates.h only, both sides kept (Deleted beside
+literalShape/sizedUnder; armUnder/conditionalShape beside pointerCast's `stat` and downcastBy); M8-PLAN both sides; EXCLUSIONS
+ours, then ee55a1ea and ad9f7983 re-point nineteen citations to their messages (ParserExpr.cpp, Overload.cpp 720, Templates.cpp
++146). wave-expected: two `#` lines, def1's two new cases and the batch's seven probes. The pre-gate found subst.sh's door
+functions shape 55 above the record 54 (r5c10's branch had recorded 55; the merge kept ours): the ceiling re-recorded on Linux
+(9d95b7bc, SUBST_RECORD=1, 0 failed): functions 4,096 -> 4,103 bodies, shape 54 -> 55; class-members 13,817 -> 13,865.
+**Measured on Linux at ad9f7983 (+9d95b7bc's record):** g++ -Werror rc 0; exclusions 131 sites 0/0, comments 0 over,
+memory-gate, ast-residue --check (node-refs 298), replay-residue --check 100/14/24/6, ide all rc 0; FULL self-compile 102 of
+102 (175 s); subst.sh (the record run) 0 failed: run 1,436/0 both levels, typed 1,061/0, ceilings 17/17, self 102/102 and
+26/26, 6,336 bodies replayed; run.sh 1,436/0 plain and under the flag. identical.sh against 003328f1 at -O0/1/2: subst x86
+9,630 compared / 18 differ, arm64+tms6747 6,420 / 12; plain the same 9,630/18 and 6,420/12 - every differing output is
+template-literal-to-pointer-ref or template-second-base-call (m8-def1's two new cases, which 003328f1 refuses), each target
+and level; no other output differs. Census (no -check, x86_64-linux self-host): 102 units rc 0; **falling back
+65,821 -> 62,236**; classes 79,953 made, 0 replayed. Frame differ is a -check census count, not taken here (each branch's own
+-check census measured it equal to its REF).
+**Owed:** Windows (cl /W4 /WX, names.sh, overload.sh, win-structure) in the wave gate.
