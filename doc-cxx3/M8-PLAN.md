@@ -11526,7 +11526,7 @@ ParserType.cpp +2 / -2, Entities.h +1).
 0 replayed / 0 again, falling back 105,400 (members 61,560, sfinae-trials 35,696, functions 5,115, member-templates 1,388, defaults
 985, constexpr-ahead 656), frame differ 6, class differ 75, differ md5 a03c891dff48 and `replayed:` reason md5 ca334facc9e4 both.
 **Gate (Windows, cl):** cl /W4 /WX **0 warnings**; exclusions **131 sites, 0 uncited, 0 stale** (Templates.cpp 6321 -> 6318, 6025
--> 6022; ParserType.cpp's lines unmoved). run.sh plain at 42f93cde: in boxkit/m8r3rl-handover.md; **not run (the hour):** run.sh
-under the flag, overload.sh both ways, the suite census. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+-> 6022; ParserType.cpp's lines unmoved). run.sh plain at 42f93cde **1,392 passed, 0 failed**; **not run (the hour):** run.sh
+under the flag (started 00:26, stopped by PID at the hour), overload.sh both ways, the suite census. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows.
 Scripts `boxkit/m8r3rl-{chain,chain3,wb,wj,ws,cen}.sh`.
