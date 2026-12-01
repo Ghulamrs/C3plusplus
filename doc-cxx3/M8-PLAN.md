@@ -11564,3 +11564,19 @@ Base 05bd9219. **Windows only** (cl). Commits **67675787** (src/ +3 / -3: Parser
 frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not md5 1ccaab7f5767 - equal. cl /W4 /WX 0 warnings; exclusions 131 / 0 / 0.
 **Not run (gate m6dw66g's marker held Windows 01:12-02:20):** measure (1) (2c964759 vs 3e14dcd7), the self-host census, run.sh both
 ways, overload.sh. Left of the first scan: `expanded` 2, `ttId` 3, the skips 5, the rest; idArg 11, ownId 2. Owed to Linux as before.
+
+## R3, slice 3R-k: step 3, second part (lane m8r3ro, 2026-12-02)
+
+Base 33464ec5. **Windows only** (cl). Commits **f8e4a2b3** (the step) and **1bbe45ea** (its revert): src/ net 0.
+- **Measure (1), the owed, at 33464ec5 (x86_64-windows):** run.sh **1,392 passed, 0 failed** under `-templates=subst` and plain (each
+  alone); overload.sh **46 / 0** both ways. **Self-host census -check over 33464ec5's 102 sources, NEW (33464ec5) = REF (3e14dcd7):**
+  102 units rc 0, made 79,830 / replayed 0 / again 0, falling back 105,419, frame differ 6, class differ 75, differ md5 a03c891dff48,
+  why-not md5 da198de85a5a both. cl /W4 /WX 0 warnings (3e14dcd7, 33464ec5, f8e4a2b3).
+- **The step, tried and reverted.** classShape's `expanded` and `ttId` asked of two parser records - `packExpanded_` (templateArguments'
+  `R...`, packParameter, a call's `name...`) and `templateNamed_` (templateArguments' template-name unless after `::`,
+  templateTemplateArgument's unqualified name) - with the `open` bracket stack deleted: replay-residue **tokens 75 -> 70**, `--check` rc 0,
+  exclusions 131 / 0 / 0. **Suite census -check over f8e4a2b3's sources: NEW made 2,728 / replayed 28, class differ 29 (md5 2a8903838d33)
+  against REF (33464ec5) made 2,733 / replayed 23, class differ 31 (md5 a3fcc4e9b182) - NEW != REF**: five classes now replay "a pack or
+  template parameter, bound by name", among them closure-temporary-lifetime's `class (2)`. A place the scan saw lexically that neither
+  record holds (a read the parser skipped or reads elsewhere - a dependent id, a lambda's head); the next step finds which, by unit,
+  from `work\m8r3rol\cen-{osco,nsco}`'s successor. Tokens stay 75. **Owed to Linux** as before. Scripts `boxkit/m8r3ro-{chain,chain3,wb,wj,wj2,ws,cen,dif}.sh`.
