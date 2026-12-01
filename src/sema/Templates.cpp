@@ -1030,6 +1030,22 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
     return -1;
 }
 
+// R5: a name of an object - a data member (implicit `this`), a static member or a global - an lvalue, or `m[i]` of such a name
+// or a local, built in over a pointer or an array as the binding types it ([expr.prim.id]/2, [expr.sub]/1); else -1.
+int Templates::objectCategory(syntax::NodeId a) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool element = st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2;
+    const syntax::NodeId of = element ? st.child(a, 0) : a;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(of.v);
+    if (st.node(of).kind != syntax::Kind::Name || r == p_.resolutions_.end()) return -1;
+    const Parser::Resolved::What w = r->second.what;
+    if (!element) return w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember || w == Parser::Resolved::Global ? 1 : -1;
+    if (w != Parser::Resolved::Member && w != Parser::Resolved::StaticMember && w != Parser::Resolved::Global && w != Parser::Resolved::Local) return -1;
+    const Type *b = p_.types_.type(Typer(p_).typeUnder(of, " argument"));
+    if (b != nullptr && b->isReference()) b = b->referent();
+    return b != nullptr && (b->isPointer() || b->isArray()) ? 1 : -1;
+}
+
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
@@ -1058,11 +1074,16 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
                 if (st.node(id).kind == syntax::Kind::Call) return "a call a function template may answer over an argument that holds a call";
                 for (std::uint32_t k = 0; k < st.node(id).count; k++) work.push_back(st.child(id, k));
             }
-            const int lvalue = argumentCategory(st, a);
-            if (lvalue < 0) return "a call a function template may answer over an argument whose value category the read does not decide here";
+            int lvalue = argumentCategory(st, a);
             Bound under;
             under.s = s;
             bound_[" argument"] = under;
+            if (lvalue < 0) lvalue = objectCategory(a);
+            if (lvalue < 0) {
+                bound_.erase(" argument");
+                return std::string("a call a function template may answer over an argument whose value category the read does not decide here: a ") +
+                       syntax::kindName(st.node(a).kind);
+            }
             t = p_.types_.type(Typer(p_).typeUnder(a, " argument"));
             bound_.erase(" argument");
             if (t == nullptr || t->isReference()) return "a call a function template may answer over an argument the typed tree does not type";
