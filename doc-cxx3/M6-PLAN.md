@@ -5763,3 +5763,10 @@ and level; no other output differs. Census (no -check, x86_64-linux self-host): 
 65,821 -> 62,236**; classes 79,953 made, 0 replayed. Frame differ is a -check census count, not taken here (each branch's own
 -check census measured it equal to its REF).
 **Owed:** Windows (cl /W4 /WX, names.sh, overload.sh, win-structure) in the wave gate.
+
+**m6d-w65's wave landed, 2026-12-01 (gate m6dw65g at 6caed37f against main 003328f1, its names and win-structure steps re-run
+with -k at ffa4f16d: 40 passed, 0 failed; 24 rows) - the fourth batch, three chains.** m8-r5c10 (R5-l, R5-c9, R5-f2, R5-c10),
+m8-r5h2 (R5-i6, R5-h1, the downcast and its castRecord mend), m8-def1 (two refusals stricter than the standard: `push("hi")`
+to a `const T &` decays first; a second base named by its name - the 24 rows are their two cases, clang's answer). Gate
+m6dw65g's two failures were names of recorded kinds (.nonames for template-subst-adlcall, -delete-incomplete, -downcast).
+**Self-host falling back about 65,821 -> 62,236 (linux);** classes replayed suite 23, self-host 0. wave-expected emptied.
