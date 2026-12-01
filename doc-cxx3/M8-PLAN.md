@@ -10907,3 +10907,34 @@ FULL self-compile 102 of 102; g++ -Werror; subst.sh; run.sh on the C6000; static
 replay-residue). **Owed on Windows:** names.sh both ways; run.sh on this commit's own tree. **Next:** `==`/`<` need the
 operator templates' deduction made as requestCall makes a call's (the 173 and 76); `std::move`'s argument category typed.
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-c step (2): a free call with a dependent part - not landed (lane m8r5c5, 2026-12-01)
+
+Base ef313702 (m8-r5d2), Windows only (cxx3-msvc.exe built with cl, clang 19.1.5 the oracle). **No src commit**: the shape is a
+patch, `boxkit/m8r5c5-movearg.patch` (Templates.cpp +17/-2 in callArgTypes, EXCLUSIONS' four Templates.cpp citations +15: 3385,
+3437, 4142, 5946), with the probe `template-subst-movearg` untracked in the lane's worktree. The Windows gate m6dw62g held the box
+08:28-08:50, a third of the hour.
+**The shape:** callArgTypes decides an argument's category by more forms - `this` a prvalue, a global named an lvalue (an
+enumerator a prvalue), `p[i]` over a local's or global's pointer or array (typed under the binding) an lvalue; the refusal left
+names the argument's kind (census split). Its first form also took a data member by name and `m[i]` over a member array; it was
+narrowed because a member's type is the read class's, not typed under the binding.
+**THE MEASURE** (x86_64-windows self-host, 102 units rc 0, `-templates=subst -check=templates`, `boxkit/m8r5c5-vcen.sh`,
+`m8r5c5-wcen.sh`): the value-category first reason ("a call a function template may answer over an argument whose value
+category the read does not decide here", every one a `std::move` call: callee "a qualified name, unresolved") is **375** at
+ef313702. The narrowed shape moves **none of them**: by form **249 a data member by name, 126 `m[i]` over a member** - none
+global, local or `this`. The first form moved all 375 (Call first reasons 15,076 -> 14,701; "a qualified name, unresolved" 829
+-> 454) and **made 0 bodies** (falling back 104,671 -> 104,675: the 375 met a later first reason); the narrowed one 104,680.
+Classes **78,722 / 0** and frame differ 0 in all three trees. Callee shapes at the base, member door: a qualified free function
+7,118 (all "a call with a type-dependent argument or a dependent-name callee" - nondependentCall finds no function template of
+the name, so these never reach templateCandidates: the next thing to trace), a dependent name 3,344, a static member 969.
+**A finding at the base:** under `-templates=subst`, ef313702's cxx3 refuses `std::move` over an `int` in a template body -
+`std::move(items[1])`, `std::move(one)`, `std::move(g)`, `std::move(p[1])` each "'move' is a function template and no
+specialization of it could be made for these arguments" (`boxkit/m8r5c5-t1.cpp`, -DQA..QD; plain runs each right). The probe
+meets it too, so it cannot pass under the flag until that is mended; and its plain run differs from clang where `Box<M>(a, b, c)`
+copies its by-value class arguments (cxx3 left to right, clang's Microsoft ABI right to left - the probe must pass references).
+**Gate:** cl /W4 /WX 0 warnings on the first form (165 s), the base (435 s) and the narrowed form (285 s); `python tools/exclusions
+--check` 130 sites, 0 uncited, 0 stale on the first form (+13; the narrowed +15 not checked). run.sh and overload.sh ran on the
+first form's tree only, which is not the patch: **owed** on the patch's tree, with the census of the suite.
+**Next:** the `std::move` refusal at the base; the type of a data member under the binding (the 375); why the 7,118 qualified
+calls are not taken as a function template's (fnTemplates_ by the unqualified name). Owed to Linux as every R5 step. No accepted
+lines, no wave-expected rows.
