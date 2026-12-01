@@ -3,39 +3,3 @@
 # x86_64-linux, x86_64-windows (both spellings), arm64-darwin; <level> 0, 1 or 2. identical, identlnx, identwin,
 # identa64 and emit pass only when the outputs that differ from the wave's base (-w) are exactly these rows; cycles
 # lets a WORSE row through only for a case named here at tms6747 2. A wave empties this file when it lands.
-functional-cast-two-arguments tms6747 0 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments tms6747 1 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments tms6747 2 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments x86_64-linux 0 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments x86_64-linux 1 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments x86_64-linux 2 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments x86_64-windows 0 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments x86_64-windows 1 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments x86_64-windows 2 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments arm64-darwin 0 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments arm64-darwin 1 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-functional-cast-two-arguments arm64-darwin 2 a two-argument functional cast as an expression statement - main refused it as a declaration ([stmt.ambig]); g++'s answer, clang's owed
-template-outofline-injected tms6747 0 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected tms6747 1 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected tms6747 2 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected x86_64-linux 0 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected x86_64-linux 1 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected x86_64-linux 2 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected x86_64-windows 0 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected x86_64-windows 1 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected x86_64-windows 2 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected arm64-darwin 0 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected arm64-darwin 1 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected arm64-darwin 2 an out-of-line member's parameter naming its class by the injected name - main refused it ('this declaration has no type'); clang's answer
-template-outofline-injected-nested tms6747 0 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested tms6747 1 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested tms6747 2 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested x86_64-linux 0 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested x86_64-linux 1 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested x86_64-linux 2 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested x86_64-windows 0 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested x86_64-windows 1 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested x86_64-windows 2 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested arm64-darwin 0 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested arm64-darwin 1 the same, one nested class further - main refused it; clang's answer
-template-outofline-injected-nested arm64-darwin 2 the same, one nested class further - main refused it; clang's answer

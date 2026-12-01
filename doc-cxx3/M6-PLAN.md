@@ -5770,3 +5770,12 @@ m8-r5h2 (R5-i6, R5-h1, the downcast and its castRecord mend), m8-def1 (two refus
 to a `const T &` decays first; a second base named by its name - the 24 rows are their two cases, clang's answer). Gate
 m6dw65g's two failures were names of recorded kinds (.nonames for template-subst-adlcall, -delete-incomplete, -downcast).
 **Self-host falling back about 65,821 -> 62,236 (linux);** classes replayed suite 23, self-host 0. wave-expected emptied.
+
+**m6d-w66's wave landed, 2026-12-02 (gate m6dw66g at ad242030 against main 37a84ffc, its names step re-run with -k at 64c0b0e6:
+40 passed, 0 failed; 36 rows) - the fifth batch, three branches.** m8-r5e1 (R5-e: a made `return T(x)` built as the parser's
+return of a constructed class), m8-stmt (`T(a, b);` an expression, [stmt.ambig]), m8-r5ba (R5-b's access asked of the bound class:
+x86_64-windows 2,623 access first reasons -> 0, +2,548 bodies made; an out-of-line member's injected-name parameter, plain and
+nested). The pre-gate found replay-residue tokens 100 -> 101 (72c918ad's second `p_.tokens_` read in the frame census) - mended
+in 96d20889. The 36 rows are the three cases main refused. Gate m6dw66g's one failure: names of a recorded kind (.nonames).
+**Self-host falling back (x86_64-windows) about 63,350 after the access step;** classes replayed suite 23, self-host 0.
+wave-expected emptied.
