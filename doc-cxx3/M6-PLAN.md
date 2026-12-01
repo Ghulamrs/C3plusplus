@@ -5650,3 +5650,9 @@ differ, met cxx3.exe mid-relink after the mend's header was copied in - "Permiss
 (x86_64-windows) all made, **replayed 0**; **falling back on the self-host 86,029 / 86,109** (86,012 / 86,092 at m6d-w60: +17
 each, the self-host's sources grew by dt15's code); suite falling back 6,765 (6,761); class differ 0 units.
 Windows (lane m8wo8, at 5d4f2d89): cl /W4 /WX 0 warnings; names.sh 1,042 passed 0 failed plain and under -templates=subst.
+
+**m6d-w61's wave landed, 2026-12-01 (gate m6dw61g at 6cd85d36 against main 707f78d5: 40 passed, 0 failed, no rows; 52
+minutes).** dt15: an operator template is a candidate only from the enclosing, using-directive and associated namespaces
+([over.match.oper]/3; `Templates::operatorTemplates`, `Lookup::associatedPrefixes`) - **R4's over-acceptances 1 -> 0; R4
+(M8.5, two-phase lookup) closed.** No library case's output changed. Classes replayed suite 23, self-host 0; self-host
+falling back 86,029 (the self-host compiles dt15's own code). wave-expected emptied.
