@@ -1677,10 +1677,11 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
         if ((r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary) || (t != nullptr && !lv && t->unqualified()->isStructOrUnion()))
             return "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken";
     }
-    if (x->isVoid() && y->isVoid()) return *shape = "two void arms", std::string();
-    if ((x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified()) return *shape = "scalar arms of one type", std::string();
-    if (x->isArithmetic() && y->isArithmetic()) return *shape = "arithmetic arms by the usual conversions", std::string();
-    if (x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified()) return *shape = "pointer arms of one type", std::string();
+    *shape = x->isVoid() && y->isVoid() ? "two void arms"
+           : (x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified() ? "scalar arms of one type"
+           : x->isArithmetic() && y->isArithmetic() ? "arithmetic arms by the usual conversions"
+           : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type" : "";
+    if (!shape->empty()) return std::string();
     if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types, which [expr.cond]/6's composite pointer type meets";
     if (x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified())
         return lx && ly ? "a 'conditional' of two lvalues of one class, whose use the made path does not yet hold apart from a copy"

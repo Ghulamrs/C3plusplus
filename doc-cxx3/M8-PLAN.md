@@ -10957,3 +10957,29 @@ sixteen citations (ParserType.cpp +4: 2140, 2161, 2204, 2217, 2232, 2239, 2299, 
 +3: 3138, 3190, 3895; +52: 5748), comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date.
 **Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); the REF's x86_64-windows censuses (the new tree's are above).
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-g: `?:` from two typed arms (lane m8r5g1, 2026-12-01)
+
+Base f306429d, Windows only (cl; clang 19.1.5 the oracle). **src/ 126 lines added, 4 deleted** (Templates.cpp +121/-4,
+Templates.h +5). Commits 90fe5cf4 (the shape) and the one after (its returns made self-compilable). memberShape's blanket
+refusal is gone; substShape's second pass judges every member door `?:`, and a function door's whose read record the
+binding does not carry, by `Templates::conditionalShape` over `armUnder` (each arm typed under the binding from the read's
+record of a name, member or call, the bound class's member, a made call's function, a literal, a built-in operator).
+**Made:** two void arms, scalar arms of one type, arithmetic arms by the usual conversions, pointer arms of one type (an
+lvalue of scalars too). **Refused by name:** two lvalues of one class (cppp2's const-apart class arm stays the replay's), a
+class prvalue arm, class arms by [expr.cond]/3, pointer arms of two types, an arm building a class temporary, an untyped arm.
+Census line `-check=templates conditional (N): <shape>`; bodyHolds no longer counts `?:` by kind.
+
+**THE MEASURE (90fe5cf4, x86_64-windows self-host census, -templates=subst -check=templates):** member-door `?:` first
+reasons **4,208 (R5-a) -> 205** (all "a void and a value, an enumeration and another type, or a scalar and a pointer or null
+constant"); `?:` made in bodies that passed: scalar arms of one type 202. Member covered 18,637; falling back 104,887;
+classes **78,908 made / 0 replayed**; frame differ 0. **But 101 of 102 units rc 0: Templates.cpp refused** - cxx3 itself
+lowers no `return *shape = "...", std::string();` ("a class copied on return from what is not an object"); the second
+commit rewrites those returns (not rebuilt in the hour), so the falling back above lacks one unit. The base's census (hc),
+the suite censuses (sw, sc) were running at the hour's end: the bodies made against the base are **owed**.
+**Probe `template-subst-conditional`:** clang 19.1.5 = .expected = cxx3 plain; member (15) covered, frame/shell/made (15)
+equal, 4 classes made / 0 replayed; made: one type 9, usual conversions 3, pointer 2, void 1. cl /W4 /WX **0 warnings**.
+**Owed:** rebuild at the second commit, the censuses against the base, run.sh both ways, overload.sh, exclusions --check
+(citations +118: 3430, 3482, 4187, 6040, by reading), names.sh; Linux: identical four targets both ways, censuses, the
+FULL self-compile, g++ -Werror, subst.sh, static gates. The gate m6dw62g held the box until 08:50. No accepted lines, no
+wave-expected rows.
