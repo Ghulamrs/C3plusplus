@@ -131,7 +131,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     if (!mt.defined) mt.declaredAt = mt.afterParams;
     // The pattern Itanium spells, read once here under the class's binding: its own parameters stand for themselves (M8.2).
     // R3 3R-h: in a class read's own body its parameters come after the class's, so the class door substitutes the class's alone.
-    mt.layered = logging_ != nullptr;
+    mt.layered = logging_ != nullptr && !nestedLogging_;
     std::vector<const Type *> self(mt.params.size());
     for (std::size_t i = 0; i < self.size(); i++) self[i] = types_.templateParam(static_cast<int>((mt.layered ? mt.classParams.size() : 0) + i));
     std::string patternName;
@@ -189,8 +189,7 @@ void Parser::logTypedef() {
 
 // R3 3R-c: at the read's `}`, each `struct N { ... };` staticsFromRead reads by path, on the record that holds its key: in a struct
 // with no access label before it and no member template after it, N named nowhere else, no template in it.
-void Parser::logNested(std::vector<MemberRecord> &log) const {
-    const std::size_t start = memberLogFrom_;
+void Parser::logNested(std::vector<MemberRecord> &log, std::size_t start) const {
     std::size_t open = start, end = start;
     while (open < tokens_.size() && !tokens_[open].is("{") && !tokens_[open].is(";")) open++;
     if (!tokens_[start].is("struct") || open >= tokens_.size() || !tokens_[open].is("{")) return;
@@ -221,7 +220,7 @@ void Parser::logNested(std::vector<MemberRecord> &log) const {
         for (std::size_t i = close + 2; i < end && plain; i++) plain = !tokens_[i].is("template");     // 3ac: a function after it, held in place
         MemberRecord *on = nullptr;
         for (MemberRecord &r : log) if (r.start <= t) on = &r;
-        if (plain && on != nullptr) on->nested.push_back(std::make_pair(t, close));
+        if (plain && on != nullptr) on->nested.push_back(std::make_pair(t, close)), on->nestedNames.push_back(std::make_pair(tokens_[t + 1].text, tokens_[t].pos));
         t = close;
     }
 }
@@ -649,10 +648,16 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     // **Where this class's own members begin.**
     const std::size_t ownFrom = members.size();
 
-    // R3 3R-a: the read's own body takes `memberLog_` (a base's, made at its head, lies before it); a nested one logs nothing.
-    std::vector<MemberRecord> *const log = memberLog_ != nullptr && at_ > memberLogFrom_ ? memberLog_ : nullptr;
+    // R3 3R-a: the read's own body takes `memberLog_` (a base's, made at its head, lies before it); 3R-g: a nested one its own.
+    std::vector<MemberRecord> *log = memberLog_ != nullptr && at_ > memberLogFrom_ ? memberLog_ : nullptr;
+    std::size_t logFrom = memberLogFrom_;
+    const bool nestedLog = log == nullptr && nestedLogs_ != nullptr && logging_ != nullptr && keysWatched_ &&
+                           logging_->classKeyAt != static_cast<std::size_t>(-1);
     if (log != nullptr) memberLog_ = nullptr;
-    struct LogScope { Parser *p; MemberRecord *was; bool watched; ~LogScope() { p->logging_ = was; p->keysWatched_ = watched; } } logScope = { this, logging_, keysWatched_ };
+    else if (nestedLog) logFrom = logging_->classKeyAt, log = &(*nestedLogs_)[logFrom], log->clear();
+    struct LogScope { Parser *p; MemberRecord *was; bool watched, nested; ~LogScope() { p->logging_ = was; p->keysWatched_ = watched; p->nestedLogging_ = nested; } }
+        logScope = { this, logging_, keysWatched_, nestedLogging_ };
+    nestedLogging_ = nestedLog || (nestedLogging_ && log == nullptr);
     logging_ = nullptr;
     keysWatched_ = false;
     const auto logged = [&]() {     // the last record's growth, at the next declaration or the `}`
@@ -668,7 +673,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {} });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, {} });
             logging_ = &log->back();
         }
 
@@ -1475,7 +1480,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         if (!heldBody) expect(";");
     }
     logged();
-    if (log != nullptr) logNested(*log);
+    if (log != nullptr) logNested(*log, logFrom);
     expect("}");
     classStack_.pop_back();
 

@@ -173,6 +173,7 @@ struct MemberRecord {
     std::vector<StaticPlace> placed;     // 3R-b: each static data member it declared
     std::vector<TypedefPlace> typedefsAt;
     std::vector<std::pair<std::size_t, std::size_t> > nested;     // 3R-c: a nested class read by path, its key and `}`
+    std::vector<std::pair<std::string, std::size_t> > nestedNames;     // 3R-g: each one's name, and its key's position
 };
 
 struct TypedefName {
