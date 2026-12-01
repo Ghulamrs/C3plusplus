@@ -10817,3 +10817,6 @@ substShape's Call case the bound class's own static function of the read's signa
 dependentCall's), refused by name when the class declares none; probe template-subst-staticcall (three specializations each
 printing their own statics; .expected by hand, g++ owed); four EXCLUSIONS citations +14. Not committed: build, probe, census,
 identical, selfc, run.sh, subst.sh owed.
+x86_64-windows censuses (06:17): suite classes **2,687 / 23**, no class or frame line differs (made (114), shell (9)); self-host
+102 rc 0, classes **78,722 / 0**, the static-member refusal 969, **no frame differ** (made (98)) - the 59 frame differ are
+x86_64-linux's alone. The units' .t files are kept on Linux in ~/m8r5c3c-n-*.
