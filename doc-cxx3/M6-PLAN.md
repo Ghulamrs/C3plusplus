@@ -5656,3 +5656,17 @@ minutes).** dt15: an operator template is a candidate only from the enclosing, u
 ([over.match.oper]/3; `Templates::operatorTemplates`, `Lookup::associatedPrefixes`) - **R4's over-acceptances 1 -> 0; R4
 (M8.5, two-phase lookup) closed.** No library case's output changed. Classes replayed suite 23, self-host 0; self-host
 falling back 86,029 (the self-host compiles dt15's own code). wave-expected emptied.
+
+**Wave m6d-w62: the batch, 2026-12-01 (lane m8w62f).** On main 148ff6b4: m8-r5c1, m8-r5d1, m8-3re, af82c9d9 (subst.sh's R5-d
+suffix lines), m8-r5d2 (05dca196) and m8-r5m1 (f531ad07). The coordinator's pre-gate check on Linux found three; each to 0:
+(1) typed.sh under -templates=subst failed template-subst-classcompare at -O0 and -O2 (copy=11, "the record the instantiation
+chose") - R5-d2's alone (05dca196 fails the same): boundCall records a Binary's as a Call, recordDiffers expected a Callee;
+9142cb97 asks it as a Call. (2) ast-residue node-refs 298 -> 300: R5-d2's `Overload::ranked(const Expr &)` (.cpp and .h) beside
+`rankArgument(const Expr &, ...)`; 6aa08907 deletes the latter, its five callers `rankArgument(ranked(e), param)` - 298 again
+(EXCLUSIONS Overload.cpp 719 -> 715). (3) subst.sh's "4 counts are below the record": 902adc2d re-records subst-cases.ceiling's
+doors - class-members read 13,712 -> 13,747, functions 4,016 -> 4,029, member-templates 541 -> 542, partial-members 659 -> 663;
+reasons, shapes and subst-self.ceiling unchanged. **Measured on Linux at 6aa08907 (+902adc2d) against 148ff6b4:** g++ -Werror
+0 warnings; exclusions 130 sites 0/0, comments 0 over, memory-gate, ast-residue (node-refs 298), replay-residue all rc 0; FULL
+self-compile 102 of 102 (175 s); run.sh **1,414 passed 0 failed** plain and under -templates=subst; **subst.sh 0 failed, no
+advisory** (typed 1,039/0 both levels; ceilings cases 16/16, self 26/26); identical x86_64-linux -O0 1,048 compared **0 differ**
+plain and under the flag - no rows for wave-expected.
