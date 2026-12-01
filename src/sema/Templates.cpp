@@ -1815,8 +1815,11 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     if (!own || p_.dependentType(ft)) return "a member call through `this` of a function the binding does not carry";
     if (ft->isVariadicFn()) return "a member call through `this` of a function with variadic arguments";
     if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
-    if (!(ft->returns()->isVoid() || ft->returns()->isScalar()))
-        return ft->returns()->isReference() ? "a member call through `this` of a function returning a reference" : "a member call through `this` of a function returning a class";
+    // R5-f: a class returned is the call's temporary, the lowering's as any call's (classResult; destroyedResult at the full end).
+    const Type *rt = ft->returns();
+    if (rt->isReference()) return "a member call through `this` of a function returning a reference";
+    if (!(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
+        return "a member call through `this` of a function returning a class the binding does not complete, or a union";
     bool refs = (st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;     // ranked: the read's choice may not stand
     for (std::uint32_t c = 1; c < st.node(call).count; c++) refs = refs || (st.node(st.child(call, c)).marks & syntax::TypeDependent) != 0;
     for (std::size_t q = 1; q < ft->params().size(); q++) {
