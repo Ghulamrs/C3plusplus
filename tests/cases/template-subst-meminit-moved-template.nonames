@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of Two<K, K>'s and Two<F, F>'s constructors beside the C2, where clang emits only the C2 the use asks for - the inline-constructor difference implicit-move.nonames and template-subst-meminit-class.nonames record. Owed: names.sh's count on x86_64-windows and arm64-darwin.

@@ -3678,6 +3678,8 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
     if (set == nullptr) return "a class member's mem-initialiser from an xvalue of a class with no constructor of its own";
     const std::vector<const Type *> argTypes(1, mc);     // an xvalue travels to deduction as its type, a prvalue's spelling
     if (templateDeduces(key, argTypes)) return "a class member's mem-initialiser from an xvalue a constructor template deduces for";
+    *chosen = nullptr;     // the compiler's trivial copy, as memberConstructor's bytes from a reference to the class
+    if (p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) return std::string();
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser from an xvalue", &best);
     if (!ranked.empty()) return ranked;

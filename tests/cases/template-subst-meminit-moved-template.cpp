@@ -1,6 +1,7 @@
 // R5-m: a class member built from an xvalue of its own class, `: second(static_cast<T2 &&>(b))`, where that class has
 // constructor templates: one that cannot deduce from it (a range's two iterators, a pointer) leaves the move or copy
-// constructor, made under the class's binding; one that deduces (`U &&`) is the replay's candidate and stays replayed.
+// constructor, made under the class's binding; one that deduces (`U &&`) stays replayed; a class whose copy is the compiler's
+// trivial one (it wrote only `B(int)`) is copied as its bytes.
 #include "lifetime.h"
 
 struct K {
@@ -26,6 +27,12 @@ struct F {
 F::F(int x) : v(x) { printf("F(%d)\n", v); }
 F::F(const F &o) : v(o.v + 100) { printf("F copy %d\n", v); }
 
+struct B {
+    int v, w;
+    B(int x);
+};
+B::B(int x) : v(x), w(x * 2) { printf("B(%d)\n", v); }
+
 template <class T1, class T2> struct Two {
     T1 first;
     T2 second;
@@ -42,6 +49,9 @@ int main() {
         F f(3), g(4);
         Two<F, F> u(f, static_cast<F &&>(g));
         printf("%d %d\n", u.first.v, u.second.v);
+        B p(5), q(6);
+        Two<B, B> w(p, static_cast<B &&>(q));
+        printf("%d %d %d %d\n", w.first.v, w.first.w, w.second.v, w.second.w);
     }
     return 0;
 }
