@@ -11979,3 +11979,68 @@ ParserExpr.cpp citations re-pointed (2404, 3797, 2111). names.sh plain met the f
 run.sh plain at e4ffdb20 **1,394/0** again, the case = clang both ways (run.sh under the flag at e4ffdb20 not rerun: the
 hour). **Owed to Linux:** the identical four targets both ways, the FULL self-compile, g++ -Werror, subst.sh, the static
 gates; names.sh plain at e4ffdb20. **Rows the wave needs:** the two new cases.
+## R5, slice R5-e: a class temporary in functional form (lanes m8r5e1, m8r5e2, 2026-12-01)
+
+Base 1872d1b5, Linux only (g++ the oracle), REF a g++ build of 1872d1b5. **src/ 75 lines added, 6 deleted** (Templates.cpp/.h,
+Typing.cpp). Scripts `boxkit/m8r5e1-*.sh`, `boxkit/m8r5e2-*.sh`; the logs `boxkit/m8r5e1-handover.md`, `boxkit/m8r5e2-handover.md`.
+**a46efed1, the shape (m8r5e1, never built by it):** `Templates::memberTypeTemporary` - `T(args)` read as a dependent-name call
+whose `T` the definition found nothing for and the bound class names as a member typedef: the class's constructor chosen by
+`constructorFor` (factored out of `memberConstructor`, its reasons unchanged but for the use's name), recorded as the call's
+function; `Typer::boundCall` makes the node Temporary and its callee TypeName, `temporaryBuilt` gives the constructor.
+**d05d4ffd (m8r5e2):** `boundTemporary` and the temporary's signature moved into Templates (the memory gate: raw-pointer
+declarators in src/sema/Typing* had risen 89 -> 92), `boundCall`'s dead `symbol.clear()` dropped, five EXCLUSIONS citations +39.
+**19a3e0e1:** the probe `template-subst-membertemp` (own member type and a dependent base's, read off, passed on, discarded, a
+ledger class's). `iterator(data, j);` as a statement is refused by cxx3, REF and NEW alike ("expected ')'" - the parser reads a
+declaration; a refusal stricter than the standard, **owed by name**); the probe discards through `(void)iterator(data, j);`.
+**THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW a46efed1; 102 rc 0): **"ADL answers with nothing" 1,311 -> 0**;
+the shape is reached 1,664 times - 353 "a class temporary of a member type: ... over a call that returns a reference, a qualified
+type or nothing" (the old 353, `callArgTypes`), 470 "a class temporary of a member type with no best candidate", the other 841
+pass it and stop at a later reason; **bodies made: member covered 35,571 -> 35,574 (3)**; falling back 105,315 -> 105,334;
+classes **79,592 / 0 replayed**; **frame differ 439 = REF**; made differ 252.
+**A regression the gate found, not mended:** under `-templates=subst`, `return iterator(head_);` (template-subst-selfnode) and
+`return reverse_iterator(items + count);` (template-subst-typedefid) - a made body returning the temporary - are refused by the
+lowering: "a constructed class returned from what is neither a local nor a temporary" (`Lowering::returnConstructed`: the
+made node is not `constructedTemporary`). **The next: why the made temporary fails `temporaryShape`/`builtTemporary`** (its
+callee's TypeName, its type, or `boundTemporary`'s `findTypedef(owner)`); until then R5-e is not landable.
+**Gate (Linux):** g++ -Werror rc 0 at a46efed1 and d05d4ffd. Probe at d05d4ffd: **g++ on Linux = plain = under the flag =
+.expected ("6 7 34 5 12"; ledger live, double, phantom, over, lost 0)**, LF. Static at d05d4ffd: exclusions 0 uncited / 0 stale,
+outside() 554 = baseline, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to
+date. FULL self-compile stage 0 **102 of 102** (175 s, a46efed1). At a46efed1 (d05d4ffd moves code alone): **identical.sh against
+REF plain: x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0; under the flag: x86 9,549 / 18 differ, arm64+tms6747 6,366 / 6 - all
+selfnode and typedefid**; run.sh plain and under the flag 1,424 passed, 3 failed (selfnode, typedefid, and the probe before its
+`(void)`). tests/subst.sh not run to its end (stopped: it would repeat the two).
+**Owed by name:** the regression above; cl, names.sh, overload.sh; subst.sh; the -check=templates suite censuses on both ABIs;
+the self-host census on x86_64-windows; the expression statement `T(a, b);` refused by the parser; e09e8b2a's 0-hit refusal.
+No accepted lines, no wave-expected rows.
+**The regression mended (lane m8r5e3, 2026-12-01; log `boxkit/m8r5e3-handover.md`, scripts `boxkit/m8r5e3-*.sh`, REF 1872d1b5).**
+**The cause:** `Typer::temporaryBuilt` found the made call's constructor through `binding_`, which `typeBody` clears before the
+lowering asks - so the lowering's `builtTemporary` saw no constructor and `returnConstructed` refused the made `return T(x);`
+(shape, type and `constructedClass` were right; measured by a debug print, reverted). **788b7bd2:** `Typer::lowered_`, the binding
+of the read `typeBody` last returned, asked when `binding_` is empty (the lowering of each body follows its typing at once).
+**b1a5ae68:** `recordDiffers` (-check=typed) holds the made temporary as `boundCall` writes it (Temporary / TypeName / the class) -
+typed.sh's "copied record" for selfnode and typedefid, copy 4 -> 0. **c3e0199a:** the probe returns a member type's temporary and a
+ledger class's with a copy of its own (g++ on Linux = .expected "7 56", built=3 gone=3). src/ 12 lines added, 5 deleted.
+**Gate (Linux, NEW 788b7bd2 + c3e0199a unless named):** g++ -Werror rc 0 (and at b1a5ae68); selfnode, typedefid, membertemp plain and
+under the flag at -O0/1/2 = .expected (12/12); **run.sh 1,427 passed, 0 failed, plain and under the flag**; **identical.sh under the
+flag x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0 (b1a5ae68)**; FULL self-compile 102 of 102 (178 s, b1a5ae68); tests/subst.sh: run -O0/-O2 1,427 / 0, typed.sh 2 failed (selfnode, typedefid - mended by b1a5ae68,
+copy=0 measured per case, typed.sh not re-run whole), and "door class-members shape 12, above the record of 11" (a body made now
+that the two return: the ceiling wants `SUBST_RECORD=1`, not re-recorded here).
+**Owed by name:** identical plain on four targets; subst.sh whole on b1a5ae68 and the ceiling re-record; the census h (bodies
+made, frame differ against 439); static gates; cl, names.sh, overload.sh;
+the parser's refusal of the statement `iterator(data, j);` (stricter than the standard).
+**The gate finished (lane m8r5e4, 2026-12-01; log `boxkit/m8r5e4-handover.md`, scripts `boxkit/m8r5e4-*.sh`, Linux, REF a g++ build
+of 1872d1b5).** **685032be:** `SUBST_RECORD=1 sh tests/subst.sh` at a685692d, 0 failed - tests/subst-cases.ceiling's door
+class-members bodies/read 13,790 -> 13,826, shape 11 -> 12 (the made `return T(x);`), nothing else; subst-self.ceiling unchanged.
+**49d96156:** the memory gate had risen 89 -> 90 (b1a5ae68's `const Type *made` in `recordDiffers`): a bool now, `boundTemporary`
+asked again; the gate lower than the baseline. src/ 3 lines added, 2 deleted.
+**Gate at 49d96156:** g++ -Werror rc 0; **tests/subst.sh whole 0 failed, no advisory** (run -O0/-O2 1,427 / 0; typed.sh 1,052 / 0
+both; bodies 1,049 of 1,049; ceilings cases 17 / 17 and self 26 / 26, shapes 54 / 54 and 3 / 3); **identical.sh against REF plain
+x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0** (also at a685692d); FULL self-compile 102 of 102 (176 s); static: exclusions
+0 uncited / 0 stale (outside() 554 = baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue
+100/14/24/6, ide up to date.
+**Census h x86_64-linux at a685692d (`-check=templates`, 102 rc 0):** classes **79,592 / 0 replayed**; falling back **105,330
+against REF 105,315 (+15), all in one unit, Templates.cpp - the source text:** the branch's own additions there instantiate one
+more function body (functions 225 -> 226), 13 more SFINAE trials (2,796 -> 2,809) and one more default (50 -> 51); every other
+unit's line equals REF's. Bodies made: member covered 35,571, subst covered 3,996. **Frame differ 439 = the ceiling**; made differ 252.
+**Owed by name:** cl, names.sh, overload.sh; the parser's refusal of the statement `iterator(data, j);`. No accepted lines, no
+wave-expected rows.

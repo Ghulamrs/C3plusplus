@@ -1300,6 +1300,34 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     return std::string();
 }
 
+// R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
+// ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
+// (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
+bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                    std::size_t *chosen, std::string *why) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
+    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
+        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
+        return false;
+    const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
+    const Type *t = own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    if (t == nullptr) return false;
+    const Type *cls = t->unqualified();
+    std::vector<const Type *> argTypes;
+    const Signature *f = nullptr;
+    if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
+        *why = "a functional cast to a member type of the bound class that is no class";
+    else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f)).empty() && f == nullptr)
+        *why = "a class temporary of a member type copied as bytes";
+    const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
+    if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
+        *why = "a class temporary of a member type whose destructor is not public or not used yet";
+    if (why->empty()) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    return true;
+}
+
 // The type a call the instantiation chose records, a member's with `this` first (boundMemberCall); `id` the call's or its callee's node.
 const Type *Templates::chosenType(const std::string &binding, std::uint32_t id) const {
     const Bound &b = bound_.at(binding);
@@ -2277,7 +2305,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
-                const std::string why = dependentCall(id, s, *calls, &chosen);
+                std::string why;
+                if (memberTypeTemporary(id, s, *calls, &chosen, &why)) {
+                    if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
+                    (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
+                    continue;
+                }
+                why = dependentCall(id, s, *calls, &chosen);
                 if (why == DeducedCall) { requests->push_back(id); continue; }
                 if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
@@ -3639,29 +3673,34 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
+    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen);
+}
+
+// The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
+std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
         *chosen = nullptr;
         if (one == mc && argTypes[0]->isReference()) return std::string();
-        return "a class member's mem-initialiser of a class copied as bytes, from another class";
+        return what + " of a class copied as bytes, from another class";
     }
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
-    if (set == nullptr) return "a class member's mem-initialiser of a class with no constructor of its own";
+    if (set == nullptr) return what + " of a class with no constructor of its own";
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator mt = memberTemplates_.find(key);
     for (std::size_t k = 0; mt != memberTemplates_.end() && k < mt->second.size(); k++) {     // one that deduces is the replay's candidate
         std::vector<const Type *> binding;
         std::vector<long long> values;
         Packs packs;
         std::string ignored;
-        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return "a class member's mem-initialiser a constructor template deduces for";
+        if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return what + " a constructor template deduces for";
     }
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, "a class member's mem-initialiser", &best);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))
-        return "a class member's mem-initialiser by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
+        return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();
 }
@@ -7518,6 +7557,21 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
         }
     }
     p_.memberTemplateBody_ = wasBody;
+}
+
+// R5-e: the class a bound call's chosen function constructs (memberTypeTemporary), or null - Typer::boundCall's and temporaryBuilt's.
+const Type *Templates::boundTemporary(std::size_t f) const {
+    const Signature &s = p_.lookup_.functions_[f];
+    const std::vector<std::size_t> *ctors = s.owner.empty() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(s.owner));
+    if (ctors == nullptr || std::find(ctors->begin(), ctors->end(), f) == ctors->end()) return nullptr;
+    return p_.lookup_.findTypedef(s.owner);
+}
+
+const Type *Templates::temporarySignature(std::size_t f) const {
+    const Signature &s = p_.lookup_.functions_[f];
+    std::vector<const Type *> ps(1, p_.types_.pointerTo(boundTemporary(f)));
+    ps.insert(ps.end(), s.params.begin(), s.params.end());
+    return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
 }
 
 }   // namespace sema

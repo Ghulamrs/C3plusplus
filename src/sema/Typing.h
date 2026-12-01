@@ -311,6 +311,7 @@ private:
     const Type *named(syntax::NodeId id, syntax::NodeId *decl);
     // Slice 2b: while a read body is typed, each template parameter's type is its argument's; else nothing is bound.
     std::string binding_;                                   // the symbol whose Templates::Bound is in force, empty for none
+    std::string lowered_;     // the binding of the read typeBody last returned, which the lowering asks after binding_ is cleared
     TypeId bound(TypeId t) const;
     TypeId boundValue(TypeId t) const;      // an expression's type under the binding (Templates::valueUnder)
     // Where two typed bodies differ for the lowering, empty if nowhere; a local's serial, a frame fact, is the replay's (`serials`).
