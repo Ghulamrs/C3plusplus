@@ -11678,3 +11678,19 @@ that the two return: the ceiling wants `SUBST_RECORD=1`, not re-recorded here).
 **Owed by name:** identical plain on four targets; subst.sh whole on b1a5ae68 and the ceiling re-record; the census h (bodies
 made, frame differ against 439); static gates; cl, names.sh, overload.sh;
 the parser's refusal of the statement `iterator(data, j);` (stricter than the standard).
+**The gate finished (lane m8r5e4, 2026-12-01; log `boxkit/m8r5e4-handover.md`, scripts `boxkit/m8r5e4-*.sh`, Linux, REF a g++ build
+of 1872d1b5).** **685032be:** `SUBST_RECORD=1 sh tests/subst.sh` at a685692d, 0 failed - tests/subst-cases.ceiling's door
+class-members bodies/read 13,790 -> 13,826, shape 11 -> 12 (the made `return T(x);`), nothing else; subst-self.ceiling unchanged.
+**49d96156:** the memory gate had risen 89 -> 90 (b1a5ae68's `const Type *made` in `recordDiffers`): a bool now, `boundTemporary`
+asked again; the gate lower than the baseline. src/ 3 lines added, 2 deleted.
+**Gate at 49d96156:** g++ -Werror rc 0; **tests/subst.sh whole 0 failed, no advisory** (run -O0/-O2 1,427 / 0; typed.sh 1,052 / 0
+both; bodies 1,049 of 1,049; ceilings cases 17 / 17 and self 26 / 26, shapes 54 / 54 and 3 / 3); **identical.sh against REF plain
+x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0** (also at a685692d); FULL self-compile 102 of 102 (176 s); static: exclusions
+0 uncited / 0 stale (outside() 554 = baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue
+100/14/24/6, ide up to date.
+**Census h x86_64-linux at a685692d (`-check=templates`, 102 rc 0):** classes **79,592 / 0 replayed**; falling back **105,330
+against REF 105,315 (+15), all in one unit, Templates.cpp - the source text:** the branch's own additions there instantiate one
+more function body (functions 225 -> 226), 13 more SFINAE trials (2,796 -> 2,809) and one more default (50 -> 51); every other
+unit's line equals REF's. Bodies made: member covered 35,571, subst covered 3,996. **Frame differ 439 = the ceiling**; made differ 252.
+**Owed by name:** cl, names.sh, overload.sh; the parser's refusal of the statement `iterator(data, j);`. No accepted lines, no
+wave-expected rows.
