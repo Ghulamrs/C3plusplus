@@ -61,7 +61,7 @@ struct Node {
 // an unqualified callee with a type-dependent argument, or a name in a dependent scope); Unfound: no declaration (M8rev M1);
 // ValueDependent: a non-type parameter, or a constant or enumerator a read made from one ([temp.dep.constexpr], M8rev L2).
 const std::uint8_t TypeDependent = 1, Typename = 2, Unfound = 4,
-                   DependentName = 8, ValueDependent = 16;
+                   DependentName = 8, ValueDependent = 16, FoundMember = 32;     // 32: a callee whose definition lookup found members
 
 class Tree {
 public:

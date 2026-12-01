@@ -2012,15 +2012,9 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     return "a member call through `this` whose function the bound class does not declare with the read's signature";
 }
 
+// The read class's members went with the read's layer (popLayer), so their symbols are in no table: the parser's mark says so.
 bool Templates::foundMembers(syntax::NodeId callee) const {
-    const std::vector<std::string> found = p_.syntaxTree_.foundSymbols(callee);
-    bool members = !found.empty();
-    for (std::size_t i = 0; members && i < found.size(); i++) {
-        std::size_t q = 0;
-        while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != found[i]) q++;
-        members = !found[i].empty() && q < p_.lookup_.functions_.size() && !p_.lookup_.functions_[q].owner.empty();
-    }
-    return members;
+    return (p_.syntaxTree_.node(callee).marks & syntax::FoundMember) != 0;
 }
 
 // R5-c step 12: `f(t)` by a dependent name whose definition's lookup found members: no ADL ([basic.lookup.argdep]/3); the bound
