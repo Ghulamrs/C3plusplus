@@ -10895,3 +10895,25 @@ made / 0 replayed, member (10) covered, frame/shell/made (10) equal.
 FULL self-compile 102 of 102; g++ -Werror; subst.sh (the census suffix moves exact-line probes' "over a class's object" lines,
 if any); run.sh on the C6000; static gates (comments, memory, ast-residue, replay-residue). **Owed on Windows:** names.sh both
 ways (past the hour). No accepted lines, no wave-expected rows.
+**(a) The frame differ against REF, and (b) the static call built and measured (lane m8r5c4, 2026-12-01; base f96bfc4c, REF
+a72c0683, Linux, g++ -Werror rc 0 both).** **(a) holds: not a regression of c5094cd8.** REF's `-check=templates` census
+under the flag, x86_64-linux (`boxkit/m8r5c4-cen.sh`, `m8r5c4-sum.sh`): self-host 102 rc 0, classes 78,761 / 0, **frame (59)
+differ** in the same four units with the same counts (Driver 14, OptStrings 16, OptTable 15, main 14); suite 1,415 units,
+classes 2,684 / 23, **frame (14)** in thread-pool alone - the same as NEW's. All 73 are one body: `<atomic>`'s
+`__atomic_integral<T>::fetch_add` (14 specializations; OptTable's 15th `atomic<T *>::fetch_add`), a noexcept body with a
+`lock_guard` local, whose replay lays [except.spec]/9's wrap (wrapUp's `.ex.ptr`, Itanium only) where its read laid none -
+located with a place added to the census key in a scratch build, since restored. Owed by name: why the read of fetch_add, alone
+of its five siblings, counts no call that may throw.
+**(b) m8r5c3-staticcall.patch, built:** as written it made nothing - all 18 of the probe's static calls refused "whose read
+signature it does not declare", for it asked the record's `owner`, which a call's record never carries (m8r5c1's calleeShape
+note); mended (the record found by `find`, no owner asked). Probe template-subst-staticcall: **g++ (the oracle) = plain =
+under the flag = .expected**; `-check=templates` member (21) covered, frame/shell/made (21) equal, 3 replayed (`sizeof`).
+Self-host census: the static-member refusal **969 -> 0**, classes 78,761 / 0 - **but frame differ 59 -> 382**: +323 "the
+read's a block where the replay has a nested function's frame" in 66 units (Templates 43, ParserTopLevel 24, ParserClass 22,
+...). **The measure fails (frame differ risen): (b) is not committed**; it is `boxkit/m8r5c4-staticcall.patch` against
+f96bfc4c. Located (scratch build): OptFlow's one is `__tree::rebalance` (`include/__tree:265`), made now that `update(n)` is
+made - its `const int bf = height(..) - height(..)` calls the static `height`; the replay lays a nested function's frame there.
+A refusal in foldsHeld of a const local calling a static member was tried and changed nothing (382 again): not that door; untraced. identical x86_64-linux under the flag at the patch: 3,132 compared, 3 differ - the
+probe alone at -O0/1/2 (REF a72c0683 calls one specialization's static, e4eb9b4f's fault); FULL self-compile stage 0 **102
+of 102** (193 s); run.sh **1,409 / 0** plain and under the flag. Owed: the 323 traced and refused by name, then falling back
+(81,355), identical plain and the other targets, cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
