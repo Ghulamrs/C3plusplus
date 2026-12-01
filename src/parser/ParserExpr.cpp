@@ -3700,6 +3700,7 @@ ExprPtr Parser::unaryNode() {
         if (peek().kind != TokenKind::Ident)
             src_.fail(peek().pos, "'sizeof...' takes the name of a parameter "
                                   "pack");
+        packCounted_.insert(at_);
         auto pack = packs_.find(peek().text);
         const Local *own = pack == packs_.end() && patternBody_ ? lookup_.findLocal(peek().text) : nullptr;
         if (own != nullptr && own->type->kind() == Kind::PackExpansion) {    // a read's `sizeof...(args)`: how many is substitution's
