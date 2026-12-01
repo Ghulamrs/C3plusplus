@@ -11458,3 +11458,17 @@ src/sema. **Owed to Linux:** identical.sh four targets -O0/1/2 both ways, the x8
 g++ -Werror, subst.sh, comments / memory / ast-residue. **Owed:** names.sh both ways (Windows); **3R-j** whole (member
 initialisers and default arguments as nodes, fromReadWhyNot's 3 token lines). No accepted lines, no wave-expected rows. Scripts
 `boxkit/m8r3ri-{wb,wj,ws,cen,chain}.sh`.
+
+**3R-i's self-host +181 / +23, explained (lane m8r3rj, 2026-12-01): it is the self-host's own source, not the compiler - neither a
+gain nor a regression.** The m8r3ri census set each compiler to its own tree's 102 sources, and 3R-i's commits add source
+(`BoundPlace`, `MemberRecord`'s three fields and the code reading them), so its denominator moved under it. Measured again with
+both compilers (9186abcb and the REF 92386000, each built with cl /W4 /WX, 0 warnings) over **the same sources (9186abcb's)**,
+x86_64-windows, `-templates=subst`: without the check, **both 79,469 made / 0 replayed / 0 again, falling back 70,927** (members
+32,018, sfinae-trials 34,747, functions 1,134, member-templates 1,388, defaults 985, constexpr-ahead 655), 102 units rc 0; split
+unit by unit and class by class (an env-guarded probe, never committed, naming each member body's class and why;
+`boxkit/m8r3rj-cmp.sh`): **all 102 units equal, no class newly made or lost, no class made by both with a different
+falling-back body**. With `-check=templates`: **both 79,469 made, 0 replayed**, falling back 105,237, **frame differ 6 and class
+differ 75 lines in both - the same 81 lines unit for unit (md5 equal)**: landing pads and exception specifications, and C6xPipe's
+nested-function frame - the base's, none 3R-i's. So 3R-i changes nothing the self-host measures; the REF's own-source figures
+(79,288 / 70,904) stay the baseline for its own text. **3R-j not begun** (the hour; the box was unreachable 21:09-21:13 and a
+coordinator gate held it from 21:40). Scripts `boxkit/m8r3rj-{chain,wb,wj,cen,cmp,dif}.sh`, the probe `boxkit/m8r3rj-probe.patch`.
