@@ -2832,7 +2832,8 @@ bool Templates::madeMember(const PendingBody &body) {
     bool cx = p_.constant_.constexprCtorSymbols_.count(sp.symbol) != 0;     // slice 3y: a constexpr member replays by name
     for (std::size_t t = body.start; t < p_.tokens_.size() && !p_.tokens_[t].is("(") && !cx; t++) cx = p_.tokens_[t].is("constexpr");
     why = cx ? "a constexpr member, whose constant the definition's path keeps"
-        : wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : membersBuilt(body, sp.symbol, &built, &guards, s);
+        : wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
+    if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
         p_.noteChosen(built[q].second.first);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.first, built[q].second.second, false, false });
@@ -2843,6 +2844,41 @@ bool Templates::madeMember(const PendingBody &body) {
     }
     replayCensus_["member: replayed: " + why]++;
     return false;
+}
+
+// The replay folds a const arithmetic local's initialiser, and a call there to a body still held makes that body at once
+// (Constexpr::instantiateForConstant), ahead of its batch: the made body would emit it later. Such a body replays.
+std::string Templates::foldsHeld(const std::string &symbol) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Bound &b = bound_.at(symbol);
+    std::set<std::string> callees;
+    for (std::vector<syntax::NodeId> work(1, b.read); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        const std::unordered_map<std::uint32_t, Local>::const_iterator l = n.kind == syntax::Kind::Var ? p_.declaredLocals_.find(id.v) : p_.declaredLocals_.end();
+        if (l == p_.declaredLocals_.end() || n.count != 1 || l->second.type == nullptr) continue;
+        const Type *t = p_.dependentType(l->second.type) ? substitute(b.s, l->second.type).type : l->second.type;
+        if (t == nullptr || !t->isConst() || !(t->isInteger() || t->isFloating())) continue;
+        for (std::vector<syntax::NodeId> in(1, st.child(id, 0)); !in.empty(); ) {
+            const syntax::NodeId e = in.back();
+            in.pop_back();
+            for (std::uint32_t c = 0; c < st.node(e).count; c++) in.push_back(st.child(e, c));
+            const std::map<std::uint32_t, std::size_t>::const_iterator k = b.calls.find(e.v);
+            const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(e.v);
+            if (st.node(e).kind != syntax::Kind::Call) continue;
+            if (k != b.calls.end()) callees.insert(p_.lookup_.functions_[k->second].symbol);
+            else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
+        }
+    }
+    for (std::size_t i = 0; i < specializations_.size() && !callees.empty(); i++)
+        for (std::size_t q = 0; specializations_[i].isClass && q < specializations_[i].bodies.size(); q++) {
+            const std::size_t w = specializations_[i].bodies[q].which;
+            if (w < p_.lookup_.functions_.size() && callees.count(p_.lookup_.functions_[w].symbol) != 0)
+                return "a const local's initialiser calling a held member body, which the replay's fold makes ahead of its batch";
+        }
+    return std::string();
 }
 
 // A constructor made from the read builds each class-typed member the list leaves as the replay's constructMember does: by its
