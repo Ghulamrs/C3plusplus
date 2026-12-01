@@ -11115,3 +11115,54 @@ and 4,192 at -O1/-O2; arm64-darwin with tms6747 the same counts); exclusions, co
 ide rc 0. **subst.sh 2 failed: typed.sh at -O0 and -O2, `template-subst-classcompare` ("the record the instantiation chose ... is
 not the parser's", lines 20-30) - the REF f531ad07 fails it alike, line for line**: the wave tip's, not the merge's (R5-d's case).
 Owed: the `-check=templates` censuses, Windows (cl /W4 /WX, names.sh, overload.sh).
+
+## R5, slice R5-i: new and delete (lane m8r5i1, 2026-12-01)
+
+Base 641ff936 (main, m6d-w62 landed). REF built from it on Linux (g++ -Werror rc 0 both). **src/ 54 lines added, 8 deleted**
+(Templates.cpp +39, Templates.h +2, Typing.cpp +5/-1, Typing.h +2/-1, Lowering.cpp +3/-3, Lowering.h +2/-2, Driver.cpp +1/-1).
+**e7dac953, the census split (counts only):** substShape's "a 'new' / 'delete' in the body" ends "; <form>, of <type under the
+binding>[, <initialiser>]" (`Templates::newShape`: the read's NewFacts - `new T(args)`, `new T[n]`, placement `new (p) T`, the
+program's placement allocation function, nothrow; `delete p`, `delete[] p` - and the type: a scalar, a class with its own
+allocation function, with a destructor, with constructors, with neither, another type, one the binding does not carry).
+**4c3811fb, the largest shape made:** a `new` or `delete` of a scalar under the binding - the global or placement form the read
+recorded, no constructor, destructor, cookie, nothrow or program allocator, its parts as the lowering's newExpression counts them
+(`Templates::boundNew`) - passes substShape; the Typer binds the read's facts' type on the made body's typed node
+(`Typer::boundNew_`, as boundAssigns_), and the lowering asks the facts by typed node as well as syntax node (setNewFacts takes
+the TypedId). 3e14b788 re-points five EXCLUSIONS citations (Templates.cpp 3454, 3506, 4211, 5775, 6071).
+
+**The split** (e7dac953, self-host x86_64-linux, `-templates=subst -check=templates`, member door, first reasons; 4,615):
+`delete p` of another type **1,825**; **`delete[] p` of a scalar 1,364**; `delete p` of a class with a destructor 838, with
+constructors 325, with neither 58, **of a scalar 24**; `new` read as a placement of the program's allocation function **177**
+(scalar 64, a class with a destructor 57, with constructors 54, neither 2) - `<vector>`'s and `<deque>`'s `new (items_ + i) T(..)`,
+whose address the read typed dependent, so newExpression took it as a placement argument (`userPlacement`) and recorded
+`why`; placement `new (p) T` of a class 2, **of a scalar 1**. Classes 78,996 / 0; differ made 251, frame 59 (the REF's four
+units, R5-c's (a)).
+
+**THE MEASURE** (`boxkit/m8r5i1-cen0.sh n h`, no check, x86_64-linux, 102 units rc 0): **falling back 74,149 (the split; REF
+74,129) -> 73,210: 939 bodies made** (members 35,405 -> 34,455; sfinae-trials +9, member-templates +2 - Templates.cpp's own
+growth); member made with no replay 25,810 -> 26,899 (+1,089); **classes made 78,996 -> 79,327 / replayed 0 -> 0** (not risen;
+made rose with the bodies made: the classes their bodies name). Under `-check=templates` at 4c3811fb: the three scalar rows
+(1,389 first reasons) gone; **new/delete first reasons 4,615 -> 3,280**, of which 54 moved to a later `delete p` of a class
+with a destructor in the same body (838 -> 892); differ made 251, **frame 59 - the split's and the REF's four units, not
+risen**; classes 79,327 / 0.
+Probe `template-subst-newdelete` (tests/cases/lifetime.h; `Box<T>`'s `new T(v)`, `new T()`, `new T[n]`, `new (p) T(v)`,
+`delete p`, `delete[] p` over int, double, `const char *`, L and Bad - Bad's copy throws inside `new`): **g++ on Linux (the
+oracle) = .expected**, cxx3 plain and under the flag = .expected, **LEDGER built=5 gone=5 live=0 double=0 phantom=0 over=0
+lost=0**; `-check=templates` classes 5 made / 0 replayed, member (10) covered, frame/shell/made (10) equal, 4 replayed by name
+(L's and Bad's `new T(args)` and `delete p`). No constructor in the probe, so no .nonames.
+
+**Gate (Linux, at 3e14b788 against REF 641ff936; g++ the probe's oracle):** g++ -Werror rc 0; FULL self-compile stage 0
+**102 of 102** (213 s); identical.sh -O0/1/2 under `-templates=subst` x86_64-linux **3,147 compared, 0 differ**, x86_64-windows,
+arm64-darwin and tms6747 **12,588 compared, 0 differ**; plain the same counts, **0 differ**; run.sh **1,415 passed, 0
+failed** plain and under the flag; tests/subst.sh **0 failed** (no expectation moved; ceiling cases 16 of 16, self 26 of 26;
+its "1 counts are below the record" asks a re-record, not written); static: exclusions 131 sites 0 uncited / 0 stale,
+comments 0 over, memory gate, ast-residue, replay-residue rc 0, ide up to date. Suite `-check=templates` census (x86_64-linux,
+1,423 units, 377 nonzero rc - the refused cases): classes **2,711 made / 23 replayed** (replayed not risen); frame (14) differ in
+thread-pool alone (the REF's, R5-c's (a)); shell 9; made 136 (not compared with the REF's in the hour: owed). **Owed by name:**
+the x86_64-windows censuses; the REF's suite -check census beside the 136; cl /W4 /WX, names.sh, overload.sh (Windows); clang's
+.expected for the probe. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r5i1-{ship,build,cen0,gate}.sh`.
+**Next by count:** `delete p` of another type (1,825 - which type is untraced: a by-path nested class the substitution leaves
+incomplete is the first suspect), then a class's `delete p` (its destructor, then the deallocation: deleteDestroying's facts
+under the binding, 892), and `<vector>`'s placement `new` (177): the read's address typed dependent made it a placement of the
+program's allocation function - the read must keep `new (p) T` as the reserved form where p is a dependent pointer, then the
+class's constructor chosen under the binding with its throw guard.
