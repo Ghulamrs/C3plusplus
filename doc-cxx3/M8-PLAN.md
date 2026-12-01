@@ -11009,3 +11009,15 @@ own tag. EXCLUSIONS: four Templates.cpp citations +3 (3433, 3485, 4190, 6043). *
 census (frame differ 2 -> 0 expected, the bodies returned to the replay counted by the new reason); the self-host's `?:`
 first reasons (~205) and classes 0 replayed; run.sh 0 failed both ways; overload.sh 46/0 both ways; exclusions --check 0/0.
 **Owed to Linux:** as R5-g's above. No accepted lines, no wave-expected rows.
+**The mend measured on Windows (lane m8r5g4, 2026-12-01; 05376bfc, x86_64-windows, `boxkit/m8r5g4-*.sh`).** **The suite's frame
+differ 2 -> 0**; the new reason returns 5 bodies to the replay (template-local-enum-read 3, -twice 2), so the suite's `?:` made
+falls 172 -> 167 (scalar one type 160, usual conversions 4, pointers 2, two void 1) and its `?:` first reasons stay 169; covered
+1,501; classes made 2,694 / replayed 23; falling back 8,465 (1,420 units). cl /W4 /WX 0 warnings (330 s). Both cases = .expected
+plain and under -templates=subst (twice: frame (2) equal, shell equal, made equal). **Self-host census: 102/102 rc 0**; `?:` first
+reasons 205, made 202; classes 78,908 / 0 replayed; frame differ 0; covered 18,637; falling back 104,887; the new reason 0
+(identical to m8r5g2's at 6a4af3b8). run.sh plain 1,384/0 (1,006 printed, 374 refused as recorded); overload.sh 46/0 plain and
+flag; exclusions --check 130 sites 0 uncited 0 stale (outside 554, broken 95); names.sh plain 1,046/0; names.sh flag 1,046/0.
+**Not measured: run.sh under the flag** - capped at 1,500 s with no failure before the cap, slowed by names.sh run beside it
+(the lane's own scheduling); owed on Windows, alone. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses (self-host and suite), the FULL self-compile, g++ -Werror, subst.sh, the static gates (comments, memory-gate,
+ast-residue). No src/ change, no accepted lines, no wave-expected rows.
