@@ -5670,3 +5670,13 @@ reasons, shapes and subst-self.ceiling unchanged. **Measured on Linux at 6aa0890
 self-compile 102 of 102 (175 s); run.sh **1,414 passed 0 failed** plain and under -templates=subst; **subst.sh 0 failed, no
 advisory** (typed 1,039/0 both levels; ceilings cases 16/16, self 26/26); identical x86_64-linux -O0 1,048 compared **0 differ**
 plain and under the flag - no rows for wave-expected.
+
+**m6d-w62's wave landed, 2026-12-01 (gate m6dw62i at 368e5c4d against main 148ff6b4: 40 passed, 0 failed, no rows; 65
+minutes) - the first batched wave.** R5-c step (1) (implicit member calls made; a static member called by name and a held body
+in a folded const initialiser refused by name), R5-d steps 1-2 (the operator census split; `a = b` and `a = std::move(b)` of a
+bound class, `Overload::chooseOperator`), R5-m step 1 (a scalar member's mem-initialiser made, in declaration order), 3R-e
+(member enumerations from their records) and 3R-g (nested classes as pattern Types). Gates m6dw62g and m6dw62h failed on
+subst.sh's moved expectations, typed.sh's classcompare (recordDiffers checks a Binary as a Call), two ast-residue node-refs
+(removed), and names on template-subst-classmove (this library's std::move<T&> emitted - .nonames). **Self-host falling back
+86,029 -> about 74,085 (linux); replay-residue 101/16/24/6 -> 100/14/24/6;** classes replayed suite 23, self-host 0. wave-expected
+emptied.
