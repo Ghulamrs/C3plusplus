@@ -34,10 +34,11 @@ template <class T> struct Table {
     typedef L item;
     T data[2];
     T *slots[2];
+    T *const *b_;
     unsigned nb_;
     item keep;
-    Table() : nb_(2), keep(0, 9) {}
-    hop stop() { return hop(0, slots, nb_, nb_); }
+    Table() : nb_(2), keep(0, 9) { b_ = slots; }
+    hop stop() { return hop(0, b_, nb_, nb_); }
     int end() { return iterator(0, slots, 1).at(); }
     int hex() { return iterator(0x0, slots, 0).at(); }
     int ledger(int b) const { return item(0, b).v; }
