@@ -11166,3 +11166,45 @@ incomplete is the first suspect), then a class's `delete p` (its destructor, the
 under the binding, 892), and `<vector>`'s placement `new` (177): the read's address typed dependent made it a placement of the
 program's allocation function - the read must keep `new (p) T` as the reserved form where p is a dependent pointer, then the
 class's constructor chosen under the binding with its throw guard.
+## R5, slice R5-f: a class returned by value (lane m8r5f1, 2026-12-01)
+
+Base 368e5c4d (wave m6d-w62's tip under re-gate). REF built from it on Linux. **src/ 44 lines added, 3 deleted** (Templates.cpp
++41/-3, Templates.h +3). Three commits. **f84954d1, the census split (counts only):** substShape's "a return" over a class's
+object now says how it returns (`Templates::boundReturn`, from the body's return type under the binding, `bodyReturns_`, set by
+both doors): by reference to its class; by reference to another class, a base or what the read does not name; by an rvalue
+reference; by value - a local or parameter by name (NRVO when a local), a member copied, `*this` or `*p`/`p[i]` copied; or with
+a return type the binding does not carry. **The split (self-host, x86_64-linux, first reasons, 3,512): by reference, not a copy
+at all, 3,061** - `p[i]` of a bound class 1,753, `*this` 1,199 (boundObjectType names no `this`, so the first cut counted it
+"another class"), `*p` 81, a reference 28; by reference to an element of a call 181, of a unary 5; the function door's "return
+type the binding does not carry" 244 (a class not bound); **by value 21** (a local or parameter by name 18, a member 3).
+**3f18baaa and 249af4f5, the largest shape made:** `return e;` where the body returns a reference to e's own bound class (cv kept
+or added; `p[i]`, `*p`, a name, a reference, `*this` - `thisClass`, thisObjectClass's tail, one implementation) is no copy: the
+address is returned as the read's, so boundReturn answers empty and substShape passes it; refused by name otherwise (above).
+**What must not change holds by construction:** a by-value return stays the replay's, so buildReturned's forms and
+`pendingReturnBuilt_`'s 1-4 that the SSA lowering reads are untouched; R5-f proper (the 21 by value, and line 792's "a bound class
+returned by value") is next, through those forms.
+
+**THE MEASURE** (x86_64-linux, `-templates=subst`, census env without -check, `boxkit/m8r5f1-cen.sh`; 102 units rc 0):
+**falling back 74,135 (f84954d1; REF 368e5c4d 74,129, +6 sfinae trials of Templates.cpp's own growth) -> 72,153: 1,982 bodies
+made** (members 35,400 -> 33,417); member made with no replay 25,807 -> 27,790; return first reasons 3,512 -> 451; **classes
+78,996 made / 0 replayed** before and after (not risen). The other 1,079 moved to a later first reason: a dependent-name call
+1,534 -> 2,010 (+476), a bound class's member other than public 558 -> 899 (+341), a call through another object's member
+unresolved 15 -> 260 (+245). **Probe `template-subst-classreturn`** (tests/cases/lifetime.h; `Box<L>`'s `at` `p[i]`, `front`
+`*p`, `pass` a reference, `self` `*this` by reference; `copyAt`, `named` (NRVO) and `fresh` (a temporary) by value;
+`Plain<P>` by bytes): **g++ on Linux (the oracle) = plain = under the flag = .expected, LEDGER built=5 gone=5 live=0 double=0
+phantom=0 over=0 lost=0**; `-check=templates` classes 2 made / 0 replayed, member (6) covered, frame/shell/made (6) equal; 3
+replayed by name (the two by-value copies, `fresh`'s `T()`).
+
+**Gate (Linux, at 249af4f5 against REF 368e5c4d; g++ -Werror rc 0):** static: exclusions 131 sites 0 uncited / 0 stale (five
+Templates.cpp citations +37: 3452, 3504, 4209, 5773, 6069), comments 0 over, memory gate, ast-residue (node-refs 298 = REF's),
+replay-residue rc 0, ide up to date; identical.sh x86_64-linux -O0/1/2 plain **3,147 compared, 0 differ**; run.sh plain **1,415
+passed, 0 failed** and under the flag **1,415 / 0**; identical under the flag x86_64-linux -O0/1/2 **3,147 / 0 differ**;
+x86_64-windows, arm64-darwin and tms6747 -O0/1/2 **12,588 compared, 0 differ** plain and under the flag; the FULL self-compile
+stage 0 **102 of 102** (193 s). `-check=templates` self-host census (x86_64-linux, `boxkit/m8r5f1-cenk.sh`): classes 78,996 / 0,
+**frame differ 59 = the REF's** (Driver, OptStrings, OptTable, main - R5-c's (a)), made differ 251 = the REF's. tests/subst.sh at
+249af4f5: 2 FAIL lines, both this slice's: template-subst-fwdclass's exact return line, moved by the suffix (now "a return by
+value, a local or parameter by name ..., its operand a reference of a bound class"), and the cases' door class-members shape 9 ->
+10, the new probe's one replay that differs from its read in shape - **896ef920 moves the line and raises that one record**.
+**subst.sh at 896ef920: 0 failed** (ceiling self 26 of 26).
+**Owed by name:** cl /W4 /WX, names.sh, overload.sh (Windows); clang's .expected for the probe; the x86_64-windows and suite
+`-check=templates` censuses. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r5f1-{ship,build,cen,sum,gate,chain}.sh`.
