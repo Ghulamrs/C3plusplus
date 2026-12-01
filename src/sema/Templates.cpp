@@ -1418,7 +1418,12 @@ const Type *Templates::thisObjectClass(syntax::NodeId member, const Substituted 
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const bool deref = !arrow && st.node(o).kind == syntax::Kind::Unary && st.text(o) == "*" && st.node(o).count == 1;
     if (deref) o = st.child(o, 0);
-    if ((!arrow && !deref) || st.node(o).kind != syntax::Kind::This) return nullptr;
+    return arrow || deref ? thisClass(o, s) : nullptr;
+}
+
+// The class a `this` node points to under the binding, cv as the member function's, when it is one bound; else null.
+const Type *Templates::thisClass(syntax::NodeId o, const Substituted &s) const {
+    if (p_.syntaxTree_.node(o).kind != syntax::Kind::This) return nullptr;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
     const Type *c = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
     c = c != nullptr && c->isPointer() ? c->pointee() : nullptr;
@@ -1582,7 +1587,10 @@ std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s,
     typedef syntax::Kind Kind;
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
-    const Type *obj = boundObjectType(operand, s, classBound, &unnamed);
+    syntax::NodeId at = operand;
+    while (st.node(at).kind == Kind::Paren && st.node(at).count == 1) at = st.child(at, 0);
+    const bool self = st.node(at).kind == Kind::Unary && st.text(at) == "*" && st.node(at).count == 1;
+    const Type *obj = self && thisClass(st.child(at, 0), s) != nullptr ? thisClass(st.child(at, 0), s) : boundObjectType(operand, s, classBound, &unnamed);
     const Type *rt = bodyReturns_;
     if (rt == nullptr || p_.dependentType(rt)) return "with a return type the binding does not carry";
     if (!rt->isReference()) {

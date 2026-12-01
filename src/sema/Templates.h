@@ -324,6 +324,7 @@ public:
     const char *elementShape(syntax::NodeId named, bool arrow, const Substituted &s) const;     // its `a[i]` or `*p` by `a`'s type
     const char *calleeShape(syntax::NodeId call, const Substituted &s) const;     // a refused call's callee, for the census (R5-c)
     std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const;     // for the census (R5-d)
+    const Type *thisClass(syntax::NodeId thisNode, const Substituted &s) const;     // a `this` node's bound class (R5-b, R5-f)
     std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound) const;     // R5-f: `return e;` over a bound class
     const Type *bodyReturns_ = nullptr;     // the return type, under the binding, of the body substShape is asked of (R5-f)
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
