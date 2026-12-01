@@ -16,12 +16,12 @@ struct Acc {
     int n;
     Acc(T x);
     T &ref() { return v; }
-    int put(T t, int &r) { r += static_cast<int>(t); return r; }
-    int seen(T t, const int &r) const { return static_cast<int>(t) + r; }
-    int plus(T t, int x) { return static_cast<int>(t) * x; }
-    int over(T t, const Pt &p) { return static_cast<int>(t) + p.x; }
-    int same(T t, T &w) { w = w + t; return static_cast<int>(w); }
-    void touch(T t) { n += static_cast<int>(t); }
+    int put(T t, int &r) { r += t; return r; }
+    int seen(T t, const int &r) const { return t + r; }
+    int plus(T t, int x) { return t * x; }
+    int over(T t, const Pt &p) { return t + p.x; }
+    int same(T t, T &w) { w = w + t; return w; }
+    void touch(T t) { n += t; }
     int run(T t) {
         touch(t);
         int a = put(t, cell());
