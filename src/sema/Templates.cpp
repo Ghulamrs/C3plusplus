@@ -1203,7 +1203,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1223,6 +1223,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             RankedArgument a;
             a.type = given[q]->id();
             a.lvalue = argTypes[q]->isReference();
+            a.nullConstant = nulls != nullptr && (*nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
             a.constructs = [&constructs](const Type *) { return !(constructs = true); };
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
@@ -1230,31 +1231,6 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank);
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
-    if (best < 0 && what == "a class temporary of a member type") {     // DIAG m8r5c20, not for merge
-        std::set<std::string> causes;
-        for (std::size_t k = 0; k < set.size(); k++) {
-            const Signature &f = p_.lookup_.functions_[set[k]];
-            std::string c = f.fromTemplate ? "specialization " : f.isExplicit ? "explicit " : "";
-            if (f.variadic) c += "variadic";
-            else if (f.params.size() != given.size())
-                c += f.params.size() > given.size() && p_.overload_.leastArguments(f) <= given.size() ? "defaults" : "arity";
-            else
-                for (std::size_t q = 0; q < given.size(); q++) {
-                    RankedArgument a;
-                    a.type = given[q]->id(), a.lvalue = argTypes[q]->isReference();
-                    if (p_.overload_.rankArgument(a, f.params[q]) != Rank::None) continue;
-                    const Type *pt = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
-                    const Type *g = given[q]->unqualified();
-                    c += std::string(g->isInteger() ? "int" : g->isPointer() ? "ptr" : g->isStructOrUnion() ? "class" : g->isArithmetic() ? "arith" : "other") + "->" +
-                         (pt->isPointer() ? "ptr" : pt->isStructOrUnion() ? "class" : pt->isInteger() ? "int" : "other") + " @" + std::to_string(q);
-                    break;
-                }
-            causes.insert(c.empty() ? "viable" : c);
-        }
-        std::string all = viable.empty() ? " [none viable:" : " [ambiguous:";
-        for (std::set<std::string>::const_iterator i = causes.begin(); i != causes.end(); ++i) all += " " + *i + ";";
-        return what + " with no best candidate, which the replay refuses" + all + "]";
-    }
     if (best < 0) return what + " with no best candidate, which the replay refuses";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
@@ -1325,6 +1301,19 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     return std::string();
 }
 
+// Which of a call's arguments from `first` is a literal 0 - the one null pointer constant isNullConstant takes from an integer.
+static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId call, std::uint32_t first) {
+    std::vector<bool> out;
+    for (std::uint32_t c = first; c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        std::string x = st.node(a).kind == syntax::Kind::IntLit ? st.text(a) : std::string();
+        while (!x.empty() && std::string("uUlL").find(x.back()) != std::string::npos) x.pop_back();
+        if (x.size() > 2 && x[0] == '0' && std::string("xXbB").find(x[1]) != std::string::npos) x.erase(0, 2);
+        out.push_back(!x.empty() && x.find_first_not_of('0') == std::string::npos);
+    }
+    return out;
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1340,11 +1329,12 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     if (t == nullptr) return false;
     const Type *cls = t->unqualified();
     std::vector<const Type *> argTypes;
+    const std::vector<bool> zeros = zeroLiterals(st, call, 1);
     const Signature *f = nullptr;
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
-    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f)).empty() && f == nullptr)
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
@@ -3719,11 +3709,13 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
-    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen);
+    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, init, 0);
+    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, &zeros);
 }
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
-std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen) {
+std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
+                                      const std::vector<bool> *nulls) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
         *chosen = nullptr;
@@ -3742,7 +3734,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
         if (deducesUnderClass(mt->second[k], argTypes, &binding, &values, &packs, &ignored)) return what + " a constructor template deduces for";
     }
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, what, &best);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))
