@@ -1477,7 +1477,7 @@ std::string Templates::newShape(syntax::NodeId id, const Substituted &s) {
     const Parser::NewFacts &f = i->second;
     std::string out = del ? (f.array ? "delete[] p" : "delete p") : f.nothrow ? "new (std::nothrow) T" : f.userArgs != 0 || f.why.find("placement") != std::string::npos
                     ? "a placement new of the program's allocation function" : f.placed ? "placement new (p) T(args)" : f.array ? "new T[n]" : "new T(args)";
-    const Type *m = substitute(s, f.made).type;
+    const Type *m = substitute(s, f.made, del ? Declared : Mapped).type;     // a delete's: an id the read's end cleared, by its key
     if (m == nullptr || p_.dependentType(m)) return out + ", of a type the binding does not carry";
     const Type *u = m->unqualified();
     if (u->isScalar()) return out + ", of a scalar";
@@ -1532,14 +1532,16 @@ const Type *Templates::addressUnder(syntax::NodeId id, const Substituted &s) con
 }
 
 // R5-i: `delete p` of a bound class with no allocation function of its own - deleteExpression's facts under the binding: its
-// destructor by symbol, or a virtual one's deleting slot (virtualDestructorCall's type), then the global operator delete.
+// destructor by symbol, or a virtual one's deleting slot (virtualDestructorCall's type), then the global operator delete. A class
+// the read named over its parameters (`delete static_cast<__tree_node<V> *>(n)`, cleared at the read's end) is made at need.
 bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     if (p_.syntaxTree_.node(id).kind != syntax::Kind::Delete || p_.syntaxTree_.node(id).count != 1 || i == p_.newFacts_.end() ||
         i->second.made == nullptr || !i->second.why.empty() || i->second.array || i->second.symbol.empty())
         return false;     // a read that typed its class already is made from the same facts, its own
     Deleted f;
-    f.made = substitute(s, i->second.made).type;
+    const Substitution m = readId(i->second.made->unqualified(), nullptr, nullptr) ? need(s, i->second.made) : substitute(s, i->second.made);
+    f.made = m.carried() ? m.type : nullptr;
     const Type *u = f.made != nullptr && !p_.dependentType(f.made) ? f.made->unqualified() : nullptr;
     if (u == nullptr || !u->isStructOrUnion() || !u->isComplete() || u->hasVirtualBase() || p_.classAllocator(u, "operatordelete") != nullptr)
         return false;
