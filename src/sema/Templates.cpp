@@ -1539,6 +1539,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                   std::vector<syntax::NodeId> *requests) {
     typedef syntax::Kind Kind;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
+    // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
+    const Type *const madeClass = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    const auto staticOfBound = [&](syntax::NodeId call) {
+        const std::string &f = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
+        return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
+               f.find_first_of(":<") == std::string::npos && p_.lookup_.overloadsOf(madeClass->tag() + "::" + f) != nullptr;
+    };
     bool classBound = false;
     for (std::size_t q = 0; q < s.to.size(); q++) classBound = classBound || boundTo(s.to[q])->isStructOrUnion();
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
@@ -1629,6 +1636,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Do: case Kind::For: case Kind::Break: case Kind::Continue: case Kind::Null: case Kind::Var: case Kind::Function:
                 continue;
             case Kind::Call: {
+                if (nondependentCall(id).empty() && staticOfBound(id))
+                    return "a static member function of the bound class called by name, whose read symbol names one specialization's; its callee a static member";
                 if (nondependentCall(id).empty()) continue;
                 std::size_t chosen = 0;
                 const syntax::NodeId callee = n.count != 0 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
