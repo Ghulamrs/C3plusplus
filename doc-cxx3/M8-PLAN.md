@@ -11505,3 +11505,28 @@ the box 22:42-22:58 and an ssh dropped 23:09-23:19):** run.sh both ways (the fla
 hour), the self-host `-check=templates` census. **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts
 `boxkit/m8r3rk-{chain,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-k: step 1 (lane m8r3rl, 2026-12-01)
+
+Base 955689cf. **Windows only** (cxx3-msvc.exe built with cl). Commit **42f93cde**; src/ **+5 / -7** (Templates.cpp +2 / -5,
+ParserType.cpp +2 / -2, Entities.h +1).
+- **3R-j's branch closed at 955689cf (x86_64-windows):** run.sh **1,392 passed, 0 failed** plain and under `-templates=subst`
+  (each alone). Self-host census WITH `-check=templates` over 955689cf's 102 sources: 102 units rc 0, **79,830 made / 0 replayed /
+  0 again**, falling back 105,400, frame differ 6 lines, class differ 75 lines (differ md5 a03c891dff48). The REF (b9cdfd90) under
+  the check was not run (the hour): whether 6 and 75 are the base's is owed.
+- **The step.** classShape's last scan - a depth-1 `using` beside a dependent base, "replayed: a using-declaration beside a base
+  over its parameters" - answers from the read's records: `MemberRecord::usingWritten`, set by the parser when a member
+  declaration begins `using` (a using-declaration or an alias) and by memberTemplate when a member template's declaration does
+  (an alias template). A nested class's `using` is its own log's, as the scan's depth 1 excluded it. 3 token lines deleted. **Not
+  the largest part** of the token half: the first scan's pack / template-parameter detection (the `open` brackets, `expanded`,
+  `counted`, `ttId`) and `idArg` are the larger parts and are owed to the next step.
+
+**THE MEASURE: tools/replay-residue tokens 84 -> 81** (at-jumps 14, binds 24, trials 6 unchanged), `--check` rc 0 on the box.
+**Self-host census, `-templates=subst -check=templates`, NEW (42f93cde) = REF (955689cf) over 955689cf's sources:** 79,830 made /
+0 replayed / 0 again, falling back 105,400 (members 61,560, sfinae-trials 35,696, functions 5,115, member-templates 1,388, defaults
+985, constexpr-ahead 656), frame differ 6, class differ 75, differ md5 a03c891dff48 and `replayed:` reason md5 ca334facc9e4 both.
+**Gate (Windows, cl):** cl /W4 /WX **0 warnings**; exclusions **131 sites, 0 uncited, 0 stale** (Templates.cpp 6321 -> 6318, 6025
+-> 6022; ParserType.cpp's lines unmoved). run.sh plain at 42f93cde: in boxkit/m8r3rl-handover.md; **not run (the hour):** run.sh
+under the flag, overload.sh both ways, the suite census. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows.
+Scripts `boxkit/m8r3rl-{chain,chain3,wb,wj,ws,cen}.sh`.
