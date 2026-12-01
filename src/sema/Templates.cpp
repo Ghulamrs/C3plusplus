@@ -3076,6 +3076,9 @@ std::string Templates::builtReport() const {
         out += "-check=templates typedef record (" + std::to_string(i->second) + "): " + i->first + "\n";
     }
     out += "-check=templates typedef record asked=" + std::to_string(typedefAsked_) + " uncarried=" + std::to_string(tdUncarried) + "\n";
+    for (std::map<std::string, std::size_t>::const_iterator i = enumWhy_.begin(); i != enumWhy_.end(); ++i)     // R3 3R-e's
+        out += "-check=templates enumerator record (" + std::to_string(i->second) + "): unfolded: " + i->first + "\n";
+    if (enumAsked_ != 0) out += "-check=templates enumerator record (" + std::to_string(enumAsked_) + "): asked\n";
     for (std::map<std::size_t, std::set<std::string> >::const_iterator i = reenteredAt_.begin(); i != reenteredAt_.end(); ++i) {
         const std::string where = p_.src_.where(i->first);
         for (const std::string &door : i->second)
@@ -4865,14 +4868,10 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     // Slice 3l: or in a member template's declaration, which templatesFromRead reads at its `template` under the values.
     std::vector<std::size_t> heads;
     for (const TemplateDecl *mt : templatesOf(readTag)) heads.push_back(mt->start);
-    bool otherEnum = false;     // slice 3m: an unnamed member enumeration naming no parameter, which staticsFromRead reads
-    const std::vector<std::size_t> enums = enumsInOrder(start, &otherEnum);
+    // Slice 3m: inside a plain member enumeration's braces (3R-e: its record's), which staticsFromRead declares from the record.
     const auto inEnum = [&](std::size_t t) {
-        for (std::size_t e : enums) {
-            std::size_t close = e;
-            while (!p_.tokens_[close].is("}")) close++;
-            if (t > e && t < close) return true;
-        }
+        for (const MemberRecord &r : orderOf(start))
+            if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
         return false;
     };
     // Slice 3n: in a class of no member function an enumerator over a parameter is read under the binding, and nothing reads the read's;
@@ -5410,6 +5409,12 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
             const Substitution r = makeAt != 0 ? substitute(s, c->second.first, At{makeAt}) : substitute(s, c->second.first, Declared);
             const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
             const Type::StaticMember *sm = u != nullptr && u->isStructOrUnion() ? u->findStaticMember(c->second.second) : nullptr;
+            const std::unordered_map<std::string, std::size_t>::const_iterator ce =     // 3R-e: `same<T, int>::value` an enumerator
+                sm == nullptr && u != nullptr ? p_.lookup_.enumIndex_.find(u->tag() + "::" + c->second.second) : p_.lookup_.enumIndex_.end();
+            if (ce != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[ce->second].valueDependent) {
+                under.values[id.v] = static_cast<std::size_t>(p_.lookup_.enums_[ce->second].value + 2147483648LL);
+                continue;
+            }
             if (sm == nullptr || !sm->folded)
                 return staticWhy_[std::string(u == nullptr ? "another class's static, its class not made: '" : sm == nullptr ?
                                   "another class's static it does not declare: '" : "another class's static, no constant: '") + text.substr(0, 40) + "'"]++, false;
@@ -5520,6 +5525,57 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
     return std::string();
 }
 
+// R3 3R-e: a plain member enumeration from its record `r`, each enumerator `within::a` folded from its node in order (a named one's
+// type `within::E`, as enumSpecifier makes it); false, with nothing declared, where a value does not fold (the census says why).
+bool Templates::enumFromRecord(const MemberRecord &r, const Type *owner, const Type *within, const Substituted &s,
+                               const std::vector<TemplateParam> &params, const std::vector<long long> &values) {
+    enumAsked_++;
+    const std::string prefix = within->tag() + "::";
+    std::map<std::string, long long> named;
+    for (std::size_t q = 0; q < params.size() && q < values.size(); q++)
+        if (params[q].type != nullptr) named[params[q].name] = values[q];
+    std::vector<std::pair<std::string, std::size_t> > had;     // each key put, and what it held (npos: none)
+    const std::size_t first = p_.lookup_.enums_.size();
+    const auto put = [&](const std::string &key) {
+        const std::unordered_map<std::string, std::size_t>::const_iterator was = p_.lookup_.enumIndex_.find(key);
+        had.push_back(std::make_pair(key, was == p_.lookup_.enumIndex_.end() ? std::string::npos : was->second));
+        p_.lookup_.enumIndex_[key] = p_.lookup_.enums_.size() - 1;
+    };
+    long long next = 0;
+    for (const std::pair<std::string, std::uint32_t> &e : r.listed) {
+        std::map<std::string, std::size_t> whys;
+        whys.swap(staticWhy_);
+        long long v = 0;
+        const bool ok = e.second == 0 || staticFolded(syntax::NodeId(e.second), owner, s, params, named, prefix, &v, r.enumAt);
+        whys.swap(staticWhy_);
+        if (!ok) {
+            for (std::map<std::string, std::size_t>::const_iterator i = whys.begin(); i != whys.end(); ++i) enumWhy_[i->first] += i->second;
+            for (std::size_t k = had.size(); k-- > 0; )
+                if (had[k].second == std::string::npos) p_.lookup_.enumIndex_.erase(had[k].first);
+                else p_.lookup_.enumIndex_[had[k].first] = had[k].second;
+            p_.lookup_.enums_.erase(p_.lookup_.enums_.begin() + static_cast<std::ptrdiff_t>(first), p_.lookup_.enums_.end());
+            return false;
+        }
+        if (e.second != 0) next = p_.constant_.narrowTo(v, p_.types_.intType());
+        p_.lookup_.enums_.push_back(EnumConst{ prefix + e.first, next, nullptr });
+        put(prefix + e.first);
+        next = next + 1;
+    }
+    if (r.enumTag.empty()) return true;
+    Type *self = p_.types_.enumType(prefix + r.enumTag, Kind::Int);
+    self->setDisplayTag(within->displayTag() + "::" + r.enumTag);
+    self->setEnumScope(within);
+    p_.lookup_.declareTypeName(p_.tagKey("enum", prefix + r.enumTag), self);
+    self->setEnumDefined();
+    for (std::size_t i = first; i < p_.lookup_.enums_.size(); i++) {     // C++11's `E::a` too, [dcl.enum]/11
+        EnumConst &e = p_.lookup_.enums_[i];
+        e.type = self;
+        self->addEnumerator(e.name.substr(prefix.size()), e.value);
+        p_.lookup_.enumIndex_[prefix + r.enumTag + "::" + e.name.substr(prefix.size())] = i;
+    }
+    return true;
+}
+
 // Work (1): the read's static data members declared on `owner` by the class body's own path (Parser::declareStaticMember), each at
 // its name in the body under the binding and in `scope`'s braces, so an initialiser in the class is evaluated as the replay does.
 void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, const std::string &tag, const Substituted &s, Type *owner,
@@ -5584,13 +5640,9 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
             p_.lookup_.declareTypeName(tag + (owner == scope ? "::" : "::$held::") + td.first, t);
             continue;
         }
-        if (o.second == statics.size()) {     // `enum { ... }` as the class body reads it, its enumerators `tag::a` (`tag::$held::a`)
-            Parser::StorageClass storage = Parser::StorageNone;
-            if (enumScope != scope) p_.classStack_.push_back(enumScope), p_.currentClass_ = scope;     // its names found in `scope`
-            p_.at_ = o.first;
-            reentered("jump: a member enumeration");
-            p_.specifiers(&storage);
-            p_.classStack_.resize(1), p_.currentClass_ = nullptr;
+        if (o.second == statics.size()) {     // `enum [E] { ... }` from its record, its enumerators `tag::a` (`tag::$held::a`)
+            for (const MemberRecord &r : orderOf(start))
+                if (r.enumAt == o.first) enumFromRecord(r, owner, enumScope, s, params, values);
             continue;
         }
         const Type::StaticMember &m = statics[o.second];

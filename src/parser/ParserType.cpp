@@ -668,7 +668,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {} });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {} });
             logging_ = &log->back();
         }
 
@@ -1908,6 +1908,7 @@ int Parser::alignasSpecifier() {
 
 const Type *Parser::enumSpecifier() {
     std::size_t pos = peek().pos;
+    MemberRecord *const logged = logging_ != nullptr && at_ > 0 && logging_->enumAt == at_ - 1 ? logging_ : nullptr;     // R3 3R-e
 
     // **`enum class` is a type of its own** - [dcl.enum]/2: its enumerators stay inside it and
     // it converts to nothing without a cast (refuseScopedConversion, refuseScopedOperand).
@@ -2030,9 +2031,10 @@ const Type *Parser::enumSpecifier() {
                         : lookup_.enums_[twice->second].owner.empty() || lookup_.enums_[twice->second].owner == currentFunction_)) ||
             (!localEnum && !scoped && twice == lookup_.enumIndex_.end() && lookup_.findEnum(prefix + name)))
             src_.fail(npos, "'" + name + "' is declared twice");
+        syntax::NodeId node;
         if (consume("=")) {
             dependent = false;
-            const long long given = constantExpression("a constant", &dependent);
+            const long long given = constantExpression("a constant", &dependent, &node);
             next = constant_.narrowTo(given, narrowAs);
             // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped.
             if (underlying != nullptr && next != given)
@@ -2040,6 +2042,7 @@ const Type *Parser::enumSpecifier() {
                                 "' does not fit the enum-base '" +
                                 underlying->describe() + "'");
         }
+        if (logged != nullptr) logged->listed.push_back(std::make_pair(name, node.v));
         // Each key written, and for a local one what it held, put back as its block closes (Parser::leaveScope).
         const auto put = [&](const std::string &key, bool over) {
             const std::unordered_map<std::string, std::size_t>::const_iterator was = lookup_.enumIndex_.find(key);
@@ -2075,6 +2078,7 @@ const Type *Parser::enumSpecifier() {
         next = next + 1;
         if (!consume(",")) break;
     }
+    if (logged != nullptr) logged->enumEnd = at_, logged->enumTag = tag;
     expect("}");
     for (std::size_t i = inBody.size(); i-- > 0; ) {
         if (inBody[i].second >= first) lookup_.enumIndex_.erase(inBody[i].first);

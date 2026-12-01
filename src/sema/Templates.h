@@ -421,6 +421,10 @@ public:
     std::map<std::string, std::size_t> typedefWhy_;     // 3R-f's census: uncarried, by why
     bool recordCarried(std::size_t start, const Substituted &s, const Type *read, const std::vector<const Type *> *wanted) const;
     std::size_t typedefLate(std::size_t start, const Substituted &s, const std::pair<std::string, const Type *> &td) const;     // 3R-f
+    bool enumFromRecord(const MemberRecord &r, const Type *owner, const Type *within, const Substituted &s,
+                        const std::vector<TemplateParam> &params, const std::vector<long long> &values);     // 3R-e
+    std::size_t enumAsked_ = 0;
+    std::map<std::string, std::size_t> enumWhy_;     // 3R-e's census: unfolded, by why
     std::string staticShape(std::size_t start, const Substituted &s) const;     // what keeps the read's static data members from the read
     void staticsFromRead(std::size_t start, const TemplateDecl &decl, const std::string &tag, const Substituted &s, Type *owner, const Type *scope,
                          const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,
