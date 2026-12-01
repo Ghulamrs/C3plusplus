@@ -38,7 +38,8 @@ int main() {
     printf("%.1f\n", *d);
     bd.drop(d);
     Box<const char *> bs;
-    const char **s = bs.make("hi");
+    const char *hi = "hi";
+    const char **s = bs.make(hi);
     printf("%s\n", *s);
     bs.drop(s);
     Box<L> bl;
