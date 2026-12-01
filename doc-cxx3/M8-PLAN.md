@@ -10997,3 +10997,15 @@ failure: x86_64-linux's cxx1-only C1/D1 of Pair<L>'s implicit members, the impli
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses (self-host and suite), the FULL self-compile,
 g++ -Werror, subst.sh, the static gates (comments, memory-gate, ast-residue). The local-enumeration frame above. No accepted
 lines, no wave-expected rows.
+**The suite's two frame differs, mended and not measured (lane m8r5g3, 2026-12-01; 3dc7590b on 8baf93a5).** **Cause:** the
+read types a function template's own local enumeration as `$read$f::E` (ParserType.cpp's `readLocal`), dependent only while
+`patternBody_` is set, so after the read `substitute` keeps it and substShape's 'var' check lets it through; layFrame then finds
+the local typed apart from the replay's own `E` - the `?:` refusal had kept every such body from the frame check. **Mend**
+(src +4/-1: Templates.cpp +3, Parser.h +1, ParserTemplate.cpp 1 changed): substShape refuses by name "a 'var' of the read's
+own local enumeration, which the replay declares anew"; `Parser::underRead` (was file-static) is the one test of a read's
+own tag. EXCLUSIONS: four Templates.cpp citations +3 (3433, 3485, 4190, 6043). **Not measured:** the Windows gate marker
+(m6dw62h) was held from 09:54 past the lane's hour (10:53); no build ran. **Owed on Windows** (scripts
+`boxkit/m8r5g3-{chain,wb,wj,ws,cen}.sh`, ready): cl /W4 /WX; both cases plain and under the flag = .expected; the suite
+census (frame differ 2 -> 0 expected, the bodies returned to the replay counted by the new reason); the self-host's `?:`
+first reasons (~205) and classes 0 replayed; run.sh 0 failed both ways; overload.sh 46/0 both ways; exclusions --check 0/0.
+**Owed to Linux:** as R5-g's above. No accepted lines, no wave-expected rows.
