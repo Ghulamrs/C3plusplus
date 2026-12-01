@@ -11734,7 +11734,8 @@ scope further** (41f12ed0): a qualifier the shallow pattern holds no class for (
 pattern class as the signature's scope (ParserTemplate.cpp, one line, so no citation moves), and `Lookup::classScopeType` walks
 the scope's enclosing classes for the injected name (+5/-2). Case `template-outofline-injected-nested` (`look(const Box &)`,
 `same(const Box *, const Box &)` of `Box<T>::Peek`, int and double) = clang 19.1.5 on Windows, plain and under the flag;
-`template-outofline-injected` unchanged. (3) **R5-b's largest, the cast object (924): not made.** `Templates::castObjectClass`
+`template-outofline-injected` unchanged; **tests/run.sh plain at 41f12ed0's code: 1,402 passed, 0 failed** (1,024 printed, 374
+refused as recorded), alone; under the flag at 41f12ed0 + the cast patch below: 1,403 passed, 0 failed. (3) **R5-b's largest, the cast object (924): not made.** `Templates::castObjectClass`
 (`static_cast<C *>(p)->m`, `static_cast<C &>(o).m`: the read's cast record under the binding, a complete class) took the probe
 (`static_cast<T *>(p)->v` from a class template's members and a function template, = clang 19.1.5 "7 2.5 8" under the flag) but
 **made 0 of the self-host's 924** (members 23,022 -> 23,022, the reason 924 -> 924): the self-host's cast objects are not that
