@@ -1767,8 +1767,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     return "a static_cast to a reference over another type, which the replay converts";
                 continue;
             }
-            case Kind::MemInit:
-                return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass);
+            case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
+                const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
+                const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
+                const bool scalar = u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer());
+                bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
+                for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
+                    own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
+                if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr && n.count <= 1) continue;
+                return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
+            }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
             }
