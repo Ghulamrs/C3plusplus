@@ -523,10 +523,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     if (chosen) {
         const Signature &f = p.lookup_.functions_[p.tmpl_.bound_.at(binding).calls.at(id)];
         const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call || p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Binary;     // boundCall's
-        const Type *made = p.tmpl_.boundTemporary(p.tmpl_.bound_.at(binding).calls.at(id));     // R5-e: Temporary and TypeName, the class
-        const Resolution::What what = made != nullptr ? (call ? Resolution::Temporary : Resolution::TypeName) : call ? Resolution::Call : Resolution::Callee;
+        const std::size_t c = p.tmpl_.bound_.at(binding).calls.at(id);
+        const bool made = p.tmpl_.boundTemporary(c) != nullptr;     // R5-e: Temporary and TypeName, the class
+        const Resolution::What what = made ? (call ? Resolution::Temporary : Resolution::TypeName) : call ? Resolution::Call : Resolution::Callee;
         if (n.resolved == 0 || tree.resolution(t).what != what || tree.resolution(t).symbol != f.symbol ||
-            p.types_.type(tree.resolution(t).type) != (made != nullptr ? made : p.tmpl_.chosenType(binding, id)) ||
+            p.types_.type(tree.resolution(t).type) != (made ? p.tmpl_.boundTemporary(c) : p.tmpl_.chosenType(binding, id)) ||
             tree.resolution(t).hasThis != (p.tmpl_.bound_.at(binding).members.count(id) != 0))
             return "the record the instantiation chose";
     }
