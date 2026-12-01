@@ -1442,6 +1442,32 @@ const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Subs
     return "an element or *p of a name, of a class not bound";
 }
 
+// R5-m's census: what a mem-initialiser of the bound class `cls` initialises, and from what - counts only.
+const char *Templates::memInitShape(syntax::NodeId init, const Type *cls) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::string &name = st.text(init);
+    const std::string bare = name.substr(0, name.find('<'));
+    const std::uint32_t k = st.node(init).count;
+    const Member *m = cls != nullptr && cls->isStructOrUnion() ? cls->findMember(name) : nullptr;
+    if (m == nullptr) {
+        for (std::size_t b = 0; cls != nullptr && b < cls->bases().size(); b++) {
+            const Type *bt = cls->bases()[b].type->unqualified();
+            if (bt->tag() == name || bt->localName() == name || (bt->isSpecialization() && bt->templateName() == bare)) return "a base by its constructor";
+        }
+        if (cls != nullptr && (cls->localName() == name || (cls->isSpecialization() && cls->templateName() == bare))) return "the class itself: delegating";
+        return "no member or base of the bound class";
+    }
+    if (m->type->isReference()) return "a reference member";
+    if (m->type->isArray()) return "an array member";
+    if (m->type->unqualified()->isStructOrUnion()) {
+        const syntax::NodeId a = k == 1 ? st.child(init, 0) : syntax::NodeId();
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = a.valid() ? p_.resolutions_.find(a.v) : p_.resolutions_.end();
+        if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local) return "a class member from a local or a parameter";
+        return k == 0 ? "a class member value-initialised" : "a class member by its constructor";
+    }
+    return k == 0 ? "a scalar member value-initialised" : k == 1 ? "a scalar member from an expression" : "a scalar member from a list";
+}
+
 // R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
 const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1801,6 +1827,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     valueUnder(s, r->second.type)->unqualified() != castUnder(s, c->second).first->unqualified())
                     return "a static_cast to a reference over another type, which the replay converts";
                 continue;
+            }
+            case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
+                const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
+                const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
+                const bool scalar = u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer());
+                bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
+                for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
+                    own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
+                if (scalar && (madeClass->hasVptr() || !madeClass->bases().empty()))     // its vptr stores and bases' constructors: the replay's records
+                    return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + ", in a class with a base or a vptr";
+                if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr && n.count <= 1) continue;
+                return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body";
