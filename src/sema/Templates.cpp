@@ -3175,6 +3175,17 @@ static const char *frameStepName(char kind) {
     return "a step the check does not know";
 }
 
+// R5-m: past the replay's nested frames from `j` that the read has not (a constructor template's declaration read while its
+// constructMember ranks, [temp.deduct]): restoreFunctionState puts the outer frame back whole, so none moves it. Unclosed: the end.
+static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t j) {
+    while (j < replay.size() && replay[j].kind == 'p') {
+        int depth = 0;
+        do depth += replay[j].kind == 'p' ? 1 : replay[j].kind == 'q' ? -1 : 0; while (++j < replay.size() && depth > 0);
+        if (depth > 0) return replay.size() + 1;
+    }
+    return j;
+}
+
 // **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
 // replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
 // the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
@@ -3209,6 +3220,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (downcastBy(v, to, &viaVirtual) <= 0) continue;
             r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
         }
+        if (held && r.kind != 'p') j = pastNested(replay, j);
+        if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) return "the read's " + step + " where the replay has " + frameStepName(y.kind);
@@ -3268,6 +3281,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
     }
+    if (held && k == read.size()) j = pastNested(replay, j);
     if (held && (k != read.size() || j != replay.size())) return "the read's " + std::to_string(read.size()) + " steps against the replay's " + std::to_string(replay.size());
     *laidOut = laid;
     return std::string();
