@@ -11629,3 +11629,14 @@ order:** cl /W4 /WX at both commits; `--record` / `--check` and exclusions --che
 NEW = REF over the same sources at each (bf245beb against 88d74892, 59d984b0 against bf245beb); run.sh and overload.sh both ways at
 59d984b0; run.sh plain at 88d74892. A census that differs reverts its part. `boxkit/m8r3rq-chain3.sh` runs exactly this. **Owed to
 Linux** as before. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rq-{chain3,wb,wj,ws,cen}.sh`.
+
+**Measured by lane m8r3rr (2026-12-02, x86_64-windows, cl; chain 3 unchanged, the marker gone at 05:28).** cl /W4 /WX 0 warnings at
+88d74892, bf245beb and 59d984b0. **bf245beb:** `--record` tokens **63** (not 62; at-jumps 14, binds 24, trials 6), `--check` rc 0;
+exclusions --check 131 sites, 0 uncited, 0 stale (outside 554, broken 95); suite census NEW = REF (88d74892) over its sources -
+1,428 units, 401 nonzero rc (same set), made 2,733 / replayed 23, falling back 8,569, frame differ 0, class differ 31, differ and
+why-not sums equal; self-host census NEW = REF - 102 units all rc 0, made 79,830 / replayed 0, falling back 105,473, frame differ 6,
+class differ 75, sums equal. **59d984b0:** `--record` tokens **53** (not 51), `--check` rc 0; exclusions 0 / 0 as above; suite census
+NEW = REF (bf245beb) over its sources, every number and sum as above; self-host census NEW = REF (bf245beb) over its sources - 102 units all rc 0, made 79,831 /
+replayed 0 (one more class over the larger sources, both compilers), falling back 105,485, frame differ 6, class differ 75, differ
+and why-not sums equal. **Both parts hold; tools/replay-residue.baseline recorded at 53.** **Still owed:** run.sh and overload.sh both ways at
+59d984b0, run.sh plain at 88d74892 (the hour ended first).
