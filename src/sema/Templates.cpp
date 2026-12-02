@@ -1918,7 +1918,7 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
     if (ht != nullptr && ht->isReference()) ht = ht->referent();
     const bool fnPointer = ht != nullptr && (ht->unqualified()->isFunctionPointer() || ht->isFunction());
     if (held && fnPointer) return r->second.what == Parser::Resolved::Member ? "an indirect call through a data member" : "an indirect call through a local";
-    if (held && ht != nullptr && !p_.dependentType(ht) && ht->unqualified()->isStructOrUnion())
+    if (held && functorCallee(c, s))
         return r->second.what == Parser::Resolved::Member ? "a function object called by name, a data member of a bound class" : "a function object called by name, a local of a bound class";
     if (held) return r->second.what == Parser::Resolved::Member ? "a value called by name, a data member of a type the binding leaves open" : "a value called by name, a local of a type the binding leaves open";
     if (w.hasThis) return w.indirect ? "an implicit member through this, virtual" : "an implicit member through this";
@@ -2081,12 +2081,37 @@ std::string Templates::castShape(syntax::NodeId id, const Substituted &s) const 
 // memberCallWith ranks them; `full` the record's function type, `this` first - a base's function on the base, as it converts.
 std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                        std::size_t *chosen, const Type **full) {
-    const syntax::Tree &st = p_.syntaxTree_;
-    const syntax::NodeId callee = st.child(call, 0);
-    const Type *obj = boundObjectClass(callee, s);
+    const syntax::NodeId callee = p_.syntaxTree_.child(call, 0);
+    const std::string &t = p_.syntaxTree_.text(callee);
+    return memberCallOn(call, s, calls, boundObjectClass(callee, s), t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), chosen, full);
+}
+
+// R5-c step 21, [over.call.object]/1: `m(x)` for a data member or a local m whose type under the binding is a class - its own
+// operator(), ranked as boundMemberCall ranks, on that object (the lowering's functorMember for a member).
+std::string Templates::functorCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                   std::size_t *chosen, const Type **full) {
+    const syntax::NodeId callee = p_.syntaxTree_.child(call, 0);
+    const Parser::Resolved &r = p_.resolutions_.at(callee.v);
+    const Type *obj = r.type != nullptr ? substitute(s, r.type).type : nullptr;
+    if (obj != nullptr && obj->isReference()) obj = obj->referent();
+    if (obj == nullptr || p_.dependentType(obj) || !obj->unqualified()->isStructOrUnion() || p_.lookup_.findMemberOwner(obj->unqualified(), "operator()") != obj->unqualified())
+        return "a function object called by name whose class the binding does not make, or whose operator() a base declares";
+    return memberCallOn(call, s, calls, obj, "operator()", chosen, full);
+}
+
+bool Templates::functorCallee(syntax::NodeId callee, const Substituted &s) const {
+    if (!callee.valid() || p_.syntaxTree_.node(callee).kind != syntax::Kind::Name) return false;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(callee.v);
+    if (r == p_.resolutions_.end() || (r->second.what != Parser::Resolved::Member && r->second.what != Parser::Resolved::Local) || r->second.type == nullptr)
+        return false;
+    const Type *t = substitute(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && !p_.dependentType(t) && t->unqualified()->isStructOrUnion();
+}
+
+std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                    const Type *obj, const std::string &name, std::size_t *chosen, const Type **full) {
     const Type *plain = obj->unqualified();
-    const std::string &t = st.text(callee);
-    const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
     if (name.empty() || name.find_first_of(":~<> ") != std::string::npos || p_.memberTemplateOwner(plain, name) != nullptr)
         return "a member call on a bound class by a qualified, operator, destructor or template name, which the replay looks up";
     const Type *owner = p_.lookup_.findMemberOwner(plain, name);
@@ -2532,6 +2557,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 if (nondependentCall(id).empty()) continue;
                 if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
+                if (functorCallee(callee, s)) {
+                    const Type *full = nullptr;
+                    const std::string why = functorCall(id, s, *calls, &chosen, &full);
+                    if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
+                    (*calls)[id.v] = chosen, (*members)[id.v] = full;
+                    continue;
+                }
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
                 const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
                 bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
