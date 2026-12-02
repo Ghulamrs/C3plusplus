@@ -13383,3 +13383,54 @@ the read records a call through an object of dependent class type as indirect, s
 binding. **Owed by name:** the final-tree gates past the census and the probe (selfc 102, static, identical four targets,
 run.sh both ways, subst.sh - the handover says what the slots finished); calleeShape's object/pointer split; cl, names.sh,
 overload.sh, clang's .expected.
+## R5, slice R5-c: a reference return through *p (step 17) (lane m8r5c29, 2026-12-02)
+
+Base m8-r5c28 ba26270b, Windows only, cl /W4 /WX **0 warnings** at every build; REF = cc842014's sources, NEW and REF over
+the same sources; log `boxkit/m8r5c29-handover.md`, scripts `boxkit/m8r5c29-{wb,chain,chainB,chainC,ws,sum,probe}.sh`.
+**Step 16's owed run: run.sh under the flag on ba26270b, alone, 1,423 passed, 0 failed.** **THE MEASURE (x86_64-windows
+self-host, 102 units rc 0, without the check): falling back 56,532 (REF cc842014) -> 55,372 (step 16) -> 55,136 - 236 more
+bodies made; the 182 row is gone.** Split by cause (DIAG 604d9d62, reverted 9c3241cd; its census = step 16's 55,372): **all
+182 one cause** - `p()[i]` (basic_string's operator[], at, front, back), `p` a member returning a pointer to a scalar under the
+binding; beside it 54 of the same `p()[i]` as an assignment's left side (`clear`, `pop_back`). boundObjectType answered
+"unnamed" for any `*e` or `e[i]` of no resolved name, so a char element counted as a class's object. **The change:**
+`*f()` or `f()[i]`, f's call resolved by the read and its return, substituted, a pointer to no class, is no class's object
+(00f9d389). A pointer to a class stays unnamed (refused, the probe's `Buf<Cell>`). All 236 are made - none moves to another
+row; frame differ 0. Probe `tests/cases/template-subst-refstar` (clang 19.1.5 on the Windows box: `b a d` / `0 x` / `0 20 35`
+/ `1 4`; .expected LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under the check 12 member bodies covered,
+frame, shell and made equal, the 2 over `Cell` replayed by name. **run.sh, alone, 1,424 passed, 0 failed plain and under the
+flag** (+1 the probe). EXCLUSIONS: five citations re-pointed +5 by reading the lines (the box check not run). A gate's
+GATE-WINDOWS-BUSY marker at 19:49 held the rest: **owed on Windows:** overload.sh both ways, exclusions --check, ast-residue
+--check, the -check=templates census (made differ against REF's 311 + 13).
+**Not made, by name:** R5-d's "a bound class's member ... which an operator over it would copy" (1,702), the 815 free-function
+row (Linux's), the 42 `std::pair<iterator, bool>(...)`, 5 `*p` of a unary returned by reference.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+the static gates; names.sh.
+
+## R5, slice R5-c: step 20 (lane m8r5c32, 2026-12-02)
+
+Base m8-r5c28 2f6464e6, Windows only, cl /W4 /WX **0 warnings** at every build; REF = a cl build of cc842014, NEW and REF over
+the same sources; log `boxkit/m8r5c32-handover.md`, scripts `boxkit/m8r5c32-{wb,chain,ws,sum,cx,probe}.sh`. **m8r5c29's owed
+checks, at 2f6464e6:** overload.sh 46 agreed / 0 differed plain and under the flag; exclusions --check 131 sites, 0 uncited,
+0 stale; ast-residue below the baseline; the -check=templates census NEW vs REF: classes 80,457 / 0 replayed both, frame
+differ 0 both, made differ 311 + 13 (landing pads) both, falling back under the check 105,914 (REF) / 105,916 (NEW).
+**THE MEASURE (x86_64-windows self-host, 102 units rc 0, without the check): falling back 56,532 (REF cc842014) -> 55,136
+(steps 16-17) -> 54,620 - 516 more bodies made; frame differ 0.** The largest first reason no other lane holds was the member
+door's 700 "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or
+another object qualifier". Split by cause (DIAG 5ffdf287, reverted 04c0ed03; its census = 55,136): **532 a candidate returning
+a class** - `end` 483, `begin` 49, each the const and non-const twins returning an iterator class; **100 a reference
+parameter** (`find` 76, `eraseKey` 24); **68 const and non-const twins** (`p`). **The change (f4ba2606):** boundMemberCall
+takes a candidate returning a complete non-union class (the call's temporary, as implicitMemberCall's R5-f) and const and
+non-const twins - a const object skips the non-const candidates, a non-const object skips a const candidate whose non-const
+twin has the same parameters ([over.ics.rank]/3.2.6), a const choice beside a viable non-const one is refused by name. The
+700 row -> 115 (the reference parameters and the rest); the 68 `p` move to "a bound class's member function other than
+public" (68). Probe `tests/cases/template-subst-memberend` (clang 19.1.5 on the Windows box: `3 15` / `30` / `3 1.5`; .expected
+LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under the check its 8 classes made, its 13 member bodies still
+replay (a local of a class over its parameter, by-value returns) - it holds the output, not the new path alone. EXCLUSIONS:
+five Templates.cpp citations re-pointed +9 by reading the lines (f871c34c; the box check not re-run).
+**Not made, by name:** the 100 reference-parameter candidates (`find`, `eraseKey`), the 68 non-public `p`, R5-d's 1,702, the
+815 free-function row (m8r5c31's), the 657 + 354 rvalue-reference argument rows, the 42 `std::pair<iterator, bool>(...)`.
+**NOT LANDED: run.sh plain on f4ba2606, alone: 1,424 passed, 1 failed - `template-subst-selfnode` prints nothing (clang:
+`2 4 60` / `1 97 1`). f4ba2606 and its citations (f871c34c) reverted 1246afa1 / e2bae73c at the hour's end; the branch's
+src/ is 2f6464e6's.** Owed: why selfnode fails under the change (a class-returning or const-twin member call on a bound
+class), then the change again with run.sh both ways, exclusions --check, overload.sh both ways and the -check=templates census. **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates; names.sh.
