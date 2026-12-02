@@ -1189,12 +1189,16 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     std::vector<std::size_t> merged;
     std::string chose;
     bool member = false;
+    const bool wasRequesting = requesting_;
+    requesting_ = true;     // each trial counted here, once (trialAgain)
     if (binary) {     // Overload::resolveOperator's instantiation, then its ranking (operatorChosen), where the replay's door asks them
         instantiateViableTemplates(operatorTemplates(name, given), argTypes, st.node(call).loc);
+        requesting_ = wasRequesting;
         chose = operatorChosen(name, given[0], given[1], true, chosen, &member);
     } else {
         const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
         instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc);
+        requesting_ = wasRequesting;
         const std::string key = p_.templateCallKey(name, named, templates_[name]);
         // The door's set as its resolveOverload looks it up there: the key's, the unnamed namespace's and ADL's ([basic.lookup.argdep]).
         const std::string looked = p_.overload_.lookupName(key, given, nullptr);
@@ -4100,6 +4104,9 @@ void Templates::instantiatePending() {
                 specializations_[i].emitted = true;
             }
             again = true;
+            Trials asked;     // R5-d step 3: this body's requested trials, held for its replay (trialAgain)
+            struct AskedBack { Templates *t; Trials *was; ~AskedBack() { t->asked_ = was; } } askedBack = { this, asked_ };
+            asked_ = &asked;
             // M8.2: a function specialization built from its template's body read at the declaration, under its binding.
             if (!specializations_[i].isClass && substitute_) {
                 std::string why;
@@ -7619,6 +7626,20 @@ struct Diagnosed {
 };
 }
 
+// R5-d step 3: a trial a body's request ran is counted there; the same trial its replay runs after (beside it, or falling back
+// past a later request) is the request's twin, not counted again.
+bool Templates::trialAgain(std::size_t start, const std::vector<const Type *> &binding, const std::vector<long long> &values) {
+    if (asked_ == nullptr) return false;
+    int &n = (*asked_)[std::make_pair(std::make_pair(start, binding), values)];
+    if (requesting_) {
+        n++;
+        return false;
+    }
+    if (n == 0) return false;
+    n--;
+    return true;
+}
+
 void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
                                         const std::vector<const Type *> &argTypes, std::size_t pos) {
     for (std::size_t k = 0; k < overloads.size(); k++) {
@@ -7634,7 +7655,7 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
             continue;
         const std::vector<TemplateArg> args = argumentsFromBinding(decl.params, binding, values, packs);
         const std::string shape = trialShape(decl, deducedDefaults_ != defaultsBefore);
-        countWhy(SfinaeTrial, "a function template, " + shape);
+        if (!trialAgain(decl.start, binding, values)) countWhy(SfinaeTrial, "a function template, " + shape);
         std::vector<std::string> folded;     // 4d: the trial still decides
         if (substitute_ && shape == "a value over the parameters") valueTrial(decl, binding, values, packs, pos, &folded);
         // 4e: a signature of types the kernel shows cannot be formed drops the candidate with no re-read; the check replays it beside.

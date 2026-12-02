@@ -213,6 +213,11 @@ public:
         DoorAt(const Templates *of, const char *door) : t(of), was(of->door_) { of->door_ = door; }
         ~DoorAt() { t->door_ = was; }
     };
+    // R5-d step 3: a body's requested trials (requestCall), by template and deduced binding - counted there, not again in its replay.
+    typedef std::map<std::pair<std::pair<std::size_t, std::vector<const Type *> >, std::vector<long long> >, int> Trials;
+    Trials *asked_ = nullptr;
+    bool requesting_ = false;
+    bool trialAgain(std::size_t start, const std::vector<const Type *> &binding, const std::vector<long long> &values);
     mutable std::map<std::string, long> reentries_;
     mutable std::map<std::size_t, std::set<std::string> > reenteredAt_;
     void reentered(const char *what, bool standIn = false, std::size_t site = static_cast<std::size_t>(-1)) const;
