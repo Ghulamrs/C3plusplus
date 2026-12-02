@@ -202,10 +202,9 @@ bool Parser::staticAssertion() {
     const std::size_t condAt = peek().pos;
     // A pattern's condition over its parameters is kept, not folded: instantiation's to assert.
     const bool kept = patternBody_ && dependentAhead(false);
-    ExprPtr raw = conditional();
-    const syntax::NodeId node = syn(raw);     // R3 3R-i: a class body's, its `,` and node on its record (3k)
+    ExprPtr cond = decay(conditional());
+    const syntax::NodeId node = syn(cond);     // R3 3R-i: a class body's, its `,` and node on its record (3k); decay keeps it
     if (logging_ != nullptr && logging_->start == at && peek().is(",")) logging_->assertComma = at_, logging_->assertCond = node.v;
-    ExprPtr cond = decay(std::move(raw));
     long long value = 1;
     if (!kept && !constant_.fold(*cond, &value, condAt))
         src_.fail(condAt, "the condition of a 'static_assert' has to be a "

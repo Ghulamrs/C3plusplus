@@ -2708,9 +2708,7 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
         // A class read's bound over its parameters waits for them: the member is laid out as nothing, as `int v[N];` is.
         if (readLayout_ && dependentAhead(false)) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
             const std::size_t open = at_ - 1;
-            ExprPtr bound = conditional();
-            const syntax::NodeId node = syn(bound);
-            decay(std::move(bound));
+            const syntax::NodeId node = syn(decay(conditional()));     // decay keeps the written node
             dims.push_back(-1);
             expect("]");
             bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",")) && tokens_[open - 1].kind == TokenKind::Ident;
