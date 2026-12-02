@@ -5779,3 +5779,15 @@ nested). The pre-gate found replay-residue tokens 100 -> 101 (72c918ad's second 
 in 96d20889. The 36 rows are the three cases main refused. Gate m6dw66g's one failure: names of a recorded kind (.nonames).
 **Self-host falling back (x86_64-windows) about 63,350 after the access step;** classes replayed suite 23, self-host 0.
 wave-expected emptied.
+
+**m6d-w67's wave landed, 2026-12-02 (gate m6dw67g at 80026c44 against main cb07cbd2, its names and win-structure steps re-run
+with -k at b9b6032d: 40 passed, 0 failed; 0 rows) - the sixth batch, three branches.** m8-r5c11 (R5-c step 12: a dependent call
+naming the class's own member made through dependentMemberCall and the FoundMember mark - x86_64-linux +1,147 bodies), m8-r5c12
+(R5-c: a bound class's static member function by its bare name, and its held callees made ahead through instantiateForConstant -
+x86_64-windows +1,300 bodies), m8-r5m3 (R5-m steps 3-7: a member built from an xvalue, its constructor template, the converting
+candidates dropped; layFrame's pastNested, checked - x86_64-linux +389 bodies). Two source conflicts in Templates.cpp merged by
+keeping both sides. Under -templates=subst four cases (deque-both-ends, map-set-node-stability, range-for-vector,
+return-self-referential) emit the same functions in another order (60 outputs, all sorted-equal - the held callee made ahead);
+plain is 0 differ, so the gate compares nothing different. Gate m6dw67g's failures: names of recorded kinds (.nonames).
+**Self-host falling back about 60,700 (x86_64-linux, by the branches' own measures) and 61,009 (x86_64-windows at m8-r5c12);**
+classes replayed suite 23, self-host 0. wave-expected emptied.
