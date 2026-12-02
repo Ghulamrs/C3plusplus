@@ -1,0 +1,20 @@
+K(1)
+K range 3
+K pointer 8
+K copy 101
+K move 1003
+101 1003 1 -1 8
+F(3)
+F(4)
+F copy 103
+F forward 10004
+103 10004
+B(5)
+B(6)
+5 10 6 12
+~K 1003
+~K 101
+~K 8
+~K -1
+~K 1
+LEDGER built=5 gone=5 live=0 double=0 phantom=0 over=0 lost=0

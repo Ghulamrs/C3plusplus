@@ -1203,7 +1203,9 @@ void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &writ
                                              : lookup_.qualifyForLookup(name, &sema::Lookup::hasFunctionNamed);
     std::vector<std::string> *kept = owner == nullptr && !isTemplateName(name) && name == written ? &definitionFound_[at] : nullptr;
     if (kept != nullptr) kept->clear();
-    if (const std::vector<std::size_t> *set = lookup_.overloadsOf(key))
+    const std::vector<std::size_t> *set = lookup_.overloadsOf(key);
+    if (owner != nullptr && set != nullptr && !set->empty()) syntaxTree_.mark(callee, syntax::FoundMember);     // the read's layer forgets them
+    if (set != nullptr)
         for (std::size_t i : *set) {
             const Signature &f = lookup_.functions_[i];
             if (kept != nullptr) kept->push_back(f.symbol);

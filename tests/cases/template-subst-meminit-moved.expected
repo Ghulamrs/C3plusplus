@@ -1,0 +1,20 @@
+M(1)
+M(2)
+M copy 101
+M move 1002
+101 1002 1 -1
+C(3)
+C(4)
+C copy 103
+C copy 104
+103 104
+M(6)
+M move 1006
+~M -1
+5 1006
+~M 1006
+~M 1002
+~M 101
+~M -1
+~M 1
+LEDGER built=6 gone=6 live=0 double=0 phantom=0 over=0 lost=0
