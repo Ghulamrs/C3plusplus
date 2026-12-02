@@ -3525,7 +3525,8 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     std::vector<std::string> guards;     // and its guarded members' slots and pads against the replay's
     const std::string symbol = p_.lookup_.functions_[body.which].symbol, stops = membersBuilt(body, symbol, &reads, &guards, s);
     const std::string built = stops.empty() ? builtApart(symbol, reads) : std::string();
-    if (!built.empty()) builtFailed_.push_back(p_.src_.where(p_.tokens_[body.start].pos) + ": " + built);
+    const std::string where = p_.src_.where(p_.tokens_[body.start].pos);
+    if (!built.empty()) builtFailed_.push_back(where + ": " + built);
     std::size_t root = p_.definedBodies_.size();
     while (root-- > 0 && !(p_.syntaxFunctions_.count(p_.definedBodies_[root].v) && p_.syntaxFunctions_.at(p_.definedBodies_[root].v) == symbol)) {}
     constantsHeld(symbol, root < p_.definedBodies_.size() ? p_.definedBodies_[root] : syntax::NodeId(), body.start);
@@ -3538,7 +3539,6 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     int raised = 0;
     std::vector<int> laid;
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
-    const std::string where = p_.src_.where(p_.tokens_[body.start].pos);
     frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
     if (!apart.empty()) frameCensus_["member " + bodyNamed(body.start, symbol) + " (guards " + std::to_string(guards.size()) + ")"]++;
     const std::string place = where + ": ";     // a guarded member's frame or pads apart fail it
