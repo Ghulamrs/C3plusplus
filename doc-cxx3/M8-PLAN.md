@@ -12195,6 +12195,41 @@ subst.sh; the in-class probe's run and its .expected (g++, LF); the .nonames che
 overload.sh, clang's .expected. Scripts `boxkit/m8r5m8-{ship,build,cen,cen0,gate}.sh`, `boxkit/m8r5m9-q.sh`. No accepted lines,
 no wave-expected rows.
 
+## R5, slice R5-m: step 8 (the frame's slot) (lanes m8r5m10 and m8r5m11, 2026-12-02)
+
+**0ef92b6e (census only):** a frame differ also counts a line naming its body - place, symbol, the read function's marks and
+the replay's steps from the step apart. **The cause, traced:** the slot is a guard's pad slot (wrapCleanups's exception pointer)
+that the replay's assemble lays for each non-virtual base and class member with a destructor; the -check read frame counted only
+the guards membersBuilt reached. Two shapes: (a) membersBuilt STOPPED before its guard loop (`__tree_node(const V &) :
+value(v)`, `__hash_node`, pair's constructors - one slot each, pair two) - the body replays, its read only held; (b) an EMPTY
+list, where basesBuilt is never asked (`__atomic_integral() noexcept {}` over `__atomic_base<T>`, whose mutex has a destructor).
+**1aa55125:** guardOwed, the one rule membersBuilt and basesBuilt now ask; guardsOwed counts every guard assemble lays; memberFrame
+lays them where membersBuilt stopped. Case (b) is left apart on purpose and counted by name ("a guard membersBuilt did not ask (its
+list empty, a base's)"): the made path would not lay it either, so equal there would hide a difference. -check only: no emitted
+code changes. 9da9c672: five Templates.cpp citations +41.
+
+**THE MEASURE (x86_64-linux, NEW 1aa55125 over its own sources):** `-check=templates` 102 of 102 rc 0, classes 79,955 / 0
+replayed; **frame differ 93 -> 59** (REF's 72 -> 59 of the same bodies: all 21 step 8 added and 13 of REF's 72 go); **all 59 are
+case (b)**, `<atomic>`:59/97, the census's case-(b) line 59. **Made differ 252 (= REF) + 34 "member: differ: its landing pads"
+NEW**: bodies whose frame is now equal reach madeApart, and memberFrame sets the made shell's pads only where membersBuilt did not
+stop - owed: set them where guardsOwed > 0 (check only; not built or measured this hour). REF over the same sources without -check:
+falling back 61,945.
+
+**Probe `template-subst-meminit-base` (both trees):** g++ = its .expected; NEW and REF plain and under the flag = g++; ledger
+built 13 gone 13, live/double/phantom/over/lost 0; -check rc 0 both (made "member: differ: its shell" 1 on both - not this
+step's). Its .nonames is unchecked (names.sh is Windows's: owed). **tests/open/template-printf-in-based-ctor** (28c6a6de): printf
+in an in-class constructor with an empty list of `template<class T> struct Empty : Dtor` refused at the definition ("argument 1 of
+'printf' is 'const char [12]' and this is 'const char *'"), NEW and REF, plain and under the flag; its .clang holds g++'s answer
+(clang's owed).
+
+**Gate (Linux, NEW 1aa55125 against REF 7313370d):** g++ -Werror rc 0; run.sh under the flag **1,441 passed, 0 failed**; subst.sh
+rc 0, 0 FAIL (4 counts below the record: re-record owed); identical.sh four targets -O0/1/2 plain **16,125 compared, 0 differ**;
+static: comments, memory gate, ast-residue, replay-residue, ide rc 0, exclusions 5 uncited / 5 stale before 9da9c672 (its re-run:
+the lane's handover). **Owed (the hour):** identical under the flag, run.sh plain, the FULL self-compile, NEW's falling back, the
+pads line above, case (b) itself (an empty list in a class whose base has a destructor: basesBuilt unasked - made or not, outside
+-check), cl, names.sh, overload.sh, clang's .expected. Scripts `boxkit/m8r5m11-{ship,build,cen,gate,chain}.sh`. No accepted
+lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
