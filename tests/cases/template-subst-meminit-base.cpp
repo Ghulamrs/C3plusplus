@@ -1,7 +1,9 @@
 // R5-m step 8: a class template with a base and a virtual function whose constructor's mem-initialisers build class members -
 // the base built first by its default constructor, then the vptr stored, then the members in declaration order; a later
-// member's constructor throws, and the base and the members built before it are destroyed.
+// member's constructor throws, and the base and the members built before it are destroyed. Every constructor is in its class,
+// a body read at its declaration. Owned's base has a destructor; Node is <__tree>'s node; Empty's list is empty.
 #include "lifetime.h"
+#include <utility>
 
 struct K {
     int v;
@@ -61,8 +63,73 @@ template <class T> struct Guarded : Plain {
     Guarded(T v) : later(v), built(5) { mid = v; }
 };
 
+// A base with a destructor guards the members built after it: a later member throws, the base is destroyed.
+struct Dtor {
+    int w;
+    Dtor();
+    ~Dtor();
+};
+Dtor::Dtor() : w(8) { lfBuilt(this, "Dtor"); printf("Dtor()\n"); }
+Dtor::~Dtor() { lfGone(this, "Dtor"); printf("~Dtor %d\n", w); }
+
+template <class T> struct Owned : Dtor {
+    L first;
+    T t;
+    L second;
+    Owned(T v) : second(v), first(1) { t = v; }
+};
+
+// A tree node's shape: a base with a constructor and no destructor, a value with one copied or moved in.
+struct Val {
+    int x;
+    Val(int v);
+    Val(const Val &o);
+    Val(Val &&o);
+    ~Val();
+};
+Val::Val(int v) : x(v) { lfBuilt(this, "Val"); printf("Val(%d)\n", x); }
+Val::Val(const Val &o) : x(o.x + 10) { lfBuilt(this, "Val"); printf("Val copy %d\n", x); }
+Val::Val(Val &&o) : x(o.x + 20) { lfBuilt(this, "Val"); printf("Val move %d\n", x); }
+Val::~Val() { lfGone(this, "Val"); printf("~Val %d\n", x); }
+
+struct Link {
+    Link *next;
+    int height;
+    Link() : next(0), height(0) {}
+};
+template <class V> struct Node : Link {
+    V value;
+    explicit Node(const V &v) : value(v) { height = 1; }
+    explicit Node(V &&v) : value(std::move(v)) { height = 2; }
+};
+
+// An empty mem-initialiser list in a class with a base that has a destructor.
+template <class T> struct Empty : Dtor {
+    Plain p;
+    T t;
+    Empty() { t = w + p.z; }
+};
+
 int main() {
     lfWatch();
+    {
+        Owned<int> ok(4);
+        printf("%d %d %d %d\n", ok.w, ok.first.v, ok.t, ok.second.v);
+    }
+    try {
+        Owned<int> bad(-2);
+        printf("not reached %d\n", bad.t);
+    } catch (int e) {
+        printf("caught %d\n", e);
+    }
+    {
+        Val a(1);
+        Node<Val> n1(a);
+        Node<Val> n2(Val(2));
+        printf("%d %d %d %d\n", n1.value.x, n1.height, n2.value.x, n2.height);
+        Empty<int> e;
+        printf("%d %d\n", e.t, e.w);
+    }
     {
         K from(9);
         Derived<int> d(4, from);
