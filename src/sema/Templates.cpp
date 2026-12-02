@@ -1936,6 +1936,17 @@ std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, 
     const bool deref = (st.node(o).kind == Kind::Unary && st.text(o) == "*" && st.node(o).count == 1) || (st.node(o).kind == Kind::Subscript && st.node(o).count == 2);
     const syntax::NodeId named = deref ? st.child(o, 0) : o;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
+    if (st.node(named).kind == Kind::Call) {     // DIAG R5-c29
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator c = p_.resolutions_.find(named.v);
+        const Type *ft = c != p_.resolutions_.end() && c->second.type != nullptr && c->second.type->isFunction() ? substitute(s, c->second.type).type : nullptr;
+        const Type *rt = ft != nullptr && ft->isFunction() ? ft->returns() : nullptr;
+        const std::string &cal = st.text(st.child(named, 0));
+        out += std::string(" R5-c29 ") + (deref ? (st.node(o).kind == Kind::Subscript ? "[i]" : "*") : "-") + " callee `" + cal.substr(0, 24) + "` " +
+               (c == p_.resolutions_.end() ? "unresolved" : ft == nullptr ? "resolved no function type" : rt == nullptr ? "no return"
+                : p_.dependentType(rt) ? "returns dependent" : rt->isPointer() ? (rt->pointee()->unqualified()->isStructOrUnion() ? "returns class*" : "returns scalar*")
+                : rt->isReference() ? (rt->referent()->unqualified()->isStructOrUnion() ? "returns class&" : "returns scalar&")
+                : rt->unqualified()->isStructOrUnion() ? "returns class" : "returns scalar") + (c != p_.resolutions_.end() && c->second.hasThis ? " this" : "");
+    }
     if (st.node(named).kind != Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr)
         return out + ", its operand an element or *p of " + (st.node(named).kind == Kind::Name ? "a name unresolved" : syntax::kindName(st.node(named).kind));
     const Type *t = substitute(s, r->second.type).type;
