@@ -12076,6 +12076,26 @@ against REF under `-templates=subst` -O0/1/2: x86_64-windows+x86_64-linux 9,648 
 both levels, self 102/102, ceilings 17/17 and 26/26; it notes 1 count below the record - not re-recorded, no door moved).
 **Owed by name:** identical.sh plain on the four targets and the static gates with --check (queued 7 min in `~/slot`, stopped
 at the hour; EXCLUSIONS' five citations re-pointed by line arithmetic, not checked), cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
+**Step 13's owed, paid at 77a3a3ef (lane m8r5c22):** static gates with --check all rc 0 (exclusions 131 sites, 0 uncited, 0 stale;
+lowering 554/95 = baseline; replay-residue tokens 100); identical.sh plain against REF -O0/1/2: x86_64-windows+x86_64-linux
+9,648 / 0 differ, arm64-darwin+tms6747 6,432 / 0.
+
+## R5, slice R5-c: step 14 (lanes m8r5c21 coded, m8r5c22 measured, 2026-12-02)
+
+Base 77a3a3ef, Linux only, REF a g++ build of 9f83dc59. Scripts `boxkit/m8r5c21-*.sh`, logs `boxkit/m8r5c2{1,2}-handover.md`.
+**src/ 6 lines added, 1 deleted** (Templates.cpp). **63b4c789:** substShape's pass 1 takes a Call after its arguments and before
+its callee, so `callArgTypes` finds a dependent argument call's choice in the body's `calls`; five EXCLUSIONS citations +5.
+**THE MEASURE** (the `-check=templates` census, NEW 63b4c789 and REF over NEW's 102 sources, x86_64-linux, rc 0 all): **0 bodies
+made** - falling back 105,500 = REF; classes 79,953 / 0 replayed; frame differ 440, made differ 252 = REF. Against step 13's census
+the argument call is now chosen first: "a call whose function the body and the read have not chosen" member 689 -> 302, ADL's 353
+-> 0; the moved bodies meet another reason first, since the order moved (bound class's non-public member +775, a free-function
+dependent callee +726, a member of another object unresolved +393, a `new` of a class no pattern made +375, a bound class's
+non-scalar member +351, an explicit-argument call +111; qualified unresolved -1,193, subscript -489, holds a call -348). Probe
+`template-subst-argcall`: **g++ on Linux = .expected** ("15 20 12 6 5" / "3 8 15 14 10"), LF; NEW plain and `-templates=subst`
+-O0/1/2 = .expected; REF/NEW `-S` under the flag 0 lines on four targets -O0/1/2; -check 6 members covered, frame/made 6 equal,
+2 classes 0 replayed - **REF the same**: its members were covered before the step, so the probe does not tell it apart.
+**Gate (Linux, 63b4c789):** g++ -Werror rc 0; the FULL self-compile **102 of 102** (205 s); static gates with --check all rc 0.
+GATE_TAIL
 
 ## Owed defects found by R5 lanes
 
