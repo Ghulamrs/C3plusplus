@@ -3324,8 +3324,11 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     std::size_t root = p_.definedBodies_.size();
     while (root-- > 0 && !(p_.syntaxFunctions_.count(p_.definedBodies_[root].v) && p_.syntaxFunctions_.at(p_.definedBodies_[root].v) == symbol)) {}
     constantsHeld(symbol, root < p_.definedBodies_.size() ? p_.definedBodies_[root] : syntax::NodeId(), body.start);
-    const std::vector<FrameEvent> read = stops.empty() ? guardedFrame(readFrames_[body.start], guards.size()) : readFrames_[body.start];
+    // Where membersBuilt stopped, the body replays and its read is only held: with every guard's slot the replay lays.
+    const std::size_t owed = guardsOwed(body, s);
+    const std::vector<FrameEvent> read = guardedFrame(readFrames_[body.start], stops.empty() ? guards.size() : owed);
     if (read.empty() || replayed.empty()) { frameCensus_["member: no steps logged"]++; return; }
+    if (stops.empty() && owed != guards.size()) frameCensus_["member: a guard membersBuilt did not ask (its list empty, a base's)"]++;
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
     int raised = 0;
     std::vector<int> laid;
@@ -3658,7 +3661,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (d != nullptr && (d->access != Access::Public || d->deleted || mc->hasVirtualBase()))
             return "a class-typed member whose destructor is not public or destroys virtual bases";
         const Member *had = read != nullptr ? read->findMember(m.name) : nullptr;
-        if (d != nullptr && (had == nullptr || !p_.memberHasDestructor(had->type))) guards->push_back(d->symbol);
+        if (guardOwed(mc, had != nullptr ? had->type : nullptr)) guards->push_back(d->symbol);
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
             out->push_back(std::make_pair(key, std::make_pair(std::string("$bytes"), m.type)));
@@ -3689,13 +3692,35 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
         std::string dtor = d->symbol;
         if (!p_.target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
         out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", std::make_pair(dtor, sig)));
-        if (read == nullptr || q >= read->bases().size() || !p_.memberHasDestructor(read->bases()[q].type)) guards->push_back(d->symbol);
+        if (guardOwed(base, read != nullptr && q < read->bases().size() ? read->bases()[q].type : nullptr)) guards->push_back(d->symbol);
     }
     if (!cls->hasVptr() || p_.vptrStores_.count(symbol) != 0) return std::string();
     std::vector<sema::VptrStore> stores;
     p_.classes_.storeVptrs(tag, cls, 0, &stores);     // its Ast steps unused: the lowering reads the stores
     p_.vptrStores_[symbol] = stores;
     return std::string();
+}
+
+// A base or class member of class `built` guards what follows it with a pad of the replay's assemble (wrapCleanups's slot); the
+// read laid that slot itself where its own `asRead` (null if none) had a destructor.
+bool Templates::guardOwed(const Type *built, const Type *asRead) const {
+    return p_.destructorOf(built) != nullptr && (asRead == nullptr || !p_.memberHasDestructor(asRead));
+}
+
+// A constructor's guards as assemble lays them - each non-virtual base and class member - counted where membersBuilt stops.
+std::size_t Templates::guardsOwed(const PendingBody &body, const Substituted &s) const {
+    const Type *const read = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : nullptr;
+    const Type *const cls = p_.lookup_.findTypedef(body.tag);
+    if (cls == nullptr || body.key != Parser::constructorKey(body.tag)) return 0;
+    std::size_t owed = 0;
+    for (std::size_t q = 0; q < cls->bases().size(); q++)
+        owed += !cls->bases()[q].isVirtual && guardOwed(cls->bases()[q].type, read != nullptr && q < read->bases().size() ? read->bases()[q].type : nullptr);
+    for (const Member &m : cls->members()) {
+        const Type *mc = m.declaredIn == nullptr && !m.type->isArray() ? p_.constructedClass(m) : nullptr;
+        const Member *had = read != nullptr ? read->findMember(m.name) : nullptr;
+        owed += mc != nullptr && guardOwed(mc, had != nullptr ? had->type : nullptr);
+    }
+    return owed;
 }
 
 // R5-m: the constructor `: m(args)` builds a class member of `mc` by, chosen from the arguments typed under the binding as the
