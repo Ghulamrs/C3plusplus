@@ -1863,6 +1863,23 @@ const char *Templates::memberObjectShape(syntax::NodeId member, const Substitute
         if (x == Kind::Name) return elementShape(st.child(o, 0), arrow, s);
         return x == Kind::Member ? "an element or *p of a member" : x == Kind::Name ? "an element or *p of a name" : x == Kind::This ? "*this" : "an element or *p of another";
     }
+    if (k == Kind::Cast) {     // DIAG m8r5c25: the 924 split by the cast's record and target
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator x = p_.castTypes_.find(o.v);
+        if (p_.refCastTypes_.count(o.v) != 0) return "cast: a reference cast's record";
+        if (x == p_.castTypes_.end() || x->second == nullptr) return "cast: no record";
+        const Type *c = substitute(s, x->second).type;
+        if (c == nullptr) return "cast: not substituted";
+        if (p_.dependentType(c)) return "cast: a type the binding does not carry";
+        if (arrow ? !c->isPointer() : !c->isReference()) return arrow ? "cast: -> of no pointer" : "cast: . of no reference";
+        const Type *u = (arrow ? c->pointee() : c->referent())->unqualified();
+        if (!u->isStructOrUnion()) return "cast: to no class";
+        if (!u->isComplete()) return "cast: to an incomplete class";
+        const std::string &t = st.text(member);
+        const std::string name = t.substr(arrow ? 2 : 1);
+        if (name.empty() || name.find_first_of(":~< ") != std::string::npos) return "cast: a complete class, a name other than plain";
+        if (u->findMember(name) == nullptr) return "cast: a complete class, no data member of the name";
+        return "cast: a complete class's data member";
+    }
     if (k != Kind::Name) return syntax::kindName(k);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
     const Type *c = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
