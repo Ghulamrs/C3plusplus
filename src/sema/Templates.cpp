@@ -2589,43 +2589,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 why = dependentCall(id, s, *calls, &chosen);
                 if (why == DeducedCall) { requests->push_back(id); continue; }
-                if (why.compare(0, sizeof DependentArgument - 1, DependentArgument) == 0) {     // DIAG
-                    const syntax::Tree &st = p_.syntaxTree_;
-                    const syntax::NodeId ce = st.child(id, 0);
-                    const std::vector<std::string> fs = st.foundSymbols(ce);
-                    bool tmpl = false, owned = false, unrec = false, memberArg = false;
-                    for (std::size_t i = 0; i < fs.size(); i++) {
-                        if (fs[i].empty()) { tmpl = true; continue; }
-                        std::size_t q = 0;
-                        while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != fs[i]) q++;
-                        if (q == p_.lookup_.functions_.size()) unrec = true; else if (!p_.lookup_.functions_[q].owner.empty()) owned = true;
-                    }
-                    const std::uint32_t cm = st.node(ce).marks;
-                    std::string args, adl = "adl none";
-                    for (std::uint32_t c = 1; c < st.node(id).count; c++) {
-                        syntax::NodeId a = st.child(id, c);
-                        while (st.node(a).kind == Kind::Paren && st.node(a).count == 1) a = st.child(a, 0);
-                        const syntax::Kind k = st.node(a).kind;
-                        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
-                        char l = k == Kind::Member ? 'm' : k == Kind::Call ? 'c' : k == Kind::Name ? (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local ? 'l' : 'n') : 'o';
-                        if ((st.node(a).marks & (syntax::TypeDependent | syntax::DependentName)) != 0) l = static_cast<char>(l - 32);
-                        args += l;
-                        if (k != Kind::Member) continue;
-                        memberArg = true;
-                        Bound under;
-                        under.s = s;
-                        bound_[" argument"] = under;
-                        const Type *t = p_.types_.type(Typer(p_).typeUnder(a, " argument"));
-                        bound_.erase(" argument");
-                        if (t != nullptr && t->isReference()) t = t->referent();
-                        if (t == nullptr) { if (adl == "adl none") adl = "adl untyped"; }
-                        else if (t->unqualified()->isStructOrUnion() || t->isEnumeration()) adl = "adl class";
-                    }
-                    if (!memberArg) return why + "; its callee " + calleeShape(id, s);
-                    return why + "; DIAG callee " + ((cm & syntax::TypeDependent) != 0 ? "T" : "-") + ((cm & syntax::DependentName) != 0 ? "D" : "-") +
-                           " found " + (fs.empty() ? "0" : fs.size() == 1 ? "1" : "many") + (tmpl ? " +template" : "") + (owned ? " +member" : "") +
-                           (unrec ? " +unrecorded" : "") + (fnTemplates_.count(st.text(ce)) != 0 ? " fnTemplate" : "") + "; args " + args + "; " + adl;
-                }
                 if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
                 continue;
