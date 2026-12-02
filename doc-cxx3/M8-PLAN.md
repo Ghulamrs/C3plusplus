@@ -12190,8 +12190,9 @@ the replay's 'a' of the class where `memberTypeCalled` (memberTypeTemporary's fi
 the binding, and into no step otherwise - as 'D' and 'C' are. **cb6c60b0:** the probe `template-subst-membertemp-null` adds
 `hop stop() { return hop(0, b_, nb_, nb_); }`, a four-member class with a converting constructor template returned by value,
 as `__hash_table::end()` (its earlier `from(j)` passed the array `slots`, which the read refuses first).
-**Measured:** cl /W4 /WX 0 warnings at cb6c60b0 (465 s). Nothing else: GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17
-and again from 05:25 past the lane's hour. **Owed, all of it:** the census frame differ (bar: 9) and falling back against REF
-c34f6cc9 over the same sources, classes 0 replayed; the probe's .expected (now one line more, "22", from clang 19.1.5 on
-Windows) and its plain/flag -O0/-O2 runs; run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
+**Measured:** cl /W4 /WX 0 warnings at cb6c60b0 (465 s). **Probe (cb6c60b0): clang 19.1.5 on Windows = cxx3 plain = under
+`-templates=subst`, -O0 and -O2: "-1 6 4 6 9" and "22", ledger 0/0/0/0/0** (the .expected, LF); under the check 3 member bodies
+covered (1 before), **frame equal 3, shell equal 3, made equal 2** (the third "an exception specification or landing pads").
+GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17 and 05:25-05:28; the hour ended in the first census. **Owed:** the
+census frame differ (bar: 9) and falling back against REF c34f6cc9 over the same sources, classes 0 replayed; run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
 past line ~1320 move +5, past ~3285 +10; ParserExpr.cpp past 1149 +1); then Linux's list. Not for merge until measured.
