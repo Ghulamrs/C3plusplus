@@ -2040,8 +2040,15 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.constThis == first.constThis && f.refThis == RefQual::None && (f.returns->isVoid() || f.returns->isScalar());
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) scalars = f.params[q]->isScalar();
-        if (!scalars)
-            return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
+        if (!scalars) {
+            bool pc = false, pr = false;
+            for (std::size_t q = 0; q < f.params.size(); q++) pc = pc || (!f.params[q]->isScalar() && !f.params[q]->isReference()), pr = pr || f.params[q]->isReference();
+            const std::string why = f.variadic ? "variadic" : f.deleted ? "deleted" : f.owner != owner->tag() ? "another owner"
+                : p_.overload_.leastArguments(f) != f.params.size() ? "a default" : f.constThis != first.constThis ? "const and non-const"
+                : f.refThis != RefQual::None ? "ref-qualified" : pr ? "a reference parameter" : pc ? "a class parameter"
+                : f.returns->isReference() ? "returns a reference" : "returns a class";
+            return "R5-c32 " + why + ": " + name + " of " + std::to_string(set->size());
+        }
         if (f.params.size() != given.size()) continue;
         std::vector<Rank> rank;
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
