@@ -6681,10 +6681,10 @@ void Templates::readStands(std::size_t start, const Type *made, Substituted *s) 
     if (apart != nullptr && apart != readClass_.at(start) && apart->isStructOrUnion()) s->from.push_back(apart), s->to.push_back(made);
     s->from.push_back(readClass_.at(start));
     s->to.push_back(made);
-    bool apartEnum = false;     // slice 3r: each named member enumeration the made class's, once staticsFromRead declared it
-    for (const std::size_t e : enumsInOrder(start, &apartEnum)) {
+    for (const MemberRecord &r : orderOf(start)) {     // slice 3r: each named member enumeration the made class's (3R-k: its record's name)
+        if (r.enumAt == static_cast<std::size_t>(-1) || !r.enumPlain || r.enumTag.empty()) continue;
         const Type *mine = nullptr;     // the read's, by a data member of it or (3aa) a member function's return or parameter
-        const std::string end = "::" + p_.tokens_[e + 1].text;
+        const std::string end = "::" + r.enumTag;
         std::vector<const Type *> carried;
         for (const Member &m : readClass_.at(start)->members()) carried.push_back(m.type);
         for (std::size_t f = 0; k != readMembers_.end() && f < k->second.second.size(); f++) {
@@ -6694,10 +6694,10 @@ void Templates::readStands(std::size_t start, const Type *made, Substituted *s) 
         for (const Type *c : carried) {
             const Type *u = c == nullptr ? nullptr : c->unqualified();
             if (u == nullptr) continue;
-            if (p_.tokens_[e + 1].kind == TokenKind::Ident && u->isEnumeration() && u->tag().size() > end.size() &&
+            if (u->isEnumeration() && u->tag().size() > end.size() &&
                 u->tag().compare(u->tag().size() - end.size(), end.size(), end) == 0) mine = u;
         }
-        const Type *theirs = made == nullptr || mine == nullptr ? nullptr : p_.lookup_.findTypedef(p_.tagKey("enum", made->tag() + "::" + p_.tokens_[e + 1].text));
+        const Type *theirs = made == nullptr || mine == nullptr ? nullptr : p_.lookup_.findTypedef(p_.tagKey("enum", made->tag() + "::" + r.enumTag));
         if (mine != nullptr && (made == nullptr || theirs != nullptr)) s->from.push_back(mine), s->to.push_back(theirs);
     }
 }
