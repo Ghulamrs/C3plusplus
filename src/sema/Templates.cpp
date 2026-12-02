@@ -1836,6 +1836,11 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
     }
     if (st.node(c).kind != syntax::Kind::Name) return "other";
     const std::string &t = st.text(c);
+    if (!resolved && t.find("::") != std::string::npos) {     // DIAG m8r5c28
+        static std::string diag;
+        diag = std::string("a qualified name, unresolved DIAG ") + (p_.scopedCallees_.count(c.v) != 0 ? "scoped" : "noscoped") + " [" + t + "]";
+        return diag.c_str();
+    }
     if (!resolved) return (st.node(c).marks & syntax::DependentName) != 0 ? "a dependent name" : t.find("::") != std::string::npos ? "a qualified name, unresolved" : "a name, unresolved";
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(call.v);
     const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
