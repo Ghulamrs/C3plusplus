@@ -13278,3 +13278,35 @@ the read records a call through an object of dependent class type as indirect, s
 binding. **Owed by name:** the final-tree gates past the census and the probe (selfc 102, static, identical four targets,
 run.sh both ways, subst.sh - the handover says what the slots finished); calleeShape's object/pointer split; cl, names.sh,
 overload.sh, clang's .expected.
+
+**Step 19 measured at 0958d7d9 (lane m8r5c33, 2026-12-02).** REF m6d-w69 8b9dcf5e, both g++ builds, x86_64-linux, the
+census WITHOUT `-check` over the same 102 sources (0958d7d9's), rc 0 both, classes 81,318 made / 0 replayed both: falling
+back **REF 55,375 -> NEW 55,095** (members 16,197 -> 15,917, **-280**: the `~function()` bodies made, not only covered;
+functions 1,122, member-templates 1,402, sfinae-trials 35,003, defaults 986, constexpr-ahead 665 equal). Probe
+`template-subst-indirect-callee`: g++ = `.expected`; NEW plain and `-templates=subst` -O0/1/2 = `.expected`; NEW covers
+`~Holder` where REF replays. The other final-tree gates were run on step 21's tree, below.
+
+## R5, slice R5-c: a function object's call (step 21) (lane m8r5c33, 2026-12-02)
+
+Base m8-r5c30 0958d7d9, Linux only, REF a g++ build of m6d-w69 8b9dcf5e; log `boxkit/m8r5c33-handover.md`, scripts
+`boxkit/m8r5c33-*.sh`. **Labels (4f39b46b):** calleeShape names a held callee by its type under the binding - a pointer or
+reference to function "an indirect call", a class the binding makes "a function object called by name", a type the binding
+leaves open "a value called by name" (`functorCallee`, one fact for both uses). **Made (9bd7bef4):** `functorCall` -
+`m(x)` for a data member or local whose type under the binding is a class declaring its own operator() - ranks operator()
+with boundMemberCall's ranking (extracted as `memberCallOn`) and records it as a member call (calls + members); the
+lowering calls it on the object (`functorMember` for a member, the local's lvalue for a local). No `p_.tokens_[`, no `p_.at_ =`.
+**THE MEASURE** (x86_64-linux, 102 rc 0): without `-check`, NEW 9bd7bef4 over its own sources **55,100** (members 15,915,
+sfinae-trials 35,010) against step 19's 55,095 (members 15,917, sfinae 35,003) - members **-2**; the sfinae +7 is not yet
+held against REF over the same sources (REF ran over 0958d7d9's: owed). Under `-check=templates`: classes 81,318 / 0
+replayed; **frame differ 0** (equal 50,549, step 19 50,547: +2), **made differ 311** = REF's (landing pads); falling back
+105,329. **Two bodies made; 75 member rows move** to "a member call on a bound class over an argument the read does not type
+here; its callee a function object called by name, a data member of a bound class" - `h_(k)` with `k` a reference
+parameter, which callArgTypes does not type: the next door. **Probe** `tests/cases/template-subst-functor-callee.cpp`
+(`Table<H, T>`, `T tag_[3]` before `H h_`, a const and a non-const operator(); `before<C>` with a local `C less`):
+g++ = `.expected` (hand-computed, held by g++), NEW plain and subst -O0/1/2 = `.expected`; REF replays find/bump, NEW
+covers them; `before<Less>` is refused earlier by R5-e's door (a class local by value), so the local form is unexercised.
+**Gates on 9bd7bef4:** g++ -Werror rc 0; run.sh plain 1458 passed, 0 failed; static: comments 0 over, memory-gate lower,
+ast-residue and replay-residue down, ide up to date, exclusions 5 citations moved +45 (7227e5c0 re-points them; not re-run).
+**Owed by name** (the hour's end): selfc 102, run.sh under the flag, subst.sh, identical four targets both ways (the
+handover says what the slots finished), exclusions --check re-run, REF census over 9bd7bef4's sources, the `k` reference
+argument (75 rows), the local form (`less(a, b)`); cl, names.sh, overload.sh, clang's .expected.
