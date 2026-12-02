@@ -13350,8 +13350,9 @@ equal; classes 81,318 made, 0 replayed both. **The sfinae +12 is the sources**: 
 Function-object rows left (locals of a bound class): 18 over a class argument, 15 over an argument a template call may
 answer over an array or class prvalue, 12 beside a class or reference candidate. **Gates on 6a6f2acd:** g++ -Werror rc 0;
 FULL self-compile stage 0 **102 of 102**; run.sh 1459 passed, 0 failed plain and under `-templates=subst`; subst.sh rc
-0, 0 failed, 2 counts below the record (ceiling re-recorded, its own commit); static: comments 0 over, memory-gate
+0, 0 failed, 2 counts below the record (the re-record ran out of the hour: owed); identical x86_64-windows +
+x86_64-linux -O0/1/2 against REF 9,837 compared, **0 differ plain and under the flag**; static: comments 0 over, memory-gate
 lower, ast-residue and replay-residue down or level, ide up to date; **exclusions 5 uncited / 5 stale** - c2c1300b's +17
 stacked on 7227e5c0's +45 where step 21 moved the sites +38 net, all five 2 short: re-pointed (979928d3), 0 uncited, 0
-stale. **Owed by name** (the hour's end): identical four targets -O0/1/2 plain and under the flag against REF (started,
-not finished in the hour), the probes' REF lines; cl, names.sh, overload.sh, clang's .expected.
+stale. **Owed by name** (the hour's end): identical arm64-darwin + tms6747 plain and under the flag (stopped unfinished),
+the subst ceiling's re-record (its own commit), the probes' REF lines; cl, names.sh, overload.sh, clang's .expected.
