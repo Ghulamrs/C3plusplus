@@ -2434,6 +2434,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                r->second.type->isFunction() && !r->second.hasThis && !r->second.indirect;
     };
     std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
+    std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
@@ -2558,6 +2559,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (nondependentCall(id).empty()) continue;
                 if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
                 if (functorCallee(callee, s)) {
+                    bool overScoped = false;
+                    for (std::uint32_t c = 1; c < n.count; c++) {
+                        const syntax::NodeId a = p_.syntaxTree_.child(id, c);
+                        overScoped = overScoped || (p_.syntaxTree_.node(a).kind == Kind::Call && p_.syntaxTree_.node(a).count != 0 &&
+                                                    p_.scopedCallees_.count(p_.syntaxTree_.child(a, 0).v) != 0);
+                    }
+                    if (overScoped) { functors.push_back(id.v); continue; }
                     const Type *full = nullptr;
                     const std::string why = functorCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
@@ -2680,6 +2688,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         bool asked = false;
         for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
+        for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (madeClass != nullptr && n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
@@ -2713,6 +2722,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = scopedCall(syntax::NodeId(scoped[q]), s, *calls, &chosen);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(scoped[q]), s);
         (*calls)[scoped[q]] = (*calls)[p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v] = chosen;
+    }
+    std::sort(functors.begin(), functors.end());
+    for (std::size_t q = 0; q < functors.size(); q++) {
+        std::size_t chosen = 0;
+        const Type *full = nullptr;
+        const std::string why = functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
+        if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(functors[q]), s);
+        (*calls)[functors[q]] = chosen, (*members)[functors[q]] = full;
     }
     for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();
