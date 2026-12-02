@@ -12970,3 +12970,32 @@ alone - a member declaration at `t` is "made in order" where its MemberRecord's 
 namedLater (-5) as step 4 planned; the two scans (-3) by walking `StaticPlace::init` and `listed`'s nodes.
 **Owed:** Linux's list (identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
+
+Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
+`boxkit/m8r3rx-handover.md`, scripts `boxkit/m8r3rx-{wb,wj,ws,cen,chain1}.sh`. **THE MEASURE: replay-residue tokens 31 -> 28,
+`--check` rc 0 against the committed baseline** (at-jumps 14, binds 24, trials 6; --record writes the same file). staticShape's
+laterInOrder answers its static branch from the read's MemberRecord holding `t` (the last whose `start` is not past it): no static
+placed, or its first `cx`, is no; any placed static whose `end` is set is yes - `end` is set only where declareStaticMember
+consumed a non-constexpr `= v` (ParserClass.cpp, 3R-d's line), so "the first `;`/`(`/`{`/`=` after `t` is an `=` after a
+static's name" is read from the record, not the tokens. Its typedef branch (typedefLate) is unchanged.
+cl /W4 /WX 0 warnings (o 94278e6f 195 s, REF p cc842014 120 s). exclusions 131 sites 0 uncited / 0 stale after e00218d8
+(6518 -> 6517, 6814 -> 6813); ast-residue --check passes. **Census, x86_64-windows, `-templates=subst -check=templates`: suite
+NEW 94278e6f = REF cc842014 over the same tests/cases** (REF: step 5's, tests/ unchanged) - 1,458 units (401 nonzero, sum
+03e620e6b20a), classes 2,839 made / 28 replayed / 0 again, falling back 9,075, frame differ 0, class differ 31, differ md5
+162c3d6ff5aa, why-not md5 a617b30d5488; **self-host NEW = REF over 94278e6f's 102 sources**: 102 rc 0, classes 80,529 made / 0
+replayed / 0 again, falling back 105,924 (REF the same over these sources), frame differ 0, class differ 43, differ md5
+bbbfbc8ee7dd, why-not md5 b9c8f62decaf. RUNSH_LINE
+**Counted at 94278e6f** (`p_.tokens_[` lines): Templates.cpp 27 + Lookup.cpp 1; staticShape holds 8 - namedLater 5 (6372,
+6375, 6376, 6381, 6383), the initialiser scan 2 (6401, 6402), the enumerator scan 1 (6414); classShape 8; makeClass 3;
+instantiate 3; madeMember 1; positions 5. The close at 15 is -13 more. **The next step, counts only: namedLater (-5)** - its
+walk asks, of every declaration after `k` at the class's own level outside member function bodies and not made in order, whether
+an identifier in it names a template (not the class's own name before anything but `<`). The records hold no identifiers: the
+parser's member loop (ParserType.cpp, beside `dataNames`, src/parser not counted) would log per MemberRecord the token positions
+of identifiers that `templates_` knows at the read, outside member function bodies (`namesTemplateAt`); namedLater then walks
+`orderOf(start)` from the record holding `k` (its positions past `k`), skipping a record laterInOrder answers yes. The risk the
+census must show is a template declared after the class body and named in it dependently (`names` asks today's `templates_`);
+equal or reverted and named. Then the two scans (-3) from `StaticPlace::init`'s node and the enumerators' nodes (3R-e's record).
+**Owed:** Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL self-compile - 94278e6f touches
+Sema's class making - g++ -Werror, subst.sh, comments/memory gates); names.sh.
