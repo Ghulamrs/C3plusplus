@@ -12959,6 +12959,8 @@ replay (a local of a class over its parameter, by-value returns) - it holds the 
 five Templates.cpp citations re-pointed +9 by reading the lines (f871c34c; the box check not re-run).
 **Not made, by name:** the 100 reference-parameter candidates (`find`, `eraseKey`), the 68 non-public `p`, R5-d's 1,702, the
 815 free-function row (m8r5c31's), the 657 + 354 rvalue-reference argument rows, the 42 `std::pair<iterator, bool>(...)`.
-**Owed on Windows:** run.sh under the flag on f4ba2606 (and plain if the hand-back does not show it), exclusions --check,
-overload.sh both ways and the -check=templates census at f4ba2606. **Owed to Linux:** identical four targets both ways, the
+**NOT LANDED: run.sh plain on f4ba2606, alone: 1,424 passed, 1 failed - `template-subst-selfnode` prints nothing (clang:
+`2 4 60` / `1 97 1`). f4ba2606 and its citations (f871c34c) reverted 1246afa1 / e2bae73c at the hour's end; the branch's
+src/ is 2f6464e6's.** Owed: why selfnode fails under the change (a class-returning or const-twin member call on a bound
+class), then the change again with run.sh both ways, exclusions --check, overload.sh both ways and the -check=templates census. **Owed to Linux:** identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates; names.sh.
