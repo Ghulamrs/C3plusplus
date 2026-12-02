@@ -3348,7 +3348,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     std::vector<Function> own;
     const std::string fromRead = madeFromRead(sp, s, read, laid, &own);
     memberNamed(body, &own.back());
-    if (stops.empty() && !guards.empty()) own.back().setHasLandingPads(true);
+    if (owed != 0) own.back().setHasLandingPads(true);     // every guard the replay's assemble lays, where membersBuilt stopped too
     const std::string shell = shellApart(own.back(), made[at]);
     shellCensus_[shell.empty() ? "member: equal" : "member: differ: " + shell]++;
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
@@ -3637,7 +3637,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
     std::map<std::string, syntax::NodeId> named;     // R5-m: the list's entries, by the member each names
     for (std::uint32_t q = 0; b != bound_.end() && q < st.node(b->second.read).count; q++)
         if (st.node(st.child(b->second.read, q)).kind == syntax::Kind::MemInit) named[st.text(st.child(b->second.read, q))] = st.child(b->second.read, q);
-    if (!named.empty() && (cls->hasVptr() || !cls->bases().empty())) {
+    if (cls->hasVptr() || !cls->bases().empty()) {     // an empty list builds its bases too ([class.base.init]/8), guarded
         const std::string why = basesBuilt(body.tag, cls, read, symbol, out, guards);
         if (!why.empty()) return why;
     }
