@@ -2130,7 +2130,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     }
     std::vector<const Type *> argTypes, given;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
-    if (!why.empty()) return "a member call on a bound class over an argument the read does not type here";
+    if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
         if (!given.back()->isScalar()) return "a member call on a bound class over a class argument, whose conversions the read does not ask";
