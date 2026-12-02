@@ -1204,7 +1204,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1224,6 +1224,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             RankedArgument a;
             a.type = given[q]->id();
             a.lvalue = argTypes[q]->isReference();
+            a.nullConstant = nulls != nullptr && (*nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
             a.constructs = [&constructs](const Type *) { return !(constructs = true); };
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
@@ -1301,26 +1302,45 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     return std::string();
 }
 
+// Which of a call's arguments from `first` is a literal 0 - the one null pointer constant isNullConstant takes from an integer.
+static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId call, std::uint32_t first) {
+    std::vector<bool> out;
+    for (std::uint32_t c = first; c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        std::string x = st.node(a).kind == syntax::Kind::IntLit ? st.text(a) : std::string();
+        while (!x.empty() && std::string("uUlL").find(x.back()) != std::string::npos) x.pop_back();
+        if (x.size() > 2 && x[0] == '0' && std::string("xXbB").find(x[1]) != std::string::npos) x.erase(0, 2);
+        out.push_back(!x.empty() && x.find_first_not_of('0') == std::string::npos);
+    }
+    return out;
+}
+
+// R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null.
+const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
+        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
+        return nullptr;
+    const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
+    return own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
 bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     std::size_t *chosen, std::string *why) {
     const syntax::Tree &st = p_.syntaxTree_;
-    const syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
-    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
-        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
-        return false;
-    const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
-    const Type *t = own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    const Type *t = memberTypeCalled(st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId(), s);
     if (t == nullptr) return false;
     const Type *cls = t->unqualified();
     std::vector<const Type *> argTypes;
+    const std::vector<bool> zeros = zeroLiterals(st, call, 1);
     const Signature *f = nullptr;
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
-    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f)).empty() && f == nullptr)
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
@@ -1599,6 +1619,22 @@ const Type *Templates::thisObjectClass(syntax::NodeId member, const Substituted 
     const bool deref = !arrow && st.node(o).kind == syntax::Kind::Unary && st.text(o) == "*" && st.node(o).count == 1;
     if (deref) o = st.child(o, 0);
     return arrow || deref ? thisClass(o, s) : nullptr;
+}
+
+// R5-b: `static_cast<N<V> *>(p)->m` - the class a recorded cast to a pointer or reference names under the binding, made at first
+// need as the replay's member access completes it ([temp.inst]/1), cv kept; else null.
+const Type *Templates::castObjectClass(syntax::NodeId member, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    if (st.node(member).count != 1) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator r =
+        st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0 ? p_.castTypes_.find(o.v) : p_.castTypes_.end();
+    const Type *c = r != p_.castTypes_.end() && r->second != nullptr ? need(s, r->second).type : nullptr;
+    if (c == nullptr || p_.dependentType(c) || !(arrow ? c->isPointer() : c->isReference())) return nullptr;
+    c = arrow ? c->pointee() : c->referent();
+    return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
 // The class a `this` node points to under the binding, cv as the member function's, when it is one bound; else null.
@@ -2306,6 +2342,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Type *self = c == nullptr ? thisObjectClass(id, s) : nullptr;     // through `this`: its own members at any access
                 if (self != nullptr) c = self;
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
+                if (c == nullptr) c = castObjectClass(id, s);
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
                 const Member &m = *c->unqualified()->findMember(name);
@@ -3355,6 +3392,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (downcastBy(v, to, &viaVirtual) <= 0) continue;
             r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
         }
+        if (r.kind == 'T') {     // a read's dependent-name call: the replay's temporary slot where the bound class names it a class
+            const Type *u = memberTypeCalled(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s);
+            if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
+            r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+        }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
@@ -3798,11 +3840,13 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
-    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen);
+    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, init, 0);
+    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, &zeros);
 }
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
-std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen) {
+std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
+                                      const std::vector<bool> *nulls) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
         *chosen = nullptr;
@@ -3814,7 +3858,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     if (set == nullptr) return what + " of a class with no constructor of its own";
     if (templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, what, &best);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))

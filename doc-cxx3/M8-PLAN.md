@@ -12742,3 +12742,145 @@ The 44 token lines at c71cb9c6, by function (counts only); 3R-l closes at 15.
 - **A token's position for a message or a note (5):** memberFrame 2, constantsHeld 1, tallyRead 1, Lookup::refuseInlineAmbiguity 1.
   **A literal's spelling (4):** foldUnder 1, Typer::record 1, Typer::literal 2.
 At-jumps 14, binds 24, trials 6 are not 3R-k's (none is in classShape); re-entries inside a made class not measured here.
+## R5, slice R5-c: the ADL-only call (lane m8r5c18, 2026-12-02)
+
+Base cb07cbd2, Windows only (cl /W4 /WX 0 warnings each build), REF a cl build of cb07cbd2. **src/ 5 lines added, 0 deleted**
+(Lookup.cpp, Overload.cpp). Scripts `boxkit/m8r5c18-{wb,ws,diag,chain,first,probe}.sh`, the log `boxkit/m8r5c18-handover.md`.
+**THE MEASURE (x86_64-windows self-host, census without the check, 102 units rc 0): "an ADL-only call ADL answers with nothing"
+is 0 at cb07cbd2** - split by cause by a diagnostic build (3d7bcd5d, reverted: a base's member of the bound class / a function
+ordinary lookup finds / no function of the name, each with or without a class argument), every cause 0. m8r5ba3's 1,196 were
+counted at 484d5477, before R5-e (a46efed1, merged in m6d-w66): they were `__hash_table`'s `iterator(node, ...)`, a member type's
+temporary read as a call, which `memberTypeTemporary` takes now - **their next first reasons: "a class temporary of a member type
+with no best candidate" 471 and "a class temporary of a member type: ... over a call that returns a reference, a qualified type
+or nothing" 353** (member door). So no cause was left to make; the probe found a wrong answer instead.
+**ab8ac192, [basic.lookup.argdep]/2:** a class argument's direct and indirect bases are associated classes, so their namespaces
+are asked - `Lookup::associatedPrefixes` (the replay's `candidateSet` through `lookupKeys`) and `Overload::adlKeys` (the replay's
+`definitionAndAdl` and `adlOnlyCall`) push each base as an argument. At cb07cbd2 `weigh(t)` over `geo::Pt : root::Root` was
+refused "'weigh' was not declared" plain and under the flag where clang 19.1.5 finds `root::weigh` declared after the template.
+**Probe `template-subst-adlbase`** (68640f9a): `Meter<geo::Pt>`'s `weigh(t)` through the base's namespace (overloaded with an
+`int` one) and `mass(t)` from the argument's own (`Pt &` over `const Pt &` for a non-const lvalue, the other for a const one),
+both declared after the template: **clang 19.1.5 on Windows = cxx3 plain = under `-templates=subst`, -O0 and -O2: "127 112"**
+(LF); under the flag `measure` stays replayed ("an ADL-only call beside a candidate over a class that takes a temporary" - a
+`const Root &` bound to a `Pt`, R5-c's refusal by name), frame equal, 1 class made / 0 replayed. **0970db54:** one EXCLUSIONS
+citation re-pointed (Overload.cpp 720 -> 722).
+**Census over NEW's sources, without the check: NEW 59,777 falling back = REF 59,777 - 0 bodies made, 0 lost** (members 20,740,
+sfinae-trials 34,879 both); classes 79,914 / 0 replayed both. **With `-check=templates` (NEW): classes 79,914 / 0 replayed; frame
+differ 9 bodies (utility:27 once, utility:51 eight, the nested pair constructors) = the base's 9**; falling back 105,583.
+[temp.dep.candidate] kept: at the instantiation only ADL adds candidates, from the associated namespaces of the bound arguments'
+types; the definition's set is unchanged.
+**Gate (Windows):** exclusions at ab8ac192: 131 sites, 1 uncited / 1 stale (the 720 citation, re-pointed by 0970db54), outside
+554 = baseline, broken 95, arm64 4; **at 0970db54: 0 uncited / 0 stale**. At ab8ac192 (0970db54 and this entry are docs):
+**tests/run.sh plain 1,413 passed, 0 failed, and under `-templates=subst` 1,413 / 0** (1,035 printed, 374 refused as recorded;
+each alone); **overload.sh 46 agreed / 0 differed, plain and under the flag**.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+static gates; names.sh (Windows). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-e: a member type's temporary with no best candidate (lane m8r5c20, 2026-12-02)
+
+Base c34f6cc9, Windows only (cl /W4 /WX 0 warnings each build), REF a cl build of c34f6cc9. Log `boxkit/m8r5c20-handover.md`.
+**THE MEASURE (x86_64-windows self-host, census without the check, 102 units rc 0): "a class temporary of a member type with no
+best candidate" 471 = one cause** - a diagnostic build (ddbbd66b, reverted) split it by each candidate's first failing argument:
+457 "none viable: arity; int->ptr @0" and 14 the same beside a specialization of another arity. Every one is `__hash_table`'s
+`iterator(0, b_, nb_, nb_)` (end(), :73 and :75): a literal 0 for `node *`, which `rankedBest` ranked as an `int` with no
+`nullConstant`. None ambiguous; no default argument, explicit constructor, constructor template or user conversion among them.
+**05e60ba4 (NOT for merge as it stands):** `zeroLiterals` marks a literal 0 argument ([conv.ptr]/1, the replay's isNullConstant
+takes a `Num` of value 0) and `rankedBest` ranks it a null pointer constant, through `constructorFor`'s two uses. **Census over
+NEW's sources, without the check: NEW 59,313 falling back, REF 59,784 - 471 bodies made**; classes 79,914 / 0 replayed both.
+**But with `-check=templates` frame differ is 480, not the base's 9: the 471 made `end()` bodies (`__hash_table:73` 440, `:75`
+31) differ "the read's the frame's size where the replay has a slot no local names"** - the replay keeps a slot for the returned
+temporary the read does not lay. That is the next step: lay that slot (or refuse a returned member type's temporary by name)
+before 05e60ba4 lands. Probe `template-subst-membertemp-null` (literal 0 and 0x0, a ledger class, a mem-initialiser): **clang
+19.1.5 on Windows = cxx3 plain = under `-templates=subst`, -O0 and -O2: "-1 6 4 6 9", ledger 0/0/0/0/0** (LF); its own bodies
+are not the returned shape (frame equal). run.sh, overload.sh and exclusions were not run: GATE-WINDOWS-BUSY.txt stood from
+04:17 past the lane's hour (the chain refused at 40 turns). Owed: the frame fix, then everything the brief lists.
+
+## R5, slice R5-e: a member type's temporary from a literal 0 (lane m8r5c23, 2026-12-02)
+
+Base b8722c30, Windows only (cl /W4 /WX), log `boxkit/m8r5c23-handover.md`, scripts `boxkit/m8r5c23-{wb,chain,ws,probe}.sh`.
+**src/ 18 lines added, 6 deleted** (Templates.cpp/.h, ParserExpr.cpp). ddbbd66b's diagnostic needs no revert commit: 05e60ba4
+already took it out. **The cause of the missing slot:** the read takes `iterator(0, b_, nb_, nb_)` for a dependent-name call
+and logs no frame step, while the replay, knowing `iterator` a trivially copyable class (so `return` does not build in place,
+`builtInPlace` false), makes a temporary in a slot of its own (`allocateFrameSlot`'s 'a') and copies its bytes to the caller -
+the replay does not elide here, so the read must lay that slot. Eliding it is allowed by [class.copy]/31 and is what clang
+and cl do, but the frame check holds the made body to the replay's code, and the replay's is the copy.
+**448f9760:** the read logs 'T' (the callee's node in `serial`) at an unqualified dependent-name call; `layFrame` turns it into
+the replay's 'a' of the class where `memberTypeCalled` (memberTypeTemporary's first test, factored out) names a class under
+the binding, and into no step otherwise - as 'D' and 'C' are. **cb6c60b0:** the probe `template-subst-membertemp-null` adds
+`hop stop() { return hop(0, b_, nb_, nb_); }`, a four-member class with a converting constructor template returned by value,
+as `__hash_table::end()` (its earlier `from(j)` passed the array `slots`, which the read refuses first).
+**Measured:** cl /W4 /WX 0 warnings at cb6c60b0 (465 s). **Probe (cb6c60b0): clang 19.1.5 on Windows = cxx3 plain = under
+`-templates=subst`, -O0 and -O2: "-1 6 4 6 9" and "22", ledger 0/0/0/0/0** (the .expected, LF); under the check 3 member bodies
+covered (1 before), **frame equal 3, shell equal 3, made equal 2** (the third "an exception specification or landing pads").
+**Census with `-check=templates` (cb6c60b0, x86_64-windows, 102 units rc 0): frame differ 9 = the base's (utility:27 once,
+utility:51 eight; no `__hash_table` body - 05e60ba4 alone had 480); classes 79,914 / 0 replayed**; falling back 105,591.
+GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17 and 05:25-05:28; the hour ended in the census without the check.
+**Owed:** falling back against REF c34f6cc9 over the same sources (census without the check, both); run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
+past line ~1320 move +5, past ~3285 +10; ParserExpr.cpp past 1149 +1); then Linux's list. Not for merge until measured.
+
+## R5, slice R5-e: a member type's temporary from a literal 0 (closed) (lane m8r5c25, 2026-12-02)
+
+main 683f5082 (w67) merged into m8-r5c20 at **bff71aeb** (one conflict: `layFrame` keeps this branch's 'T' step before main's
+`pastNested`; subst-cases.ceiling main's, re-recorded on Linux at the batch). Windows only, cl /W4 /WX **0 warnings** (135 s),
+REF a cl build of main 683f5082; log `boxkit/m8r5c25-handover.md`, scripts `boxkit/m8r5c25-{wb,chain,ws,probe,sum}.sh`.
+**THE MEASURE (x86_64-windows self-host, 102 units rc 0 each census, REF and NEW over NEW's sources): without the check, falling
+back REF 56,977 -> NEW 56,506 - 471 bodies made** (members 43,708 -> 44,179); classes 79,914 / 0 replayed both. **With
+`-check=templates`: frame differ 0 NEW and 0 REF** (cb6c60b0's base 9 is gone with main's `pastNested`), classes 79,914 / 0
+replayed, made differ 311 "an exception specification or landing pads" + 13 "its landing pads" both - equal. **tests/run.sh,
+alone: 1,421 passed, 0 failed plain and under `-templates=subst`** (1,043 printed, 374 refused as recorded); **overload.sh 46 /
+0 both ways**; probe `template-subst-membertemp-null` = clang 19.1.5 as recorded; **exclusions --check: the merge's 11 stale
+citations re-pointed by their text** (ParserExpr.cpp +1, Templates.cpp +44, d97c1524; the tool's own pairs, the check after the
+edit owed with Linux's). **The top five first reasons at bff71aeb** (a body door's "none by kind"): 924 "a member that is no
+data member of a bound class reached by name; its object cast"; 869 a dependent call, its callee a qualified name unresolved;
+815 its callee a free function (Linux's R5-c); 799 "a bound class's member other than a scalar or an array of one, which an
+operator over it would copy"; 699 a member call beside a candidate over a class, a reference, a default... **Owed to Linux:**
+identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates;
+names.sh.
+
+## R5, slice R5-b: a member reached through a cast to a node class (lane m8r5c25, 2026-12-02)
+
+**The 924 split by cause** (DIAG 08d456d5, reverted 38072c9c, census without the check): **924 of 924 "the cast's class
+incomplete"** - the read's cast record present, a pointer, the target `__tree_node<V>` not yet made when the shape is asked
+(`static_cast<__tree_node<V> *>(n_)->value`, include/__tree:80, 81, 107, 108, 227); m8r5ba3's `castObjectClass` substituted
+with the program's declared ids and so found it incomplete (made 0). **dc563668:** `Templates::castObjectClass` takes the
+cast's class through `need` - made at first need, as the replay's member access completes it ([temp.inst]/1) - as the
+object's class after `memberObjectClass`; src/ +18. Probe `template-subst-member-castnode` (`Node<V> : Link`, int and a
+struct, `operator*`, `operator->`, const, a static member): **clang 19.1.5 on Windows = cxx3 plain = under the flag, -O0 and
+-O2: "9 9 7 1.5 16"** (LF); under the check 3 covered, frame / shell / made equal 3. **Census without the check (dc563668):
+the reason 924 -> 0; falling back 56,506 -> 56,483 - 23 bodies made; the other 901 move to "a bound class's member other
+than a scalar ..." (799 -> 1,700)** - `value` of a class V (a pair), reached by reference (`V &operator*`), which that test
+reads as a copy. That is the next step. **With `-check=templates` (dc563668): frame differ 0, classes 79,914 / 0
+replayed, made differ 311 + 13 as bff71aeb's** (102 units rc 0).
+**Owed:** run.sh and overload.sh at dc563668 both ways; exclusions --check on the final tree; Linux's list.
+
+## R5, slice R5-c: the qualified callee (lane m8r5c26, 2026-12-02)
+
+Base 3399c158 (m8-r5c20), Windows only, cl /W4 /WX **0 warnings** at every build; REF = a cl build of 3399c158; log
+`boxkit/m8r5c26-handover.md`, scripts `boxkit/m8r5c26-{wb,chain,ws,sum,d2}.sh`. **src/ unchanged** (two DIAG commits, each
+reverted). **dc563668's owed checks, at 3399c158: tests/run.sh, alone, 1,422 passed, 0 failed plain and under
+`-templates=subst`** (1,044 printed, 374 refused as recorded; +1 the castnode probe); **overload.sh 46 agreed / 0 differed, plain and under the flag**;
+**exclusions --check 131 sites, 0 uncited, 0 stale** (d97c1524's eleven re-points hold; lowering 554 / 95, 0 / 0).
+**THE MEASURE (x86_64-windows self-host, 102 units rc 0, without the check): falling back 56,488 at 3399c158; the 869 bodies
+whose first reason is "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation; its
+callee a qualified name, unresolved" (member door) split by cause** (DIAG 1a186ad8, reverted ca4cd937): **827 `order::less(a,
+b)`** - `order` the bound class's member typedef `__tree_order<key_type, typename KeyOf::key_compare>`, a static member
+function of a class the binding names (include/__tree:162, 171, 178, 297, 298); its read is ParserExpr's "waits" path, so no
+`qualifiedFound_` is recorded and dependentCall answers DependentArgument; **42 `std::pair<iterator, bool>(...)`**, a
+functional cast to a class template-id with no dependent argument. At the function door beside them: 13 `std::__sort_less<T>`
+(the same cast shape), 12 `std::move` (another reason). **The largest cause in one sentence: a static member function called
+through a class the binding names - here the bound class's member typedef - whose arguments are themselves calls of a type
+parameter's static member (`KeyOf::get(nodeValue(n))`, returning `const K &`).** **Its next first reason, measured** (DIAG2 76cceafe - the callee passed, a body nothing else refused named apart - reverted
+321ecb38; census without the check over the same sources): **falling back 56,488 -> 56,488, 0 bodies would be made by this
+shape alone; the 827 move to "...; its callee a free function" (815 -> 1,642, Linux's R5-c row) and the 42 to "a class
+temporary of a member type: a call a function template may answer over a call that returns a reference ..." (353 -> 395)**;
+"qualified name, unresolved" 894 -> 12 (the `std::move` row's); classes 79,914 / 0 replayed, frame differ 0. By reading, not
+measured: the call those 827 show next is likely `nodeValue(n)` - the bound class's own static member (`static V &nodeValue(
+__tree_link *)`, include/__tree:227) whose call is type-dependent by its return type, so `staticOfBound` (which asks
+`nondependentCall` empty) does not take it and calleeShape names it "a free function" - a Windows-side R5-c step, not Linux's.
+**Not made in this lane, by name:** making `order::less` alone makes nothing (above); the 827 need it together with the
+free-function row's shape the same bodies show next (Linux's R5-c) and, for `order::less`'s own arguments, a call argument
+returning a reference (`KeyOf::get` returns `const K &`; `callArgTypes` refuses "a call ... that returns a reference", the
+657 and 353 rows' reason too), the qualified static call resolved against the made class's typedef under the binding and
+deferred like a deduced request so its argument calls are recorded first (`requestAll`'s node order). The 42
+`std::pair<iterator, bool>(...)` wait on the reference-returning argument as well. **Owed to Linux:**
+identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates;
+names.sh.
