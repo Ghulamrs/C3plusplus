@@ -59,7 +59,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     templateParameters(mt.params);
     refuseAfterPack(mt.params);
     mt.afterParams = at_;
-    if (logging_ != nullptr && peek().is("friend")) logging_->kind = MemberRecord::Friend;
+    if (logging_ != nullptr) logging_->kind = peek().is("friend") ? MemberRecord::Friend : logging_->kind, logging_->usingWritten = peek().is("using");
     mt.pos = peek().pos;
     if (peek().is("struct") || peek().is("class") || peek().is("union"))
         src_.fail(peek().pos, "a member class template is not supported "
@@ -120,7 +120,9 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
             }
         }
     at_ = mt.afterParams;
-    mt.defined = skipTemplatedDefinition();
+    std::pair<std::size_t, std::size_t> held;
+    mt.defined = skipTemplatedDefinition(nullptr, nullptr, &held);
+    if (held.second != 0) logBody(held.first, held.second);
     if (!mt.defined && (!mt.classParams.empty() || mt.isConstructor))
         src_.fail(mt.pos, std::string("a ") + (mt.isConstructor ? "constructor template" :
                           "member function template of a class template") + " declared inside "
@@ -235,6 +237,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     std::size_t pos = peek().pos;
     // `#pragma pack(n)` in force here caps every alignment the layout reads.
     const int pack = src_.packAt(pos);
+    const unsigned alignasFrom = alignasRead_;
     if (pack != 0 && !target_.loadsUnaligned())
         src_.fail(pos, std::string("this ") + what + " is under '#pragma pack(" +
                        std::to_string(pack) + ")', and the C6000 backend loads words "
@@ -654,7 +657,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     std::size_t logFrom = memberLogFrom_;
     const bool nestedLog = log == nullptr && nestedLogs_ != nullptr && logging_ != nullptr && keysWatched_ &&
                            logging_->classKeyAt != static_cast<std::size_t>(-1);
-    if (log != nullptr) memberLog_ = nullptr;
+    ReadHead *const ownHead = log != nullptr ? readHead_ : nullptr;    // R3 3R-j: the read's own body
+    if (log != nullptr) memberLog_ = nullptr, readHead_ = nullptr;
     else if (nestedLog) logFrom = logging_->classKeyAt, log = &(*nestedLogs_)[logFrom], log->clear();
     struct LogScope { Parser *p; MemberRecord *was; bool watched, nested; ~LogScope() { p->logging_ = was; p->keysWatched_ = watched; p->nestedLogging_ = nested; } }
         logScope = { this, logging_, keysWatched_, nestedLogging_ };
@@ -674,7 +678,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {} });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using"), 0, 0 });
             logging_ = &log->back();
         }
 
@@ -810,7 +814,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     tag, itemStart, local, constructorKey(tag),
                     signatureAddedUnder(constructorKey(tag), sigAt) });
                 markInlineBody(pendingBodies_.back().which);
-                skipBracedBlock();
+                skipHeldBody();
                 continue;
             }
             expect(";");
@@ -861,7 +865,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     tag, itemStart, local, destructorKey(tag),
                     signatureAddedUnder(destructorKey(tag), sigAt) });
                 markInlineBody(pendingBodies_.back().which);
-                skipBracedBlock();
+                skipHeldBody();
                 continue;
             }
             expect(";");
@@ -952,7 +956,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             friends_[tag].push_back(
                 lookup_.lookupSignature(fd.name, fparams, fvariadic, fd.pos).symbol);
             // A definition ends at its '}' and has no ';' to consume.
-            if (friendHasBody) skipBracedBlock();
+            if (friendHasBody) skipHeldBody();
             else expect(";");
             continue;
         }
@@ -1046,6 +1050,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     if (init != memberInit_.end()) {
                         memberInit_[tag + "::" + inner[i].name] = init->second;
                         memberInit_.erase(init);
+                        if (memberInitNamesParam_.erase("::" + inner[i].name) != 0) memberInitNamesParam_.insert(tag + "::" + inner[i].name);
                     }
                 }
                 const long long endBits = (at + u->size(target_)) * 8;
@@ -1371,7 +1376,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                         tag, itemStart, local, tag + "::" + d.name,
                         signatureAddedUnder(tag + "::" + d.name, sigAt) });
                     markInlineBody(pendingBodies_.back().which);
-                    skipBracedBlock();
+                    skipHeldBody();
                     heldBody = true;
                     break;
                 }
@@ -1469,7 +1474,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                               "array of scalars takes a list");
                 }
                 memberInit_[tag + "::" + d.name] = at_;
-                skipMemberInitialiser();
+                if (skipMemberInitialiser()) memberInitNamesParam_.insert(tag + "::" + d.name);
+                else memberInitNamesParam_.erase(tag + "::" + d.name);
             }
             long long endBits = (at + slot->size(target_)) * 8;
             if (kind == Kind::Union) { if (endBits > widestBits) widestBits = endBits; }
@@ -1482,6 +1488,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
     logged();
     if (log != nullptr) logNested(*log, logFrom);
+    if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom;
     expect("}");
     classStack_.pop_back();
 
@@ -1895,6 +1902,7 @@ void Parser::refuseWeakAlignas(int asked, const Type *t, std::size_t pos) {
 // [dcl.align]/2 - one weaker than the type's own is ignored, not an error.
 int Parser::alignasSpecifier() {
     std::size_t pos = peek().pos;
+    alignasRead_++;
     expect("alignas");
     expect("(");
     long long asked;
@@ -2698,7 +2706,22 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             continue;
         }
         // A class read's bound over its parameters waits for them: the member is laid out as nothing, as `int v[N];` is.
-        if (readLayout_ && dependentAhead(false)) { decay(conditional()); dims.push_back(-1); expect("]"); skipAttributes(); continue; }
+        if (readLayout_ && dependentAhead(false)) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
+            const std::size_t open = at_ - 1;
+            const syntax::NodeId node = syn(decay(conditional()));     // decay keeps the written node
+            dims.push_back(-1);
+            expect("]");
+            bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",")) && tokens_[open - 1].kind == TokenKind::Ident;
+            for (std::size_t b = open - 1, parens = 0; member && b > 0; b--) {     // inside no `(`, no typedef, no static
+                const Token &x = tokens_[b];
+                if (x.is(";") || x.is("{") || x.is("}")) break;
+                member = !(x.is("typedef") || x.is("static") || (x.is("(") && parens == 0));
+                parens += x.is(")"), parens -= x.is("(");
+            }
+            if (member) logging_->bounds.push_back(sema::BoundPlace{ tokens_[open - 1].text, open, at_ - 1, node.v });
+            skipAttributes();
+            continue;
+        }
         // A function read's bound over a parameter is value-dependent ([temp.dep.type]/8): refused by name, never folded with 0.
         if (patternBody_ && !readLayout_ && dependentAhead(false)) throw SubstitutionFailure("an array whose bound depends on a template parameter");
         // `long long`, not `long`: this compiler is built by cl on one of its three

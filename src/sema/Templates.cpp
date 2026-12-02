@@ -3068,8 +3068,13 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 std::vector<Parser::MemberRecord> order;     // R3 3R-a: the body's declarations, in order, as the parser read them
                 std::map<std::size_t, std::vector<Parser::MemberRecord> > nestedOrder;     // 3R-g: each nested body's, by its key
                 struct OrderBack { Parser *p; std::vector<Parser::MemberRecord> *was; std::map<std::size_t, std::vector<Parser::MemberRecord> > *nested;
-                                   ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; } } orderBack = { &p_, p_.memberLog_, p_.nestedLogs_ };
+                                   ReadHead *head;
+                                   ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; p->readHead_ = head; } }
+                    orderBack = { &p_, p_.memberLog_, p_.nestedLogs_, p_.readHead_ };
                 if (substitute_ && outermost && door != ReadOutOfLine) {
+                    ReadHead &head = readHeads_[partial ? decl.partials[which].bodyAt : decl.afterParams];     // 3R-j
+                    head = ReadHead();
+                    p_.readHead_ = &head;
                     p_.memberLog_ = &order;
                     p_.nestedLogs_ = &nestedOrder;
                     p_.memberLogFrom_ = partial ? decl.partials[which].bodyAt : decl.afterParams;
@@ -5337,7 +5342,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
         if (ahead != nullptr) readStands(start, ahead, &s);     // the class itself, as an id's argument, the tag declared ahead
         std::vector<const Type *> wanted;
         const std::string first = classBefore(start, useParams, useBinding, &s, &wanted);
-        met = first.compare(0, 18, "made from the read") != 0 ? first : fromReadWhyNot(start, useParams);
+        met = first.compare(0, 18, "made from the read") != 0 ? first : fromReadWhyNot(start);
         for (std::size_t k = 0; met.empty() && k < wanted.size(); k++) {
             const Substitution m = substitute(s, wanted[k], At{pos});
             if (m.carried()) s.from.push_back(wanted[k]), s.to.push_back(m.type);     // an id's argument, as the next one reads it
@@ -5346,7 +5351,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
     const std::string before = substitute_ && !p_.patternUses_ ? classBefore(start, useParams, useBinding, &early) : std::string();
     const std::size_t typedefsFrom = p_.lookup_.typedefs_.size();
     // Step (1): a class the door takes made from the read, its written members and held bodies too; the replay beside under the check.
-    std::string fromRead = before.compare(0, 18, "made from the read") == 0 ? fromReadWhyNot(start, useParams) : "-";
+    std::string fromRead = before.compare(0, 18, "made from the read") == 0 ? fromReadWhyNot(start) : "-";
     if (fromRead.empty() && checkBodies_) fromRead = "beside: the replay the program's, under -check=templates";
     Substituted bound;
     bound.values = useValues, bound.packs = early.packs;
@@ -5639,50 +5644,25 @@ static bool cvOverReference(const Templates::Substituted &s, const Type *t) {
 std::string Templates::classShape(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
                                   const Substituted *early, std::vector<const Type *> *wanted) {
     // Slice 3f: a pack or template parameter its class names in member bodies alone (replayed by name, as instantiate's door
-    // asks) is in its tag alone; a partial's scan from past its written arguments, which name it (`is_function<R(A...)>`).
-    std::size_t from = start;
-    if (p_.tokens_[start].is("{")) {
-        while (from > 0 && !p_.tokens_[from].is("struct") && !p_.tokens_[from].is("class") && !p_.tokens_[from].is("union")) from--;
-        for (int angle = 0, k = 0; from < start && k < 2; from++) {     // `struct name` to the `<`, then to its `>`
-            angle += p_.tokens_[from].is("<") ? 1 : p_.tokens_[from].is(">") ? -1 : p_.tokens_[from].is(">>") ? -2 : 0;
-            k += p_.tokens_[from].is("<") && angle == 1 ? 1 : angle <= 0 && k == 1 ? 1 : 0;
-        }
-    }
-    std::vector<char> open;     // the brackets around a token: a pack expanded in a parameter list, `R(Args...)`, is the kernel's list form's
+    // asks) is in its tag alone; a partial's scan from its record's bodyAt, past its written arguments (`is_function<R(A...)>`).
     std::vector<std::size_t> sized;
-    for (std::size_t t = from, depth = 0; t < p_.tokens_.size(); t++) {
-        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
-        if (depth == 1 && k.is(":") && (was.is(")") || was.is("noexcept")))     // a mem-initializer list, replayed with its body
-            for (int parens = 0; t + 1 < p_.tokens_.size() && !(parens == 0 && p_.tokens_[t + 1].is("{") &&
-                 (p_.tokens_[t].is(")") || p_.tokens_[t].is("}"))); t++)
-                parens += p_.tokens_[t + 1].is("(") || p_.tokens_[t + 1].is("{") ? 1 : p_.tokens_[t + 1].is(")") || p_.tokens_[t + 1].is("}") ? -1 : 0;
-        const Token &at = p_.tokens_[t], &before = p_.tokens_[t > 0 ? t - 1 : 0];
-        if (depth == 1 && at.is("{") && (before.is(")") || before.is("}") || before.is("const") || before.is("volatile") || before.is("override") ||
-                                         before.is("noexcept")))
-            for (std::size_t inner = 0; t < p_.tokens_.size(); t++) {     // a member function's body, to its `}`
-                inner += p_.tokens_[t].is("{");
-                if (p_.tokens_[t].is("}") && --inner == 0) break;
-            }
-        else if (at.is("{")) depth++;
-        else if ((at.is("}") && --depth == 0) || (depth == 0 && at.is(";"))) break;
-        if (t >= p_.tokens_.size()) break;
+    std::map<std::size_t, std::size_t> heldBodies;     // 3R-k: each member function's body and mem-initialisers, as the read held them
+    for (const MemberRecord &r : orderOf(start))
+        if (r.bodyTo != 0) heldBodies[r.bodyFrom] = r.bodyTo;
+    for (std::size_t t = start, depth = 0; t < p_.tokens_.size(); t++) {
+        const std::map<std::size_t, std::size_t>::const_iterator held = depth == 1 ? heldBodies.find(t) : heldBodies.end();
+        if (held != heldBodies.end()) { t = held->second - 1; continue; }
         const Token &n = p_.tokens_[t];
+        if (n.is("{")) depth++;
+        else if ((n.is("}") && --depth == 0) || (depth == 0 && n.is(";"))) break;
         if (t > 0 && p_.tokens_[t - 1].is("operator") && !n.is("(")) continue;     // `operator<`, `operator>>`: no bracket
-        if (n.is("(") || n.is("<")) open.push_back(n.text[0]);
-        for (int pops = n.is(")") || n.is(">") ? 1 : n.is(">>") ? 2 : 0; pops > 0 && !open.empty() && (n.is(")") || open.back() == '<'); pops--)
-            open.pop_back();     // 3q: a `>` inside parentheses compares, `Max<(N > M ? N : M), Rest...>`
-        std::size_t e = t + 1;
-        while (e < p_.tokens_.size() && (p_.tokens_[e].is("&") || p_.tokens_[e].is("&&") || p_.tokens_[e].is("*"))) e++;
-        // ... or in a template-id's arguments, `X<Ts...>`, whose read id the kernel's id step and earlyArgs expand (argUnder).
-        const bool expanded = !open.empty() && e < p_.tokens_.size() && p_.tokens_[e].is("...") && (open.back() == '(' || (open.back() == '<' && e == t + 1));
-        // Slice 3q: or counted, `sizeof...(Ts)`, where the second scan finds a static's initialiser staticsFromRead reads bound.
-        const bool counted = t > start + 2 && t + 1 < p_.tokens_.size() && p_.tokens_[t - 1].is("(") && p_.tokens_[t - 2].is("...") &&
-                             p_.tokens_[t - 3].is("sizeof") && p_.tokens_[t + 1].is(")");
-        // Slice 3s: a template template parameter's id, `C<T>`, which the read lays over `$TT<i>` and idUnder names as bound.
-        bool ttId = t + 1 < p_.tokens_.size() && p_.tokens_[t + 1].is("<") && !(t > 0 && p_.tokens_[t - 1].is("::"));
-        // Slice 3t: or an id's whole argument, `Holder<C, int>`, which idUnder names as bound too (templateArgUnder).
-        ttId = ttId || (!open.empty() && open.back() == '<' && t + 1 < p_.tokens_.size() && (p_.tokens_[t - 1].is("<") || p_.tokens_[t - 1].is(",")) &&
-                        (p_.tokens_[t + 1].is(",") || p_.tokens_[t + 1].is(">") || p_.tokens_[t + 1].is(">>")));
+        // A pack expanded in a parameter list, `R(Args...)`, or a template-id's arguments, `X<Ts...>` (3R-k: as the parser read it).
+        const bool expanded = p_.packExpanded_.count(t) != 0;
+        // Slice 3q: or counted, `sizeof...(Ts)` (3R-k: as the parser read it), where the second scan finds a static's initialiser.
+        const bool counted = p_.packCounted_.count(t) != 0;
+        // Slices 3s, 3t: a template template parameter's id, `C<T>`, or an id's whole argument, `Holder<C, int>`, which idUnder
+        // names as bound (3R-k: as the parser read them).
+        const bool ttId = p_.templateNamed_.count(t) != 0;
         for (std::size_t q = 0; q < params.size(); q++)
             if ((params[q].isPack || params[q].isTemplate) && !params[q].name.empty() && n.text == params[q].name && !(params[q].isPack && expanded) &&
                 !(params[q].isTemplate && !params[q].isPack && ttId)) {
@@ -5706,53 +5686,43 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (p_.tokens_[t + 2 + 2 * q].text != params[q].name || !p_.tokens_[t + 3 + 2 * q].is(q + 1 < params.size() ? "," : ">")) return t;
         return t + 1 + 2 * params.size();
     };
-    const auto idArg = [&](std::size_t t) {     // `N` a whole argument of a class template-id (`V<N>`, `Mx<M, N>`), made by its value
-        bool packed = false;     // slice 3ab: `<Ns...>`, a non-type pack the whole list (`<Ns..., 0>` the check finds differ)
-        for (std::size_t q = 0; q < params.size() && t > start && t + 2 < p_.tokens_.size(); q++)
-            packed = packed || (params[q].isPack && params[q].type != nullptr && p_.tokens_[t].text == params[q].name && p_.tokens_[t - 1].is("<") &&
-                                p_.tokens_[t + 1].is("...") && p_.tokens_[t + 2].is(">"));
-        const std::size_t whole = t + (packed ? 2 : 1);
-        std::size_t lo = t, hi = whole, at = 0;     // 3h: or in one foldBound folds (`V<N + 1>`), which argValued folds as well
-        long long v = 0;
-        const auto stops = [&](std::size_t k) { return p_.tokens_[k].is(";") || p_.tokens_[k].is("{") || p_.tokens_[k].is("}"); };
-        for (int parens = 0; lo > start + 1 && !stops(lo - 1) && (parens > 0 || !(p_.tokens_[lo - 1].is("<") || p_.tokens_[lo - 1].is(","))); lo--)
-            parens += (p_.tokens_[lo - 1].is(")") ? 1 : 0) - (p_.tokens_[lo - 1].is("(") ? 1 : 0);
-        for (int parens = 0; hi < p_.tokens_.size() && !stops(hi) && (parens > 0 || !(p_.tokens_[hi].is(">") || p_.tokens_[hi].is(","))); hi++)
-            parens += (p_.tokens_[hi].is("(") ? 1 : 0) - (p_.tokens_[hi].is(")") ? 1 : 0);
-        if (hi >= p_.tokens_.size() || lo <= start + 1 || !(p_.tokens_[lo - 1].is("<") || p_.tokens_[lo - 1].is(",")) || !(p_.tokens_[hi].is(">") || p_.tokens_[hi].is(",")) ||
-            (hi != whole || lo != t ? !foldBound(p_.tokens_, &(at = lo), hi, params, s->values, 0, &v) || at != hi || v < 0 : false))
-            return false;
-        for (std::size_t b = lo - 1, angles = 0; b > start; b--) {
-            const Token &x = p_.tokens_[b];
-            if (x.is(";") || x.is("{") || x.is("}") || x.is("(") || x.is(")") || x.is("=")) return false;
-            if (x.is(">")) angles++;
-            else if (x.is("<") && angles > 0) angles--;
-            else if (x.is("<")) {
-                const std::string &n = p_.tokens_[b - 1].text;
-                return !n.empty() && (std::isalpha(static_cast<unsigned char>(n[0])) || n[0] == '_') && n != "template" && n != "operator";
-            }
+    // `N` a non-type argument of a template-id as the parser read it (3R-k): whole (`V<N>`), a pack the whole list (slice 3ab,
+    // `<Ns...>`), or one foldBound folds (3h, `V<N + 1>`), made by its value.
+    const auto idArg = [&](std::size_t t) {
+        for (std::map<std::size_t, std::size_t>::const_iterator a = p_.valueArgs_.upper_bound(t); a != p_.valueArgs_.begin(); ) {
+            if ((--a)->first <= start) return false;
+            if (t >= a->second) continue;
+            std::size_t at = a->first;
+            long long v = 0;
+            return (a->first == t && (a->second == t + 1 || (a->second == t + 2 && p_.packExpanded_.count(t) != 0))) ||
+                   (foldBound(p_.tokens_, &at, a->second, params, s->values, 0, &v) && at == a->second && v >= 0);
         }
         return false;
     };
-    // Slice 3g: or in a data member's first bound (`T a[N + 1];`, in the class's own braces), folded into `s->bounds`.
-    const auto boundAt = [&](std::size_t t, std::size_t depth) {
-        std::size_t open = t, close = t, at = 0;
-        for (; open > start && !p_.tokens_[open].is("["); open--)
-            if (p_.tokens_[open].is(";") || p_.tokens_[open].is("{") || p_.tokens_[open].is("}") || p_.tokens_[open].is("]")) return false;
-        while (close + 1 < p_.tokens_.size() && !p_.tokens_[close].is("]") && !p_.tokens_[close].is(";")) close++;
-        long long v = 0;
-        if (depth != 1 || open <= start + 1 || !p_.tokens_[open].is("[") || !p_.tokens_[close].is("]") || p_.tokens_[open - 1].kind != TokenKind::Ident ||
-            !(p_.tokens_[close + 1].is(";") || p_.tokens_[close + 1].is(",")) || !foldBound(p_.tokens_, &(at = open + 1), close, params, s->values, 0, &v) ||
-            at != close || v <= 0)
-            return false;
-        for (std::size_t b = open - 1, parens = 0; b > start; b--) {     // a data member's declarator: inside no `(`, no typedef
-            const Token &x = p_.tokens_[b];
-            if (x.is(";") || x.is("{") || x.is("}")) break;
-            if (x.is("typedef") || x.is("static") || (x.is("(") && parens == 0)) return false;
-            parens += x.is(")"), parens -= x.is("(");
-        }
-        s->bounds[p_.tokens_[open - 1].text] = v;
-        return true;
+    // Slices 3g and 3k, 3R-i: a data member's only bound (`T a[N + 1];`, into `s->bounds`) or a `static_assert`'s condition in the
+    // class's own braces, each the read's node on its record folded by the kernel under the values.
+    const std::map<std::size_t, const Type *>::const_iterator readAt = readClass_.find(start);
+    std::map<std::string, long long> named;
+    for (std::size_t q = 0; q < params.size() && q < s->values.size(); q++)
+        if (params[q].type != nullptr) named[params[q].name] = s->values[q];
+    const auto foldNode = [&](std::uint32_t node, long long *v) {
+        if (node == 0 || readAt == readClass_.end()) return false;
+        std::map<std::string, std::size_t> whys;     // the static census's whys are not this fold's
+        whys.swap(staticWhy_);
+        const bool ok = staticFolded(syntax::NodeId(node), readAt->second, *s, params, named, readTag + "::", v);
+        whys.swap(staticWhy_);
+        return ok;
+    };
+    const auto boundAt = [&](std::size_t t) {
+        for (const MemberRecord &r : orderOf(start))
+            for (const BoundPlace &b : r.bounds) {
+                long long v = 0;
+                if (t > b.open && t < b.close && foldNode(b.node, &v) && v > 0) {
+                    s->bounds[b.name] = v;
+                    return true;
+                }
+            }
+        return false;
     };
     // Slice 3i: or in a static data member's initialiser in the class's own braces (`static const T value = v;`), which
     // staticsFromRead evaluates under the bound values and staticsHeld holds against the replay's; 3R-d: as the record placed it.
@@ -5762,21 +5732,12 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
                 if (depth == 1 && p.end != 0 && t > p.after && t < p.end) return true;
         return false;
     };
-    // Slice 3k: or in a `static_assert` in the class's own braces whose condition folds true under the values, as the replay finds.
-    const auto assertAt = [&](std::size_t t, std::size_t depth) {
-        std::size_t open = t;
-        while (depth == 1 && open > start && !p_.tokens_[open].is("static_assert"))
-            if (p_.tokens_[--open].is(";") || p_.tokens_[open].is("{") || p_.tokens_[open].is("}")) return false;
-        if (!p_.tokens_[open].is("static_assert") || !p_.tokens_[open + 1].is("(")) return false;
-        std::size_t comma = open + 2, at = open + 2;
-        for (int parens = 1; comma < p_.tokens_.size() && !(parens == 1 && p_.tokens_[comma].is(",")); comma++)
-            if (p_.tokens_[comma].is(";") || (parens += p_.tokens_[comma].is("(") ? 1 : p_.tokens_[comma].is(")") ? -1 : 0) == 0) return false;
-        long long a = 0, b = 0;
-        if (comma >= p_.tokens_.size() || t >= comma || !foldBound(p_.tokens_, &at, comma, params, s->values, 0, &a)) return false;
-        if (at == comma) return a != 0;
-        const std::string op = p_.tokens_[at++].text;
-        if (!foldBound(p_.tokens_, &at, comma, params, s->values, 0, &b) || at != comma) return false;
-        return op == "==" ? a == b : op == "!=" ? a != b : op == "<" ? a < b : op == ">" ? a > b : op == "<=" ? a <= b : op == ">=" && a >= b;
+    const auto assertAt = [&](std::size_t t) {     // the condition folds true, as the replay finds
+        for (const MemberRecord &r : orderOf(start)) {
+            long long v = 0;
+            if (r.assertComma != 0 && t >= r.start && t < r.assertComma) return foldNode(r.assertCond, &v) && v != 0;
+        }
+        return false;
     };
     // Slice 3l: or in a member template's declaration, which templatesFromRead reads at its `template` under the values.
     std::vector<std::size_t> heads;
@@ -5791,33 +5752,17 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
     const bool bare = own != readMembers_.end() && own->second.second.empty() && templatesOf(own->second.first).empty();
-    const auto ctorAt = [&](std::size_t close) {     // the `)` closing a constructor's parameters: `P(...)` or `P<M, N>(...)`
-        std::size_t o = close;
-        for (int parens = 0; o > start; o--)
-            if ((parens += p_.tokens_[o].is(")") ? 1 : p_.tokens_[o].is("(") ? -1 : 0) == 0) break;
-        return o > start + 1 && (p_.tokens_[o - 1].text == ownName || (o > 2 * params.size() + 2 && ownId(o - 2 - 2 * params.size()) == o - 1));
-    };
     for (std::size_t t = start, depth = 0, head = 0; t < p_.tokens_.size(); t++) {
-        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
         if (depth == 1 && std::find(heads.begin(), heads.end(), t) != heads.end()) head = 1;
-        bool body = depth == 1 && k.is("{") && (was.is(")") || was.is("const") || was.is("volatile") || was.is("override") || was.is("noexcept"));
-        if (depth == 1 && k.is(":") && was.is(")") && ctorAt(t - 1))     // slice 3y: a constructor's mem-initialisers, its body's head
-            for (int parens = 0, braces = 0; t + 1 < p_.tokens_.size() && !body; t++) {
-                const Token &w = p_.tokens_[t + 1];
-                body = parens == 0 && braces == 0 && w.is("{") && (p_.tokens_[t].is(")") || p_.tokens_[t].is("}"));
-                parens += w.is("(") ? 1 : w.is(")") ? -1 : 0, braces += w.is("{") ? 1 : w.is("}") ? -1 : 0;
-            }
-        if (body)
-            for (std::size_t inner = head = 0; t < p_.tokens_.size(); t++) {     // a member function's body, to its `}`
-                inner += p_.tokens_[t].is("{");
-                if (p_.tokens_[t].is("}") && --inner == 0) break;
-            }
-        else if (k.is("{")) depth++;
+        const std::map<std::size_t, std::size_t>::const_iterator held = depth == 1 ? heldBodies.find(t) : heldBodies.end();
+        if (held != heldBodies.end()) { t = held->second - 1, head = 0; continue; }     // 3R-k: a body and mem-initialisers, as held
+        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
+        if (k.is("{")) depth++;
         else if (k.is("}") && --depth == 0) break;
         if (t < p_.tokens_.size() && depth == 1 && (p_.tokens_[t].is(";") || p_.tokens_[t].is("}"))) head = 0;
         if (head != 0) continue;
         if (t < p_.tokens_.size() && ownId(t) != t) { t = ownId(t); continue; }
-        if (depth == 1 && t < p_.tokens_.size() && p_.tokens_[t].is("static_assert") && !assertAt(t, depth)) return "replayed: a static_assert";
+        if (depth == 1 && t < p_.tokens_.size() && p_.tokens_[t].is("static_assert") && !assertAt(t)) return "replayed: a static_assert";
         if (std::find(sized.begin(), sized.end(), t) != sized.end() && !staticInit(t, depth) && !(bare && inEnum(t)))
             return "replayed: a pack or template parameter, bound by name";
         sized.erase(std::remove(sized.begin(), sized.end(), t), sized.end());
@@ -5829,7 +5774,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         for (std::size_t q = 0; q < params.size() && t < p_.tokens_.size(); q++)
             if (params[q].type != nullptr && !params[q].name.empty() && p_.tokens_[t].text == params[q].name &&
                 !(was.is("[") && t + 1 < p_.tokens_.size() && p_.tokens_[t + 1].is("]") && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
-                !boundAt(t, depth) && !staticInit(t, depth) && !assertAt(t, depth))
+                !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
     if (!sized.empty()) return "replayed: a pack or template parameter, bound by name";     // one the second scan did not reach
@@ -5850,11 +5795,8 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     for (std::size_t q = 0; read->dependentBase() && q < keptBases->second.size(); q++)
         if (keptBases->second[q].type == nullptr || !readId(keptBases->second[q].type, nullptr, nullptr))
             return "replayed: a base named through a parameter, which the read laid out as nothing";
-    for (std::size_t t = start, depth = 0; read->dependentBase() && t < p_.tokens_.size(); t++) {     // the read skipped each
-        if (depth == 1 && p_.tokens_[t].is("using")) return "replayed: a using-declaration beside a base over its parameters";
-        depth += p_.tokens_[t].is("{");
-        if (p_.tokens_[t].is("}") && --depth == 0) break;
-    }
+    for (const MemberRecord &m : orderOf(start))     // the read skipped each; 3R-k: from the record, not the tokens
+        if (read->dependentBase() && m.usingWritten) return "replayed: a using-declaration beside a base over its parameters";
     if (read->hasVptr()) {     // slice 3v: a polymorphic first base's table, each read virtual an override in a slot of it
         const std::map<std::string, std::vector<VSlot> > &tables = p_.classes_.vtables_;
         const std::map<std::string, std::vector<VSlot> >::const_iterator mine = tables.find(readTag),
@@ -6132,21 +6074,15 @@ void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOu
 static bool nestedAt(const std::vector<std::pair<std::size_t, std::size_t> > &nested, std::size_t t, bool within = false);
 
 // What a class made from the read cannot carry yet, by name: a pack, a member initialiser over a parameter, alignas, final.
-std::string Templates::fromReadWhyNot(std::size_t start, const std::vector<TemplateParam> &params) const {
-    if (p_.src_.packAt(p_.tokens_[start].pos) != 0) return "replayed: under '#pragma pack'";
+std::string Templates::fromReadWhyNot(std::size_t start) const {
+    const ReadHead &head = readHeads_.at(start);     // R3 3R-j: each answer as the read kept it
+    if (head.pack != 0) return "replayed: under '#pragma pack'";
     const std::string &readTag = readMembers_.at(start).first;
-    for (const Member &m : readClass_.at(start)->members()) {     // slice 3q: one naming no parameter, read where the replay's is
-        const std::map<std::string, std::size_t>::const_iterator init = p_.memberInit_.find(readTag + "::" + m.name);
-        if (init == p_.memberInit_.end()) continue;
+    const Type *read = readClass_.at(start);
+    for (const Member &m : read->members()) {     // slice 3q: one naming no parameter, read where the replay's is
+        if (p_.memberInit_.count(readTag + "::" + m.name) == 0) continue;
         if (p_.hasConstructors(readTag)) return "replayed: a member initialiser beside a written constructor";
-        for (std::size_t t = init->second, depth = 0; t < p_.tokens_.size(); t++) {
-            const Token &k = p_.tokens_[t];
-            if (depth == 0 && (k.is(";") || k.is(","))) break;
-            if (k.is("(") || k.is("[") || k.is("{")) depth++;
-            else if ((k.is(")") || k.is("]") || k.is("}")) && depth-- == 0) break;
-            for (const TemplateParam &q : params)
-                if (!q.name.empty() && k.text == q.name) return "replayed: a member initialiser naming a template parameter";
-        }
+        if (p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0) return "replayed: a member initialiser naming a template parameter";
     }
     // A defaulted special is kept by the read's tag; each held body is a written member's.
     if (p_.defaulted_.count(readTag) != 0) return "replayed: a defaulted special member";
@@ -6156,13 +6092,8 @@ std::string Templates::fromReadWhyNot(std::size_t start, const std::vector<Templ
     }
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start))     // a nested class's: its own path's (3v)
         if (!written[h.second] && !nestedAt(nestedByPath(start), h.first.start, true)) return "replayed: a held body of no written member";
-    for (std::size_t t = start, depth = 0; t < p_.tokens_.size(); t++) {
-        const Token &k = p_.tokens_[t];
-        if (k.is("alignas")) return "replayed: alignas";
-        if (depth == 0 && k.is("final")) return "replayed: a final class";
-        if (k.is("{")) depth++;
-        else if (k.is("}") && --depth == 0) break;
-    }
+    if (head.alignasRead) return "replayed: alignas";
+    if (read->isFinal()) return "replayed: a final class";
     return std::string();
 }
 
@@ -7277,10 +7208,10 @@ void Templates::readStands(std::size_t start, const Type *made, Substituted *s) 
     if (apart != nullptr && apart != readClass_.at(start) && apart->isStructOrUnion()) s->from.push_back(apart), s->to.push_back(made);
     s->from.push_back(readClass_.at(start));
     s->to.push_back(made);
-    bool apartEnum = false;     // slice 3r: each named member enumeration the made class's, once staticsFromRead declared it
-    for (const std::size_t e : enumsInOrder(start, &apartEnum)) {
+    for (const MemberRecord &r : orderOf(start)) {     // slice 3r: each named member enumeration the made class's (3R-k: its record's name)
+        if (r.enumAt == static_cast<std::size_t>(-1) || !r.enumPlain || r.enumTag.empty()) continue;
         const Type *mine = nullptr;     // the read's, by a data member of it or (3aa) a member function's return or parameter
-        const std::string end = "::" + p_.tokens_[e + 1].text;
+        const std::string end = "::" + r.enumTag;
         std::vector<const Type *> carried;
         for (const Member &m : readClass_.at(start)->members()) carried.push_back(m.type);
         for (std::size_t f = 0; k != readMembers_.end() && f < k->second.second.size(); f++) {
@@ -7290,10 +7221,10 @@ void Templates::readStands(std::size_t start, const Type *made, Substituted *s) 
         for (const Type *c : carried) {
             const Type *u = c == nullptr ? nullptr : c->unqualified();
             if (u == nullptr) continue;
-            if (p_.tokens_[e + 1].kind == TokenKind::Ident && u->isEnumeration() && u->tag().size() > end.size() &&
+            if (u->isEnumeration() && u->tag().size() > end.size() &&
                 u->tag().compare(u->tag().size() - end.size(), end.size(), end) == 0) mine = u;
         }
-        const Type *theirs = made == nullptr || mine == nullptr ? nullptr : p_.lookup_.findTypedef(p_.tagKey("enum", made->tag() + "::" + p_.tokens_[e + 1].text));
+        const Type *theirs = made == nullptr || mine == nullptr ? nullptr : p_.lookup_.findTypedef(p_.tagKey("enum", made->tag() + "::" + r.enumTag));
         if (mine != nullptr && (made == nullptr || theirs != nullptr)) s->from.push_back(mine), s->to.push_back(theirs);
     }
 }

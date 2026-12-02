@@ -195,7 +195,7 @@ void Parser::applyDefaultedAccess(const std::string &tag, const Type *type) {
 
 bool Parser::staticAssertion() {
     if (!peek().is("static_assert")) return false;
-    const std::size_t pos = peek().pos;
+    const std::size_t pos = peek().pos, at = at_;
     at_++;
     expect("(");
 
@@ -203,6 +203,8 @@ bool Parser::staticAssertion() {
     // A pattern's condition over its parameters is kept, not folded: instantiation's to assert.
     const bool kept = patternBody_ && dependentAhead(false);
     ExprPtr cond = decay(conditional());
+    const syntax::NodeId node = syn(cond);     // R3 3R-i: a class body's, its `,` and node on its record (3k); decay keeps it
+    if (logging_ != nullptr && logging_->start == at && peek().is(",")) logging_->assertComma = at_, logging_->assertCond = node.v;
     long long value = 1;
     if (!kept && !constant_.fold(*cond, &value, condAt))
         src_.fail(condAt, "the condition of a 'static_assert' has to be a "

@@ -12483,3 +12483,262 @@ shape. Not committed; kept as `boxkit/m8r5ba3-cast.patch`. **Owed:** the 924 spl
 record's presence, the target class bound or made or nested) before a mend; names.sh at 41f12ed0; Linux's list (identical four
 targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates). Scripts
 `boxkit/m8r5ba3-{wb,wj,ws,first,chain1,chain2,chain4}.sh`.
+
+## R3, slices 3R-i and 3R-j: bounds, asserts, initialisers and defaults from their nodes (lane m8r3ri, 2026-12-01)
+
+Base 92386000 (main, m6d-w63 landed). **Windows only** (cxx3-msvc.exe built with cl; REF built from the base on the box).
+**3R-i done; 3R-j not begun** (the hour). src/ **+60 / -40** (Templates.cpp +32 / -36, ParserType.cpp +19 / -2, ParserConst.cpp
++5 / -2, Entities.h +4). Commits **4697e395** (the records) and **1c1af80e** (the scans deleted, the baseline, EXCLUSIONS.md).
+- **The records.** `MemberRecord::bounds` (`BoundPlace`: name, `[`, `]`, the read's node): arraySuffix, at a read laying its class
+  out, keeps a dependent bound as its node where it is the declarator's only bound, the name before it an identifier, `;` or `,`
+  after it, and no `typedef`, `static` or open `(` in the declaration before it (boundAt's shape, now the parser's).
+  `assertComma` / `assertCond`: staticAssertion, at a class body's record's own `static_assert`, keeps its `,` and the condition's
+  node (kept or folded alike).
+- **The scans deleted.** classShape's boundAt and assertAt answer from `orderOf(start)`: a token inside a record's bound, or
+  inside a record's `static_assert` before its `,`, folds the node by **`staticFolded`** (3R-d's kernel: each non-type parameter
+  at its value, sizeof, a class's own enumerator, another class's static) under `*s`, the read class the owner, the census's
+  whys kept apart; a bound > 0 goes into `s->bounds` (3g), a condition must fold non-zero (3k). The token-level `foldBound`
+  (`a` or `a op b`) is no longer asked for either.
+
+**THE MEASURE: tools/replay-residue tokens 100 -> 87** (boundAt 7, assertAt 6; at-jumps 14, binds 24, trials 6 unchanged),
+`--record` and `--check` rc 0 on the box. **Suite census, x86_64-windows, `-templates=subst -check=templates` (`boxkit/m8r3ri-cen.sh`),
+the new tree = the REF exactly:** 1,428 units, nonzero rc 401 (the same set), classes **2,733 made / 23 replayed / 0 again**,
+falling back 8,569 (members 4,798, sfinae-trials 2,135, functions 1,198), **frame differ 0**, class differ lines 31 both (the
+base's: landing pads, polymorphic-class-template's block table); "a non-type parameter named outside its member bodies" 4 both.
+**Self-host census without the check (102 units, rc 0 both): classes made 79,288 -> 79,469 (+181), replayed 0 -> 0; falling back
+70,904 -> 70,927 (+23: members 31,991 -> 32,018, sfinae-trials 34,751 -> 34,747)** - a RISE against the brief's "falling back not
+risen", unexplained by name in the hour: the likely cause is the kernel folding a condition the token fold refused (`a && b`,
+another class's static) and so making classes and their bodies the scan replayed or never made (3R-e's +182 had that shape); owed
+first: the self-host `-check=templates` census (stopped at the hour) and the unit-by-unit split of the +23.
+
+**Gate (Windows, cl, 1c1af80e's src):** cl /W4 /WX **0 warnings** (new and REF); overload.sh **46 agreed, 0 differed** plain and
+under the flag; exclusions **131 sites, 0 uncited, 0 stale** after re-pointing seven citations (ParserConst.cpp 213 -> 216, 264 ->
+267; ParserType.cpp 2772 -> 2789, 2941 -> 2958, 3190 -> 3207; Templates.cpp 6035 -> 6031, 6331 -> 6327); run.sh **1,392 passed, 0 failed** under `-templates=subst` and plain (1,014 printed, 374 refused as recorded;
+each alone, on 1c1af80e's src).
+**What must not change**, held: 3g's bounds (`s->bounds` by the member's name) and 3k's folds (a condition true under the values)
+- the suite census equal to the REF's. Frozen and untouched: 4m-4s, R3's other slices; no new `p_.tokens_[` or `p_.at_ =` in
+src/sema. **Owed to Linux:** identical.sh four targets -O0/1/2 both ways, the x86_64-linux censuses, the FULL self-compile,
+g++ -Werror, subst.sh, comments / memory / ast-residue. **Owed:** names.sh both ways (Windows); **3R-j** whole (member
+initialisers and default arguments as nodes, fromReadWhyNot's 3 token lines). No accepted lines, no wave-expected rows. Scripts
+`boxkit/m8r3ri-{wb,wj,ws,cen,chain}.sh`.
+
+**3R-i's self-host +181 / +23, explained (lane m8r3rj, 2026-12-01): it is the self-host's own source, not the compiler - neither a
+gain nor a regression.** The m8r3ri census set each compiler to its own tree's 102 sources, and 3R-i's commits add source
+(`BoundPlace`, `MemberRecord`'s three fields and the code reading them), so its denominator moved under it. Measured again with
+both compilers (9186abcb and the REF 92386000, each built with cl /W4 /WX, 0 warnings) over **the same sources (9186abcb's)**,
+x86_64-windows, `-templates=subst`: without the check, **both 79,469 made / 0 replayed / 0 again, falling back 70,927** (members
+32,018, sfinae-trials 34,747, functions 1,134, member-templates 1,388, defaults 985, constexpr-ahead 655), 102 units rc 0; split
+unit by unit and class by class (an env-guarded probe, never committed, naming each member body's class and why;
+`boxkit/m8r3rj-cmp.sh`): **all 102 units equal, no class newly made or lost, no class made by both with a different
+falling-back body**. With `-check=templates`: **both 79,469 made, 0 replayed**, falling back 105,237, **frame differ 6 and class
+differ 75 lines in both - the same 81 lines unit for unit (md5 equal)**: landing pads and exception specifications, and C6xPipe's
+nested-function frame - the base's, none 3R-i's. So 3R-i changes nothing the self-host measures; the REF's own-source figures
+(79,288 / 70,904) stay the baseline for its own text. **3R-j not begun** (the hour; the box was unreachable 21:09-21:13 and a
+coordinator gate held it from 21:40). Scripts `boxkit/m8r3rj-{chain,wb,wj,cen,cmp,dif}.sh`, the probe `boxkit/m8r3rj-probe.patch`.
+
+## R3, slice 3R-j: fromReadWhyNot from the read's records (lane m8r3rk, 2026-12-01)
+
+Base b9cdfd90. **Windows only** (cxx3-msvc.exe built with cl). Commits **ae7d2bf0** (the records), **ff740ef9** (the scans
+deleted, the baseline), **6eb174d4** (EXCLUSIONS citations). src/ **+41 / -31** (Templates.cpp +17 / -23, ParserClass.cpp +6 / -4,
+ParserType.cpp +8 / -2, Parser.h +5 / -1, Entities.h +3, Templates.h +2 / -1).
+- **The records.** `ReadHead` (Entities.h): the read class's `#pragma pack` at its head and whether an `alignas` was read in it
+  (a count of alignasSpecifier's reads from the class's head to its `}`), filled at the `}` of the body that takes `memberLog_`,
+  kept as `readHeads_[start]`. `memberInitNamesParam_`: skipMemberInitialiser, which walks each member initialiser at the read,
+  marks one whose tokens name a parameter in `instantiatingParams_` (the read's own: readClassBody sets it to the door's
+  `useParams`); an anonymous union's member carries its mark to the class as its `memberInit_` entry does.
+- **fromReadWhyNot** answers from them and from `isFinal()` (the parser's `final` on the head): pack, 3q's member initialiser,
+  alignas, final; its three token scans deleted and its `params` argument with them.
+- **Not done, owed:** the member initialiser and default arguments **as nodes**. The read skips an initialiser (a complete-class
+  context: it may name a member declared after it), so no node exists at the read to mark; 3q's question moved to the parser's
+  walk of the same tokens, as 3R-i moved boundAt's shape. A node wants the initialiser parsed after the class's `}` at the read
+  (R5's MemInit consumes it). Narrower than the scan, by construction: an `alignas` inside a held member body is no longer a
+  reason (the body is the body's read); none in the suite or the self-host (no class template there writes `alignas`).
+
+**THE MEASURE: tools/replay-residue tokens 87 -> 84** (at-jumps 14, binds 24, trials 6 unchanged), `--check` rc 0 on the box.
+**Suite census, x86_64-windows, `-templates=subst -check=templates`, NEW = REF (b9cdfd90) over the same tests:** 1,428 units,
+nonzero 401 (set sum 03e620e6b20a both), classes 2,733 made / 23 replayed / 0 again, falling back 8,569 (members 4,798,
+sfinae-trials 2,135, functions 1,198), frame differ 0, class differ 31 lines (the base's). **Self-host census without the check,
+both compilers over ff740ef9's 102 sources:** both **79,830 made / 0 replayed / 0 again, falling back 70,988** (members 32,059,
+sfinae-trials 34,766, member-templates 1,388, functions 1,134, defaults 985, constexpr-ahead 656), 102 units rc 0, and the sorted
+`replayed:` reason lines equal (md5 534178dd2b5c both).
+**Gate (Windows, cl):** cl /W4 /WX **0 warnings** (new and REF); overload.sh **46 agreed, 0 differed** plain and under the flag;
+exclusions **131 sites, 0 uncited, 0 stale** after re-pointing 33 citations (ParserType.cpp 27, ParserClass.cpp 3023 -> 3025,
+Templates.cpp 3710 -> 3715, 3762 -> 3767, 4467 -> 4472, 6031 -> 6025, 6327 -> 6321). **Not run (the hour; a coordinator gate held
+the box 22:42-22:58 and an ssh dropped 23:09-23:19):** run.sh both ways (the flag run started 23:32 and was stopped by PID at the
+hour), the self-host `-check=templates` census. **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts
+`boxkit/m8r3rk-{chain,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-k: step 1 (lane m8r3rl, 2026-12-01)
+
+Base 955689cf. **Windows only** (cxx3-msvc.exe built with cl). Commit **42f93cde**; src/ **+5 / -7** (Templates.cpp +2 / -5,
+ParserType.cpp +2 / -2, Entities.h +1).
+- **3R-j's branch closed at 955689cf (x86_64-windows):** run.sh **1,392 passed, 0 failed** plain and under `-templates=subst`
+  (each alone). Self-host census WITH `-check=templates` over 955689cf's 102 sources: 102 units rc 0, **79,830 made / 0 replayed /
+  0 again**, falling back 105,400, frame differ 6 lines, class differ 75 lines (differ md5 a03c891dff48). The REF (b9cdfd90) under
+  the check was not run (the hour): whether 6 and 75 are the base's is owed.
+- **The step.** classShape's last scan - a depth-1 `using` beside a dependent base, "replayed: a using-declaration beside a base
+  over its parameters" - answers from the read's records: `MemberRecord::usingWritten`, set by the parser when a member
+  declaration begins `using` (a using-declaration or an alias) and by memberTemplate when a member template's declaration does
+  (an alias template). A nested class's `using` is its own log's, as the scan's depth 1 excluded it. 3 token lines deleted. **Not
+  the largest part** of the token half: the first scan's pack / template-parameter detection (the `open` brackets, `expanded`,
+  `counted`, `ttId`) and `idArg` are the larger parts and are owed to the next step.
+
+**THE MEASURE: tools/replay-residue tokens 84 -> 81** (at-jumps 14, binds 24, trials 6 unchanged), `--check` rc 0 on the box.
+**Self-host census, `-templates=subst -check=templates`, NEW (42f93cde) = REF (955689cf) over 955689cf's sources:** 79,830 made /
+0 replayed / 0 again, falling back 105,400 (members 61,560, sfinae-trials 35,696, functions 5,115, member-templates 1,388, defaults
+985, constexpr-ahead 656), frame differ 6, class differ 75, differ md5 a03c891dff48 and `replayed:` reason md5 ca334facc9e4 both.
+**Gate (Windows, cl):** cl /W4 /WX **0 warnings**; exclusions **131 sites, 0 uncited, 0 stale** (Templates.cpp 6321 -> 6318, 6025
+-> 6022; ParserType.cpp's lines unmoved). run.sh plain at 42f93cde **1,392 passed, 0 failed**; **not run (the hour):** run.sh
+under the flag (started 00:26, stopped by PID at the hour), overload.sh both ways, the suite census. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh, comments / memory / ast-residue. No accepted lines, no wave-expected rows.
+Scripts `boxkit/m8r3rl-{chain,chain3,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-k: step 2 (lane m8r3rm, 2026-12-02)
+
+Base 3e14dcd7. **Windows only** (cxx3-msvc.exe built with cl). Commits **2c964759** (src/ Templates.cpp +4 / -12) and **d807462c**.
+- **The base's differ lines are old.** Self-host census WITH `-check=templates`, main 003328f1's exe over 003328f1's 102 sources:
+  102 units rc 0, 80,451 made / 0 replayed / 0 again, falling back 107,347, **frame differ 6, class differ 75** - 3e14dcd7's own
+  counts. By kind: frame 6 (3 `frame (1)`, 3 `frame (2)`); class 75, every one `made (n)` (34 of them `made (1)`). Nothing 3R-i/j/k added.
+- **The step.** classShape's first scan began by scanning back from a partial's `{` to its class key and forward over the
+  written arguments' brackets - which lands on `start` itself, since `start` is the partial's record `Partial::bodyAt`, set by
+  the parser just past partialArguments' `>` (a `{`, or a `:` when bases follow). The scan now starts at `start`; its 4 token
+  lines are deleted. Not the largest part: what is left of classShape's token half is the first scan's pack / template-parameter
+  detection (**16 token lines**: the mem-initializer and body skips, the brackets, `expanded`, `counted`, `ttId`), **idArg 11**
+  and **ownId 2** - each owed a record of the read (where a parameter name stands in a template-id's arguments or a pack expansion).
+
+**THE MEASURE: tools/replay-residue tokens 81 -> 77** (at-jumps 14, binds 24, trials 6); the baseline written by the tool's
+`--record` at 2c964759 on the box (CRLF made LF), `--check` rc 0. **Gate (Windows, cl):** cl /W4 /WX **0 warnings** (003328f1,
+3e14dcd7, 2c964759); exclusions **131 sites, 0 uncited, 0 stale** (Templates.cpp 6318 -> 6310, 6022 -> 6014); run.sh at 2c964759
+**1,392 passed, 0 failed** under `-templates=subst` and plain (each alone); overload.sh **46 / 0** both ways. **Not run:** the
+censuses NEW (2c964759) = REF (3e14dcd7), suite and self-host - gate m6dw66g's marker held Windows from 01:12 to the hour's end.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rm-{chain,chain2,chain3,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-k: step 3, first part (lane m8r3rn, 2026-12-02)
+
+Base 05bd9219. **Windows only** (cl). Commits **67675787** (src/ +3 / -3: Parser.h +1, ParserExpr.cpp +1, Templates.cpp +1 / -2) and the baseline.
+- **The step.** classShape's first scan's `counted` (`sizeof...(Ts)`) is the parser's record `Parser::packCounted_` (the name's token
+  index, set where ParserExpr reads `sizeof...(name)`), not the tokens around it. A counted name the read did not parse (a member
+  template's head, a default argument) only reaches the second scan's same refusal; a static's initialiser and a plain enum the read parses.
+
+**THE MEASURE: tools/replay-residue tokens 77 -> 75** (`--record` at 67675787 on the box, `--check` rc 0). **Suite census -check, NEW
+(67675787) = REF (2c964759) over 67675787's sources:** 1,428 units, 401 nonzero, made 2,733 / replayed 23 / again 0, falling back 8,569,
+frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not md5 1ccaab7f5767 - equal. cl /W4 /WX 0 warnings; exclusions 131 / 0 / 0.
+**Not run (gate m6dw66g's marker held Windows 01:12-02:20):** measure (1) (2c964759 vs 3e14dcd7), the self-host census, run.sh both
+ways, overload.sh. Left of the first scan: `expanded` 2, `ttId` 3, the skips 5, the rest; idArg 11, ownId 2. Owed to Linux as before.
+
+## R3, slice 3R-k: step 3, second part (lane m8r3ro, 2026-12-02)
+
+Base 33464ec5. **Windows only** (cl). Commits **f8e4a2b3** (the step) and **1bbe45ea** (its revert): src/ net 0.
+- **Measure (1), the owed, at 33464ec5 (x86_64-windows):** run.sh **1,392 passed, 0 failed** under `-templates=subst` and plain (each
+  alone); overload.sh **46 / 0** both ways. **Self-host census -check over 33464ec5's 102 sources, NEW (33464ec5) = REF (3e14dcd7):**
+  102 units rc 0, made 79,830 / replayed 0 / again 0, falling back 105,419, frame differ 6, class differ 75, differ md5 a03c891dff48,
+  why-not md5 da198de85a5a both. cl /W4 /WX 0 warnings (3e14dcd7, 33464ec5, f8e4a2b3).
+- **The step, tried and reverted.** classShape's `expanded` and `ttId` asked of two parser records - `packExpanded_` (templateArguments'
+  `R...`, packParameter, a call's `name...`) and `templateNamed_` (templateArguments' template-name unless after `::`,
+  templateTemplateArgument's unqualified name) - with the `open` bracket stack deleted: replay-residue **tokens 75 -> 70**, `--check` rc 0,
+  exclusions 131 / 0 / 0. **Suite census -check over f8e4a2b3's sources: NEW made 2,728 / replayed 28, class differ 29 (md5 2a8903838d33)
+  against REF (33464ec5) made 2,733 / replayed 23, class differ 31 (md5 a3fcc4e9b182) - NEW != REF**: five classes now replay "a pack or
+  template parameter, bound by name", among them closure-temporary-lifetime's `class (2)`. A place the scan saw lexically that neither
+  record holds (a read the parser skipped or reads elsewhere - a dependent id, a lambda's head); the next step finds which, by unit,
+  from `work\m8r3rol\cen-{osco,nsco}`'s successor. Tokens stay 75. **Owed to Linux** as before. Scripts `boxkit/m8r3ro-{chain,chain3,wb,wj,wj2,ws,cen,dif}.sh`.
+
+## R3, slice 3R-k: step 3, second part (made) (lane m8r3rp, 2026-12-02)
+
+Base b838e14c. **Windows only** (cl). Commit **3ee69e3b**: f8e4a2b3 re-applied with the mend; src/ **+15 / -13** (Parser.h +2,
+ParserClass.cpp +1, ParserExprCall.cpp +1, ParserTemplate.cpp +6, Templates.cpp +5 / -13).
+- **The five classes, one cause.** A temporary check beside the records (the old scan's `expanded` / `ttId` printed where they
+  differ on a pack or template parameter's name, never committed) found one place in the suite and the self-host alike:
+  `class = typename enable_if<__fn_callable<F, function<R(Args...)> >::value>::type` in <functional>'s two member templates of
+  `function<R(Args...)>`. **A type default inside a class is kept as tokens and not read** (typeDefaultRead: "read inside a class
+  or a pattern"), so neither packExpanded_ nor templateNamed_ held `Args...`; the old scan saw it lexically. The five classes are
+  `function` specializations of closure-temporary-lifetime (2), ssa-lambda-locals, std-function-ledger and std-function; on the
+  self-host the same line in 51 of 102 units (f8e4a2b3's self-host census, not in m8r3ro's entry: made 79,487 / replayed 343).
+- **The mend.** templateParameters' skip over a kept default records what a read would: a known pack's `name...` in packExpanded_
+  and `name<` (not after `::`) in templateNamed_ (2 lines). The skip already walks those tokens; it is the parser's.
+
+**THE MEASURE (x86_64-windows): suite census -check over 3ee69e3b's sources, NEW (3ee69e3b) = REF (b838e14c):** 1,428 units, 401
+nonzero, made 2,733 / replayed 23 / again 0, falling back 8,569, frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not md5
+1ccaab7f5767. **tools/replay-residue tokens 75 -> 70** (at-jumps 14, binds 24, trials 6; `--record` at 3ee69e3b's tree on the box,
+CRLF made LF, `--check` rc 0). **Self-host census -check over 3ee69e3b's 102 sources, NEW = REF:** 102 units rc 0, made 79,830 /
+replayed 0 / again 0, falling back 105,471, frame differ 6, class differ 75, differ md5 a03c891dff48, why-not md5 cfca18ba1caa.
+**Gate (Windows, cl):** cl /W4 /WX **0 warnings** (b838e14c, 3ee69e3b's tree); exclusions **131 sites, 0 uncited, 0 stale**
+(ParserTemplate.cpp's citations past line 149 +3); overload.sh **46 / 0** plain and under `-templates=subst`; run.sh under `-templates=subst` **1,392 passed, 0 failed** (alone).
+**Not run:** run.sh plain at 3ee69e3b - gate m6dw67g's marker held Windows from 04:12 to the hour's end; owed with the rest.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rp-{chain1,chain2,wb,wj,ws,cen,diag}.sh`.
+
+## R3, slice 3R-k: step 4 (lane m8r3rq, 2026-12-02)
+
+Base 88d74892. **Windows only** (cl). Commits **bf245beb** (first part; src/ Entities.h +1, Parser.h +2, ParserTemplate.cpp +8,
+ParserType.cpp +2, Templates.cpp +3 / -11) and **59d984b0** (second part; Parser.h +1, ParserTemplate.cpp +6, Templates.cpp +11 / -26).
+- **First part: classShape's skips.** The first scan stepped over a member function's mem-initialisers and body by the tokens around
+  them (`:` after `)`, `{` after `)`, `}`, `const`, ...). The parser holds each such body (skipBracedBlock, skipTemplatedDefinition for
+  a member template); it now logs the span on the declaration's MemberRecord (`bodyFrom`, `bodyTo`: the `:`, `{` or `try` to past the
+  `}`; the read's own body only), and the scan skips the recorded spans at depth 1. 8 token lines go. Where the two may part: a body
+  after a trailing return type or a function-try-block (now skipped, the scan read them), a lambda's body in a data member's
+  initialiser (now read, the scan skipped it), a class with no read order (nothing skipped; it was refused later anyway).
+- **Second part: idArg.** idArg found the template-id around a non-type parameter's name by scanning back and forward for `<`, `,`,
+  `>`. The parser records each non-type argument it reads (`Parser::valueArgs_`: templateArguments' value branch, a value pack's
+  elements, a whole-list `<Ns...>`); idArg asks the innermost span holding the name: whole, the pack, or foldBound over the span.
+  11 token lines go. Where they may part: a template-id the parser does not read through templateArguments (a dependent
+  `T::template X<N>`), and an argument after a parenthesised one (the scan refused it).
+
+**THE MEASURE: not taken.** tools/replay-residue tokens 70 -> 62 (first part) -> 51 (second part) by the lines deleted, **not
+recorded** (`--record` runs on the box). Gate m6dw67g's GATE-WINDOWS-BUSY.txt held Windows from 04:12 past this lane's hour (05:21):
+no build, census, run.sh or overload.sh ran; measure (1), run.sh plain at 88d74892, is still owed. **Owed, on Windows, in this
+order:** cl /W4 /WX at both commits; `--record` / `--check` and exclusions --check at each; the suite census and the self-host census
+NEW = REF over the same sources at each (bf245beb against 88d74892, 59d984b0 against bf245beb); run.sh and overload.sh both ways at
+59d984b0; run.sh plain at 88d74892. A census that differs reverts its part. `boxkit/m8r3rq-chain3.sh` runs exactly this. **Owed to
+Linux** as before. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rq-{chain3,wb,wj,ws,cen}.sh`.
+
+**Measured by lane m8r3rr (2026-12-02, x86_64-windows, cl; chain 3 unchanged, the marker gone at 05:28).** cl /W4 /WX 0 warnings at
+88d74892, bf245beb and 59d984b0. **bf245beb:** `--record` tokens **63** (not 62; at-jumps 14, binds 24, trials 6), `--check` rc 0;
+exclusions --check 131 sites, 0 uncited, 0 stale (outside 554, broken 95); suite census NEW = REF (88d74892) over its sources -
+1,428 units, 401 nonzero rc (same set), made 2,733 / replayed 23, falling back 8,569, frame differ 0, class differ 31, differ and
+why-not sums equal; self-host census NEW = REF - 102 units all rc 0, made 79,830 / replayed 0, falling back 105,473, frame differ 6,
+class differ 75, sums equal. **59d984b0:** `--record` tokens **53** (not 51), `--check` rc 0; exclusions 0 / 0 as above; suite census
+NEW = REF (bf245beb) over its sources, every number and sum as above; self-host census NEW = REF (bf245beb) over its sources - 102 units all rc 0, made 79,831 /
+replayed 0 (one more class over the larger sources, both compilers), falling back 105,485, frame differ 6, class differ 75, differ
+and why-not sums equal. **Both parts hold; tools/replay-residue.baseline recorded at 53.** **Still owed:** run.sh and overload.sh both ways at
+59d984b0, run.sh plain at 88d74892 (the hour ended first).
+
+## R3, slice 3R-k: step 5 (closed) (lane m8r3rs, 2026-12-02)
+
+Base 3da1eacd. **Windows only** (cl). Commits **dfee1e6c** (step 5; src/ Templates.cpp +4 / -20) and **c71cb9c6** (step 6; Templates.cpp
++5 / -5), built and measured together as one tree.
+- **The owed, at 3da1eacd (which holds 59d984b0's code; x86_64-windows):** cl /W4 /WX 0 warnings; run.sh **1,392 passed, 0 failed**
+  plain and under `-templates=subst` (each alone); overload.sh **46 / 0** both ways.
+- **Step 5: classShape's second scan from the held bodies.** The second scan stepped over a member function's body and a constructor's
+  mem-initialisers by the tokens around them (`{` after `)`/`const`/`volatile`/`override`/`noexcept`, ctorAt's scan back for the own
+  name). It now skips the spans the parser recorded (MemberRecord::bodyFrom/bodyTo, step 4's `heldBodies`), as the first scan
+  does; ctorAt is deleted. 6 token lines go. Where they may part is step 4a's list (a body after a trailing return or a
+  function-try-block now skipped; a lambda's body in a data member's initialiser now read).
+- **Step 6: readStands from the record.** Each plain member enumeration's name was `p_.tokens_[e + 1]` after its `enum`; it is the
+  record's `enumTag` (3R-e's, set by enumSpecifier). 3 token lines go.
+
+**THE MEASURE: tools/replay-residue tokens 53 -> 44** (at-jumps 14, binds 24, trials 6; `--record` at c71cb9c6's tree on the box,
+`--check` rc 0). **Suite census -check over c71cb9c6's sources, NEW (c71cb9c6) = REF (3da1eacd):** 1,428 units, 401 nonzero (set sum
+03e620e6b20a), made 2,733 / replayed 23 / again 0, falling back 8,569, frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not
+md5 1ccaab7f5767. **Gate (Windows, cl):** cl /W4 /WX **0 warnings** (3da1eacd, 88d74892, c71cb9c6); exclusions **131 sites, 0 uncited,
+0 stale** (Templates.cpp 6278 -> 6262, 5982 -> 5966). **Self-host census -check over c71cb9c6's 102 sources, NEW = REF (3da1eacd):**
+102 units all rc 0, made 79,831 / replayed 0 / again 0, falling back 105,479, frame differ 6, class differ 75, differ md5 a03c891dff48,
+why-not md5 c908045caef0. **Not run (the hour):** run.sh and overload.sh at c71cb9c6 either way; run.sh plain at 88d74892 was started
+last (07:04) and its result is in `boxkit/m8r3rs-handover.md`.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, comments /
+memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rs-{chain1,chain4,chain5,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-l: the list (lane m8r3rs, 2026-12-02)
+
+The 44 token lines at c71cb9c6, by function (counts only); 3R-l closes at 15.
+- **3R-k's, left in classShape (11):** the first scan's token read and its `operator` look-back (2); ownId, the primary's own id over
+  its parameters in order (2); the second scan's token read, its `;`/`}` head reset, the `static_assert` test, a pack's name in a
+  member enumeration and a non-type parameter's name with its `[N]` test (6); memberAt, a data member's place (1).
+- **aliasedClass (5):** the alias step, 3R-k's "from the alias's pattern".
+- **staticShape (11) and staticsFromRead (1):** 3R-d's, which the row counted deleted and which stand.
+- **makeClass (3):** a base named through a parameter, counted. **instantiate (3):** a trailing `->` in a function template's head.
+  **madeMember (1):** `constexpr` before the `(`.
+- **A token's position for a message or a note (5):** memberFrame 2, constantsHeld 1, tallyRead 1, Lookup::refuseInlineAmbiguity 1.
+  **A literal's spelling (4):** foldUnder 1, Typer::record 1, Typer::literal 2.
+At-jumps 14, binds 24, trials 6 are not 3R-k's (none is in classShape); re-entries inside a made class not measured here.

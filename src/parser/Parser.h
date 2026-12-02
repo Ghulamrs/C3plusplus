@@ -409,7 +409,7 @@ private:
     // `sawInit`, when given, says the declaration ended at a `;` having passed
     // an `=` at depth zero - which is a static data member of a class template
     // being *defined* out of line, not a member left undefined.
-    bool skipTemplatedDefinition(bool *sawInit = nullptr, bool *sawParen = nullptr);
+    bool skipTemplatedDefinition(bool *sawInit = nullptr, bool *sawParen = nullptr, std::pair<std::size_t, std::size_t> *held = nullptr);
     void skipTemplateArguments();
     // `Box<T>::Box(` or `Box<T>::~Box(`.
     bool atOutOfLineSpecial(std::string *what, std::string *nested = nullptr);
@@ -1926,9 +1926,16 @@ private:
     typedef sema::MemberRecord MemberRecord;
     std::vector<MemberRecord> *memberLog_ = nullptr;     // taken by the first class body after `memberLogFrom_`: the read's own
     std::size_t memberLogFrom_ = 0;
+    typedef sema::ReadHead ReadHead;
+    ReadHead *readHead_ = nullptr;     // R3 3R-j: filled at the `}` of the body that takes `memberLog_`
+    unsigned alignasRead_ = 0;     // each `alignas` read, counted
     MemberRecord *logging_ = nullptr;     // the record of the declaration being read, while its body logs
     std::map<std::size_t, std::vector<MemberRecord> > *nestedLogs_ = nullptr;     // R3 3R-g: a nested body's own, by its class key
     bool nestedLogging_ = false;     // while a nested body logs into `nestedLogs_`
+    std::set<std::size_t> packCounted_;     // R3 3R-k: the name of each `sizeof...(name)` read, by token index
+    std::set<std::size_t> packExpanded_;     // 3R-k: a pack's name read as expanded, `X<Ts...>`, `(Ts &&... ts)`, `f(Ns...)`
+    std::set<std::size_t> templateNamed_;     // 3R-k: a name read as a template-id's template, `C<T>`, or as a whole argument for one
+    std::map<std::size_t, std::size_t> valueArgs_;     // 3R-k: a non-type template argument read, its first token to its `,` or `>`
     bool keysWatched_ = false;     // while its decl-specifiers are read
     void loggedKey(bool isEnum) {
         if (logging_ == nullptr || !keysWatched_) return;
@@ -1940,6 +1947,8 @@ private:
     typedef sema::StaticPlace StaticPlace;
     typedef sema::TypedefPlace TypedefPlace;
     void logStatic(const std::string &name, bool cx);     // R3 3R-b: into `logging_`, at the read
+    void logBody(std::size_t from, std::size_t to) { if (logging_ != nullptr && !nestedLogging_) logging_->bodyFrom = from, logging_->bodyTo = to; }
+    void skipHeldBody() { const std::size_t from = at_; skipBracedBlock(); logBody(from, at_); }     // 3R-k: a member function's, logged
     void logTypedef();
     void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
     int alignasSpecifier();
@@ -2247,6 +2256,7 @@ private:
     const Type *qualifiedTypeAt(std::size_t end) const;
 
     std::map<std::string, std::size_t> memberInit_;
+    std::set<std::string> memberInitNamesParam_;     // R3 3R-j: one whose tokens name a parameter the read binds (3q)
     // The members whose initialiser is written `= {...}`, copy-list rather than direct (M1 L4).
     std::set<std::string> memberInitCopy_;
     // While a member's braced initialiser is laid down by emitInit: the member, reached through `this`.
@@ -2267,7 +2277,7 @@ private:
     void refuseDeletedDefaultInit(const Type *t, const std::string &name,
                                   std::size_t pos);
     // To the ',' or ';' that ends one, counting brackets.
-    void skipMemberInitialiser();
+    bool skipMemberInitialiser();
     // The statements a constructor of this class needs for the members it did
     // not initialise itself - [class.base.init]/9, where an initialiser the
     // class wrote stands in for a mem-initialiser nobody wrote.

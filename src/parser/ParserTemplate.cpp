@@ -145,6 +145,9 @@ void Parser::templateParameters(std::vector<TemplateParam> &params, bool allowUn
                 spelled = t.kind == TokenKind::Ident || t.is("::") ? spelled + t.text : std::string("<");
                 folds = folds && ((t.kind == TokenKind::Num && !t.isFloat && !t.isChar) || (t.kind == TokenKind::Ident && !peekAt(1).is("(")) ||
                                   t.is("+") || t.is("-") || t.is("*") || t.is("/") || t.is("%") || t.is("(") || t.is(")"));
+                // 3R-k: kept, not read - its pack expansions and template-ids are the records' as a read would set them.
+                if (t.kind == TokenKind::Ident && peekAt(1).is("...") && packs_.count(t.text) != 0) packExpanded_.insert(at_);
+                if (t.kind == TokenKind::Ident && peekAt(1).is("<") && !tokens_[at_ - 1].is("::")) templateNamed_.insert(at_);
                 at_++;
             }
             p.defEnd = at_;
@@ -244,6 +247,7 @@ const Parser::TemplateDecl &Parser::templateTemplateArgument(const TemplateDecl 
         src_.fail(pos, "'" + p.name + "' is a template template parameter of '" + decl.name +
                        "', so its argument is the name of a class template");
     std::string written = peek().text;
+    if (pos == peek().pos && !peekAt(1).is("::")) templateNamed_.insert(at_);
     at_++;
     while (peek().is("::") && peekAt(1).kind == TokenKind::Ident) {
         written += "::" + peekAt(1).text;
@@ -396,8 +400,9 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
 // From here to the `;` that ends the declaration, or to the `}` that closes
 // the body. Nothing inside is looked at - that is what "no instantiation"
 // means. Answers whether a body was there.
-bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen) {
+bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen, std::pair<std::size_t, std::size_t> *held) {
     bool body = false, initialiser = false;
+    if (held != nullptr) *held = std::make_pair(std::size_t(0), std::size_t(0));     // 3R-k: its body, from `:` or `{` to past `}`
     int depth = 0, parens = 0;
     if (sawInit != nullptr) *sawInit = false;
     if (sawParen != nullptr) *sawParen = false;
@@ -414,12 +419,19 @@ bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen) {
         if (depth == 0 && parens == 0 && peek().is("=") && !opName) initialiser = true;
         if (sawInit != nullptr && depth == 0 && peek().is("=") && !opName) *sawInit = true;
         if (sawParen != nullptr && depth == 0 && peek().is("(")) *sawParen = true;
+        if (held != nullptr && held->first == 0 && depth == 0 && parens == 0 && !initialiser && at_ > 0 &&
+            (peek().is("{") || peek().is("try") || (peek().is(":") && (tokens_[at_ - 1].is(")") || tokens_[at_ - 1].is("noexcept")))))
+            held->first = at_;
         // Braces after that `=` are a list, `C<T>::arr[2] = { 1, 2 };`, and no body.
         if (peek().is("{")) { depth++; body = body || !initialiser; at_++; continue; }
         if (peek().is("}")) {
             at_++;
             // A function try block's handlers follow its braces and are the body too.
-            if (--depth == 0 && !(body && peek().is("catch"))) { consume(";"); return body; }
+            if (--depth == 0 && !(body && peek().is("catch"))) {
+                if (held != nullptr && held->first != 0 && body) held->second = at_;
+                consume(";");
+                return body;
+            }
             continue;
         }
         if (peek().is(";") && depth == 0) { at_++; return body; }
@@ -976,6 +988,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                                std::vector<long long> *values,
                                std::vector<TemplateArg> *args,
                                Packs *packs) {
+    if (at_ > 0 && !(at_ > 1 && tokens_[at_ - 2].is("::"))) templateNamed_.insert(at_ - 1);
     expect("<");
     const std::size_t argMark = syntaxTree_.size(), argFrom = tokens_[at_ - 1].pos;
     const bool wasInArgs = inTemplateArgs_;
@@ -1085,6 +1098,8 @@ void Parser::templateArguments(const TemplateDecl &decl,
                                                   (pb.isValue ? "values" : "types") + " and '" + p.name +
                                                   "' of '" + decl.name + "' takes " +
                                                   (a.packIsValue ? "values" : "types"));
+                        packExpanded_.insert(at_);
+                        if (a.packIsValue && tokens_[at_ - 1].is("<") && (tokens_[at_ + 2].is(">") || tokens_[at_ + 2].is(">>"))) valueArgs_[at_] = at_ + 2;
                         at_ += 2;
                         // **In a pattern the pack stands for itself**, and the argument is its expansion -
                         // `JXspT_EE`, `JDpT_E` - which deduction binds from the members it is given.
@@ -1108,6 +1123,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                         (peekAt(1).is(",") || peekAt(1).is(">") || peekAt(1).is(">>"))) {
                         a.pack.push_back(types_.templateParam(nonTypePatternParams_[peek().text]));
                         a.packValues.push_back(0);
+                        valueArgs_[at_] = at_ + 1;
                         at_++;
                         continue;
                     }
@@ -1119,12 +1135,14 @@ void Parser::templateArguments(const TemplateDecl &decl,
                         if (read == nullptr) at_ = from;
                         DepExpr tree = read != nullptr ? *read : *dependentExpression(true, false);
                         tree.text = depText(from, at_);
+                        valueArgs_[from] = at_;
                         a.packExprs.resize(a.pack.size(), nullptr);
                         a.pack.push_back(a.type), a.packValues.push_back(0), a.packExprs.push_back(types_.intern(tree));
                         continue;
                     }
-                    const std::size_t argPos = peek().pos;
+                    const std::size_t argPos = peek().pos, valueFrom = at_;
                     const long long v = constantExpression("a template argument");
+                    valueArgs_[valueFrom] = at_;
                     tmpl_.checkNonTypeArgument(a.type, v, argPos);
                     a.pack.push_back(a.type);
                     a.packValues.push_back(v);
@@ -1174,6 +1192,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
             a.isType = true;
             a.type = d.type;
         } else {
+            const std::size_t valueFrom = at_;
             const Type *pt = paramTypeIn(p, *binding);
             if (!pt->isInteger() && pt->kind() != Kind::TemplateParam)
                 src_.fail(p.pos, "a non-type template parameter of type '" +
@@ -1229,6 +1248,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                 a.value = v;
                 a.dependentValue = namesParam;
             }
+            valueArgs_[valueFrom] = at_;
         }
         args->push_back(a);
     }

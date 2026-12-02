@@ -441,7 +441,8 @@ public:
     void laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
     std::vector<Type::BaseSpec> basesUnder(const Type *read, const Substituted &s, BasesLaid *bases, const std::string &seed = std::string()) const;
     std::string vtableHeld(const std::string &readTag, const std::string &tag, const std::map<std::string, std::string> &symbols) const;
-    std::string fromReadWhyNot(std::size_t start, const std::vector<TemplateParam> &params) const;     // step (1): what a class made from the read cannot carry yet, by name
+    std::map<std::size_t, ReadHead> readHeads_;     // R3 3R-j: by start, its pack and alignas as the read took them
+    std::string fromReadWhyNot(std::size_t start) const;     // step (1): what a class made from the read cannot carry yet, by name
     const Type *classFromRead(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
                               const std::vector<TemplateArg> &args, const Substituted &s, std::size_t pos, std::vector<PendingBody> *bodies,
                               const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,

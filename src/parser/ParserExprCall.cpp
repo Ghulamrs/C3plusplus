@@ -21,6 +21,7 @@ void Parser::parseArguments(std::vector<ExprPtr> &args) {
         // were made when the parameter list expanded, so this is a lookup and not
         // a substitution: whatever `rest$0` and `rest$1` are now is what goes.
         if (peek().kind == TokenKind::Ident && peekAt(1).is("...")) {
+            packExpanded_.insert(at_);
             auto pk = packs_.find(peek().text);
             if (pk != packs_.end() && !pk->second.names.empty()) {
                 const std::size_t namePos = peek().pos;
