@@ -13255,3 +13255,26 @@ member's load under `this` is made. **Next:** make that (a probe `struct H { voi
 class template, g++'s answer; clang's owed), then operator() through a named object (`h_(k)` 50, `less(a, b)` 46), and let
 calleeShape name an indirect or object callee. **Owed by name:** the shape made, its probe; cl, names.sh, overload.sh, clang's .expected. Gates on the
 final tree are the wave's own (src/ unchanged).
+
+## R5, slice R5-c: an indirect callee (step 19) (lane m8r5c31, 2026-12-02)
+
+Base m8-r5c30 2e3087de (src = m6d-w69 8b9dcf5e, the wave in gate), Linux only, REF a g++ build of 8b9dcf5e; log
+`boxkit/m8r5c31-handover.md`, scripts `boxkit/m8r5c31-*.sh`. **Made:** `nondependentCall` takes a call whose record is
+`indirect` when its callee is a Name the read resolved to a data member of non-dependent type (a pointer to a function of
+scalars, no `this`): the read's record is the replay's, the member's offset the program's (`Typer::record`, `offsetUnder`) -
+no `p_.tokens_[`, no `p_.at_ =`. **THE MEASURE** (the `-check=templates` census over the same 102 sources, rc 0 both,
+x86_64-linux): **280 bodies made** - every `~function() { if (manage_) manage_(__fn_destroy, target_); }`
+(`include/functional:69`) moves from "replayed: a call through a value, a member or a class...; its callee a free function"
+to "covered: typed under the class's binding beside the replay"; frame equal 50,267 -> 50,547 and made equal 100,534 ->
+100,814 (+280 each, constants +280), **frame differ 0 and made differ 311 both sides** (landing pads); classes 81,318 made /
+0 replayed both. Falling back **105,322 NEW = REF** (members 62,099, functions 5,134): a covered body still counts there,
+being typed beside the replay. **calleeShape** names a callee held in a value apart from a free function: the 52 `h_(k)`
+and 26 member rows and the 48 + 15 subst rows (`less(a, b)`) now read "an indirect call through a data member / a local" -
+the read records a call through an object of dependent class type as indirect, so the label says "not free" but not yet
+"function object" (a split by the member's type is owed). **Probe** `tests/cases/template-subst-indirect-callee.cpp`
+(`Holder<T>`, `T tag_[3]` before the pointer, so the offset is the binding's; the targets under the ledger): g++
+"tags a 7 c / seen 43", ledger 0 live/double/phantom/over/lost; REF replays `~Holder` at -O0/1/2, NEW covers it.
+**Next:** operator() through a named object (`h_(k)` 52, `less(a, b)` 48): boundMemberCall's for `h_.operator()(k)` under the
+binding. **Owed by name:** the final-tree gates past the census and the probe (selfc 102, static, identical four targets,
+run.sh both ways, subst.sh - the handover says what the slots finished); calleeShape's object/pointer split; cl, names.sh,
+overload.sh, clang's .expected.
