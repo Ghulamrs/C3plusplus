@@ -13257,3 +13257,19 @@ with `operator*`, `operator->` and a static `nodeValue` through `static_cast` to
 pointer; V a class with the ledger and a plain struct. **g++ 11 (the box's) = .expected; cxx3 plain and under the flag
 -O0/1/2 = .expected (LEDGER built=3 gone=3, live, double, phantom, over, lost 0); REF/NEW -S four targets -O0/1/2 0 diff
 lines; census: falling back 11 -> 0 without the check; under it the 11 member bodies covered, frame equal 11, made equal 11.**
+
+**THE MEASURE** (x86_64-linux self-host, 102 units rc 0, `-templates=subst -check=templates`, NEW ef971f2c's files and REF's
+behaviour - the DIAG exe, which differs from REF in the reason's text alone - over ~/m8r5d7-r's same sources): **the row 2,833
+-> 1,126; 1,707 member bodies made** (covered 46,255 -> 47,962; the 922 returns, the 783 `return &o.m;` and 2 `&o.m`
+assigned); the 1,126 left are the 1,119 + 6 call arguments and the mem-initialiser. No other first reason moved. Under the
+check falling back is 105,317 both (a covered body's replay runs beside it), sfinae-trials 35,027 both (trialAgain's rule: a
+request's trial is not counted again by its replay). Classes **81,318 made / 0 replayed**; **frame differ 0 = REF's 0, made
+differ 311 = REF's 311** (frame equal and made equal +1,707). The census without the check (where the 1,707 leave falling
+back) was not run in the hour.
+
+**Gate (Linux, ef971f2c's files):** g++ -Werror build rc 0 (its first link failed with undefined `ir::pureKind`/`ir::values`,
+a transient the relink after dropping SsaValues.o did not repeat); FULL self-compile stage 0 **102 of 102** (198 s); static
+gates `--check` all rc 0 (131 sites, 0 uncited, 0 stale; comments 0 over; memory-gate lower; ast-residue and replay-residue
+down; ide up to date). **Owed by name:** identical.sh four targets -O0/1/2 plain and under the flag; run.sh both ways;
+subst.sh; the census without the check; cl, names.sh, overload.sh (Windows); clang's .expected for the probe; the 1,119 call
+arguments (by the parameter the call resolves to - next). No accepted lines, no wave-expected rows.
