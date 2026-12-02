@@ -196,9 +196,9 @@ void Parser::logOutline(std::vector<MemberRecord> &log, std::size_t end) const {
         const Token &w = tokens_[i], &was = tokens_[i - 1];
         const bool body = w.is("{") && (was.is(")") || was.is("const") || was.is("volatile") || was.is("override") || was.is("noexcept"));
         const char what = body ? 'b' : w.is("{") ? '{' : w.is("}") ? '}' : w.is(";") ? ';' : w.is("static") || w.is("typedef") ? 's' :
-                          w.kind == TokenKind::Ident ? 'i' : 0;
-        if (what != 0)
-            log[r].outline.push_back(OutlineMark{ i, what, what == 'i' && i + 1 < tokens_.size() && tokens_[i + 1].is("<"),
+                          w.kind == TokenKind::Ident ? 'i' : '\0';
+        if (what != '\0')
+            log[r].outline.push_back(sema::OutlineMark{ i, what, what == 'i' && i + 1 < tokens_.size() && tokens_[i + 1].is("<"),
                                                   what == 'i' ? w.text : std::string() });
     }
 }
