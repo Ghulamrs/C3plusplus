@@ -3354,6 +3354,14 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
     madeCensus_[side.empty() ? "member: equal" : "member: differ: " + side]++;
     if (side == "its landing pads" && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's landing pads apart");
+    if (fromRead != "an exception specification or landing pads" || !shell.empty()) return;
+    // That body replays; what the comparison would need: the read's marks carried onto the made function, held as madeApart holds them.
+    const Function &f = readFns_[readFnAt_.at(body.start)];
+    Function &g = own.back();
+    g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec()); g.setHasLandingPads(f.hasLandingPads() || owed != 0);
+    g.setHasThis(f.hasThis()); g.setInline(!f.isStatic());
+    const std::string marks = madeApart(g, made[at]);
+    madeCensus_["member: replayed for its marks, carried: " + (marks.empty() ? std::string("equal") : "apart: " + marks)]++;
 }
 
 // **Step 2's shell**: a Function's records, made from the read's steps as laid - a parameter's and a
