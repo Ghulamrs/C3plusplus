@@ -1953,6 +1953,7 @@ private:
     void skipHeldBody() { const std::size_t from = at_; skipBracedBlock(); logBody(from, at_); }     // 3R-k: a member function's, logged
     void logTypedef();
     void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
+    void logOutline(std::vector<MemberRecord> &log, std::size_t end) const;     // 3R-l step 7, at the body's `}`
     int alignasSpecifier();
     void refuseWeakAlignas(int asked, const Type *t, std::size_t pos);
     void declareStaticLocal(const std::string &name, const Type *type,

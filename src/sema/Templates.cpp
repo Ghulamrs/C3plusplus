@@ -6367,20 +6367,24 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
         return false;
     };
     // Its ids are made where staticsFromRead evaluates it, after the wanted ids: the body's order while none is named after `k`.
-    const auto namedLater = [&](std::size_t k) {
-        for (std::size_t depth = 1, t = k + 1; t < p_.tokens_.size(); t++) {
-            const Token &w = p_.tokens_[t], &was = p_.tokens_[t - 1];
-            if (depth == 1 && w.is("{") && (was.is(")") || was.is("const") || was.is("volatile") || was.is("override") || was.is("noexcept")))
-                for (std::size_t inner = 0; t < p_.tokens_.size(); t++) {     // a member function's body, replayed later by both doors
-                    inner += p_.tokens_[t].is("{");
-                    if (p_.tokens_[t].is("}") && --inner == 0) break;
+    const auto namedLater = [&](std::size_t k) {     // 3R-l step 7: the read's outline of the body past `k`, not its tokens
+        std::vector<const OutlineMark *> o;
+        for (const MemberRecord &r : orderOf(start))
+            for (const OutlineMark &m : r.outline)
+                if (m.pos > k) o.push_back(&m);
+        for (std::size_t depth = 1, t = 0; t < o.size(); t++) {
+            const OutlineMark &w = *o[t];
+            if (depth == 1 && w.what == 'b')
+                for (std::size_t inner = 0; t < o.size(); t++) {     // a member function's body, replayed later by both doors
+                    inner += o[t]->what == 'b' || o[t]->what == '{';
+                    if (o[t]->what == '}' && --inner == 0) break;
                 }
-            else if (w.is("{")) depth++;
-            else if (w.is("}") && --depth == 0) break;
-            else if (depth == 1 && (w.is("static") || w.is("typedef")) && laterInOrder(t)) {     // made in order where it is read
-                while (t < p_.tokens_.size() && !p_.tokens_[t].is(";")) t++;
+            else if (w.what == '{' || w.what == 'b') depth++;
+            else if (w.what == '}' && --depth == 0) break;
+            else if (depth == 1 && w.what == 's' && laterInOrder(w.pos)) {     // made in order where it is read
+                while (t < o.size() && o[t]->what != ';') t++;
             }
-            else if (w.kind == TokenKind::Ident && names(w.text) && !(w.text == own && t + 1 < p_.tokens_.size() && !p_.tokens_[t + 1].is("<")))     // its constructor
+            else if (w.what == 'i' && names(w.text) && !(w.text == own && !w.angle))     // its constructor
                 return true;
         }
         return false;
