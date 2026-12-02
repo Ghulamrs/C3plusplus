@@ -1444,6 +1444,11 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     const bool deref = (n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2);
     const syntax::NodeId named = deref ? st.child(id, 0) : id;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
+    // R5-c: `*f()` or `f()[i]`, f returning a pointer to no class under the binding (basic_string's `p()[i]`): no class's object.
+    const Type *f = deref && st.node(named).kind == syntax::Kind::Call && r != p_.resolutions_.end() && r->second.type != nullptr &&
+                    r->second.type->isFunction() ? substitute(s, r->second.type).type : nullptr;
+    const Type *fr = f != nullptr && f->isFunction() && !p_.dependentType(f->returns()) ? f->returns() : nullptr;
+    if (fr != nullptr && fr->isPointer() && !fr->pointee()->unqualified()->isStructOrUnion()) return nullptr;
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = substitute(s, r->second.type).type;
     if (t->isReference()) t = t->referent();
