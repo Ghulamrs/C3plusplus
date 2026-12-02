@@ -1621,6 +1621,22 @@ const Type *Templates::thisObjectClass(syntax::NodeId member, const Substituted 
     return arrow || deref ? thisClass(o, s) : nullptr;
 }
 
+// R5-b: `static_cast<N<V> *>(p)->m` - the class a recorded cast to a pointer or reference names under the binding, made at first
+// need as the replay's member access completes it ([temp.inst]/1), cv kept; else null.
+const Type *Templates::castObjectClass(syntax::NodeId member, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    if (st.node(member).count != 1) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator r =
+        st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0 ? p_.castTypes_.find(o.v) : p_.castTypes_.end();
+    const Type *c = r != p_.castTypes_.end() && r->second != nullptr ? need(s, r->second).type : nullptr;
+    if (c == nullptr || p_.dependentType(c) || !(arrow ? c->isPointer() : c->isReference())) return nullptr;
+    c = arrow ? c->pointee() : c->referent();
+    return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
+}
+
 // The class a `this` node points to under the binding, cv as the member function's, when it is one bound; else null.
 const Type *Templates::thisClass(syntax::NodeId o, const Substituted &s) const {
     if (p_.syntaxTree_.node(o).kind != syntax::Kind::This) return nullptr;
@@ -2326,6 +2342,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Type *self = c == nullptr ? thisObjectClass(id, s) : nullptr;     // through `this`: its own members at any access
                 if (self != nullptr) c = self;
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
+                if (c == nullptr) c = castObjectClass(id, s);
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
                 const Member &m = *c->unqualified()->findMember(name);
