@@ -12884,3 +12884,30 @@ deferred like a deduced request so its argument calls are recorded first (`reque
 `std::pair<iterator, bool>(...)` wait on the reference-returning argument as well. **Owed to Linux:**
 identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates;
 names.sh.
+
+## R5, slice R5-c: order::less (step 16) (lane m8r5c28, 2026-12-02)
+
+Base cc842014 (main), Windows only, cl /W4 /WX **0 warnings** at every build; REF = a cl build of cc842014, NEW and REF over
+the same sources; log `boxkit/m8r5c28-handover.md`, scripts `boxkit/m8r5c28-{wb,chain,ws,sum,probe}.sh`. **THE MEASURE
+(x86_64-windows self-host, 102 units rc 0, without the check): falling back 56,532 -> 55,372 - 1,160 bodies made; the member
+door's "...; its callee a qualified name, unresolved" row 876 -> under the top (the qualified-unresolved total 901 -> 71).**
+The three parts landed together (one commit each would have needed three builds and censuses the hour did not hold; none
+makes the 827 alone - m8r5c26's DIAG2 measured (a) alone at 0): **(a)** a read's `X::f(` whose scope waited for the
+arguments - ParserExpr's "waits" path (`order::less`, `KeyOf::get` over a type parameter) and templateIdMember's `V<I>::f(x)` -
+records the callee's scope and name (`Parser::scopedCallees_`, by callee node, from the parser's own token-keyed
+`waitedScope_`; the Name path records the postfix call's callee); `Templates::scopedCall` makes the class under the binding
+(`need`), ranks its static members of the name (`rankedBest`, `bindsAsItIs`), a reference return allowed; substShape defers
+these calls past its walk and asks them in node order, so an argument's call is recorded first. **(b)** staticOfBound takes
+a call dependent by its callee's return alone (`nodeValue(n)`, `static V &`; `byReturnOnly`). **(c)** `callArgTypes` takes a
+call returning an lvalue reference as an lvalue of its referent ([expr.call]/11); an rvalue reference stays refused (the 657
+and 354 rows' reason re-worded, their counts unchanged). No `p_.tokens_[` or `p_.at_ =` added in src/sema. **Next first
+reason of the moved bodies:** a new row 182 "an operator, an assignment or a return over a class's object; a return by
+reference to another class, a base or what the read does not name, its operand an element or *p of call"; the 815 "its callee
+a free function" row is unchanged (Linux's R5-c). **Under -check=templates, REF = NEW:** classes 80,457 / 0 replayed, frame
+differ 0, made differ 311 + 13 (landing pads) both, falling back 105,914 both. Probe `tests/cases/template-subst-scopedcall`
+(clang 19.1.5 on the Windows box: `2 3 0` / `7`; .expected LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under
+the check its three member bodies covered, frame, shell and made equal. Gates: exclusions --check 131 sites 0 uncited 0 stale
+(eleven re-pointed); ast-residue below the baseline; comment-lines 0 over the cap. run.sh and overload.sh: see the handover.
+**Not made, by name:** "a class member that an operator would copy" (R5-d's) and the 42 `std::pair<iterator, bool>(...)`.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+the static gates; names.sh; run.sh under the flag on Windows if the hand-back does not show it.
