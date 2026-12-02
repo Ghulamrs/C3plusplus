@@ -12193,6 +12193,8 @@ as `__hash_table::end()` (its earlier `from(j)` passed the array `slots`, which 
 **Measured:** cl /W4 /WX 0 warnings at cb6c60b0 (465 s). **Probe (cb6c60b0): clang 19.1.5 on Windows = cxx3 plain = under
 `-templates=subst`, -O0 and -O2: "-1 6 4 6 9" and "22", ledger 0/0/0/0/0** (the .expected, LF); under the check 3 member bodies
 covered (1 before), **frame equal 3, shell equal 3, made equal 2** (the third "an exception specification or landing pads").
-GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17 and 05:25-05:28; the hour ended in the first census. **Owed:** the
-census frame differ (bar: 9) and falling back against REF c34f6cc9 over the same sources, classes 0 replayed; run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
+**Census with `-check=templates` (cb6c60b0, x86_64-windows, 102 units rc 0): frame differ 9 = the base's (utility:27 once,
+utility:51 eight; no `__hash_table` body - 05e60ba4 alone had 480); classes 79,914 / 0 replayed**; falling back 105,591.
+GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17 and 05:25-05:28; the hour ended in the census without the check.
+**Owed:** falling back against REF c34f6cc9 over the same sources (census without the check, both); run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
 past line ~1320 move +5, past ~3285 +10; ParserExpr.cpp past 1149 +1); then Linux's list. Not for merge until measured.
