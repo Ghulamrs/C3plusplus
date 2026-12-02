@@ -12912,3 +12912,23 @@ not run (the hour); **overload.sh 46 agreed / 0 differed, plain and under the fl
 **Not made, by name:** "a class member that an operator would copy" (R5-d's) and the 42 `std::pair<iterator, bool>(...)`.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates; names.sh; run.sh under the flag on Windows if the hand-back does not show it.
+
+## R5, slice R5-c: a reference return through *p (step 17) (lane m8r5c29, 2026-12-02)
+
+Base m8-r5c28 ba26270b, Windows only, cl /W4 /WX **0 warnings** at every build; REF = cc842014's sources, NEW and REF over
+the same sources; log `boxkit/m8r5c29-handover.md`, scripts `boxkit/m8r5c29-{wb,chain,chainB,chainC,ws,sum,probe}.sh`.
+**Step 16's owed run: run.sh under the flag on ba26270b, alone, 1,423 passed, 0 failed.** **THE MEASURE (x86_64-windows
+self-host, 102 units rc 0, without the check): falling back 56,532 (REF cc842014) -> 55,372 (step 16) -> 55,136 - 236 more
+bodies made; the 182 row is gone.** Split by cause (DIAG 604d9d62, reverted 9c3241cd; its census = step 16's 55,372): **all
+182 one cause** - `p()[i]` (basic_string's operator[], at, front, back), `p` a member returning a pointer to a scalar under the
+binding; beside it 54 of the same `p()[i]` as an assignment's left side (`clear`, `pop_back`). boundObjectType answered
+"unnamed" for any `*e` or `e[i]` of no resolved name, so a char element counted as a class's object. **The change:**
+`*f()` or `f()[i]`, f's call resolved by the read and its return, substituted, a pointer to no class, is no class's object
+(00f9d389). A pointer to a class stays unnamed (refused, the probe's `Buf<Cell>`). All 236 are made - none moves to another
+row; frame differ 0. Probe `tests/cases/template-subst-refstar` (clang 19.1.5 on the Windows box: `b a d` / `0 x` / `0 20 35`
+/ `1 4`; .expected LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under the check 12 member bodies covered,
+frame, shell and made equal, the 2 over `Cell` replayed by name. Gates: see the hand-back's lines in the handover.
+**Not made, by name:** R5-d's "a bound class's member ... which an operator over it would copy" (1,702), the 815 free-function
+row (Linux's), the 42 `std::pair<iterator, bool>(...)`, 5 `*p` of a unary returned by reference.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
+the static gates; names.sh.
