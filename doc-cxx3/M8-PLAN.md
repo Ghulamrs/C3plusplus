@@ -12495,7 +12495,32 @@ falling back NEW vs REF without -check over the same sources; the probe's .nonam
 names.sh, overload.sh, clang's .expected for the probe; tests/open/template-printf-in-based-ctor widened to the no-base shape
 above. Scripts `boxkit/m8r5m12-{ship,build,cen,gate,chain}.sh`. No accepted lines, no wave-expected rows.
 
-## Owed defects found by R5 lanes
+## R5, slice R5-c: steps 13-15 with R5-m step 8 (batch-ready) (lane m8r5c27, 2026-12-02)
+
+Linux only, REF a g++ build of main cc842014 (w68). Scripts `boxkit/m8r5c27-*.sh`, log `boxkit/m8r5c27-handover.md`.
+**8d7d1a15** merges main cc842014 into m8-r5c19 (EXCLUSIONS and the ceiling main's side); **0f910910** merges m8-r5m8 ee35098e
+(the plan both sides; memberFrame's census keeps step 15's place in its key and R5-m's body-named line beside it); **b04eefa9**
+re-points five Templates.cpp citations by their cited lines' text, read from REF's tree (`boxkit/m8r5c27-recite.py`: recite.py's
+rule without git) - exclusions --check 131 sites, 0 uncited, 0 stale. src/: no line of this lane's own beyond the merge.
+**THE MEASURE** (the `-check=templates` census, NEW b04eefa9 and REF cc842014 over NEW's 102 sources, x86_64-linux, rc 0 all):
+**frame differ 443 -> 0** (equal 48,858), REF 72 (atomic:59 56, utility:25 5, utility:51 5, __hash_table:16 3, atomic:97 3, all
+"a slot no local names"). The three at `__hash_table:74` went with the rest: their slot was a guard's pad slot the read did not
+lay, which R5-m step 8's guardsOwed (1aa55125) and fde55e93 lay - no line names `__hash_table:74` in any unit. **Made differ 311
+against REF's 252**: all "replayed: an exception specification or landing pads"; the +59 are `<atomic>`'s noexcept bodies whose
+frame is now equal and so reach the made stage, where a noexcept read replays by name (R5-m step 8's own count). **Falling back
+105,970 = REF's, every part equal** (members 61,947, functions 5,124, member templates 1,392, sfinae trials 35,858); classes 80,498
+made / 0 replayed both; covered member NEW 44,855 vs REF 44,790.
+**Gate (Linux, b04eefa9):** g++ -Werror rc 0; the FULL self-compile stage 0 **102 of 102** (211 s); tests/subst.sh under
+SUBST_RECORD=1 0 failed (ceilings 17/17, self 102/102, 26/26), its re-record **bf7e03bf** alone; run.sh plain **1,454 / 0**;
+identical.sh plain against REF -O0/1/2 x86_64-windows+x86_64-linux **9,792 / 0 differ**, under `-templates=subst` 9,792 / 9 differ, all 9
+`template-subst-emptylist-base-throw` (REF refuses its E5: 0 the probe excepted); static with --check: exclusions 0
+uncited / 0 stale, comments 0 over, memory gate lower, ast-residue rc 0, ide up to date, **replay-residue tokens 44 -> 45** (the
+merge kept both sides' read of the body's place in memberFrame) - **8870898d** reads it once (`where`), source-only, back to 44 by
+the count's rule, its re-run and its g++ build owed. **Owed by name (the hour, the slots held by m8r5m13):** the static re-run and a
+g++ build on 8870898d; run.sh under the flag; subst.sh without the record; identical.sh arm64-darwin+tms6747 plain and under
+`-templates=subst`; cl, names.sh, overload.sh, clang's .expected. No probe written (no src/ change of the lane's
+own beyond 8870898d). No accepted lines, no wave-expected rows.
+
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
 (a) `s.push("hi")` for `push(const T &)` of T = `const char *` (m8r5i3): main 92386000 refused "argument 2 of 'push' is
