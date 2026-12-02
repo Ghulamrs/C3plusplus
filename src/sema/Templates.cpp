@@ -2036,13 +2036,20 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
     for (std::size_t k = 0; k < set->size(); k++) {
-        const Signature &f = p_.lookup_.functions_[(*set)[k]], &first = p_.lookup_.functions_[(*set)[0]];
+        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+        // R5-c: a complete class returned is the call's temporary, as implicitMemberCall's (R5-f); `end() const` beside `end()`.
+        const Type *rt = f.returns->unqualified();
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
-                       f.constThis == first.constThis && f.refThis == RefQual::None && (f.returns->isVoid() || f.returns->isScalar());
+                       f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) scalars = f.params[q]->isScalar();
         if (!scalars)
             return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
-        if (f.params.size() != given.size()) continue;
+        if (f.params.size() != given.size() || (obj->isConst() && !f.constThis)) continue;
+        // [over.ics.rank]/3.2.6: a non-const object binds the non-const twin's object parameter better than the const one's.
+        bool twin = false;
+        for (std::size_t j = 0; f.constThis && !obj->isConst() && j < set->size(); j++)
+            twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
+        if (twin) continue;
         std::vector<Rank> rank;
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
             RankedArgument a;
@@ -2055,6 +2062,8 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
+    for (std::size_t k = 0; f.constThis && !obj->isConst() && k < viable.size(); k++)
+        if (!p_.lookup_.functions_[viable[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     if (f.access != Access::Public) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) return "a bound class's static member function called through its object, which the replay evaluates apart";
     if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
