@@ -12884,3 +12884,22 @@ deferred like a deduced request so its argument calls are recorded first (`reque
 `std::pair<iterator, bool>(...)` wait on the reference-returning argument as well. **Owed to Linux:**
 identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates;
 names.sh.
+
+## R3, slice 3R-l: steps 1-2, a literal's spelling and the alias step (lane m8r3rt, 2026-12-02)
+
+Base main cc842014, Windows only (cl /W4 /WX 0 warnings, REF a cl build of cc842014); log `boxkit/m8r3rt-handover.md`, scripts
+`boxkit/m8r3rt-{wb,wj,ws,cen,chain1,chain2}.sh`. **THE MEASURE: replay-residue tokens 44 -> 35** (at-jumps 14, binds 24, trials
+6; --record and --check rc 0 at 7f61daf5). **8b84773a (step 1, -4):** the parser keeps a literal's token by node as it reads it
+(`Parser::LiteralRead {token, alone}`, `alone` the adjacent-string-piece test `Typer::literal` made), so foldUnder,
+Typer::record and Typer::literal read the record, not `p_.tokens_[index]`. **7f61daf5 (step 2, -5):** `aliasedClass` asks
+`TemplateDecl::aliasOf`, which `Parser::aliasOfClass` writes where the alias is declared (the same `[::][N::]B<T, U>;` test over
+the alias's own parameters in order); the semantic half (B a class template of n plain type parameters) stays at the use.
+EXCLUSIONS Templates.cpp 6817 -> 6816, 6521 -> 6520. **Census, x86_64-windows, `-templates=subst -check=templates`, NEW 7f61daf5
+= REF cc842014 over the same sources:** suite 1,458 units (401 nonzero, the same set), classes 2,839 made / 28 replayed / 0
+again, falling back 9,075, frame differ 0, class differ 31, both md5s equal; self-host 102 units rc 0, classes 80,529 made / 0
+replayed, falling back 105,916, frame differ 0, class differ 43, both md5s equal. exclusions 131 sites 0 uncited / 0 stale
+(outside 554, broken 95, arm64 4); ast-residue --check passes. **tests/run.sh, alone: 1,422 passed, 0 failed plain and under
+`-templates=subst`** (1,044 printed, 374 refused as recorded); **overload.sh 46 / 0 both ways**. Left of 3R-l's list (35): classShape 11, staticShape and
+staticsFromRead 12, makeClass 3, instantiate 3, madeMember 1, a position for a message 5 (no record holds those positions yet).
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the parser changed),
+g++ -Werror, subst.sh, comments/memory gates; names.sh.
