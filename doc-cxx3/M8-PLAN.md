@@ -12223,9 +12223,9 @@ in an in-class constructor with an empty list of `template<class T> struct Empty
 (clang's owed).
 
 **Gate (Linux, NEW 1aa55125 against REF 7313370d):** g++ -Werror rc 0; run.sh under the flag **1,441 passed, 0 failed**; subst.sh
-rc 0, 0 FAIL (4 counts below the record: re-record owed); identical.sh four targets -O0/1/2 plain **16,125 compared, 0 differ**;
+rc 0, 0 FAIL (4 counts below the record: re-record owed); identical.sh four targets -O0/1/2 plain and under the flag **16,125 compared, 0 differ** each; run.sh plain **1,441/0**;
 static: comments, memory gate, ast-residue, replay-residue, ide rc 0, exclusions 5 uncited / 5 stale before 9da9c672 (its re-run:
-the lane's handover). **Owed (the hour):** identical under the flag, run.sh plain, the FULL self-compile, NEW's falling back, the
+the lane's handover). **Owed (the hour):** the static re-run after 9da9c672, the FULL self-compile (stopped at hand-back), NEW's falling back, the
 pads line above, case (b) itself (an empty list in a class whose base has a destructor: basesBuilt unasked - made or not, outside
 -check), cl, names.sh, overload.sh, clang's .expected. Scripts `boxkit/m8r5m11-{ship,build,cen,gate,chain}.sh`. No accepted
 lines, no wave-expected rows.
