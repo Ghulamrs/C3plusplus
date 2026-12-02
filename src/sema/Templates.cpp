@@ -2397,15 +2397,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
-    std::unordered_map<std::uint32_t, syntax::NodeId> diagUp;     // DIAG
-    const auto diagAt = [&](syntax::NodeId x) {     // DIAG
-        const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = diagUp.find(x.v);
-        if (u == diagUp.end()) return std::string(" top");
-        const syntax::Node &un = p_.syntaxTree_.node(u->second);
-        const bool op = un.kind == Kind::Unary || un.kind == Kind::Binary || un.kind == Kind::Assign || un.kind == Kind::Member || un.kind == Kind::Postfix;
-        return std::string(" ") + syntax::kindName(un.kind) + (op ? " '" + p_.syntaxTree_.text(u->second).substr(0, 10) + "'" : std::string()) +
-               (un.kind == Kind::Call ? (p_.syntaxTree_.child(u->second, 0).v == x.v ? " callee" : " arg") : std::string());
-    };
     for (int pass = 1; pass <= 2; pass++)
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -2414,7 +2405,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const bool call1 = pass == 1 && n.kind == Kind::Call, deferred = call1 && argsFirst.insert(id.v).second;
         if (deferred) work.push_back(id);
         const std::uint32_t from = deferred ? 1 : 0, to = call1 && !deferred ? std::min<std::uint32_t>(1, n.count) : n.count;
-        for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c)), diagUp[p_.syntaxTree_.child(id, c).v] = id;
+        for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c));
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (pass == 1) {
@@ -2475,10 +2466,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m))     // S8b: asked of the made class
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
                 if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end()))
-                    return std::string("a bound class's member other than a scalar or an array of one, which an operator over it would copy; DIAG ") +
-                           (e == nullptr ? "untyped" : e->isReference() ? "ref" : e->isStructOrUnion() ? (e->isComplete() ? "class" : "class-incomplete") : "other") +
-                           (m.type->isArray() ? " array" : "") + (self != nullptr ? " this" : "") + " under" + diagAt(id) +
-                           (diagUp.count(id.v) != 0 ? " /" + diagAt(diagUp.at(id.v)) : std::string());
+                    return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
                 if (m.inVirtualBase != nullptr || m.anonUnion != nullptr || m.ambiguous)
                     return "a bound class's member in a virtual base, an anonymous union or two bases, which the replay reaches apart";
                 continue;
