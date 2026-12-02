@@ -213,6 +213,11 @@ public:
         DoorAt(const Templates *of, const char *door) : t(of), was(of->door_) { of->door_ = door; }
         ~DoorAt() { t->door_ = was; }
     };
+    // R5-d step 3: a body's requested trials (requestCall), by template and deduced binding - counted there, not again in its replay.
+    typedef std::map<std::pair<std::pair<std::size_t, std::vector<const Type *> >, std::vector<long long> >, int> Trials;
+    Trials *asked_ = nullptr;
+    bool requesting_ = false;
+    bool trialAgain(std::size_t start, const std::vector<const Type *> &binding, const std::vector<long long> &values);
     mutable std::map<std::string, long> reentries_;
     mutable std::map<std::size_t, std::set<std::string> > reenteredAt_;
     void reentered(const char *what, bool standIn = false, std::size_t site = static_cast<std::size_t>(-1)) const;
@@ -325,6 +330,8 @@ public:
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const;     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
+    std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) const;
+    std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)

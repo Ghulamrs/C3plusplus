@@ -843,7 +843,8 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
         const std::string asked = requestCall(outer, call, s, *calls, &chosen);
         needing_ = outerNeeding;
         if (!asked.empty()) return asked;
-        (*calls)[call.v] = (*calls)[p_.syntaxTree_.child(call, 0).v] = chosen;
+        (*calls)[call.v] = chosen;
+        if (p_.syntaxTree_.node(call).kind != syntax::Kind::Binary) (*calls)[p_.syntaxTree_.child(call, 0).v] = chosen;     // an operand is no callee
     }
     return std::string();
 }
@@ -1160,6 +1161,16 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
     return "a call no function template it reaches deduces for, which the replay resolves or refuses";
 }
 
+// What a type parameter bound to `t` reaches: the class or scalar itself, or what an lvalue reference to one refers to.
+static const Type *boundTo(const Type *t) { return (t->isReference() ? t->referent() : t)->unqualified(); }
+
+// A parameter of the binding (a Substituted's `to`) is bound to a class (boundObject's `classBound`).
+static bool classBoundIn(const std::vector<const Type *> &to) {
+    bool classBound = false;
+    for (std::size_t q = 0; q < to.size(); q++) classBound = classBound || boundTo(to[q])->isStructOrUnion();
+    return classBound;
+}
+
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`.
 static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes) {
     for (std::size_t k = 0; k < f.params.size(); k++) {
@@ -1176,14 +1187,15 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
 std::string Templates::requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                                    const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const syntax::Tree &st = p_.syntaxTree_;
-    const std::string written = st.text(st.child(call, 0));
+    const bool binary = st.node(call).kind == syntax::Kind::Binary;     // R5-d: an operator a template deduces for (boundOperator)
+    const std::string written = binary ? "operator" + st.text(call) : st.text(st.child(call, 0));
     const std::string::size_type cut = written.rfind("::");
     const std::string name = cut == std::string::npos ? written : written.substr(cut + 2);
     std::string scope = cut == std::string::npos ? std::string() : written.substr(0, cut), named;
     if (scope.compare(0, 2, "::") == 0) scope.erase(0, 2);
-    if (cut == std::string::npos && functionHidesTemplates(name)) return "a call an ordinary function hides the templates of";
+    if (!binary && cut == std::string::npos && functionHidesTemplates(name)) return "a call an ordinary function hides the templates of";
     std::vector<const Type *> argTypes;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    const std::string why = binary ? operatorOperands(call, s, classBoundIn(s.to), &argTypes) : callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return why;
     const TemplateDecl &outer = templates_[sp.name];
     std::vector<Shadow> undo;
@@ -1196,20 +1208,32 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     p_.instantiationKey_ = sp.isClass ? std::string() : sp.key, p_.instantiationOf_ = sp.isClass ? std::string() : sp.name;
     p_.instantiationDisplay_ = sp.isClass ? std::string() : sp.display;     // a class's member body replays with none (instantiatePending)
     p_.instantiationDepth_ = sp.depth, p_.replayingInline_ = true;
-    const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
-    instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc);
-    const std::string key = p_.templateCallKey(name, named, templates_[name]);
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
-    // The door's set as its resolveOverload looks it up there: the key's, the unnamed namespace's and ADL's ([basic.lookup.argdep]).
-    const std::string looked = p_.overload_.lookupName(key, given, nullptr);
+    const std::vector<std::size_t> *set = nullptr;
     std::vector<std::size_t> merged;
-    const std::string unqualified = cut == std::string::npos ? name : std::string();
-    const std::vector<std::size_t> *set = memberTemplates_.count(looked) != 0 ? nullptr
-                                        : p_.overload_.candidateSet(looked, key, given, nullptr, &merged, unqualified);
+    std::string chose;
+    bool member = false;
+    const bool wasRequesting = requesting_;
+    requesting_ = true;     // each trial counted here, once (trialAgain)
+    if (binary) {     // Overload::resolveOperator's instantiation, then its ranking (operatorChosen), where the replay's door asks them
+        instantiateViableTemplates(operatorTemplates(name, given), argTypes, st.node(call).loc);
+        requesting_ = wasRequesting;
+        chose = operatorChosen(name, given[0], given[1], true, chosen, &member);
+    } else {
+        const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
+        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc);
+        requesting_ = wasRequesting;
+        const std::string key = p_.templateCallKey(name, named, templates_[name]);
+        // The door's set as its resolveOverload looks it up there: the key's, the unnamed namespace's and ADL's ([basic.lookup.argdep]).
+        const std::string looked = p_.overload_.lookupName(key, given, nullptr);
+        const std::string unqualified = cut == std::string::npos ? name : std::string();
+        set = memberTemplates_.count(looked) != 0 ? nullptr : p_.overload_.candidateSet(looked, key, given, nullptr, &merged, unqualified);
+    }
     p_.namespaceStack_ = wasStack, p_.replayingInline_ = wasInline;
     p_.instantiationKey_ = wasKey, p_.instantiationOf_ = wasOf, p_.instantiationDisplay_ = wasDisplay, p_.instantiationDepth_ = wasDepth;
     unbindTemplateParameters(undo);
+    if (binary) return chose;
     if (set == nullptr) return "a deduced call whose specialization was not made, which the replay refuses";
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, "a deduced call", &best);
@@ -1401,8 +1425,6 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
     }
 }
 
-// What a type parameter bound to `t` reaches: the class or scalar itself, or what an lvalue reference to one refers to.
-static const Type *boundTo(const Type *t) { return (t->isReference() ? t->referent() : t)->unqualified(); }
 
 // A struct of the unit, or a class template's specialization the instantiation completed: substShape asks either at the
 // member the body reaches - public, a scalar or an array of one, not in a virtual base, an anonymous union or two bases.
@@ -1480,43 +1502,30 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
 std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                                      std::map<std::uint32_t, const Type *> *members) {
     const syntax::Tree &st = p_.syntaxTree_;
-    bool unnamed = false;
-    const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
-    const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
-    if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
-        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
-    const std::string name = "operator" + st.text(id);
     std::vector<const Type *> argTypes;
-    argTypes.push_back(p_.types_.referenceTo(l)), argTypes.push_back(p_.types_.referenceTo(r));
+    const std::string operands = operatorOperands(id, s, classBound, &argTypes);
+    if (!operands.empty()) return operands;
+    const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
+    const std::string name = "operator" + st.text(id);
+    const Type *declaring = p_.declaringClassOf(l->unqualified(), name);
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
     for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
         std::vector<const Type *> binding;
         std::vector<long long> values;
         Packs packs;
         std::string ignored;
-        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
-            return "a binary operator over a class's object a function template of that name deduces for, which the replay instantiates";
+        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))     // step 3: asked as a call's (requestCall)
+            return declaring == nullptr ? std::string(DeducedCall)
+                                        : "a binary operator over a class's object a function template of that name deduces for beside a member operator";
     }
-    const Type *declaring = p_.declaringClassOf(l->unqualified(), name);
     if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
-    RankedArgument a, b;
-    a.type = TypeTable::id(l), b.type = TypeTable::id(r);
-    a.lvalue = b.lvalue = true;
     std::size_t chosen = 0;
-    std::string ambiguous;
-    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, &b, &chosen, &ambiguous);
-    if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
-    const Signature &f = p_.lookup_.functions_[chosen];
-    const bool member = choice == OperatorChoice::Member;
-    bool exact = f.params.size() == (member ? 1u : 2u) && !f.variadic && !f.deleted && !f.fromTemplate && (f.returns->isVoid() || f.returns->isScalar());
-    for (std::size_t q = 0; exact && q < f.params.size(); q++) {
-        const Type *o = member ? r : q == 0 ? l : r;
-        exact = f.params[q]->isReference() && !f.params[q]->isRValueReference() && f.params[q]->referent()->unqualified() == o->unqualified() &&
-                (f.params[q]->referent()->isConst() || !o->isConst());
-    }
-    if (!exact) return "a binary operator over a class's object whose operator takes other than references to its operands' classes or returns a class";
+    bool member = false;
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member);
+    if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
+    const Signature &f = p_.lookup_.functions_[chosen];
     const Type *owner = p_.lookup_.findMemberOwner(l->unqualified(), name);
     if (owner != l->unqualified()) return "a binary operator over a class's object its base declares, whose conversion the replay lays a slot for";
     if (f.access != Access::Public || f.isVirtual || f.isStaticMember || f.refThis != RefQual::None)
@@ -1525,6 +1534,40 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     params.insert(params.end(), f.params.begin(), f.params.end());
     (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
     return std::string();
+}
+
+// A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue).
+std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
+        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
+    argTypes->push_back(p_.types_.referenceTo(l)), argTypes->push_back(p_.types_.referenceTo(r));
+    return std::string();
+}
+
+// chooseOperator's pick for two lvalues, taking `const`-fitting references to their own classes and returning a scalar or void;
+// a function template's specialization only where `requested` made it (requestCall).
+std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member) {
+    RankedArgument a, b;
+    a.type = TypeTable::id(l), b.type = TypeTable::id(r);
+    a.lvalue = b.lvalue = true;
+    std::string ambiguous;
+    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, &b, chosen, &ambiguous);
+    if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
+    const Signature &f = p_.lookup_.functions_[*chosen];
+    *member = choice == OperatorChoice::Member;
+    bool exact = f.params.size() == (*member ? 1u : 2u) && !f.variadic && !f.deleted && (requested || !f.fromTemplate) &&
+                 (f.returns->isVoid() || f.returns->isScalar());
+    for (std::size_t q = 0; exact && q < f.params.size(); q++) {
+        const Type *o = *member ? r : q == 0 ? l : r;
+        exact = f.params[q]->isReference() && !f.params[q]->isRValueReference() && f.params[q]->referent()->unqualified() == o->unqualified() &&
+                (f.params[q]->referent()->isConst() || !o->isConst());
+    }
+    if (!exact) return "a binary operator over a class's object whose operator takes other than references to its operands' classes or returns a class";
+    return requested && *member ? "a binary operator over a class's object a template deduces for whose member operator answers" : std::string();
 }
 
 // `(T)e`, `T(e)` or a named cast but dynamic_cast to an arithmetic type, void or a pointer, its record the read's under the
@@ -2313,8 +2356,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
                f.find_first_of(":<") == std::string::npos && p_.lookup_.overloadsOf(madeClass->tag() + "::" + f) != nullptr;
     };
-    bool classBound = false;
-    for (std::size_t q = 0; q < s.to.size(); q++) classBound = classBound || boundTo(s.to[q])->isStructOrUnion();
+    const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
     for (int pass = 1; pass <= 2; pass++)
@@ -2334,9 +2376,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool binary = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                            boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
-            const std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
-                                  : binary ? boundOperator(id, s, classBound, calls, members)
-                                  : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
+            std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
+                            : binary ? boundOperator(id, s, classBound, calls, members)
+                            : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
+            if (binary && why == DeducedCall) {     // requestCall asks its template
+                requests->push_back(id);
+                why.clear();
+            }
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
@@ -4226,6 +4272,9 @@ void Templates::instantiatePending() {
                 specializations_[i].emitted = true;
             }
             again = true;
+            Trials asked;     // R5-d step 3: this body's requested trials, held for its replay (trialAgain)
+            struct AskedBack { Templates *t; Trials *was; ~AskedBack() { t->asked_ = was; } } askedBack = { this, asked_ };
+            asked_ = &asked;
             // M8.2: a function specialization built from its template's body read at the declaration, under its binding.
             if (!specializations_[i].isClass && substitute_) {
                 std::string why;
@@ -7672,6 +7721,20 @@ struct Diagnosed {
 };
 }
 
+// R5-d step 3: a trial a body's request ran is counted there; the same trial its replay runs after (beside it, or falling back
+// past a later request) is the request's twin, not counted again.
+bool Templates::trialAgain(std::size_t start, const std::vector<const Type *> &binding, const std::vector<long long> &values) {
+    if (asked_ == nullptr) return false;
+    int &n = (*asked_)[std::make_pair(std::make_pair(start, binding), values)];
+    if (requesting_) {
+        n++;
+        return false;
+    }
+    if (n == 0) return false;
+    n--;
+    return true;
+}
+
 void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
                                         const std::vector<const Type *> &argTypes, std::size_t pos) {
     for (std::size_t k = 0; k < overloads.size(); k++) {
@@ -7687,7 +7750,7 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
             continue;
         const std::vector<TemplateArg> args = argumentsFromBinding(decl.params, binding, values, packs);
         const std::string shape = trialShape(decl, deducedDefaults_ != defaultsBefore);
-        countWhy(SfinaeTrial, "a function template, " + shape);
+        if (!trialAgain(decl.start, binding, values)) countWhy(SfinaeTrial, "a function template, " + shape);
         std::vector<std::string> folded;     // 4d: the trial still decides
         if (substitute_ && shape == "a value over the parameters") valueTrial(decl, binding, values, packs, pos, &folded);
         // 4e: a signature of types the kernel shows cannot be formed drops the candidate with no re-read; the check replays it beside.
