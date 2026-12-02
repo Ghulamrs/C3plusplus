@@ -5791,3 +5791,13 @@ return-self-referential) emit the same functions in another order (60 outputs, a
 plain is 0 differ, so the gate compares nothing different. Gate m6dw67g's failures: names of recorded kinds (.nonames).
 **Self-host falling back about 60,700 (x86_64-linux, by the branches' own measures) and 61,009 (x86_64-windows at m8-r5c12);**
 classes replayed suite 23, self-host 0. wave-expected emptied.
+
+**m6d-w68's wave landed, 2026-12-02 (gate m6dw68g at 689f50b7 against main 683f5082, its names step re-run with -k at the
+.nonames commit: 40 passed, 0 failed; 12 rows) - the seventh batch, two branches (the user's pause at 9:00).** m8-3ri (R3: 3R-i,
+3R-j, 3R-k steps 1-6 - replay-residue tokens 100 -> 44, every step's suite and self-host censuses NEW = REF over the same sources;
+6c873a7f removed the two named ExprPtr locals 3R-i had added, since decay keeps the written node - ast-residue held at main's,
+no raise taken), m8-r5c20 (R5-e: a member type's temporary from a literal 0 - the 471 __hash_table `iterator(0, ...)` bodies,
+the read's 'T' step laid as the replay's 'a'; castObjectClass makes an incomplete __tree_node at first need, +23; ADL through an
+argument's base classes' namespaces, a wrong refusal mended - [basic.lookup.argdep]/2; the 12 rows are its case
+template-subst-adlbase, clang's answer). **Self-host falling back (x86_64-windows) 56,977 -> about 56,483;** classes replayed
+suite 23, self-host 0. wave-expected emptied.
