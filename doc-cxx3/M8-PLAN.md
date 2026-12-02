@@ -11605,3 +11605,27 @@ replayed 0 / again 0, falling back 105,471, frame differ 6, class differ 75, dif
 **Not run:** run.sh plain at 3ee69e3b - gate m6dw67g's marker held Windows from 04:12 to the hour's end; owed with the rest.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 comments / memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rp-{chain1,chain2,wb,wj,ws,cen,diag}.sh`.
+
+## R3, slice 3R-k: step 4 (lane m8r3rq, 2026-12-02)
+
+Base 88d74892. **Windows only** (cl). Commits **bf245beb** (first part; src/ Entities.h +1, Parser.h +2, ParserTemplate.cpp +8,
+ParserType.cpp +2, Templates.cpp +3 / -11) and **59d984b0** (second part; Parser.h +1, ParserTemplate.cpp +6, Templates.cpp +11 / -26).
+- **First part: classShape's skips.** The first scan stepped over a member function's mem-initialisers and body by the tokens around
+  them (`:` after `)`, `{` after `)`, `}`, `const`, ...). The parser holds each such body (skipBracedBlock, skipTemplatedDefinition for
+  a member template); it now logs the span on the declaration's MemberRecord (`bodyFrom`, `bodyTo`: the `:`, `{` or `try` to past the
+  `}`; the read's own body only), and the scan skips the recorded spans at depth 1. 8 token lines go. Where the two may part: a body
+  after a trailing return type or a function-try-block (now skipped, the scan read them), a lambda's body in a data member's
+  initialiser (now read, the scan skipped it), a class with no read order (nothing skipped; it was refused later anyway).
+- **Second part: idArg.** idArg found the template-id around a non-type parameter's name by scanning back and forward for `<`, `,`,
+  `>`. The parser records each non-type argument it reads (`Parser::valueArgs_`: templateArguments' value branch, a value pack's
+  elements, a whole-list `<Ns...>`); idArg asks the innermost span holding the name: whole, the pack, or foldBound over the span.
+  11 token lines go. Where they may part: a template-id the parser does not read through templateArguments (a dependent
+  `T::template X<N>`), and an argument after a parenthesised one (the scan refused it).
+
+**THE MEASURE: not taken.** tools/replay-residue tokens 70 -> 62 (first part) -> 51 (second part) by the lines deleted, **not
+recorded** (`--record` runs on the box). Gate m6dw67g's GATE-WINDOWS-BUSY.txt held Windows from 04:12 past this lane's hour (05:21):
+no build, census, run.sh or overload.sh ran; measure (1), run.sh plain at 88d74892, is still owed. **Owed, on Windows, in this
+order:** cl /W4 /WX at both commits; `--record` / `--check` and exclusions --check at each; the suite census and the self-host census
+NEW = REF over the same sources at each (bf245beb against 88d74892, 59d984b0 against bf245beb); run.sh and overload.sh both ways at
+59d984b0; run.sh plain at 88d74892. A census that differs reverts its part. `boxkit/m8r3rq-chain3.sh` runs exactly this. **Owed to
+Linux** as before. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rq-{chain3,wb,wj,ws,cen}.sh`.
