@@ -13262,3 +13262,79 @@ not run (the hour); **overload.sh 46 agreed / 0 differed, plain and under the fl
 **Not made, by name:** "a class member that an operator would copy" (R5-d's) and the 42 `std::pair<iterator, bool>(...)`.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates; names.sh; run.sh under the flag on Windows if the hand-back does not show it.
+
+## R5, slice R5-d: a member an operator copies (step 4) (lane m8r5d7, 2026-12-02)
+
+Base 8b9dcf5e (m6d-w69), Linux only; REF = 8b9dcf5e; log `boxkit/m8r5d7-handover.md`, scripts `boxkit/m8r5d7-{ship,gate,sum}.sh`.
+**The row at REF, x86_64-linux** (self-host, 102 units rc 0, `-templates=subst -check=templates`, the census env): **"a bound
+class's member other than a scalar or an array of one, which an operator over it would copy" 2,833 first reasons, all at the
+member door** (x86_64-windows's 1,700 at m8r5c25, before R5-c's `order::less` made more bodies reach it). **Split by cause**
+(DIAG 458ef284 - the member's type and its parent and grandparent nodes - reverted b08c1d0f; counts only): every one a member of
+class type (none a reference member, none an array); **1,119 an argument of a call** (inside another call's arguments); **922
+`return o.m;`**; **783 `return &o.m;`**; 6 an argument of an expression statement's call; 2 `&o.m` assigned; 1 a
+mem-initialiser. **The largest cause in one sentence: a class-typed member passed as a call's argument, where whether it is
+copied depends on the parameter the call resolves to.** The two return shapes (1,705) need no call: they are include/__tree's
+iterators and `nodeValue` (`return static_cast<__tree_node<V> *>(n_)->value;`, `return &...->value;`).
+
+**What changed (52cbe12b):** substShape keeps each node's parent as its walk pushes it (`up`), and `reachedOnly` lets a
+class-typed (complete) member past the copy rule where its parent, past parentheses, is unary `&` or a `return` by an lvalue
+reference to the member's own class whose referent keeps a const the object or member has - nothing is copied, the address is
+taken, as the replay's. An rvalue reference, another class, a dependent return type and every other parent stay refused by
+the same reason. EXCLUSIONS: five Templates.cpp citations +13 (ef971f2c).
+
+**Probe `template-subst-memberreach`** (tests/cases/lifetime.h): `Node<V> : Link { V value; }`, `Iter<V>` and `ConstIter<V>`
+with `operator*`, `operator->` and a static `nodeValue` through `static_cast` to the node class, `Holder<V>` through a member
+pointer; V a class with the ledger and a plain struct. **g++ 11 (the box's) = .expected; cxx3 plain and under the flag
+-O0/1/2 = .expected (LEDGER built=3 gone=3, live, double, phantom, over, lost 0); REF/NEW -S four targets -O0/1/2 0 diff
+lines; census: falling back 11 -> 0 without the check; under it the 11 member bodies covered, frame equal 11, made equal 11.**
+
+**THE MEASURE** (x86_64-linux self-host, 102 units rc 0, `-templates=subst -check=templates`, NEW ef971f2c's files and REF's
+behaviour - the DIAG exe, which differs from REF in the reason's text alone - over ~/m8r5d7-r's same sources): **the row 2,833
+-> 1,126; 1,707 member bodies made** (covered 46,255 -> 47,962; the 922 returns, the 783 `return &o.m;` and 2 `&o.m`
+assigned); the 1,126 left are the 1,119 + 6 call arguments and the mem-initialiser. No other first reason moved. Under the
+check falling back is 105,317 both (a covered body's replay runs beside it), sfinae-trials 35,027 both (trialAgain's rule: a
+request's trial is not counted again by its replay). Classes **81,318 made / 0 replayed**; **frame differ 0 = REF's 0, made
+differ 311 = REF's 311** (frame equal and made equal +1,707). The census without the check (where the 1,707 leave falling
+back) was not run in the hour.
+
+**Gate (Linux, ef971f2c's files):** g++ -Werror build rc 0 (its first link failed with undefined `ir::pureKind`/`ir::values`,
+a transient the relink after dropping SsaValues.o did not repeat); FULL self-compile stage 0 **102 of 102** (198 s); static
+gates `--check` all rc 0 (131 sites, 0 uncited, 0 stale; comments 0 over; memory-gate lower; ast-residue and replay-residue
+down; ide up to date). **Owed by name:** identical.sh four targets -O0/1/2 plain and under the flag; run.sh both ways;
+subst.sh; the census without the check; cl, names.sh, overload.sh (Windows); clang's .expected for the probe; the 1,119 call
+arguments (by the parameter the call resolves to - next). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a member an operator copies (step 4, continued) (lane m8r5d8, 2026-12-02)
+
+Base 6c58ebad, Linux only; REF = 8b9dcf5e (m6d-w69); log `boxkit/m8r5d8-handover.md`, scripts `boxkit/m8r5d8-*.sh`.
+**m8r5d7's owed checks, at 6c58ebad** (over ~/m8r5d8-r's same 102 sources, x86_64-linux, the census env): **the census WITHOUT
+-check: falling back REF 55,370 -> NEW 53,663, -1,707, all members (16,197 -> 14,490: m8r5d7's 1,707 bodies leave it)**; every
+other part equal (functions 1,122, member-templates 1,402, sfinae-trials 34,998, defaults 986, constexpr-ahead 665); classes 81,318 made / 0 replayed; 102 units rc 0 both.
+identical.sh REF/NEW -O0/1/2: arm64-darwin and tms6747 6,546 compared 0 differ plain and under -templates=subst; x86_64-linux
+and x86_64-windows 9,819 compared 0 differ plain and under the flag. run.sh 1,457 passed 0 failed plain and under the flag. subst.sh 0 failed (self 102 of 102; its
+bodies step notes 2 counts below the record - no door moved, not re-recorded).
+
+**The 1,119 call arguments, split by the parameter (DIAG 1f655b58, reason text only, reverted in c0fe5727):** substShape now
+holds a class-typed member that is a call's argument (past parentheses) until the calls are chosen, then asks the chosen
+function's parameter. **None of the 1,125 (the 1,119 + 6) reaches the question: in every one the call itself is refused
+first** - 698 "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation - no argument
+marked; its callee a free function", 417 the same with "an argument type-dependent: a name, a local", 4 a class temporary of
+a member type, 4 a member call over a class argument, 2 a qualified name the read did not resolve. So the split by parameter
+is 0 reference, 0 by value of a class, 0 by value of a scalar, 1,125 unresolved (the call refused). **The largest cause in one
+sentence: a free function called with a bound class's member, which dependentCall refuses before any parameter is chosen.**
+
+**What changed (c0fe5727):** the deferral kept, with the DIAG's text gone: a member argument whose chosen parameter is an
+lvalue reference to the member's own class (cv-fitting) is reached, not copied; every other parameter, and a call with no
+chosen function, refuses with the old "would copy" reason, after the calls. Under -check=templates (DIAG exe): covered 47,962
+= m8r5d7's (0 bodies more, the 1,125 now name their call); falling back 105,317, sfinae-trials 35,027, classes 81,318 / 0
+replayed, frame differ 0, made differ 311 - all = REF's. EXCLUSIONS five Templates.cpp citations +26. **Probe
+`template-subst-memberarg`** (lifetime.h): `Box<V>` passing `held` to `P &`, `const P &` (one parenthesised), by value, and to
+its own `take(const V &)`. **g++ 11 = .expected; cxx3 plain and under the flag -O0/1/2 = .expected (LEDGER built=5 gone=5,
+live, double, phantom, over, lost 0); REF/NEW -S four targets -O0/1/2 0 diff lines; census REF = NEW (falling back 4 members
+without the check - its calls are the free-function calls refused first, as the self-host's).**
+
+**Gate (Linux, c0fe5727's files over ~/m8r5d8-d):** g++ -Werror build rc 0; FULL self-compile stage 0 **102 of 102** (209 s); static gates `--check` all rc 0 (131 sites,
+0 uncited, 0 stale; comments 0 over; memory-gate lower; ast-residue and replay-residue down, tokens 35; ide up to date). **Owed by name:** the step's next
+door - dependentCall for a free function over a bound class's member (1,115); cl, names.sh, overload.sh (Windows); clang's
+.expected for both probes; identical and run.sh on c0fe5727 (run at 6c58ebad only; c0fe5727 moves first reasons alone). No
+accepted lines, no wave-expected rows.
