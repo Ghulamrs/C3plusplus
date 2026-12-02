@@ -988,7 +988,17 @@ std::string Templates::dependentArgumentCause(syntax::NodeId call) const {
                  : r->second.what == Parser::Resolved::Member ? ", a data member" : ", resolved otherwise";
         return why;
     }
-    return " - no argument marked";
+    {   // DIAG m8r5c30, reverted: the shape of a no-argument-marked call
+        const syntax::NodeId c0 = st.child(call, 0);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator rc = p_.resolutions_.find(c0.v), rk = p_.resolutions_.find(call.v);
+        std::string d = " - no argument marked {DIAG callee=" + written + " n=" + std::to_string(st.node(call).count - 1) +
+            " cT=" + std::to_string((st.node(c0).marks & syntax::TypeDependent) != 0) + " kT=" + std::to_string((st.node(call).marks & syntax::TypeDependent) != 0) +
+            " kD=" + std::to_string((st.node(call).marks & syntax::DependentName) != 0) +
+            " rc=" + (rc == p_.resolutions_.end() ? std::string("none") : std::to_string(static_cast<int>(rc->second.what)) + (rc->second.type == nullptr ? "/null" : p_.dependentType(rc->second.type) ? "/dep" : "/nondep")) +
+            " rk=" + (rk == p_.resolutions_.end() ? std::string("none") : std::to_string(static_cast<int>(rk->second.what)) + (rk->second.type == nullptr ? "/null" : p_.dependentType(rk->second.type) ? "/dep" : "/nondep") + (rk->second.symbol.empty() ? "/nosym" : "/sym"));
+        for (std::uint32_t c = 1; c < st.node(call).count && c < 4; c++) d += std::string(" a") + std::to_string(c) + "=" + syntax::kindName(st.node(st.child(call, c)).kind);
+        return d + " @ " + p_.src_.where(st.node(call).loc) + "}";
+    }
 }
 
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
