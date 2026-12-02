@@ -12903,3 +12903,29 @@ replayed, falling back 105,916, frame differ 0, class differ 43, both md5s equal
 staticsFromRead 12, makeClass 3, instantiate 3, madeMember 1, a position for a message 5 (no record holds those positions yet).
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the parser changed),
 g++ -Werror, subst.sh, comments/memory gates; names.sh.
+
+## R3, slice 3R-l: step 3, three of classShape's lines (lane m8r3ru, 2026-12-02)
+
+Base ef664678, Windows only (cl /W4 /WX 0 warnings, REF a cl build of main cc842014); log `boxkit/m8r3ru-handover.md`, scripts
+`boxkit/m8r3ru-{wb,wj,ws,cen,chain1}.sh`. **THE MEASURE: replay-residue tokens 35 -> 32** (at-jumps 14, binds 24, trials 6;
+--record and --check rc 0 at 68469212). **68469212:** memberAt reads `MemberRecord::dataNames` - each non-static data member's
+name and position, written where the parser declares it when the name stands before `;`, `,`, `[` or `=` (memberAt's own test);
+the second scan's `static_assert` test asks `MemberRecord::assertWritten`, set when the member declaration begins with it; the
+first scan's `operator` look-back is deleted - that scan asks only packs and template template parameters, a pack after
+`operator` is ill-formed and a template template parameter's id there is in `templateNamed_`. EXCLUSIONS: 23 ParserType.cpp
+citations re-pointed. **Census, x86_64-windows, `-templates=subst -check=templates`, NEW 68469212 = REF cc842014 over the same
+sources:** suite 1,458 units (401 nonzero, sum 03e620e6b20a), classes 2,839 made / 28 replayed / 0 again, falling back 9,075,
+frame differ 0, class differ 31, differ md5 162c3d6ff5aa, why-not md5 a617b30d5488; self-host 102 units rc 0, classes 80,529
+made / 0 replayed, falling back 105,922, frame differ 0, class differ 43, differ md5 bbbfbc8ee7dd, why-not md5 b9c8f62decaf.
+exclusions 131 sites 0 uncited / 0 stale (outside 554, broken 95, arm64 4); ast-residue --check passes. **tests/run.sh, alone: 1,422 passed, 0 failed
+plain and under `-templates=subst`** (1,044 printed, 374 refused as recorded); **overload.sh 46 / 0 both ways**.
+**Left of 3R-l's list (32):** classShape 8 - the first scan's read (1), ownId (2), the second scan's read, `;`/`}` reset and
+its three name tests (5); staticShape 11 and staticsFromRead 1; makeClass 3; instantiate 3; madeMember 1; positions 5.
+**The next step, planned (counts only):** ownId -2 from a record `templateArguments` writes - the name's index to its `>`'s
+and whether each argument is one parameter name, in order; the two scans -6 only together, from a parser record of each index
+where a name resolved to a pack, template or non-type parameter, with its context (expanded, counted, an id's argument, a whole
+`[N]`, a bound, a static's initialiser, an assert) - the scans become a walk over that record. staticShape's 11 (6363-6415) are
+one scan of the body for a static's `= init` and a constructor naming it; their record is StaticPlace's `after`/`end` plus a
+per-member "names a static" set the parser can write where it resolves the name.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the parser changed),
+g++ -Werror, subst.sh, comments/memory gates; names.sh.
