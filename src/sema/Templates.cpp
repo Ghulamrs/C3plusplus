@@ -5698,7 +5698,6 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         const Token &n = p_.tokens_[t];
         if (n.is("{")) depth++;
         else if ((n.is("}") && --depth == 0) || (depth == 0 && n.is(";"))) break;
-        if (t > 0 && p_.tokens_[t - 1].is("operator") && !n.is("(")) continue;     // `operator<`, `operator>>`: no bracket
         // A pack expanded in a parameter list, `R(Args...)`, or a template-id's arguments, `X<Ts...>` (3R-k: as the parser read it).
         const bool expanded = p_.packExpanded_.count(t) != 0;
         // Slice 3q: or counted, `sizeof...(Ts)` (3R-k: as the parser read it), where the second scan finds a static's initialiser.
@@ -5782,6 +5781,11 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         }
         return false;
     };
+    const auto assertWritten = [&](std::size_t t) {     // 3R-l: a `static_assert` member declaration begins at `t`, as read
+        for (const MemberRecord &r : orderOf(start))
+            if (r.start == t && r.assertWritten) return true;
+        return false;
+    };
     // Slice 3l: or in a member template's declaration, which templatesFromRead reads at its `template` under the values.
     std::vector<std::size_t> heads;
     for (const TemplateDecl *mt : templatesOf(readTag)) heads.push_back(mt->start);
@@ -5805,7 +5809,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (t < p_.tokens_.size() && depth == 1 && (p_.tokens_[t].is(";") || p_.tokens_[t].is("}"))) head = 0;
         if (head != 0) continue;
         if (t < p_.tokens_.size() && ownId(t) != t) { t = ownId(t); continue; }
-        if (depth == 1 && t < p_.tokens_.size() && p_.tokens_[t].is("static_assert") && !assertAt(t)) return "replayed: a static_assert";
+        if (depth == 1 && assertWritten(t) && !assertAt(t)) return "replayed: a static_assert";
         if (std::find(sized.begin(), sized.end(), t) != sized.end() && !staticInit(t, depth) && !(bare && inEnum(t)))
             return "replayed: a pack or template parameter, bound by name";
         sized.erase(std::remove(sized.begin(), sized.end(), t), sized.end());
@@ -5908,15 +5912,11 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             wanted->insert(wanted->begin() + static_cast<std::ptrdiff_t>(baseIds++), u);
         else return "replayed: a base: a class template-id over its parameters";
     }
-    // A data member's place in the body: its name in the class's own braces before `;`, `,`, `[` or `=`; 0 where none is.
+    // A data member's place in the body: its name before `;`, `,`, `[` or `=`, as the read recorded it (3R-l); 0 where none is.
     const auto memberAt = [&](const std::string &n) -> std::size_t {
-        for (std::size_t t = start, braces = 0, parens = 0; t + 1 < p_.tokens_.size(); t++) {
-            const Token &k = p_.tokens_[t], &next = p_.tokens_[t + 1];
-            braces += k.is("{"), parens += k.is("(");
-            if ((k.is("}") && --braces == 0) || (braces == 0 && k.is(";"))) break;
-            if (k.is(")") && parens > 0) parens--;
-            if (braces == 1 && parens == 0 && k.text == n && (next.is(";") || next.is(",") || next.is("[") || next.is("="))) return k.pos;
-        }
+        for (const MemberRecord &r : orderOf(start))
+            for (const std::pair<std::string, std::size_t> &d : r.dataNames)
+                if (d.first == n) return d.second;
         return 0;
     };
     // A pointer (at any depth, through arrays) to the read class itself, or to the class readStands takes for it.

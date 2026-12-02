@@ -183,6 +183,8 @@ struct MemberRecord {
     std::uint32_t assertCond;
     bool usingWritten;     // 3R-k: it begins `using` (a using-declaration, an alias, a member alias template)
     std::size_t bodyFrom, bodyTo;     // 3R-k: a member function's held body, its mem-initialisers' `:` (or `{`, `try`) to past its `}`; 0 if none
+    std::vector<std::pair<std::string, std::size_t> > dataNames;     // 3R-l: each non-static data member's name and its position
+    bool assertWritten;     // 3R-l: it is a `static_assert`
 };
 
 // R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.
