@@ -13337,3 +13337,21 @@ plain and `-templates=subst` -O0/1/2 = `.expected`; under `-check` member (2) "c
 sources, `-check` census, exclusions --check (by hand: five citations +17, each text found at old+17), the static gates,
 FULL self-compile 102/102, run.sh both ways, subst.sh and the ceiling's re-record (its own commit), identical four
 targets -O0/1/2 plain and under the flag; cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: steps 21-22 measured (lane m8r5c37, 2026-12-02)
+
+Base m8-r5c30 6a6f2acd, Linux only, REF 0958d7d9 (step 19, in w70) built beside it; log `boxkit/m8r5c37-handover.md`,
+scripts `boxkit/m8r5c37-*.sh`. No src/ change. **THE MEASURE** (x86_64-linux, 102 rc 0 both, no `-check`, both over
+6a6f2acd's sources): falling back **REF 55,107 -> NEW 55,055** - members 15,917 -> 15,865 (**-52: 52 bodies made by
+steps 21+22**), sfinae-trials 35,015 = 35,015, functions 1,122, member-templates 1,402, defaults 986, constexpr-ahead 665
+equal; classes 81,318 made, 0 replayed both. **The sfinae +12 is the sources**: REF over the same sources counts the same
+35,015 (step 19's 35,003 was over its own sources), so trialAgain's rule holds and nothing is mended. **`-check` census**
+(same sources): 0 replayed both; frame differ 0 both (equal REF 50,547 -> NEW 50,599, +52); made differ 311 = 311.
+Function-object rows left (locals of a bound class): 18 over a class argument, 15 over an argument a template call may
+answer over an array or class prvalue, 12 beside a class or reference candidate. **Gates on 6a6f2acd:** g++ -Werror rc 0;
+FULL self-compile stage 0 **102 of 102**; run.sh 1459 passed, 0 failed plain and under `-templates=subst`; subst.sh rc
+0, 0 failed, 2 counts below the record (ceiling re-recorded, its own commit); static: comments 0 over, memory-gate
+lower, ast-residue and replay-residue down or level, ide up to date; **exclusions 5 uncited / 5 stale** - c2c1300b's +17
+stacked on 7227e5c0's +45 where step 21 moved the sites +38 net, all five 2 short: re-pointed (979928d3), 0 uncited, 0
+stale. **Owed by name** (the hour's end): identical four targets -O0/1/2 plain and under the flag against REF (started,
+not finished in the hour), the probes' REF lines; cl, names.sh, overload.sh, clang's .expected.
