@@ -13338,3 +13338,48 @@ without the check - its calls are the free-function calls refused first, as the 
 door - dependentCall for a free function over a bound class's member (1,115); cl, names.sh, overload.sh (Windows); clang's
 .expected for both probes; identical and run.sh on c0fe5727 (run at 6c58ebad only; c0fe5727 moves first reasons alone). No
 accepted lines, no wave-expected rows.
+## R5, slice R5-c: the free-function callee (step 18) (lane m8r5c30, 2026-12-02)
+
+Base m6d-w69 8b9dcf5e (the wave in gate), Linux only, REF a g++ build of 8b9dcf5e; log `boxkit/m8r5c30-handover.md`, scripts
+`boxkit/m8r5c30-*.sh`. Counts only: two DIAG commits (e4db45ff, 3d95a9d2) measured and reverted (d2ab4d8b, 327f1377); **src/
+equals 8b9dcf5e, nothing made.** **THE MEASURE** (the `-check=templates` census over 102 units rc 0, x86_64-linux, the DIAG
+build): falling back **105,365** (members 62,099, functions 5,134) - NEW = REF, the source being REF's; classes 81,318 / 0
+replayed; frame differ 0; made differ 311 (landing pads). **The row split by cause:** step 15's 1,153 "no argument marked; its
+callee a free function" is **52** at w69 (steps 13-16 moved the rest), subst 48; every one is **a function object of dependent
+class type called by name, not a free function**: the callee resolves to a data member (`h_(k)`, `include/__hash_table:92:28`
+and `:138:36`, 50; `f`, 2) or a local (`less(a, b)`, step 16's comparator, 46; `keep`, `algorithm:337`, 2), its own type
+dependent and no argument marked; `calleeShape` reads the call's record (no owner, no `this`) and names it free. The largest
+free-function row now is **280 "a call through a value, a member or a class, or one the read did not resolve"**, and DIAG2 puts
+all 280 at one place: `include/functional:69:39`, `~function() { if (manage_) manage_(__fn_destroy, target_); }` - a call
+through a data member holding a function pointer (the read's record a Call with a symbol, `indirect`, of a non-dependent
+function type, no mark on the call), one per `std::function<R(Args...)>` made. Beside them, "no argument marked; its callee a name, unresolved" 639 is `iterator(..)` / `const_iterator(..)` - functional casts
+of a member type in `include/__tree:151` and `:155` - no call at all. **Largest cause, one sentence:** an indirect call through
+a bound class's data member of function-pointer type (`manage_(op, p)` in `~function`, 280 bodies), which nondependentCall
+refuses only because the record is `indirect` - its type is non-dependent, so the read's record is the replay's once the
+member's load under `this` is made. **Next:** make that (a probe `struct H { void (*m_)(int); ~H() { if (m_) m_(1); } }` in a
+class template, g++'s answer; clang's owed), then operator() through a named object (`h_(k)` 50, `less(a, b)` 46), and let
+calleeShape name an indirect or object callee. **Owed by name:** the shape made, its probe; cl, names.sh, overload.sh, clang's .expected. Gates on the
+final tree are the wave's own (src/ unchanged).
+
+## R5, slice R5-c: an indirect callee (step 19) (lane m8r5c31, 2026-12-02)
+
+Base m8-r5c30 2e3087de (src = m6d-w69 8b9dcf5e, the wave in gate), Linux only, REF a g++ build of 8b9dcf5e; log
+`boxkit/m8r5c31-handover.md`, scripts `boxkit/m8r5c31-*.sh`. **Made:** `nondependentCall` takes a call whose record is
+`indirect` when its callee is a Name the read resolved to a data member of non-dependent type (a pointer to a function of
+scalars, no `this`): the read's record is the replay's, the member's offset the program's (`Typer::record`, `offsetUnder`) -
+no `p_.tokens_[`, no `p_.at_ =`. **THE MEASURE** (the `-check=templates` census over the same 102 sources, rc 0 both,
+x86_64-linux): **280 bodies made** - every `~function() { if (manage_) manage_(__fn_destroy, target_); }`
+(`include/functional:69`) moves from "replayed: a call through a value, a member or a class...; its callee a free function"
+to "covered: typed under the class's binding beside the replay"; frame equal 50,267 -> 50,547 and made equal 100,534 ->
+100,814 (+280 each, constants +280), **frame differ 0 and made differ 311 both sides** (landing pads); classes 81,318 made /
+0 replayed both. Falling back **105,322 NEW = REF** (members 62,099, functions 5,134): a covered body still counts there,
+being typed beside the replay. **calleeShape** names a callee held in a value apart from a free function: the 52 `h_(k)`
+and 26 member rows and the 48 + 15 subst rows (`less(a, b)`) now read "an indirect call through a data member / a local" -
+the read records a call through an object of dependent class type as indirect, so the label says "not free" but not yet
+"function object" (a split by the member's type is owed). **Probe** `tests/cases/template-subst-indirect-callee.cpp`
+(`Holder<T>`, `T tag_[3]` before the pointer, so the offset is the binding's; the targets under the ledger): g++
+"tags a 7 c / seen 43", ledger 0 live/double/phantom/over/lost; REF replays `~Holder` at -O0/1/2, NEW covers it.
+**Next:** operator() through a named object (`h_(k)` 52, `less(a, b)` 48): boundMemberCall's for `h_.operator()(k)` under the
+binding. **Owed by name:** the final-tree gates past the census and the probe (selfc 102, static, identical four targets,
+run.sh both ways, subst.sh - the handover says what the slots finished); calleeShape's object/pointer split; cl, names.sh,
+overload.sh, clang's .expected.

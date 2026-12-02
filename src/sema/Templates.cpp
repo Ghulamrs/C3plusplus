@@ -957,13 +957,19 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
     if ((st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 || st.node(call).count == 0 ||
         st.node(st.child(call, 0)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call ||
-        r->second.symbol.empty() || r->second.indirect || r->second.hasThis || r->second.type == nullptr || !r->second.type->isFunction())
+        r->second.hasThis || r->second.type == nullptr || !r->second.type->isFunction())
+        return "a call through a value, a member or a class, or one the read did not resolve";
+    // R5-c step 19: `m_(x)`, a data member of non-dependent pointer-to-function type through implicit this - the read's record.
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator m = p_.resolutions_.find(st.child(call, 0).v);
+    const bool viaMember = r->second.indirect && m != p_.resolutions_.end() && m->second.what == Parser::Resolved::Member &&
+                           m->second.type != nullptr && !p_.dependentType(m->second.type) && !p_.dependentType(r->second.type);
+    if (r->second.indirect ? !viaMember : r->second.symbol.empty())
         return "a call through a value, a member or a class, or one the read did not resolve";
     const Type &f = *r->second.type;
     bool scalars = !f.isVariadicFn() && (f.returns()->isVoid() || f.returns()->isScalar());
     for (std::size_t q = 0; q < f.params().size(); q++) scalars = scalars && f.params()[q]->isScalar();
     if (!scalars) return "a call of a function over a class, a reference or variadic arguments";
-    for (std::size_t q = 0; q < specializations_.size(); q++)
+    for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
     return std::string();
 }
@@ -1906,6 +1912,9 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
     if (!resolved) return (st.node(c).marks & syntax::DependentName) != 0 ? "a dependent name" : t.find("::") != std::string::npos ? "a qualified name, unresolved" : "a name, unresolved";
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(call.v);
     const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
+    const bool held = r->second.what == Parser::Resolved::Member || r->second.what == Parser::Resolved::Local;     // a value, not a function
+    if (held && w.indirect) return r->second.what == Parser::Resolved::Member ? "an indirect call through a data member" : "an indirect call through a local";
+    if (held) return r->second.what == Parser::Resolved::Member ? "a function object called by name, a data member" : "a function object called by name, a local";
     if (w.hasThis) return w.indirect ? "an implicit member through this, virtual" : "an implicit member through this";
     if (w.owner != nullptr) return "a static member";
     if (t.find("::") == std::string::npos) return "a free function";
