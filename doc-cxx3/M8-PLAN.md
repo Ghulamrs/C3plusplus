@@ -12525,7 +12525,8 @@ lines; `-check=templates` member covered 3 -> 9, subst covered 0 -> 1, frame/mad
 **Gate (Linux, NEW 30f90af7's files against REF 683f5082):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (216 s);
 static gates `--check` all rc 0 (131 sites 0 uncited 0 stale after five Templates.cpp citations +42: 4263, 4315, 5020, 6588,
 6884; comments 0 over; memory-gate lower; ast-residue, replay-residue down; ide up to date); identical.sh plain x86_64-windows +
-x86_64-linux -O0/1/2 **9,738 compared, 0 differ**; arm64-darwin + tms6747 -O0/1/2 **6,492, 0 differ** plain and under the flag;
-run.sh under `-templates=subst` **1,448 passed, 0 failed**. Scripts `boxkit/m8r5d5-{ship,gate,sum}.sh`.
+x86_64-linux -O0/1/2 **9,738 compared, 0 differ** plain and under the flag; arm64-darwin + tms6747 -O0/1/2 **6,492, 0 differ**
+plain and under the flag; run.sh **1,448 passed, 0 failed** plain and under `-templates=subst` (each alone); tests/subst.sh **0
+failed** (no door moved: ceiling cases 17/17, self 26/26, not re-recorded). Scripts `boxkit/m8r5d5-{ship,gate,sum}.sh`.
 **Owed by name:** cl, names.sh, overload.sh (Windows), clang's .expected for the probe; the sfinae-trials +198 above.
 No accepted lines, no wave-expected rows.
