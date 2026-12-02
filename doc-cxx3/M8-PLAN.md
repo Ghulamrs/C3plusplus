@@ -12927,7 +12927,10 @@ binding; beside it 54 of the same `p()[i]` as an assignment's left side (`clear`
 (00f9d389). A pointer to a class stays unnamed (refused, the probe's `Buf<Cell>`). All 236 are made - none moves to another
 row; frame differ 0. Probe `tests/cases/template-subst-refstar` (clang 19.1.5 on the Windows box: `b a d` / `0 x` / `0 20 35`
 / `1 4`; .expected LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under the check 12 member bodies covered,
-frame, shell and made equal, the 2 over `Cell` replayed by name. Gates: see the hand-back's lines in the handover.
+frame, shell and made equal, the 2 over `Cell` replayed by name. **run.sh, alone, 1,424 passed, 0 failed plain and under the
+flag** (+1 the probe). EXCLUSIONS: five citations re-pointed +5 by reading the lines (the box check not run). A gate's
+GATE-WINDOWS-BUSY marker at 19:49 held the rest: **owed on Windows:** overload.sh both ways, exclusions --check, ast-residue
+--check, the -check=templates census (made differ against REF's 311 + 13).
 **Not made, by name:** R5-d's "a bound class's member ... which an operator over it would copy" (1,702), the 815 free-function
 row (Linux's), the 42 `std::pair<iterator, bool>(...)`, 5 `*p` of a unary returned by reference.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
