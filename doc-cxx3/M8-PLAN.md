@@ -12230,6 +12230,36 @@ pads line above, case (b) itself (an empty list in a class whose base has a dest
 -check), cl, names.sh, overload.sh, clang's .expected. Scripts `boxkit/m8r5m11-{ship,build,cen,gate,chain}.sh`. No accepted
 lines, no wave-expected rows.
 
+## R5, slice R5-m: step 8 (closed) (lane m8r5m12, 2026-12-02)
+
+**The correctness question, case (b) outside -check:** probe `template-subst-emptylist-base-throw` (8d673d87) - an empty
+mem-initialiser list over a base with a destructor (a plain class, a dependent `DB<T>`, both), a member whose default constructor
+throws, a body that throws; .expected is g++'s on the Linux box (clang's owed), ledger built 18 gone 18, the rest 0. NEW 3279c5bf
+and REF 7313370d: plain = g++; **under the flag both REFUSE E5** (`template<class T> struct E5 : DB<T> { int x; E5() { x =
+poke(); } }`, no member with a destructor, so its read has no pads and it is made): "outside the SSA lowering: internal error:
+a base built by no constructor the parser recorded" - membersBuilt asked basesBuilt only for a non-empty list, so the made
+constructor carried no `^DB<int>` / `~DB<int>`. No silent miscompile: E1-E4 replay (their reads have pads). **fde55e93:**
+membersBuilt asks basesBuilt for an empty list too (bases by their default constructors, guarded by their D2, the vptrs), and
+memberFrame sets the made shell's pads where guardsOwed > 0. NEW fde55e93: plain = subst = g++, ledger 0; -check rc 0, frame 3
+equal (REF 2 differ), the case-(b) census line gone. Seen on the way: a string literal argument in a class template's in-class
+constructor with a NON-empty list and no base (`DB() : v(T(5)) { lfBuilt(this, "DB"); }`) is refused as
+tests/open/template-printf-in-based-ctor is - that register entry is wider than its name; the probe routes its literals
+through plain helpers.
+
+**THE MEASURE (x86_64-linux, NEW fde55e93 over its own sources):** `-check=templates` 102 of 102 rc 0, classes 79,955 made / 0
+replayed; **frame differ 59 -> 0** (member equal 39,107, equal 3,998); **made "its landing pads" 34 -> 0**; made differ 311, all
+"replayed: an exception specification or landing pads" - REF's 252 plus the 59 `<atomic>` noexcept bodies whose frame is now
+equal and so reach the made stage, where a noexcept read replays by name (no shell compared). Falling back under -check 105,598.
+
+**Gate (Linux, NEW fde55e93 against REF 7313370d):** g++ -Werror rc 0; static: exclusions 0 uncited / 0 stale (outside 554,
+broken 95 = baseline), comments 0 over, memory-gate, ast-residue, replay-residue, ide rc 0; self-compile stage 0 **102 of 102**;
+run.sh under the flag **1,442 passed, 0 failed**, plain **1,442/0**; identical.sh four targets -O0/1/2 plain **16,140 compared, 0
+differ**, under the flag 16,140 compared, 12 differ - all 12 the probe (REF refuses its E5), so 0 the probe excepted; subst.sh rc 0,
+0 failed (4 counts below the record: the re-record, its own commit, is owed - the hour). **Owed:** the ceiling's re-record;
+falling back NEW vs REF without -check over the same sources; the probe's .nonames (none written: names.sh is Windows's); cl,
+names.sh, overload.sh, clang's .expected for the probe; tests/open/template-printf-in-based-ctor widened to the no-base shape
+above. Scripts `boxkit/m8r5m12-{ship,build,cen,gate,chain}.sh`. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
