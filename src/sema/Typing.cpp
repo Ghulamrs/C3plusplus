@@ -134,6 +134,10 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's is its operator's call (Templates::boundOperator)
     out.what = k == syntax::Kind::Call || k == syntax::Kind::Binary || dtor ? Resolution::Call : Resolution::Callee;
     out.type = TypeTable::id(p_.tmpl_.chosenType(binding_, id.v));
+    if (p_.tmpl_.boundTemporary(c->second) != nullptr) {     // R5-e: a temporary's constructor, the parser's Temporary and TypeName
+        out.what = k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;
+        out.type = TypeTable::id(p_.tmpl_.boundTemporary(c->second));
+    }
     out.hasThis = p_.tmpl_.bound_.at(binding_).members.count(id.v) != 0;     // a member call's (Templates::boundMemberCall)
     out.symbol = f.symbol;
     return out;
@@ -525,8 +529,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     if (chosen) {
         const Signature &f = p.lookup_.functions_[p.tmpl_.bound_.at(binding).calls.at(id)];
         const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call || p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Binary;     // boundCall's
-        if (n.resolved == 0 || tree.resolution(t).what != (call ? Resolution::Call : Resolution::Callee) || tree.resolution(t).symbol != f.symbol ||
-            p.types_.type(tree.resolution(t).type) != p.tmpl_.chosenType(binding, id) ||
+        const std::size_t c = p.tmpl_.bound_.at(binding).calls.at(id);
+        const bool made = p.tmpl_.boundTemporary(c) != nullptr;     // R5-e: Temporary and TypeName, the class
+        const Resolution::What what = made ? (call ? Resolution::Temporary : Resolution::TypeName) : call ? Resolution::Call : Resolution::Callee;
+        if (n.resolved == 0 || tree.resolution(t).what != what || tree.resolution(t).symbol != f.symbol ||
+            p.types_.type(tree.resolution(t).type) != (made ? p.tmpl_.boundTemporary(c) : p.tmpl_.chosenType(binding, id)) ||
             tree.resolution(t).hasThis != (p.tmpl_.bound_.at(binding).members.count(id) != 0))
             return "the record the instantiation chose";
     }
@@ -801,6 +808,13 @@ bool Typer::rangeCalls(syntax::NodeId id, Resolution &begin, Resolution &end, st
 }
 
 bool Typer::temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signature, bool &zeroFirst) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // the lowering asks once the body is typed
+    if (!under.empty() && p_.tmpl_.bound_.at(under).calls.count(id.v) != 0 &&
+        p_.tmpl_.boundTemporary(p_.tmpl_.bound_.at(under).calls.at(id.v)) != nullptr) {     // R5-e: the constructor, `this` first
+        const std::size_t f = p_.tmpl_.bound_.at(under).calls.at(id.v);
+        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), zeroFirst = false;
+        return true;
+    }
     const std::unordered_map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator i = p_.temporaryBuilt_.find(id.v);
     // A braced argument's `{}` node has no temporary of its own: the braces' record, by their position.
     const std::map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator b =
@@ -1021,10 +1035,12 @@ bool Typer::fromTemplate(const std::string &symbol) const {
 
 TypedId Typer::typeBody(syntax::NodeId fn, const std::string &symbol) {
     const std::map<std::string, Templates::Bound>::const_iterator b = p_.tmpl_.bound_.find(symbol);
+    lowered_.clear();
     if (b != p_.tmpl_.bound_.end() && fn.v == b->second.read.v) {
         binding_ = symbol;     // step 2's end: no replay, the read typed under the binding is the body
         const TypedId read = typeFunction(fn);
         binding_.clear();
+        lowered_ = symbol;
         p_.tmpl_.builtCensus_["substituted with no replay"]++;
         return read;
     }
@@ -1039,6 +1055,7 @@ TypedId Typer::typeBody(syntax::NodeId fn, const std::string &symbol) {
         const std::string apart = typedApart(own, read, serials, locals);
         for (std::size_t i = 0; apart.empty() && i < locals.size(); i++) tree_.setResolution(locals[i].second, tree_.resolution(locals[i].first));
         p_.tmpl_.builtCensus_[apart.empty() ? "substituted" : "replayed: " + apart]++;
+        if (apart.empty()) lowered_ = symbol;
         return apart.empty() ? read : own;
     }
     return typeFunction(fn);

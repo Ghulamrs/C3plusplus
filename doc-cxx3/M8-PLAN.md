@@ -12118,3 +12118,147 @@ ParserExpr.cpp citations re-pointed (2404, 3797, 2111). names.sh plain met the f
 run.sh plain at e4ffdb20 **1,394/0** again, the case = clang both ways (run.sh under the flag at e4ffdb20 not rerun: the
 hour). **Owed to Linux:** the identical four targets both ways, the FULL self-compile, g++ -Werror, subst.sh, the static
 gates; names.sh plain at e4ffdb20. **Rows the wave needs:** the two new cases.
+## R5, slice R5-e: a class temporary in functional form (lanes m8r5e1, m8r5e2, 2026-12-01)
+
+Base 1872d1b5, Linux only (g++ the oracle), REF a g++ build of 1872d1b5. **src/ 75 lines added, 6 deleted** (Templates.cpp/.h,
+Typing.cpp). Scripts `boxkit/m8r5e1-*.sh`, `boxkit/m8r5e2-*.sh`; the logs `boxkit/m8r5e1-handover.md`, `boxkit/m8r5e2-handover.md`.
+**a46efed1, the shape (m8r5e1, never built by it):** `Templates::memberTypeTemporary` - `T(args)` read as a dependent-name call
+whose `T` the definition found nothing for and the bound class names as a member typedef: the class's constructor chosen by
+`constructorFor` (factored out of `memberConstructor`, its reasons unchanged but for the use's name), recorded as the call's
+function; `Typer::boundCall` makes the node Temporary and its callee TypeName, `temporaryBuilt` gives the constructor.
+**d05d4ffd (m8r5e2):** `boundTemporary` and the temporary's signature moved into Templates (the memory gate: raw-pointer
+declarators in src/sema/Typing* had risen 89 -> 92), `boundCall`'s dead `symbol.clear()` dropped, five EXCLUSIONS citations +39.
+**19a3e0e1:** the probe `template-subst-membertemp` (own member type and a dependent base's, read off, passed on, discarded, a
+ledger class's). `iterator(data, j);` as a statement is refused by cxx3, REF and NEW alike ("expected ')'" - the parser reads a
+declaration; a refusal stricter than the standard, **owed by name**); the probe discards through `(void)iterator(data, j);`.
+**THE MEASURE** (census h x86_64-linux, `-check=templates`, NEW a46efed1; 102 rc 0): **"ADL answers with nothing" 1,311 -> 0**;
+the shape is reached 1,664 times - 353 "a class temporary of a member type: ... over a call that returns a reference, a qualified
+type or nothing" (the old 353, `callArgTypes`), 470 "a class temporary of a member type with no best candidate", the other 841
+pass it and stop at a later reason; **bodies made: member covered 35,571 -> 35,574 (3)**; falling back 105,315 -> 105,334;
+classes **79,592 / 0 replayed**; **frame differ 439 = REF**; made differ 252.
+**A regression the gate found, not mended:** under `-templates=subst`, `return iterator(head_);` (template-subst-selfnode) and
+`return reverse_iterator(items + count);` (template-subst-typedefid) - a made body returning the temporary - are refused by the
+lowering: "a constructed class returned from what is neither a local nor a temporary" (`Lowering::returnConstructed`: the
+made node is not `constructedTemporary`). **The next: why the made temporary fails `temporaryShape`/`builtTemporary`** (its
+callee's TypeName, its type, or `boundTemporary`'s `findTypedef(owner)`); until then R5-e is not landable.
+**Gate (Linux):** g++ -Werror rc 0 at a46efed1 and d05d4ffd. Probe at d05d4ffd: **g++ on Linux = plain = under the flag =
+.expected ("6 7 34 5 12"; ledger live, double, phantom, over, lost 0)**, LF. Static at d05d4ffd: exclusions 0 uncited / 0 stale,
+outside() 554 = baseline, comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 100/14/24/6, ide up to
+date. FULL self-compile stage 0 **102 of 102** (175 s, a46efed1). At a46efed1 (d05d4ffd moves code alone): **identical.sh against
+REF plain: x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0; under the flag: x86 9,549 / 18 differ, arm64+tms6747 6,366 / 6 - all
+selfnode and typedefid**; run.sh plain and under the flag 1,424 passed, 3 failed (selfnode, typedefid, and the probe before its
+`(void)`). tests/subst.sh not run to its end (stopped: it would repeat the two).
+**Owed by name:** the regression above; cl, names.sh, overload.sh; subst.sh; the -check=templates suite censuses on both ABIs;
+the self-host census on x86_64-windows; the expression statement `T(a, b);` refused by the parser; e09e8b2a's 0-hit refusal.
+No accepted lines, no wave-expected rows.
+**The regression mended (lane m8r5e3, 2026-12-01; log `boxkit/m8r5e3-handover.md`, scripts `boxkit/m8r5e3-*.sh`, REF 1872d1b5).**
+**The cause:** `Typer::temporaryBuilt` found the made call's constructor through `binding_`, which `typeBody` clears before the
+lowering asks - so the lowering's `builtTemporary` saw no constructor and `returnConstructed` refused the made `return T(x);`
+(shape, type and `constructedClass` were right; measured by a debug print, reverted). **788b7bd2:** `Typer::lowered_`, the binding
+of the read `typeBody` last returned, asked when `binding_` is empty (the lowering of each body follows its typing at once).
+**b1a5ae68:** `recordDiffers` (-check=typed) holds the made temporary as `boundCall` writes it (Temporary / TypeName / the class) -
+typed.sh's "copied record" for selfnode and typedefid, copy 4 -> 0. **c3e0199a:** the probe returns a member type's temporary and a
+ledger class's with a copy of its own (g++ on Linux = .expected "7 56", built=3 gone=3). src/ 12 lines added, 5 deleted.
+**Gate (Linux, NEW 788b7bd2 + c3e0199a unless named):** g++ -Werror rc 0 (and at b1a5ae68); selfnode, typedefid, membertemp plain and
+under the flag at -O0/1/2 = .expected (12/12); **run.sh 1,427 passed, 0 failed, plain and under the flag**; **identical.sh under the
+flag x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0 (b1a5ae68)**; FULL self-compile 102 of 102 (178 s, b1a5ae68); tests/subst.sh: run -O0/-O2 1,427 / 0, typed.sh 2 failed (selfnode, typedefid - mended by b1a5ae68,
+copy=0 measured per case, typed.sh not re-run whole), and "door class-members shape 12, above the record of 11" (a body made now
+that the two return: the ceiling wants `SUBST_RECORD=1`, not re-recorded here).
+**Owed by name:** identical plain on four targets; subst.sh whole on b1a5ae68 and the ceiling re-record; the census h (bodies
+made, frame differ against 439); static gates; cl, names.sh, overload.sh;
+the parser's refusal of the statement `iterator(data, j);` (stricter than the standard).
+**The gate finished (lane m8r5e4, 2026-12-01; log `boxkit/m8r5e4-handover.md`, scripts `boxkit/m8r5e4-*.sh`, Linux, REF a g++ build
+of 1872d1b5).** **685032be:** `SUBST_RECORD=1 sh tests/subst.sh` at a685692d, 0 failed - tests/subst-cases.ceiling's door
+class-members bodies/read 13,790 -> 13,826, shape 11 -> 12 (the made `return T(x);`), nothing else; subst-self.ceiling unchanged.
+**49d96156:** the memory gate had risen 89 -> 90 (b1a5ae68's `const Type *made` in `recordDiffers`): a bool now, `boundTemporary`
+asked again; the gate lower than the baseline. src/ 3 lines added, 2 deleted.
+**Gate at 49d96156:** g++ -Werror rc 0; **tests/subst.sh whole 0 failed, no advisory** (run -O0/-O2 1,427 / 0; typed.sh 1,052 / 0
+both; bodies 1,049 of 1,049; ceilings cases 17 / 17 and self 26 / 26, shapes 54 / 54 and 3 / 3); **identical.sh against REF plain
+x86 9,549 / 0 differ, arm64+tms6747 6,366 / 0** (also at a685692d); FULL self-compile 102 of 102 (176 s); static: exclusions
+0 uncited / 0 stale (outside() 554 = baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue
+100/14/24/6, ide up to date.
+**Census h x86_64-linux at a685692d (`-check=templates`, 102 rc 0):** classes **79,592 / 0 replayed**; falling back **105,330
+against REF 105,315 (+15), all in one unit, Templates.cpp - the source text:** the branch's own additions there instantiate one
+more function body (functions 225 -> 226), 13 more SFINAE trials (2,796 -> 2,809) and one more default (50 -> 51); every other
+unit's line equals REF's. Bodies made: member covered 35,571, subst covered 3,996. **Frame differ 439 = the ceiling**; made differ 252.
+**Owed by name:** cl, names.sh, overload.sh; the parser's refusal of the statement `iterator(data, j);`. No accepted lines, no
+wave-expected rows.
+
+## R5, slice R5-b: access asked of the bound class (lane m8r5ba, 2026-12-01)
+
+Base 003328f1 (main, m6d-w64 landed). Windows only, cl's cxx3-msvc.exe. **src/ +41 / -3** (Templates.cpp +22/-2,
+ParserExprCall.cpp +17/-1, Parser.h +1, Templates.h +1). (1) **The census split** (c535a3e5): "a bound class's member other than
+public, whose access the replay checks" carries where the made body stands (`Templates::accessShape`): private or protected from
+the bound class's own member, protected from a member of a bound class derived from it, from a class nested in it, from another
+class or a function template (the owner naming friends or not). (2) **S8b's split** (fca9a2c9): `Parser::accessibleIn(ctx, fn,
+object, m)` asks a member's access of a named class and function - the class itself, a class nested in it, a derived class for
+protected, a friend function by name; `checkAccessible` asks it first with `currentClass_`/`currentFunction_` (each yes it gives
+was already checkAccessible's), and `substShape` asks it of the made class (`madeClass`), so such a member is made, not refused.
+An inaccessible one still refuses: the replay checks it.
+
+**THE MEASURE** (x86_64-windows self-host, 102 units rc 0, `boxkit/m8r5ba-ws.sh cen/cenc`, two units at a time): **without the
+check, member bodies substituted with no replay 36,049 (c535a3e5) -> 38,597 (fca9a2c9), +2,548 made; falling back= 65,887 ->
+63,343**; classes 80,451 made / 0 replayed both. **With `-check=templates` at fca9a2c9:** classes 80,451 / **0 replayed**; **the
+access first reason 0 left** (every kind made: no row from another class or a function template remained); made member equal
+38,613; **frame differ 9 bodies in 6 units** (C6xPipe 2, Lowering 1, ParserExpr 2, ParserExprLambda 1, Templates 2, Typing 1),
+every one "the read's the frame's size where the replay has a nested function's frame" - **not met by the brief's frame differ
+0; owed by name**: whether the base has them (the census with the check at c535a3e5, by kind) and which bodies (72c918ad names a
+differing member body by its place in the census line) both waited on gate m6dw65g's marker past the hour. Not std::function's
+copy or swap (a probe at both trees: frames equal). The split by kind at the base is owed with it (the census without the check
+prints no first reasons). Probe `template-subst-access` (a class template's private and protected members through another
+object from its own members, a derived template's member for protected, a friend defined in its class): plain and under the
+flag = clang 19.1.5 (Windows); `-check=templates` at fca9a2c9: member (6) covered, frame (6) equal, made (6) equal; at the base
+the same six were 4 access refusals (own private 1, own protected 2, derived protected 1) and their kin. Its first form, members
+defined out of line with `const Box &o` (the injected name) in the parameters, **cxx3 refuses: "this declaration has no type;
+write one"** - a refusal stricter than the standard, owed by name.
+
+**Gates (Windows, cl):** cl /W4 /WX **0 warnings** at c535a3e5 and fca9a2c9 (105 s each); **tests/run.sh at fca9a2c9 with the
+probe: 1,400 passed, 0 failed plain and under `-templates=subst`** (1,022 printed, 374 refused as recorded - every access
+refusal of the suite still one), each alone. Exclusions: five Templates.cpp citations re-pointed +20 (3880, 3932, 4637, 6205,
+6501, read at the new lines). **Owed (Windows, the gate's marker):** overload.sh both ways, exclusions --check on the box,
+names.sh, the base's census with the check, the frame differ's bodies. **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates. Scripts `boxkit/m8r5ba-{wb,wj,ws,wd,chain1,chain3}.sh`.
+
+**The owed half (lane m8r5ba2, 2026-12-01, Windows, cl /W4 /WX 0 warnings each).** (1) **The 9 frame differs are old.** The
+census with `-check=templates` at the base (c535a3e5 with 72c918ad's naming line, tree d8357796): 102 units rc 0, classes 80,451
+/ 0 replayed, **frame differ 9 bodies in the same 6 units** (C6xPipe 2, Lowering 1, ParserExpr 2, ParserExprLambda 1, Templates
+2, Typing 1), the same reason; at 61f574a9 the same 9. By place: `include/utility:27:5`, pair's `pair(const T1 &, T2 &&)` (1,
+C6xPipe), and `include/utility:51:5`, the same constructor of `pair<const T1, T2>`, a map's element (8) - the moved-in second
+member, whose replay lays a nested function's frame the made body does not. Not R5-b's; owed to the frame slice. (2) **The split
+by kind at the base**: 2,623 "private, from the bound class's own member", no row of any other kind; at 61f574a9 0 left. With the
+check, made member equal 36,065 -> 38,613 (+2,548); falling back= 107,356 -> 107,360. **overload.sh at 61f574a9: 46 agreed, 0
+differed, plain and under `-templates=subst`**; `tools/exclusions --check` on the box: 131 sites, 0 uncited, 0 stale; outside 554,
+broken 95 (baselines). (3) **The injected name in an out-of-line member's parameters** (484d5477): `T Box<T>::sum(const Box &o)`
+read the qualifier's pattern class as no scope (`!isSpecialization()`) and the shallow pattern holds no injected typedef, so
+`Box` was "this declaration has no type". The pattern class is now the signature's scope and `Lookup::classScopeType` answers
+it for its own template's name ([basic.lookup.unqual]/8, [temp.local]/1); src/ lines unchanged (+4/-4). Case
+`template-outofline-injected` (sum, a `Box` return, a `const Box *`) = clang 19.1.5 on Windows; **tests/run.sh plain at 484d5477's
+code: 1,401 passed, 0 failed** (1,023 printed, 374 refused as recorded), alone - under the flag, the census and names.sh at it
+owed. **Still refused, owed by name:**
+a nested class's member, `T Box<T>::Peek::look(const Box &)` (the qualifier `Box<T>::Peek` finds no class in the shallow pattern).
+Scripts `boxkit/m8r5ba2-{wb,wj,ws,chain1,chain2,chain3}.sh`.
+
+**The access branch closed (lane m8r5ba3, 2026-12-01, Windows, cl /W4 /WX 0 warnings each).** (1) **At 484d5477's code**
+(x86_64-windows self-host, 102 units rc 0, two units at a time): **tests/run.sh under `-templates=subst`, alone: 1,401 passed,
+0 failed** (1,023 printed, 374 refused as recorded). **The census without the check: falling back= 63,350** (sfinae-trials
+36,160, members 23,022, member-templates 1,392, functions 1,134, defaults 985, constexpr-ahead 657); classes 80,451 / 0
+replayed. **The top five first reasons** (a body door's "none by kind", `boxkit/m8r5ba3-first.sh`): a dependent-name call of a
+member or of a function over a class 2,012; a static member function of the bound class called by name 1,300; a dependent-name
+call ADL alone would answer 1,196; **R5-b's "a member that is no data member of a bound class reached by name; its object cast"
+924**; a type-dependent call through a qualified name 869 (R5-b's next: "a bound class's member other than a scalar" 799, "its
+object a call's result" 620). **With `-check=templates`:** classes 80,451 / **0 replayed**; **frame differ 9 bodies in the same
+6 units** (C6xPipe 2, Lowering 1, ParserExpr 2, ParserExprLambda 1, Templates 2, Typing 1; utility:27 once, utility:51 eight) -
+the base's 9, not above; made member equal 38,613; falling back= 107,363; access 0. (2) **The nested form is the same mend one
+scope further** (41f12ed0): a qualifier the shallow pattern holds no class for (`Box<T>::Peek`) falls back to its enclosing
+pattern class as the signature's scope (ParserTemplate.cpp, one line, so no citation moves), and `Lookup::classScopeType` walks
+the scope's enclosing classes for the injected name (+5/-2). Case `template-outofline-injected-nested` (`look(const Box &)`,
+`same(const Box *, const Box &)` of `Box<T>::Peek`, int and double) = clang 19.1.5 on Windows, plain and under the flag;
+`template-outofline-injected` unchanged; **tests/run.sh plain at 41f12ed0's code: 1,402 passed, 0 failed** (1,024 printed, 374
+refused as recorded), alone; under the flag at 41f12ed0 + the cast patch below: 1,403 passed, 0 failed. (3) **R5-b's largest, the cast object (924): not made.** `Templates::castObjectClass`
+(`static_cast<C *>(p)->m`, `static_cast<C &>(o).m`: the read's cast record under the binding, a complete class) took the probe
+(`static_cast<T *>(p)->v` from a class template's members and a function template, = clang 19.1.5 "7 2.5 8" under the flag) but
+**made 0 of the self-host's 924** (members 23,022 -> 23,022, the reason 924 -> 924): the self-host's cast objects are not that
+shape. Not committed; kept as `boxkit/m8r5ba3-cast.patch`. **Owed:** the 924 split by the cast's form (its spelling, the
+record's presence, the target class bound or made or nested) before a mend; names.sh at 41f12ed0; Linux's list (identical four
+targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates). Scripts
+`boxkit/m8r5ba3-{wb,wj,ws,first,chain1,chain2,chain4}.sh`.
