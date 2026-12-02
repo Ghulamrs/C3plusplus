@@ -13313,3 +13313,27 @@ ceiling's re-record (its own commit) owed; identical x86_64-windows + x86_64-lin
 both target pairs and arm64-darwin + tms6747 under the flag (stopped unfinished), exclusions --check re-run, the subst
 ceiling re-record, REF census over 9bd7bef4's sources, the `k` reference argument (75 rows), the local form
 (`less(a, b)`); cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: a reference argument to a function object (step 22) (lane m8r5c35, 2026-12-02)
+
+Base m8-r5c30 e24ec28d, Linux only, REF 0958d7d9 (step 19, in w70); log `boxkit/m8r5c35-handover.md`, scripts
+`boxkit/m8r5c35-*.sh`. **The 75 rows were not `k`.** callArgTypes types a local or parameter with a record as a reference
+to its type, `const Key &k` included; what it refused was the other argument of `<__hash_table>`'s function-object calls,
+`h_(GetKey::get(x->v))` (linkNew, rehash) and `e_(GetKey::get(x->v), k)` (find): requestAll's walk holds a call by a
+scope the read waited for (`scopedCallees_`) to its end (`scoped`), so a function object called over one in pass 1 found
+no record of its argument. **Labels (541617da):** memberCallOn's refusal names callArgTypes's reason after its own.
+**Made (ec2c64cc):** a function object call one of whose arguments is such a scoped call waits in `functors` and is
+asked after the scoped calls, in node order (as `scoped` is sorted), by the same functorCall. No `p_.tokens_[`, no
+`p_.at_ =`. Probe `tests/cases/template-subst-functor-refarg.cpp` (`find(const K &)`, `bump(K &)`, `Keyed<H, G>::slot`
+= `h_(G::get(k))`; `.expected` hand-computed). EXCLUSIONS: five Templates.cpp citations +17 (c2c1300b).
+**THE MEASURE** (x86_64-linux, 102 rc 0, no `-check`): NEW ec2c64cc over its own sources **55,055** (members 15,865,
+sfinae-trials 35,015, functions 1,122, member-templates 1,402, defaults 986, constexpr-ahead 665; classes 81,318 made, 0
+replayed) against step 21's 55,100 (9bd7bef4 over its own, members 15,915, sfinae 35,010): **members -50, 50 bodies
+made**; sfinae +5. **Not held against REF over the same sources**: the slots (gate m6dw70p and two other lanes) never
+gave REF 0958d7d9's build a turn in the hour, so the REF census, the `-check` census (frame/made differ against REF's) and
+the sfinae +5 and step 21's +7 (trialAgain's rule or mended) stay owed. **Probe** on ec2c64cc: g++ = `.expected`, NEW
+plain and `-templates=subst` -O0/1/2 = `.expected`; under `-check` member (2) "covered" at each level (REF's lines owed).
+**Gates on ec2c64cc:** g++ -Werror build rc 0, no warning. **Owed by name** (the hour's end): REF census over the same
+sources, `-check` census, exclusions --check (by hand: five citations +17, each text found at old+17), the static gates,
+FULL self-compile 102/102, run.sh both ways, subst.sh and the ceiling's re-record (its own commit), identical four
+targets -O0/1/2 plain and under the flag; cl, names.sh, overload.sh, clang's .expected.
