@@ -6359,13 +6359,12 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
         const std::map<std::size_t, std::vector<std::pair<std::string, const Type *> > >::const_iterator tds = readTypedefs_.find(start);
         for (std::size_t k = 0; tds != readTypedefs_.end() && k < tds->second.size(); k++)
             if (typedefLate(start, s, tds->second[k]) == t) return true;
-        std::size_t e = t;
-        while (e < p_.tokens_.size() && !p_.tokens_[e].is(";") && !p_.tokens_[e].is("(") && !p_.tokens_[e].is("{") && !p_.tokens_[e].is("=")) e++;
-        if (e >= p_.tokens_.size()) return false;
-        bool cx = false;
-        std::size_t name = 0;
-        return p_.tokens_[e].is("=") && read->findStaticMember(p_.tokens_[e - 1].text) != nullptr &&
-               staticAt(start, p_.tokens_[e - 1].text, &cx, &name) == e && !cx;
+        const MemberRecord *in = nullptr;     // 3R-l step 6: the record holding `t`; a non-constexpr static's `= v` sets its end
+        for (const MemberRecord &r : orderOf(start)) in = r.start <= t ? &r : in;
+        if (in == nullptr || in->placed.empty() || in->placed.front().cx) return false;
+        for (const StaticPlace &p : in->placed)
+            if (p.end != 0) return true;
+        return false;
     };
     // Its ids are made where staticsFromRead evaluates it, after the wanted ids: the body's order while none is named after `k`.
     const auto namedLater = [&](std::size_t k) {
