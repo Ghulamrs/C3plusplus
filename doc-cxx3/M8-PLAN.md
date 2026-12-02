@@ -12986,7 +12986,8 @@ NEW 94278e6f = REF cc842014 over the same tests/cases** (REF: step 5's, tests/ u
 03e620e6b20a), classes 2,839 made / 28 replayed / 0 again, falling back 9,075, frame differ 0, class differ 31, differ md5
 162c3d6ff5aa, why-not md5 a617b30d5488; **self-host NEW = REF over 94278e6f's 102 sources**: 102 rc 0, classes 80,529 made / 0
 replayed / 0 again, falling back 105,924 (REF the same over these sources), frame differ 0, class differ 43, differ md5
-bbbfbc8ee7dd, why-not md5 b9c8f62decaf. RUNSH_LINE
+bbbfbc8ee7dd, why-not md5 b9c8f62decaf. **tests/run.sh at 94278e6f: 1,422 passed, 0 failed plain** (1,044 printed, 374
+refused as recorded) **and under `-templates=subst`**; **overload.sh 46 agreed / 0 differed, plain and under the flag**.
 **Counted at 94278e6f** (`p_.tokens_[` lines): Templates.cpp 27 + Lookup.cpp 1; staticShape holds 8 - namedLater 5 (6372,
 6375, 6376, 6381, 6383), the initialiser scan 2 (6401, 6402), the enumerator scan 1 (6414); classShape 8; makeClass 3;
 instantiate 3; madeMember 1; positions 5. The close at 15 is -13 more. **The next step, counts only: namedLater (-5)** - its
