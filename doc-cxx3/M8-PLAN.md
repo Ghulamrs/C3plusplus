@@ -12396,6 +12396,105 @@ self 26/26), its SUBST_RECORD=1 run re-recording class-members 13,880 -> 13,905 
 **Owed by name:** the largest free-function cause made, with its probe (none: nothing made); the frame differ +3 at
 `__hash_table:74:5`; cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-m: step 8 (lanes m8r5m8 and m8r5m9, 2026-12-02)
+
+Base 7313370d. **10cbd95a (m8r5m8):** substShape lets a class member's `: m(args)` through in a class with a base or a vptr;
+basesBuilt (from membersBuilt, only where the list names something) records each non-virtual base's default C2, its D2 with a
+guard, and Classes::storeVptrs' stores - [class.base.init]/13's order - and refuses virtual bases by name; builtApart holds
+`^B`/`~B` against the replay's. 84f08177: five EXCLUSIONS citations +41. **Measured by m8r5m9** (the build waited 34 min for a slot).
+
+**THE MEASURE (x86_64-linux, census env, NEW 10cbd95a and REF 7313370d over the SAME sources, 10cbd95a's):** `-check=templates`
+NEW **102 of 102 rc 0, classes 79,955 / 0 replayed, builtApart 0 failed, made differ 252 (= REF's 252), frame differ 93 - ABOVE
+the 72 bound** (REF 72; +21, all "the frame's size where the replay has a slot no local names", in C6xPipe 1, Lowering 1, OptJumps
+1, OptTable 1, Parser 3, ParserTopLevel 4, SsaInline 1, Templates 9). The base-or-vptr door's 272 + 62 lines are gone from
+NEW's census (the 62 "from a local or a parameter" pass too: `built` holds for them). Without -check: falling back **61,898 ->
+61,857** (-41), made with no replay 38,718 -> 38,759 (+41); the one first reason that moved: **+21 "a class member's
+mem-initialiser beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask"**.
+**Not done: the +21 frame differs are the step's open defect** - the made constructor's frame lacks a slot the replay lays
+(most likely the base's guard, guardedFrame counting guards that the replay keeps elsewhere); without -check these bodies are made,
+so identical.sh against the REF is what must say whether their output moved.
+
+**Probe `template-subst-meminit-base`:** as m8r5m8 wrote it (constructors out of line) it **did not reach the shape** - its three
+constructors were "replayed: no body read at the declaration", NEW's census = REF's; g++ = plain = subst = REF subst, ledger
+built 3 gone 3, live/double/phantom/over/lost 0. Moved in the class here (a body read at its declaration); its run there is owed.
+**The open question** (a constructor with an empty mem-initialiser list in a base-or-vptr class): an out-of-line probe did not reach
+it either (same census both trees, output = g++, ledger 0); membersBuilt calls basesBuilt only where the list names something,
+so such a body records no `^B`/vptr stores - an in-class probe (`~/m8r5m9-q/m8r5m9-inclass.cpp`) was queued, not run: owed.
+
+**Gate (Linux, NEW 10cbd95a + 84f08177's docs):** g++ -Werror rc 0; static --check all rc 0 (exclusions 131 sites 0 uncited / 0
+stale, comments 0 over, memory gate, ast-residue, replay-residue, ide up to date); FULL self-compile stage 0 **102 of 102** (197 s);
+identical.sh four targets -O0/1/2 under the flag **16,125 compared, 0 differ** (the in-class probe among them, so the +21 frames
+moved no test's output). **run.sh plain and under the flag both rc 123 within a minute with no summary - not read, owed.**
+**Owed (the hour ran out in the slot queue):** identical.sh plain (stopped at hand-back); run.sh both ways (the rc 123);
+subst.sh; the in-class probe's run and its .expected (g++, LF); the .nonames checked; the +21 frame differs; cl, names.sh,
+overload.sh, clang's .expected. Scripts `boxkit/m8r5m8-{ship,build,cen,cen0,gate}.sh`, `boxkit/m8r5m9-q.sh`. No accepted lines,
+no wave-expected rows.
+
+## R5, slice R5-m: step 8 (the frame's slot) (lanes m8r5m10 and m8r5m11, 2026-12-02)
+
+**0ef92b6e (census only):** a frame differ also counts a line naming its body - place, symbol, the read function's marks and
+the replay's steps from the step apart. **The cause, traced:** the slot is a guard's pad slot (wrapCleanups's exception pointer)
+that the replay's assemble lays for each non-virtual base and class member with a destructor; the -check read frame counted only
+the guards membersBuilt reached. Two shapes: (a) membersBuilt STOPPED before its guard loop (`__tree_node(const V &) :
+value(v)`, `__hash_node`, pair's constructors - one slot each, pair two) - the body replays, its read only held; (b) an EMPTY
+list, where basesBuilt is never asked (`__atomic_integral() noexcept {}` over `__atomic_base<T>`, whose mutex has a destructor).
+**1aa55125:** guardOwed, the one rule membersBuilt and basesBuilt now ask; guardsOwed counts every guard assemble lays; memberFrame
+lays them where membersBuilt stopped. Case (b) is left apart on purpose and counted by name ("a guard membersBuilt did not ask (its
+list empty, a base's)"): the made path would not lay it either, so equal there would hide a difference. -check only: no emitted
+code changes. 9da9c672: five Templates.cpp citations +41.
+
+**THE MEASURE (x86_64-linux, NEW 1aa55125 over its own sources):** `-check=templates` 102 of 102 rc 0, classes 79,955 / 0
+replayed; **frame differ 93 -> 59** (REF's 72 -> 59 of the same bodies: all 21 step 8 added and 13 of REF's 72 go); **all 59 are
+case (b)**, `<atomic>`:59/97, the census's case-(b) line 59. **Made differ 252 (= REF) + 34 "member: differ: its landing pads"
+NEW**: bodies whose frame is now equal reach madeApart, and memberFrame sets the made shell's pads only where membersBuilt did not
+stop - owed: set them where guardsOwed > 0 (check only; not built or measured this hour). REF over the same sources without -check:
+falling back 61,945.
+
+**Probe `template-subst-meminit-base` (both trees):** g++ = its .expected; NEW and REF plain and under the flag = g++; ledger
+built 13 gone 13, live/double/phantom/over/lost 0; -check rc 0 both (made "member: differ: its shell" 1 on both - not this
+step's). Its .nonames is unchecked (names.sh is Windows's: owed). **tests/open/template-printf-in-based-ctor** (28c6a6de): printf
+in an in-class constructor with an empty list of `template<class T> struct Empty : Dtor` refused at the definition ("argument 1 of
+'printf' is 'const char [12]' and this is 'const char *'"), NEW and REF, plain and under the flag; its .clang holds g++'s answer
+(clang's owed).
+
+**Gate (Linux, NEW 1aa55125 against REF 7313370d):** g++ -Werror rc 0; run.sh under the flag **1,441 passed, 0 failed**; subst.sh
+rc 0, 0 FAIL (4 counts below the record: re-record owed); identical.sh four targets -O0/1/2 plain and under the flag **16,125 compared, 0 differ** each; run.sh plain **1,441/0**;
+static: comments, memory gate, ast-residue, replay-residue, ide rc 0, exclusions 5 uncited / 5 stale before 9da9c672 (its re-run:
+the lane's handover). **Owed (the hour):** the static re-run after 9da9c672, the FULL self-compile (stopped at hand-back), NEW's falling back, the
+pads line above, case (b) itself (an empty list in a class whose base has a destructor: basesBuilt unasked - made or not, outside
+-check), cl, names.sh, overload.sh, clang's .expected. Scripts `boxkit/m8r5m11-{ship,build,cen,gate,chain}.sh`. No accepted
+lines, no wave-expected rows.
+
+## R5, slice R5-m: step 8 (closed) (lane m8r5m12, 2026-12-02)
+
+**The correctness question, case (b) outside -check:** probe `template-subst-emptylist-base-throw` (8d673d87) - an empty
+mem-initialiser list over a base with a destructor (a plain class, a dependent `DB<T>`, both), a member whose default constructor
+throws, a body that throws; .expected is g++'s on the Linux box (clang's owed), ledger built 18 gone 18, the rest 0. NEW 3279c5bf
+and REF 7313370d: plain = g++; **under the flag both REFUSE E5** (`template<class T> struct E5 : DB<T> { int x; E5() { x =
+poke(); } }`, no member with a destructor, so its read has no pads and it is made): "outside the SSA lowering: internal error:
+a base built by no constructor the parser recorded" - membersBuilt asked basesBuilt only for a non-empty list, so the made
+constructor carried no `^DB<int>` / `~DB<int>`. No silent miscompile: E1-E4 replay (their reads have pads). **fde55e93:**
+membersBuilt asks basesBuilt for an empty list too (bases by their default constructors, guarded by their D2, the vptrs), and
+memberFrame sets the made shell's pads where guardsOwed > 0. NEW fde55e93: plain = subst = g++, ledger 0; -check rc 0, frame 3
+equal (REF 2 differ), the case-(b) census line gone. Seen on the way: a string literal argument in a class template's in-class
+constructor with a NON-empty list and no base (`DB() : v(T(5)) { lfBuilt(this, "DB"); }`) is refused as
+tests/open/template-printf-in-based-ctor is - that register entry is wider than its name; the probe routes its literals
+through plain helpers.
+
+**THE MEASURE (x86_64-linux, NEW fde55e93 over its own sources):** `-check=templates` 102 of 102 rc 0, classes 79,955 made / 0
+replayed; **frame differ 59 -> 0** (member equal 39,107, equal 3,998); **made "its landing pads" 34 -> 0**; made differ 311, all
+"replayed: an exception specification or landing pads" - REF's 252 plus the 59 `<atomic>` noexcept bodies whose frame is now
+equal and so reach the made stage, where a noexcept read replays by name (no shell compared). Falling back under -check 105,598.
+
+**Gate (Linux, NEW fde55e93 against REF 7313370d):** g++ -Werror rc 0; static: exclusions 0 uncited / 0 stale (outside 554,
+broken 95 = baseline), comments 0 over, memory-gate, ast-residue, replay-residue, ide rc 0; self-compile stage 0 **102 of 102**;
+run.sh under the flag **1,442 passed, 0 failed**, plain **1,442/0**; identical.sh four targets -O0/1/2 plain **16,140 compared, 0
+differ**, under the flag 16,140 compared, 12 differ - all 12 the probe (REF refuses its E5), so 0 the probe excepted; subst.sh rc 0,
+0 failed (4 counts below the record: the re-record, its own commit, is owed - the hour). **Owed:** the ceiling's re-record;
+falling back NEW vs REF without -check over the same sources; the probe's .nonames (none written: names.sh is Windows's); cl,
+names.sh, overload.sh, clang's .expected for the probe; tests/open/template-printf-in-based-ctor widened to the no-base shape
+above. Scripts `boxkit/m8r5m12-{ship,build,cen,gate,chain}.sh`. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**

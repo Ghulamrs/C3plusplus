@@ -506,6 +506,8 @@ public:
     // Slice 2c, step 1: a read's frame steps by its `afterParams`; the frame they lay under a binding against the replay's.
     std::map<std::size_t, std::vector<FrameEvent> > readFrames_;
     std::map<std::string, int> frameCensus_;
+    std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
+    std::string bodyNamed(std::size_t start, const std::string &symbol) const;
     std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid);
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;
@@ -534,6 +536,10 @@ public:
     typedef std::vector<std::pair<std::string, std::pair<std::string, const Type *> > > Built;     // memberBuilt_ keys: constructor, type
     std::string membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
                              const Substituted &s);     // what the read builds members by
+    std::string basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,
+                           std::vector<std::string> *guards);     // and its bases and vptrs by
+    bool guardOwed(const Type *built, const Type *asRead) const;     // a pad the replay lays for it and the read did not
+    std::size_t guardsOwed(const PendingBody &body, const Substituted &s) const;     // every such pad of a constructor, none stopping
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
                                const std::vector<bool> *nulls = nullptr);     // `nulls`: which arguments are a literal 0
