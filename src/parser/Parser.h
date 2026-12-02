@@ -664,6 +664,9 @@ private:
     const Type *pendingSizeof_ = nullptr;
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
     std::pair<const Type *, std::string> pendingScoped_;
+    // R5-c: a read's `order::less(...)` or `KeyOf::get(...)`, its scope waiting for the arguments - the class and the name, by callee
+    std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedCallees_;
+    std::unordered_map<std::size_t, std::pair<const Type *, std::string> > waitedScope_;     // the same, by the name's token
     // The `function` nodes whose names outside them are not the file's - a member's, a namespace's, a template's.
     std::map<std::uint32_t, int> scopedFunctions_;
     std::set<std::uint32_t> constructorNodes_;    // the `function` nodes that are constructors, as topLevel decided (M3b.2)

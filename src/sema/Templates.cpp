@@ -1351,6 +1351,33 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     return std::string();
 }
 
+// [temp.dep.type]: `order::less(x)` or `KeyOf::get(x)`, a scope the read waited for (Parser::scopedCallees_) made under the binding;
+// its static members of the name ranked over the bound argument types (rankedBest), a reference returned an lvalue (R5-c).
+std::string Templates::scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                  std::size_t *chosen) {
+    const std::pair<const Type *, std::string> &w = p_.scopedCallees_.at(p_.syntaxTree_.child(call, 0).v);
+    const Type *cls = w.first != nullptr ? need(s, w.first).type : nullptr;
+    cls = cls == nullptr ? nullptr : (cls->isReference() ? cls->referent() : cls)->unqualified();
+    if (cls == nullptr || !cls->isStructOrUnion() || p_.dependentType(cls) || !cls->isComplete())
+        return "a static call through a scope the binding makes no complete class of";
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(cls->tag() + "::" + w.second);
+    if (set == nullptr) return "a static call through a scope the binding makes, whose class declares no function of the name";
+    for (std::size_t k = 0; k < set->size(); k++)
+        if (!p_.lookup_.functions_[(*set)[k]].isStaticMember) return "a call through a scope the binding makes of a member other than static";
+    std::vector<const Type *> argTypes;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    if (!why.empty()) return "a static call through a scope the binding makes: " + why;
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(*set, argTypes, "a static call through a scope the binding makes", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
+    if (f.deleted || f.variadic || f.access != Access::Public || p_.overload_.leastArguments(f) != f.params.size() ||
+        f.returns->isRValueReference() || !(f.returns->isVoid() || f.returns->isScalar() || f.returns->isReference()) || !bindsAsItIs(f, argTypes))
+        return "a static call through a scope the binding makes of a function not public, over a default or a class by value, or returning a class";
+    *chosen = best;
+    return std::string();
+}
+
 // Which of a call's arguments from `first` is a literal 0 - the one null pointer constant isNullConstant takes from an integer.
 static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId call, std::uint32_t first) {
     std::vector<bool> out;
@@ -2356,6 +2383,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
                f.find_first_of(":<") == std::string::npos && p_.lookup_.overloadsOf(madeClass->tag() + "::" + f) != nullptr;
     };
+    // `nodeValue(n)`: resolved by the read, dependent by what its callee returns alone - no argument nor its name is (R5-c).
+    const auto byReturnOnly = [&](syntax::NodeId call) {
+        const syntax::Tree &st = p_.syntaxTree_;
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
+        bool plain = st.node(call).count != 0 && (st.node(st.child(call, 0)).marks & syntax::DependentName) == 0;
+        for (std::uint32_t c = 1; plain && c < st.node(call).count; c++)
+            plain = (st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+        return plain && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && r->second.type != nullptr &&
+               r->second.type->isFunction() && !r->second.hasThis && !r->second.indirect;
+    };
+    std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
@@ -2464,7 +2502,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Call: {
                 std::size_t chosen = 0;
                 const syntax::NodeId callee = n.count != 0 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
-                if (nondependentCall(id).empty() && staticOfBound(id)) {
+                if ((nondependentCall(id).empty() || byReturnOnly(id)) && staticOfBound(id)) {
                     // The made class's own static member of the read's signature under the binding: never the read symbol (one specialization's).
                     const Type *ft = substitute(s, p_.resolutions_.at(id.v).type).type;
                     const std::vector<std::size_t> &set = *p_.lookup_.overloadsOf(madeClass->tag() + "::" + p_.syntaxTree_.text(callee));
@@ -2478,6 +2516,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     continue;
                 }
                 if (nondependentCall(id).empty()) continue;
+                if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
                 const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
                 bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
@@ -2593,7 +2632,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         }
         bool asked = false;
         for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
-        if (calls->count(id.v) != 0 || asked) continue;       // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
+        for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
+        if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (madeClass != nullptr && n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
             return "a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped";     // the member door's
@@ -2619,6 +2659,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         // The read's own local enumeration (`$read$f::E`) is no instance's: the replay declares its own ([basic.scope.block]).
         if (n.kind == Kind::Var && declared != nullptr && declared->unqualified()->isEnumeration() && Parser::underRead(declared->unqualified()->tag()))
             return "a 'var' of the read's own local enumeration, which the replay declares anew";
+    }
+    std::sort(scoped.begin(), scoped.end());     // an argument's call before the call it is passed to, as requestAll orders
+    for (std::size_t q = 0; q < scoped.size(); q++) {
+        std::size_t chosen = 0;
+        const std::string why = scopedCall(syntax::NodeId(scoped[q]), s, *calls, &chosen);
+        if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(scoped[q]), s);
+        (*calls)[scoped[q]] = (*calls)[p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v] = chosen;
     }
     for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();

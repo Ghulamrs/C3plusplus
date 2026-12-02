@@ -1149,6 +1149,8 @@ ExprPtr Parser::primary(Program *program) {
         if (unqualified && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));     // a member type's slot, if bound to one
         if (patternBody_ && argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos)
             noteQualifiedLookup(call[0], name);
+        const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
+        if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
         return note(std::move(r), syntax::Kind::Call, "", tokens_[k].pos, call);
     }
@@ -1173,6 +1175,8 @@ ExprPtr Parser::primary(Program *program) {
     r = note(std::move(r), syntax::Kind::Name, name, pos);
     markReadName(syn(r), r ? r->type() : nullptr, written, scoped, valueDependentName(name));
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
+    const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
+    if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
     pendingScoped_.first = nullptr;
     return r;
 }
@@ -2344,6 +2348,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                 }
                 if (leftOutBase(cls) || waits) {
                     at_ += k + 2;
+                    if (waits) waitedScope_[at_ - 1] = std::make_pair(cls, member);
                     return zeroOf(dependentResult());
                 }
                 src_.fail(peekAt(k + 1).pos, "'" + cls->tag() + "' has no member called '" +
@@ -2351,6 +2356,7 @@ ExprPtr Parser::primaryNode(Program *program) {
             }
             if (waits) {
                 at_ += k + 2;
+                waitedScope_[at_ - 1] = std::make_pair(cls, tokens_[at_ - 1].text);
                 return zeroOf(dependentResult());
             }
         }

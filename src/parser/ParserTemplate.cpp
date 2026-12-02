@@ -2211,11 +2211,15 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
         return memberTemplateCall(std::move(obj), objType, member, mpos);
     }
     if (peek().is("(")) {
+        const std::size_t named = at_ - 1;     // the member's token, by which the call's callee is recorded (scopedCallees_)
         at_++;
         std::vector<ExprPtr> callArgs;
         parseArguments(callArgs);
         // A read's `V<I>::f(x)`: a member of a dependent class is substitution's to find, [temp.dep.type].
-        if (patternBody_ && dependentType(cls)) { dependentScopeEnd_ = at_; return zeroOf(dependentResult()); }
+        if (patternBody_ && dependentType(cls)) {
+            dependentScopeEnd_ = at_, waitedScope_[named] = std::make_pair(cls, member);
+            return zeroOf(dependentResult());
+        }
         // **`CVector<I>::operator*(s)` in a member of CVector<4> or of a class derived from it** is
         // `Base::f(...)`: called on `this`, never dispatched, [expr.call]/1 - as for a plain base name.
         const Local *held = lookup_.findLocal("this");
