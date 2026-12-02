@@ -5241,28 +5241,12 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
     const bool bare = own != readMembers_.end() && own->second.second.empty() && templatesOf(own->second.first).empty();
-    const auto ctorAt = [&](std::size_t close) {     // the `)` closing a constructor's parameters: `P(...)` or `P<M, N>(...)`
-        std::size_t o = close;
-        for (int parens = 0; o > start; o--)
-            if ((parens += p_.tokens_[o].is(")") ? 1 : p_.tokens_[o].is("(") ? -1 : 0) == 0) break;
-        return o > start + 1 && (p_.tokens_[o - 1].text == ownName || (o > 2 * params.size() + 2 && ownId(o - 2 - 2 * params.size()) == o - 1));
-    };
     for (std::size_t t = start, depth = 0, head = 0; t < p_.tokens_.size(); t++) {
-        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
         if (depth == 1 && std::find(heads.begin(), heads.end(), t) != heads.end()) head = 1;
-        bool body = depth == 1 && k.is("{") && (was.is(")") || was.is("const") || was.is("volatile") || was.is("override") || was.is("noexcept"));
-        if (depth == 1 && k.is(":") && was.is(")") && ctorAt(t - 1))     // slice 3y: a constructor's mem-initialisers, its body's head
-            for (int parens = 0, braces = 0; t + 1 < p_.tokens_.size() && !body; t++) {
-                const Token &w = p_.tokens_[t + 1];
-                body = parens == 0 && braces == 0 && w.is("{") && (p_.tokens_[t].is(")") || p_.tokens_[t].is("}"));
-                parens += w.is("(") ? 1 : w.is(")") ? -1 : 0, braces += w.is("{") ? 1 : w.is("}") ? -1 : 0;
-            }
-        if (body)
-            for (std::size_t inner = head = 0; t < p_.tokens_.size(); t++) {     // a member function's body, to its `}`
-                inner += p_.tokens_[t].is("{");
-                if (p_.tokens_[t].is("}") && --inner == 0) break;
-            }
-        else if (k.is("{")) depth++;
+        const std::map<std::size_t, std::size_t>::const_iterator held = depth == 1 ? heldBodies.find(t) : heldBodies.end();
+        if (held != heldBodies.end()) { t = held->second - 1, head = 0; continue; }     // 3R-k: a body and mem-initialisers, as held
+        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
+        if (k.is("{")) depth++;
         else if (k.is("}") && --depth == 0) break;
         if (t < p_.tokens_.size() && depth == 1 && (p_.tokens_[t].is(";") || p_.tokens_[t].is("}"))) head = 0;
         if (head != 0) continue;
