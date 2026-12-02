@@ -13232,3 +13232,28 @@ not run (the hour); **overload.sh 46 agreed / 0 differed, plain and under the fl
 **Not made, by name:** "a class member that an operator would copy" (R5-d's) and the 42 `std::pair<iterator, bool>(...)`.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates; names.sh; run.sh under the flag on Windows if the hand-back does not show it.
+
+## R5, slice R5-d: a member an operator copies (step 4) (lane m8r5d7, 2026-12-02)
+
+Base 8b9dcf5e (m6d-w69), Linux only; REF = 8b9dcf5e; log `boxkit/m8r5d7-handover.md`, scripts `boxkit/m8r5d7-{ship,gate,sum}.sh`.
+**The row at REF, x86_64-linux** (self-host, 102 units rc 0, `-templates=subst -check=templates`, the census env): **"a bound
+class's member other than a scalar or an array of one, which an operator over it would copy" 2,833 first reasons, all at the
+member door** (x86_64-windows's 1,700 at m8r5c25, before R5-c's `order::less` made more bodies reach it). **Split by cause**
+(DIAG 458ef284 - the member's type and its parent and grandparent nodes - reverted b08c1d0f; counts only): every one a member of
+class type (none a reference member, none an array); **1,119 an argument of a call** (inside another call's arguments); **922
+`return o.m;`**; **783 `return &o.m;`**; 6 an argument of an expression statement's call; 2 `&o.m` assigned; 1 a
+mem-initialiser. **The largest cause in one sentence: a class-typed member passed as a call's argument, where whether it is
+copied depends on the parameter the call resolves to.** The two return shapes (1,705) need no call: they are include/__tree's
+iterators and `nodeValue` (`return static_cast<__tree_node<V> *>(n_)->value;`, `return &...->value;`).
+
+**What changed (52cbe12b):** substShape keeps each node's parent as its walk pushes it (`up`), and `reachedOnly` lets a
+class-typed (complete) member past the copy rule where its parent, past parentheses, is unary `&` or a `return` by an lvalue
+reference to the member's own class whose referent keeps a const the object or member has - nothing is copied, the address is
+taken, as the replay's. An rvalue reference, another class, a dependent return type and every other parent stay refused by
+the same reason. EXCLUSIONS: five Templates.cpp citations +13 (ef971f2c).
+
+**Probe `template-subst-memberreach`** (tests/cases/lifetime.h): `Node<V> : Link { V value; }`, `Iter<V>` and `ConstIter<V>`
+with `operator*`, `operator->` and a static `nodeValue` through `static_cast` to the node class, `Holder<V>` through a member
+pointer; V a class with the ledger and a plain struct. **g++ 11 (the box's) = .expected; cxx3 plain and under the flag
+-O0/1/2 = .expected (LEDGER built=3 gone=3, live, double, phantom, over, lost 0); REF/NEW -S four targets -O0/1/2 0 diff
+lines; census: falling back 11 -> 0 without the check; under it the 11 member bodies covered, frame equal 11, made equal 11.**
