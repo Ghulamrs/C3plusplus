@@ -12593,3 +12593,33 @@ than a scalar ..." (799 -> 1,700)** - `value` of a class V (a pair), reached by 
 reads as a copy. That is the next step. **With `-check=templates` (dc563668): frame differ 0, classes 79,914 / 0
 replayed, made differ 311 + 13 as bff71aeb's** (102 units rc 0).
 **Owed:** run.sh and overload.sh at dc563668 both ways; exclusions --check on the final tree; Linux's list.
+
+## R5, slice R5-c: the qualified callee (lane m8r5c26, 2026-12-02)
+
+Base 3399c158 (m8-r5c20), Windows only, cl /W4 /WX **0 warnings** at every build; REF = a cl build of 3399c158; log
+`boxkit/m8r5c26-handover.md`, scripts `boxkit/m8r5c26-{wb,chain,ws,sum,d2}.sh`. **src/ unchanged** (two DIAG commits, each
+reverted). **dc563668's owed checks, at 3399c158: tests/run.sh, alone, 1,422 passed, 0 failed plain and under
+`-templates=subst`** (1,044 printed, 374 refused as recorded; +1 the castnode probe); **overload.sh 46 agreed / 0 differed, plain and under the flag**;
+**exclusions --check 131 sites, 0 uncited, 0 stale** (d97c1524's eleven re-points hold; lowering 554 / 95, 0 / 0).
+**THE MEASURE (x86_64-windows self-host, 102 units rc 0, without the check): falling back 56,488 at 3399c158; the 869 bodies
+whose first reason is "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation; its
+callee a qualified name, unresolved" (member door) split by cause** (DIAG 1a186ad8, reverted ca4cd937): **827 `order::less(a,
+b)`** - `order` the bound class's member typedef `__tree_order<key_type, typename KeyOf::key_compare>`, a static member
+function of a class the binding names (include/__tree:162, 171, 178, 297, 298); its read is ParserExpr's "waits" path, so no
+`qualifiedFound_` is recorded and dependentCall answers DependentArgument; **42 `std::pair<iterator, bool>(...)`**, a
+functional cast to a class template-id with no dependent argument. At the function door beside them: 13 `std::__sort_less<T>`
+(the same cast shape), 12 `std::move` (another reason). **The largest cause in one sentence: a static member function called
+through a class the binding names - here the bound class's member typedef - whose arguments are themselves calls of a type
+parameter's static member (`KeyOf::get(nodeValue(n))`, returning `const K &`).** **Its next first reason, measured** (DIAG2 76cceafe - the callee passed, a body nothing else refused named apart - reverted
+321ecb38; census without the check over the same sources): **falling back 56,488 -> 56,488, 0 bodies would be made by this
+shape alone; the 827 move to "...; its callee a free function" (815 -> 1,642, Linux's R5-c row) and the 42 to "a class
+temporary of a member type: a call a function template may answer over a call that returns a reference ..." (353 -> 395)**;
+"qualified name, unresolved" 894 -> 12 (the `std::move` row's); classes 79,914 / 0 replayed, frame differ 0.
+**Not made in this lane, by name:** making `order::less` alone makes nothing (above); the 827 need it together with the
+free-function row's shape the same bodies show next (Linux's R5-c) and, for `order::less`'s own arguments, a call argument
+returning a reference (`KeyOf::get` returns `const K &`; `callArgTypes` refuses "a call ... that returns a reference", the
+657 and 353 rows' reason too), the qualified static call resolved against the made class's typedef under the binding and
+deferred like a deduced request so its argument calls are recorded first (`requestAll`'s node order). The 42
+`std::pair<iterator, bool>(...)` wait on the reference-returning argument as well. **Owed to Linux:**
+identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates;
+names.sh.
