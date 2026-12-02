@@ -1175,6 +1175,8 @@ ExprPtr Parser::primary(Program *program) {
     r = note(std::move(r), syntax::Kind::Name, name, pos);
     markReadName(syn(r), r ? r->type() : nullptr, written, scoped, valueDependentName(name));
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
+    const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
+    if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
     pendingScoped_.first = nullptr;
     return r;
 }
