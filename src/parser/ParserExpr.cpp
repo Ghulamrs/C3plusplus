@@ -1146,6 +1146,7 @@ ExprPtr Parser::primary(Program *program) {
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
         if (unqualified && patternBody_) noteDefinitionLookup(call[0], name, head);
+        if (unqualified && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));     // a member type's slot, if bound to one
         if (patternBody_ && argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos)
             noteQualifiedLookup(call[0], name);
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
@@ -3713,6 +3714,7 @@ ExprPtr Parser::unaryNode() {
         if (peek().kind != TokenKind::Ident)
             src_.fail(peek().pos, "'sizeof...' takes the name of a parameter "
                                   "pack");
+        packCounted_.insert(at_);
         auto pack = packs_.find(peek().text);
         const Local *own = pack == packs_.end() && patternBody_ ? lookup_.findLocal(peek().text) : nullptr;
         if (own != nullptr && own->type->kind() == Kind::PackExpansion) {    // a read's `sizeof...(args)`: how many is substitution's

@@ -651,6 +651,8 @@ std::vector<std::string> Overload::adlKeys(const std::string &written, const std
         if (t->isStructOrUnion() && t->isSpecialization() && asked.size() < 64)
             for (const TemplateArg &a : t->templateArgs())
                 if (a.isType && !a.isTemplate && a.type != nullptr) asked.push_back(a.type);
+        if (t->isStructOrUnion() && asked.size() < 64)     // a base is an associated class (Lookup::associatedPrefixes)
+            for (const Type::BaseSpec &b : t->bases()) asked.push_back(b.type);
         std::string scope = t->tag().substr(0, t->tag().find('<'));
         do {
             const std::size_t cut = scope.rfind("::");
