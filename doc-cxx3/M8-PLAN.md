@@ -12935,3 +12935,30 @@ GATE-WINDOWS-BUSY marker at 19:49 held the rest: **owed on Windows:** overload.s
 row (Linux's), the 42 `std::pair<iterator, bool>(...)`, 5 `*p` of a unary returned by reference.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates; names.sh.
+
+## R5, slice R5-c: step 20 (lane m8r5c32, 2026-12-02)
+
+Base m8-r5c28 2f6464e6, Windows only, cl /W4 /WX **0 warnings** at every build; REF = a cl build of cc842014, NEW and REF over
+the same sources; log `boxkit/m8r5c32-handover.md`, scripts `boxkit/m8r5c32-{wb,chain,ws,sum,cx,probe}.sh`. **m8r5c29's owed
+checks, at 2f6464e6:** overload.sh 46 agreed / 0 differed plain and under the flag; exclusions --check 131 sites, 0 uncited,
+0 stale; ast-residue below the baseline; the -check=templates census NEW vs REF: classes 80,457 / 0 replayed both, frame
+differ 0 both, made differ 311 + 13 (landing pads) both, falling back under the check 105,914 (REF) / 105,916 (NEW).
+**THE MEASURE (x86_64-windows self-host, 102 units rc 0, without the check): falling back 56,532 (REF cc842014) -> 55,136
+(steps 16-17) -> 54,620 - 516 more bodies made; frame differ 0.** The largest first reason no other lane holds was the member
+door's 700 "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or
+another object qualifier". Split by cause (DIAG 5ffdf287, reverted 04c0ed03; its census = 55,136): **532 a candidate returning
+a class** - `end` 483, `begin` 49, each the const and non-const twins returning an iterator class; **100 a reference
+parameter** (`find` 76, `eraseKey` 24); **68 const and non-const twins** (`p`). **The change (f4ba2606):** boundMemberCall
+takes a candidate returning a complete non-union class (the call's temporary, as implicitMemberCall's R5-f) and const and
+non-const twins - a const object skips the non-const candidates, a non-const object skips a const candidate whose non-const
+twin has the same parameters ([over.ics.rank]/3.2.6), a const choice beside a viable non-const one is refused by name. The
+700 row -> 115 (the reference parameters and the rest); the 68 `p` move to "a bound class's member function other than
+public" (68). Probe `tests/cases/template-subst-memberend` (clang 19.1.5 on the Windows box: `3 15` / `30` / `3 1.5`; .expected
+LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under the check its 8 classes made, its 13 member bodies still
+replay (a local of a class over its parameter, by-value returns) - it holds the output, not the new path alone. EXCLUSIONS:
+five Templates.cpp citations re-pointed +9 by reading the lines (f871c34c; the box check not re-run).
+**Not made, by name:** the 100 reference-parameter candidates (`find`, `eraseKey`), the 68 non-public `p`, R5-d's 1,702, the
+815 free-function row (m8r5c31's), the 657 + 354 rvalue-reference argument rows, the 42 `std::pair<iterator, bool>(...)`.
+**Owed on Windows:** run.sh under the flag on f4ba2606 (and plain if the hand-back does not show it), exclusions --check,
+overload.sh both ways and the -check=templates census at f4ba2606. **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates; names.sh.
