@@ -13308,3 +13308,27 @@ without the check - its calls are the free-function calls refused first, as the 
 door - dependentCall for a free function over a bound class's member (1,115); cl, names.sh, overload.sh (Windows); clang's
 .expected for both probes; identical and run.sh on c0fe5727 (run at 6c58ebad only; c0fe5727 moves first reasons alone). No
 accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a member as a free function's argument (step 5) (lane m8r5d9, 2026-12-02)
+
+Base 9afae0d7, Linux only; REF = 8b9dcf5e (m6d-w69); log `boxkit/m8r5d9-handover.md`, scripts `boxkit/m8r5d9-*.sh`. **No
+src/ change lands: the tree ends equal to 9afae0d7** (DIAG 82fb80cf, reverted in 904012fa).
+
+**The 1,115 split (DIAG 82fb80cf, reason text only, over ~/m8r5d9-r's 102 sources, `-templates=subst -check=templates`, 102
+units rc 0):** where dependentCall refuses with "a call with a type-dependent argument or a dependent-name callee" (either
+cause), the DIAG named the callee's marks, its found set, each argument's form and mark, and ADL - **for every call that holds
+a bound class's member (`o.m`, `p->m`) as a direct argument, past parentheses. It fired 0 times** (subst 0, member 0). So
+**none of the refused calls is the member's own call**: in each of the 1,115 bodies the call dependentCall refuses first is
+another free-function call of the same body (substShape returns at the first refusal; the member's call, deferred, is never
+asked). The reason rows at 9afae0d7's behaviour: "no argument marked; its callee a free function" 750 member bodies (and 48
+functions), the rows m8r5d8 counted 698 among them; everything else = m8r5d8's kd (falling back 105,317: functions 5,134,
+members 62,099, sfinae-trials 35,027; classes 81,318 made / 0 replayed; covered 47,962). **The question "which argument is
+unmarked, what the free function is, whether ADL decides it" has to be asked of the refused call itself, not the member's:**
+the next DIAG drops the member-argument filter and splits all 798 "no argument marked" calls (the callee's TypeDependent mark
+with no DependentName mark is the only marked child there - nondependentCall's loop reads child 0 - so the read gave the
+call a dependent type over arguments it did not mark: `dependentOperand` leaves a pointer or array of a dependent type
+unmarked, the likeliest cause, unmeasured).
+
+**Owed by name:** the split of the 798 calls by their own arguments, and the largest cause made (falling back WITHOUT -check
+NEW vs REF); a probe under lifetime.h for it; cl, names.sh, overload.sh (Windows); clang's .expected for both earlier probes.
+No accepted lines, no wave-expected rows.
