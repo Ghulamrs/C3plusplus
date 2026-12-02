@@ -12948,3 +12948,25 @@ token test (the template test stays at the use: templates_ then holds templates 
 current namedLater does not skip mem-initialisers (only the `{` after `)`); a `bodyFrom` skip would - measure that first.
 **Owed:** the Windows checks above; then Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R3, slice 3R-l: step 5, 4725393a measured (lane m8r3rw, 2026-12-02)
+
+Base a11826e3, Windows only, src/ unchanged; log `boxkit/m8r3rw-handover.md`, scripts `boxkit/m8r3rw-{wb,wj,ws,cen,chain1}.sh`.
+**THE MEASURE: replay-residue tokens 31, `--check` rc 0 against the committed baseline at a11826e3** (at-jumps 14, binds 24,
+trials 6; --record the same). cl /W4 /WX 0 warnings (o a11826e3 135 s, REF p cc842014 135 s). exclusions 131 sites 0 uncited / 0
+stale (outside 554, broken 95, arm64 4); ast-residue --check passes. **Census, x86_64-windows, `-templates=subst -check=templates`:
+suite NEW a11826e3 = REF cc842014 over the same tests/cases** - 1,458 units (401 nonzero, sum 03e620e6b20a), classes 2,839 made /
+28 replayed / 0 again, falling back 9,075, frame differ 0, class differ 31, differ md5 162c3d6ff5aa, why-not md5 a617b30d5488;
+**self-host NEW a11826e3 = REF cc842014 over a11826e3's 102 sources**: 102 rc 0, classes 80,529 made / 0 replayed / 0 again,
+falling back 105,922, frame differ 0, class differ 43, differ md5 bbbfbc8ee7dd, why-not md5 b9c8f62decaf (step 3's numbers too).
+**tests/run.sh plain at a11826e3: 1,422 passed, 0 failed** (1,044 printed, 374 refused as recorded), **and under `-templates=subst` 1,422 / 0**; **overload.sh 46 agreed / 0 differed,
+plain and under the flag**.
+**Counted at a11826e3** (`p_.tokens_[` lines): Templates.cpp 30 + Lookup.cpp 1. **staticShape holds 11, not 10** - laterInOrder
+3 (its `;`/`(`/`{`/`=` walk and the two-line `=` and name test), namedLater 5, the initialiser scan 2, the enumerator scan 1;
+classShape 8; makeClass 3; instantiate 3; madeMember 1; positions 5. 3R-l's close at 15 is staticShape 11 and classShape's 8
+less 3 of the rest (31 - 19 = 12, or staticShape alone 20). **The next step, counts only:** laterInOrder (-3) from the records
+alone - a member declaration at `t` is "made in order" where its MemberRecord's `typedefsAt` holds typedefLate's answer or its
+`placed` holds a static with `init != 0` (an `= init`, not `{`) and `!cx` whose `after` is staticAt's - no token read; then
+namedLater (-5) as step 4 planned; the two scans (-3) by walking `StaticPlace::init` and `listed`'s nodes.
+**Owed:** Linux's list (identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.
