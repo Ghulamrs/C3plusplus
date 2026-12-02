@@ -13305,8 +13305,11 @@ parameter, which callArgTypes does not type: the next door. **Probe** `tests/cas
 (`Table<H, T>`, `T tag_[3]` before `H h_`, a const and a non-const operator(); `before<C>` with a local `C less`):
 g++ = `.expected` (hand-computed, held by g++), NEW plain and subst -O0/1/2 = `.expected`; REF replays find/bump, NEW
 covers them; `before<Less>` is refused earlier by R5-e's door (a class local by value), so the local form is unexercised.
-**Gates on 9bd7bef4:** g++ -Werror rc 0; run.sh plain 1458 passed, 0 failed; static: comments 0 over, memory-gate lower,
-ast-residue and replay-residue down, ide up to date, exclusions 5 citations moved +45 (7227e5c0 re-points them; not re-run).
-**Owed by name** (the hour's end): selfc 102, run.sh under the flag, subst.sh, identical four targets both ways (the
-handover says what the slots finished), exclusions --check re-run, REF census over 9bd7bef4's sources, the `k` reference
-argument (75 rows), the local form (`less(a, b)`); cl, names.sh, overload.sh, clang's .expected.
+**Gates on 9bd7bef4:** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102**; run.sh 1458 passed, 0 failed plain and
+under `-templates=subst`; subst.sh rc 0, 0 failed (run and typed both levels), but **2 counts below the record** - the
+ceiling's re-record (its own commit) owed; identical x86_64-windows + x86_64-linux -O0/1/2 under the flag 9,828 compared,
+**0 differ**; static: comments 0 over, memory-gate lower, ast-residue and replay-residue down, ide up to date, exclusions
+5 citations moved +45 (7227e5c0 re-points them; --check not re-run). **Owed by name** (the hour's end): identical plain
+both target pairs and arm64-darwin + tms6747 under the flag (stopped unfinished), exclusions --check re-run, the subst
+ceiling re-record, REF census over 9bd7bef4's sources, the `k` reference argument (75 rows), the local form
+(`less(a, b)`); cl, names.sh, overload.sh, clang's .expected.
