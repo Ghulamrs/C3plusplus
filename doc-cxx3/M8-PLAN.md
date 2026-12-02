@@ -12495,3 +12495,37 @@ that name deduces for (`<string>`'s, `<utility>`'s, `<vector>`'s), the largest o
 a type the binding does not carry 244, by reference to another class through a call's element 181, by value 21, through a unary
 5); **assign `=` 94** (an element of a call 52, of a member 32, `*p` of a class not bound 9, of a unary 1); **unary 18** (`!` 12,
 `--` 3, `*` 2, `++` 1). Classes 79,953 made / 0 replayed; falling back 105,549; frame differ 72, made differ 252.
+
+**The largest kind made (30f90af7): a binary operator a function template answers.** `boundOperator` no longer refuses where an
+operator template of the name deduces for the two lvalues: where the left class declares no member operator of that name it
+returns `DeducedCall`, and substShape puts the Binary on `requests`. `requestCall` takes a Binary: its operands by
+`operatorOperands` (boundObject's two complete classes as lvalue references, the parser's `deductionArgType`), and in the
+instantiation's context `Overload::resolveOperator`'s own steps - `instantiateViableTemplates(operatorTemplates(...))`, then
+`chooseOperator` with the exact check (`operatorChosen`, shared with the non-template path: `const`-fitting references to the
+operands' own classes, a scalar or void returned; a specialization allowed only when requested; a member's pick refused).
+`requestAll` records the call on the Binary alone (an operand is no callee); the Typer's `boundCall`, `callsUsed` and the
+lowering's `operatorCall` take it as step 2's. `classBoundIn` is substShape's `classBound`, shared.
+
+**THE MEASURE** (x86_64-linux self-host, 102 units rc 0, NEW and REF over the same sources): **"over a class's object" 812 ->
+696** - `<` of a reference of a bound class 75 -> 0, `==` of a reference of a bound class 35 -> 0, `==` of `*p` of a bound class
+6 -> 0; **the 116 bodies are made**: covered 3,997 -> 4,003 (functions) and 44,033 -> 44,143 (members), no other first reason
+risen. `==` of `basic_string<C> &` (133) stays: its body's `a == b` is over a class not bound (not this step's). Classes
+**79,953 made / 0 replayed**; **frame differ 72 = REF's 72**, **made differ 252 = REF's 252** (the same reasons and places; frame
+equal +116). Falling back 105,549 -> 105,747: **sfinae-trials +198** - the operator templates' trials `instantiateViableTemplates`
+runs for each request, which the census counts; owed by name (whether the replay runs the same trials, so the count is the
+read's twin, or the request should run them silently).
+
+**Probe `template-subst-classoptmpl`** (tests/cases/lifetime.h): `Box<T>` with free `operator==`, `operator<` (non-const second
+operand) and `operator!=` templates, `M` with member `==`, `<` (non-const), `!=`, used from `Seq<T>`'s members (`p_[i] == p_[j]`,
+`p_[i] < p_[j]`, `*p_ == x`, `a != b`) and `tally<T>`: **g++ 11 (the box's) = .expected** (LF), cxx3 plain and under the flag
+-O0/1/2 = .expected, **LEDGER built=7 gone=7 live=0 double=0 phantom=0 over=0 lost=0**; REF/NEW -S four targets -O0/1/2 0 diff
+lines; `-check=templates` member covered 3 -> 9, subst covered 0 -> 1, frame/made all equal; one `==` left refused (in
+`operator!=<int>`'s body, over a class not bound).
+
+**Gate (Linux, NEW 30f90af7's files against REF 683f5082):** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102** (216 s);
+static gates `--check` all rc 0 (131 sites 0 uncited 0 stale after five Templates.cpp citations +42: 4263, 4315, 5020, 6588,
+6884; comments 0 over; memory-gate lower; ast-residue, replay-residue down; ide up to date); identical.sh plain x86_64-windows +
+x86_64-linux -O0/1/2 **9,738 compared, 0 differ**; arm64-darwin + tms6747 -O0/1/2 **6,492, 0 differ** plain and under the flag;
+run.sh under `-templates=subst` **1,448 passed, 0 failed**. Scripts `boxkit/m8r5d5-{ship,gate,sum}.sh`.
+**Owed by name:** cl, names.sh, overload.sh (Windows), clang's .expected for the probe; the sfinae-trials +198 above.
+No accepted lines, no wave-expected rows.
