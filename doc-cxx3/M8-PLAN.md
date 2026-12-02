@@ -12530,3 +12530,31 @@ plain and under the flag; run.sh **1,448 passed, 0 failed** plain and under `-te
 failed** (no door moved: ceiling cases 17/17, self 26/26, not re-recorded). Scripts `boxkit/m8r5d5-{ship,gate,sum}.sh`.
 **Owed by name:** cl, names.sh, overload.sh (Windows), clang's .expected for the probe; the sfinae-trials +198 above.
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: step 3 (the trials) (lane m8r5d6, 2026-12-02)
+
+**What the +198 were:** a trial counted twice - once at the request (`requestCall` runs `instantiateViableTemplates` for the
+operator's templates) and again when the same body's replay runs its door (`Overload::resolveOperator` ->
+`instantiateViableTemplates`): beside a covered body under `-check=templates`, or past a later request that refuses. The
+probe at 30f90af7 showed it: sfinae-trials 16 with the check, 9 without. Step 2's ordinary-call requests had the same twin.
+
+**The mend (df2878ad):** `Templates::trialAgain` - each trial a request runs is recorded by template (`start`), deduced binding
+and values in `asked_`, held for one `instantiatePending` iteration (the body's requests and its replay); the replay's same
+trial is the request's twin and is not counted again. The trials themselves still run; only the count moves. EXCLUSIONS: five
+Templates.cpp citations +7.
+
+**THE MEASURE** (x86_64-linux self-host, 102 units rc 0, `-templates=subst -check=templates`, NEW df2878ad and REF 683f5082
+over df2878ad's sources; `boxkit/m8r5d6-gate.sh kr`, `kn`): **falling back 105,648 -> 104,719 (-929, all sfinae-trials 35,831
+-> 34,902; every other part equal)** - the +198 gone, and step 2's twins with them. **The 116 stay made** (117 over these
+sources): covered 3,998 -> 4,004 (functions) and 44,047 -> 44,158 (members); "over a class's object" 813 -> 696. Classes
+**80,435 made / 0 replayed**; **frame differ 75 = REF's 75, made differ 252 = REF's 252** (the same places; equal +117). Probe
+`template-subst-classoptmpl`: g++ = plain = subst -O0/1/2 = .expected; REF/NEW -S four targets -O0/1/2 0 diff lines; falling
+back with the check 30 = REF's 30 (sfinae-trials 9 = 9).
+
+**Gate (Linux, df2878ad's files against REF 683f5082):** g++ -Werror build rc 0; FULL self-compile stage 0 **102 of 102**;
+static gates `--check` all rc 0 (131 sites, 0 uncited, 0 stale; comments 0 over; memory-gate lower; ast-residue and
+replay-residue down; ide up to date); identical.sh x86_64-windows + x86_64-linux -O0/1/2 **9,738, 0 differ** plain and under
+the flag; arm64-darwin + tms6747 -O0/1/2 **6,492, 0 differ** plain and under the flag; run.sh **1,448 passed, 0 failed** plain
+and under `-templates=subst`; tests/subst.sh **0 failed** (it notes 2 counts below the record; not re-recorded). Scripts
+`boxkit/m8r5d6-{ship,gate,sum}.sh`.
+**Owed by name:** cl, names.sh, overload.sh (Windows), clang's .expected for the probe. No accepted lines, no wave-expected rows.
