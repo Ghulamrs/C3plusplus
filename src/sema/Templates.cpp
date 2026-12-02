@@ -967,6 +967,29 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     return std::string();
 }
 
+// R5-c's census, counts only: a DependentArgument call's callee the read did not mark a dependent name - its written form,
+// else its first dependent argument by kind, by mark and, for a name, by what the read resolved it to.
+std::string Templates::dependentArgumentCause(syntax::NodeId call) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::string &written = st.text(st.child(call, 0));
+    if (written.find('<') != std::string::npos) return " - the callee with explicit template arguments";
+    if (written.find("::") != std::string::npos) return " - the callee qualified, its lookup not recorded";
+    if ((st.node(st.child(call, 0)).marks & syntax::DependentName) != 0) return " - the callee a dependent name";
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        const std::uint32_t marks = st.node(a).marks;
+        if ((marks & (syntax::TypeDependent | syntax::DependentName)) == 0) continue;
+        std::string why = std::string(" - an argument ") + ((marks & syntax::TypeDependent) != 0 ? "type-dependent" : "a dependent name only") +
+                          ": a " + syntax::kindName(st.node(a).kind);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
+        if (st.node(a).kind == syntax::Kind::Name)
+            why += r == p_.resolutions_.end() ? ", unresolved" : r->second.what == Parser::Resolved::Local ? ", a local"
+                 : r->second.what == Parser::Resolved::Member ? ", a data member" : ", resolved otherwise";
+        return why;
+    }
+    return " - no argument marked";
+}
+
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
 // found and ADL's, which an arithmetic argument has none of ([basic.lookup.argdep]/2), ranked as any call (Overload::bestViable).
 std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -978,7 +1001,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         st.text(callee).find_first_of(":<") != std::string::npos) {
         const std::string why = nondependentCall(call);
         if (why == DependentArgument && p_.qualifiedFound_.count(callee.v) != 0) return qualifiedCall(call, s, calls, chosen);
-        return why == TemplateCallee ? templateCandidates(call, s) : why;
+        return why == TemplateCallee ? templateCandidates(call, s) : why == DependentArgument ? why + dependentArgumentCause(call) : why;
     }
     const std::vector<std::string> found = st.foundSymbols(callee);
     std::vector<std::size_t> set;
