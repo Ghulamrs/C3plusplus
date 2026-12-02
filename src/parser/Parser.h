@@ -388,6 +388,7 @@ private:
         return lookup_.findLocal(name) == nullptr && lookup_.findGlobal(name) == nullptr;
     }
     bool templateDeclaration();
+    std::string aliasOfClass(const TemplateDecl &decl) const;
     // `allowUnnamed` for a template template parameter's own list, whose names nothing refers to.
     void templateParameters(std::vector<TemplateParam> &params, bool allowUnnamed = false);
     // ---- Template template parameters, [temp.param]/1 and [temp.arg.template] ----
@@ -650,8 +651,9 @@ private:
         if (e) castTypes_[e->syntax().v] = to;
         return e;
     }
-    // A literal's token, and the type a C-style cast names, by node: what typing either reads.
-    std::unordered_map<std::uint32_t, std::size_t> literalTokens_;
+    // A literal's token as read (and whether no string piece follows it), and the type a C-style cast names, by node.
+    struct LiteralRead { Token token; bool alone; };
+    std::unordered_map<std::uint32_t, LiteralRead> literalTokens_;
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
     const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
     const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none

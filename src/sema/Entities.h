@@ -294,6 +294,7 @@ struct TemplateDecl {
     // `template <class T> using Ptr = T *;` - kept with the class templates, its type-id at aliasAt.
     bool isAlias = false;
     std::size_t aliasAt = 0;
+    std::string aliasOf;     // `using A = B<T, U>;` over its own parameters in order: B as written (Templates::aliasedClass)
     // **A pattern's stand-in for template template parameter `ttParam`**, entered under the
     // parameter's name while a pattern is read; -1 for every template a program declares.
     int ttParam = -1;

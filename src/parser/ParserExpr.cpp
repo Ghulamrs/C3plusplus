@@ -1107,13 +1107,13 @@ ExprPtr Parser::primary(Program *program) {
         }
         r = note(std::move(r), first.isFloat ? syntax::Kind::FloatLit
                                : first.isChar ? syntax::Kind::CharLit : syntax::Kind::IntLit, text, pos);
-        literalTokens_[r->syntax().v] = start;
+        literalTokens_[r->syntax().v] = LiteralRead{ first, true };
         return r;
     }
     if (first.kind == TokenKind::Str) {
         r = note(std::move(r), syntax::Kind::StringLit, first.text, pos);
         noteValue(r.get());
-        literalTokens_[r->syntax().v] = start;
+        literalTokens_[r->syntax().v] = LiteralRead{ first, start + 1 >= tokens_.size() || tokens_[start + 1].kind != TokenKind::Str };
         if (const StrLit *lit = dynamic_cast<const StrLit *>(r.get()))
             stringLiterals_[r->syntax().v] = std::make_pair(lit->label(), lit->text());
         return r;
@@ -3828,6 +3828,6 @@ const Type *Parser::literalType(const Token &t) const {
 }
 
 const Type *Parser::literalType(syntax::NodeId id) const {
-    const std::unordered_map<std::uint32_t, std::size_t>::const_iterator at = literalTokens_.find(id.v);
-    return at != literalTokens_.end() && tokens_[at->second].kind == TokenKind::Num ? literalType(tokens_[at->second]) : nullptr;
+    const std::unordered_map<std::uint32_t, LiteralRead>::const_iterator at = literalTokens_.find(id.v);
+    return at != literalTokens_.end() && at->second.token.kind == TokenKind::Num ? literalType(at->second.token) : nullptr;
 }
