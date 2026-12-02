@@ -13232,3 +13232,26 @@ not run (the hour); **overload.sh 46 agreed / 0 differed, plain and under the fl
 **Not made, by name:** "a class member that an operator would copy" (R5-d's) and the 42 `std::pair<iterator, bool>(...)`.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates; names.sh; run.sh under the flag on Windows if the hand-back does not show it.
+
+## R5, slice R5-c: the free-function callee (step 18) (lane m8r5c30, 2026-12-02)
+
+Base m6d-w69 8b9dcf5e (the wave in gate), Linux only, REF a g++ build of 8b9dcf5e; log `boxkit/m8r5c30-handover.md`, scripts
+`boxkit/m8r5c30-*.sh`. Counts only: two DIAG commits (e4db45ff, 3d95a9d2) measured and reverted (d2ab4d8b, 327f1377); **src/
+equals 8b9dcf5e, nothing made.** **THE MEASURE** (the `-check=templates` census over 102 units rc 0, x86_64-linux, the DIAG
+build): falling back **105,365** (members 62,099, functions 5,134) - NEW = REF, the source being REF's; classes 81,318 / 0
+replayed; frame differ 0; made differ 311 (landing pads). **The row split by cause:** step 15's 1,153 "no argument marked; its
+callee a free function" is **52** at w69 (steps 13-16 moved the rest), subst 48; every one is **a function object of dependent
+class type called by name, not a free function**: the callee resolves to a data member (`h_(k)`, `include/__hash_table:92:28`
+and `:138:36`, 50; `f`, 2) or a local (`less(a, b)`, step 16's comparator, 46; `keep`, `algorithm:337`, 2), its own type
+dependent and no argument marked; `calleeShape` reads the call's record (no owner, no `this`) and names it free. The largest
+free-function row now is **280 "a call through a value, a member or a class, or one the read did not resolve"**, and DIAG2 puts
+all 280 at one place: `include/functional:69:39`, `~function() { if (manage_) manage_(__fn_destroy, target_); }` - a call
+through a data member holding a function pointer (the read's record a Call with a symbol, `indirect`, of a non-dependent
+function type, no mark on the call), one per `std::function<R(Args...)>` made. Beside them, "no argument marked; its callee a name, unresolved" 639 is `iterator(..)` / `const_iterator(..)` - functional casts
+of a member type in `include/__tree:151` and `:155` - no call at all. **Largest cause, one sentence:** an indirect call through
+a bound class's data member of function-pointer type (`manage_(op, p)` in `~function`, 280 bodies), which nondependentCall
+refuses only because the record is `indirect` - its type is non-dependent, so the read's record is the replay's once the
+member's load under `this` is made. **Next:** make that (a probe `struct H { void (*m_)(int); ~H() { if (m_) m_(1); } }` in a
+class template, g++'s answer; clang's owed), then operator() through a named object (`h_(k)` 50, `less(a, b)` 46), and let
+calleeShape name an indirect or object callee. **Owed by name:** the shape made, its probe; cl, names.sh, overload.sh, clang's .expected. Gates on the
+final tree are the wave's own (src/ unchanged).
