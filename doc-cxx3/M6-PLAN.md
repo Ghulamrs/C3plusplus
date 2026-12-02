@@ -5801,3 +5801,14 @@ the read's 'T' step laid as the replay's 'a'; castObjectClass makes an incomplet
 argument's base classes' namespaces, a wrong refusal mended - [basic.lookup.argdep]/2; the 12 rows are its case
 template-subst-adlbase, clang's answer). **Self-host falling back (x86_64-windows) 56,977 -> about 56,483;** classes replayed
 suite 23, self-host 0. wave-expected emptied.
+
+**m6d-w69's wave landed, 2026-12-02 (gate m6dw69g at 9c46c04f against main cc842014, its names and winstruct steps re-run
+with -k at the .nonames commit ce2ca57e: 40 passed, 0 failed; 0 rows) - the eighth batch, five branches.** m8-r5c19 (R5-c steps
+13-15, with m8-r5m8 ee35098e merged: -check frame differ 443 -> 0), m8-r5m8 (R5-m step 8: the empty-list base guard, the made
+shell's pads; made differ 311 shown equal - the +59 `<atomic>` noexcept bodies replayed for their marks), m8-r5d5 (R5-d step 3:
+binary operators answered by an operator template via requestCall, +116; trialAgain counts a request's trial once - a counting
+rule, not bodies: same-rule gain +116), m8-3rl (R3 3R-l steps 1-2: literal tokens and aliasedClass from records, tokens 44 -> 35),
+m8-r5c28 (R5-c step 16: order::less through a waited scope, nodeValue(n), a call argument returning an lvalue reference - +1,160
+on x86_64-windows). Merge conflict in Templates.cpp (callArgTypes, substShape) kept step 15's rule with step 16's additions.
+**Self-host falling back (x86_64-linux, no -check, NEW vs main over the same sources) 56,469 -> 55,370;** classes made 80,496 ->
+81,318, replayed 0. Gate names: the five new probes' recorded kinds (.nonames). wave-expected empty.
