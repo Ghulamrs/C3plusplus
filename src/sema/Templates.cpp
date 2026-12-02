@@ -2397,6 +2397,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
+    std::unordered_map<std::uint32_t, syntax::NodeId> up;     // each node's parent, set as the walk pushes it
+    // R5-d step 4: a class-typed member reached, not copied - `&o.m`, or `return o.m;` by a reference to its class.
+    const auto reachedOnly = [&](syntax::NodeId at, const Type *m, bool constObject) {
+        std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+        while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) u = up.find(u->second.v);
+        if (u == up.end() || !m->unqualified()->isStructOrUnion() || !m->unqualified()->isComplete()) return false;
+        const syntax::Node pn = p_.syntaxTree_.node(u->second);
+        if (pn.kind == Kind::Unary) return p_.syntaxTree_.text(u->second) == "&";
+        const Type *rt = bodyReturns_;
+        return pn.kind == Kind::Return && rt != nullptr && !p_.dependentType(rt) && rt->isReference() && !rt->isRValueReference() &&
+               rt->referent()->unqualified() == m->unqualified() && (rt->referent()->isConst() || !(constObject || m->isConst()));
+    };
     for (int pass = 1; pass <= 2; pass++)
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -2405,7 +2417,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const bool call1 = pass == 1 && n.kind == Kind::Call, deferred = call1 && argsFirst.insert(id.v).second;
         if (deferred) work.push_back(id);
         const std::uint32_t from = deferred ? 1 : 0, to = call1 && !deferred ? std::min<std::uint32_t>(1, n.count) : n.count;
-        for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c)), up[p_.syntaxTree_.child(id, c).v] = id;
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (pass == 1) {
@@ -2465,7 +2477,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (self != nullptr && m.declaredIn != nullptr) return "a base's member reached through `this`, which the Typer does not type";
                 if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m))     // S8b: asked of the made class
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
-                if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end()))
+                if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end() &&
+                                     !reachedOnly(id, m.type, c->isConst())))
                     return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
                 if (m.inVirtualBase != nullptr || m.anonUnion != nullptr || m.ambiguous)
                     return "a bound class's member in a virtual base, an anonymous union or two bases, which the replay reaches apart";
