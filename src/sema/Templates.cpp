@@ -1913,8 +1913,14 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(call.v);
     const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
     const bool held = r->second.what == Parser::Resolved::Member || r->second.what == Parser::Resolved::Local;     // a value, not a function
-    if (held && w.indirect) return r->second.what == Parser::Resolved::Member ? "an indirect call through a data member" : "an indirect call through a local";
-    if (held) return r->second.what == Parser::Resolved::Member ? "a function object called by name, a data member" : "a function object called by name, a local";
+    // R5-c step 21: a pointer or reference to function is an indirect call; a class under the binding is operator() of an object.
+    const Type *ht = held && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+    if (ht != nullptr && ht->isReference()) ht = ht->referent();
+    const bool fnPointer = ht != nullptr && (ht->unqualified()->isFunctionPointer() || ht->isFunction());
+    if (held && fnPointer) return r->second.what == Parser::Resolved::Member ? "an indirect call through a data member" : "an indirect call through a local";
+    if (held && ht != nullptr && !p_.dependentType(ht) && ht->unqualified()->isStructOrUnion())
+        return r->second.what == Parser::Resolved::Member ? "a function object called by name, a data member of a bound class" : "a function object called by name, a local of a bound class";
+    if (held) return r->second.what == Parser::Resolved::Member ? "a value called by name, a data member of a type the binding leaves open" : "a value called by name, a local of a type the binding leaves open";
     if (w.hasThis) return w.indirect ? "an implicit member through this, virtual" : "an implicit member through this";
     if (w.owner != nullptr) return "a static member";
     if (t.find("::") == std::string::npos) return "a free function";
