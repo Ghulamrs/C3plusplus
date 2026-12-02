@@ -1,0 +1,51 @@
+Dtor()
+Thrower()
+E1()
+DB()
+L()
+Thrower()
+E2()
+Dtor()
+DB()
+L()
+Thrower()
+E3()
+DB()
+L()
+E4()
+DB()
+E5()
+9 4 13 5 6
+~DB 5
+~L 4
+~DB 5
+~L 4
+~DB 5
+~Dtor 8
+~L 4
+~DB 5
+~Dtor 8
+Dtor()
+~Dtor 8
+caught 1
+DB()
+L()
+~L 4
+~DB 5
+caught 2
+Dtor()
+DB()
+L()
+~L 4
+~DB 5
+~Dtor 8
+caught 3
+DB()
+L()
+~L 4
+~DB 5
+caught 14
+DB()
+~DB 5
+caught 25
+LEDGER built=18 gone=18 live=0 double=0 phantom=0 over=0 lost=0
