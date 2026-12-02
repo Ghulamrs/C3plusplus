@@ -13273,3 +13273,38 @@ gates `--check` all rc 0 (131 sites, 0 uncited, 0 stale; comments 0 over; memory
 down; ide up to date). **Owed by name:** identical.sh four targets -O0/1/2 plain and under the flag; run.sh both ways;
 subst.sh; the census without the check; cl, names.sh, overload.sh (Windows); clang's .expected for the probe; the 1,119 call
 arguments (by the parameter the call resolves to - next). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a member an operator copies (step 4, continued) (lane m8r5d8, 2026-12-02)
+
+Base 6c58ebad, Linux only; REF = 8b9dcf5e (m6d-w69); log `boxkit/m8r5d8-handover.md`, scripts `boxkit/m8r5d8-*.sh`.
+**m8r5d7's owed checks, at 6c58ebad** (over ~/m8r5d8-r's same 102 sources, x86_64-linux, the census env): **the census WITHOUT
+-check: falling back REF 55,370 -> NEW 53,663, -1,707, all members (16,197 -> 14,490: m8r5d7's 1,707 bodies leave it)**; every
+other part equal (functions 1,122, member-templates 1,402, sfinae-trials 34,998, defaults 986, constexpr-ahead 665); classes 81,318 made / 0 replayed; 102 units rc 0 both.
+identical.sh REF/NEW -O0/1/2: arm64-darwin and tms6747 6,546 compared 0 differ plain and under -templates=subst; x86_64-linux
+and x86_64-windows 9,819 compared 0 differ plain and under the flag. run.sh 1,457 passed 0 failed plain and under the flag. subst.sh 0 failed (self 102 of 102; its
+bodies step notes 2 counts below the record - no door moved, not re-recorded).
+
+**The 1,119 call arguments, split by the parameter (DIAG 1f655b58, reason text only, reverted in c0fe5727):** substShape now
+holds a class-typed member that is a call's argument (past parentheses) until the calls are chosen, then asks the chosen
+function's parameter. **None of the 1,125 (the 1,119 + 6) reaches the question: in every one the call itself is refused
+first** - 698 "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation - no argument
+marked; its callee a free function", 417 the same with "an argument type-dependent: a name, a local", 4 a class temporary of
+a member type, 4 a member call over a class argument, 2 a qualified name the read did not resolve. So the split by parameter
+is 0 reference, 0 by value of a class, 0 by value of a scalar, 1,125 unresolved (the call refused). **The largest cause in one
+sentence: a free function called with a bound class's member, which dependentCall refuses before any parameter is chosen.**
+
+**What changed (c0fe5727):** the deferral kept, with the DIAG's text gone: a member argument whose chosen parameter is an
+lvalue reference to the member's own class (cv-fitting) is reached, not copied; every other parameter, and a call with no
+chosen function, refuses with the old "would copy" reason, after the calls. Under -check=templates (DIAG exe): covered 47,962
+= m8r5d7's (0 bodies more, the 1,125 now name their call); falling back 105,317, sfinae-trials 35,027, classes 81,318 / 0
+replayed, frame differ 0, made differ 311 - all = REF's. EXCLUSIONS five Templates.cpp citations +26. **Probe
+`template-subst-memberarg`** (lifetime.h): `Box<V>` passing `held` to `P &`, `const P &` (one parenthesised), by value, and to
+its own `take(const V &)`. **g++ 11 = .expected; cxx3 plain and under the flag -O0/1/2 = .expected (LEDGER built=5 gone=5,
+live, double, phantom, over, lost 0); REF/NEW -S four targets -O0/1/2 0 diff lines; census REF = NEW (falling back 4 members
+without the check - its calls are the free-function calls refused first, as the self-host's).**
+
+**Gate (Linux, c0fe5727's files over ~/m8r5d8-d):** g++ -Werror build rc 0; FULL self-compile stage 0 **102 of 102** (209 s); static gates `--check` all rc 0 (131 sites,
+0 uncited, 0 stale; comments 0 over; memory-gate lower; ast-residue and replay-residue down, tokens 35; ide up to date). **Owed by name:** the step's next
+door - dependentCall for a free function over a bound class's member (1,115); cl, names.sh, overload.sh (Windows); clang's
+.expected for both probes; identical and run.sh on c0fe5727 (run at 6c58ebad only; c0fe5727 moves first reasons alone). No
+accepted lines, no wave-expected rows.
