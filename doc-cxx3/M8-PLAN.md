@@ -12907,7 +12907,8 @@ a free function" row is unchanged (Linux's R5-c). **Under -check=templates, REF 
 differ 0, made differ 311 + 13 (landing pads) both, falling back 105,914 both. Probe `tests/cases/template-subst-scopedcall`
 (clang 19.1.5 on the Windows box: `2 3 0` / `7`; .expected LF): cxx3 plain and `-templates=subst`, -O0 and -O2 agree; under
 the check its three member bodies covered, frame, shell and made equal. Gates: exclusions --check 131 sites 0 uncited 0 stale
-(eleven re-pointed); ast-residue below the baseline; comment-lines 0 over the cap. run.sh and overload.sh: see the handover.
+(eleven re-pointed); ast-residue below the baseline; comment-lines 0 over the cap. **run.sh, alone, 1,423 passed, 0 failed plain** (+1 the probe); run.sh under the flag
+not run (the hour); **overload.sh 46 agreed / 0 differed, plain and under the flag**.
 **Not made, by name:** "a class member that an operator would copy" (R5-d's) and the 42 `std::pair<iterator, bool>(...)`.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh,
 the static gates; names.sh; run.sh under the flag on Windows if the hand-back does not show it.
