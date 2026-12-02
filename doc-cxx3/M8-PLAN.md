@@ -12929,3 +12929,22 @@ one scan of the body for a static's `= init` and a constructor naming it; their 
 per-member "names a static" set the parser can write where it resolves the name.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the parser changed),
 g++ -Werror, subst.sh, comments/memory gates; names.sh.
+
+## R3, slice 3R-l: step 4, staticsFromRead's class end (lane m8r3rv, 2026-12-02)
+
+Base 592c9176, Windows only; log `boxkit/m8r3rv-handover.md`, scripts `boxkit/m8r3rv-{wb,wj,ws,cen,chain1}.sh`. **THE MEASURE:
+replay-residue tokens 32 -> 31 (by the source; the box's --check not run, below).** **4725393a:** staticsFromRead's depth walk
+for the class's `}` is `readEnd_.at(start)` - the `}` kept where readClassBody reads the class (`lastReadEnd_`, the token before
+`at_` after `specifiers`) and, for a nested class, keepNested's recorded `}`. EXCLUSIONS Templates.cpp 6520 -> 6518, 6816 -> 6814.
+**Measured:** cl /W4 /WX 0 warnings (210 s). **Not measured:** GATE-WINDOWS-BUSY.txt (gate m6dw69g) stood from 19:47 past the
+lane's hour, so replay-residue --check, exclusions --check, the censuses (suite, self-host NEW = REF) and run.sh / overload.sh
+both ways are owed before this lands.
+**The next step, planned (counts only): staticShape's 10 lines need one parser record and two tree walks.** laterInOrder (2):
+a `static` member's MemberRecord with a placed initialiser not `constexpr` (`start` and `placed`) and a typedef by `typedefsAt`;
+namedLater (5): a walk over the MemberRecords after the static, skipping a held body by `bodyFrom`/`bodyTo` and a laterInOrder
+record, asking a per-member record the parser writes as it reads - each identifier with whether `<` follows - in place of the
+token test (the template test stays at the use: templates_ then holds templates declared after the class); the initialiser scan
+(2): the identifiers under StaticPlace's `init` node; the enumerator scan (1): under each `listed` value node. Caution: the
+current namedLater does not skip mem-initialisers (only the `{` after `)`); a `bodyFrom` skip would - measure that first.
+**Owed:** the Windows checks above; then Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.
