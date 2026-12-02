@@ -2704,18 +2704,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *m = passedTypes[q].first;
         const bool fits = t != nullptr && !p_.dependentType(t) && t->isReference() && !t->isRValueReference() &&
                           t->referent()->unqualified() == m->unqualified() && (t->referent()->isConst() || !(passedTypes[q].second || m->isConst()));
-        if (fits) continue;
-        bool requested = false;     // DIAG
-        for (std::size_t r = 0; r < requests->size(); r++) requested = requested || (*requests)[r].v == passed[q].first;
-        const std::string diag = f == nullptr ? (requested ? "unresolved: a deduced call" : "unresolved: no call chosen")
-                               : passed[q].second >= f->params.size() ? "unresolved: past the parameters"
-                               : t == nullptr || p_.dependentType(t) ? "unresolved: a dependent parameter"
-                               : t->isRValueReference() ? "an rvalue reference"
-                               : t->isReference() && t->referent()->unqualified() == m->unqualified() ? "a reference to its class, cv not fitting"
-                               : t->isReference() ? "a reference to another type"
-                               : t->unqualified()->isStructOrUnion() ? (t->unqualified() == m->unqualified() ? "by value of its class" : "by value of another class")
-                               : "by value of a scalar";
-        return "a bound class's member other than a scalar or an array of one, which an operator over it would copy; DIAG " + diag;
+        if (!fits) return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
     }
     for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();
