@@ -679,7 +679,10 @@ Signature Overload::resolveOverload(const std::string &written,
         unresolved.name = written;
         unresolved.symbol = "$pattern$" + written;
         unresolved.returns = p_.dependentResult();
-        for (std::size_t i = 0; i < args.size(); i++) unresolved.params.push_back(args[i]->type());
+        for (std::size_t i = 0; i < args.size(); i++) {     // as completeCall's decay() passes it: an array as its pointer
+            const Type *t = args[i]->type();
+            unresolved.params.push_back(t->isArray() ? p_.types_.pointerTo(t->pointee()) : t);
+        }
         unresolved.pos = pos;
         return unresolved;
     }

@@ -12549,6 +12549,36 @@ personality's spelling (`DW.ref.__gxx_personality_v0` beside `__gxx_personality_
 **Owed:** cl, names.sh, overload.sh, clang's .expected for the probe. Scripts
 `boxkit/m8r5m13-{ship,build,cen,gate,chain,dump}.sh`. No accepted lines, no wave-expected rows.
 
+## R5: a string literal in a class template's constructor (the open case) (lane m8r5pf1, 2026-12-02)
+
+**The cause, in one sentence:** a template's read resolves a call with a dependent argument where it is instantiated, and
+Overload::resolveOverload stood in for it a "$pattern$f" signature whose parameters were the arguments' types as written - a
+string literal's `const char [N]` - while completeCall decays that argument to `const char *` before checkAssignable, which
+then refused the pointer against the array in the read ([temp.res]/8's failProgram), stricter than the standard. **How wide**
+(REF abd84357, plain and under the flag alike): refused wherever one argument is dependent and another is an array - the
+open case, a class template with no base, a member function, a function template's `printf("f %d\n", t)`, a non-variadic
+`g("lit", t)`; accepted with no dependent argument (resolved at the definition, decayed there), with a pointer, and outside
+a template. Not printf, the base, the constructor or the empty list. **1905c046 (+3 lines):** the stand-in's parameter is
+the type completeCall's decay() passes - an array's pointer (the same fact m8def1's 0d9551b7 met in bindReference). The case
+moved to tests/cases, widened (a template with no base and a non-empty list, a function template passing a literal and a
+`char [4]` local beside `t`); its .expected is g++'s (clang's owed). 1d0da22f re-points EXCLUSIONS' Overload.cpp citation (720
+-> 723). e75617ed deletes tests/open/second-base-member-unqualified: it agrees with clang at REF and NEW (closed by m8def1's
+a9debf98), and template-second-base-call's `Plain` is its program.
+
+**THE MEASURE (x86_64-linux):** the case = g++ plain and under `-templates=subst` (REF refuses it, both); nine reductions = g++
+both ways. Names NEW 14 = g++ 14 (its C1/D1 counted from its `.set` aliases): no .nonames. **Falling back without -check over
+the same 102 sources: NEW 61,907 vs REF 61,907** (members 22,895 each), 102 rc 0 each - unchanged, as it must be: the
+compiler's own sources hold no such call, or REF would refuse them. -check over the 102: not run (queued in the slot past the
+hour; owed) - REF's are m8r5m13's at 772545ed, the same src as abd84357: frame differ 0, made differ 311.
+
+**Gate (Linux, NEW 1905c046+ against REF abd84357):** g++ -Werror rc 0; static: exclusions --check 0 uncited / 0 stale
+(outside 554, broken 95 = baseline), comments 0 over, memory-gate, ast-residue, replay-residue, ide rc 0; self-compile stage 0
+**102 of 102** (196 s); run.sh plain **1,443/0**, under the flag **1,443/0**; open.sh 33 still differ, 1 agrees (the one
+e75617ed deletes); identical.sh four targets -O0/1/2 plain **16,155 compared, 15 differ - all 15 the case** (REF refuses it),
+0 the case excepted; under the flag **16,155 compared, 15 differ - all 15 the case**, 0 the case excepted; subst.sh rc 0, **0 failed** (self 102 of 102; 2 counts below the record - the re-record, its own commit,
+owed). **Owed:** the -check census over the 102 (NEW and REF); the ceiling's re-record; cl, names.sh, overload.sh, clang's
+.expected for the case (Windows). Scripts `boxkit/m8r5pf1-{ship,build,cen,gate,chain,try}.sh`. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**

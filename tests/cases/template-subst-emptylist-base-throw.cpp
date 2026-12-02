@@ -27,8 +27,8 @@ struct Dtor {
 Dtor::Dtor() : w(8) { lfBuilt(this, "Dtor"); printf("Dtor()\n"); }
 Dtor::~Dtor() { lfGone(this, "Dtor"); printf("~Dtor %d\n", w); }
 
-// A string literal in a class template's body is refused today (tests/open/template-printf-in-based-ctor): the bodies say
-// what they do through these.
+// Written while a string literal beside a dependent argument in a template's body was refused (mended with
+// tests/cases/template-printf-in-based-ctor): the bodies say what they do through these.
 static void dbBuilt(const void *p) { lfBuilt(p, "DB"); printf("DB()\n"); }
 static void dbGone(const void *p, int v) { lfGone(p, "DB"); printf("~DB %d\n", v); }
 static void said(int which) { printf("E%d()\n", which); }
