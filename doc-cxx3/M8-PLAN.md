@@ -13365,3 +13365,38 @@ sfinae-trials 35,045, defaults 986, constexpr-ahead 665), classes 81,333 / 0, 10
 **Owed by name:** calleeShape naming a data member or a local called as such (the census only; after m8r5c33 lands, to avoid a
 conflict); the 798 made on m8r5c33's road; the 640 unresolved-callee calls; cl, names.sh, overload.sh (Windows); clang's
 .expected for both earlier probes. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a member type's functional cast (step 7) (lane m8r5d11, 2026-12-02)
+
+Base aa80a478 (src/ = 9afae0d7), Linux only; REF = 9afae0d7; log `boxkit/m8r5d11-handover.md`, scripts `boxkit/m8r5d11-*.sh`.
+**src/ 7 lines added, 2 deleted** (Templates.cpp `memberTypeCalled`, ParserExpr.cpp the primary's call record). dependentCall and
+m8r5c35's function-object road untouched.
+
+**The 640 "no argument marked; its callee a name, unresolved", confirmed and split (m8r5d10's DIAG rows at 9afae0d7):** all are
+`iterator(..)` / `const_iterator(..)` in include/__tree:150-155 - a functional cast to a member typedef of a class template-id
+(`__tree_iterator<V>`), its arguments not type-dependent: 556 `(&head_, &head_)` (unary, unary), 84 `(c ? __tree_leftmost(..) :
+&head_, &head_)` (conditional, unary). **The largest cause in one sentence: R5-e's member-type temporary was asked only of a
+callee marked a dependent name, which the read marks only over dependent arguments; with none, the read gave the callee a
+dependent type, resolved it to nothing and logged no slot.** **bfd5aef4:** `memberTypeCalled` also takes a callee marked
+type-dependent that the read resolved to nothing (the bound class's typedef found as before, the constructor chosen by
+`constructorFor` from the records - no `p_.tokens_[`, no `p_.at_ =`), and the read logs its 'T' slot for such a callee too.
+Probe `template-subst-membertemp-plain` (read off, passed on, returned, a conditional argument, a ledger class's temporary).
+
+**THE MEASURE (x86_64-linux, ~/m8r5d11-r's 102 sources, 102 rc 0 both):** falling back WITHOUT -check **REF 53,724 -> NEW
+53,168: 556 member bodies made** (members 14,503 -> 13,947; functions 1,122, member-templates 1,403, sfinae-trials 35,045,
+defaults 986, constexpr-ahead 665 unchanged). Under -check: member covered 47,984 -> 48,540 (+556); classes 81,333 made / 0
+replayed; frame differ 0 (= REF); made differ 311 (= REF, all "an exception specification or landing pads"). The 84 next
+show "a class temporary of a member type: a call a function template may answer over an argument that holds a call" (the
+`__tree_leftmost(..)` arm). The 798 function-object rows unchanged (750 + 2 member, 48 subst).
+**Gate (Linux, NEW bfd5aef4 unless named):** g++ -Werror rc 0; probe: g++ on Linux = .expected ("7 105 7 105 34"; ledger built=1
+gone=1, live, double, phantom, over, lost 0), plain and under the flag -O0/1/2 = .expected, REF/NEW -S four targets -O0/1/2 0 diff
+lines, its census members covered 1 -> 3, frame and made equal; FULL self-compile stage 0 102 of 102 (218 s); run.sh 1,459
+passed 0 failed plain and under -templates=subst; static: comments 0 over, memory gate lower, ast-residue node-refs 298 (no
+raise), replay-residue 35/14/24/6, ide up to date, exclusions 11 uncited / 11 stale at bfd5aef4 -> re-pointed in 080c8ce7.
+**identical.sh against REF -O0/1/2: x86_64-linux and x86_64-windows 9,837 compared 0 differ plain and under -templates=subst;
+arm64-darwin and tms6747 6,558 compared 0 differ both ways.** tests/subst.sh 0 failed (run -O0/-O2 1,459 / 0; typed.sh 1,084 / 0
+both; self 102 of 102; ceilings cases 17 / 17, self 26 / 26) with the advisory "2 counts are below the record" - the door's
+bodies moved, so the ceiling is re-recorded in its own commit if the record run ends in the hour, else owed.
+
+**Owed by name:** the 84 (a call of a function template among the cast's arguments); cl, names.sh, overload.sh (Windows);
+clang's .expected for the probe. No accepted lines, no wave-expected rows.
