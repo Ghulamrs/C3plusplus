@@ -12558,3 +12558,37 @@ utility:51 eight; no `__hash_table` body - 05e60ba4 alone had 480); classes 79,9
 GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17 and 05:25-05:28; the hour ended in the census without the check.
 **Owed:** falling back against REF c34f6cc9 over the same sources (census without the check, both); run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
 past line ~1320 move +5, past ~3285 +10; ParserExpr.cpp past 1149 +1); then Linux's list. Not for merge until measured.
+
+## R5, slice R5-e: a member type's temporary from a literal 0 (closed) (lane m8r5c25, 2026-12-02)
+
+main 683f5082 (w67) merged into m8-r5c20 at **bff71aeb** (one conflict: `layFrame` keeps this branch's 'T' step before main's
+`pastNested`; subst-cases.ceiling main's, re-recorded on Linux at the batch). Windows only, cl /W4 /WX **0 warnings** (135 s),
+REF a cl build of main 683f5082; log `boxkit/m8r5c25-handover.md`, scripts `boxkit/m8r5c25-{wb,chain,ws,probe,sum}.sh`.
+**THE MEASURE (x86_64-windows self-host, 102 units rc 0 each census, REF and NEW over NEW's sources): without the check, falling
+back REF 56,977 -> NEW 56,506 - 471 bodies made** (members 43,708 -> 44,179); classes 79,914 / 0 replayed both. **With
+`-check=templates`: frame differ 0 NEW and 0 REF** (cb6c60b0's base 9 is gone with main's `pastNested`), classes 79,914 / 0
+replayed, made differ 311 "an exception specification or landing pads" + 13 "its landing pads" both - equal. **tests/run.sh,
+alone: 1,421 passed, 0 failed plain and under `-templates=subst`** (1,043 printed, 374 refused as recorded); **overload.sh 46 /
+0 both ways**; probe `template-subst-membertemp-null` = clang 19.1.5 as recorded; **exclusions --check: the merge's 11 stale
+citations re-pointed by their text** (ParserExpr.cpp +1, Templates.cpp +44, d97c1524; the tool's own pairs, the check after the
+edit owed with Linux's). **The top five first reasons at bff71aeb** (a body door's "none by kind"): 924 "a member that is no
+data member of a bound class reached by name; its object cast"; 869 a dependent call, its callee a qualified name unresolved;
+815 its callee a free function (Linux's R5-c); 799 "a bound class's member other than a scalar or an array of one, which an
+operator over it would copy"; 699 a member call beside a candidate over a class, a reference, a default... **Owed to Linux:**
+identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates;
+names.sh.
+
+## R5, slice R5-b: a member reached through a cast to a node class (lane m8r5c25, 2026-12-02)
+
+**The 924 split by cause** (DIAG 08d456d5, reverted 38072c9c, census without the check): **924 of 924 "the cast's class
+incomplete"** - the read's cast record present, a pointer, the target `__tree_node<V>` not yet made when the shape is asked
+(`static_cast<__tree_node<V> *>(n_)->value`, include/__tree:80, 81, 107, 108, 227); m8r5ba3's `castObjectClass` substituted
+with the program's declared ids and so found it incomplete (made 0). **dc563668:** `Templates::castObjectClass` takes the
+cast's class through `need` - made at first need, as the replay's member access completes it ([temp.inst]/1) - as the
+object's class after `memberObjectClass`; src/ +18. Probe `template-subst-member-castnode` (`Node<V> : Link`, int and a
+struct, `operator*`, `operator->`, const, a static member): **clang 19.1.5 on Windows = cxx3 plain = under the flag, -O0 and
+-O2: "9 9 7 1.5 16"** (LF); under the check 3 covered, frame / shell / made equal 3. **Census without the check (dc563668):
+the reason 924 -> 0; falling back 56,506 -> 56,483 - 23 bodies made; the other 901 move to "a bound class's member other
+than a scalar ..." (799 -> 1,700)** - `value` of a class V (a pair), reached by reference (`V &operator*`), which that test
+reads as a copy. That is the next step. CHECK-CENSUS
+**Owed:** run.sh and overload.sh at dc563668 both ways; exclusions --check on the final tree; Linux's list.
