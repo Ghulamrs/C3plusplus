@@ -2409,6 +2409,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         return pn.kind == Kind::Return && rt != nullptr && !p_.dependentType(rt) && rt->isReference() && !rt->isRValueReference() &&
                rt->referent()->unqualified() == m->unqualified() && (rt->referent()->isConst() || !(constObject || m->isConst()));
     };
+    // R5-d step 5: a class-typed member as a call's argument, asked of the parameter once the calls are chosen.
+    std::vector<std::pair<std::uint32_t, std::uint32_t> > passed;     // the call and the argument's index in it
+    std::vector<std::pair<const Type *, bool> > passedTypes;          // the member's type and whether its object is const
+    const auto argumentOf = [&](syntax::NodeId at, std::uint32_t *index) {
+        syntax::NodeId was = at, call;
+        std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+        while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) was = u->second, u = up.find(u->second.v);
+        for (std::uint32_t c = 1; u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Call && c < p_.syntaxTree_.node(u->second).count; c++)
+            if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c - 1, call = u->second;
+        return call;
+    };
     for (int pass = 1; pass <= 2; pass++)
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -2477,9 +2488,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (self != nullptr && m.declaredIn != nullptr) return "a base's member reached through `this`, which the Typer does not type";
                 if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m))     // S8b: asked of the made class
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
+                std::uint32_t index = 0;
+                const syntax::NodeId call = e == nullptr || e->isScalar() ? syntax::NodeId() : argumentOf(id, &index);
                 if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end() &&
-                                     !reachedOnly(id, m.type, c->isConst())))
+                                     !reachedOnly(id, m.type, c->isConst()) && !call.valid()))
                     return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
+                if (call.valid() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end() && !reachedOnly(id, m.type, c->isConst())) {
+                    passed.push_back(std::make_pair(call.v, index));
+                    passedTypes.push_back(std::make_pair(m.type, c->isConst()));
+                }
                 if (m.inVirtualBase != nullptr || m.anonUnion != nullptr || m.ambiguous)
                     return "a bound class's member in a virtual base, an anonymous union or two bases, which the replay reaches apart";
                 continue;
@@ -2679,6 +2696,26 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = scopedCall(syntax::NodeId(scoped[q]), s, *calls, &chosen);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(scoped[q]), s);
         (*calls)[scoped[q]] = (*calls)[p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v] = chosen;
+    }
+    for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
+        const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(passed[q].first);
+        const Signature *f = k != calls->end() && k->second < p_.lookup_.functions_.size() ? &p_.lookup_.functions_[k->second] : nullptr;
+        const Type *t = f != nullptr && passed[q].second < f->params.size() ? f->params[passed[q].second] : nullptr;
+        const Type *m = passedTypes[q].first;
+        const bool fits = t != nullptr && !p_.dependentType(t) && t->isReference() && !t->isRValueReference() &&
+                          t->referent()->unqualified() == m->unqualified() && (t->referent()->isConst() || !(passedTypes[q].second || m->isConst()));
+        if (fits) continue;
+        bool requested = false;     // DIAG
+        for (std::size_t r = 0; r < requests->size(); r++) requested = requested || (*requests)[r].v == passed[q].first;
+        const std::string diag = f == nullptr ? (requested ? "unresolved: a deduced call" : "unresolved: no call chosen")
+                               : passed[q].second >= f->params.size() ? "unresolved: past the parameters"
+                               : t == nullptr || p_.dependentType(t) ? "unresolved: a dependent parameter"
+                               : t->isRValueReference() ? "an rvalue reference"
+                               : t->isReference() && t->referent()->unqualified() == m->unqualified() ? "a reference to its class, cv not fitting"
+                               : t->isReference() ? "a reference to another type"
+                               : t->unqualified()->isStructOrUnion() ? (t->unqualified() == m->unqualified() ? "by value of its class" : "by value of another class")
+                               : "by value of a scalar";
+        return "a bound class's member other than a scalar or an array of one, which an operator over it would copy; DIAG " + diag;
     }
     for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();
