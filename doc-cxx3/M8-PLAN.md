@@ -12101,6 +12101,31 @@ among them); run.sh **1,439 / 0** plain and under the flag; **tests/subst.sh 0 f
 run), cl, names.sh, overload.sh, clang's .expected; the choosers' "returning a class or a reference" widened for the argument
 call, not begun. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-c: step 15 (lane m8r5c24, 2026-12-02)
+
+Linux only, REF a g++ build of main cb07cbd2 (w66). Scripts `boxkit/m8r5c24-*.sh`, log `boxkit/m8r5c24-handover.md`.
+**5508c239** merges main into m8-r5c19 (EXCLUSIONS: five Templates.cpp citations re-pointed by their lines' text; the ceiling's
+class-members row main's, re-recorded below). **d65339d7**, src/ **25 lines added, 1 deleted** (Templates.cpp, .h): counts only -
+a DependentArgument call's reason names why its callee is no dependent name (`dependentArgumentCause`); citations +23.
+**THE MEASURE** (the `-check=templates` census, NEW d65339d7 and REF over NEW's 102 sources, x86_64-linux, rc 0 all):
+(1) **"a bound class's member other than public" 3,398 -> 0** (step 14's census to the merge): all of it - the 775 among it -
+falls to main's access step. **Net bodies made against main: 0** - falling back 105,543 both; classes 79,953 / 0 replayed both;
+made differ 252 = REF; **frame differ 443 against REF's 440**: the branch covers 1,150 members main does not (covered 42,736 /
+41,586; frame equal +1,147, made equal +2,297), and three of them - `include/__hash_table:74:5`, a const `begin()` returning a
+class temporary - differ as `utility:51:5`'s 364 do ("a slot no local names"); named, not mended.
+(2) **"a free-function callee" split** (REF's one reason 1,240 member / 63 subst): member **1,153 "no argument marked"** - no
+argument carries a dependent mark, so the dependence is the callee name's own (its read call typed dependent, or arguments the
+tree did not keep) - and 1 "an argument type-dependent: a local"; subst 48 and 15. Beside them: a name unresolved 632, qualified
+unrecorded 75, the explicit-argument callee 232 (subst). Spread over every unit (Templates 134, Typing 62, ParserTopLevel 58 ...): the library headers.
+The census names no place, so the shape is not found and **nothing is made** - the largest cause is owed.
+**Gate (Linux, d65339d7; 3a1dd196 adds the ceiling alone):** g++ -Werror rc 0; the FULL self-compile **102 of 102** (182 s);
+static gates with --check all rc 0 (131 sites, 0 uncited, 0 stale; replay-residue tokens 100). identical.sh against REF -O0/1/2,
+plain AND under `-templates=subst` (step 14's owed, paid): x86_64-windows+x86_64-linux 9,702 / 0 differ both, arm64-darwin+tms6747
+6,468 / 0 both. run.sh **1,444 / 0** plain and under the flag; **tests/subst.sh 0 failed** (self 102/102, ceiling cases 17/17,
+self 26/26), its SUBST_RECORD=1 run re-recording class-members 13,880 -> 13,905 (3a1dd196).
+**Owed by name:** the largest free-function cause made, with its probe (none: nothing made); the frame differ +3 at
+`__hash_table:74:5`; cl, names.sh, overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
+
 ## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
