@@ -13313,6 +13313,9 @@ accepted lines, no wave-expected rows.
 
 Base 9afae0d7, Linux only; REF = 8b9dcf5e (m6d-w69); log `boxkit/m8r5d9-handover.md`, scripts `boxkit/m8r5d9-*.sh`. **No
 src/ change lands: the tree ends equal to 9afae0d7** (DIAG 82fb80cf, reverted in 904012fa).
+**At 9afae0d7 (c0fe5727's owed checks closed):** identical.sh REF/NEW -O0/1/2: x86_64-linux and x86_64-windows 9,828 compared
+0 differ plain and under -templates=subst; arm64-darwin and tms6747 6,552 compared 0 differ both ways; run.sh 1,458 passed 0
+failed plain and under the flag; g++ -Werror build rc 0 (NEW, REF, DIAG).
 
 **The 1,115 split (DIAG 82fb80cf, reason text only, over ~/m8r5d9-r's 102 sources, `-templates=subst -check=templates`, 102
 units rc 0):** where dependentCall refuses with "a call with a type-dependent argument or a dependent-name callee" (either
