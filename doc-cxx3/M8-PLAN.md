@@ -12095,7 +12095,11 @@ non-scalar member +351, an explicit-argument call +111; qualified unresolved -1,
 -O0/1/2 = .expected; REF/NEW `-S` under the flag 0 lines on four targets -O0/1/2; -check 6 members covered, frame/made 6 equal,
 2 classes 0 replayed - **REF the same**: its members were covered before the step, so the probe does not tell it apart.
 **Gate (Linux, 63b4c789):** g++ -Werror rc 0; the FULL self-compile **102 of 102** (205 s); static gates with --check all rc 0.
-GATE_TAIL
+identical.sh plain against REF -O0/1/2: x86_64-windows+x86_64-linux 9,657 / 0 differ, arm64-darwin+tms6747 6,438 / 0 (the probe
+among them); run.sh **1,439 / 0** plain and under the flag; **tests/subst.sh 0 failed** (self 102/102, ceiling 26/26).
+**Owed by name:** identical.sh under `-templates=subst` (iA reached its slot at the hour's end and was stopped by PID; iB not
+run), cl, names.sh, overload.sh, clang's .expected; the choosers' "returning a class or a reference" widened for the argument
+call, not begun. No accepted lines, no wave-expected rows.
 
 ## Owed defects found by R5 lanes
 
