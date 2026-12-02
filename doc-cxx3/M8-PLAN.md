@@ -12521,6 +12521,35 @@ g++ build on 8870898d; run.sh under the flag; subst.sh without the record; ident
 `-templates=subst`; cl, names.sh, overload.sh, clang's .expected. No probe written (no src/ change of the lane's
 own beyond 8870898d). No accepted lines, no wave-expected rows.
 
+## R5, slice R5-m: step 8 (the made differ) (lane m8r5m13, 2026-12-02)
+
+**The +59, in one sentence:** they differ only in what -check's made comparison can read - "replayed: an exception specification
+or landing pads" is not a comparison but madeFromRead's reason for declining a read that is noexcept, has a specification or pads,
+so madeWithoutReplay replays that body; at REF those 59 `<atomic>` noexcept bodies stopped one stage earlier on "frame differ"
+(memberFrame returns there), and fde55e93 made their frames equal, so they reach the made stage under the same label as REF's 252.
+**772545ed (-check only):** where madeFromRead declines a body for its marks and the shell is equal, memberFrame carries the read's
+marks onto the made function (noexcept, specification, pads - the read's or guardsOwed's - `this`, inline) and holds them as
+madeApart does: census "made: member: replayed for its marks, carried: equal | apart: <what>". What the comparison needed was
+those marks; no effect without -check. One body's two dumps: `_ZNSt13__atomic_baseIPKSbIcEE5storeES2_NSt12memory_orderE`
+(noexcept, OptStrings.cpp) under the flag is the same bytes from NEW and REF, and OptStrings.s whole is NEW = REF - it replays.
+
+**THE MEASURE (x86_64-linux, NEW 772545ed, REF 7313370d, over the same 102 sources):** -check 102 of 102 rc 0, classes 79,955 /
+0; frame differ 0 (REF 59); made differ 311 (REF 252), all "replayed: an exception specification or landing pads", and **311 of
+311 "replayed for its marks, carried: equal"** - the 59 extra rows and REF's 252 alike are shown equal (by unit Driver 80, Lowering
+61, OptStrings 46, OptTable 44, main 42, the rest 17). **Falling back without -check: NEW 61,907 vs REF 61,948** (members 22,895 vs
+22,936), both 102 rc 0.
+
+**Gate (Linux, NEW against REF 7313370d):** g++ -Werror rc 0; run.sh under the flag **1,442/0**, plain **1,442/0**; self-compile
+stage 0 **102 of 102** (171 s); identical.sh four targets -O0/1/2 under the flag 16,140 compared, 12 differ - all the probe (REF
+refuses its E5), 0 the probe excepted, plain **16,140 compared, 0 differ**; static: comments 0, memory-gate, ast-residue,
+replay-residue, ide rc 0, exclusions --check 0 uncited / 0 stale after 63156ccb (Templates.cpp's five citations +8; outside 554,
+broken 95 = baseline); subst.sh SUBST_RECORD=1 0 failed, `tests/subst-cases.ceiling` re-recorded (2754c43f: the probe's bodies,
+unread 17 unchanged). The probe's names on x86_64-linux: NEW 36 = g++ 36, plain = under the flag, the one line apart the
+personality's spelling (`DW.ref.__gxx_personality_v0` beside `__gxx_personality_v0`), not a mangled name - no .nonames.
+**Owed:** cl, names.sh, overload.sh, clang's .expected for the probe. Scripts
+`boxkit/m8r5m13-{ship,build,cen,gate,chain,dump}.sh`. No accepted lines, no wave-expected rows.
+
+## Owed defects found by R5 lanes
 
 **Lane m8def1, 2026-12-01 (Windows only, cl, clang 19.1.5 the oracle): two refusals stricter than the standard, mended.**
 (a) `s.push("hi")` for `push(const T &)` of T = `const char *` (m8r5i3): main 92386000 refused "argument 2 of 'push' is
