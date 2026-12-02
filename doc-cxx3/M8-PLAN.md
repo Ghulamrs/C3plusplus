@@ -12614,7 +12614,10 @@ parameter's static member (`KeyOf::get(nodeValue(n))`, returning `const K &`).**
 321ecb38; census without the check over the same sources): **falling back 56,488 -> 56,488, 0 bodies would be made by this
 shape alone; the 827 move to "...; its callee a free function" (815 -> 1,642, Linux's R5-c row) and the 42 to "a class
 temporary of a member type: a call a function template may answer over a call that returns a reference ..." (353 -> 395)**;
-"qualified name, unresolved" 894 -> 12 (the `std::move` row's); classes 79,914 / 0 replayed, frame differ 0.
+"qualified name, unresolved" 894 -> 12 (the `std::move` row's); classes 79,914 / 0 replayed, frame differ 0. By reading, not
+measured: the call those 827 show next is likely `nodeValue(n)` - the bound class's own static member (`static V &nodeValue(
+__tree_link *)`, include/__tree:227) whose call is type-dependent by its return type, so `staticOfBound` (which asks
+`nondependentCall` empty) does not take it and calleeShape names it "a free function" - a Windows-side R5-c step, not Linux's.
 **Not made in this lane, by name:** making `order::less` alone makes nothing (above); the 827 need it together with the
 free-function row's shape the same bodies show next (Linux's R5-c) and, for `order::less`'s own arguments, a call argument
 returning a reference (`KeyOf::get` returns `const K &`; `callArgTypes` refuses "a call ... that returns a reference", the
