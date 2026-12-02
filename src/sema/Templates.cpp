@@ -2288,7 +2288,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
                f.find_first_of(":<") == std::string::npos && p_.lookup_.overloadsOf(madeClass->tag() + "::" + f) != nullptr;
     };
-    bool classBound = false, diagQual = false;
+    bool classBound = false;
     for (std::size_t q = 0; q < s.to.size(); q++) classBound = classBound || boundTo(s.to[q])->isStructOrUnion();
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     for (int pass = 1; pass <= 2; pass++)
@@ -2443,11 +2443,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     continue;
                 }
                 why = dependentCall(id, s, *calls, &chosen);
-                if (why == DependentArgument && p_.syntaxTree_.node(callee).kind == Kind::Name && p_.syntaxTree_.text(callee).find("::") != std::string::npos &&
-                    p_.resolutions_.count(callee.v) == 0 && p_.qualifiedFound_.count(callee.v) == 0) {
-                    diagQual = true;     // DIAG m8r5c26 (not for merge): the qualified callee unresolved passed, to see the next first reason
-                    continue;
-                }
                 if (why == DeducedCall) { requests->push_back(id); continue; }
                 if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
@@ -2548,7 +2543,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (n.kind == Kind::Var && declared != nullptr && declared->unqualified()->isEnumeration() && Parser::underRead(declared->unqualified()->tag()))
             return "a 'var' of the read's own local enumeration, which the replay declares anew";
     }
-    if (diagQual) return "DIAG m8r5c26: nothing else refused but the qualified callee unresolved";
     for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();
 }
