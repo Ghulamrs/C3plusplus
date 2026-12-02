@@ -12175,3 +12175,23 @@ before 05e60ba4 lands. Probe `template-subst-membertemp-null` (literal 0 and 0x0
 19.1.5 on Windows = cxx3 plain = under `-templates=subst`, -O0 and -O2: "-1 6 4 6 9", ledger 0/0/0/0/0** (LF); its own bodies
 are not the returned shape (frame equal). run.sh, overload.sh and exclusions were not run: GATE-WINDOWS-BUSY.txt stood from
 04:17 past the lane's hour (the chain refused at 40 turns). Owed: the frame fix, then everything the brief lists.
+
+## R5, slice R5-e: a member type's temporary from a literal 0 (lane m8r5c23, 2026-12-02)
+
+Base b8722c30, Windows only (cl /W4 /WX), log `boxkit/m8r5c23-handover.md`, scripts `boxkit/m8r5c23-{wb,chain,ws,probe}.sh`.
+**src/ 18 lines added, 6 deleted** (Templates.cpp/.h, ParserExpr.cpp). ddbbd66b's diagnostic needs no revert commit: 05e60ba4
+already took it out. **The cause of the missing slot:** the read takes `iterator(0, b_, nb_, nb_)` for a dependent-name call
+and logs no frame step, while the replay, knowing `iterator` a trivially copyable class (so `return` does not build in place,
+`builtInPlace` false), makes a temporary in a slot of its own (`allocateFrameSlot`'s 'a') and copies its bytes to the caller -
+the replay does not elide here, so the read must lay that slot. Eliding it is allowed by [class.copy]/31 and is what clang
+and cl do, but the frame check holds the made body to the replay's code, and the replay's is the copy.
+**448f9760:** the read logs 'T' (the callee's node in `serial`) at an unqualified dependent-name call; `layFrame` turns it into
+the replay's 'a' of the class where `memberTypeCalled` (memberTypeTemporary's first test, factored out) names a class under
+the binding, and into no step otherwise - as 'D' and 'C' are. **cb6c60b0:** the probe `template-subst-membertemp-null` adds
+`hop stop() { return hop(0, b_, nb_, nb_); }`, a four-member class with a converting constructor template returned by value,
+as `__hash_table::end()` (its earlier `from(j)` passed the array `slots`, which the read refuses first).
+**Measured:** cl /W4 /WX 0 warnings at cb6c60b0 (465 s). Nothing else: GATE-WINDOWS-BUSY.txt (gate m6dw67g) stood 04:43-05:17
+and again from 05:25 past the lane's hour. **Owed, all of it:** the census frame differ (bar: 9) and falling back against REF
+c34f6cc9 over the same sources, classes 0 replayed; the probe's .expected (now one line more, "22", from clang 19.1.5 on
+Windows) and its plain/flag -O0/-O2 runs; run.sh both ways; overload.sh both ways; exclusions --check (Templates.cpp citations
+past line ~1320 move +5, past ~3285 +10; ParserExpr.cpp past 1149 +1); then Linux's list. Not for merge until measured.
