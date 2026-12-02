@@ -13335,3 +13335,33 @@ unmarked, the likeliest cause, unmeasured).
 **Owed by name:** the split of the 798 calls by their own arguments, and the largest cause made (falling back WITHOUT -check
 NEW vs REF); a probe under lifetime.h for it; cl, names.sh, overload.sh (Windows); clang's .expected for both earlier probes.
 No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: an unmarked argument (step 6) (lane m8r5d10, 2026-12-02)
+
+Base 9afae0d7, Linux only; REF = 9afae0d7; log `boxkit/m8r5d10-handover.md`, scripts `boxkit/m8r5d10-*.sh`. **No src/ change
+lands: the tree ends equal to 9afae0d7** (DIAG 9d28a90d, reverted in 0a93200b). Lines touched: only dependentArgumentCause's
+last `return` (the DIAG), reverted; dependentCall and m8r5c33's function-object road untouched.
+
+**The 798 "no argument marked; its callee a free function" calls, split (DIAG over ~/m8r5d10-r's 102 sources at 9afae0d7,
+`-templates=subst -check=templates`, 102 units rc 0):** in every one the only marked child is the callee, TypeDependent with no
+DependentName, and **none is a free function**. 750 member bodies (and 2 more with no argument): the callee a name the read
+resolved as a **data member of a dependent type**, the call's record the read's `$pattern$` call through a dependent callee
+(a function of no parameters and a dependent return), its one argument a call of a dependent type - a Call node, which the read
+never marks. 48 function bodies: the callee a **local (a parameter) of a dependent type**, its arguments `*a`, `a[i]` (23 two
+unary, 15 two subscripts, 8 mixed, 2 one unary) - Unary and Subscript nodes, also never marked. So the split by argument is: 0
+a pointer or reference to a dependent type (a probe of `g(p)`, `g(ptr)`, `g(this)`, `g(arr)`, `g(&v)` over `T *`, `T[2]` never
+reaches the row - dependentOperand marks a pointer: m8r5d9's likeliest cause is refuted), 0 a dependent member access, 0 a
+this-relative call, 0 a literal-only call of a function template; 798 an unmarked non-Name argument of a call through an
+object; and by callee 0 template, 0 overload set, 0 single free function. **The largest cause in one sentence: a function
+object of a dependent type called by name - a data member (750) or a parameter (48) - which calleeShape calls "a free
+function" because its last test reads only hasThis, owner and `::`.** That is lane m8r5c33's road (function objects called by
+name in dependentCall), so it is not made here. A separate row the DIAG also caught: 640 member bodies "no argument marked"
+over a callee name the read did not resolve (`f(*a, *b)` 556, `f(c ? x : y, *b)` 84), "its callee a name, unresolved".
+
+**At 9afae0d7 (the census env, x86_64-linux):** under -check falling back 105,401 (functions 5,135, members 62,134,
+sfinae-trials 35,074), classes 81,333 made / 0 replayed; without -check (REF = NEW, no src/ change) **falling back 53,724** (functions 1,122, members 14,503, member-templates 1,403,
+sfinae-trials 35,045, defaults 986, constexpr-ahead 665), classes 81,333 / 0, 102 units rc 0 - 0 bodies made this step.
+
+**Owed by name:** calleeShape naming a data member or a local called as such (the census only; after m8r5c33 lands, to avoid a
+conflict); the 798 made on m8r5c33's road; the 640 unresolved-callee calls; cl, names.sh, overload.sh (Windows); clang's
+.expected for both earlier probes. No accepted lines, no wave-expected rows.
