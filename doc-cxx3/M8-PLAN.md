@@ -12590,5 +12590,6 @@ struct, `operator*`, `operator->`, const, a static member): **clang 19.1.5 on Wi
 -O2: "9 9 7 1.5 16"** (LF); under the check 3 covered, frame / shell / made equal 3. **Census without the check (dc563668):
 the reason 924 -> 0; falling back 56,506 -> 56,483 - 23 bodies made; the other 901 move to "a bound class's member other
 than a scalar ..." (799 -> 1,700)** - `value` of a class V (a pair), reached by reference (`V &operator*`), which that test
-reads as a copy. That is the next step. CHECK-CENSUS
+reads as a copy. That is the next step. **With `-check=templates` (dc563668): frame differ 0, classes 79,914 / 0
+replayed, made differ 311 + 13 as bff71aeb's** (102 units rc 0).
 **Owed:** run.sh and overload.sh at dc563668 both ways; exclusions --check on the final tree; Linux's list.
