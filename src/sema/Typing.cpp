@@ -201,9 +201,9 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     // A case label's value as the parser folded it ([stmt.switch]/2), on the `case` node.
     const auto cs = p_.caseFacts_.find(id.v);
     if (cs != p_.caseFacts_.end() && !cs->second.isDefault) tree_.setFolded(t, cs->second.value, TypeId());
-    std::unordered_map<std::uint32_t, std::size_t>::const_iterator lit = p_.literalTokens_.find(id.v);
+    std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator lit = p_.literalTokens_.find(id.v);
     if (lit != p_.literalTokens_.end()) {
-        const Token &token = p_.tokens_[lit->second];
+        const Token &token = lit->second.token;
         const auto str = p_.stringLiterals_.find(id.v);
         tree_.setLiteral(t, token, str == p_.stringLiterals_.end() ? std::string() : str->second.first);
         // An integer or character literal's value is a fact of the token; a floating one is its token's dvalue.
@@ -217,13 +217,12 @@ void Typer::record(syntax::NodeId id, TypedId t) {
 
 // [lex.icon] table 6 and [lex.fcon]: a literal's type from its token, the decimal ladder and the hex or octal one.
 const Type *Typer::literal(syntax::NodeId id) {
-    std::unordered_map<std::uint32_t, std::size_t>::const_iterator at = p_.literalTokens_.find(id.v);
+    std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator at = p_.literalTokens_.find(id.v);
     if (at == p_.literalTokens_.end()) return nullptr;
-    const Token &t = p_.tokens_[at->second];
+    const Token &t = at->second.token;
     TypeTable &types = p_.types_;
     if (t.kind == TokenKind::Str) {
-        const bool alone = at->second + 1 >= p_.tokens_.size() || p_.tokens_[at->second + 1].kind != TokenKind::Str;
-        if (!alone || t.wide || t.prefix != 0) return nullptr;     // adjacent pieces and wide units: not yet
+        if (!at->second.alone || t.wide || t.prefix != 0) return nullptr;     // adjacent pieces and wide units: not yet
         return types.arrayOf(types.withConst(types.get(Kind::Char)), static_cast<long long>(t.text.size()) + 1);
     }
     if (t.isFloat) return types.get(t.suffixF ? Kind::Float : t.suffixL ? Kind::LongDouble : Kind::Double);
@@ -564,7 +563,7 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         return "the folded value";
     const auto lit = p.literalTokens_.find(id);
     if ((lit != p.literalTokens_.end()) != (n.literal != 0)) return "the literal's token";
-    if (n.literal != 0 && tree.literal(t).pos != p.tokens_[lit->second].pos) return "the literal's token";
+    if (n.literal != 0 && tree.literal(t).pos != lit->second.token.pos) return "the literal's token";
     return std::string();
 }
 

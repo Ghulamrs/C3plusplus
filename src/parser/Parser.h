@@ -650,8 +650,9 @@ private:
         if (e) castTypes_[e->syntax().v] = to;
         return e;
     }
-    // A literal's token, and the type a C-style cast names, by node: what typing either reads.
-    std::unordered_map<std::uint32_t, std::size_t> literalTokens_;
+    // A literal's token as read (and whether no string piece follows it), and the type a C-style cast names, by node.
+    struct LiteralRead { Token token; bool alone; };
+    std::unordered_map<std::uint32_t, LiteralRead> literalTokens_;
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
     const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
     const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none

@@ -908,9 +908,9 @@ bool Templates::foldUnder(syntax::NodeId id, const std::map<std::string, int> &p
         return c != consts.end() && foldUnder(syntax::NodeId(static_cast<std::uint32_t>(c->second)),
  params, consts, depth + 1, out);
     } else if (n.kind == syntax::Kind::IntLit) {
-        const std::unordered_map<std::uint32_t, std::size_t>::const_iterator lit = p_.literalTokens_.find(id.v);
+        const std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator lit = p_.literalTokens_.find(id.v);
         if (lit == p_.literalTokens_.end()) return false;
-        const Token &t = p_.tokens_[lit->second];
+        const Token &t = lit->second.token;
         if (t.kind != TokenKind::Num || t.isFloat || t.isChar || t.suffixU || t.suffixL || t.suffixLL || t.value < 0) return false;
         *out = t.value;
     } else if ((n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary) && n.count == 1) {

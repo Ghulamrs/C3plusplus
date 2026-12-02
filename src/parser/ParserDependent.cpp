@@ -187,9 +187,9 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id) {
     }
     switch (s.kind) {
     case syntax::Kind::IntLit: {
-        const std::unordered_map<std::uint32_t, std::size_t>::const_iterator lit = literalTokens_.find(id.v);
+        const std::unordered_map<std::uint32_t, LiteralRead>::const_iterator lit = literalTokens_.find(id.v);
         if (lit == literalTokens_.end()) return nullptr;
-        const Token &t = tokens_[lit->second];
+        const Token &t = lit->second.token;
         if (t.isFloat || t.isChar || t.suffixU || t.suffixL || t.suffixLL || t.value < 0 || t.value > 2147483647LL) return nullptr;
         n.type = types_.get(Kind::Int), n.value = t.value;
         return depNode(n);
