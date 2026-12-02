@@ -958,12 +958,7 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     if ((st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 || st.node(call).count == 0 ||
         st.node(st.child(call, 0)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call ||
         r->second.symbol.empty() || r->second.indirect || r->second.hasThis || r->second.type == nullptr || !r->second.type->isFunction())
-        return std::string("a call through a value, a member or a class, or one the read did not resolve") + " {DIAG2 kT=" +    // DIAG m8r5c30
-               std::to_string((st.node(call).marks & syntax::TypeDependent) != 0) + " kD=" + std::to_string((st.node(call).marks & syntax::DependentName) != 0) +
-               " n=" + std::to_string(st.node(call).count) + (st.node(call).count == 0 ? std::string() : std::string(" c0=") + syntax::kindName(st.node(st.child(call, 0)).kind)) +
-               " r=" + (r == p_.resolutions_.end() ? std::string("none") : std::to_string(static_cast<int>(r->second.what)) + (r->second.symbol.empty() ? "/nosym" : "/sym") +
-               (r->second.indirect ? "/ind" : "") + (r->second.hasThis ? "/this" : "") + (r->second.type == nullptr ? "/null" : r->second.type->isFunction() ? "/fn" : "/notfn")) +
-               (st.node(call).count == 0 ? std::string() : " @ " + p_.src_.where(st.node(call).loc)) + "}";
+        return "a call through a value, a member or a class, or one the read did not resolve";
     const Type &f = *r->second.type;
     bool scalars = !f.isVariadicFn() && (f.returns()->isVoid() || f.returns()->isScalar());
     for (std::size_t q = 0; q < f.params().size(); q++) scalars = scalars && f.params()[q]->isScalar();
