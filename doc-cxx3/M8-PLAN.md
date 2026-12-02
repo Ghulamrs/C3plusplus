@@ -13396,7 +13396,9 @@ raise), replay-residue 35/14/24/6, ide up to date, exclusions 11 uncited / 11 st
 **identical.sh against REF -O0/1/2: x86_64-linux and x86_64-windows 9,837 compared 0 differ plain and under -templates=subst;
 arm64-darwin and tms6747 6,558 compared 0 differ both ways.** tests/subst.sh 0 failed (run -O0/-O2 1,459 / 0; typed.sh 1,084 / 0
 both; self 102 of 102; ceilings cases 17 / 17, self 26 / 26) with the advisory "2 counts are below the record" - the door's
-bodies moved, so the ceiling is re-recorded in its own commit if the record run ends in the hour, else owed.
+bodies moved; the re-record (`SUBST_RECORD=1 sh tests/subst.sh bodies self`) queued behind the gate past the hour and was stopped,
+so **the ceiling re-record is owed**, its own commit. Static at 080c8ce7: exclusions 0 uncited / 0 stale (outside() 554 =
+baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 35/14/24/6, ide up to date.
 
-**Owed by name:** the 84 (a call of a function template among the cast's arguments); cl, names.sh, overload.sh (Windows);
+**Owed by name:** the subst-cases ceiling re-record; the 84 (a call of a function template among the cast's arguments); cl, names.sh, overload.sh (Windows);
 clang's .expected for the probe. No accepted lines, no wave-expected rows.
