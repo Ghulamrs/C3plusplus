@@ -988,35 +988,7 @@ std::string Templates::dependentArgumentCause(syntax::NodeId call) const {
                  : r->second.what == Parser::Resolved::Member ? ", a data member" : ", resolved otherwise";
         return why;
     }
-    std::string d = " - no argument marked; DIAG callee";
-    const syntax::NodeId f = st.child(call, 0);
-    const std::uint32_t fm = st.node(f).marks;
-    d += (fm & syntax::TypeDependent) != 0 ? " T" : " -", d += (fm & syntax::DependentName) != 0 ? "D" : "-";
-    d += (fm & syntax::ValueDependent) != 0 ? "V" : "-";
-    d += fnTemplates_.count(written) != 0 ? " fntemplate" : " nottemplate";
-    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator fr = p_.resolutions_.find(f.v), cr = p_.resolutions_.find(call.v);
-    for (int w = 0; w < 2; w++) {
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator x = w == 0 ? fr : cr;
-        d += w == 0 ? " name:" : " call:";
-        if (x == p_.resolutions_.end()) { d += "none"; continue; }
-        d += "w" + std::to_string(static_cast<int>(x->second.what)) + (x->second.symbol.empty() ? " nosym" : " sym");
-        const Type *t = x->second.type;
-        d += t == nullptr ? " notype" : p_.dependentType(t) ? " deptype" : " type";
-        if (t != nullptr && t->isFunction()) {
-            d += " fn" + std::to_string(t->params().size());
-            d += p_.dependentType(t->returns()) ? " depret" : "";
-            for (std::size_t q = 0; q < t->params().size(); q++) if (p_.dependentType(t->params()[q])) { d += " depparam"; break; }
-        }
-    }
-    d += " args" + std::to_string(st.node(call).count - 1) + ":";
-    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
-        const syntax::NodeId a = st.child(call, c);
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
-        d += std::string(" ") + syntax::kindName(st.node(a).kind);
-        if (r != p_.resolutions_.end()) d += "/w" + std::to_string(static_cast<int>(r->second.what)) +
-                                             (r->second.type != nullptr && p_.dependentType(r->second.type) ? "/dep" : "");
-    }
-    return d;
+    return " - no argument marked";
 }
 
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
