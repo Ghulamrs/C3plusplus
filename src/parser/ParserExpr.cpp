@@ -3054,9 +3054,14 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
     st.active = false;
     std::vector<syntax::NodeId> kids(1, st.operand);
     switch (st.kind) {
-        case syntax::Kind::Call:
+        case syntax::Kind::Call: {
             kids.insert(kids.end(), callArgs_.begin(), callArgs_.end());
-            return note(std::move(n), syntax::Kind::Call, "", st.pos, kids);
+            ExprPtr c = note(std::move(n), syntax::Kind::Call, "", st.pos, kids);
+            // `o.f()` over a dependent `o`: the replay's slot for a class it returns, if bound to one (R5-c, layFrame's 'M').
+            if (patternBody_ && st.unlaid && st.operand.valid() && syntaxTree_.node(st.operand).kind == syntax::Kind::Member)
+                logFrame('M', nullptr, 0, frameSize_, static_cast<int>(syn(c).v));
+            return c;
+        }
         case syntax::Kind::Subscript:
             kids.push_back(st.index);
             return note(std::move(n), syntax::Kind::Subscript, "", st.pos, kids);
@@ -3093,6 +3098,7 @@ ExprPtr Parser::postfix() {
         if (peek().is("(") && dependentOperand(n->type(), false) && !n->type()->isFunction()) {
             at_++;
             n = finishCall("a dependent callee", "$pattern$", std::move(n), dependentResult(), std::vector<const Type *>(), true, pos);
+            step.unlaid = true;
             continue;
         }
 

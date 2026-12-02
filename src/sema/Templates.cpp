@@ -3423,7 +3423,8 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
 // **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
 // replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
 // the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
-std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut) {
+std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut,
+                                const Bound *b) {
     struct Frame { int size, align; std::vector<Parser::FreeSlot> free; };
     Frame now = { 0, 16, std::vector<Parser::FreeSlot>() };
     int nested = 0, passed = 0;
@@ -3458,6 +3459,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const Type *u = memberTypeCalled(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s);
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+        }
+        if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
+            if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
+            const Type *fn = b->members.at(static_cast<std::uint32_t>(r.serial));
+            if (fn == nullptr || !fn->isFunction() || !fn->returns()->isStructOrUnion()) continue;
+            r.kind = 'a', r.type = fn->returns(), r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;
@@ -3551,7 +3558,9 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
     int raised = 0;
     std::vector<int> laid;
-    const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
+                                       b != bound_.end() ? &b->second : nullptr);
     const std::string where = p_.src_.where(p_.tokens_[body.start].pos);
     frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
     const std::string place = where + ": ";     // a guarded member's frame or pads apart fail it
@@ -3731,7 +3740,8 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     std::vector<int> laid;
     const bool guarded = guards != nullptr && !guards->empty();
     const std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[sp.start], guards->size()) : readFrames_[sp.start];
-    *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid);
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(sp.symbol);
+    *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid, b != bound_.end() ? &b->second : nullptr);
     if (!why->empty()) return *why = "the frame: " + *why, false;
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
@@ -4282,7 +4292,7 @@ void Templates::instantiatePending() {
                     if (bound != bound_.end()) {
                         int raised = 0;
                         std::vector<int> laid;
-                        std::string apart = layFrame(readFrames_[sp.start], replayed, bound->second.s, startAlign, &raised, &laid);
+                        std::string apart = layFrame(readFrames_[sp.start], replayed, bound->second.s, startAlign, &raised, &laid, &bound->second);
                         const std::map<std::string, int>::const_iterator has = p_.frameAligns_.find(sp.symbol);
                         const int alignHas = has != p_.frameAligns_.end() ? has->second : 0;
                         if (apart.empty() && std::max(alignHad, raised) != alignHas) apart = "the frame's alignment";

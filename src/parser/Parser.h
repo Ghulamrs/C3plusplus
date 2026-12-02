@@ -573,7 +573,8 @@ private:
         std::size_t pos, nameAt;
         syntax::NodeId operand, index;
         unsigned argGen;
-        PostfixStep() : active(false), kind(syntax::Kind::Other), pos(0), nameAt(0), argGen(0) {}
+        bool unlaid;     // a read's dependent callee called: no result slot laid (layFrame's 'M')
+        PostfixStep() : active(false), kind(syntax::Kind::Other), pos(0), nameAt(0), argGen(0), unlaid(false) {}
     };
     PostfixStep beginPostfix(const ExprPtr &n) const;
     ExprPtr notePostfix(ExprPtr n, PostfixStep &st);
