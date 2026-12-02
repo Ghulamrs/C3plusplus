@@ -12483,3 +12483,15 @@ shape. Not committed; kept as `boxkit/m8r5ba3-cast.patch`. **Owed:** the 924 spl
 record's presence, the target class bound or made or nested) before a mend; names.sh at 41f12ed0; Linux's list (identical four
 targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates). Scripts
 `boxkit/m8r5ba3-{wb,wj,ws,first,chain1,chain2,chain4}.sh`.
+
+## R5, slice R5-d: step 3 (lane m8r5d5, 2026-12-02)
+
+**The census at main (683f5082), split again (counts only).** x86_64-linux self-host, 102 units rc 0, `-templates=subst
+-check=templates` with the census env (`boxkit/m8r5d5-gate.sh kr`, `m8r5d5-sum.sh`; REF's exe over the lane's sources): **"over
+a class's object" 812 first reasons** (functions 411, members 401) - the 3,895 of step 2 were x86_64-windows's before R5-f's
+returns and the access step landed. By kind: **binary 249** (`==` 174: a reference of a class not bound 133, a reference of a
+bound class 35, `*p` of a bound class 6; `<` 75, a reference of a bound class) - every one an operator a function template of
+that name deduces for (`<string>`'s, `<utility>`'s, `<vector>`'s), the largest of R5-d's own kinds; **a return 451** (R5-f's:
+a type the binding does not carry 244, by reference to another class through a call's element 181, by value 21, through a unary
+5); **assign `=` 94** (an element of a call 52, of a member 32, `*p` of a class not bound 9, of a unary 1); **unary 18** (`!` 12,
+`--` 3, `*` 2, `++` 1). Classes 79,953 made / 0 replayed; falling back 105,549; frame differ 72, made differ 252.
