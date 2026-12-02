@@ -11640,3 +11640,42 @@ NEW = REF (bf245beb) over its sources, every number and sum as above; self-host 
 replayed 0 (one more class over the larger sources, both compilers), falling back 105,485, frame differ 6, class differ 75, differ
 and why-not sums equal. **Both parts hold; tools/replay-residue.baseline recorded at 53.** **Still owed:** run.sh and overload.sh both ways at
 59d984b0, run.sh plain at 88d74892 (the hour ended first).
+
+## R3, slice 3R-k: step 5 (closed) (lane m8r3rs, 2026-12-02)
+
+Base 3da1eacd. **Windows only** (cl). Commits **dfee1e6c** (step 5; src/ Templates.cpp +4 / -20) and **c71cb9c6** (step 6; Templates.cpp
++5 / -5), built and measured together as one tree.
+- **The owed, at 3da1eacd (which holds 59d984b0's code; x86_64-windows):** cl /W4 /WX 0 warnings; run.sh **1,392 passed, 0 failed**
+  plain and under `-templates=subst` (each alone); overload.sh **46 / 0** both ways.
+- **Step 5: classShape's second scan from the held bodies.** The second scan stepped over a member function's body and a constructor's
+  mem-initialisers by the tokens around them (`{` after `)`/`const`/`volatile`/`override`/`noexcept`, ctorAt's scan back for the own
+  name). It now skips the spans the parser recorded (MemberRecord::bodyFrom/bodyTo, step 4's `heldBodies`), as the first scan
+  does; ctorAt is deleted. 6 token lines go. Where they may part is step 4a's list (a body after a trailing return or a
+  function-try-block now skipped; a lambda's body in a data member's initialiser now read).
+- **Step 6: readStands from the record.** Each plain member enumeration's name was `p_.tokens_[e + 1]` after its `enum`; it is the
+  record's `enumTag` (3R-e's, set by enumSpecifier). 3 token lines go.
+
+**THE MEASURE: tools/replay-residue tokens 53 -> 44** (at-jumps 14, binds 24, trials 6; `--record` at c71cb9c6's tree on the box,
+`--check` rc 0). **Suite census -check over c71cb9c6's sources, NEW (c71cb9c6) = REF (3da1eacd):** 1,428 units, 401 nonzero (set sum
+03e620e6b20a), made 2,733 / replayed 23 / again 0, falling back 8,569, frame differ 0, class differ 31, differ md5 a3fcc4e9b182, why-not
+md5 1ccaab7f5767. **Gate (Windows, cl):** cl /W4 /WX **0 warnings** (3da1eacd, 88d74892, c71cb9c6); exclusions **131 sites, 0 uncited,
+0 stale** (Templates.cpp 6278 -> 6262, 5982 -> 5966). **Self-host census -check over c71cb9c6's 102 sources, NEW = REF (3da1eacd):**
+102 units all rc 0, made 79,831 / replayed 0 / again 0, falling back 105,479, frame differ 6, class differ 75, differ md5 a03c891dff48,
+why-not md5 c908045caef0. **Not run (the hour):** run.sh and overload.sh at c71cb9c6 either way; run.sh plain at 88d74892 was started
+last (07:04) and its result is in `boxkit/m8r3rs-handover.md`.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, comments /
+memory / ast-residue. No accepted lines, no wave-expected rows. Scripts `boxkit/m8r3rs-{chain1,chain4,chain5,wb,wj,ws,cen}.sh`.
+
+## R3, slice 3R-l: the list (lane m8r3rs, 2026-12-02)
+
+The 44 token lines at c71cb9c6, by function (counts only); 3R-l closes at 15.
+- **3R-k's, left in classShape (11):** the first scan's token read and its `operator` look-back (2); ownId, the primary's own id over
+  its parameters in order (2); the second scan's token read, its `;`/`}` head reset, the `static_assert` test, a pack's name in a
+  member enumeration and a non-type parameter's name with its `[N]` test (6); memberAt, a data member's place (1).
+- **aliasedClass (5):** the alias step, 3R-k's "from the alias's pattern".
+- **staticShape (11) and staticsFromRead (1):** 3R-d's, which the row counted deleted and which stand.
+- **makeClass (3):** a base named through a parameter, counted. **instantiate (3):** a trailing `->` in a function template's head.
+  **madeMember (1):** `constexpr` before the `(`.
+- **A token's position for a message or a note (5):** memberFrame 2, constantsHeld 1, tallyRead 1, Lookup::refuseInlineAmbiguity 1.
+  **A literal's spelling (4):** foldUnder 1, Typer::record 1, Typer::literal 2.
+At-jumps 14, binds 24, trials 6 are not 3R-k's (none is in classShape); re-entries inside a made class not measured here.
