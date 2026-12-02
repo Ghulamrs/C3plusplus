@@ -5570,16 +5570,15 @@ bool Templates::idUnder(const Substituted &s, const Type *e, std::string *name, 
 // Slice 3t: an alias template whose type-id is a class template's id over the alias's type parameters in order (`using A = B<T>;`):
 // that template, whose specialization the replay's `C<T>` reaches through the alias; end() for any other alias.
 std::map<std::string, TemplateDecl>::const_iterator Templates::aliasedClass(const TemplateDecl &a) const {
-    std::size_t t = a.aliasAt + (p_.tokens_[a.aliasAt].is("::") ? 1 : 0);
-    while (t + 2 < p_.tokens_.size() && p_.tokens_[t + 1].is("::")) t += 2;
     const std::size_t n = a.params.size();
-    const std::map<std::string, TemplateDecl>::const_iterator c = p_.findTemplate(p_.tokens_[t].text);
+    if (a.aliasOf.empty()) return templates_.end();     // the parser's record of the type-id's shape
+    const std::map<std::string, TemplateDecl>::const_iterator c = p_.findTemplate(a.aliasOf);
     if (c == templates_.end() || !c->second.isClass || c->second.isAlias || c->second.ttParam >= 0 || c->first != c->second.name ||
-        c->second.params.size() != n || t + 2 * n + 2 >= p_.tokens_.size() || !p_.tokens_[t + 1].is("<") || !p_.tokens_[t + 2 * n + 2].is(";"))
+        c->second.params.size() != n)
         return templates_.end();
     for (std::size_t q = 0; q < n; q++)
         if (a.params[q].isPack || a.params[q].isTemplate || a.params[q].type != nullptr || c->second.params[q].isPack || c->second.params[q].isTemplate ||
-            c->second.params[q].type != nullptr || p_.tokens_[t + 2 + 2 * q].text != a.params[q].name || !p_.tokens_[t + 3 + 2 * q].is(q + 1 < n ? "," : ">"))
+            c->second.params[q].type != nullptr)
             return templates_.end();
     return c;
 }

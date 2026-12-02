@@ -388,6 +388,7 @@ private:
         return lookup_.findLocal(name) == nullptr && lookup_.findGlobal(name) == nullptr;
     }
     bool templateDeclaration();
+    std::string aliasOfClass(const TemplateDecl &decl) const;
     // `allowUnnamed` for a template template parameter's own list, whose names nothing refers to.
     void templateParameters(std::vector<TemplateParam> &params, bool allowUnnamed = false);
     // ---- Template template parameters, [temp.param]/1 and [temp.arg.template] ----

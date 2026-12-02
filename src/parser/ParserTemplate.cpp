@@ -465,7 +465,7 @@ bool Parser::templateDeclaration() {
         at_++;
         decl.name = expectIdent("the alias template's name");
         expect("=");
-        decl.aliasAt = at_;
+        decl.aliasAt = at_, decl.aliasOf = aliasOfClass(decl);
         decl.isAlias = decl.isClass = decl.defined = true;
         decl.ns = namespacePrefix();
         if (tmpl_.templates_.count(decl.name) != 0)
@@ -2335,4 +2335,15 @@ bool Parser::dependentType(const Type *t) const {
         return false;
     }
     return false;
+}
+
+// 3R-l: an alias's type-id `[::][N::]B<T, U>;` over the alias's own parameters in order, read where the alias is: B as written.
+std::string Parser::aliasOfClass(const TemplateDecl &decl) const {
+    std::size_t t = at_ + (tokens_[at_].is("::") ? 1 : 0);
+    const std::size_t n = decl.params.size();
+    while (t + 2 < tokens_.size() && tokens_[t + 1].is("::")) t += 2;
+    bool over = t + 2 * n + 2 < tokens_.size() && tokens_[t + 1].is("<") && tokens_[t + 2 * n + 2].is(";");
+    for (std::size_t q = 0; over && q < n; q++)
+        over = tokens_[t + 2 + 2 * q].text == decl.params[q].name && tokens_[t + 3 + 2 * q].is(q + 1 < n ? "," : ">");
+    return over ? tokens_[t].text : std::string();
 }
