@@ -431,6 +431,8 @@ public:
     std::string typedefsCarried(std::size_t start, const Substituted &s, std::vector<const Type *> *wanted = nullptr);
     std::vector<std::pair<std::string, const Type *> > memberTypedefs(const std::string &owner, const std::string &injected, std::size_t from) const;
     std::map<std::size_t, std::vector<MemberRecord> > readOrder_;     // R3 3R-a: by start, each member declaration in order
+    std::map<std::size_t, std::size_t> readEnd_;     // 3R-l: by start, the read class's `}` (lastReadEnd_: readClassBody's last)
+    std::size_t lastReadEnd_ = 0;
     const std::vector<MemberRecord> &orderOf(std::size_t start) const;
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads

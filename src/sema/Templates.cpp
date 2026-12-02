@@ -3122,7 +3122,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
                 if (substitute_ && outermost && door != ReadOutOfLine) {
                     const std::size_t key = partial ? decl.partials[which].bodyAt : decl.afterParams;
-                    readClass_[key] = made;
+                    readClass_[key] = made, readEnd_[key] = lastReadEnd_;
                     readOwn_[key] = own;
                     if (partial) readPartials_.insert(made);
                     std::pair<std::string, std::vector<Signature> > &kept = readMembers_[key];
@@ -5232,7 +5232,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     const Type *made = partial
         ? p_.structOrUnionSpecifier(Kind::Struct, false)
         : p_.specifiers(&sc, &quals);
-    p_.readLayout_ = false;
+    p_.readLayout_ = false, lastReadEnd_ = p_.at_ - 1;     // the class's `}`
     p_.namespaceStack_ = outerStack;
     p_.angleSplit_ = outerAngle;
     p_.classInstantiationTag_.clear();
@@ -6484,9 +6484,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
     std::vector<std::pair<std::size_t, std::size_t> > nested;     // slice 3v: read where the class is made, not held apart (no bodies)
     if (bodies != nullptr) nested = nestedByPath(start);
     if (statics.empty() && typedefs.empty() && enums.empty() && nested.empty()) return;
-    std::size_t classEnd = start;     // the class's `}`: its own held bodies lie before it
-    for (int depth = 0; classEnd < p_.tokens_.size(); classEnd++)
-        if ((depth += p_.tokens_[classEnd].is("{") ? 1 : p_.tokens_[classEnd].is("}") ? -1 : 0) == 0 && p_.tokens_[classEnd].is("}")) break;
+    const std::size_t classEnd = readEnd_.at(start);     // the class's `}` as the read took it: its own held bodies lie before it
     std::vector<std::pair<std::size_t, std::size_t> > order;     // each one's token, its static's index (statics.size(): an enum, + 1 a typedef)
     for (std::size_t i = 0; i < statics.size(); i++) {
         bool cx = false;
@@ -7050,7 +7048,7 @@ void Templates::keepNested(const std::vector<MemberRecord> &order, const std::st
             const std::string &name = r.nestedNames[i].first, tag = readTag + "::" + name;
             const Type *read = p_.lookup_.findTypedef(p_.tagKey("struct", tag));
             if (read == nullptr || !read->isStructOrUnion() || read->tag() != tag) continue;     // the census's absent
-            readClass_[n.first] = read;
+            readClass_[n.first] = read, readEnd_[n.first] = n.second;
             std::pair<std::string, std::vector<Signature> > &kept = readMembers_[n.first];
             kept.first = tag, kept.second.clear();
             for (std::size_t f = functionsFrom; f < p_.lookup_.functions_.size(); f++)
