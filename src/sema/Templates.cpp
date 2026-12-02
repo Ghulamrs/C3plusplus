@@ -1808,26 +1808,6 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
     }
     if (st.node(c).kind != syntax::Kind::Name) return "other";
     const std::string &t = st.text(c);
-    if (!resolved && (st.node(c).marks & syntax::DependentName) == 0 && t.find("::") != std::string::npos) {     // DIAG m8r5c26
-        static std::string diag;
-        const std::string q = t.substr(0, t.rfind("::")), last = t.substr(t.rfind("::") + 2), qn = q.substr(0, q.find('<'));
-        const Type *own = s.to.empty() || s.to.back() == nullptr ? nullptr : (s.to.back()->isReference() ? s.to.back()->referent() : s.to.back())->unqualified();
-        bool args = false, base = false;
-        for (std::uint32_t k = 1; k < st.node(call).count; k++) args = args || (st.node(st.child(call, k)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
-        for (std::size_t k = 0; own != nullptr && own->isStructOrUnion() && k < own->bases().size(); k++)
-            base = base || own->bases()[k].type->unqualified()->tag().find(qn) != std::string::npos;
-        diag = std::string("a qualified name, unresolved:") + (p_.qualifiedFound_.count(c.v) != 0 ? " found recorded" : " no found");
-        diag += fnTemplates_.count(last.substr(0, last.find('<'))) != 0 ? ", a function template" : ", no function template";
-        diag += q.find('<') != std::string::npos ? (p_.isClassTemplate(qn) ? ", qualifier a class template-id" : ", qualifier a template-id")
-              : p_.lookup_.namespaces_.count(q) != 0 || q == "std" ? ", qualifier a namespace"
-              : own != nullptr && own->isStructOrUnion() && own->tag().find(q) != std::string::npos ? ", qualifier the bound class"
-              : p_.isClassTemplate(q) ? ", qualifier a class template's name" : p_.lookup_.findTypedef(q) != nullptr ? ", qualifier a type" : ", qualifier other";
-        diag += base ? ", a base of the bound class" : "";
-        diag += (st.node(c).marks & syntax::TypeDependent) != 0 ? ", callee type-dependent" : "";
-        diag += args ? ", an argument dependent" : ", no argument dependent";
-        diag += " [" + t + "]";
-        return diag.c_str();
-    }
     if (!resolved) return (st.node(c).marks & syntax::DependentName) != 0 ? "a dependent name" : t.find("::") != std::string::npos ? "a qualified name, unresolved" : "a name, unresolved";
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator k = p_.resolutions_.find(call.v);
     const Parser::Resolved &w = k != p_.resolutions_.end() ? k->second : r->second;
