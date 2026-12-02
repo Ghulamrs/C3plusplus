@@ -13434,3 +13434,69 @@ five Templates.cpp citations re-pointed +9 by reading the lines (f871c34c; the b
 src/ is 2f6464e6's.** Owed: why selfnode fails under the change (a class-returning or const-twin member call on a bound
 class), then the change again with run.sh both ways, exclusions --check, overload.sh both ways and the -check=templates census. **Owed to Linux:** identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, the static gates; names.sh.
+## R3, slice 3R-l: step 3, three of classShape's lines (lane m8r3ru, 2026-12-02)
+
+Base ef664678, Windows only (cl /W4 /WX 0 warnings, REF a cl build of main cc842014); log `boxkit/m8r3ru-handover.md`, scripts
+`boxkit/m8r3ru-{wb,wj,ws,cen,chain1}.sh`. **THE MEASURE: replay-residue tokens 35 -> 32** (at-jumps 14, binds 24, trials 6;
+--record and --check rc 0 at 68469212). **68469212:** memberAt reads `MemberRecord::dataNames` - each non-static data member's
+name and position, written where the parser declares it when the name stands before `;`, `,`, `[` or `=` (memberAt's own test);
+the second scan's `static_assert` test asks `MemberRecord::assertWritten`, set when the member declaration begins with it; the
+first scan's `operator` look-back is deleted - that scan asks only packs and template template parameters, a pack after
+`operator` is ill-formed and a template template parameter's id there is in `templateNamed_`. EXCLUSIONS: 23 ParserType.cpp
+citations re-pointed. **Census, x86_64-windows, `-templates=subst -check=templates`, NEW 68469212 = REF cc842014 over the same
+sources:** suite 1,458 units (401 nonzero, sum 03e620e6b20a), classes 2,839 made / 28 replayed / 0 again, falling back 9,075,
+frame differ 0, class differ 31, differ md5 162c3d6ff5aa, why-not md5 a617b30d5488; self-host 102 units rc 0, classes 80,529
+made / 0 replayed, falling back 105,922, frame differ 0, class differ 43, differ md5 bbbfbc8ee7dd, why-not md5 b9c8f62decaf.
+exclusions 131 sites 0 uncited / 0 stale (outside 554, broken 95, arm64 4); ast-residue --check passes. **tests/run.sh, alone: 1,422 passed, 0 failed
+plain and under `-templates=subst`** (1,044 printed, 374 refused as recorded); **overload.sh 46 / 0 both ways**.
+**Left of 3R-l's list (32):** classShape 8 - the first scan's read (1), ownId (2), the second scan's read, `;`/`}` reset and
+its three name tests (5); staticShape 11 and staticsFromRead 1; makeClass 3; instantiate 3; madeMember 1; positions 5.
+**The next step, planned (counts only):** ownId -2 from a record `templateArguments` writes - the name's index to its `>`'s
+and whether each argument is one parameter name, in order; the two scans -6 only together, from a parser record of each index
+where a name resolved to a pack, template or non-type parameter, with its context (expanded, counted, an id's argument, a whole
+`[N]`, a bound, a static's initialiser, an assert) - the scans become a walk over that record. staticShape's 11 (6363-6415) are
+one scan of the body for a static's `= init` and a constructor naming it; their record is StaticPlace's `after`/`end` plus a
+per-member "names a static" set the parser can write where it resolves the name.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the parser changed),
+g++ -Werror, subst.sh, comments/memory gates; names.sh.
+
+## R3, slice 3R-l: step 4, staticsFromRead's class end (lane m8r3rv, 2026-12-02)
+
+Base 592c9176, Windows only; log `boxkit/m8r3rv-handover.md`, scripts `boxkit/m8r3rv-{wb,wj,ws,cen,chain1}.sh`. **THE MEASURE:
+replay-residue tokens 32 -> 31 (by the source; the box's --check not run, below).** **4725393a:** staticsFromRead's depth walk
+for the class's `}` is `readEnd_.at(start)` - the `}` kept where readClassBody reads the class (`lastReadEnd_`, the token before
+`at_` after `specifiers`) and, for a nested class, keepNested's recorded `}`. EXCLUSIONS Templates.cpp 6520 -> 6518, 6816 -> 6814.
+**Measured:** cl /W4 /WX 0 warnings (210 s). **Not measured:** GATE-WINDOWS-BUSY.txt (gate m6dw69g) stood from 19:47 past the
+lane's hour, so replay-residue --check, exclusions --check, the censuses (suite, self-host NEW = REF) and run.sh / overload.sh
+both ways are owed before this lands.
+**The next step, planned (counts only): staticShape's 10 lines need one parser record and two tree walks.** laterInOrder (2):
+a `static` member's MemberRecord with a placed initialiser not `constexpr` (`start` and `placed`) and a typedef by `typedefsAt`;
+namedLater (5): a walk over the MemberRecords after the static, skipping a held body by `bodyFrom`/`bodyTo` and a laterInOrder
+record, asking a per-member record the parser writes as it reads - each identifier with whether `<` follows - in place of the
+token test (the template test stays at the use: templates_ then holds templates declared after the class); the initialiser scan
+(2): the identifiers under StaticPlace's `init` node; the enumerator scan (1): under each `listed` value node. Caution: the
+current namedLater does not skip mem-initialisers (only the `{` after `)`); a `bodyFrom` skip would - measure that first.
+**Owed:** the Windows checks above; then Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R3, slice 3R-l: step 5, 4725393a measured (lane m8r3rw, 2026-12-02)
+
+Base a11826e3, Windows only, src/ unchanged; log `boxkit/m8r3rw-handover.md`, scripts `boxkit/m8r3rw-{wb,wj,ws,cen,chain1}.sh`.
+**THE MEASURE: replay-residue tokens 31, `--check` rc 0 against the committed baseline at a11826e3** (at-jumps 14, binds 24,
+trials 6; --record the same). cl /W4 /WX 0 warnings (o a11826e3 135 s, REF p cc842014 135 s). exclusions 131 sites 0 uncited / 0
+stale (outside 554, broken 95, arm64 4); ast-residue --check passes. **Census, x86_64-windows, `-templates=subst -check=templates`:
+suite NEW a11826e3 = REF cc842014 over the same tests/cases** - 1,458 units (401 nonzero, sum 03e620e6b20a), classes 2,839 made /
+28 replayed / 0 again, falling back 9,075, frame differ 0, class differ 31, differ md5 162c3d6ff5aa, why-not md5 a617b30d5488;
+**self-host NEW a11826e3 = REF cc842014 over a11826e3's 102 sources**: 102 rc 0, classes 80,529 made / 0 replayed / 0 again,
+falling back 105,922, frame differ 0, class differ 43, differ md5 bbbfbc8ee7dd, why-not md5 b9c8f62decaf (step 3's numbers too).
+**tests/run.sh plain at a11826e3: 1,422 passed, 0 failed** (1,044 printed, 374 refused as recorded), **and under `-templates=subst` 1,422 / 0**; **overload.sh 46 agreed / 0 differed,
+plain and under the flag**.
+**Counted at a11826e3** (`p_.tokens_[` lines): Templates.cpp 30 + Lookup.cpp 1. **staticShape holds 11, not 10** - laterInOrder
+3 (its `;`/`(`/`{`/`=` walk and the two-line `=` and name test), namedLater 5, the initialiser scan 2, the enumerator scan 1;
+classShape 8; makeClass 3; instantiate 3; madeMember 1; positions 5. 3R-l's close at 15 is staticShape 11 and classShape's 8
+less 3 of the rest (31 - 19 = 12, or staticShape alone 20). **The next step, counts only:** laterInOrder (-3) from the records
+alone - a member declaration at `t` is "made in order" where its MemberRecord's `typedefsAt` holds typedefLate's answer or its
+`placed` holds a static with `init != 0` (an `= init`, not `{`) and `!cx` whose `after` is staticAt's - no token read; then
+namedLater (-5) as step 4 planned; the two scans (-3) by walking `StaticPlace::init` and `listed`'s nodes.
+**Owed:** Linux's list (identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.

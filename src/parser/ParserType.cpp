@@ -678,7 +678,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
-                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using"), 0, 0 });
+                                         lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using"), 0, 0, {},
+                                         peek().is("static_assert") });
             logging_ = &log->back();
         }
 
@@ -1127,6 +1128,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                 continue;
             }
 
+            const std::size_t declFrom = at_;
             Declared d = declarator(base);
 
             // A reference member has to be bound when the object is made, so it is
@@ -1204,6 +1206,10 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             }
             // [dcl.stc]/4: a static data member may be thread_local; nothing else in a class may.
             refuseThreadLocalHere(mquals.isThreadLocal, d.pos);
+            for (std::size_t i = declFrom; logging_ != nullptr && !memberIsFunction && i < at_ && i + 1 < tokens_.size(); i++)
+                if (tokens_[i].pos == d.pos && tokens_[i].text == d.name &&     // R3 3R-l: its name before `;`, `,`, `[` or `=`
+                    (tokens_[i + 1].is(";") || tokens_[i + 1].is(",") || tokens_[i + 1].is("[") || tokens_[i + 1].is("=")))
+                    logging_->dataNames.push_back(std::make_pair(d.name, d.pos));
 
             if (peek().is(":")) {
                 std::size_t cpos = peek().pos;
