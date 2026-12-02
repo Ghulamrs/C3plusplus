@@ -3197,6 +3197,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     Frame now = { 0, 16, std::vector<Parser::FreeSlot>() };
     int nested = 0, passed = 0;
     *raised = 0;
+    apartAt_.clear();
     std::vector<Frame> saved;
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
@@ -3227,7 +3228,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
-        if (held && r.kind != y.kind) return "the read's " + step + " where the replay has " + frameStepName(y.kind);
+        if (held && r.kind != y.kind) {
+            apartAt_ = "read step " + std::to_string(k) + "/" + std::to_string(read.size()) + ", replay " + std::to_string(j - 1) + "/" + std::to_string(replay.size()) + " on:";
+            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            return "the read's " + step + " where the replay has " + frameStepName(y.kind);
+        }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
         if (held && t != y.type) return step + ": typed apart";
         if (t != nullptr && p_.dependentType(t)) return step + ": a type the binding does not carry";
@@ -3291,6 +3296,15 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     return std::string();
 }
 
+// The census's name for a body whose frame is apart: its place, its symbol, and the read function's marks.
+std::string Templates::bodyNamed(std::size_t start, const std::string &symbol) const {
+    const std::map<std::size_t, std::size_t>::const_iterator f = readFnAt_.find(start);
+    const Function *g = f != readFnAt_.end() ? &readFns_[f->second] : nullptr;
+    return "at " + p_.src_.where(p_.tokens_[start].pos) + " " + symbol + (g == nullptr ? " (no read)" : g->isNoexcept() ? " (noexcept" : " (") +
+           (g != nullptr && g->hasLandingPads() ? " pads" : "") + (throwsBefore_.count(start) ? " throwsBefore" : "") + (g != nullptr ? ")" : "") +
+           " mayThrow=" + std::to_string(p_.mayThrow_) + ": " + apartAt_;
+}
+
 // Step 2's end: the function a read made at its declaration, kept by `at` beside its steps - its records, no body.
 void Templates::keepRead(std::size_t at, const Function &f) {
     readFnAt_[at] = readFns_.size();
@@ -3317,6 +3331,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     std::vector<int> laid;
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
     frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart]++;
+    if (!apart.empty()) frameCensus_["member " + bodyNamed(body.start, symbol) + " (guards " + std::to_string(guards.size()) + ")"]++;
     const std::string place = p_.src_.where(p_.tokens_[body.start].pos) + ": ";     // a guarded member's frame or pads apart fail it
     if (!apart.empty() && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's frame apart: " + apart);
     if (!apart.empty()) return;
@@ -4073,6 +4088,7 @@ void Templates::instantiatePending() {
                         if (apart.empty() && std::max(alignHad, raised) != alignHas) apart = "the frame's alignment";
                         if (apart.empty() && std::max(startAlign, raised) != p_.frameAlign_) apart = "the alignment the next frame starts at";
                         frameCensus_[apart.empty() ? "equal" : "differ: " + apart]++;
+                        if (!apart.empty()) frameCensus_[bodyNamed(sp.start, sp.symbol)]++;
                         const std::vector<Function> &made = p_.current_->functions;
                         std::size_t at = made.size();
                         while (apart.empty() && at-- > 0 && made[at].symbol() != sp.symbol) {}
