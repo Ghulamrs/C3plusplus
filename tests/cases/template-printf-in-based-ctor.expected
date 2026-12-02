@@ -1,6 +1,8 @@
-ACCEPT
 Dtor()
 Plain()
 Empty() 11
 11 8
+NoBase() 5
+lit 7
+buf 7
 ~Dtor 8
