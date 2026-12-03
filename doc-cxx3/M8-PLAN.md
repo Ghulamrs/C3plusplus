@@ -13768,8 +13768,10 @@ over a class key), +246 "a call no function template it reaches deduces for; its
 candidate over a class, a reference ...; through . or ->", +46 "a class temporary of a member type: a call a function template
 may answer ...", and the outer call itself +65 "beside a candidate over a class, a reference ...; another object" (compare's
 overloads over `const basic_string &`) and +14 "over a class argument; another object" (`function(o).swap(*this)`).
-**Not measured** (m8r5c41's REF and NEW builds queued 8-10 min behind m8r5c40's and other jobs): 72916c2c's census and
-probe under the flag, the `-check` census (frame/made differ), selfc, static gates, identical, run.sh, subst.sh.
+**Measured on 72916c2c (after the revert was committed):** census without -check 51,521 (members 12,266) = REF; `-check`
+census over the same sources classes 81,521 / 0 replayed, frame differ 0 (equal 54,313), made differ 311, falling back 105,516
+(members 62,210) - all = REF's (m8r5c38's); FULL self-compile stage 0 102 of 102 (205 s); run.sh under `-templates=subst`
+1,466 passed, 0 failed (the probe among them); g++ -Werror rc 0. **Not run:** run.sh plain, subst.sh, static, identical.
 **Next:** bring c2e2fff7 + 72916c2c back only beside the door that makes the next call: a class argument by reference to a
 bound class's member (`tree_.findLink(k)`, 312) - memberCallOn ranking a `const K &` parameter over a class lvalue - then
 measure all 885 bodies together. Owed: cl, names.sh, overload.sh, clang's .expected (w71's).
