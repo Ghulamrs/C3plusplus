@@ -2154,7 +2154,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) scalars = f.params[q]->isScalar();
         if (!scalars)
             return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
-        if (f.params.size() != given.size() || (obj->isConst() && !f.constThis)) continue;
+        if (f.params.size() != given.size() || (obj->isConst() && !f.constThis && !f.isStaticMember)) continue;     // a static one has no object
         // [over.ics.rank]/3.2.6: a non-const object binds the non-const twin's object parameter better than the const one's.
         bool twin = false;
         for (std::size_t j = 0; f.constThis && !obj->isConst() && j < set->size(); j++)
