@@ -13862,6 +13862,28 @@ gate ran in the hour (arm64-darwin/tms6747 identical stopped mid-run, run.sh bot
 probe), so reverted (59840866)**; the FULL self-compile on it was 102 of 102 (177 s).
 **Next:** fbc9b69d as it is plus the five citations +2, measured by the remaining gates; then the 95 the `used` rule leaves.
 
+## R5, slice R5-c: a class argument by reference, the rest (step 28c, gated) (lane m8r5c50, 2026-12-04)
+
+Base m8-r5c38 a0e075ec, Linux only, REF a g++ build of 69a56e1a; log `boxkit/m8r5c50-handover.md`, scripts `boxkit/m8r5c50-*.sh`.
+4a1894ef brings fbc9b69d back (revert of 59840866: memberCallOn's functor path takes step 28's class argument when some candidate
+operator() is already `used`); 1d1627a9 re-points the five Templates.cpp citations +2 (4728 4780 5485 6996 7292, each line
+read); eb7588cb the probe `template-subst-functor-classarg` (a function object's call over a class argument by reference, one
+operator() used in main before the made call, one not; `.expected` by hand, g++'s agrees); 38a61512 the subst.sh ceiling
+re-recorded (class-members 14,308 -> 14,315 read: the probe's bodies). **THE MEASURE, x86_64-linux, the census WITHOUT `-check`
+over 69a56e1a's 102 sources on the final tree: falling back 19,969 -> 19,525 (-444); members 11,846 -> 11,402; sfinae-trials
+3,944 = REF; classes 81,537 / 0 replayed; 102 units rc 0.** Gates NEW vs REF: identical arm64-darwin + tms6747 -O0/1/2 plain
+and under `-templates=subst`, 6,642 compared each way, 0 differ (x86_64 both ways m8r5c49's on fbc9b69d, the same src/: 9,954,
+0 differ); run.sh plain and under the flag 1,473 passed, 0 failed; subst.sh 0 failed (one door read above the record - the
+probe - re-recorded, its own commit); probe = g++ plain and under the flag -O0/1/2; g++ -Werror rc 0; exclusions 131 sites 0
+uncited / 0 stale, comments 0 over, memory-gate, ast-residue (ExprPtr 2012), replay-residue (tokens 15), ide/generate rc 0;
+the FULL self-compile 102 of 102 (m8r5c49's, the same src/); subst.sh again against the new ceiling 0 failed; the `-check`
+census of the final tree: classes 0 replayed, frame differ 0 (equal 55,237), made differ 311 = REF. **Kept.**
+**The 95 the `used` rule leaves** (that `-check` census, counts only): a function object called by name, a data
+member of a bound class - 60 "beside a candidate over a class, a reference, a default, ..." (REF 394) and 35 "over a class
+argument, whose conversions the read does not ask" (REF 145): an operator() nobody used before the made call, which the made
+call would emit ahead of the replay (step 28's unordered-map order). Owed by name: cl, names.sh, overload.sh, clang's
+`.expected` (the probe's is hand-written).
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
