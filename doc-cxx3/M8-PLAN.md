@@ -14092,7 +14092,10 @@ unary `*` of a bound class's name **43 -> 43** (an overloaded `operator*` - not 
 `std::string::swap`, the box): include/string:143 `small_[i] = o.small_[i]; o.small_[i] = c;` - the element of a *scalar* `C`
 array member; memberElement takes pointer members only, so boundObjectType falls to `unnamed` and the census counts a char as a
 class's object (step 10's over-count kind). The next step, by name: memberElement answers an array member's element too, and
-boundObjectType answers null without `unnamed` where that element is no class.
+boundObjectType answers null without `unnamed` where that element is no class. **Tried and measured, not gated, reverted:**
+32a8d31a (that, +1 line), reverted in 6c59652a: without -check 19,980 -> **19,947 (-33)** - the 32 row and "unary `++`, an
+element or *p of member" 1 gone, every other row equal, none rose; cl /W4 /WX 0 warnings. Owed before it lands: the -check census
+(made differ not above 311), run.sh and overload.sh both ways.
 **-check (NEW and REF):** classes 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"
 both; falling back 105,667 both; the first-reason tables of each census differ on the box in one line (the `==` row).
 **Gates (Windows, the trees built from 813901ca; src/ = 765fb9d5's):** cl /W4 /WX 0 warnings (both trees); **run.sh 1,444
