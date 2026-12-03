@@ -13402,3 +13402,32 @@ baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay
 
 **Owed by name:** the subst-cases ceiling re-record; the 84 (a call of a function template among the cast's arguments); cl, names.sh, overload.sh (Windows);
 clang's .expected for the probe. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a conditional argument (step 8) (lane m8r5d12, 2026-12-03)
+
+Base 3ff0ee8b, Windows only (cl); REF = 3ff0ee8b; log `boxkit/m8r5d12-handover.md`, scripts `boxkit/m8r5d12-*.sh`. **src/ 47
+lines added, 6 deleted** (Templates.cpp, Templates.h): `callArgTypes` takes a conditional argument, once the body's calls are
+known, through the new `conditionalArgument` - no call in it but its arms, each arm that is a call one the body or the read
+chose (`chosenReturn`, the passed call's lookup factored out of callArgTypes' Call branch, one copy), the conditional accepted
+by R5-g's `conditionalShape` and typed by its `armUnder` (reused, no members map), a prvalue: two lvalue or two void arms
+refuse. No `p_.tokens_[`, no `p_.at_ =`; dependentCall and the function-object road untouched. Probe
+`template-subst-membertemp-cond` (a call arm and `&head_`, the const form, an arithmetic conditional over a call, a ledger
+class's temporary); its .expected is clang's on the Windows box ("105 105 3 3 64", ledger built=1 gone=1, rest 0).
+
+**THE MEASURE (x86_64-windows, cl-built cxx3-msvc.exe, REF's 102 sources, 102 rc 0 both):** falling back WITHOUT -check **REF
+53,236 -> NEW 53,007 (-229)**; classes 81,294 made / 0 replayed both; frame differ 0. **Of the 84: 27 made (`begin()`), 57
+refused now as "a 'conditional' of pointer arms of two types, which [expr.cond]/6's composite pointer type meets"** - the const
+`begin() const`, whose arms are `__tree_link *` (the call) and `const __tree_link *` (`&head_` in a const member). The body's own
+`?:` gate is the same conditionalShape and the Typer (Typing.cpp, Conditional) meets only arms of one unqualified type, so the
+57 need [expr.cond]/6's composite pointer type in both - the next step. Every other first reason unchanged. Under -check
+(NEW and REF): classes 0 replayed, frame differ 0, made differ 311 both ("an exception specification or landing pads"),
+falling back 105,471 both.
+**Gate (Windows, NEW 4ad4831d):** cl /W4 /WX 0 warnings (f3c40613 failed under cl, C2676 NodeId ==; fixed in 4ad4831d); probe
+plain and -templates=subst -O0/1/2 = .expected; its census: begin made, cbegin the 57's reason, ledger at `.v` of a call's
+result. **Not run: the gate's marker appeared at 08:44 before run.sh began** - run.sh both ways, overload.sh both ways,
+exclusions --check (five Templates.cpp citations re-pointed by text, +38, in e092d197), ast-residue --check are owed.
+
+**Owed by name:** run.sh 0 failed both ways (the probe included), overload.sh 46/0 both ways, exclusions --check 0/0,
+ast-residue --check (Windows); identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++
+-Werror, subst.sh with the ceiling, static gates, names.sh (Linux); the 57 (a composite pointer type in conditionalShape and
+the Typer together). No accepted lines, no wave-expected rows.
