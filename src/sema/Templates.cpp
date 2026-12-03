@@ -4567,7 +4567,6 @@ void Templates::instantiatePending() {
                 if (why.compare(0, 8, "covered:") != 0) {
                     if (readBody_.count(specializations_[i].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(specializations_[i].start), "function", why);
                     else bodyKinds["unread|function"]++;
-                    if (why.find("binary `==` left") != std::string::npos) std::fprintf(stderr, "DIAG-M8R5D17 %s | %s\n", specializations_[i].display.c_str(), specializations_[i].key.c_str());
                 }
             }
             std::map<std::size_t, std::vector<FrameEvent> > memberFrames;     // a covered member body's replayed steps, by its start
