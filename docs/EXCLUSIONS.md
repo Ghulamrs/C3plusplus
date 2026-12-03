@@ -159,11 +159,12 @@ is left:
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
   list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5373`,
   list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5327`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5420`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:7163`
+  `src/sema/Templates.cpp:7210`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
   read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6867`
   `src/sema/Templates.cpp:6834`
@@ -172,6 +173,7 @@ is left:
   `src/sema/Templates.cpp:7116`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
   read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6820`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6914`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1198`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -322,6 +324,7 @@ many, or has no object of its own:
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
   deduced one does not - `src/sema/Templates.cpp:4668`
   deduced one does not - `src/sema/Templates.cpp:4622`
+  deduced one does not - `src/sema/Templates.cpp:4715`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:870`
@@ -535,6 +538,7 @@ judgement in a program. They are named here instead:
   statement about the language.
 - `src/sema/Templates.cpp:4616` - a template instantiating itself past
 - `src/sema/Templates.cpp:4570` - a template instantiating itself past
+- `src/sema/Templates.cpp:4663` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 
