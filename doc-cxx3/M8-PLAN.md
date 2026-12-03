@@ -13461,3 +13461,43 @@ ast-residue --check - and m8r5d12's owed checks at 3adb08d3 (REF built, its cens
 (Windows); identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the
 ceiling, static gates, names.sh (Linux). `templateCandidates` passes no calls map to callArgTypes, so a non-dependent
 template call over a conditional with a call arm (the probe's `first()`) replays. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: step 10 (lane m8r5d14, 2026-12-03)
+
+Base bdc405c3, Windows only (cl); REF = bdc405c3; log `boxkit/m8r5d14-handover.md`, scripts `boxkit/m8r5d14-{c,c2,wb,ws,sel}.sh`.
+**No src/ change lands: src/ ends equal to bdc405c3** (7208782c and 8eca376d, two DIAGs, reverted in 0328969f).
+**(1) m8r5d13's owed checks at bdc405c3 (cl /W4 /WX 0 warnings):** overload.sh **46 agreed, 0 differed** plain and under
+`-templates=subst`; ast-residue --check passes (lower than the baseline: ExprPtr, node-casts, node-refs; no raise);
+**exclusions --check 131 sites, 5 uncited, 5 stale** - the five Templates.cpp citations, stale by +2 since 60780899 (m8r5d13's
+re-point was one commit early): re-pointed by text in 0328969f (4568/4620/5325/6818/7114 -> 4570/4622/5327/6820/7116), the
+check on the new file owed if not below. run.sh under `-templates=subst`: see the gate line below.
+**(2) The census at bdc405c3** (x86_64-windows, cl-built, 102 units rc 0; `-check=templates`: falling back 105,474, classes
+81,294 made / 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"; **without -check falling
+back 52,953**, classes 81,294 / 0, frame differ 0). **R5-d's rows (an operator over a class's object), top five:** binary `==`
+left, its operand a reference of a class not bound **133** (function bodies); assign `=` left, an element or `*p` of a call **54**;
+unary `*` of a bound class **43**; assign `=` left, an element or `*p` of a member **32**; (the returns 243 + 182 + 15 are
+R5-f's). **The largest, the 133:** include/string:514-515's `operator!=` templates, `!(a == b)` / `!(b == a)` with one operand
+`const basic_string<C> &` and the other `const C *` - operatorOperands asks two class lvalues (by the census's reading; the
+DIAG below shows the class operand's own type fails first).
+**Tried (7208782c, 8eca376d):** operatorOperands took a scalar local by name beside one class operand (`scalarLocal`, typed by
+`need` as callArgTypes types a local), operatorChosen a scalar parameter by value. Probe `template-subst-classopscalar` (kept,
+with clang 19.1.5's .expected from the box: "0 1 0 1 / 1 0 0 1 / 1 0 1", ledger built=1 gone=1, rest 0) = .expected plain and
+under the flag -O0/1/2 on both trees - **but its two `operator!=` bodies still replay with the 133's reason. The DIAG
+(3224817d) named why: in a function template's body the class operand itself comes out of boundObjectType as `const
+Str<$T0>` - `substitute` (Mapped) leaves the read's parameter unbound where no class binds it (classBound false), so the
+deduction the request would make cannot meet it, and the scalar operand is null beside it.** The largest cause in one
+sentence: **boundObjectType types a function template's class operand over the read's parameters, not the binding's types.**
+The next step: boundObjectType by `need` (Made) where classBound is false - one change under every R5-d/R5-f door that asks it
+(boundAssign, boundReturn, operatorOperands), so measured whole; then the scalar local beside it. On the probe at 7208782c the four
+class-template member bodies (`*p_ < n`, `p_[i] < n`, classBound true) were covered (REF's count on the probe not taken) - not
+measured on the self-host in the hour, reverted with the rest. The one `a.s[i] == b[i]` row: boundObject's `unnamed` counts a char element
+of a member as a class's object (l and r both null) - a census over-count, owed by name.
+**Gate (Windows, the final tree's src = bdc405c3's, the trees built from it):** cl /W4 /WX 0 warnings; run.sh under
+`-templates=subst` **1433 passed, 0 failed** (1055 printed, 374 refused as recorded; plain 1433 / 0 was m8r5d13's at 60780899 =
+bdc405c3's src); **exclusions --check on 0328969f's file: 131 sites, 0 uncited, 0 stale** (outside() 554 = baseline, broken 95,
+arm64 4); the probe on bdc405c3's exe plain and under the flag -O0/1/2 = .expected. Two cl builds of the tried trees overlapped
+the first minutes of that run.sh (its result unaffected, noted).
+
+**Owed by name:** the 133 by boundObjectType's `need` (above); run.sh both ways over 0328969f's tests (the new probe in the
+suite run); identical four targets both ways, the x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
