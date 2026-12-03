@@ -9,6 +9,7 @@
 
 #include <cctype>
 #include <climits>
+#include <cstdio>
 #include <cstdlib>
 #include <algorithm>
 
@@ -1617,6 +1618,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     std::size_t chosen = 0;
     bool member = false;
     const std::string why = operatorChosen(name, l, r, false, &chosen, &member);
+    if (std::getenv("M8R5D17_DIAG") != nullptr) std::fprintf(stderr, "DIAG-M8R5D17 chosen %s: %s\n", name.c_str(), why.c_str());
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -1638,6 +1640,8 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
     if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
+    if (std::getenv("M8R5D17_DIAG") != nullptr) std::fprintf(stderr, "DIAG-M8R5D17 ops %s cb=%d l=%s r=%s lc=%d rc=%d\n", st.text(id).c_str(), (int)classBound,
+        l ? l->describe().c_str() : "null", r ? r->describe().c_str() : "null", l ? (int)l->unqualified()->isComplete() : -1, r ? (int)r->unqualified()->isComplete() : -1);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
         return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
     argTypes->push_back(p_.types_.referenceTo(l)), argTypes->push_back(p_.types_.referenceTo(r));
