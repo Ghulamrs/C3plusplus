@@ -5855,3 +5855,20 @@ probes' inline C1/D1 forms on x86_64-linux (.nonames f12d2d7e). **Self-host fall
 already made since 4e (measured on x86_64-windows: 51,583 -> 20,376 with every other part equal) - sfinae-trials 35,078 ->
 3,944; what was made is members 12,266 -> 11,988 (-278). Classes made 81,521 -> 81,537, replayed 0. From here the measure is
 the new rule's.
+
+**m6d-w74's wave landed, 2026-12-04 (gate m6dw74g at f9d3f99c against main 0cfdeae7, subst, names and winstruct re-run with
+-k at 8bb6b972: 40 passed, 0 failed; 0 rows) - the twelfth batch, four branches.** m8-r5s1 (R5 sfinae step 3: a formed
+member-template trial declared from its substituted signature, its body owed - Parser::declareMemberSpecialization; -827 on
+x86_64-windows), m8-r5c39 (R5-c step 29b: std::move under the binding, a named `T &&` an lvalue; the two shapes whose made
+frame differs refused by name - function::swap's wrap and a placement new from an xvalue; -652), m8-r5c38 (R5-c step 28b: a
+class argument by reference; -142), m8-r5d7 (R5-d step 11: a class operand typed by `need`; the 132 include/string
+`operator!=`). Merge: EXCLUSIONS rebuilt from main's and re-pointed by each cited line's text (the doc merge kept both sides'
+numbers). Pre-gate (Linux): exclusions (one ambiguous re-point) and one comment over the cap mended f9d3f99c; identical
+plain 0 differ four targets; identical under -templates=subst 219 files in 15 cases differ in order alone (each checked: the
+same lines; the owed member bodies are emitted at the unit's end; four are probes). Gate 37/3: subst (the gate tree lacked
+the pre-gate's re-recorded ceiling - one class-member body newly unread, "... no specialization of it could be made", owed),
+names and winstruct (two std::move probes: clang's std::move is a builtin, .nonames). A wrong answer found in the wave, the
+constructor templates `Box(T)` beside `Box(T*)` refused as ambiguous, is in main too (member specializations never kept
+their pattern) and is mended on m8-r5s1 for the next wave. **Self-host falling back (x86_64-linux, no -check, the census
+rule kept 2026-12-03) 20,111 -> 18,373;** members 11,988 -> 11,198, sfinae-trials 3,944 -> 3,580, functions 1,122 -> 990,
+member-templates 1,405 -> 1,134; classes made 81,537, replayed 0.
