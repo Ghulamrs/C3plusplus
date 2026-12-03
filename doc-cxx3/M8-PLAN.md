@@ -13810,6 +13810,34 @@ f1ffaf22's refusal beside it, then the hash functor's emission asked of the repl
 x86_64-windows/linux -O0/1/2 9,900 compared, 0 differ, plain and under `-templates=subst`. Owed: cl, names.sh, overload.sh,
 clang's .expected.
 
+## R5, slice R5-c: a class argument by reference, without the functor path (step 28b) (lane m8r5c45, 2026-12-03)
+
+Base m8-r5c38 fdde257e, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c45-handover.md`, scripts `boxkit/m8r5c45-*.sh`.
+f840cd00 brought back 9c00b3a0 and f1ffaf22 and kept functorCall as REF has it (memberCallOn's `functor`, name `operator()`:
+a class argument or a reference candidate refuses with REF's two texts); five EXCLUSIONS citations +21. **f1ffaf22 had never been
+built**: g++ refused its `"..." + calleeShape()` (const char * + const char *); 40aa93df made it a std::string. On 40aa93df:
+g++ -Werror rc 0; probe template-subst-classref g++ = `.expected`, NEW plain and `-templates=subst` -O0/1/2 = `.expected`, under
+the check 5 member bodies covered (REF 3). REF over 549c76da's 102 sources: `-check` classes 81,521 / 0 replayed, frame differ 0,
+made differ 311, falling back 105,516; no `-check` falling back 51,521, members 12,266, sfinae-trials 35,078. **Recalled by the
+coordinator (w72) at 20:00 before NEW's censuses and identical ran: unmeasured, so reverted (1285272d, d55aae47)**; the tree
+ends at step 25 alone again (src/ = 72916c2c's). **Next:** f840cd00 + 40aa93df as they are, measured by the same gates.
+
+## R5, slice R5-c: a class argument by reference (step 28b, measured) (lane m8r5c47, 2026-12-03)
+
+Base m8-r5c38 2d6577c9 (main 0cfdeae7 merged), Linux only, REF a g++ build of 0cfdeae7; log `boxkit/m8r5c47-handover.md`,
+scripts `boxkit/m8r5c47-*.sh`. f840cd00 + 40aa93df cherry-picked as 01c689db + 65692ef8 (EXCLUSIONS: main's text, the five
+Templates.cpp citations re-pointed by text to 4726 4778 5483 6994 7290). **THE MEASURE (x86_64-linux, the census WITHOUT
+`-check` over 0cfdeae7's 102 sources, the census rule of 9126152a): falling back REF 20,111 -> NEW 19,969; members 11,988 ->
+11,846 - 142 member bodies made (of 9c00b3a0's 681; the functor path's share stays replayed); sfinae-trials 3,944 = 3,944;
+classes 81,537 made / 0 replayed both.** `-check` census: classes 0 replayed, frame differ 0 = REF, made differ 311 = REF,
+covered 50,633 -> 50,775. identical NEW vs REF over the same sources, -O0/1/2: x86_64-windows/linux 9,954 compared, 0 differ,
+plain and under `-templates=subst` (the unordered-map 9 gone); arm64-darwin/tms6747 6,636 compared, 0 differ, both ways.
+Probe template-subst-classref: g++ = `.expected`; NEW plain and `-templates=subst` -O0/1/2 ok; 5 covered (REF 3). FULL
+self-compile 102 of 102; static (exclusions 131 sites 0/0, comments 0 over, memory-gate, ast-residue ExprPtr 2012,
+replay-residue tokens 15, ide/generate) rc 0; run.sh plain and under the flag 0 failed; subst.sh 0 failed (run 1,472 passed;
+"1 count below the record" - the SUBST_RECORD=1 re-record was stopped at the hour's end, not committed); g++ -Werror rc 0.
+**Kept.** Owed: the subst.sh re-record (SUBST_RECORD=1, its own commit); cl, names.sh, overload.sh, clang's `.expected`; the functor path over a class argument (std::hash's call).
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
