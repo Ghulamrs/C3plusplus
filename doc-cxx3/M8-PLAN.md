@@ -14243,3 +14243,22 @@ frame differ returns to 0 - not known), the two probes on it, identical four tar
 the six before it); src/, tests/ and EXCLUSIONS are 549c76da's. **Next, by name:** re-apply 90ab92fc be8bd75a fbdf2b85 ffe63eb2
 50f883c7 7be43317 60415c3e and run the `-check` census first (frame differ against REF's 0), then the probes and the gates. Owed:
 cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: std::move under the binding (step 29, landed) (lane m8r5c46, 2026-12-03) - not landed: frame differ 266, reverted
+
+Base m8-r5c39 3f7d9596 (main 0cfdeae7, w72, merged in), Linux only, REF a g++ build of 0cfdeae7; log `boxkit/m8r5c46-handover.md`,
+scripts `boxkit/m8r5c46-{ship,chain,gate}.sh`. Re-applied 90ab92fc fbdf2b85 ffe63eb2 50f883c7 7be43317 60415c3e (1d09bb18 ..
+0c412803); 90ab92fc met main's chosenReturn (R5-d step 8) and was resolved as chosenReturn, then a scalar's `T &&` taken as an
+xvalue of T; EXCLUSIONS' five Templates.cpp citations re-pointed by text (8ba0588a). **The `-check` census, NEW vs REF over the
+SAME sources:** classes 81,537 made, 0 replayed, both; made differ 311 both; **frame differ NEW 266, REF 0** - 60415c3e did not
+remove them. All 266 are bodies REF replays and NEW makes: 247 `function<...>::swap` (include/functional:77, noexcept, three
+`std::swap` calls, mayThrow=3: "read step 3/4, replay 3/5 on: a@24 e@32" - the replay's frame has a slot no local names that the
+made one lacks), 10 vector::insert (:241, "a slot given back"), 9 insertMoved (:296, "a block"). Member reasons REF->NEW: "a
+qualified name the read did not resolve" -1,469 and the placement `new` rows -3,468 become covered (+1,544), the C-style pointer
+cast (+1,634) and class-by-value local (+1,757) rows - swap's door is 50f883c7's callee skip. **Without `-check` (new census
+rule): NEW 19,439 vs REF 20,118 (-679)** - members 11,317 (-671), sfinae-trials 3,942 (-8), functions 1,122 (=), the rest equal;
+102 units rc 0. Probes template-subst-move-placed, -placement-class, -xvalue-arg = g++ at -O0/1/2, plain and -templates=subst.
+**Not kept** (frame differ not 0; the brief's rule): reverted (e873e373 and the six before it), src/ tests/ EXCLUSIONS = 3f7d9596's.
+Gates not run on it: static, self-compile, identical, run.sh, subst.sh. **Next, by name:** the noexcept member's made frame against
+the replay's at e@32 (swap's three `std::swap` calls: the replay's unnamed slot - a noexcept region's, or a call's) - mend
+the made frame or refuse that shape by name, then the census again. Owed: cl, names.sh, overload.sh, clang's .expected.
