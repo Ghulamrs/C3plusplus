@@ -13934,3 +13934,96 @@ the first minutes of that run.sh (its result unaffected, noted).
 **Owed by name:** the 133 by boundObjectType's `need` (above); run.sh both ways over 0328969f's tests (the new probe in the
 suite run); identical four targets both ways, the x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
+
+Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
+box: `105 2 42 14`) and this entry; log `boxkit/m8r5s1-handover.md`, scripts `boxkit/m8r5s1-{wb,wj,ws,cen,chain0,chain1}.sh`
+(`wj2`/`ws2` their copies). src/ +4 lines (Templates.cpp).
+
+**THE MEASURE** (x86_64-windows self-host, cl builds, `-templates=subst`, no check, `m8r5s1-cen.sh <t> h n n` over 9126152a's
+102 sources, all rc 0): **falling back 51,583 (REF 549c76da) -> 20,376 (NEW 9126152a): sfinae-trials 35,144 -> 3,937
+(-31,207); every other part equal** (members 12,256, member-templates 1,405, functions 1,125, defaults 987, constexpr-ahead 666,
+classes 0); classes 81,482 made / 0 replayed both; frame and class differ 0 both; why-not md5 3ed9851a8f68 both.
+
+**Step 1: the trials by reason** (REF 549c76da over its own sources, `-check=templates`, the census's own split - `countWhy`'s
+"falling back (N): sfinae-trial: ..." lines - with `sfinaeSubstituted`'s "sfinae trial (N)" reports beside it; no DIAG build):
+
+| reason (the census's split) | self-host x86_64-windows | how it ends | R5 slice |
+| --- | --- | --- | --- |
+| a function template, types alone | 31,208 | **every one formed** under the binding and declared from its substituted signature (`sfinae trial (32,340): substituted: formed`, each held as the replay read it); 0 re-read, 0 failed | none: 4e's (R2), already made - only the count said otherwise |
+| a member template, types alone | 3,299 | `instantiateMemberTemplate`, a re-read under the class's binding, always | 4h (R2): the member template's two layers on the kernel |
+| a member template, a default | 667 | the same re-read; the default fed by 4b/4c | 4h, after 4b/4c's defaults |
+| a function template, a value over the parameters / a `decltype` / a default | 0 | - | 4d / 4f |
+| **all** | **35,174** | | |
+
+The other parts at REF, for the order of the next steps: members 62,203 (with the check; 12,256 without), functions 5,137 (1,125),
+member-templates 1,409, defaults 987, constexpr-ahead 666. The units with the most trials: Templates 3,092, ParserExpr 1,445,
+ParserClass 1,386, ParserTopLevel 1,276, ParserType 1,273 - the library's `std::move`, `std::make_pair` and container members
+under every unit.
+
+**Step 2: the largest family, made.** The census counted every function-template trial in `sfinae-trials` before its
+substitution ran (`instantiateViableTemplates`), though since 4e's second and third steps (m8r4e2, m8r4e3) a trial whose kept
+pattern forms under the deduced binding is declared from that signature with no re-read, and one whose substitution fails drops
+with none. The functions part already subtracts "substituted with no replay"; the trials did not. 9126152a counts a trial as
+falling back only where it re-reads: under `-templates=subst` without the check, the `continue` of a failed substitution and the
+`declare` of a formed one are made; a trial that re-reads (`p_.instantiate` from the tokens, every one under `-check=templates`,
+which replays beside) or meets a `SubstitutionFailure` still counts, once (`fellBack`); `trialAgain`'s twin rule is kept. **Nothing
+that runs changes** - only where the count is taken - so the emitted output is identical by construction; under the check every
+part equals REF's. The 31,207 are the trials the census showed formed; the 3,937 left are the member templates' (4h).
+**The suite** (x86_64-windows, no check, 9126152a's tests/cases, 1,474 units, 400 nonzero both, set sum 96e71d1f61fd): falling
+back 5,299 -> 3,727, **sfinae-trials 2,109 -> 537** (function templates: types alone 1,549 -> 8, a `decltype` 97 -> 85, a
+default 19 -> 0, a value 82 = 82; member templates 233 + 106 + 23 unchanged), every other part equal; classes 2,897 made / 29
+replayed both; frame differ 0 both. What the suite still re-reads: a `decltype` of no member call 79, of a member call not one
+function 4, a pointer to member or pack expansion 2, a member type's class not carried 2, four singles.
+**With `-check=templates` over the same sources, NEW = REF**: falling back 105,577 (sfinae-trials 35,175), classes 81,482 made /
+0 replayed, frame differ 0, class differ 33 (differ md5 a6d79554380f both), 32,341 formed, every one held as the replay read it.
+cl /W4 /WX 0 warnings (n 9126152a 240 s; REF p 549c76da; r ab985e57 195 s); exclusions 131 sites 0 uncited / 0 stale (outside
+554, broken 95, arm64 4); ast-residue --check passes; **overload.sh 46 / 0 plain and under the flag**; **tests/run.sh plain at
+9126152a + its .expected: 1,438 passed, 0 failed** (1,060 printed, 374 refused as recorded). **Owed:** run.sh under
+`-templates=subst` on the final tree (the hour ended), Linux's list (identical four targets both ways - by construction equal,
+not shown - the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh - its census ceilings may name the lower
+sfinae count -, comments/memory gates), names.sh.
+**Owed by m8r3sa, measured here (step 0):** tests/run.sh at m8-3rl ab985e57, x86_64-windows: **plain 1,422 passed, 0 failed; under `-templates=subst` 1,422 passed, 0 failed** (1,044 printed, 374 refused as
+recorded, each way).
+
+**Probe** `tests/cases/template-subst-sfinaenoreread` (`-templates=subst`): a formed `typename T::type pick(T *)` chosen over a
+`const void *` overload, the same template dropped for a class with no `type`, and two formed calls; clang 19.1.5 `105 2 42 14`.
+
+**The next step, by the table:** the member template's trial (3,966 = 3,299 + 667) - `instantiateViableMemberTemplate` declares
+through `instantiateMemberTemplate`'s re-read; the step is `sfinaeSubstituted` under the class's binding then the member's (the
+two layers 4h names), declaring the formed signature as `Parser::instantiate(..., formed)` does for a free template. Frozen
+slices (4m-4s, R5-d's conditional, member calls on a call's result, m8r5c40's row) untouched; no new `p_.tokens_[` or `p_.at_ =`.
+
+## R5: sfinae-trials, the member-template trial (step 2) (lane m8r5s2, 2026-12-03)
+
+Base bd25f9b9, Windows only; commits c86a73bb (src/ +20 lines net, Templates.cpp; Templates.h one changed), 14c51b40 and 5dc30864 (the probe), this entry;
+log `boxkit/m8r5s2-handover.md`, scripts `boxkit/m8r5s2-{wb,wj,ws,cen,cm,chain0,chain1,chain2}.sh`.
+
+**THE MEASURE did not move** (x86_64-windows self-host, cl build n c86a73bb, `-templates=subst`, no check, 102 rc 0): falling back
+20,376, **sfinae-trials 3,937** (a member template, types alone 3,270; a default 667) - m8r5s1's 9126152a figures, whose sources
+are bd25f9b9's; every part equal (members 12,256, member-templates 1,405, functions 1,125, defaults 987, constexpr-ahead 666),
+classes 81,482 made / 0 replayed, frame and class differ 0. (REF r's own census was cut by the box's outage, below.)
+
+**What c86a73bb does.** A member template's trial (types alone or a default; its pattern not `layered`; its class binding over no
+parameter) runs `sfinaeSubstituted` over `mt.pattern` - read once under the class's binding, so the class layer is bound already and
+its own parameters are `templateParam(0..)`: `trialSubstituted(..., ownLayer)` lets a member through. A missing member type drops
+the candidate with no re-read and is not counted falling back; a formed one is still made by `instantiateMemberTemplate`'s replay
+(counted), and the check holds the replay beside each.
+**Why the measure stays:** on the self-host no member trial fails by substitution - **3,598 form, every one "held: a member
+template formed as the replay read it"**; the rest are not carried. The family falls only when a formed one is declared from that
+signature, and the member template's replay reads its declaration and its body in one pass (`replayMemberTemplate` ->
+`replayInlineBodies` from `afterParams`; ParserTopLevel.cpp's `memberTemplateInst_` branch spells and declares it). **The next
+step**: declare a formed specialization from `formed` (the symbol as that branch spells it - `memberTemplatePattern_` for Itanium,
+the substituted type for Microsoft, the access code, `constThis`/`refThis` from the pattern) and owe its body as `declOnly`
+already owes one (`owedBodies_`), replayed when chosen; the 3,598 held-equal signatures are the evidence it is safe.
+
+**Probe** `tests/cases/template-subst-sfinaemember`: two plain classes, each a member template `typename T::type f(T *)` beside
+`int f(const void *)`; clang 19.1.5 `105 2 45 1`; NEW and REF emit the same .s; census sfinae-trials 4 -> 2 (the two failures),
+under the check 2 held as the replay's failure, 2 formed held. (A class template `H<U>` there meets REF's own 3R-h refusal of
+`T::type` in a member template's declaration, Templates.cpp's `templateUnder` door - left as it is.)
+**Gates at n:** cl /W4 /WX 0 warnings (180 s); exclusions 131 sites 0 uncited / 0 stale (outside 554, broken 95, arm64 4);
+ast-residue --check passes; comment-lines 0 over the cap; **overload.sh 46 / 0 plain and under the flag**. Step 0 (run.sh under
+`-templates=subst` at bd25f9b9, REF r): rc 0, its count in the box's log. **The Windows box went down at 19:12** ("No route to host",
+"Host is down"): run.sh plain on n, the REF census and the -check censuses never finished. **Owed:** run.sh at the final tree both
+ways (Windows), the -check census NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
