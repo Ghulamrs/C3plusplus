@@ -14347,8 +14347,10 @@ fatal one, and the catch that appends "- in the instantiation of ..." never saw 
 constructor's wrong spelling). bd2e90f5 (`explicit` kept) stands.
 
 **Measured (x86_64-windows, cl):** build of a7b94706 480 s, cl /W4 /WX **0 warnings** (C: 69.1%); template-subst-partialorder =
-clang `1 2 2 / 1 2 2 / 5 6` plain and `-templates=subst` at -O0/1/2. **Not measured in the hour:** the box was under the
-coordinator's gate m6dw74g from 00:28 to 01:28 (the build's wait took 39 minutes of the hour), so run.sh both ways, overload.sh
-both ways, exclusions/ast-residue and the four censuses (NEW a7b94706 / REF 0cfdeae7, plain and -check) are owed on a7b94706 -
-see the handover for how far run.sh under the flag got. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+clang `1 2 2 / 1 2 2 / 5 6` plain and `-templates=subst` at -O0/1/2. **run.sh under `-templates=subst`, stopped
+by PID at 01:43 (the hour) after 780 of ~1,446 cases: 780 pass, 0 fail - member-template-body-chosen-refused,
+explicit-constructor-template-refused and constructor-template-ambiguous (m8r5s6's three on 4d01d02e) pass.** **Not measured in
+the hour:** the box was under the coordinator's gate m6dw74g from 00:28 to 01:28 (the build's wait took 39 minutes), so run.sh
+plain and the flag's remaining cases, overload.sh both ways, exclusions/ast-residue and the four censuses (NEW a7b94706 / REF
+0cfdeae7, plain and -check) are owed on a7b94706. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
