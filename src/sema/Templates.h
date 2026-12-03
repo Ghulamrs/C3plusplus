@@ -370,6 +370,7 @@ public:
     int downcastBy(const Type *v, const Type *to, bool *viaVirtual) const;     // a static_cast's step back from a base (R5-h), or -1
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
     bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const;     // an lvalue of a bound class, by its name or a pointer's
+    const Type *scalarLocal(syntax::NodeId id, const Substituted &s) const;     // a scalar local by name (operatorOperands)
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
     // Slice 2f: each value-dependent name of a read worth its value under `values`, by node; why it is not, or empty.
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const;
