@@ -1913,7 +1913,10 @@ const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) co
         if (st.node(o).kind == syntax::Kind::This) return "a member through this, of a class not bound";
         if (k != p_.resolutions_.end() && k->second.what == Parser::Resolved::Member) return "a member of a data member through implicit this";
         if (st.node(o).kind == syntax::Kind::Name) return resolved ? "a member of a name, resolved" : "a member of a name, unresolved";
-        return resolved ? "a member of another object, resolved" : "a member of another object, unresolved";
+        static std::set<std::string> diag;     // DIAG m8r5c38: the object's kind and the member's text
+        const std::string d = std::string("a member of another object, unresolved [DIAG ") + syntax::kindName(st.node(o).kind) + " " +
+                              st.text(o).substr(0, 12) + " " + st.text(c).substr(0, 24) + " " + p_.src_.where(st.node(c).loc) + "]";
+        return resolved ? "a member of another object, resolved" : diag.insert(d).first->c_str();
     }
     if (st.node(c).kind != syntax::Kind::Name) return "other";
     const std::string &t = st.text(c);
