@@ -1146,7 +1146,10 @@ ExprPtr Parser::primary(Program *program) {
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
         if (unqualified && patternBody_) noteDefinitionLookup(call[0], name, head);
-        if (unqualified && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));     // a member type's slot, if bound to one
+        // A member type's slot, if bound to one - a dependent-name callee's, or a dependent type's the read resolved nothing to.
+        const bool typeOnly = argGen_ != gen && name.find_first_of(":<") == std::string::npos && resolutions_.count(call[0].v) == 0 &&
+                              r && r->type() != nullptr && dependentOperand(r->type());
+        if ((unqualified || typeOnly) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
         if (patternBody_ && argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos)
             noteQualifiedLookup(call[0], name);
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();

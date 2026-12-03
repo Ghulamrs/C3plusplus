@@ -13500,3 +13500,97 @@ alone - a member declaration at `t` is "made in order" where its MemberRecord's 
 namedLater (-5) as step 4 planned; the two scans (-3) by walking `StaticPlace::init` and `listed`'s nodes.
 **Owed:** Linux's list (identical four targets both ways, the
 x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R5, slice R5-d: a member as a free function's argument (step 5) (lane m8r5d9, 2026-12-02)
+
+Base 9afae0d7, Linux only; REF = 8b9dcf5e (m6d-w69); log `boxkit/m8r5d9-handover.md`, scripts `boxkit/m8r5d9-*.sh`. **No
+src/ change lands: the tree ends equal to 9afae0d7** (DIAG 82fb80cf, reverted in 904012fa).
+**At 9afae0d7 (c0fe5727's owed checks closed):** identical.sh REF/NEW -O0/1/2: x86_64-linux and x86_64-windows 9,828 compared
+0 differ plain and under -templates=subst; arm64-darwin and tms6747 6,552 compared 0 differ both ways; run.sh 1,458 passed 0
+failed plain and under the flag; g++ -Werror build rc 0 (NEW, REF, DIAG).
+
+**The 1,115 split (DIAG 82fb80cf, reason text only, over ~/m8r5d9-r's 102 sources, `-templates=subst -check=templates`, 102
+units rc 0):** where dependentCall refuses with "a call with a type-dependent argument or a dependent-name callee" (either
+cause), the DIAG named the callee's marks, its found set, each argument's form and mark, and ADL - **for every call that holds
+a bound class's member (`o.m`, `p->m`) as a direct argument, past parentheses. It fired 0 times** (subst 0, member 0). So
+**none of the refused calls is the member's own call**: in each of the 1,115 bodies the call dependentCall refuses first is
+another free-function call of the same body (substShape returns at the first refusal; the member's call, deferred, is never
+asked). The reason rows at 9afae0d7's behaviour: "no argument marked; its callee a free function" 750 member bodies (and 48
+functions), the rows m8r5d8 counted 698 among them; everything else = m8r5d8's kd (falling back 105,317: functions 5,134,
+members 62,099, sfinae-trials 35,027; classes 81,318 made / 0 replayed; covered 47,962). **The question "which argument is
+unmarked, what the free function is, whether ADL decides it" has to be asked of the refused call itself, not the member's:**
+the next DIAG drops the member-argument filter and splits all 798 "no argument marked" calls (the callee's TypeDependent mark
+with no DependentName mark is the only marked child there - nondependentCall's loop reads child 0 - so the read gave the
+call a dependent type over arguments it did not mark: `dependentOperand` leaves a pointer or array of a dependent type
+unmarked, the likeliest cause, unmeasured).
+
+**Owed by name:** the split of the 798 calls by their own arguments, and the largest cause made (falling back WITHOUT -check
+NEW vs REF); a probe under lifetime.h for it; cl, names.sh, overload.sh (Windows); clang's .expected for both earlier probes.
+No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: an unmarked argument (step 6) (lane m8r5d10, 2026-12-02)
+
+Base 9afae0d7, Linux only; REF = 9afae0d7; log `boxkit/m8r5d10-handover.md`, scripts `boxkit/m8r5d10-*.sh`. **No src/ change
+lands: the tree ends equal to 9afae0d7** (DIAG 9d28a90d, reverted in 0a93200b). Lines touched: only dependentArgumentCause's
+last `return` (the DIAG), reverted; dependentCall and m8r5c33's function-object road untouched.
+
+**The 798 "no argument marked; its callee a free function" calls, split (DIAG over ~/m8r5d10-r's 102 sources at 9afae0d7,
+`-templates=subst -check=templates`, 102 units rc 0):** in every one the only marked child is the callee, TypeDependent with no
+DependentName, and **none is a free function**. 750 member bodies (and 2 more with no argument): the callee a name the read
+resolved as a **data member of a dependent type**, the call's record the read's `$pattern$` call through a dependent callee
+(a function of no parameters and a dependent return), its one argument a call of a dependent type - a Call node, which the read
+never marks. 48 function bodies: the callee a **local (a parameter) of a dependent type**, its arguments `*a`, `a[i]` (23 two
+unary, 15 two subscripts, 8 mixed, 2 one unary) - Unary and Subscript nodes, also never marked. So the split by argument is: 0
+a pointer or reference to a dependent type (a probe of `g(p)`, `g(ptr)`, `g(this)`, `g(arr)`, `g(&v)` over `T *`, `T[2]` never
+reaches the row - dependentOperand marks a pointer: m8r5d9's likeliest cause is refuted), 0 a dependent member access, 0 a
+this-relative call, 0 a literal-only call of a function template; 798 an unmarked non-Name argument of a call through an
+object; and by callee 0 template, 0 overload set, 0 single free function. **The largest cause in one sentence: a function
+object of a dependent type called by name - a data member (750) or a parameter (48) - which calleeShape calls "a free
+function" because its last test reads only hasThis, owner and `::`.** That is lane m8r5c33's road (function objects called by
+name in dependentCall), so it is not made here. A separate row the DIAG also caught: 640 member bodies "no argument marked"
+over a callee name the read did not resolve (`f(*a, *b)` 556, `f(c ? x : y, *b)` 84), "its callee a name, unresolved".
+
+**At 9afae0d7 (the census env, x86_64-linux):** under -check falling back 105,401 (functions 5,135, members 62,134,
+sfinae-trials 35,074), classes 81,333 made / 0 replayed; without -check (REF = NEW, no src/ change) **falling back 53,724** (functions 1,122, members 14,503, member-templates 1,403,
+sfinae-trials 35,045, defaults 986, constexpr-ahead 665), classes 81,333 / 0, 102 units rc 0 - 0 bodies made this step.
+
+**Owed by name:** calleeShape naming a data member or a local called as such (the census only; after m8r5c33 lands, to avoid a
+conflict); the 798 made on m8r5c33's road; the 640 unresolved-callee calls; cl, names.sh, overload.sh (Windows); clang's
+.expected for both earlier probes. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a member type's functional cast (step 7) (lane m8r5d11, 2026-12-02)
+
+Base aa80a478 (src/ = 9afae0d7), Linux only; REF = 9afae0d7; log `boxkit/m8r5d11-handover.md`, scripts `boxkit/m8r5d11-*.sh`.
+**src/ 7 lines added, 2 deleted** (Templates.cpp `memberTypeCalled`, ParserExpr.cpp the primary's call record). dependentCall and
+m8r5c35's function-object road untouched.
+
+**The 640 "no argument marked; its callee a name, unresolved", confirmed and split (m8r5d10's DIAG rows at 9afae0d7):** all are
+`iterator(..)` / `const_iterator(..)` in include/__tree:150-155 - a functional cast to a member typedef of a class template-id
+(`__tree_iterator<V>`), its arguments not type-dependent: 556 `(&head_, &head_)` (unary, unary), 84 `(c ? __tree_leftmost(..) :
+&head_, &head_)` (conditional, unary). **The largest cause in one sentence: R5-e's member-type temporary was asked only of a
+callee marked a dependent name, which the read marks only over dependent arguments; with none, the read gave the callee a
+dependent type, resolved it to nothing and logged no slot.** **bfd5aef4:** `memberTypeCalled` also takes a callee marked
+type-dependent that the read resolved to nothing (the bound class's typedef found as before, the constructor chosen by
+`constructorFor` from the records - no `p_.tokens_[`, no `p_.at_ =`), and the read logs its 'T' slot for such a callee too.
+Probe `template-subst-membertemp-plain` (read off, passed on, returned, a conditional argument, a ledger class's temporary).
+
+**THE MEASURE (x86_64-linux, ~/m8r5d11-r's 102 sources, 102 rc 0 both):** falling back WITHOUT -check **REF 53,724 -> NEW
+53,168: 556 member bodies made** (members 14,503 -> 13,947; functions 1,122, member-templates 1,403, sfinae-trials 35,045,
+defaults 986, constexpr-ahead 665 unchanged). Under -check: member covered 47,984 -> 48,540 (+556); classes 81,333 made / 0
+replayed; frame differ 0 (= REF); made differ 311 (= REF, all "an exception specification or landing pads"). The 84 next
+show "a class temporary of a member type: a call a function template may answer over an argument that holds a call" (the
+`__tree_leftmost(..)` arm). The 798 function-object rows unchanged (750 + 2 member, 48 subst).
+**Gate (Linux, NEW bfd5aef4 unless named):** g++ -Werror rc 0; probe: g++ on Linux = .expected ("7 105 7 105 34"; ledger built=1
+gone=1, live, double, phantom, over, lost 0), plain and under the flag -O0/1/2 = .expected, REF/NEW -S four targets -O0/1/2 0 diff
+lines, its census members covered 1 -> 3, frame and made equal; FULL self-compile stage 0 102 of 102 (218 s); run.sh 1,459
+passed 0 failed plain and under -templates=subst; static: comments 0 over, memory gate lower, ast-residue node-refs 298 (no
+raise), replay-residue 35/14/24/6, ide up to date, exclusions 11 uncited / 11 stale at bfd5aef4 -> re-pointed in 080c8ce7.
+**identical.sh against REF -O0/1/2: x86_64-linux and x86_64-windows 9,837 compared 0 differ plain and under -templates=subst;
+arm64-darwin and tms6747 6,558 compared 0 differ both ways.** tests/subst.sh 0 failed (run -O0/-O2 1,459 / 0; typed.sh 1,084 / 0
+both; self 102 of 102; ceilings cases 17 / 17, self 26 / 26) with the advisory "2 counts are below the record" - the door's
+bodies moved; the re-record (`SUBST_RECORD=1 sh tests/subst.sh bodies self`) queued behind the gate past the hour and was stopped,
+so **the ceiling re-record is owed**, its own commit. Static at 080c8ce7: exclusions 0 uncited / 0 stale (outside() 554 =
+baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay-residue 35/14/24/6, ide up to date.
+
+**Owed by name:** the subst-cases ceiling re-record; the 84 (a call of a function template among the cast's arguments); cl, names.sh, overload.sh (Windows);
+clang's .expected for the probe. No accepted lines, no wave-expected rows.

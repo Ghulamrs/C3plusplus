@@ -1397,10 +1397,13 @@ static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId cal
     return out;
 }
 
-// R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null.
+// R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null; R5-d
+// step 7: or a type-dependent callee the read resolved to nothing, its arguments not dependent (`iterator(&head_, &head_)`).
 const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
-    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 ||
+    const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
+                                          ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
+    if (!named || st.node(callee).kind != syntax::Kind::Name ||
         st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
         return nullptr;
     const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
