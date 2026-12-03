@@ -1105,7 +1105,7 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
         const syntax::NodeId id = work.back();
         work.pop_back();
-        const bool arm = id == st.child(a, 1) || id == st.child(a, 2);
+        const bool arm = id.v == st.child(a, 1).v || id.v == st.child(a, 2).v;
         if (st.node(id).kind == syntax::Kind::Call && !arm) return "a call a function template may answer over an argument that holds a call";
         const std::string why = st.node(id).kind == syntax::Kind::Call ? chosenReturn(id, &calls, t) : std::string();
         if (!why.empty()) return why;
