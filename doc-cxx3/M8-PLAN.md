@@ -14193,7 +14193,10 @@ classes 0 replayed, frame differ 0, made differ 311 ("an exception specification
 Probe template-subst-unaryderef with `walk`/`step` over a class iterator (`++it`, `it++`, `getx(*it)`, `*it` returning `Pt &`):
 the box's clang 19.1.5 printed the hand-written `3 7 4` (ledger 0); = .expected plain and flag at default/-O0/-O1/-O2.
 **Next, by name:** the 42 `!=` of two bound iterators (boundOperator's operands, a member `operator!=` over a class lvalue).
-GATES_LINE
+**Gates on the final content (cl tree of 154eeeb1 with f8cae4f5's EXCLUSIONS, Windows):** exclusions --check 131 sites, 0
+uncited, 0 stale (outside 554 = baseline, broken 95, arm64 4); ast-residue --check lower than the baseline, no raise; overload.sh
+46 agreed, 0 differed plain and under `-templates=subst`; **run.sh 1,450 passed, 0 failed plain and under `-templates=subst`**
+(alone; +1 = the probe, out of the tree at REF); cl /W4 /WX 0 warnings (NEW and REF).
 Owed to Linux: identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
 the ceiling, static gates, names.sh. No accepted lines, no wave-expected rows.
 
