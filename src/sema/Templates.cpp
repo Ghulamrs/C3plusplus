@@ -1548,7 +1548,7 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     if (fr != nullptr && fr->isPointer() && !fr->pointee()->unqualified()->isStructOrUnion()) return nullptr;
     if (fr != nullptr && fr->isPointer() && fr->pointee()->unqualified()->isComplete()) return fr->pointee();     // step 12: of a class
     const Type *element = deref && st.node(named).kind == syntax::Kind::Member ? memberElement(named, s) : nullptr;
-    if (element != nullptr) return element->isScalar() ? nullptr : element;     // a scalar element is no class's object
+    if (element != nullptr) return element;
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
     if (t == nullptr) return nullptr;
@@ -1791,9 +1791,8 @@ const Type *Templates::memberElement(syntax::NodeId member, const Substituted &s
     if (k == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos) return nullptr;
     const Member *m = k->unqualified()->findMember(name);
     if (m == nullptr || m->type == nullptr || m->type->isReference() || m->isBitField() || m->isVolatile) return nullptr;
-    if (m->type->isArray()) return m->type->pointee()->isScalar() ? m->type->pointee() : nullptr;     // step 12b: a scalar's
     const Type *c = m->type->isPointer() ? m->type->pointee() : nullptr;
-    return c != nullptr && (c->isScalar() || (c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete())) ? c : nullptr;
+    return c != nullptr && c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
 // R5-b: `this->m` or `(*this).m` - the class `this` points to under the binding, cv as the member function's, when it is one
