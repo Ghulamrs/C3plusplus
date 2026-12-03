@@ -14453,3 +14453,30 @@ with SUBST_RECORD=1 in a commit of its own; identical `-templates=subst` arm64-d
 plain and `-templates=subst`, x86_64-windows/linux 9,999 compared and arm64-darwin/tms6747 6,666, **0 differ** each; the `-check`
 census above is 5dba3489's too. Every gate equals REF: **kept**. Owed by name: cl, names.sh, overload.sh, clang's .expected
 (the probe's is g++'s); on 77a41b6a, the identical legs and the `-check` census the hour did not reach (the handover names them).
+
+## R5: a placement new from an xvalue, with the replay's frame (step 31) (lane m8r5c54, 2026-12-04)
+
+Base m8-r5c39 5be58421, Linux only; REF a g++ build of a09e6d53 (r), and of 5be58421 itself (b) for (1); log
+`boxkit/m8r5c54-handover.md`, scripts `boxkit/m8r5c54-{ship,chain,gate}.sh` (m8r5c53's, censuses over b's sources).
+**(0) m8r5c53's owed gates on 77a41b6a's src (= 5be58421's), x86_64-linux, 102 units rc 0 each:** the `-check` census of b - classes
+81,682 made / 0 replayed, frame differ **0** (equal 57,392), made differ **311**; of r over the same sources - 0 replayed, frame
+differ 0 (equal 56,285), made differ 311: **equal to REF**. Without `-check`, b: falling back 17,266 (members 10,091, sfinae-trials
+3,580, member-templates 1,134, functions 990, defaults 805, constexpr-ahead 666), m8r5c53's. identical plain x86_64-windows/linux
+-O0/1/2, b against r: **9,999 compared, 0 differ**; under `-templates=subst`: **9,999 compared, 0 differ**.
+
+**(1) not made - what the shape's frames hold (the 1,106 rows' reason).** A DIAG build (3e4bbc2f, reverted by 726a1ab7) lifted
+96410386's refusal and named both frames' steps where they part, over the probe and `boxkit/m8r5c48-q.cpp`. Each body parts alike: right after the placement new's own `T *` slot the
+replay lays an **`int` slot**, and a **`void *` slot** at the statement's end, which the read never lays - template-subst-move-placed's
+`Slots<C>::moveIn` and `Slots<D>::moveIn` (read `z d d a e`, replay `z d d a a{int} a{void *} e`); `<vector>`'s insert (:241),
+insertMoved (:296) and grow (:309, the `void *` at the loop statement's end). **The root, by reading (not measured):**
+`Parser::newExpression` moves `placement` into its Cast (ParserExprNew.cpp:1797), so at :2049 (and :1906 for arrays)
+`placement == nullptr` holds for every placement new: a constructor not `noexcept` arms `guardFlag()` - the `int` - and pushes a
+`newStorage` statement temporary, whose cleanup lays wrapCleanups' exception pointer - the `void *`. The read's `T` has no
+constructors, so it lays neither. Not explained in the hour: why template-subst-placement-class's `new (p) T(v)` (C's copy
+constructor is not `noexcept` either) is held equal. **Two ways on, neither taken:** (a) the made frame lays the two slots as the
+replay does - a read marker at the new (as 'D' and 'C' are) and one at its statement's cleanup, layFrame turning them into the
+`int` and the `void *` where the bound constructor may throw; (b) the parser keeps `placement != nullptr` before the move, so a
+placement new arms no storage guard ([expr.new]/20 gives placement storage back by the placement delete, which frees nothing) -
+that changes every such frame in non-template code too, so identical would differ by design and it is the user's word. The
+refusal stays; members 10,091 as in (0). **Next, by name:** settle placement-class's case, then (a) under the gates of this step.
+Owed: cl, names.sh, overload.sh, clang's .expected.
