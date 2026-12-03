@@ -14045,6 +14045,25 @@ moved, run.sh 0 failed both ways and overload.sh 46/0 are **owed by name**, on t
 2a262d06 = bdc405c3's src: without -check 52,953 falling back, -check made differ 311, m8r5d14's).
 **Owed by name:** the above; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror,
 subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a class operand typed by need (step 11, measured) (lane m8r5d17, 2026-12-03)
+
+Base 2e95b2e5 (fa6722fd with main 0cfdeae7 - w72 - merged in), Windows only (cl); REF = main 0cfdeae7; log
+`boxkit/m8r5d17-handover.md`, scripts `boxkit/m8r5d17-{c,wb,ws,cmp}.sh`. No src/ change; f38b09a2 stays (not reverted).
+**THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule of 9126152a, NEW 2e95b2e5 and REF 0cfdeae7 over
+REF's 102 sources, all rc 0): without -check falling back 20,108 -> 19,976 (-132): the row "binary `==` left, its operand a
+reference of a class not bound" 133 -> 1 - 132 of include/string's `operator!=` bodies made; the other 61 first-reason rows
+equal (diffed on the box, `m8r5d17-cmp.sh`: one line differs), none rose.** Classes 81,498 made / 0 replayed both; frame
+differ 0 both. **-check:** classes 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"
+both (the 132 made bodies agree with their replays); falling back 105,662 both (-check replays every body it checks); the
+first reasons diff alike (133 -> 1). The one left is in Templates.cpp's unit (the census does not name the body) - owed.
+**Gates on 2e95b2e5 (Windows):** cl /W4 /WX 0 warnings (both trees); **exclusions --check 131 sites, 0 uncited, 0 stale**
+(outside 554 = baseline, broken 95, arm64 4 - the merge's re-pointing holds); **ast-residue --check passes** (lower than the
+baseline: ExprPtr, node-casts, node-refs; no raise); **run.sh 1,443 passed, 0 failed plain and under `-templates=subst`** (1,065
+printed, 374 refused as recorded); **overload.sh 46 agreed, 0 differed both ways**; the probe `template-subst-classopscalar`
+= .expected plain and under the flag at default, -O0, -O1, -O2.
+**Owed by name:** the one `==` body left; identical four targets both ways, the x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
