@@ -7935,7 +7935,7 @@ void Templates::definedOutOfLine(const TemplateDecl &mt) {
 // R5 step 3: a formed trial's specialization declared from its substituted signature, as the replay would register it
 // (ParserTopLevel's branch); its body is owed until it is chosen. Null where another of these parameters is the replay's.
 const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed) {
-    const std::string display = specializationKey(mt.name, w.args);
+    const std::string display = specializationKey(mt.isConstructor ? mt.ownerLocal : mt.name, w.args);     // instantiateMemberTemplate's
     const std::string key = mt.ownerTag + "::" + display;
     const std::string made = key + "@" + std::to_string(mt.declaredAt != 0 ? mt.declaredAt : mt.afterParams);
     if (memberTemplateMade_.count(made) != 0) return &p_.lookup_.functions_[memberTemplateMade_[made]];
@@ -8216,7 +8216,7 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
         }
         // R5 step 3: a formed one is declared from that signature, its body owed until chosen; under the check the replay runs.
         const Signature *made = formed != nullptr && !checkBodies_ && !p_.patternUses_ && mt.patternPlain && mt.defined &&
-                                !mt.outOfLineBody && !mt.isConstructor ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
+                                !mt.outOfLineBody ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
         if (made == nullptr) {
             countWhy(SfinaeTrial, "a member template, " + shape);
             counted = true;
