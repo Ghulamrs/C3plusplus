@@ -13806,8 +13806,9 @@ comments, memory-gate, ast-residue ExprPtr 2012, replay-residue tokens 23) rc 0;
 subst.sh 0 failed (ceiling 26 under 26); g++ -Werror rc 0. Not run: run.sh plain, plain identical, arm64/tms6747 identical.
 **The tree ends at step 25 alone** (src/ = 72916c2c's, its gates = REF's with 0 bodies - the base the next lane stacks on).
 **Next:** the same door with functorCall's path left as it was (a class argument only through `.`/`->` or on a call's result),
-f1ffaf22's refusal beside it, then the hash functor's emission asked of the replay. Owed: cl, names.sh, overload.sh, clang's
-.expected.
+f1ffaf22's refusal beside it, then the hash functor's emission asked of the replay. Step 25 alone (834ad8a2): identical
+x86_64-windows/linux -O0/1/2 9,900 compared, 0 differ, plain and under `-templates=subst`. Owed: cl, names.sh, overload.sh,
+clang's .expected.
 
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
