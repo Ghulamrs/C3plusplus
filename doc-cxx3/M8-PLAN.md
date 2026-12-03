@@ -13746,6 +13746,34 @@ callee (885 bodies over both doors and both first parts) is **a member call on a
 a reference return) - memberCallOn over the chosen call's return under the binding.
 Gates: src/ = 549c76da, gated by w71's wave; nothing new owed but what w71 owes (cl, names.sh, overload.sh, clang's .expected).
 
+## R5, slice R5-c: a member call on a call's result (step 25) (lane m8r5c41, 2026-12-03)
+
+Base m8-r5c38 c8970d0d (src/ = 549c76da), Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c41-handover.md`, scripts
+`boxkit/m8r5c41-*.sh`. **Made and reverted: src/, tests/ and docs/ end equal to 549c76da** (c2e2fff7, 59446cbe, 72916c2c;
+reverted c2399eb8, 8be9643c, f332a978). **The change (c2e2fff7 + 72916c2c, Templates.cpp +47, Templates.h +2):** substShape
+defers `f().m(x)` / `f()->m(x)` (a Member callee whose object, past parentheses, is a Call) to a `results` list, its `.m`
+skipped by the Member case and pass 2; after the functors, in node order (an inner call on a result first), `resultClass`
+gives f()'s class as the body chose f() - `members`' function type, a temporary's class (`boundTemporary`), the chosen
+function's return, or the read's record under the binding (a prvalue, a reference's referent, `->`'s pointee) - and
+memberCallOn ranks `m` on it; a class temporary whose destructor is not public or not `used` replays (memberTypeTemporary's
+rule: without it `Map<double>::read`'s made body linked no `Iter<double>::~Iter`). Probe `tests/cases/template-subst-callresult`
+(`tree_.end().link()`, `tree_.end().value()`, `part(n).first(s)`, LF_BALANCE_ONLY): g++ = `.expected` (`42 1 0` / `14` / `1 0`
+/ ledger balanced, all 0); c2e2fff7 plain -O0/1/2 = `.expected`, under the check 3 member bodies covered where REF replays.
+**THE MEASURE (x86_64-linux, the census WITHOUT -check over 549c76da's sources, 102 rc 0 both, c2e2fff7): falling back REF
+51,521 -> NEW 51,521, members 12,266 = 12,266, sfinae-trials 35,078 =, classes 81,521 made / 0 replayed: 0 bodies made.**
+**The exact reason:** the calls on a result pass, and every body that held one refuses at its next call. First-reason rows
+NEW - REF: -774 and -79 ("...its callee a member of another object, unresolved"; 32 `const_cast<..>(this)->find` stay); +312
+"a member call on a bound class over a class argument; its callee a member of a bound class through . or ->" (`tree_.findLink(k)`
+over a class key), +246 "a call no function template it reaches deduces for; its callee a dependent name", +170 "beside a
+candidate over a class, a reference ...; through . or ->", +46 "a class temporary of a member type: a call a function template
+may answer ...", and the outer call itself +65 "beside a candidate over a class, a reference ...; another object" (compare's
+overloads over `const basic_string &`) and +14 "over a class argument; another object" (`function(o).swap(*this)`).
+**Not measured** (m8r5c41's REF and NEW builds queued 8-10 min behind m8r5c40's and other jobs): 72916c2c's census and
+probe under the flag, the `-check` census (frame/made differ), selfc, static gates, identical, run.sh, subst.sh.
+**Next:** bring c2e2fff7 + 72916c2c back only beside the door that makes the next call: a class argument by reference to a
+bound class's member (`tree_.findLink(k)`, 312) - memberCallOn ranking a `const K &` parameter over a class lvalue - then
+measure all 885 bodies together. Owed: cl, names.sh, overload.sh, clang's .expected (w71's).
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
