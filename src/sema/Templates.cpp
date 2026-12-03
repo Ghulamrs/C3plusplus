@@ -1144,7 +1144,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const Type *t = nullptr;
         if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
-            t = t->isReference() ? t : p_.types_.referenceTo(t);
+            t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
         } else if (st.node(a).kind == syntax::Kind::Call) {
             // A call passed is what its record returns (chosenReturn): `T &` an lvalue of T, a scalar's `T &&` an xvalue travelling
             // as T, its cv kept (useReference's deref, deductionArgType's), any other a prvalue, a scalar's cv dropped ([expr]/6).
