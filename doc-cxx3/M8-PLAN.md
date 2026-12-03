@@ -14334,3 +14334,21 @@ ParserTopLevel -49, and 4d01d02e's own line); lowering 554/95 0/0; ast-residue b
 bd2e90f5 (its build; the case at -O0/1/2 both ways, run.sh and overload.sh both ways, the -check and plain censuses NEW/REF over the same
 sources); Linux's list (identical four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh
 with the ceiling, static gates); names.sh.
+
+## R5: sfinae-trials, steps 4-5 gated (step 6) (lane m8r5s7, 2026-12-04)
+
+Base 79b77ced, Windows only; commit a7b94706 (the mend), this entry; log `boxkit/m8r5s7-handover.md`, scripts
+`boxkit/m8r5s7-{wb,ws,wr,wj,cen,chain0}.sh`. src/ +11 / -10 (Templates.cpp: net +1 line, past every EXCLUSIONS citation).
+
+**The mend (member-template-body-chosen-refused under `-templates=subst`):** step 4's formed constructor has its body owed to
+`Templates::replayOwedMembers`, which ran `instantiateMemberTemplate` outside any trial: the body's error was `Source::fail`'s
+fatal one, and the catch that appends "- in the instantiation of ..." never saw it. The replay now runs inside Source's trial
+(`Diagnosed`, moved up beside it - no token is restored), and the name is the made key's (`W<int>::W<int>`; `o.mt.name` was a
+constructor's wrong spelling). bd2e90f5 (`explicit` kept) stands.
+
+**Measured (x86_64-windows, cl):** build of a7b94706 480 s, cl /W4 /WX **0 warnings** (C: 69.1%); template-subst-partialorder =
+clang `1 2 2 / 1 2 2 / 5 6` plain and `-templates=subst` at -O0/1/2. **Not measured in the hour:** the box was under the
+coordinator's gate m6dw74g from 00:28 to 01:28 (the build's wait took 39 minutes of the hour), so run.sh both ways, overload.sh
+both ways, exclusions/ast-residue and the four censuses (NEW a7b94706 / REF 0cfdeae7, plain and -check) are owed on a7b94706 -
+see the handover for how far run.sh under the flag got. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
