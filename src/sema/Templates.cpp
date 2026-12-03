@@ -1887,36 +1887,6 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::
     return true;
 }
 
-// R5-i step 4: `new (a) T(v)` of a bound class, `a` a pointer under the binding - the reserved form (boundNew's), T built by the
-// constructor constructorFor chooses from v as the parser's newExpression resolves it, or v's bytes where the copy is trivial.
-bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                            std::map<std::uint32_t, Deleted> *deletes) {
-    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
-    const syntax::Node n = p_.syntaxTree_.node(id);
-    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 2) return false;
-    const Parser::NewFacts &f = i->second;
-    if (f.userArgs != 1 || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || !f.ctor.empty() || !f.vectorLoop.empty())
-        return false;
-    const Type *at = addressUnder(p_.syntaxTree_.child(id, 0), s), *m = substitute(s, f.made).type;
-    const Type *u = m != nullptr && !p_.dependentType(m) ? m->unqualified() : nullptr;
-    if (at == nullptr || !at->isPointer() || u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() ||
-        p_.classAllocator(u, "operatornew") != nullptr)
-        return false;
-    std::vector<const Type *> argTypes;
-    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 1);
-    const Signature *c = nullptr;
-    if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() || !constructorFor(u, argTypes, "a placement new", &c, &zeros).empty()) return false;
-    Deleted d;
-    d.made = u, d.placed = true, d.bytes = c == nullptr;
-    if (c != nullptr) {
-        std::vector<const Type *> full(1, p_.types_.pointerTo(u));
-        full.insert(full.end(), c->params.begin(), c->params.end());
-        d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
-    }
-    (*deletes)[id.v] = d;
-    return true;
-}
-
 // The type of a placement `new`'s address under the binding: a name the read resolved, `(e)`, or `p + n`, `n + p`, `p - n`.
 const Type *Templates::addressUnder(syntax::NodeId id, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -2830,7 +2800,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::New: case Kind::Delete:
-                if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes)) continue;
+                if (boundNew(id, s, deletes) || boundDelete(id, s, deletes)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
@@ -4089,8 +4059,8 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
     for (std::map<std::uint32_t, Deleted>::const_iterator d = bound_.at(sp.symbol).deletes.begin(); d != bound_.at(sp.symbol).deletes.end(); ++d)
-        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
-            if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
+        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !d->second.dtor.empty(); q++)     // the destructor destructorCall marks
+            if (p_.lookup_.functions_[q].symbol == d->second.dtor) { p_.noteUsed(q); break; }
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
     return true;
 }
