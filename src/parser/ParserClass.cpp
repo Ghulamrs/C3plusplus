@@ -9,7 +9,6 @@
 #include "../Source.h"
 
 #include <climits>
-#include <cstdlib>
 #include <cstring>
 
 Parser::Effect Parser::constructLocal(const Declared &d, int offset,
@@ -817,10 +816,6 @@ void Parser::markUsed(const Signature *f) {
 void Parser::noteUsed(std::size_t i) {
     if (patternUses_) return;
     if (candidateUses_ != nullptr) { candidateUses_->push_back(i); return; }
-    if (std::getenv("M8R5C51_TRACE") != nullptr && !lookup_.functions_[i].used && lookup_.functions_[i].symbol.find(std::getenv("M8R5C51_TRACE")) != std::string::npos)
-        std::fprintf(stderr, "M8R5C51 used %s at token %zu (%s) after %zu fns, last %s\n", lookup_.functions_[i].symbol.c_str(), at_,
-                     at_ < tokens_.size() ? src_.where(tokens_[at_].pos).c_str() : "-", current_ != nullptr ? current_->functions.size() : 0,
-                     current_ != nullptr && !current_->functions.empty() ? current_->functions.back().symbol().c_str() : "-");
     lookup_.functions_[i].used = true;
     std::vector<std::size_t> later;
     later.swap(lookup_.functions_[i].deferredUses);

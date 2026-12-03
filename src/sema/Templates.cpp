@@ -2202,7 +2202,6 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
     bool fresh = true;     // step 28c: an operator() not used yet keeps the scalar rule - the made call would emit it ahead of REF
     for (std::size_t k = 0; k < set->size(); k++) fresh = fresh && !p_.lookup_.functions_[(*set)[k]].used;
-    if (std::getenv("M8R5C51_OPEN") != nullptr) fresh = false;
     const bool functor = name == "operator()" && fresh;
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
