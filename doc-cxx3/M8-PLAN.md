@@ -13835,8 +13835,8 @@ plain and under `-templates=subst` (the unordered-map 9 gone); arm64-darwin/tms6
 Probe template-subst-classref: g++ = `.expected`; NEW plain and `-templates=subst` -O0/1/2 ok; 5 covered (REF 3). FULL
 self-compile 102 of 102; static (exclusions 131 sites 0/0, comments 0 over, memory-gate, ast-residue ExprPtr 2012,
 replay-residue tokens 15, ide/generate) rc 0; run.sh plain and under the flag 0 failed; subst.sh 0 failed (run 1,472 passed;
-"1 count below the record" - re-recorded with SUBST_RECORD=1 in its own commit); g++ -Werror rc 0. **Kept.** Owed: cl,
-names.sh, overload.sh, clang's `.expected`; the functor path over a class argument (std::hash's call).
+"1 count below the record" - the SUBST_RECORD=1 re-record was stopped at the hour's end, not committed); g++ -Werror rc 0.
+**Kept.** Owed: the subst.sh re-record (SUBST_RECORD=1, its own commit); cl, names.sh, overload.sh, clang's `.expected`; the functor path over a class argument (std::hash's call).
 
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
