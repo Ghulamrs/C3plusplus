@@ -10,8 +10,8 @@ struct S {
     int pick(const void *) { return 2; }
 };
 
-template <class U> struct H {
-    U u;
+struct H {     // a class template's would meet 3R-h's refusal of `T::type` in a member template's declaration, REF's as well
+    int u;
     template <class T> typename T::type get(T *p) { return p->v + u; }
     int get(const void *) { return 1; }
 };
@@ -20,7 +20,7 @@ int main() {
     A a = { 5 };
     B b = { 7 };
     S s;
-    H<int> h = { 40 };
+    H h = { 40 };
     printf("%d %d %d %d\n", s.pick(&a), s.pick(&b), h.get(&a), h.get(&b));
     return 0;
 }
