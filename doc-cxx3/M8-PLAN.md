@@ -13778,3 +13778,61 @@ value node with `enumEnd` as `close`; a braced initialiser keeps no node (3R-d),
 `;`/`,` answers it. Then classShape's 8 (step 3's plan: ownId -2, the two scans -6 together).
 **Owed:** Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL self-compile - the parser changed -
 g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R3, slice 3R-l: step 8, staticShape's two scans from the read's records (lane m8r3rz, 2026-12-03)
+
+Base b409a6f5, Windows only; commits 49b6aa1b (the code and the baseline), af32e7bf (28 citations); log `boxkit/m8r3rz-handover.md`,
+scripts `boxkit/m8r3rz-{wb,wj,ws,cen,chain1}.sh`. **THE MEASURE: replay-residue tokens 23 -> 20, `--check` rc 0 against the
+committed baseline** (at-jumps 14, binds 24, trials 6; --record writes the same file). Not step 7's plan (the nodes): `end` is not
+set on every path (a template's `= e` in defineConstexprStaticMember, a braced list), so the scan itself moved, equal by
+construction. **Parser::logOutline** now also walks, for each `StaticPlace` of each record, the old scan from `after` (an `=` or
+`{`, else nothing) to its depth-0 `;`/`,` or its closing `}`, and keeps that end as **`StaticPlace::initTo`**; staticShape's
+initialiser scan asks the outline's identifiers in `[after, initTo)`, and the enumerator scan walks the outline from the `enum` to
+its first '}' mark (the outline holds every `}` and identifier of the body). A record with no outline answers no, as step 7's.
+cl /W4 /WX 0 warnings (o 49b6aa1b 105 s, REF p b409a6f5 240 s). exclusions at 49b6aa1b 28 uncited / 28 stale = af32e7bf's
+re-points (ParserType.cpp past logOutline +11, Templates.cpp 6521 -> 6522, 6817 -> 6818); with af32e7bf's file **131 sites, 0
+uncited / 0 stale** (outside 554, broken 95, arm64 4); ast-residue --check passes. **Census, x86_64-windows, `-templates=subst
+-check=templates`, NEW 49b6aa1b = REF b409a6f5 over the same sources: suite** 1,458 units (401 nonzero, sum 03e620e6b20a),
+classes 2,839 made / 28 replayed / 0 again, falling back 9,075, frame differ 0, class differ 31, differ md5 162c3d6ff5aa, why-not
+md5 a617b30d5488; **self-host over 49b6aa1b's 102 sources** 102 rc 0, classes 80,717 made / 0 replayed / 0 again, falling back
+106,000, frame differ 0, class differ 43, differ md5 bbbfbc8ee7dd, why-not md5 1c4c37c0ea8a. **tests/run.sh at 49b6aa1b: 1,422
+passed, 0 failed plain and under `-templates=subst`** (1,044 printed, 374 refused as recorded); **overload.sh not run**: the gate's
+marker went up at 08:50 before it, and the lane's hour ended at 08:58 - owed both ways, with the list below.
+**Counted at 49b6aa1b** (`p_.tokens_[` lines): Templates.cpp 19 + Lookup.cpp 1; staticShape holds 0; classShape 8; makeClass 3;
+instantiate 3; madeMember 1; positions 5 (Lookup's among them, as step 7 counted). The close at 15 is -5 more. **The next step, counts only: classShape's second scan
+(-5: the walk at `const Token &k`, the `head` reset, the pack-in-enum test, the non-type test and its `[N]` look-around) reaches
+15 alone** - it walks from `start` (the head, before any record) to the body's `}`, skipping held bodies, and asks `{`, `}`, `;`,
+`[`/`]` around a name and each identifier against the parameters' names: logOutline from the class head (not the first record)
+with `[`/`]` neighbours on the 'i' mark answers it; ownId (-2) wants the primary's own id `Name<P0, P1>` marked at the read, and the
+first scan (-1) is the same walk with the pack tests, one family after.
+**Owed:** Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL self-compile - the parser changed -
+g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R3, slice 3R-l: step 9, classShape's second scan from the read's outline (lane m8r3sa, 2026-12-03)
+
+Base 54a762c8, Windows only; commits 5142dff1 (the code and the baseline), 545b5bc0 (28 citations), ab985e57 (the self-host's
+spelling, 2 citations); log `boxkit/m8r3sa-handover.md`, scripts `boxkit/m8r3sa-{wb,wj,ws,cen,chain0,chain1,why,ws2,cen2,wj2,chain2}.sh`.
+**src/ 44 lines added, 25 deleted** (Parser.h, ParserType.cpp, Entities.h, Templates.cpp). **Step 8's owed overload.sh, at
+54a762c8: 46 agreed / 0 differed, plain and under `-templates=subst`.** **THE MEASURE: replay-residue tokens 20 -> 15, `--check`
+rc 0 against the committed baseline** (at-jumps 14, binds 24, trials 6; --record writes the same file) - **3R-l's token count
+reached.** `Parser::logOutline` now starts, for the read's own body, at its start (`logFrom`) and keeps the marks before the first
+MemberRecord (all of them if it has none) on **`ReadHead::outline`**; an 'i' mark carries **`OutlineMark::boxed`** (`[` before it,
+`]` after). classShape's second scan walks those marks and every record's, in position order, together with the positions it asks
+of no mark - a member template's `template` (`heads`), a held body's start (`heldBodies`), a `static_assert`'s start - so `{`,
+`}`, `;`, a name's spelling and its `[N]` come from the read, not `p_.tokens_`; a token the outline leaves out is none of those, and
+the scan asked nothing else of it. Equal by construction; ownId (2) and the first scan (1) keep their tokens. A start with no
+ReadHead answers "no class read at the declaration", as the end of classShape did.
+cl /W4 /WX 0 warnings (REF p 54a762c8 105 s, o 5142dff1 180 s, n ab985e57 270 s). **At 5142dff1 the self-host census had 1 unit
+nonzero for REF and NEW alike - Templates.cpp, its own `std::make_pair(t, nullptr)`, "a call returning 'struct pair<unsigned long
+long,std::nullptr_t>'" outside the SSA lowering**; ab985e57 writes it as a lambda (`place`). exclusions at ab985e57 **131 sites, 0
+uncited / 0 stale** (outside 554, broken 95, arm64 4); ast-residue --check passes. **Census, x86_64-windows, `-templates=subst
+-check=templates`: self-host NEW ab985e57 = REF 54a762c8 over ab985e57's 102 sources** - 102 rc 0, classes 80,733 made / 0
+replayed / 0 again, falling back 106,058, frame differ 0, class differ 43, differ md5 bbbfbc8ee7dd, why-not md5 e850d0adccd1;
+**suite NEW 5142dff1 = REF 54a762c8** - 1,458 units (401 nonzero, sum 03e620e6b20a), classes 2,839 made / 28 replayed / 0 again,
+falling back 9,075, frame differ 0, class differ 31, differ md5 162c3d6ff5aa, why-not md5 a617b30d5488; **suite NEW ab985e57** the same seven figures and both md5s.
+**tests/run.sh at 5142dff1 (ab985e57 changes three inserts' spelling only): 1,422 passed, 0 failed plain** (1,044 printed, 374
+refused as recorded) **and under `-templates=subst` 1,422 / 0**; **overload.sh 46 agreed / 0 differed, plain and under the flag, at
+5142dff1 and at ab985e57**. run.sh at ab985e57 itself is owed (the hour ended): its change is three inserts' spelling in one scan.
+**3R-l's close:** tokens 15 - yes; re-entries inside a made class 0 - the censuses' "again" is 0 on the suite and the self-host
+(x86_64-windows); both ABIs and the x86_64-linux censuses are Linux's. **Owed to Linux:** identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile (the parser changed), g++ -Werror, subst.sh, comments/memory gates; names.sh.
