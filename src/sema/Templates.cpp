@@ -7968,6 +7968,15 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
     return &p_.lookup_.functions_[at];
 }
 
+namespace {
+// A failure inside it is an answer and prints nothing (Source's trial alone: no token is read again, so nothing to put back).
+struct Diagnosed {
+    explicit Diagnosed(const Source *s) : s_(s) { s_->beginTrial(); }
+    ~Diagnosed() { s_->endTrial(); }
+    const Source *s_;
+};
+}
+
 // [temp.point]: a formed specialization's body, owed since its trial, replayed at the unit's end for each one chosen.
 void Templates::replayOwedMembers() {
     std::vector<OwedFormed> owed;
@@ -7978,11 +7987,12 @@ void Templates::replayOwedMembers() {
         const std::vector<std::string> wasStack = p_.namespaceStack_;
         p_.namespaceStack_ = Parser::namespacePathStack(o.mt.ns);
         try {
+            const Diagnosed quiet(&p_.src_);     // a body's error is thrown, and named below as the trial's replay names it
             instantiateMemberTemplate(o.mt, o.w.binding, o.w.values, o.w.args, o.w.pos);
         } catch (const SubstitutionFailure &f) {
             p_.namespaceStack_ = wasStack;
             if (f.unsupported) p_.src_.fail(f.pos, f.why);
-            p_.src_.fail(f.pos, f.why + " - in the instantiation of '" + o.mt.ownerTag + "::" + specializationKey(o.mt.name, o.w.args) +
+            p_.src_.fail(f.pos, f.why + " - in the instantiation of '" + o.made.substr(0, o.made.rfind('@')) +
                                 "', asked for at " + p_.src_.where(o.w.pos));
         }
         p_.namespaceStack_ = wasStack;
@@ -8051,15 +8061,6 @@ bool Templates::functionHidesTemplates(const std::string &name) const {
         for (std::size_t i : *set)
             if (!p_.lookup_.functions_[i].fromTemplate) return true;
     return false;
-}
-
-namespace {
-// A failure inside it is an answer and prints nothing (Source's trial alone: no token is read again, so nothing to put back).
-struct Diagnosed {
-    explicit Diagnosed(const Source *s) : s_(s) { s_->beginTrial(); }
-    ~Diagnosed() { s_->endTrial(); }
-    const Source *s_;
-};
 }
 
 // R5-d step 3: a trial a body's request ran is counted there; the same trial its replay runs after (beside it, or falling back
