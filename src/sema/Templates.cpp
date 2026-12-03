@@ -2158,11 +2158,14 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     std::vector<const Type *> argTypes, given;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
+    bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
+    const bool functor = name == "operator()";     // step 28b: a function object's call keeps the scalar rule (std::hash's, owed)
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
-        if (!given.back()->isScalar()) return "a member call on a bound class over a class argument, whose conversions the read does not ask";
+        if (functor && !given.back()->isScalar()) return "a member call on a bound class over a class argument, whose conversions the read does not ask";
+        refs = refs || !given.back()->isScalar();
     }
-    std::vector<std::size_t> viable;
+    std::vector<std::size_t> viable, cands;
     std::vector<std::vector<Rank> > ranks;
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
@@ -2170,15 +2173,23 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         const Type *rt = f.returns->unqualified();
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
-        for (std::size_t q = 0; scalars && q < f.params.size(); q++) scalars = f.params[q]->isScalar();
-        if (!scalars)
+        for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
+            scalars = f.params[q]->isScalar() || (!functor && f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            refs = refs || !f.params[q]->isScalar();
+        }
+        if (!scalars && functor)
             return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
+        if (!scalars)
+            return "a member call on a bound class beside a candidate over a class, an rvalue reference, a default, variadic arguments or another object qualifier";
         if (f.params.size() != given.size() || (obj->isConst() && !f.constThis && !f.isStaticMember)) continue;     // a static one has no object
         // [over.ics.rank]/3.2.6: a non-const object binds the non-const twin's object parameter better than the const one's.
         bool twin = false;
         for (std::size_t j = 0; f.constThis && !obj->isConst() && j < set->size(); j++)
             twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
-        if (twin) continue;
+        if (!twin) cands.push_back((*set)[k]);
+    }
+    for (std::size_t k = 0; !refs && k < cands.size(); k++) {
+        const Signature &f = p_.lookup_.functions_[cands[k]];
         std::vector<Rank> rank;
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
             RankedArgument a;
@@ -2186,13 +2197,19 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
             a.lvalue = argTypes[q]->isReference();
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
-        if (rank.empty() || rank.back() != Rank::None) viable.push_back((*set)[k]), ranks.push_back(rank);
+        if (rank.empty() || rank.back() != Rank::None) viable.push_back(cands[k]), ranks.push_back(rank);
     }
-    const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
+    std::size_t picked = 0;
+    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked) : std::string();
+    if (!ranked.empty()) return ranked;
+    if (refs) viable.assign(1, picked);     // [over.ics.ref]: an lvalue of the class bound as it is - identity, no temporary
+    const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
-    for (std::size_t k = 0; f.constThis && !obj->isConst() && k < viable.size(); k++)
-        if (!p_.lookup_.functions_[viable[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
+    if (refs && !bindsAsItIs(f, argTypes)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
+    const std::vector<std::size_t> &others = refs ? cands : viable;
+    for (std::size_t k = 0; f.constThis && !obj->isConst() && k < others.size(); k++)
+        if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     if (f.access != Access::Public) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) return "a bound class's static member function called through its object, which the replay evaluates apart";
     if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
@@ -2822,6 +2839,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                               : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                                : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
+        for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
+            classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
+        if (classRef) return "a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee " + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
         (*members)[results[q]] = (*members)[callee.v] = full;
     }
