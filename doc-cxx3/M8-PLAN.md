@@ -13419,7 +13419,8 @@ class's temporary); its .expected is clang's on the Windows box ("105 105 3 3 64
 refused now as "a 'conditional' of pointer arms of two types, which [expr.cond]/6's composite pointer type meets"** - the const
 `begin() const`, whose arms are `__tree_link *` (the call) and `const __tree_link *` (`&head_` in a const member). The body's own
 `?:` gate is the same conditionalShape and the Typer (Typing.cpp, Conditional) meets only arms of one unqualified type, so the
-57 need [expr.cond]/6's composite pointer type in both - the next step. Every other first reason unchanged. Under -check
+57 need [expr.cond]/6's composite pointer type in both - the next step. The top eight first reasons are unchanged; the other
+202 of the 229 sit in rows below them (likely conditional arguments elsewhere, now typed) - not split this round. Under -check
 (NEW and REF): classes 0 replayed, frame differ 0, made differ 311 both ("an exception specification or landing pads"),
 falling back 105,471 both.
 **Gate (Windows, NEW 4ad4831d):** cl /W4 /WX 0 warnings (f3c40613 failed under cl, C2676 NodeId ==; fixed in 4ad4831d); probe
