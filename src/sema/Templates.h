@@ -361,7 +361,7 @@ public:
                             std::size_t *chosen, const Type **full);     // why `m(x)` of a bound class object replays, or empty
     bool functorCallee(syntax::NodeId callee, const Substituted &s) const;     // a data member or local of a class under the binding
     const Type *resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                            const std::map<std::uint32_t, const Type *> &members, bool *temporary) const;     // `f().m`'s class (R5-c step 25)
+                            const std::map<std::uint32_t, const Type *> &members) const;     // `f().m`'s class, f() as chosen (R5-c step 25)
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])

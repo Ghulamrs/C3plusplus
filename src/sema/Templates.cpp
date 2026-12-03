@@ -2120,7 +2120,7 @@ bool Templates::functorCallee(syntax::NodeId callee, const Substituted &s) const
 // `f().m` or `f()->m`: f()'s result as the body chose the call (its member call's, a temporary's class, the function's or the
 // read's under the binding) - a prvalue of a class or a reference's referent (`->`: a pointer's pointee), cv kept; else null.
 const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                   const std::map<std::uint32_t, const Type *> &members, bool *temporary) const {
+                                   const std::map<std::uint32_t, const Type *> &members) const {
     const std::map<std::uint32_t, const Type *>::const_iterator m = members.find(inner.v);
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(inner.v);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(inner.v);
@@ -2130,7 +2130,6 @@ const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, 
                   : f == nullptr ? nullptr : r->second.what == Parser::Resolved::Call && f->isFunction() ? f->returns()
                   : r->second.what == Parser::Resolved::Temporary ? f : nullptr;
     if (t == nullptr || p_.dependentType(t)) return nullptr;
-    *temporary = !t->isReference() && !t->isPointer();
     if (t->isReference()) t = t->referent();
     if (p_.syntaxTree_.text(member).compare(0, 2, "->") == 0) t = t->isPointer() ? t->pointee() : nullptr;
     return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && t->unqualified()->kind() != Kind::Union ? t : nullptr;
@@ -2814,12 +2813,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         std::size_t chosen = 0;
         const Type *full = nullptr;
         const syntax::NodeId call(results[q]), callee = p_.syntaxTree_.child(call, 0);
-        bool temporary = false;
-        const Type *obj = resultClass(callee, resultOf(callee), s, *calls, *members, &temporary);
-        const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
+        const Type *obj = resultClass(callee, resultOf(callee), s, *calls, *members);
         const std::string &t = p_.syntaxTree_.text(callee);
         const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
-                              : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                                : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
