@@ -13854,3 +13854,30 @@ named three Templates.cpp citations moved +27 by the change (5373, 6867, 7163 - 
 boundPlaced lands with step 24's xvalue rule once the free-function door makes `std::move`/`std::forward` (m8r5c38) - then
 `T(std::move(x))` is an xvalue of T and constructorFor picks the move constructor (movedConstructor's ranking); order the
 walk so a `new`'s argument calls are chosen before the `new` is asked. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: std::move and std::forward under the binding (step 27) (lane m8r5c42, 2026-12-03) - made in the probe, not landed, reverted
+
+Base m8-r5c39 8ce26f16 (src/ = main 549c76da), Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c42-handover.md`, scripts
+`boxkit/m8r5c42-{ship,chain,gate,after}.sh`. **Tried, on step 24's xvalue rule and step 26's boundPlaced re-applied (341dabe3,
+2f360a93, 1f741ae2):** (07cb4bc9) requestCall chooses `std::move(x)`'s shape for a class - one `C &` binding the lvalue, `C &&` of
+that C returned - as it already chose a scalar's; substShape holds a placement `new` whose argument is a call (a `Deleted` with no
+type) and `placedAfter` asks boundPlaced again once requestAll has chosen the call, so the walk's order (a `new` popped before
+its argument) no longer decides; boundPlaced takes a chosen call returning a non-const `T &&` as an xvalue of T, built by
+movedConstructor's choice (the move constructor, else the copy, else T's bytes). (68a2c854) the request's callee `std::move` is
+skipped by pass 2's walk with its call - requestAll records it; without this the three probe bodies moved to "a qualified name
+the read did not resolve (`X::value`)". `std::forward<A>(a)` is not taken: an explicit-argument call, which templateCandidates
+refuses by name (vector's and deque's `emplace_back`, and a pack). **Probe** `template-subst-move-placed` (D with a move
+constructor, C a copy only, P neither, `new (p) T(std::move(v))` in `Slots<T>`; g++ `1005 1006 2` / `6` / `1 2 1`, LEDGER
+built=4 gone=4, live/double/phantom/over/lost 0): **NEW 7 of 7 member bodies covered (REF 4), output = g++ at -O0/1/2**;
+`template-subst-placement-class` 9 of 9 (REF 4), = g++. g++ -Werror rc 0. **THE MEASURE (x86_64-linux, without `-check`,
+NEW 68a2c854 over its own sources, 102 units rc 0, 0 replayed): classes 82,299 made; falling back 51,694** (members 11,763,
+functions 1,235, sfinae-trials 35,640, member-templates 1,404, defaults 987, constexpr-ahead 665). **REF 549c76da over the SAME
+sources: classes 81,521, falling back 51,537** (members 12,266, functions 1,122, sfinae-trials 35,093, the rest equal) - **NEW falls
+back 157 more: members -503 (bodies made), functions +113 and sfinae-trials +547 (new rows), classes +778.** **Why it did not
+land:** the totals rose - the newly made bodies request the `std::move` specializations and what they reach, 778 classes more,
+whose own functions and trials now count - which trialAgain's rule does not explain and no census here split; and the hour
+ended before its gates (FULL self-compile, identical four targets plain and under the flag, run.sh, subst.sh, the static
+gates, the `-check` census: none run). **Reverted** (1eb92f17, 46f7d3c2, 7b074f5b,
+9af07b6b, and step 24's own again); src/ and tests/ are 549c76da's. **Next, by name:** re-apply 341dabe3 2f360a93 1f741ae2
+07cb4bc9 68a2c854 and run the gates; split the census's rise by unit (c0's per-unit sfinae-trials list); then `std::forward<A>`
+as an explicit-argument request. Owed: cl, names.sh, overload.sh, clang's .expected.
