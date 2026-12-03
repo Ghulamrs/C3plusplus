@@ -159,11 +159,12 @@ struct Signature {
 struct FrameEvent { char kind; const Type *type; int align, offset, serial; std::string name; bool param; int block; const Type *from; };
 
 // R3 3R-b: a static data member's declarator as the read took it (the token after its name and bounds), and a typedef's
-// `typedef` with its two shapes: one declarator ending in `last`, and `typedef head<angled...> angledName;`.
-struct StaticPlace { std::string name; std::size_t after, namePos; bool cx; std::uint32_t init; std::size_t end; };     // 3R-d: `= init`'s node and end, 0 if none
+// `typedef` with its two shapes: one declarator ending in `last`, and `typedef head<angled...> angledName;`. 3R-l step 8: `initTo`,
+// where its `= v` or `{...}` after `after` ends at depth 0, as logOutline scanned it (`after` itself if neither is written).
+struct StaticPlace { std::string name; std::size_t after, namePos; bool cx; std::uint32_t init; std::size_t end, initTo; };     // 3R-d: `= init`'s node and end, 0 if none
 struct BoundPlace { std::string name; std::size_t open, close; std::uint32_t node; };     // 3R-i: a data member's only bound over values
 struct TypedefPlace { std::size_t at; bool one; std::string last, head, angledName; std::vector<std::string> angled; };
-struct OutlineMark { std::size_t pos; char what; bool angle; std::string text; };     // 3R-l: namedLater's token - '{' 'b' '}' ';' 's' (static, typedef) 'i' (an identifier)
+struct OutlineMark { std::size_t pos; char what; bool angle; std::string text; bool boxed; };     // 3R-l: namedLater's token - '{' 'b' '}' ';' 's' (static, typedef) 'i' (an identifier); boxed: alone in `[ ]`
 
 // R3 3R-a: one member declaration of a read class body (Parser::memberLog_); kind by branch, the first class key and `enum` its
 // decl-specifiers read (npos if none), and what it added to each table (its sizes before, until the next declaration).
@@ -189,8 +190,8 @@ struct MemberRecord {
     std::vector<OutlineMark> outline;     // 3R-l step 7: its tokens namedLater asks, in order (logOutline, at the body's `}`)
 };
 
-// R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.
-struct ReadHead { int pack = 0; bool alignasRead = false; };
+// R3 3R-j: a read class's `#pragma pack` and `alignas`; 3R-l step 9: its tokens' outline before its first member (all, if none).
+struct ReadHead { int pack = 0; bool alignasRead = false; std::vector<OutlineMark> outline; };
 
 struct TypedefName {
     std::string name;

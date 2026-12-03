@@ -161,7 +161,7 @@ void Parser::logStatic(const std::string &name, bool cx) {
             depth += tokens_[at].is("]") ? 1 : tokens_[at].is("[") ? -1 : 0;
             if (depth == 0) break;
         }
-    logging_->placed.push_back(StaticPlace{ name, at_, at > 0 ? tokens_[at - 1].pos : 0, cx, 0, 0 });
+    logging_->placed.push_back(StaticPlace{ name, at_, at > 0 ? tokens_[at - 1].pos : 0, cx, 0, 0, 0 });
 }
 
 // R3 3R-b: the `typedef` of the declaration being read, from its record's start, with the two shapes staticsFromRead reads by path.
@@ -189,18 +189,31 @@ void Parser::logTypedef() {
     logging_->typedefsAt.push_back(p);
 }
 
-// R3 3R-l step 7: at the body's `}` (`end`), each token Templates' namedLater walks, on the record that holds it.
-void Parser::logOutline(std::vector<MemberRecord> &log, std::size_t end) const {
-    for (std::size_t i = log.empty() ? end : log.front().start, r = 0; i < end && i < tokens_.size(); i++) {
+// R3 3R-l step 7: at the body's `}` (`end`), each token Templates' namedLater walks, on the record that holds it; step 9: the
+// read's own head from `from` (its start) to its first record on `head`, for classShape's second scan.
+void Parser::logOutline(std::vector<MemberRecord> &log, std::size_t end, std::size_t from, ReadHead *head) const {
+    for (std::size_t i = head != nullptr ? from : log.empty() ? end : log.front().start, r = 0; i < end && i < tokens_.size(); i++) {
         while (r + 1 < log.size() && log[r + 1].start <= i) r++;
         const Token &w = tokens_[i], &was = tokens_[i - 1];
         const bool body = w.is("{") && (was.is(")") || was.is("const") || was.is("volatile") || was.is("override") || was.is("noexcept"));
         const char what = body ? 'b' : w.is("{") ? '{' : w.is("}") ? '}' : w.is(";") ? ';' : w.is("static") || w.is("typedef") ? 's' :
                           w.kind == TokenKind::Ident ? 'i' : '\0';
         if (what != '\0')
-            log[r].outline.push_back(sema::OutlineMark{ i, what, what == 'i' && i + 1 < tokens_.size() && tokens_[i + 1].is("<"),
-                                                  what == 'i' ? w.text : std::string() });
+            (log.empty() || i < log.front().start ? head->outline : log[r].outline).push_back(sema::OutlineMark{ i, what,
+                what == 'i' && i + 1 < tokens_.size() && tokens_[i + 1].is("<"), what == 'i' ? w.text : std::string(),
+                what == 'i' && was.is("[") && i + 1 < tokens_.size() && tokens_[i + 1].is("]") });
     }
+    for (MemberRecord &r : log)     // 3R-l step 8: where each static's `= v` or `{...}` ends, as Templates' staticShape asks
+        for (StaticPlace &p : r.placed) {
+            std::size_t k = p.after;
+            for (std::size_t depth = 0; k < tokens_.size() && (tokens_[p.after].is("=") || tokens_[p.after].is("{")); k++) {
+                const Token &w = tokens_[k];
+                depth += w.is("(") || w.is("{") || w.is("[");
+                if ((w.is(")") || w.is("}") || w.is("]")) && depth > 0 && --depth == 0 && w.is("}")) break;
+                if (depth == 0 && (w.is(";") || w.is(","))) break;
+            }
+            p.initTo = k;
+        }
 }
 
 // R3 3R-c: at the read's `}`, each `struct N { ... };` staticsFromRead reads by path, on the record that holds its key: in a struct
@@ -1507,7 +1520,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         if (!heldBody) expect(";");
     }
     logged();
-    if (log != nullptr) logOutline(*log, at_), logNested(*log, logFrom);
+    if (log != nullptr) logOutline(*log, at_, logFrom, ownHead), logNested(*log, logFrom);
     if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom;
     expect("}");
     classStack_.pop_back();

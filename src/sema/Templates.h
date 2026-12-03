@@ -265,7 +265,7 @@ public:
     void valueHeld(const std::vector<std::string> &keys, bool replayed);
     std::map<std::string, long> valueReport_;
     const char *trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
-                                 const Packs &packs, Substituted *s);
+                                 const Packs &packs, Substituted *s, bool ownLayer = false);
     // 4e: a function template's types-alone signature under the deduced binding through the kernel: the replay's words where a
     // complete class it carries lacks the member type named or a qualifier is no class (the candidate drops), else empty; `sfinaeReport_`.
     // `formed`: the whole signature substituted where it forms (the candidate declared from it), else null.
@@ -401,6 +401,9 @@ public:
     // `calls` the body's records so far, null before any is asked: an argument that is a call then waits for its request.
     std::string callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
                              std::vector<const Type *> *argTypes, std::uint32_t first = 1);
+    std::string chosenReturn(syntax::NodeId a, const std::map<std::uint32_t, std::size_t> *calls, const Type **t);     // a passed call's
+    std::string conditionalArgument(syntax::NodeId a, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                    const Type **t);     // `c ? x : y` passed (R5-d step 8)
     std::string nondependentCall(syntax::NodeId call) const;       // why a call in a read body waits for the instantiation, or empty
     std::string dependentArgumentCause(syntax::NodeId call) const;  // R5-c's census: why such a call's callee is not a dependent name
     void callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
@@ -467,7 +470,8 @@ public:
                               const std::vector<TemplateArg> &args, const Substituted &s, std::size_t pos, std::vector<PendingBody> *bodies,
                               const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                               const Type *enclosing = nullptr);     // 3R-g: with `enclosing`, its nested class `tag` (`start` its key)
-    std::size_t staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init = nullptr) const;     // a static member's declarator
+    std::size_t staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init = nullptr,
+                         std::size_t *initTo = nullptr) const;     // a static member's declarator
     void staticAgainst(std::uint32_t init, const Type *owner, const std::string &n, const Substituted &s, const std::vector<TemplateParam> &params,
                        const std::vector<long long> &values, const std::string &enums);     // 3R-d's census: the read's node folded
     bool staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
