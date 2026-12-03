@@ -1672,6 +1672,8 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     const Signature &f = p_.lookup_.functions_[chosen];
     const bool member = choice == OperatorChoice::Member;
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    if (f.fromTemplate) return std::string("DIAG unary: a class template's operator, returning ") + (f.returns->isReference() ? "a reference to " : "") + (ret->isScalar() ? "a scalar" : ret->unqualified()->isStructOrUnion() ? "a class" : ret->isVoid() ? "void" : "other");
+    if (!ret->isScalar()) return std::string("DIAG unary: a plain operator returning ") + (f.returns->isReference() ? "a reference to " : "") + (ret->unqualified()->isStructOrUnion() ? "a class" : "other");
     if (f.variadic || f.deleted || f.fromTemplate || ret->isVoid() || !ret->isScalar() || f.params.size() != (member ? 0u : 1u) ||
         (!member && (!f.params[0]->isReference() || f.params[0]->isRValueReference() || f.params[0]->referent()->unqualified() != l->unqualified() ||
                      (l->isConst() && !f.params[0]->referent()->isConst()))))
