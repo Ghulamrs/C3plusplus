@@ -13838,6 +13838,30 @@ replay-residue tokens 15, ide/generate) rc 0; run.sh plain and under the flag 0 
 "1 count below the record" - the SUBST_RECORD=1 re-record was stopped at the hour's end, not committed); g++ -Werror rc 0.
 **Kept.** Owed: the subst.sh re-record (SUBST_RECORD=1, its own commit); cl, names.sh, overload.sh, clang's `.expected`; the functor path over a class argument (std::hash's call).
 
+## R5, slice R5-c: a class argument by reference, the rest (step 28c) (lane m8r5c49, 2026-12-03)
+
+Base m8-r5c38 69a56e1a, Linux only, REF a g++ build of 69a56e1a; log `boxkit/m8r5c49-handover.md`, scripts `boxkit/m8r5c49-*.sh`.
+(0) 442619ec: subst-cases.ceiling re-recorded at 69a56e1a (SUBST_RECORD=1, 0 failed; class-members read 14,301 -> 14,308).
+(1) **What refuses the rest now** - DIAG f3dd453c (memberCallOn's `functor` gate off; reverted aa2d9c50), x86_64-linux, the census
+WITHOUT `-check` over 69a56e1a's 102 sources: **REF falling back 19,969, members 11,846; DIAG 19,430 / 11,307 - 539 member
+bodies, every one the functor gate's**; sfinae-trials 3,944 both; classes 81,537 / 0 replayed both. Their first reasons (the
+`-check` census, m8r5c47's nr): a function object called by name, a data member - "beside a candidate over a class, a reference
+..." 394 and "over a class argument" 145; a local - 18 and 12; the compare refusal ("a call's class temporary over a class
+reference") 14, outside the 539. DIAG `-check`: frame differ 0, made differ 311, frame equal 55,332. **Step 28's fault (a) is
+emission order alone**: unordered-map -O0 under the flag, REF and DIAG both 18,161 lines; the DIAG emits
+`_ZNKSt4hashISbIcEEclERKS0_` (the same 81 lines) ahead of `__hash_table`'s constructor, REF after `end() const` - the made call
+asks for an operator() nobody had used yet earlier than the replay does.
+(2) **The largest made without the faults - fbc9b69d (trial)**: the functor path takes step 28's class argument when some
+candidate operator() of the set is already `used`; one not used yet keeps REF's scalar rule (the compare refusal unchanged).
+**Census WITHOUT `-check`, the same sources: falling back 19,969 -> 19,525; members 11,846 -> 11,402 - 444 of the 539 made;
+sfinae-trials 3,944 = REF; classes 0 replayed.** `-check`: classes 0 replayed, frame differ 0 (equal 54,793 -> 55,237), made
+differ 311 = REF. unordered-map: no diff. identical x86_64-windows/linux -O0/1/2 under the flag and plain: 9,954 compared, 0
+differ. g++ -Werror rc 0; comments, memory-gate, ast-residue (ExprPtr 2012), replay-residue (tokens 15), ide/generate rc 0;
+exclusions 5 uncited / 5 stale (the five Templates.cpp citations +2: 4728 4780 5485 6996 7292, each line read). **Not every
+gate ran in the hour (arm64-darwin/tms6747 identical stopped mid-run, run.sh both ways, subst.sh queued and stopped, the
+probe), so reverted (59840866)**; the FULL self-compile on it was 102 of 102 (177 s).
+**Next:** fbc9b69d as it is plus the five citations +2, measured by the remaining gates; then the 95 the `used` rule leaves.
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
