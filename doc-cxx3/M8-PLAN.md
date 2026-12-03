@@ -13916,7 +13916,7 @@ docs/ equal 9454df2c's, the citations 4732 4784 5489 7000 7296 as it left them).
 made; sfinae-trials 3,944 = REF; classes 81,537 / 0 replayed.** -check: classes 0 replayed, frame differ 0 (equal 55,237 ->
 55,332), made differ 311 = REF. identical under `-templates=subst` -O0/1/2: arm64-darwin/tms6747 6,642, 0 differ (the three
 unordered-map tms6747 gone - 9454df2c), x86_64-windows/linux 9,963, 0 differ; plain: 6,642 and 9,963, 0 differ. run.sh 1473 passed,
-0 failed, plain and under the flag; SUBST_LINE. FULL self-compile stage 0 102 of 102; static gates rc 0 (exclusions 131 sites 0/0,
+0 failed, plain and under the flag; subst.sh 0 failed (ceilings 17/17 cases, 26/26 self - no door moved, no re-record). FULL self-compile stage 0 102 of 102; static gates rc 0 (exclusions 131 sites 0/0,
 comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide/generate up to date); g++ -Werror rc 0;
 probe template-subst-functor-classarg = g++ plain and under the flag -O0/1/2. **Kept: every gate equals REF.** Owed by name: cl,
 names.sh, overload.sh, clang's `.expected`.
