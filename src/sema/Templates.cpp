@@ -6208,12 +6208,14 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
 
 // A static data member's declarator in the class's own braces: the token after its name and bounds, 0 where none is; `cx`
 // whether `constexpr` is written on its declaration, `name` its name's position.
-std::size_t Templates::staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init) const {
+std::size_t Templates::staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init,
+                                std::size_t *initTo) const {
     *cx = false;
     for (const MemberRecord &r : orderOf(start))     // R3 3R-b: as the read's order record took it
         for (const StaticPlace &p : r.placed)
             if (p.name == n) {
                 if (init != nullptr) *init = p.init;
+                if (initTo != nullptr) *initTo = p.initTo;
                 *cx = p.cx, *name = p.namePos;
                 return p.after;
             }
@@ -6391,8 +6393,8 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
     };
     for (const Type::StaticMember &m : read->staticMembers()) {
         bool cx = false;
-        std::size_t name = 0;
-        const std::size_t at = staticAt(start, m.name, &cx, &name);
+        std::size_t name = 0, k = 0;
+        const std::size_t at = staticAt(start, m.name, &cx, &name, nullptr, &k);
         if (at == 0) return "replayed: a static data member its class's braces do not declare by name";
         const Type *t = substitute(s, m.type).type, *e = t;
         if (p_.dependentType(t)) return "replayed: a static data member of a type the binding does not carry";
@@ -6400,22 +6402,21 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
         e = e->unqualified();
         if (e == read || overParameters(e->tag()) || readIds_.count(e) != 0)
             return "replayed: a static data member of a class the read named over its parameters";
-        bool named = false;
-        std::size_t k = at;
-        for (std::size_t depth = 0; k < p_.tokens_.size() && (p_.tokens_[at].is("=") || p_.tokens_[at].is("{")); k++) {
-            const Token &w = p_.tokens_[k];
-            depth += w.is("(") || w.is("{") || w.is("[");
-            if ((w.is(")") || w.is("}") || w.is("]")) && depth > 0 && --depth == 0 && w.is("}")) break;
-            if (depth == 0 && (w.is(";") || w.is(","))) break;
-            named = named || (w.kind == TokenKind::Ident && names(w.text));
-        }
+        bool named = false;     // 3R-l step 8: the identifiers of its `= v` or `{...}`, up to where logOutline ended it (`k`)
+        for (const MemberRecord &r : orderOf(start))
+            for (const OutlineMark &w : r.outline) named = named || (w.what == 'i' && w.pos >= at && w.pos < k && names(w.text));
         if (named && namedLater(k)) return "replayed: a static data member's initialiser naming a template, before another template named in its class";
     }
     bool other = false;
     for (const std::size_t e : enumsInOrder(start, &other)) {     // slice 3n: an enumerator's initialiser naming a template, the same order
         bool named = false;
-        std::size_t close = e;
-        for (; close < p_.tokens_.size() && !p_.tokens_[close].is("}"); close++) named = named || (p_.tokens_[close].kind == TokenKind::Ident && names(p_.tokens_[close].text));
+        std::size_t close = static_cast<std::size_t>(-1);     // 3R-l step 8: the outline's first `}` past the `enum`
+        for (const MemberRecord &r : orderOf(start))
+            for (const OutlineMark &w : r.outline)
+                if (w.pos >= e && w.pos < close) {
+                    if (w.what == '}') close = w.pos;
+                    else named = named || (w.what == 'i' && names(w.text));
+                }
         if (named && namedLater(close)) return "replayed: a member enumeration naming a template, before another template named in its class";
     }
     return std::string();

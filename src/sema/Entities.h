@@ -159,8 +159,9 @@ struct Signature {
 struct FrameEvent { char kind; const Type *type; int align, offset, serial; std::string name; bool param; int block; const Type *from; };
 
 // R3 3R-b: a static data member's declarator as the read took it (the token after its name and bounds), and a typedef's
-// `typedef` with its two shapes: one declarator ending in `last`, and `typedef head<angled...> angledName;`.
-struct StaticPlace { std::string name; std::size_t after, namePos; bool cx; std::uint32_t init; std::size_t end; };     // 3R-d: `= init`'s node and end, 0 if none
+// `typedef` with its two shapes: one declarator ending in `last`, and `typedef head<angled...> angledName;`. 3R-l step 8: `initTo`,
+// where its `= v` or `{...}` after `after` ends at depth 0, as logOutline scanned it (`after` itself if neither is written).
+struct StaticPlace { std::string name; std::size_t after, namePos; bool cx; std::uint32_t init; std::size_t end, initTo; };     // 3R-d: `= init`'s node and end, 0 if none
 struct BoundPlace { std::string name; std::size_t open, close; std::uint32_t node; };     // 3R-i: a data member's only bound over values
 struct TypedefPlace { std::size_t at; bool one; std::string last, head, angledName; std::vector<std::string> angled; };
 // 3R-l step 7: a body token namedLater walks - '{' ('b' after `)`, const, volatile, override, noexcept), '}', ';', 's' a
