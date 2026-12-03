@@ -162,8 +162,6 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         const Templates::Deleted &d = p_.tmpl_.bound_.at(binding_).deletes.at(id.v);
         f.made = d.made->id(), f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
         if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form
-        if (!d.ctor.empty()) f.ctor = d.ctor, f.ctorSig = TypeTable::id(d.ctorSig);
-        f.bytesCopied = f.bytesCopied || d.bytes;
         boundNew_[t.v] = f;
     }
     const Resolution chosen = boundCall(id);
