@@ -14256,6 +14256,7 @@ not run beside run.sh). The likeliest: `declareFormedMember` refusing a key anot
 **Probe** `tests/cases/template-subst-sfinaememberbody` (bodies that call another member template, a const one, a class
 template's, one formed and never chosen): clang 19.1.5 `10 21 1 2 194`; NEW the same, census sfinae-trials 0 (member-templates 8,
 the chosen bodies). `template-subst-sfinaemember` = clang `105 2 45 1`, sfinae-trials 2 -> 0. cl /W4 /WX 0 warnings (n 135 s, r 240
-s). **Owed:** run.sh under the flag (started 22:48, its count in the handover if it ended), run.sh plain, overload.sh both ways,
+s). **tests/run.sh under `-templates=subst` at 4f7ec939 (x86_64-windows): 1,444 passed, 0 failed** (1,066 printed, 374 refused as
+recorded). **Owed:** run.sh plain, overload.sh both ways,
 exclusions/ast-residue, the -check censuses NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the
 FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
