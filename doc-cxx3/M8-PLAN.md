@@ -14117,3 +14117,107 @@ ast-residue --check passes; comment-lines 0 over the cap; **overload.sh 46 / 0 p
 "Host is down"): run.sh plain on n, the REF census and the -check censuses never finished. **Owed:** run.sh at the final tree both
 ways (Windows), the -check census NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
+## R5, slice R5-c: an rvalue-reference argument (step 24) (lane m8r5c39, 2026-12-03) - not made, reverted
+
+Base main 549c76da, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c39-handover.md`, scripts `boxkit/m8r5c39-*.sh`.
+**THE MEASURE (x86_64-linux, 102 units rc 0, classes 81,521 made / 0 replayed): without `-check`, REF 549c76da 51,521 = NEW
+0134cc6a 51,521** (members 12,266, sfinae-trials 35,078, functions 1,122, member-templates 1,404, defaults 986, constexpr-ahead
+665 equal) - **no body made.** **The rows now:** m8r5c32's 657 was x86_64-windows over cc842014's sources; at 549c76da on
+x86_64-linux the `-check` census (REF over its own sources: falling back 105,516, frame differ 0, made differ 311) holds **2**
+"a dependent-name call of a member: a call a function template may answer over a call returning an rvalue reference or
+nothing", and NEW's `-check` census (same totals: 105,516, frame differ 0, made differ 311) split it by name: **both are
+calls returning nothing - 0 rvalue-reference arguments are left** on x86_64-linux; the other rows naming rvalues are 15 + 12 + 2
+class prvalue/array rows (not this door). Without `-check` the census
+prints door-level reasons only (sfinae, member-template, default, constexpr-ahead): no body row is visible there.
+**Tried (a77de8cc, 0134cc6a):** callArgTypes took a call returning a scalar's `T &&` as an xvalue of T, its cv kept - what
+useReference's deref and deductionArgType give the replay - so rankedBest and memberCallOn rank it with `lvalue` false
+([over.ics.rank]/3.2.3, [over.ics.ref]); void and a class xvalue refused, split by name. g++ -Werror rc 0; FULL self-compile
+stage 0 102 of 102; run.sh 1,466 passed, 0 failed plain and under `-templates=subst`. **Why it made nothing (the exact
+reason):** a call returning `T &&` - `std::move(x)`, or any function handing an xvalue back - takes its operand by
+reference, and the call door refuses that call itself first ("a call of a function over a class, a reference or variadic
+arguments; its callee a free function"), so the outer call never sees a chosen inner call. The probe (`add(x, take(w))`,
+`add(x, std::move(w))`, `add(x, keep(w))` in `Acc<T>`; g++ `29 3` / `109 2`) showed it: REF = NEW at -O0/1/2 under the check,
+its 3 bodies refused at the inner call. **Reverted** (28f95e55, 57012311); src/, tests/ and docs/ are 549c76da's.
+**Next, by name:** the inner call - a function template returning `T &&` over a forwarding or `T &` parameter bound to an
+lvalue (std::move, std::forward) - made by the free-function door (lane m8r5c38's row, frozen here); then this step's
+callArgTypes rule, which has no row of its own left on x86_64-linux (the x86_64-windows count over today's sources unmeasured). Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: the member door's rows at 549c76da, and the largest made (step 26) (lane m8r5c40, 2026-12-03) - tried, made nothing in the self-host, reverted
+
+Base m8-r5c39 c2d2a4a7 (src/ = main 549c76da), Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c40-handover.md`,
+scripts `boxkit/m8r5c40-{ship,chain,gate,after}.sh`. **The census (x86_64-linux, `-check=templates`, REF over its own sources, 102
+units rc 0):** classes 81,521 made / 0 replayed; falling back 105,516; frame differ 0; made differ 311 ("an exception
+specification or landing pads"); member bodies 50,297 covered. Without `-check` the census names door reasons only (sfinae,
+member-template, default, constexpr-ahead); the body rows are `-check`'s `member (n): replayed: ...` lines. The top ten:
+
+| bodies | the member door's reason (`replayed: ...`) | slice |
+|---|---|---|
+| 2,290 | a 'new' in the body; a placement new of the program's allocation function, of a class with a destructor, one value | R5-i (this step) |
+| 1,468 | a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped | R5-n |
+| 954 | a 'new' ...; a placement new of the program's allocation function, of a class with constructors, one value | R5-i (this step) |
+| 774 | a call through a value, a member or a class, or one the read did not resolve; its callee a member of another object, unresolved | R5-c - frozen (lane m8r5c41) |
+| 655 | a member that is no data member of a bound class reached by name; its object a call's result | R5-b |
+| 553 | a cast to a pointer from what the typed tree does not type a pointer, which the replay converts; C-style to a pointer | R5-h |
+| 490 | a dependent-name call of a member: ... an argument whose value category the read does not decide here: a subscript | R5-c |
+| 400 | a member of a class the read named over its parameter | R5-n (R3's records - frozen, lane m8r3sa) |
+| 394 | a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier; a function object called by name, a data member | R5-c |
+| 390 | a bound class's member function other than public, whose access the replay checks; through . or -> | R5-c (1) / R5-b access |
+
+With the same family's 272 ("of a class with neither, one value"), 44 and 11 (value-initialised), the placement `new` of a
+class is **3,571** member bodies, the largest row not frozen. **Tried (ccf34d17), `Templates::boundPlaced`:** a read's `new (a)
+T(v)` that took the program's `operator new(size_t, void *)` over an address it typed dependent, where `a` is a pointer under
+the binding (`addressUnder`, m8r5i3's) and T a complete bound class with no allocation function of its own: the reserved form
+(boundNew's `placed`), T built by the constructor `constructorFor` chooses from v's bound type (R5-m's and R5-e's chooser:
+public, not deleted, no defaults, binding as it is) or by v's bytes where the class has no copy or move constructor of its
+own (the parser's `bytesCopied`, [class.copy]/12). `Deleted` carries the constructor and its type with `T *` first; the Typer
+gives them as the `new`'s facts, which newExpression's `built` path already lowers; the made body marks the constructor used
+as it marks a delete's destructor. g++ -Werror rc 0. **Probe** `template-subst-placement-class` (D with a destructor, C with
+constructors, P with neither, in `Slots<T>`; g++ `105 106 106 1` / `6 14 14` / `1 2 1`, LEDGER built=5 gone=5): NEW = g++ at
+-O0/1/2, **9 of 9 member bodies covered** (REF 4 covered, 5 replayed on these rows); `template-subst-placement`'s Vec<L> 14 of 14
+(REF 12). run.sh "1,466 passed, 0 failed" plain and under the flag, and subst.sh 0 failed, but a duplicate chain of mine ran
+the same legs in the same tree at once, so these are not clean measures. **THE MEASURE (x86_64-linux, without `-check`,
+REF 549c76da and NEW ccf34d17 over the SAME sources, NEW's, 102 units rc 0, classes 81,521 made / 0 replayed both): REF 51,534 =
+NEW 51,534** (members 12,266, functions 1,122, sfinae-trials 35,090, member-templates 1,404, defaults 987, constexpr-ahead 665
+equal) - **no self-host body made. The exact reason:** the self-host's placement `new`s of a class are `<vector>`'s and
+`<deque>`'s, and every member body holding one also holds `new (...) T(std::move(x))` or `T(std::forward<A>(a)...)`
+(vector's `push_back(const T &)`: `T(v)` on one branch, `T(std::move(keep))` on the other; `push_back(T &&)`, `grow`, `insert`,
+`emplace_back`, deque's pair the same) - an argument that is a call returning `T &&`, which callArgTypes refuses ("over a
+call returning an rvalue reference or nothing", m8r5c39's step 24), and the inner `std::move`/`std::forward` call is itself
+the free-function door's (lane m8r5c38's row, frozen); the walk pops a `new` before its arguments, so even that call's choice
+is not yet in `calls` when boundPlaced asks. The census keeps the row's name either way (newShape names the form, not why
+boundPlaced declined). **Reverted** (0bd6a923); src/ and tests/ are 549c76da's. **Gates not completed** (the change reverted):
+the FULL self-compile (its run collided with a duplicate chain of mine and stopped at 1 of 102), identical four targets, the
+NEW `-check` census (two of my chains wrote one census directory at once: 86 of 102 units, not a measure); exclusions --check
+named three Templates.cpp citations moved +27 by the change (5373, 6867, 7163 - void after the revert). **Next, by name:**
+boundPlaced lands with step 24's xvalue rule once the free-function door makes `std::move`/`std::forward` (m8r5c38) - then
+`T(std::move(x))` is an xvalue of T and constructorFor picks the move constructor (movedConstructor's ranking); order the
+walk so a `new`'s argument calls are chosen before the `new` is asked. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: std::move and std::forward under the binding (step 27) (lane m8r5c42, 2026-12-03) - made in the probe, not landed, reverted
+
+Base m8-r5c39 8ce26f16 (src/ = main 549c76da), Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c42-handover.md`, scripts
+`boxkit/m8r5c42-{ship,chain,gate,after}.sh`. **Tried, on step 24's xvalue rule and step 26's boundPlaced re-applied (341dabe3,
+2f360a93, 1f741ae2):** (07cb4bc9) requestCall chooses `std::move(x)`'s shape for a class - one `C &` binding the lvalue, `C &&` of
+that C returned - as it already chose a scalar's; substShape holds a placement `new` whose argument is a call (a `Deleted` with no
+type) and `placedAfter` asks boundPlaced again once requestAll has chosen the call, so the walk's order (a `new` popped before
+its argument) no longer decides; boundPlaced takes a chosen call returning a non-const `T &&` as an xvalue of T, built by
+movedConstructor's choice (the move constructor, else the copy, else T's bytes). (68a2c854) the request's callee `std::move` is
+skipped by pass 2's walk with its call - requestAll records it; without this the three probe bodies moved to "a qualified name
+the read did not resolve (`X::value`)". `std::forward<A>(a)` is not taken: an explicit-argument call, which templateCandidates
+refuses by name (vector's and deque's `emplace_back`, and a pack). **Probe** `template-subst-move-placed` (D with a move
+constructor, C a copy only, P neither, `new (p) T(std::move(v))` in `Slots<T>`; g++ `1005 1006 2` / `6` / `1 2 1`, LEDGER
+built=4 gone=4, live/double/phantom/over/lost 0): **NEW 7 of 7 member bodies covered (REF 4), output = g++ at -O0/1/2**;
+`template-subst-placement-class` 9 of 9 (REF 4), = g++. g++ -Werror rc 0. **THE MEASURE (x86_64-linux, without `-check`,
+NEW 68a2c854 over its own sources, 102 units rc 0, 0 replayed): classes 82,299 made; falling back 51,694** (members 11,763,
+functions 1,235, sfinae-trials 35,640, member-templates 1,404, defaults 987, constexpr-ahead 665). **REF 549c76da over the SAME
+sources: classes 81,521, falling back 51,537** (members 12,266, functions 1,122, sfinae-trials 35,093, the rest equal) - **NEW falls
+back 157 more: members -503 (bodies made), functions +113 and sfinae-trials +547 (new rows), classes +778.** **Why it did not
+land:** the totals rose - the newly made bodies request the `std::move` specializations and what they reach, 778 classes more,
+whose own functions and trials now count - which trialAgain's rule does not explain and no census here split; and the hour
+ended before most gates: on 68a2c854 the FULL self-compile stage 0 was 102 of 102 (188 s); the static gates owed two fixes
+(exclusions 5 uncited / 5 stale - Templates.cpp citations moved; `make comments` one group over at requestCall's `moved`
+comment); memory-gate, ast-residue (ExprPtr 2012), replay-residue and ide rc 0; identical four targets, run.sh, subst.sh
+and the `-check` census not run. **Reverted** (1eb92f17, 46f7d3c2, 7b074f5b,
+9af07b6b, and step 24's own again); src/ and tests/ are 549c76da's. **Next, by name:** re-apply 341dabe3 2f360a93 1f741ae2
+07cb4bc9 68a2c854 and run the gates; split the census's rise by unit (c0's per-unit sfinae-trials list); then `std::forward<A>`
+as an explicit-argument request. Owed: cl, names.sh, overload.sh, clang's .expected.
