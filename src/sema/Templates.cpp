@@ -2117,6 +2117,24 @@ bool Templates::functorCallee(syntax::NodeId callee, const Substituted &s) const
     return t != nullptr && !p_.dependentType(t) && t->unqualified()->isStructOrUnion();
 }
 
+// `f().m` or `f()->m`: f()'s result as the body chose the call (its member call's, a temporary's class, the function's or the
+// read's under the binding) - a prvalue of a class or a reference's referent (`->`: a pointer's pointee), cv kept; else null.
+const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                   const std::map<std::uint32_t, const Type *> &members) const {
+    const std::map<std::uint32_t, const Type *>::const_iterator m = members.find(inner.v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(inner.v);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(inner.v);
+    const Type *f = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+    const Type *t = m != members.end() && m->second != nullptr && m->second->isFunction() ? m->second->returns()
+                  : c != calls.end() ? (boundTemporary(c->second) != nullptr ? boundTemporary(c->second) : p_.lookup_.functions_[c->second].returns)
+                  : f == nullptr ? nullptr : r->second.what == Parser::Resolved::Call && f->isFunction() ? f->returns()
+                  : r->second.what == Parser::Resolved::Temporary ? f : nullptr;
+    if (t == nullptr || p_.dependentType(t)) return nullptr;
+    if (t->isReference()) t = t->referent();
+    if (p_.syntaxTree_.text(member).compare(0, 2, "->") == 0) t = t->isPointer() ? t->pointee() : nullptr;
+    return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && t->unqualified()->kind() != Kind::Union ? t : nullptr;
+}
+
 std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     const Type *obj, const std::string &name, std::size_t *chosen, const Type **full) {
     const Type *plain = obj->unqualified();
@@ -2452,6 +2470,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     };
     std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
     std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
+    std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
+    std::set<std::uint32_t> resultCallees;     // their `.m`
+    const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
+        syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
+        while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
+        return o.valid() && p_.syntaxTree_.node(o).kind == Kind::Call ? o : syntax::NodeId();
+    };
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
@@ -2524,7 +2549,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::string &t = p_.syntaxTree_.text(id);
                 const bool arrow = t.compare(0, 2, "->") == 0;
                 const std::string name = t.substr(arrow ? 2 : 1);
-                if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0) continue;     // a member call's callee: boundMemberCall's
+                if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0 || resultCallees.count(id.v) != 0) continue;     // a member call's callee
                 syntax::NodeId inner;
                 const Type *c = boundObjectClass(id, s);
                 if (!name.empty() && name[0] == '~' && c != nullptr) {     // R5-b: `p[i].~T()`, which the lowering's pseudoDestructor makes
@@ -2653,6 +2678,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
+                if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
+                    results.push_back(id.v), resultCallees.insert(callee.v);
+                    continue;
+                }
                 std::string why;
                 if (memberTypeTemporary(id, s, *calls, &chosen, &why)) {
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
@@ -2736,6 +2765,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
+        asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end();
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (madeClass != nullptr && n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
@@ -2777,6 +2807,19 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(functors[q]), s);
         (*calls)[functors[q]] = chosen, (*members)[functors[q]] = full;
+    }
+    std::sort(results.begin(), results.end());     // `f().g().h()`: the inner call on a result before the outer
+    for (std::size_t q = 0; q < results.size(); q++) {
+        std::size_t chosen = 0;
+        const Type *full = nullptr;
+        const syntax::NodeId call(results[q]), callee = p_.syntaxTree_.child(call, 0);
+        const Type *obj = resultClass(callee, resultOf(callee), s, *calls, *members);
+        const std::string &t = p_.syntaxTree_.text(callee);
+        const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
+                                               : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+        if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        (*calls)[results[q]] = (*calls)[callee.v] = chosen;
+        (*members)[results[q]] = (*members)[callee.v] = full;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(passed[q].first);
