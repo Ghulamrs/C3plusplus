@@ -14360,3 +14360,41 @@ passed, 0 failed. **Not run in the hour (the slots shared with m8r5c47 and m8r5c
 four targets -O0/1/2 plain and under -templates=subst, run.sh under the flag, subst.sh. So **not yet kept by the brief's rule** - the commits stand on m8-r5c39 for
 those gates to decide. **Next, by name:** those five on d0f06a8c; then making the two shapes' frames match instead (the
 read's step for the wrap's slot, and for placement's two). Owed: cl, names.sh, overload.sh, clang's .expected.
+## R5: sfinae-trials, a formed member specialization with its body owed (step 3) (lane m8r5s4, 2026-12-03)
+
+Base 0cfdeae7, Windows only; commits 6211d973 (the code and the probe), 40bc6a01 (its .expected), 4f7ec939 (two fixes the
+census found), this entry; log `boxkit/m8r5s4-handover.md`, scripts `boxkit/m8r5s4-{wb,wj,ws,cen,chain0,chain2,chain3}.sh`.
+src/ +149 / -60 (ParserTopLevel.cpp's registration block moved, not grown; Templates.cpp +68).
+
+**THE MEASURE** (x86_64-windows self-host, cl builds, `-templates=subst`, no check, `m8r5s4-cen.sh <t> h n n` over 4f7ec939's 102
+sources, all rc 0): **falling back 20,112 (REF 0cfdeae7) -> 19,285 (NEW 4f7ec939), -827: sfinae-trials 3,945 -> 3,571 (-374; a
+member template, a default 667 -> 300, types alone 3,278 -> 3,271), member-templates 1,406 -> 1,135 (-271: a constructor 1,146 ->
+1,057, two layers 222 -> 40), defaults 987 -> 805 (-182)**; members 11,982, functions 1,125, constexpr-ahead 667 equal; no part
+above REF's. Classes 81,643 made / 0 replayed both; frame and class differ 0 both.
+
+**What it does.** `Parser::declareMemberSpecialization` is ParserTopLevel's registration of a member template's specialization
+(the name Itanium spells from the pattern, Microsoft from the substituted type, the access code, the two keys, the defaults),
+moved into one function. `TemplateDecl` records, at the member template's pattern read (ParserType.cpp, from
+`readTemplateDeclaration`'s qualifier scan, `Parser::patternQuals_`), `patternConst`, `patternRef` and `patternPlain` (no
+volatile, no exception specification, no `constexpr` or `static`, no default argument). A formed trial (step 2's
+`sfinaeSubstituted`) of a plain member template defined in its class, not a constructor, outside a pattern read and not under
+the check, is declared from `formed` (`Templates::declareFormedMember`) and is not counted; its body is owed (`owedFormed_`) and
+replayed, [temp.point], at the unit's end for each one chosen (`replayOwedMembers`, in `parse()`'s instantiatePending loop):
+the replay finds the declaration as `definedOutOfLine`'s does and defines it. One never chosen has no body, as before. Under
+`-check=templates` the replay runs as it did, so the check census is REF's by construction (not run, below).
+**What the census found on the way:** (1) `parameterTypes` leaves one zero per parameter in `pendingDefaults_`, so "no default"
+is no nonzero entry, not an empty list; (2) the self-host refuses an aggregate whose member has a destructor
+(`OwedFormed{...}`): Templates.cpp's own unit failed until it was built member by member; (3) a stale `currentFunction_` (a class
+template instantiated inside a function) kept the family on the replay - dropped, [temp.mem]/2 (no local class has one).
+**Why types alone stays at 3,271:** 3,323 trials are still "held: a member template formed as the replay read it" - formed, yet
+declareFormedMember was not taken; which gate refuses them was not split in the hour (a DIAG build, tree 62646b50, was built but
+not run beside run.sh). The likeliest: `declareFormedMember` refusing a key another replay of the same arguments declared
+(memberTemplateMade_ is rolled back with a read's layer), or `patternUses_`. **Next:** split those 3,323 by gate, then take them.
+
+**Probe** `tests/cases/template-subst-sfinaememberbody` (bodies that call another member template, a const one, a class
+template's, one formed and never chosen): clang 19.1.5 `10 21 1 2 194`; NEW the same, census sfinae-trials 0 (member-templates 8,
+the chosen bodies). `template-subst-sfinaemember` = clang `105 2 45 1`, sfinae-trials 2 -> 0. cl /W4 /WX 0 warnings (n 135 s, r 240
+s). **tests/run.sh under `-templates=subst` at 4f7ec939 (x86_64-windows): 1,444 passed, 0 failed** (1,066 printed, 374 refused as
+recorded). **Owed:** run.sh plain, overload.sh both ways,
+exclusions/ast-residue, the -check censuses NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the
+FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
