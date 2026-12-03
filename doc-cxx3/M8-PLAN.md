@@ -13432,3 +13432,23 @@ exclusions --check (five Templates.cpp citations re-pointed by text, +38, in e09
 ast-residue --check (Windows); identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++
 -Werror, subst.sh with the ceiling, static gates, names.sh (Linux); the 57 (a composite pointer type in conditionalShape and
 the Typer together). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: the composite pointer type (step 9) (lane m8r5d13, 2026-12-03)
+
+Base 3adb08d3, Windows only (cl); REF = 3adb08d3; log `boxkit/m8r5d13-handover.md`, scripts `boxkit/m8r5d13-*.sh`. **src/ 15
+lines added, 11 deleted** (Templates.cpp, Typing.cpp). [expr.cond]/6 with [expr]/13, one implementation: the parser's
+`compositePointer` is asked by R5-g's `conditionalShape` (a new shape, "pointer arms at their composite pointer type"; pointers
+with none keep a refusal of their own), by `conditionalArgument` (the deduced argument's type), and by `Typer::expression`'s
+Conditional (the made node's type, where it typed only arms of one unqualified type); the lowering's `compositePointer` already
+converts each arm to the node's type. No `p_.tokens_[`, no `p_.at_ =`. **A hole the probe found, at REF too:** a non-dependent
+call the read resolved to a function template it deduced (`value(&head_)` in a class template's member) passed
+`nondependentCall` - no specialization the read made - and the made body linked to a symbol nothing emitted (LNK2019 under
+-templates=subst). `nondependentCall` answers `TemplateCallee` for it now (the callee-name test shared with its dependent branch
+in one lambda), so the made path asks for it (`templateCandidates`), else it replays. Probe `template-subst-membertemp-cpt`
+(the const `begin()` over `Link *` and `const Link *`, a function template deducing from such a conditional, the conditional
+returned); its .expected is clang's on the Windows box ("105 5 3 3 3 5"); plain and -templates=subst -O0/1/2 agree.
+
+**THE MEASURE (x86_64-windows, cl-built cxx3-msvc.exe, REF's 102 sources, 102 rc 0 both):** falling back WITHOUT -check **REF
+53,010 -> NEW 52,953 (-57): all 57 made**; the composite-pointer row is gone, no new row, the top eight first reasons
+unchanged; classes 81,294 made / 0 replayed both; frame differ 0. Under -check (NEW and REF): classes 0 replayed, frame differ 0,
+made differ 311 both ("an exception specification or landing pads"), falling back 105,474 both.
