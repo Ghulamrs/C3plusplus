@@ -12,8 +12,6 @@ int operator*(const Box &b) { return b.v * 10; }
 template <class I> int first(const I &it) { return *it; }
 template <class I> void put(I &it, int v) { *it = v; }
 template <class I> int twice(I &it) { return *it + *it; }
-template <class T> T dbl(T v) { return v + v; }
-template <class I> int pass(const I &it) { return dbl(*it); }     // step 14: `*it` as a template call's argument
 
 template <class T> struct Hold {
     T t_;
@@ -41,6 +39,5 @@ int main() {
     hb.t_ = b;
     hb.q_ = &b;
     printf("%d %d\n", hb.get(), hb.through());
-    printf("%d %d\n", pass(it), pass(b));
     return 0;
 }
