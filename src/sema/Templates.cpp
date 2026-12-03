@@ -7927,7 +7927,9 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
             continue;
         const std::vector<TemplateArg> args = argumentsFromBinding(decl.params, binding, values, packs);
         const std::string shape = trialShape(decl, deducedDefaults_ != defaultsBefore);
-        if (!trialAgain(decl.start, binding, values)) countWhy(SfinaeTrial, "a function template, " + shape);
+        // R5 step 1: a trial falls back where it re-reads; one its substitution decides with no re-read is made, as a body is.
+        bool counted = trialAgain(decl.start, binding, values);
+        const auto fellBack = [&]() { if (!counted) { countWhy(SfinaeTrial, "a function template, " + shape); counted = true; } };
         std::vector<std::string> folded;     // 4d: the trial still decides
         if (substitute_ && shape == "a value over the parameters") valueTrial(decl, binding, values, packs, pos, &folded);
         // 4e: a signature of types the kernel shows cannot be formed drops the candidate with no re-read; the check replays it beside.
@@ -7942,6 +7944,7 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
                 if (!failed.empty() && !checkBodies_) { count(SfinaeFailed); continue; }
                 declare = formed != nullptr && !checkBodies_;
                 if (!declare) {
+                    fellBack();
                     const Parser::Signature &read = p_.instantiate(decl, binding, values, args, pos, packs);
                     if (checkBodies_ && !folded.empty()) valueHeld(folded, true);
                     if (!failed.empty()) sfinaeReport_["held: differ: substituted a failure, the replay formed it"]++;
@@ -7953,6 +7956,7 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
                 p_.instantiate(decl, binding, values, args, pos, packs, formed);
             }
         } catch (const SubstitutionFailure &f) {
+            fellBack();
             if (checkBodies_ && !folded.empty()) valueHeld(folded, false);
             if (!failed.empty()) sfinaeReport_[f.why == failed ? "held: the replay's failure" : "held: both failed, in other words: " + f.why]++;
             if (formed != nullptr) sfinaeReport_["held: differ: substituted a formed signature, the replay failed: " + f.why]++;
