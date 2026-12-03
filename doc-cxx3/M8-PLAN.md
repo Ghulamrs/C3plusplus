@@ -13883,3 +13883,25 @@ and the `-check` census not run. **Reverted** (1eb92f17, 46f7d3c2, 7b074f5b,
 9af07b6b, and step 24's own again); src/ and tests/ are 549c76da's. **Next, by name:** re-apply 341dabe3 2f360a93 1f741ae2
 07cb4bc9 68a2c854 and run the gates; split the census's rise by unit (c0's per-unit sfinae-trials list); then `std::forward<A>`
 as an explicit-argument request. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: std::move under the binding, the rises (step 29) (lane m8r5c44, 2026-12-03) - explained and mended; recalled before the gates, reverted
+
+Base m8-r5c39 0f48825a, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c44-handover.md`, scripts
+`boxkit/m8r5c44-{ship,chain,gate,after}.sh` (leg d: the census's reasons and each unit's class tags, REF against NEW). Step 27
+re-applied (50f883c7); 7be43317 merged requestCall's comment into one group and re-pointed five Templates.cpp citations (+57).
+**The rises, by first reason (no `-check`, over the SAME sources):** classes +778 are all `remove_reference<X>`, X no reference
+(`<int>`, `<const Type *>`, `<pair<...>>`) - std::move<X> deduced where the replay deduces std::move<X &>; functions +113 are 113
+function bodies REF covered that NEW replays for "a deduced call beside a candidate over a class that takes a temporary" (the
+std::move<X>(X &&) those declarations put in later sets); sfinae-trials +555 are "a function template, types alone", the same
+trials. **One root, a defect:** callArgTypes passed a local declared `T &&` as `T &&` (an xvalue); a named rvalue reference is
+an lvalue, and deductionArgType gives `T &`. Under `-check` NEW (50f883c7) also had frame differ 266 (REF 0): 247
+`function<...>::swap` (include/functional:77, the replay one slot more), 10 vector::insert, 9 insertMoved; made differ 311 = REF.
+**The mend (60415c3e):** callArgTypes' Local branch gives `T &` for a local of type `T &&` (one line). **THE MEASURE (x86_64-linux,
+no `-check`, 102 units rc 0, 0 replayed): NEW 60415c3e falls back 50,674, REF 549c76da 51,537 (-863)** - members 11,595 (-671),
+functions 1,122 (=), sfinae-trials 34,901 (-192), classes 81,521 made (=), the rest equal. On 60415c3e: FULL self-compile stage 0
+102 of 102 (181 s); exclusions 0 uncited / 0 stale, comments 0 over, memory-gate, ast-residue (ExprPtr 2012), replay-residue,
+ide rc 0; g++ -Werror rc 0. **Not measured (the coordinator's recall for w72, 20:00):** the `-check` census of 60415c3e (whether
+frame differ returns to 0 - not known), the two probes on it, identical four targets, run.sh, subst.sh. **Reverted** (cd6e8b21 and
+the six before it); src/, tests/ and EXCLUSIONS are 549c76da's. **Next, by name:** re-apply 90ab92fc be8bd75a fbdf2b85 ffe63eb2
+50f883c7 7be43317 60415c3e and run the `-check` census first (frame differ against REF's 0), then the probes and the gates. Owed:
+cl, names.sh, overload.sh, clang's .expected.
