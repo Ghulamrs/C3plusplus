@@ -14176,6 +14176,30 @@ type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's cl
 by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
 step 13's. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-d: unary `*` of a bound class (step 14, measured) (lane m8r5d21, 2026-12-04)
+
+Base a9efd3c6, Windows only (cl); log `boxkit/m8r5d21-handover.md`, scripts `boxkit/m8r5d21-{c,wb,ws}.sh`. e8ca06d1 merges main
+a09e6d53 (w74): main's EXCLUSIONS, its five Templates.cpp citations +23 over the branch's steps 12-13, each line read = **REF**.
+`git revert 62c6691a 618ea4c2 34fc2d53 ce934e19` (34fc2d53's conflicted in callArgTypes with main's named-`T &&` line: main's
+line kept, the Unary clause added) and cc61127f (citations +49) = **NEW**. **THE MEASURE (x86_64-windows, cl-built,
+`-templates=subst`, the census rule, over REF's 102 sources, all rc 0): without -check 18,338 -> 18,338 (0).** Rows moved:
+"unary `*`, its operand a name of a bound class" 43 -> 0; boundUnary's own "whose operator takes other than a reference to its
+class or returns other than a scalar" 0 -> 41; "unary `++`, its operand a name of a bound class" 0 -> 2 (the 2 `*it` that pass
+meet a `++it` in the same body). Classes 81,643 made / 0 replayed, frame differ 0, both. **-check, NEW and REF equal:** classes
+0 replayed, frame differ 0, made differ 311 ("an exception specification or landing pads"), falling back 105,800. Probe
+template-subst-unaryderef with `dbl(*it)`: the box's clang 19.1.5 printed the hand-written `18 140` (ledger 0); = .expected
+plain and flag at default/-O0/-O1/-O2; cl 0 warnings. **The total did not fall, so step 14 and step 13's boundUnary are
+reverted** (d9f5b4e8 af99b335 ab26edd9 676802df 7a935a3e 4d7f9dd1; `git diff e8ca06d1 HEAD` empty).
+**The 41, by a DIAG (ef1dc345, reverted; census over the same sources): all 41 are a plain (non-template) `operator*`
+returning a reference to a class** - none from a class template, none a scalar. **Next, by name:** boundUnary taking a
+`C &` return (an lvalue of a class, as a member call returning `C &` is typed) and the `++`/`--` of a bound class's name beside
+it (the 2); only both together move the total.
+**Gates on the final content (tree e8ca06d1, Windows):** exclusions --check 131 sites, 0 uncited, 0 stale (outside 554 =
+baseline, broken 95, arm64 4); ast-residue --check lower than the baseline, no raise; overload.sh 46 agreed, 0 differed plain
+and under `-templates=subst`; run.sh: see the handover. Owed to Linux: identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh. No accepted lines, no
+wave-expected rows.
+
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
