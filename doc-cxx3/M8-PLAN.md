@@ -13778,3 +13778,48 @@ value node with `enumEnd` as `close`; a braced initialiser keeps no node (3R-d),
 `;`/`,` answers it. Then classShape's 8 (step 3's plan: ownId -2, the two scans -6 together).
 **Owed:** Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL self-compile - the parser changed -
 g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
+
+Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
+box: `105 2 42 14`) and this entry; log `boxkit/m8r5s1-handover.md`, scripts `boxkit/m8r5s1-{wb,wj,ws,cen,chain0,chain1}.sh`
+(`wj2`/`ws2` their copies). src/ +4 lines (Templates.cpp).
+
+**THE MEASURE** (x86_64-windows self-host, cl builds, `-templates=subst`, no check, `m8r5s1-cen.sh <t> h n n` over 9126152a's
+102 sources, all rc 0): **falling back 51,583 (REF 549c76da) -> 20,376 (NEW 9126152a): sfinae-trials 35,144 -> 3,937
+(-31,207); every other part equal** (members 12,256, member-templates 1,405, functions 1,125, defaults 987, constexpr-ahead 666,
+classes 0); classes 81,482 made / 0 replayed both; frame and class differ 0 both; why-not md5 3ed9851a8f68 both.
+
+**Step 1: the trials by reason** (REF 549c76da over its own sources, `-check=templates`, the census's own split - `countWhy`'s
+"falling back (N): sfinae-trial: ..." lines - with `sfinaeSubstituted`'s "sfinae trial (N)" reports beside it; no DIAG build):
+
+| reason (the census's split) | self-host x86_64-windows | how it ends | R5 slice |
+| --- | --- | --- | --- |
+| a function template, types alone | 31,208 | **every one formed** under the binding and declared from its substituted signature (`sfinae trial (32,340): substituted: formed`, each held as the replay read it); 0 re-read, 0 failed | none: 4e's (R2), already made - only the count said otherwise |
+| a member template, types alone | 3,299 | `instantiateMemberTemplate`, a re-read under the class's binding, always | 4h (R2): the member template's two layers on the kernel |
+| a member template, a default | 667 | the same re-read; the default fed by 4b/4c | 4h, after 4b/4c's defaults |
+| a function template, a value over the parameters / a `decltype` / a default | 0 | - | 4d / 4f |
+| **all** | **35,174** | | |
+
+The other parts at REF, for the order of the next steps: members 62,203 (with the check; 12,256 without), functions 5,137 (1,125),
+member-templates 1,409, defaults 987, constexpr-ahead 666. The units with the most trials: Templates 3,092, ParserExpr 1,445,
+ParserClass 1,386, ParserTopLevel 1,276, ParserType 1,273 - the library's `std::move`, `std::make_pair` and container members
+under every unit.
+
+**Step 2: the largest family, made.** The census counted every function-template trial in `sfinae-trials` before its
+substitution ran (`instantiateViableTemplates`), though since 4e's second and third steps (m8r4e2, m8r4e3) a trial whose kept
+pattern forms under the deduced binding is declared from that signature with no re-read, and one whose substitution fails drops
+with none. The functions part already subtracts "substituted with no replay"; the trials did not. 9126152a counts a trial as
+falling back only where it re-reads: under `-templates=subst` without the check, the `continue` of a failed substitution and the
+`declare` of a formed one are made; a trial that re-reads (`p_.instantiate` from the tokens, every one under `-check=templates`,
+which replays beside) or meets a `SubstitutionFailure` still counts, once (`fellBack`); `trialAgain`'s twin rule is kept. **Nothing
+that runs changes** - only where the count is taken - so the emitted output is identical by construction; under the check every
+part equals REF's. The 31,207 are the trials the census showed formed; the 3,937 left are the member templates' (4h).
+
+**Probe** `tests/cases/template-subst-sfinaenoreread` (`-templates=subst`): a formed `typename T::type pick(T *)` chosen over a
+`const void *` overload, the same template dropped for a class with no `type`, and two formed calls; clang 19.1.5 `105 2 42 14`.
+
+**The next step, by the table:** the member template's trial (3,966 = 3,299 + 667) - `instantiateViableMemberTemplate` declares
+through `instantiateMemberTemplate`'s re-read; the step is `sfinaeSubstituted` under the class's binding then the member's (the
+two layers 4h names), declaring the formed signature as `Parser::instantiate(..., formed)` does for a free template. Frozen
+slices (4m-4s, R5-d's conditional, member calls on a call's result, m8r5c40's row) untouched; no new `p_.tokens_[` or `p_.at_ =`.
