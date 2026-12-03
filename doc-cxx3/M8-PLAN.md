@@ -14288,7 +14288,11 @@ cl /W4 /WX 0 warnings (f 135 s). **Found, not this change's:** `template<class T
 called with an `int *`, is "ambiguous" under `-templates=subst` at e3c560f6 already (clang picks `T*`, [temp.func.order]) -
 constructor templates' partial ordering, owed; left out of the probe.
 **Not measured in the hour:** (0) at e3c560f6 - its run.sh plain is void (I copied the probe into its tree mid-run; it died on
-the missing report), overload/exclusions/-check censuses not run; on 9b97e7fd see the handover for what finished. **Owed:** the
--check censuses NEW/REF, run.sh both ways, overload.sh both ways, exclusions/ast-residue on 9b97e7fd; Linux's list (identical
+the missing report), overload/exclusions/-check censuses not run. **On 9b97e7fd's code (x86_64-windows, plain): tests/run.sh 1,445 passed, 0
+failed (1,067 printed, 374 refused as recorded); overload.sh 46 agreed, 0 differed; ast-residue below its baseline (ExprPtr,
+node-casts, node-refs).** `tools/exclusions --check` on the box said 131 parser sites, 49 uncited / 49 stale (ParserTemplate,
+ParserTopLevel, ParserType lines) - this change moves no parser line (Templates.cpp +2/-2), so it is not this tree's; not
+re-run at e3c560f6 in the hour, owed. The lowering's 554/95 sites 0 uncited, 0 stale. **Owed:** the -check censuses NEW/REF,
+run.sh and overload.sh under the flag, exclusions at e3c560f6 against 9b97e7fd; Linux's list (identical
 four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates);
 names.sh (the probe's constructors are in-class: a constructor template defined out of line takes the replay).
