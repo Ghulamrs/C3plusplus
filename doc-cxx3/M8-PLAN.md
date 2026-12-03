@@ -14056,7 +14056,9 @@ reference of a class not bound" 133 -> 1 - 132 of include/string's `operator!=` 
 equal (diffed on the box, `m8r5d17-cmp.sh`: one line differs), none rose.** Classes 81,498 made / 0 replayed both; frame
 differ 0 both. **-check:** classes 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"
 both (the 132 made bodies agree with their replays); falling back 105,662 both (-check replays every body it checks); the
-first reasons diff alike (133 -> 1). The one left is in Templates.cpp's unit (the census does not name the body) - owed.
+first reasons diff alike (133 -> 1). **The one left** (a DIAG, 6f20142c/f21c69b9, reverted in 1fd2501c/c06ee1a7, over
+Templates.cpp's unit): `std::operator!=<basic_string<char>>(const vector<basic_string<char>> &, const vector<...> &)` -
+include/vector's `!(a == b)`, both operands a class not bound - why it still replays is owed.
 **Gates on 2e95b2e5 (Windows):** cl /W4 /WX 0 warnings (both trees); **exclusions --check 131 sites, 0 uncited, 0 stale**
 (outside 554 = baseline, broken 95, arm64 4 - the merge's re-pointing holds); **ast-residue --check passes** (lower than the
 baseline: ExprPtr, node-casts, node-refs; no raise); **run.sh 1,443 passed, 0 failed plain and under `-templates=subst`** (1,065
