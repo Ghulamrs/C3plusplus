@@ -13810,6 +13810,18 @@ f1ffaf22's refusal beside it, then the hash functor's emission asked of the repl
 x86_64-windows/linux -O0/1/2 9,900 compared, 0 differ, plain and under `-templates=subst`. Owed: cl, names.sh, overload.sh,
 clang's .expected.
 
+## R5, slice R5-c: a class argument by reference, without the functor path (step 28b) (lane m8r5c45, 2026-12-03)
+
+Base m8-r5c38 fdde257e, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c45-handover.md`, scripts `boxkit/m8r5c45-*.sh`.
+f840cd00 brought back 9c00b3a0 and f1ffaf22 and kept functorCall as REF has it (memberCallOn's `functor`, name `operator()`:
+a class argument or a reference candidate refuses with REF's two texts); five EXCLUSIONS citations +21. **f1ffaf22 had never been
+built**: g++ refused its `"..." + calleeShape()` (const char * + const char *); 40aa93df made it a std::string. On 40aa93df:
+g++ -Werror rc 0; probe template-subst-classref g++ = `.expected`, NEW plain and `-templates=subst` -O0/1/2 = `.expected`, under
+the check 5 member bodies covered (REF 3). REF over 549c76da's 102 sources: `-check` classes 81,521 / 0 replayed, frame differ 0,
+made differ 311, falling back 105,516; no `-check` falling back 51,521, members 12,266, sfinae-trials 35,078. **Recalled by the
+coordinator (w72) at 20:00 before NEW's censuses and identical ran: unmeasured, so reverted (1285272d, d55aae47)**; the tree
+ends at step 25 alone again (src/ = 72916c2c's). **Next:** f840cd00 + 40aa93df as they are, measured by the same gates.
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
