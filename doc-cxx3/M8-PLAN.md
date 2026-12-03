@@ -13884,6 +13884,29 @@ argument, whose conversions the read does not ask" (REF 145): an operator() nobo
 call would emit ahead of the replay (step 28's unordered-map order). Owed by name: cl, names.sh, overload.sh, clang's
 `.expected` (the probe's is hand-written).
 
+## R5, slice R5-c: a function object's first call (step 28d) (lane m8r5c51, 2026-12-04)
+
+Base m8-r5c38 cafa32b5, Linux only, REF a g++ build of cafa32b5; log `boxkit/m8r5c51-handover.md`, scripts `boxkit/m8r5c51-*.sh`.
+**Why the made call emitted std::hash's operator() early** (DIAG 632a2560, reverted ff5b4a0e: a trace of a symbol's first use,
+the gate as a switch; unordered-map -O0 under the flag): REF's first use is the replay of `__hash_table::find`'s `const size_t i
+= h_(k) % nb_;` - a const local's fold, which makes the held operator() nested in find (Constexpr::instantiateForConstant), so it
+is emitted just before find. With the gate off, instantiatePending's foldsHeld block made it at shape time, ahead of the batch.
+**Trial, in three commits:** 565bba70 drops the gate (a function object's call ranks as any member call) and makes every held
+fold callee in madeMember, just before its caller - x86_64 under the flag 36 differ (`__tree::height`, update/rebalance's const
+locals: REF makes those ahead of the batch); b32ae5c2 does that only for a body whose shape called an operator() nobody used,
+over a class or a non-scalar parameter (`freshFunctor_` - the 95 REF replayed), the rest ahead as before; 9454df2c leaves the
+held callee to the replay on tms6747 (madeWithoutReplay's Ast target), where b32ae5c2 differed in unordered-map -O0/1/2.
+**THE MEASURE on b32ae5c2 (x86_64-linux, the census WITHOUT -check over cafa32b5's sources): falling back 19,525 -> 19,430
+(-95); members 11,402 -> 11,307 - all 95 made; sfinae-trials 3,944 = REF; classes 81,537 / 0 replayed.** -check: classes 0
+replayed, frame differ 0 (equal 55,237 -> 55,332), made differ 311 = REF. identical under `-templates=subst` x86_64-windows/linux
+-O0/1/2: 9,963, 0 differ (the hash operator() at REF's label); arm64-darwin/tms6747: 6,642, 3 differ (unordered-map tms6747,
+the fault 9454df2c addresses). g++ -Werror rc 0. On 565bba70 (the same plain path): identical plain x86_64 9,963, 0 differ;
+FULL self-compile 102 of 102; static gates rc 0 (exclusions 0/0, comments, memory-gate, ast-residue ExprPtr 2012, replay-residue
+tokens 15); probe template-subst-functor-classarg = g++ both ways -O0/1/2. **9454df2c never built or measured in the hour, so all
+three reverted (40a263ee, e76d6554, 3d63a231); src/ = cafa32b5's.** **Next:** 9454df2c as it is (citations 4732 4784 5489 7000
+7296), every gate on it: arm64/tms6747 under the flag first, then run.sh both ways, subst.sh (a re-record if a door moves),
+plain identical, self-compile, static. Owed by name: cl, names.sh, overload.sh, clang's `.expected`.
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
