@@ -1532,8 +1532,8 @@ bool Templates::boundObject(syntax::NodeId id, const Substituted &s, bool classB
     return boundObjectType(id, s, classBound, &unnamed) != nullptr || unnamed;
 }
 
-// boundObject's class, its cv kept; null with `unnamed` where it is `*e` or `e[i]` of no resolved name. With no class bound,
-// by `need`: the class the read named over the parameters (`const Str<C> &`) made, as callArgTypes types a local.
+// boundObject's class, its cv kept; null with `unnamed` where it is `*e` or `e[i]` of no resolved name. A read type over the
+// parameters by `need`: the class it names (`const Str<C> &`, `const vector<T> &`) made, as callArgTypes types a local.
 const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) {
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Node n = st.node(id);
@@ -1546,8 +1546,12 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
                     r->second.type->isFunction() ? substitute(s, r->second.type).type : nullptr;
     const Type *fr = f != nullptr && f->isFunction() && !p_.dependentType(f->returns()) ? f->returns() : nullptr;
     if (fr != nullptr && fr->isPointer() && !fr->pointee()->unqualified()->isStructOrUnion()) return nullptr;
+    if (fr != nullptr && fr->isPointer() && fr->pointee()->unqualified()->isComplete()) return fr->pointee();     // step 12: of a class
+    const Type *element = deref && st.node(named).kind == syntax::Kind::Member ? memberElement(named, s) : nullptr;
+    if (element != nullptr) return element;
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
-    const Type *t = (classBound ? substitute(s, r->second.type) : need(s, r->second.type)).type;
+    const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
+    if (t == nullptr) return nullptr;
     if (t->isReference()) t = t->referent();
     if (deref) t = t->isPointer() ? t->pointee() : nullptr;
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
@@ -1771,6 +1775,24 @@ const Type *Templates::memberObjectClass(syntax::NodeId member, const Substitute
     if (c == nullptr || !c->unqualified()->isStructOrUnion()) return nullptr;
     const bool own = !arrow && !(element && m->type->isPointer());     // the object's own subobject: its cv is the object's
     return own && k->isConst() && !m->isMutable ? p_.types_.withConst(c) : c;
+}
+
+// R5-d step 12: `o.p[i]`, `*o.p` or `this->p[i]` - the complete class a data member of a bound object points to, its cv the
+// pointee's; else null. An array member stays the Member case's (substShape: an array of a class would be copied).
+const Type *Templates::memberElement(syntax::NodeId member, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(member).kind != syntax::Kind::Member || p_.resolutions_.count(member.v) != 0) return nullptr;
+    syntax::NodeId deeper;
+    const Type *k = boundObjectClass(member, s);
+    if (k == nullptr) k = thisObjectClass(member, s);
+    if (k == nullptr) k = memberObjectClass(member, s, &deeper);
+    const std::string &t = st.text(member);
+    const std::string name = t.size() > 1 ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : std::string();
+    if (k == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos) return nullptr;
+    const Member *m = k->unqualified()->findMember(name);
+    if (m == nullptr || m->type == nullptr || m->type->isReference() || m->isBitField() || m->isVolatile) return nullptr;
+    const Type *c = m->type->isPointer() ? m->type->pointee() : nullptr;
+    return c != nullptr && c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
 // R5-b: `this->m` or `(*this).m` - the class `this` points to under the binding, cv as the member function's, when it is one
