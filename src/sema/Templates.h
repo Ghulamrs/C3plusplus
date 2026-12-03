@@ -355,6 +355,11 @@ public:
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                 std::size_t *chosen, const Type **full);     // why `o.f(x)` replays, or empty
+    std::string memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                             const Type *obj, const std::string &name, std::size_t *chosen, const Type **full);     // boundMemberCall's ranking
+    std::string functorCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            std::size_t *chosen, const Type **full);     // why `m(x)` of a bound class object replays, or empty
+    bool functorCallee(syntax::NodeId callee, const Substituted &s) const;     // a data member or local of a class under the binding
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])

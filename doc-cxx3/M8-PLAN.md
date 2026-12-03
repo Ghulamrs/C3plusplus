@@ -13594,3 +13594,81 @@ baseline), comments 0 over, memory gate lower, ast-residue node-refs 298, replay
 
 **Owed by name:** the subst-cases ceiling re-record; the 84 (a call of a function template among the cast's arguments); cl, names.sh, overload.sh (Windows);
 clang's .expected for the probe. No accepted lines, no wave-expected rows.
+
+**Step 19 measured at 0958d7d9 (lane m8r5c33, 2026-12-02).** REF m6d-w69 8b9dcf5e, both g++ builds, x86_64-linux, the
+census WITHOUT `-check` over the same 102 sources (0958d7d9's), rc 0 both, classes 81,318 made / 0 replayed both: falling
+back **REF 55,375 -> NEW 55,095** (members 16,197 -> 15,917, **-280**: the `~function()` bodies made, not only covered;
+functions 1,122, member-templates 1,402, sfinae-trials 35,003, defaults 986, constexpr-ahead 665 equal). Probe
+`template-subst-indirect-callee`: g++ = `.expected`; NEW plain and `-templates=subst` -O0/1/2 = `.expected`; NEW covers
+`~Holder` where REF replays. The other final-tree gates were run on step 21's tree, below.
+
+## R5, slice R5-c: a function object's call (step 21) (lane m8r5c33, 2026-12-02)
+
+Base m8-r5c30 0958d7d9, Linux only, REF a g++ build of m6d-w69 8b9dcf5e; log `boxkit/m8r5c33-handover.md`, scripts
+`boxkit/m8r5c33-*.sh`. **Labels (4f39b46b):** calleeShape names a held callee by its type under the binding - a pointer or
+reference to function "an indirect call", a class the binding makes "a function object called by name", a type the binding
+leaves open "a value called by name" (`functorCallee`, one fact for both uses). **Made (9bd7bef4):** `functorCall` -
+`m(x)` for a data member or local whose type under the binding is a class declaring its own operator() - ranks operator()
+with boundMemberCall's ranking (extracted as `memberCallOn`) and records it as a member call (calls + members); the
+lowering calls it on the object (`functorMember` for a member, the local's lvalue for a local). No `p_.tokens_[`, no `p_.at_ =`.
+**THE MEASURE** (x86_64-linux, 102 rc 0): without `-check`, NEW 9bd7bef4 over its own sources **55,100** (members 15,915,
+sfinae-trials 35,010) against step 19's 55,095 (members 15,917, sfinae 35,003) - members **-2**; the sfinae +7 is not yet
+held against REF over the same sources (REF ran over 0958d7d9's: owed). Under `-check=templates`: classes 81,318 / 0
+replayed; **frame differ 0** (equal 50,549, step 19 50,547: +2), **made differ 311** = REF's (landing pads); falling back
+105,329. **Two bodies made; 75 member rows move** to "a member call on a bound class over an argument the read does not type
+here; its callee a function object called by name, a data member of a bound class" - `h_(k)` with `k` a reference
+parameter, which callArgTypes does not type: the next door. **Probe** `tests/cases/template-subst-functor-callee.cpp`
+(`Table<H, T>`, `T tag_[3]` before `H h_`, a const and a non-const operator(); `before<C>` with a local `C less`):
+g++ = `.expected` (hand-computed, held by g++), NEW plain and subst -O0/1/2 = `.expected`; REF replays find/bump, NEW
+covers them; `before<Less>` is refused earlier by R5-e's door (a class local by value), so the local form is unexercised.
+**Gates on 9bd7bef4:** g++ -Werror rc 0; FULL self-compile stage 0 **102 of 102**; run.sh 1458 passed, 0 failed plain and
+under `-templates=subst`; subst.sh rc 0, 0 failed (run and typed both levels), but **2 counts below the record** - the
+ceiling's re-record (its own commit) owed; identical x86_64-windows + x86_64-linux -O0/1/2 under the flag 9,828 compared,
+**0 differ**; static: comments 0 over, memory-gate lower, ast-residue and replay-residue down, ide up to date, exclusions
+5 citations moved +45 (7227e5c0 re-points them; --check not re-run). **Owed by name** (the hour's end): identical plain
+both target pairs and arm64-darwin + tms6747 under the flag (stopped unfinished), exclusions --check re-run, the subst
+ceiling re-record, REF census over 9bd7bef4's sources, the `k` reference argument (75 rows), the local form
+(`less(a, b)`); cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: a reference argument to a function object (step 22) (lane m8r5c35, 2026-12-02)
+
+Base m8-r5c30 e24ec28d, Linux only, REF 0958d7d9 (step 19, in w70); log `boxkit/m8r5c35-handover.md`, scripts
+`boxkit/m8r5c35-*.sh`. **The 75 rows were not `k`.** callArgTypes types a local or parameter with a record as a reference
+to its type, `const Key &k` included; what it refused was the other argument of `<__hash_table>`'s function-object calls,
+`h_(GetKey::get(x->v))` (linkNew, rehash) and `e_(GetKey::get(x->v), k)` (find): requestAll's walk holds a call by a
+scope the read waited for (`scopedCallees_`) to its end (`scoped`), so a function object called over one in pass 1 found
+no record of its argument. **Labels (541617da):** memberCallOn's refusal names callArgTypes's reason after its own.
+**Made (ec2c64cc):** a function object call one of whose arguments is such a scoped call waits in `functors` and is
+asked after the scoped calls, in node order (as `scoped` is sorted), by the same functorCall. No `p_.tokens_[`, no
+`p_.at_ =`. Probe `tests/cases/template-subst-functor-refarg.cpp` (`find(const K &)`, `bump(K &)`, `Keyed<H, G>::slot`
+= `h_(G::get(k))`; `.expected` hand-computed). EXCLUSIONS: five Templates.cpp citations +17 (c2c1300b).
+**THE MEASURE** (x86_64-linux, 102 rc 0, no `-check`): NEW ec2c64cc over its own sources **55,055** (members 15,865,
+sfinae-trials 35,015, functions 1,122, member-templates 1,402, defaults 986, constexpr-ahead 665; classes 81,318 made, 0
+replayed) against step 21's 55,100 (9bd7bef4 over its own, members 15,915, sfinae 35,010): **members -50, 50 bodies
+made**; sfinae +5. **Not held against REF over the same sources**: the slots (gate m6dw70p and two other lanes) never
+gave REF 0958d7d9's build a turn in the hour, so the REF census, the `-check` census (frame/made differ against REF's) and
+the sfinae +5 and step 21's +7 (trialAgain's rule or mended) stay owed. **Probe** on ec2c64cc: g++ = `.expected`, NEW
+plain and `-templates=subst` -O0/1/2 = `.expected`; under `-check` member (2) "covered" at each level (REF's lines owed).
+**Gates on ec2c64cc:** g++ -Werror build rc 0, no warning. **Owed by name** (the hour's end): REF census over the same
+sources, `-check` census, exclusions --check (by hand: five citations +17, each text found at old+17), the static gates,
+FULL self-compile 102/102, run.sh both ways, subst.sh and the ceiling's re-record (its own commit), identical four
+targets -O0/1/2 plain and under the flag; cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: steps 21-22 measured (lane m8r5c37, 2026-12-02)
+
+Base m8-r5c30 6a6f2acd, Linux only, REF 0958d7d9 (step 19, in w70) built beside it; log `boxkit/m8r5c37-handover.md`,
+scripts `boxkit/m8r5c37-*.sh`. No src/ change. **THE MEASURE** (x86_64-linux, 102 rc 0 both, no `-check`, both over
+6a6f2acd's sources): falling back **REF 55,107 -> NEW 55,055** - members 15,917 -> 15,865 (**-52: 52 bodies made by
+steps 21+22**), sfinae-trials 35,015 = 35,015, functions 1,122, member-templates 1,402, defaults 986, constexpr-ahead 665
+equal; classes 81,318 made, 0 replayed both. **The sfinae +12 is the sources**: REF over the same sources counts the same
+35,015 (step 19's 35,003 was over its own sources), so trialAgain's rule holds and nothing is mended. **`-check` census**
+(same sources): 0 replayed both; frame differ 0 both (equal REF 50,547 -> NEW 50,599, +52); made differ 311 = 311.
+Function-object rows left (locals of a bound class): 18 over a class argument, 15 over an argument a template call may
+answer over an array or class prvalue, 12 beside a class or reference candidate. **Gates on 6a6f2acd:** g++ -Werror rc 0;
+FULL self-compile stage 0 **102 of 102**; run.sh 1459 passed, 0 failed plain and under `-templates=subst`; subst.sh rc
+0, 0 failed, 2 counts below the record (the re-record ran out of the hour: owed); identical x86_64-windows +
+x86_64-linux -O0/1/2 against REF 9,837 compared, **0 differ plain and under the flag**; static: comments 0 over, memory-gate
+lower, ast-residue and replay-residue down or level, ide up to date; **exclusions 5 uncited / 5 stale** - c2c1300b's +17
+stacked on 7227e5c0's +45 where step 21 moved the sites +38 net, all five 2 short: re-pointed (979928d3), 0 uncited, 0
+stale. **Owed by name** (the hour's end): identical arm64-darwin + tms6747 plain and under the flag (stopped unfinished),
+the subst ceiling's re-record (its own commit), the probes' REF lines; cl, names.sh, overload.sh, clang's .expected.
