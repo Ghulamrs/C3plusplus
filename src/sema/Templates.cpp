@@ -6705,29 +6705,32 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
         const std::map<std::size_t, std::vector<std::pair<std::string, const Type *> > >::const_iterator tds = readTypedefs_.find(start);
         for (std::size_t k = 0; tds != readTypedefs_.end() && k < tds->second.size(); k++)
             if (typedefLate(start, s, tds->second[k]) == t) return true;
-        std::size_t e = t;
-        while (e < p_.tokens_.size() && !p_.tokens_[e].is(";") && !p_.tokens_[e].is("(") && !p_.tokens_[e].is("{") && !p_.tokens_[e].is("=")) e++;
-        if (e >= p_.tokens_.size()) return false;
-        bool cx = false;
-        std::size_t name = 0;
-        return p_.tokens_[e].is("=") && read->findStaticMember(p_.tokens_[e - 1].text) != nullptr &&
-               staticAt(start, p_.tokens_[e - 1].text, &cx, &name) == e && !cx;
+        const MemberRecord *in = nullptr;     // 3R-l step 6: the record holding `t`; a non-constexpr static's `= v` sets its end
+        for (const MemberRecord &r : orderOf(start)) in = r.start <= t ? &r : in;
+        if (in == nullptr || in->placed.empty() || in->placed.front().cx) return false;
+        for (const StaticPlace &p : in->placed)
+            if (p.end != 0) return true;
+        return false;
     };
     // Its ids are made where staticsFromRead evaluates it, after the wanted ids: the body's order while none is named after `k`.
-    const auto namedLater = [&](std::size_t k) {
-        for (std::size_t depth = 1, t = k + 1; t < p_.tokens_.size(); t++) {
-            const Token &w = p_.tokens_[t], &was = p_.tokens_[t - 1];
-            if (depth == 1 && w.is("{") && (was.is(")") || was.is("const") || was.is("volatile") || was.is("override") || was.is("noexcept")))
-                for (std::size_t inner = 0; t < p_.tokens_.size(); t++) {     // a member function's body, replayed later by both doors
-                    inner += p_.tokens_[t].is("{");
-                    if (p_.tokens_[t].is("}") && --inner == 0) break;
+    const auto namedLater = [&](std::size_t k) {     // 3R-l step 7: the read's outline of the body past `k`, not its tokens
+        std::vector<const OutlineMark *> o;
+        for (const MemberRecord &r : orderOf(start))
+            for (const OutlineMark &m : r.outline)
+                if (m.pos > k) o.push_back(&m);
+        for (std::size_t depth = 1, t = 0; t < o.size(); t++) {
+            const OutlineMark &w = *o[t];
+            if (depth == 1 && w.what == 'b')
+                for (std::size_t inner = 0; t < o.size(); t++) {     // a member function's body, replayed later by both doors
+                    inner += o[t]->what == 'b' || o[t]->what == '{';
+                    if (o[t]->what == '}' && --inner == 0) break;
                 }
-            else if (w.is("{")) depth++;
-            else if (w.is("}") && --depth == 0) break;
-            else if (depth == 1 && (w.is("static") || w.is("typedef")) && laterInOrder(t)) {     // made in order where it is read
-                while (t < p_.tokens_.size() && !p_.tokens_[t].is(";")) t++;
+            else if (w.what == '{' || w.what == 'b') depth++;
+            else if (w.what == '}' && --depth == 0) break;
+            else if (depth == 1 && w.what == 's' && laterInOrder(w.pos)) {     // made in order where it is read
+                while (t < o.size() && o[t]->what != ';') t++;
             }
-            else if (w.kind == TokenKind::Ident && names(w.text) && !(w.text == own && t + 1 < p_.tokens_.size() && !p_.tokens_[t + 1].is("<")))     // its constructor
+            else if (w.what == 'i' && names(w.text) && !(w.text == own && !w.angle))     // its constructor
                 return true;
         }
         return false;

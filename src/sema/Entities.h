@@ -163,6 +163,9 @@ struct FrameEvent { char kind; const Type *type; int align, offset, serial; std:
 struct StaticPlace { std::string name; std::size_t after, namePos; bool cx; std::uint32_t init; std::size_t end; };     // 3R-d: `= init`'s node and end, 0 if none
 struct BoundPlace { std::string name; std::size_t open, close; std::uint32_t node; };     // 3R-i: a data member's only bound over values
 struct TypedefPlace { std::size_t at; bool one; std::string last, head, angledName; std::vector<std::string> angled; };
+// 3R-l step 7: a body token namedLater walks - '{' ('b' after `)`, const, volatile, override, noexcept), '}', ';', 's' a
+// `static` or `typedef`, 'i' an identifier with its spelling and whether `<` follows it.
+struct OutlineMark { std::size_t pos; char what; bool angle; std::string text; };
 
 // R3 3R-a: one member declaration of a read class body (Parser::memberLog_); kind by branch, the first class key and `enum` its
 // decl-specifiers read (npos if none), and what it added to each table (its sizes before, until the next declaration).
@@ -185,6 +188,7 @@ struct MemberRecord {
     std::size_t bodyFrom, bodyTo;     // 3R-k: a member function's held body, its mem-initialisers' `:` (or `{`, `try`) to past its `}`; 0 if none
     std::vector<std::pair<std::string, std::size_t> > dataNames;     // 3R-l: each non-static data member's name and its position
     bool assertWritten;     // 3R-l: it is a `static_assert`
+    std::vector<OutlineMark> outline;     // 3R-l step 7: its tokens namedLater asks, in order (logOutline, at the body's `}`)
 };
 
 // R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.
