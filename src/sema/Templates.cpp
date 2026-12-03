@@ -2146,13 +2146,20 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
     for (std::size_t k = 0; k < set->size(); k++) {
-        const Signature &f = p_.lookup_.functions_[(*set)[k]], &first = p_.lookup_.functions_[(*set)[0]];
+        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+        // R5-c: a complete class returned is the call's temporary, as implicitMemberCall's (R5-f); `end() const` beside `end()`.
+        const Type *rt = f.returns->unqualified();
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
-                       f.constThis == first.constThis && f.refThis == RefQual::None && (f.returns->isVoid() || f.returns->isScalar());
+                       f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) scalars = f.params[q]->isScalar();
         if (!scalars)
             return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
-        if (f.params.size() != given.size()) continue;
+        if (f.params.size() != given.size() || (obj->isConst() && !f.constThis)) continue;
+        // [over.ics.rank]/3.2.6: a non-const object binds the non-const twin's object parameter better than the const one's.
+        bool twin = false;
+        for (std::size_t j = 0; f.constThis && !obj->isConst() && j < set->size(); j++)
+            twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
+        if (twin) continue;
         std::vector<Rank> rank;
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
             RankedArgument a;
@@ -2165,6 +2172,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
+    for (std::size_t k = 0; f.constThis && !obj->isConst() && k < viable.size(); k++)
+        if (!p_.lookup_.functions_[viable[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     if (f.access != Access::Public) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) return "a bound class's static member function called through its object, which the replay evaluates apart";
     if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
@@ -3596,7 +3605,8 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
 // **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
 // replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
 // the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
-std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut) {
+std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut,
+                                const Bound *b) {
     struct Frame { int size, align; std::vector<Parser::FreeSlot> free; };
     Frame now = { 0, 16, std::vector<Parser::FreeSlot>() };
     int nested = 0, passed = 0;
@@ -3632,6 +3642,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const Type *u = memberTypeCalled(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s);
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+        }
+        if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
+            if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
+            const Type *fn = b->members.at(static_cast<std::uint32_t>(r.serial));
+            if (fn == nullptr || !fn->isFunction() || !fn->returns()->isStructOrUnion()) continue;
+            r.kind = 'a', r.type = fn->returns(), r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;
@@ -3742,7 +3758,9 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
     int raised = 0;
     std::vector<int> laid;
-    const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid);
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
+                                       b != bound_.end() ? &b->second : nullptr);
     frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
     if (!apart.empty()) frameCensus_["member " + bodyNamed(body.start, symbol) + " (guards " + std::to_string(guards.size()) + ")"]++;
     const std::string place = where + ": ";     // a guarded member's frame or pads apart fail it
@@ -3930,7 +3948,8 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     std::vector<int> laid;
     const bool guarded = guards != nullptr && !guards->empty();
     const std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[sp.start], guards->size()) : readFrames_[sp.start];
-    *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid);
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(sp.symbol);
+    *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid, b != bound_.end() ? &b->second : nullptr);
     if (!why->empty()) return *why = "the frame: " + *why, false;
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
@@ -4546,7 +4565,7 @@ void Templates::instantiatePending() {
                     if (bound != bound_.end()) {
                         int raised = 0;
                         std::vector<int> laid;
-                        std::string apart = layFrame(readFrames_[sp.start], replayed, bound->second.s, startAlign, &raised, &laid);
+                        std::string apart = layFrame(readFrames_[sp.start], replayed, bound->second.s, startAlign, &raised, &laid, &bound->second);
                         const std::map<std::string, int>::const_iterator has = p_.frameAligns_.find(sp.symbol);
                         const int alignHas = has != p_.frameAligns_.end() ? has->second : 0;
                         if (apart.empty() && std::max(alignHad, raised) != alignHas) apart = "the frame's alignment";

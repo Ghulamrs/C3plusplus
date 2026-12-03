@@ -524,7 +524,8 @@ public:
     std::map<std::string, int> frameCensus_;
     std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
-    std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid);
+    std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
+                         const Bound *b);     // b: the body's member calls, which 'M' asks
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;
     std::string shellApart(const Function &g, const Function &f) const;

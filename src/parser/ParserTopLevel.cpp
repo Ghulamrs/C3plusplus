@@ -1584,8 +1584,10 @@ void Parser::topLevel(Program &program) {
     // whatever its size.
     const bool returnsAsMember = memberOf != nullptr && !inStaticMember_;
     int sretSlot = 0;
-    // A read's member returning its dependent class by value: how it comes back is the instance's to say (layFrame's 'R').
-    if (d.type->isStructOrUnion() && patternBody_ && dependentType(d.type)) logFrame('R', d.type, returnsAsMember ? 1 : 0, 0);
+    // A read's member returning its dependent class by value: how it comes back is the instance's to say (layFrame's 'R') -
+    // `typename X::iterator` too, which the read cannot call a class and the binding may (R5-c: Map::begin's sret slot).
+    if (patternBody_ && dependentType(d.type) && !d.type->isPointer() && !d.type->isReference())
+        logFrame('R', d.type, returnsAsMember ? 1 : 0, 0);
     else if (d.type->isStructOrUnion() && !(patternBody_ && dependentType(d.type)) &&
         abi_.returnsIndirectly(*d.type, target_, returnsAsMember)) {
         frameSize_ += 8;

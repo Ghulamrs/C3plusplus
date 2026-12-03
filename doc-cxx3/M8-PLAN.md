@@ -13672,3 +13672,51 @@ lower, ast-residue and replay-residue down or level, ide up to date; **exclusion
 stacked on 7227e5c0's +45 where step 21 moved the sites +38 net, all five 2 short: re-pointed (979928d3), 0 uncited, 0
 stale. **Owed by name** (the hour's end): identical arm64-darwin + tms6747 plain and under the flag (stopped unfinished),
 the subst ceiling's re-record (its own commit), the probes' REF lines; cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: step 20 (held) (lane m8r5c34, 2026-12-02)
+
+f4ba2606 brought back (161f6d94, citations 2c84a0fd); Windows only, cl /W4 /WX **0 warnings** at every build; log
+`boxkit/m8r5c34-handover.md`, scripts `boxkit/m8r5c34-{wb,sel,ws,c1,c2}.sh`. **The wrong answer:** under f4ba2606
+`template-subst-selfnode` compiled with `-templates=subst` printed nothing (plain, replayed, it printed `2 4 60` / `1 97 1`);
+-check=templates named Map::begin/end (lines 41, 42): "the read's the frame's size where the replay has the sret slot".
+**Cause:** the read logged layFrame's 'R' (the sret slot of a dependent class returned by value) only where the return type
+reads as a class, and `typename table::iterator` does not - so Map::begin/end, made for the first time by f4ba2606's
+class-returning bound member call, had no sret slot on the Microsoft ABI, where every instance member returns a class through
+the hidden pointer. **The mend (219de6d2):** ParserTopLevel logs 'R' for any dependent return type other than a pointer or a
+reference; layFrame already skips it where the binding gives no indirectly returned class. EXCLUSIONS 2 ParserTopLevel
+citations +2 (8fbb263a). At 8fbb263a selfnode prints `2 4 60` / `1 97 1` plain and under the flag, and its -S under the
+flag is the replay's byte for byte (fc); the check still counts 3 frame differs there - the replay's temporary slot for
+`t_.begin()`'s class, which the read lays none for and the SSA lowering does not take from the read's frame.
+**THE MEASURE (x86_64-windows self-host over cc842014's sources, 102 units rc 0, without the check): falling back 56,532 (REF
+cc842014, m8r5c32's measure over the same sources) -> 54,620 at 8fbb263a (-1,912; step 20's own -516); classes 80,457 / 0
+replayed; frame differ 0; the wider 'R' refuses no body ("the return type" 0).** run.sh alone at 8fbb263a: **1,425 passed,
+0 failed plain and under `-templates=subst`** (selfnode, memberend included). overload.sh 46 agreed / 0 differed plain and
+under the flag; exclusions --check 131 sites, 0 uncited, 0 stale (lowering 554 / 95, 0 / 0); ast-residue below the baseline.
+**HELD - the -check=templates census at 8fbb263a (pid 17899): classes 80,457 / 0 replayed, falling back 105,916, made differ
+311 + 13 (= REF's), but frame differ 516 bodies against REF's 0** - exactly the 516 newly made: the replay's temporary slot for
+the class a bound member call returns ("a slot no local names"), which the read lays none for. Selfnode's code under the flag
+is the replay's byte for byte, but the 516 are not shown equal, and frame differ may not rise. **Reverted at the hour's end:
+8fbb263a, 219de6d2, 161f6d94, 2c84a0fd (0fa5d938, 7f24cf23, a2dff6d1, dad5ea65); the branch's src/, tests/ and docs/ are
+2f6464e6's.** Owed for step 20: the read's 'T'-like event for a bound member call returning a class (the replay's temporary
+slot laid at the call), so the frame check holds the 516 equal; then 161f6d94 + 219de6d2 again with the gates above.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the change is in the
+parser), g++ -Werror, subst.sh, the static gates; names.sh.
+
+## R5, slice R5-c: step 20 (landed) (lane m8r5c36, 2026-12-02)
+
+The four reverts reverted (1632aaf1, 67f7e275 = f4ba2606's step 20, c69e3981 = 219de6d2's 'R', 22ecf060); Windows only, cl
+/W4 /WX **0 warnings**; log `boxkit/m8r5c36-handover.md`, scripts `boxkit/m8r5c36-{wb,sel,ws,c1,c2}.sh`. **The event
+(ca48d0a6):** the read logs a new frame step 'M' in `Parser::notePostfix` when it notes a call whose callee is a member and
+whose call took the dependent-callee road (`PostfixStep::unlaid`) - the step, past the arguments, at which the replay's
+`completeCall` lays `allocateFrameSlot(returns)`; `layFrame` makes 'M' that slot (an 'a' of the return type) where the body's
+`Bound::members` (boundMemberCall's function type) returns a class, and no step otherwise. layFrame takes the Bound (its three
+callers). No `p_.tokens_[` or `p_.at_ =` added in src/sema. EXCLUSIONS: five Templates.cpp citations +10, one ParserExpr.cpp
++6, each line read. selfnode under the check: `frame (17): member: equal` (8fbb263a: 3 differ).
+**THE MEASURE (x86_64-windows self-host over cc842014's sources, 102 units rc 0): falling back 56,532 (REF cc842014,
+m8r5c32's measure over the same sources) -> 54,620 at ca48d0a6 (-1,912); classes 80,457 / 0 replayed. Under -check=templates:
+frame differ 0 (REF 0; 8fbb263a 516), made differ 311 + 13 (= REF's), falling back 105,916.** First reasons unchanged:
+1,702 (R5-d), 815, 657, 638, 622, 489, 375, 373. run.sh alone at ca48d0a6: **1,425 passed, 0 failed plain and under
+`-templates=subst`** (selfnode `2 4 60` / `1 97 1` and memberend both ways). overload.sh 46 / 0 plain and under the flag;
+exclusions --check 131 sites, 0 uncited, 0 stale (lowering 554 / 95, 0 / 0); ast-residue below the baseline.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the change is in the
+parser and Sema), g++ -Werror, subst.sh, the static gates (make comments among them); names.sh.
