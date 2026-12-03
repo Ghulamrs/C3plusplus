@@ -13776,6 +13776,39 @@ census over the same sources classes 81,521 / 0 replayed, frame differ 0 (equal 
 bound class's member (`tree_.findLink(k)`, 312) - memberCallOn ranking a `const K &` parameter over a class lvalue - then
 measure all 885 bodies together. Owed: cl, names.sh, overload.sh, clang's .expected (w71's).
 
+## R5, slice R5-c: a class argument by reference (step 28) (lane m8r5c43, 2026-12-03)
+
+Base m8-r5c38 1848642d, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c43-handover.md`, scripts `boxkit/m8r5c43-*.sh`.
+**Step 25 brought back** (3b6da37f, 8761284d, 24106162 revert its reverts) **with the door it uncovered, 9c00b3a0
+(Templates.cpp +22 -9):** memberCallOn no longer refuses a class argument (callArgTypes gives a class lvalue as a reference
+and refuses a prvalue) nor a candidate over an lvalue reference; where either is present the candidates are ranked by
+rankedBest (a class candidate that could take a temporary refuses) and the chosen one must bind each argument as it is
+(bindsAsItIs - [over.ics.ref] identity, no temporary); a scalar-only call ranks as before. c0dcc1bc: five EXCLUSIONS
+citations +13. Probe `tests/cases/template-subst-classref` (`tree_.findLink(k)` over `const K &` beside `findLink(int)`,
+`bump(K &)`, a local passed, LF_BALANCE_ONLY): g++ = `.expected`; NEW plain and `-templates=subst` -O0/1/2 = `.expected`;
+under the check 5 member bodies covered where REF covers 3. `template-subst-callresult` the same both ways.
+**THE MEASURE (x86_64-linux, the census WITHOUT -check over 549c76da's 102 sources, rc 0 all, 9c00b3a0): falling back REF
+51,521 -> NEW 50,840; members 12,266 -> 11,585 - 681 member bodies made; sfinae-trials 35,078 = 35,078; classes 81,521 made /
+0 replayed both.** **Reverted (fedc5abe, 6d7da329, 834ad8a2): two gates fell below REF.** (1) The `-check` census over the
+same sources: classes 81,521 / 0 replayed and made differ 311 = REF, but **frame differ 14 (REF 0)**, every one
+`basic_string::compare(pos, n1, const basic_string &)` (include/string:388, `substr(pos, n1).compare(o)`): "a slot no local
+names: typed apart" - the made frame lays substr's temporary apart from the replay's. f1ffaf22 refused that shape (a call's
+class temporary over a class reference) but could not be re-measured in the hour. (2) **identical under `-templates=subst`,
+x86_64-windows and x86_64-linux -O0/1/2: 9,909 compared, 9 differ, all `tests/cases/unordered-map`** (the probes, absent from
+REF's tree, aside): NEW emits `std::hash<basic_string<char> >::operator()(const basic_string &)` (`_ZNKSt4hashISbIcEEclERKS0_`),
+which REF does not. The functor rows moved most under the check (REF - NEW: +394 "beside a candidate over a class, a reference
+...; its callee a function object called by name, a data member of a bound class", +145 "over a class argument; ... a data
+member", +18/+12 the same through a local), so functorCall over a class argument now makes a call the replay answers apart.
+The other rows REF - NEW: +774/+79 step 25's, +119 and +26 "through . or ->" (the 312's door), -246 a dependent name with no
+deduction, -398 a member-type temporary over an unchosen call, -132 a conditional's arm temporary, -65 beside a candidate that
+takes a temporary, -695 covered. On 9c00b3a0 the rest held: FULL self-compile 102 of 102; static (exclusions 0/0 with the +13,
+comments, memory-gate, ast-residue ExprPtr 2012, replay-residue tokens 23) rc 0; run.sh under the flag 1,467 / 0 failed;
+subst.sh 0 failed (ceiling 26 under 26); g++ -Werror rc 0. Not run: run.sh plain, plain identical, arm64/tms6747 identical.
+**The tree ends at step 25 alone** (src/ = 72916c2c's, its gates = REF's with 0 bodies - the base the next lane stacks on).
+**Next:** the same door with functorCall's path left as it was (a class argument only through `.`/`->` or on a call's result),
+f1ffaf22's refusal beside it, then the hash functor's emission asked of the replay. Owed: cl, names.sh, overload.sh, clang's
+.expected.
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
