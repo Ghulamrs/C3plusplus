@@ -4051,7 +4051,7 @@ void Templates::constantsHeld(const std::string &symbol, syntax::NodeId replay, 
 // read alone; false - and replayed - where the read leaves what the made function does not carry or a generator walks the Ast.
 bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member,
                                   const std::vector<std::string> *guards) {
-    if (std::string(p_.target_.name()) == "tms6747") return *why = "a target whose generator may walk the Ast body", false;
+    if (astTarget()) return *why = "a target whose generator may walk the Ast body", false;
     for (const Signature &f : p_.lookup_.functions_)     // slice 3w: its read kept the deleting form pushed beside it
         if (f.symbol == sp.symbol && f.isVirtual && f.name[0] == '~') return *why = "a virtual destructor, whose deleting form the replay emits", false;
     int raised = 0;
@@ -4119,7 +4119,7 @@ bool Templates::madeMember(const PendingBody &body) {
     const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
     const int startAlign = p_.frameAlign_;
     std::vector<std::string> held;     // step 28d: a held body its const fold calls, made here - just before its caller, as the replay's fold makes it
-    foldsHeld(sp.symbol, &held);
+    if (!astTarget()) foldsHeld(sp.symbol, &held);     // there the body replays, and its own fold makes them
     for (std::size_t h = 0; h < held.size(); h++)
         if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
     std::string why;
@@ -8242,5 +8242,7 @@ const Type *Templates::temporarySignature(std::size_t f) const {
     ps.insert(ps.end(), s.params.begin(), s.params.end());
     return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
 }
+
+bool Templates::astTarget() const { return std::string(p_.target_.name()) == "tms6747"; }
 
 }   // namespace sema
