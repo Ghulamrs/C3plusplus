@@ -13737,7 +13737,13 @@ m8r5c26's 827 `order::less` go through `scopedCall` now (by reading; not split h
 774 "a call through a value, a member or a class, or one the read did not resolve; its callee a member of another object,
 unresolved"; 490 + 202 a dependent-name member call over a subscript / conditional argument; 394 the function-object call
 beside a class or reference candidate; 390 a non-public member function; 302 a dependent-name member call over a call not
-chosen. **Next (R5-c step 24):** split the 774 by the object's form and the read's record, then make the largest part.
+chosen. **The 774 split** (DIAG 02674e70, reverted 9705ad7c; census without the check, 102 rc 0, falling back 51,535 - the DIAG's
+own `std::set` adds 14 sfinae-trials to the sources; members 12,266 equal): every "a member of another object, unresolved"
+callee (885 bodies over both doors and both first parts) is **a member call on a call's result** - `function(o).swap(*this)`
+(`include/functional:71`, 245), `tree_.end().link()` (`include/map:77-82`, `set:57-75`, 476), `substr(..).compare(s)`
+(`include/string:389, 394`, 79), `.c_str` 1; and 32 a member through `const_cast<..>(this)->find` (`__hash_table:84`).
+**Next (R5-c step 25):** a member call whose object is a call the body already chose (a class temporary, or an lvalue of
+a reference return) - memberCallOn over the chosen call's return under the binding.
 Gates: src/ = 549c76da, gated by w71's wave; nothing new owed but what w71 owes (cl, names.sh, overload.sh, clang's .expected).
 
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
