@@ -13720,6 +13720,26 @@ frame differ 0 (REF 0; 8fbb263a 516), made differ 311 + 13 (= REF's), falling ba
 exclusions --check 131 sites, 0 uncited, 0 stale (lowering 554 / 95, 0 / 0); ast-residue below the baseline.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the change is in the
 parser and Sema), g++ -Werror, subst.sh, the static gates (make comments among them); names.sh.
+
+## R5, slice R5-c: the free-function row (step 23) (lane m8r5c38, 2026-12-03)
+
+Base main 549c76da (after w71), Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c38-handover.md`, scripts
+`boxkit/m8r5c38-*.sh`. **No src/ change: nothing to make - the row is empty.** **THE MEASURE (x86_64-linux, 102 units rc 0,
+549c76da over its own sources): without `-check` falling back 51,521** (members 12,266, functions 1,122, sfinae-trials 35,078,
+member-templates 1,404, defaults 986, constexpr-ahead 665; classes 81,521 made, 0 replayed) = w71's. Of the 13,033 refused
+bodies, the 5,948 that hold no kind refused by kind show their first reason (61 rows): **none ends "its callee a free
+function"**. Under `-check=templates` (same exe and sources): falling back 105,516 (members 62,210, functions 5,138),
+frame differ 0 (equal 54,313), made differ 311 (landing pads), classes 0 replayed; subst 31 rows, member 59 rows - **again
+no row names a free function, qualified or not.** m8r5c31's 815 (step 19) were not free functions: calleeShape's old last
+test named every callee without `this`, owner or `::` free, and steps 19-22 sent them to "an indirect call", "a function
+object called by name" (394 + 145 + 45 left, beside a class/reference candidate or over a class argument) or made them;
+m8r5c26's 827 `order::less` go through `scopedCall` now (by reading; not split here). **The largest call rows now (member door, under the check):**
+774 "a call through a value, a member or a class, or one the read did not resolve; its callee a member of another object,
+unresolved"; 490 + 202 a dependent-name member call over a subscript / conditional argument; 394 the function-object call
+beside a class or reference candidate; 390 a non-public member function; 302 a dependent-name member call over a call not
+chosen. **Next (R5-c step 24):** split the 774 by the object's form and the read's record, then make the largest part.
+Gates: src/ = 549c76da, gated by w71's wave; nothing new owed but what w71 owes (cl, names.sh, overload.sh, clang's .expected).
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
