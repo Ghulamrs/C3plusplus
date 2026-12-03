@@ -14513,3 +14513,38 @@ differ 33 (falling back 105,797); **REF's -check census was not run in the hour*
 and 02:29-02:33), so "made differ not above REF's" is owed.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
 the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, the made bodies as the replay emits them (step 8) (lane m8r5s9, 2026-12-04)
+
+Base 3afbe80e, Windows only; commit c0554c5b (the revert), this entry; log `boxkit/m8r5s9-handover.md`, scripts
+`boxkit/m8r5s9-{wb,ws,wr,chain0,chain1,chain2}.sh`, the three cases' diffs `boxkit/m8r5s9-cmp/`. src/ +2 / -1 (Templates.cpp).
+
+**What w75's pre-gate found, measured (x86_64-windows cl builds, each case `-S` plain against `-templates=subst`, -O0/1/2,
+x86_64-windows GNU and MASM, x86_64-linux):** on 3afbe80e thread-sleep-yield differs at every level (-O0 340/346/338 lines),
+template-subst-meminit-moved-template at every level (-O0 4/18/4), library-cppparse-pieces in order alone at -O0/-O1 and in lines
+at -O2 (116/114/118); REF a09e6d53 SAME, SAME, ORDER. **Why, by function:** (1) plain alone emits `duration_cast<milliseconds>`
+and `duration_cast<microseconds>` of `seconds` - the replayed body of `duration`'s converting constructor template, run in a
+trial that loses, instantiates them; pruneUnchosenCandidates drops the body, not the function template it instantiated. Under
+the flag that constructor is formed (step 4, 9b97e7fd), never chosen, so no body and no duration_cast. (2) meminit: K(I, I),
+K(U *) and F(U &&) move to the unit's end (`replayOwedMembers`), and plain spends one string literal's number on an unchosen
+body, so every later `.L.str` / `$_L_str_` differs. (3) cppparse at -O2: only the order of definitions, and the inliner then
+takes vector::push_back into vector(n, v) under the flag and not plain. No answer is wrong (run.sh 0 failed both ways on
+3afbe80e); the flag's output is the leaner. Making them agree with the constructors formed means pruning what plain's losing
+trials instantiate - main's behaviour, not this branch's - so it was not mended in the hour.
+**The revert (c0554c5b):** step 4's gate alone - a formed constructor trial goes back to the replay (`!mt.isConstructor` in
+`instantiateViableMemberTemplate`, as before 9b97e7fd); 9b97e7fd's `ownerLocal` key, bd2e90f5 and a7b94706 stay (unreached by a
+constructor now, kept for non-constructors' names). Step 5 (4d01d02e, f79bf2c2) is not the cause and stays: it orders plain too.
+**On c0554c5b:** cl /W4 /WX 0 warnings (105 s); thread-sleep-yield and meminit-moved-template SAME at every level and target,
+library-cppparse-pieces ORDER at every level - REF's answer. **The suite (tools/identical.sh, the one compiler plain against
+`-templates=subst`, x86_64-windows GNU and MASM, -O0/1/2): 6,672 compared, 108 differ - 96 in order alone, 12 in lines, all 12
+template-subst-placement and template-subst-placement-class; REF a09e6d53 differs in those two by the same counts (38/28/20 and
+76/56/144-145 lines), so they are main's, not this branch's.** **tests/run.sh 1,450 passed, 0 failed under `-templates=subst` and plain** (1,072
+printed, 374 refused as recorded); **overload.sh 46 agreed, 0 differed both ways**; `tools/exclusions --check` 131 sites, 0
+uncited, 0 stale (the lowering 554/95 0/0); ast-residue below its baseline.
+**THE MEASURE, and the cost** (x86_64-windows self-host, `-templates=subst`, no check, `m8r5s9-cen.sh f` over c0554c5b's 102
+sources, all rc 0): **falling back 18,372 - REF a09e6d53's own number (m8r5s8, over 1cd739c2's sources), up from 3afbe80e's
+14,273: sfinae-trials 3,581 (types alone 3,281, a default 300), member-templates 1,135 (a constructor 1,057)**; members 11,190,
+functions 993, defaults 806, constexpr-ahead 667; classes 81,643 made / 0 replayed. Step 4's -4,099 is given back whole: the
+constructors were all of it. **Owed:** Linux's list (identical four targets both
+ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh; and the
+real mend - plain's losing constructor trials leave nothing behind (then step 4 can come back).
