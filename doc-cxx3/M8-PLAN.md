@@ -14583,3 +14583,58 @@ s). **tests/run.sh under `-templates=subst` at 4f7ec939 (x86_64-windows): 1,444 
 recorded). **Owed:** run.sh plain, overload.sh both ways,
 exclusions/ast-residue, the -check censuses NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the
 FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
+
+## R5: the member door's rows at a09e6d53, and the largest made (step 30) (lane m8r5c53, 2026-12-04)
+
+Base m8-r5c39 a09e6d53 (= main after w74), Linux only, REF a g++ build of a09e6d53; log `boxkit/m8r5c53-handover.md`, scripts
+`boxkit/m8r5c53-{ship,chain,gate}.sh` (m8r5c52's). **The census (x86_64-linux, `-check=templates`, REF over its own sources, 102
+units rc 0):** classes 81,682 made / 0 replayed; frame differ 0 (equal 56,284); made differ 311; member bodies 62,353, of them
+52,134 covered and 10,219 replayed over 58 reasons. The top ten (`-check=templates member (n): replayed: ...`):
+
+| bodies | the member door's reason (`replayed: ...`) | slice | unlanded branch |
+|---|---|---|---|
+| 2,188 | a cast to a pointer from what the typed tree does not type a pointer, which the replay converts; C-style to a pointer | R5-h (this step) | - |
+| 1,816 | a local or a parameter of a class by value, which its constructor builds | R5-e | - |
+| 657 | a member that is no data member of a bound class reached by name; its object a call's result | R5-b | - |
+| 490 | a dependent-name call of a member: ... an argument whose value category the read does not decide here: a subscript | R5-c | (m8-r5d7's element assignments are another row: 32, `assign =` of an element) |
+| 401 | a class temporary of a member type: a call a function template may answer over a call ... not chosen; its callee a dependent name | R5-e / R5-c (3) | - |
+| 401 | a member of a class the read named over its parameter | R5-n (R3's records) | - |
+| 394 | a member call on a bound class beside a candidate over a class, ...; its callee a function object called by name, a data member | R5-c | **m8-r5c38** (function objects: frozen) |
+| 390 | a bound class's member function other than public, whose access the replay checks; through . or -> | R5-c (1) / R5-b access | - |
+| 378 | a 'new' in the body; of a class no pattern had made, which the read recorded none for | R5-i | - |
+| 306 | a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant | R5-g | - |
+
+Beside them, 145 "a member call on a bound class over a class argument ...; a function object called by name" is m8-r5c38's
+too (function objects over a class argument). Without `-check` the census names door reasons only; these rows are `-check`'s.
+
+**What the 2,188 are** (a DIAG build, d3f0f861, reverted by the next commit): every one, and the 5 of the static_cast row, has a
+Call as the cast's operand - `(T *)std::malloc(want * sizeof(T))` in `<vector>`'s grow, `(C *)std::malloc(...)` in `<string>`'s -
+which valueCast's " operand" binding types `decltype(a dependent expression)`: the walk reaches a cast before its operand (pass 1
+pushes a node's children after asking it), so the call is not yet chosen and the binding valueCast types under carries no calls.
+**Made (5dba3489, and 77a41b6a: the FULL self-compile refused 5dba3489's `return v.push_back(x), std::string();` - "a class
+copied on return from what is not an object", outside the SSA lowering - so it is two statements; src/ +33 -2):** valueCast holds a pointer cast whose operand, past parentheses, is a call the binding cannot
+type yet (`castsHeld_`, a vector the caller of substShape owns and restores, so a nested body's walk keeps its own); after
+requestAll and placedAfter, at the function door and the member door alike, `castsAfter` asks each one again with the body's
+chosen calls in its binding, and pointerCast judges it as before (`void *` to `T *` is the same address the lowering converts).
+**Probe** `tests/cases/template-subst-cast-call` (`Buf<int>`, `Buf<double>`: grow by `(T *)std::malloc`, a `static_cast<T *>` of a
+function template's call, a `(const char *)` of a member).
+
+**THE MEASURE (x86_64-linux, REF a09e6d53 and NEW 5dba3489 over the SAME sources, REF's, 102 units rc 0 both): without `-check`,
+falling back 18,373 -> 17,266 (-1,107): members 11,198 -> 10,091 (-1,107); sfinae-trials 3,580 = REF; member-templates 1,134,
+functions 990, defaults 805, constexpr-ahead 666 equal; classes 81,682 made / 0 replayed both.** With `-check`: classes 0
+replayed; frame differ 0 both (equal 56,284 -> 57,391); made differ 311 both; covered 52,134 -> 53,241. **Why 1,107 and not
+2,193:** 1,086 bodies hold the cast and also `new (p) T(std::move(x))` (vector's `push_back`, `insert`, `emplace_back`): they move
+to "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid" (20 -> 1,106) - the
+std::move door, m8-r5c38's and frozen here. That row is now the second largest, and lands with m8-r5c38's function objects.
+
+**Gates on the final tree 77a41b6a (Linux):** g++ -Werror rc 0; **FULL self-compile stage 0 102 of 102** (5dba3489's was 101:
+the refusal above); run.sh **1,477 passed, 0 failed** plain and under `-templates=subst`; static: exclusions 131 sites 0 uncited /
+0 stale (five Templates.cpp citations re-pointed by text, +22), comments 0 over, memory-gate lower, ast-residue (ExprPtr 2012),
+replay-residue (tokens 15), ide/generate up to date; probe g++ = .expected, NEW plain and under the flag -O0/1/2 ok; the census
+without `-check` the same as 5dba3489's (17,266); **subst.sh 0 failed** (run -O0/-O2 1,477/0, typed 1,102/0, self 102 of 102,
+ceiling self 26 of 26, cases 18 of 18) with "2 counts below the record" - the probe moved a door, so the ceiling is re-recorded
+with SUBST_RECORD=1 in a commit of its own; identical `-templates=subst` arm64-darwin/tms6747 6,666 compared, 0 differ.
+**identical, four targets -O0/1/2, all measured on 5dba3489** (the final commit differs from it by one statement split in two):
+plain and `-templates=subst`, x86_64-windows/linux 9,999 compared and arm64-darwin/tms6747 6,666, **0 differ** each; the `-check`
+census above is 5dba3489's too. Every gate equals REF: **kept**. Owed by name: cl, names.sh, overload.sh, clang's .expected
+(the probe's is g++'s); on 77a41b6a, the identical legs and the `-check` census the hour did not reach (the handover names them).
