@@ -1251,10 +1251,10 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     const std::string ranked = rankedBest(*set, argTypes, "a deduced call", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    // A reference returned is to a scalar (the call an lvalue or an xvalue), or `std::move(x)`'s C (one `C &`, `C &&` returned: an
-    // xvalue of the class); a reference parameter binds the lvalue - a class's by `&` alone - directly ([dcl.init.ref]/5: the
-    // same type, so no temporary), its address passed as the replay's call does.
+    // A reference returned is to a scalar (the call an lvalue or an xvalue); a reference parameter binds the lvalue - a class's
+    // by `&` alone - directly ([dcl.init.ref]/5: the same type, so no temporary), its address passed as the replay's call does.
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    // R5-c step 27: `std::move(x)`'s shape - one `C &` binding the lvalue, `C &&` of that C returned: an xvalue of the class.
     const bool moved = f.returns->isRValueReference() && ret->unqualified()->isStructOrUnion() && f.params.size() == 1 &&
                        f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
