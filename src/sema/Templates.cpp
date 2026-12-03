@@ -1144,13 +1144,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             t = need(s, r->second.type).type;
             t = t->isReference() ? t : p_.types_.referenceTo(t);
         } else if (st.node(a).kind == syntax::Kind::Call) {
-            // A call passed is what its record returns (chosenReturn): `T &` an lvalue of T, a scalar's `T &&` an xvalue travelling
-            // as T, its cv kept (useReference's deref, deductionArgType's), any other a prvalue, a scalar's cv dropped ([expr]/6).
+            // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, any other
+            // a prvalue, a scalar's cv dropped ([expr]/6); an xvalue (`T &&`) or void replays.
             const std::string why = chosenReturn(a, calls, &t);
-            const bool xvalue = t != nullptr && t->isRValueReference() && t->referent()->unqualified()->isScalar();
-            if (!why.empty() && !xvalue) return why;
-            if (xvalue) t = t->referent();
-            else if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
+            if (!why.empty()) return why;
+            if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
