@@ -7959,6 +7959,7 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
     p_.declareMemberSpecialization(mt.ownerTag, owner, mt.name, formed->returns(), formed->params(), formed->isVariadicFn(),
                                    mt.patternConst, mt.patternRef, false, w.pos);
     memberTemplateMade_[made] = at;
+    if (mt.isExplicit) p_.lookup_.functions_[at].isExplicit = true;     // as instantiateMemberTemplate marks it
     owedFormed_.push_back(OwedFormed());     // built member by member: the self-host lowers no aggregate of these
     owedFormed_.back().mt = mt;
     owedFormed_.back().w = w;
