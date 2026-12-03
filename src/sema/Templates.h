@@ -539,6 +539,7 @@ public:
     std::map<std::size_t, std::vector<FrameEvent> > readFrames_;
     std::map<std::string, int> frameCensus_;
     std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
+    bool guardLaid_ = false;  // step 31b: layFrame's last bound a 'G' - the replay's newStorage pad, so the made function has pads
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
     std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
                          const Bound *b);     // b: the body's member calls, which 'M' asks
