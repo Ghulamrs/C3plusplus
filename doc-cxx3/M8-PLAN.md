@@ -14480,3 +14480,27 @@ placement new arms no storage guard ([expr.new]/20 gives placement storage back 
 that changes every such frame in non-template code too, so identical would differ by design and it is the user's word. The
 refusal stays; members 10,091 as in (0). **Next, by name:** settle placement-class's case, then (a) under the gates of this step.
 Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: a placement new from an xvalue, the read's two slots (step 31a) (lane m8r5c55, 2026-12-04)
+
+Base m8-r5c39 28787014 (src/ = 5be58421), Linux only; REF a g++ build of 5be58421 (r); log `boxkit/m8r5c55-handover.md`, scripts
+`boxkit/m8r5c55-{ship,chain,gate}.sh` (m8r5c54's; censuses over r's sources). **REF, x86_64-linux, 102 units rc 0:** `-check`
+census - classes 81,682 made / 0 replayed, frame differ 0 (equal 57,392), made differ 311, members covered 53,242, the shape's
+reason 1,106; without `-check` falling back 17,266, members 10,091.
+**Way (a), built, measured, reverted** (df5ce9d8, 3431769d, b69a6721; reverted by dee1ce95, src/ = 5be58421 again): the read logs
+'G' (an `int`, after the new's `T *` slot, its node given at noteParts) and its block's end 'H' (a `void *`, where the read lays no
+cleanup and is in no `try`); layFrame lays them where boundPlaced's xvalue branch chose a constructor not `noexcept`
+(Deleted::guarded); the refusal kept on the Microsoft targets. **Two roots on the way:** `placement` is moved at
+ParserExprNew.cpp:1797, and the read's `new (items_ + size_) T(...)` over a dependent address is no placement in the read at all - it
+takes the program's allocation function (`userArgs` 1, boundNew's and boundPlaced's own form). **The measure, NEW vs REF, `-check`:**
+members covered 53,242 -> 54,347 (+1,105 of the 1,106), the reason gone; move-placed's moveIn frames equal - **but made differ
+311 -> 1,405** (the probe's two: "member: differ: its landing pads") **and frame differ 0 -> 10** (`<vector>`:241 insert, "the read's a
+slot given back where the replay has a slot no local names"). The replay's guard is more than two slots: its `newStorage` statement
+temporary gives the body a cleanup pad the made function lacks, so a made body would be wrong code. Not kept; no identical,
+self-compile or suite leg ran on it.
+**placement-class, settled:** it is not held equal - its `push`/`fill` member frames differ under `-check` as move-placed's did (read
+4/5 against replay 4/7, `a@28 a@40`; m8r5c54's DIAG looked only at the xvalue rows), and those members replay; a case, it counts
+nowhere in the src census.
+**Next, by name:** the made body's pad for a guarded placement new (the lowering's `newStorage` cleanup, [expr.new]/20, which
+Typing's bound new facts do not carry), and vector:241's given-back slot - then (a) again under this step's gates; or way (b), the
+user's word. Owed: cl, names.sh, overload.sh, clang's .expected.
