@@ -13907,6 +13907,20 @@ three reverted (40a263ee, e76d6554, 3d63a231); src/ = cafa32b5's.** **Next:** 94
 7296), every gate on it: arm64/tms6747 under the flag first, then run.sh both ways, subst.sh (a re-record if a door moves),
 plain identical, self-compile, static. Owed by name: cl, names.sh, overload.sh, clang's `.expected`.
 
+## R5, slice R5-c: a function object's first call (step 28d, gated) (lane m8r5c52, 2026-12-04)
+
+Base m8-r5c38 99f92b25, Linux only, REF a g++ build of cafa32b5; log `boxkit/m8r5c52-handover.md`, scripts `boxkit/m8r5c52-*.sh`.
+m8r5c51's trial brought back by reverting its reverts (b87efd55 = 565bba70, 099441ff = b32ae5c2, 3d9cf4f0 = 9454df2c; src/ and
+docs/ equal 9454df2c's, the citations 4732 4784 5489 7000 7296 as it left them). **THE MEASURE (x86_64-linux, the census WITHOUT
+-check, NEW and REF in one run over cafa32b5's sources): falling back 19,525 -> 19,430 (-95); members 11,402 -> 11,307 - all 95
+made; sfinae-trials 3,944 = REF; classes 81,537 / 0 replayed.** -check: classes 0 replayed, frame differ 0 (equal 55,237 ->
+55,332), made differ 311 = REF. identical under `-templates=subst` -O0/1/2: arm64-darwin/tms6747 6,642, 0 differ (the three
+unordered-map tms6747 gone - 9454df2c), x86_64-windows/linux 9,963, 0 differ; plain: 6,642 and 9,963, 0 differ. run.sh 1473 passed,
+0 failed, plain and under the flag; SUBST_LINE. FULL self-compile stage 0 102 of 102; static gates rc 0 (exclusions 131 sites 0/0,
+comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide/generate up to date); g++ -Werror rc 0;
+probe template-subst-functor-classarg = g++ plain and under the flag -O0/1/2. **Kept: every gate equals REF.** Owed by name: cl,
+names.sh, overload.sh, clang's `.expected`.
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
