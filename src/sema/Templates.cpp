@@ -5298,6 +5298,7 @@ bool Templates::matchPattern(const Type *pattern, const Type *arg,
 
     if (pattern->kind() == Kind::TemplateParam) {
         const std::size_t i = static_cast<std::size_t>(pattern->length());
+        if (i >= binding->size()) binding->resize(i + 1);     // partial ordering's binding is sized by the function's parameters
         if ((*binding)[i] == nullptr) { (*binding)[i] = arg; return true; }
         if ((*binding)[i] != arg) {
             *why = "it is '" + (*binding)[i]->describe() + "' in one place and '" +

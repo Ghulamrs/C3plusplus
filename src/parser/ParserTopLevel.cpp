@@ -2288,6 +2288,7 @@ void Parser::declareMemberSpecialization(const std::string &qualifier, const Typ
         pos, false, qualifier, constThis,
         memberTemplateAccess_, false });
     lookup_.functions_.back().fromTemplate = true;
+    lookup_.functions_.back().pattern = memberTemplatePattern_;     // [temp.func.order] orders two of these by it
     lookup_.functions_.back().isStaticMember = staticTemplate;
     lookup_.functions_.back().refThis = refThis;
     // **The defaults its parameter list just read.**
