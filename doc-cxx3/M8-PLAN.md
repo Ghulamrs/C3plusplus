@@ -14105,6 +14105,36 @@ broken 95, arm64 4); **ast-residue --check passes** (lower than the baseline: Ex
 **Owed by name:** the 32 (above) and the 43; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile,
 g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
 
+## R5, slice R5-d: step 13 (lane m8r5d19, 2026-12-03)
+
+Base b05dbc1a, Windows only (cl); REF = b05dbc1a; log `boxkit/m8r5d19-handover.md`, scripts `boxkit/m8r5d19-{c,wb,ws,b,d}.sh`.
+**(1) 400f2343 = 32a8d31a back (`git revert 6c59652a`; src/ +1 line):** memberElement answers a scalar element of an array or
+pointer member, boundObjectType null for it - include/string:143's `small_[i] = o.small_[i]` no longer counted as a class's
+object. 6e3cb0f1: EXCLUSIONS' five Templates.cpp citations +1 by text (4743, 4795, 5500, 7011, 7307).
+**THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, NEW 400f2343 and REF b05dbc1a over REF's 102
+sources, all rc 0): without -check falling back 19,980 -> 19,947 (-33)**: "assign `=` left, an element or *p of member" 32 -> 0,
+"unary `++`, an element or *p of member" 1 -> 0; every other first-reason row equal, none rose. Classes 81,498 made / 0 replayed
+both; frame differ 0 both. **-check (NEW and REF):** classes 0 replayed, frame differ 0, made differ 311 ("an exception
+specification or landing pads") both, falling back 105,667 both.
+**Gates (Windows, tree 400f2343):** cl /W4 /WX 0 warnings; **run.sh 1,444 passed, 0 failed plain and under `-templates=subst`**;
+**overload.sh 46 agreed, 0 differed both ways**; probe template-subst-elemassign = .expected plain and flag, default/-O0/-O1/-O2;
+**exclusions --check (6e3cb0f1's file) 131 sites, 0 uncited, 0 stale** (outside 554 = baseline, broken 95, arm64 4);
+**ast-residue --check passes** (lower than the baseline, no raise).
+**(2) unary `*` of a bound class (the 43) - tried, measured, not gated in the hour, reverted:** e1703ee6 (boundUnary, +47 lines:
+substShape's pass 1 asks, for a Unary `*` over a boundObject, Overload::chooseOperator's one-operand pick - no `operator*`
+template deducing, no member template, a scalar or a reference to one returned, a member one public, non-virtual, unqualified,
+of the operand's own class; Typer::boundCall takes a Unary as a Call), probe template-subst-unaryderef (clang 19.1.5 on the box:
+`5 10 / 4 9 6 / 70 140 / 9 10 / 70 71`, ledger 0) = .expected plain and flag at every level; cl 0 warnings; exclusions 0/0 at
++48. **Census without -check over REF's sources: 19,947 -> 19,947** - the `*` row 43 -> 41, and a new row "a dependent-name call
+of a member: a call a function template may answer over an argument the typed tree does not type" 0 -> 2: the two that passed
+the door met the next one, where `*it` is an argument. **The 41 still refused in boundUnary** - its own reason is not printed
+(the census shows operatorShape's row); the likeliest, by the code: a library iterator's `operator*` returns a reference to a
+class (the door takes scalars) or is a class template's member (`fromTemplate`). The -check census, run.sh and overload.sh on it
+did not fit the hour, so 9bff7334/a12a82e8/90956650 revert it (code, .expected, the +48 citations). **Next, by name:** print
+boundUnary's reason in the census row; then the typed tree's argument typing of a Unary operator call (the 2).
+**Owed by name:** the 43; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror,
+subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
