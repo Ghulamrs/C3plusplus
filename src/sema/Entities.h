@@ -165,8 +165,8 @@ struct StaticPlace { std::string name; std::size_t after, namePos; bool cx; std:
 struct BoundPlace { std::string name; std::size_t open, close; std::uint32_t node; };     // 3R-i: a data member's only bound over values
 struct TypedefPlace { std::size_t at; bool one; std::string last, head, angledName; std::vector<std::string> angled; };
 // 3R-l step 7: a body token namedLater walks - '{' ('b' after `)`, const, volatile, override, noexcept), '}', ';', 's' a
-// `static` or `typedef`, 'i' an identifier with its spelling and whether `<` follows it.
-struct OutlineMark { std::size_t pos; char what; bool angle; std::string text; };
+// `static` or `typedef`, 'i' an identifier with its spelling, whether `<` follows it and (step 9) whether it stands alone in `[ ]`.
+struct OutlineMark { std::size_t pos; char what; bool angle; std::string text; bool boxed; };
 
 // R3 3R-a: one member declaration of a read class body (Parser::memberLog_); kind by branch, the first class key and `enum` its
 // decl-specifiers read (npos if none), and what it added to each table (its sizes before, until the next declaration).
@@ -193,7 +193,8 @@ struct MemberRecord {
 };
 
 // R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.
-struct ReadHead { int pack = 0; bool alignasRead = false; };
+// 3R-l step 9: the outline of its tokens before its first member declaration (all of them, if it has none).
+struct ReadHead { int pack = 0; bool alignasRead = false; std::vector<OutlineMark> outline; };
 
 struct TypedefName {
     std::string name;

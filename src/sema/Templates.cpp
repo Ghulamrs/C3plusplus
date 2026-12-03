@@ -5799,28 +5799,43 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
     const bool bare = own != readMembers_.end() && own->second.second.empty() && templatesOf(own->second.first).empty();
-    for (std::size_t t = start, depth = 0, head = 0; t < p_.tokens_.size(); t++) {
+    // 3R-l step 9: the read's outline from its head, with the places the scan asks of no mark: a member template's head, a held
+    // body, a `static_assert`. A token the outline leaves out is none of `{`, `}`, `;` or a name, which the scan asks.
+    const std::map<std::size_t, ReadHead>::const_iterator readHead = readHeads_.find(start);
+    if (readHead == readHeads_.end()) return "replayed: no class read at the declaration";
+    std::map<std::size_t, const OutlineMark *> walk;
+    for (const OutlineMark &m : readHead->second.outline) walk[m.pos] = &m;
+    for (const MemberRecord &r : orderOf(start)) {
+        for (const OutlineMark &m : r.outline) walk[m.pos] = &m;
+        if (r.assertWritten) walk.insert(std::make_pair(r.start, nullptr));
+    }
+    for (const std::size_t h : heads) walk.insert(std::make_pair(h, nullptr));
+    for (const std::pair<const std::size_t, std::size_t> &h : heldBodies) walk.insert(std::make_pair(h.first, nullptr));
+    std::size_t depth = 0, head = 0;
+    for (std::map<std::size_t, const OutlineMark *>::const_iterator at = walk.lower_bound(start); at != walk.end(); ++at) {
+        const std::size_t t = at->first;
+        const OutlineMark *k = at->second;
         if (depth == 1 && std::find(heads.begin(), heads.end(), t) != heads.end()) head = 1;
         const std::map<std::size_t, std::size_t>::const_iterator held = depth == 1 ? heldBodies.find(t) : heldBodies.end();
-        if (held != heldBodies.end()) { t = held->second - 1, head = 0; continue; }     // 3R-k: a body and mem-initialisers, as held
-        const Token &k = p_.tokens_[t], &was = p_.tokens_[t > 0 ? t - 1 : 0];
-        if (k.is("{")) depth++;
-        else if (k.is("}") && --depth == 0) break;
-        if (t < p_.tokens_.size() && depth == 1 && (p_.tokens_[t].is(";") || p_.tokens_[t].is("}"))) head = 0;
+        if (held != heldBodies.end()) { at = walk.lower_bound(held->second), --at, head = 0; continue; }     // 3R-k: as held
+        if (k != nullptr && (k->what == '{' || k->what == 'b')) depth++;
+        else if (k != nullptr && k->what == '}' && --depth == 0) break;
+        if (k != nullptr && depth == 1 && (k->what == ';' || k->what == '}')) head = 0;
         if (head != 0) continue;
-        if (t < p_.tokens_.size() && ownId(t) != t) { t = ownId(t); continue; }
+        if (ownId(t) != t) { at = walk.upper_bound(ownId(t)), --at; continue; }
         if (depth == 1 && assertWritten(t) && !assertAt(t)) return "replayed: a static_assert";
         if (std::find(sized.begin(), sized.end(), t) != sized.end() && !staticInit(t, depth) && !(bare && inEnum(t)))
             return "replayed: a pack or template parameter, bound by name";
         sized.erase(std::remove(sized.begin(), sized.end(), t), sized.end());
-        if (bare && t < p_.tokens_.size() && inEnum(t)) continue;
-        for (std::size_t q = 0; q < params.size() && t < p_.tokens_.size() && inEnum(t); q++)
-            if (!params[q].name.empty() && p_.tokens_[t].text == params[q].name && params[q].isPack)
+        if (bare && inEnum(t)) continue;
+        const bool ident = k != nullptr && k->what == 'i';
+        for (std::size_t q = 0; q < params.size() && ident && inEnum(t); q++)
+            if (!params[q].name.empty() && k->text == params[q].name && params[q].isPack)
                 return "replayed: a member enumeration naming a pack parameter, beside a member function";
-        if (t < p_.tokens_.size() && inEnum(t)) continue;
-        for (std::size_t q = 0; q < params.size() && t < p_.tokens_.size(); q++)
-            if (params[q].type != nullptr && !params[q].name.empty() && p_.tokens_[t].text == params[q].name &&
-                !(was.is("[") && t + 1 < p_.tokens_.size() && p_.tokens_[t + 1].is("]") && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
+        if (inEnum(t)) continue;
+        for (std::size_t q = 0; q < params.size() && ident; q++)
+            if (params[q].type != nullptr && !params[q].name.empty() && k->text == params[q].name &&
+                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
                 !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
