@@ -1625,9 +1625,17 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    std::string diag = std::string(" DIAGOP l=") + (l ? l->describe() : "null") + " r=" + (r ? r->describe() : "null");
+    if ((l == nullptr) != (r == nullptr)) {
+        const syntax::NodeId o = st.child(id, l == nullptr ? 0 : 1);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator q = p_.resolutions_.find(o.v);
+        diag += std::string(" kind=") + syntax::kindName(st.node(o).kind) + " found=" + (q != p_.resolutions_.end() ? "1" : "0") +
+                " what=" + (q != p_.resolutions_.end() ? std::to_string(static_cast<int>(q->second.what)) : "-") +
+                " type=" + (q != p_.resolutions_.end() && q->second.type ? q->second.type->describe() : "-");
+    }
     if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
-        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
+        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`" + diag;
     argTypes->push_back(p_.types_.referenceTo(l)), argTypes->push_back(p_.types_.referenceTo(r));
     return std::string();
 }
