@@ -14492,3 +14492,24 @@ the hour:** the box was under the coordinator's gate m6dw74g from 00:28 to 01:28
 plain and the flag's remaining cases, overload.sh both ways, exclusions/ast-residue and the four censuses (NEW a7b94706 / REF
 0cfdeae7, plain and -check) are owed on a7b94706. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, steps 4-6 measured (step 7) (lane m8r5s8, 2026-12-04)
+
+Base 619d8931, Windows only; commits 1cd739c2 (main a09e6d53 merged in: EXCLUSIONS.md taken from main and re-pointed by each cited
+line's text past the branch's lines - Templates.cpp 5566/7373/7077, ParserTopLevel.cpp 2577/2490, Overload.cpp 727), this entry;
+log `boxkit/m8r5s8-handover.md`, scripts `boxkit/m8r5s8-{wb,wr,wj,ws,cen,chain0}.sh`. src/ unchanged by this lane.
+
+**Measured on the merged tip 1cd739c2 (x86_64-windows, cl):** builds NEW 1cd739c2 and REF a09e6d53 135 s each, cl /W4 /WX **0
+warnings** both (C: 69.0%). **tests/run.sh under `-templates=subst` 1,450 passed, 0 failed; tests/run.sh plain 1,450 passed, 0
+failed** (1,072 printed, 374 refused as recorded, both). **overload.sh 46 agreed, 0 differed, plain and under the flag.**
+`tools/exclusions --check` 131 sites, **0 uncited, 0 stale**; the lowering 554/95 0/0; ast-residue below its baseline (ExprPtr,
+node-casts, node-refs). No gate failed, so no step's commit was reverted.
+**THE MEASURE** (x86_64-windows self-host, `-templates=subst`, no check, `m8r5s8-cen.sh <t> h n f` over 1cd739c2's 102 sources,
+all rc 0): **falling back 18,372 (REF a09e6d53) -> 14,273 (NEW 1cd739c2), -4,099: sfinae-trials 3,581 -> 242 (types alone 3,281
+-> 3, a default 300 -> 239), member-templates 1,135 -> 375 (a constructor 1,057 -> 297)**; members 11,190, functions 993, defaults
+806, constexpr-ahead 667 equal - no part above REF's. Classes 81,643 made / 0 replayed both; frame/class/made differ 0 both. "held:
+a member template formed as the replay read it" 3,333 -> 53. **With -check (NEW only):** classes 0 replayed, frame differ 0, made
+differ 33 (falling back 105,797); **REF's -check census was not run in the hour** (another lane's census held the box 02:15-02:23
+and 02:29-02:33), so "made differ not above REF's" is owed.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates; names.sh.
