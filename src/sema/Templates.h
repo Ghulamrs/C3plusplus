@@ -319,7 +319,7 @@ public:
     bool instantiate(std::size_t i, const Binding &b, std::string *why);
     // R5-i: a made `delete p` of a class (its destructor by symbol or deleting slot), or (placed) a program-allocated `new (p) T`,
     // a class's by `ctor` (its type with `T *` first) or by its bytes.
-    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor; int dslot = -1; bool placed = false, bytes = false, guarded = false; };
+    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor; int dslot = -1; bool placed = false, bytes = false; };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.

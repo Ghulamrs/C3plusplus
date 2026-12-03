@@ -3464,8 +3464,6 @@ ExprPtr Parser::noteKeywordForm(syntax::Kind kind, KeywordForm f) {
         pendingDynCast_ = DynCastFacts{ std::string(), std::string(), 0 };
     }
     if (kind == syntax::Kind::New || kind == syntax::Kind::Delete) {
-        if (pendingNew_.guardMark >= 0 && frameLog_ != nullptr && static_cast<std::size_t>(pendingNew_.guardMark) < frameLog_->size())
-            (*frameLog_)[static_cast<std::size_t>(pendingNew_.guardMark)].serial = static_cast<int>(f.e->syntax().v);
         newFacts_[f.e->syntax().v] = pendingNew_;
         pendingNew_ = NewFacts();
     }

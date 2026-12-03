@@ -1949,7 +1949,6 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     }
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
-    d.guarded = xr != nullptr && xr->isRValueReference() && c != nullptr && !c->isNoexcept;     // step 31a: the read's 'G', bound
     if (c != nullptr) {
         std::vector<const Type *> full(1, p_.types_.pointerTo(u));
         full.insert(full.end(), c->params.begin(), c->params.end());
@@ -1962,12 +1961,11 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
 std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
-        // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' and 'H' lay the replay's two slots on
-        // Itanium (step 31a); wrapMsCleanups lays its own, which the read does not mark (vector's insert).
+        // `new (p) T(std::move(v))` of a class its constructor builds: the replay holds two slots its read never laid (vector's insert).
         const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
         const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
         const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
+        if (d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
             (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
             return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
@@ -3829,7 +3827,6 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     *raised = 0;
     apartAt_.clear();
     std::vector<Frame> saved;
-    std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0;
@@ -3865,16 +3862,6 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const Type *fn = b->members.at(static_cast<std::uint32_t>(r.serial));
             if (fn == nullptr || !fn->isFunction() || !fn->returns()->isStructOrUnion()) continue;
             r.kind = 'a', r.type = fn->returns(), r.serial = 0;
-        }
-        if (r.kind == 'G') {     // step 31a: a read's `new (p) T(x)`: guardFlag's int where the bound constructor arms the guard
-            const std::map<std::uint32_t, Deleted>::const_iterator g = b != nullptr ? b->deletes.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, Deleted>::const_iterator();
-            if (b == nullptr || g == b->deletes.end() || !g->second.guarded) continue;
-            guardedBlocks.insert(r.block);
-            r.kind = 'a', r.serial = 0, r.block = 0;
-        }
-        if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound
-            if (guardedBlocks.count(r.serial) == 0) continue;
-            r.kind = 'a', r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;

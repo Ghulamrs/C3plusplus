@@ -1467,9 +1467,6 @@ Kept Parser::block(bool functionTry) {
     std::vector<Temporary> temps;
     std::vector<Temporary> outer;
     outer.swap(statementTemps_);
-    const int groupOuter = placedGroup_;
-    const bool placedOuter = placedHere_;
-    placedGroup_ = ++placedGroups_, placedHere_ = false;
     while (functionTry ? body.empty() : !peek().is("}")) {
         if (peek().kind == TokenKind::End)
             src_.fail(peek().pos, "unclosed '{'");
@@ -1497,10 +1494,6 @@ Kept Parser::block(bool functionTry) {
 
     // Everything this block constructed is destroyed here, last first.
     emitDestructors(body, aliveAtEntry, peek().pos);
-    // A read's block of `new (p) T(x)` and no cleanup: the slot wrapCleanups lays where one binds to a guard (layFrame's 'H').
-    if (patternBody_ && placedHere_ && built.empty() && handlerResumeLabel_.empty() && tryChainLabel_.empty())
-        logFrame('H', types_.pointerTo(types_.get(Kind::Void)), 0, frameSize_, placedGroup_);
-    placedGroup_ = groupOuter, placedHere_ = placedOuter;
 
     if (!built.empty()) {
         // **A `try` among these statements is split around, not refused.** It

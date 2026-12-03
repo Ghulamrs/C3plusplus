@@ -1931,13 +1931,6 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     // as bindReference does. A constructed object puts a call where the store is.
     int slot = allocateFrameSlot(pointer);
     std::string temp = ".new" + std::to_string(newTemps_++);
-    // A read's `new (p) T(x)` (over a dependent `p`, the program's allocation function): where a bound constructor not noexcept
-    // arms the guard and its block lays the pad's slot (Templates::layFrame's 'G' and 'H').
-    if (patternBody_ && frameLog_ != nullptr && !array && (pendingNew_.placed || pendingNew_.userArgs == 1)) {
-        pendingNew_.guardMark = static_cast<int>(frameLog_->size());
-        logFrame('G', types_.intType(), 0, frameSize_, 0, nullptr, false, placedGroup_);
-        placedHere_ = true;
-    }
 
     ExprPtr held(Var::local(temp, slot));
     held->setType(pointer);
