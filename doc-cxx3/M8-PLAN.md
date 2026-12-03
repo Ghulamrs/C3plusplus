@@ -13787,7 +13787,9 @@ Base main 549c76da, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c39
 665 equal) - **no body made.** **The rows now:** m8r5c32's 657 was x86_64-windows over cc842014's sources; at 549c76da on
 x86_64-linux the `-check` census (REF over its own sources: falling back 105,516, frame differ 0, made differ 311) holds **2**
 "a dependent-name call of a member: a call a function template may answer over a call returning an rvalue reference or
-nothing"; the other rows naming rvalues are 15 + 12 + 2 class prvalue/array rows (not this door). Without `-check` the census
+nothing", and NEW's `-check` census (same totals: 105,516, frame differ 0, made differ 311) split it by name: **both are
+calls returning nothing - 0 rvalue-reference arguments are left** on x86_64-linux; the other rows naming rvalues are 15 + 12 + 2
+class prvalue/array rows (not this door). Without `-check` the census
 prints door-level reasons only (sfinae, member-template, default, constexpr-ahead): no body row is visible there.
 **Tried (a77de8cc, 0134cc6a):** callArgTypes took a call returning a scalar's `T &&` as an xvalue of T, its cv kept - what
 useReference's deref and deductionArgType give the replay - so rankedBest and memberCallOn rank it with `lvalue` false
@@ -13800,4 +13802,4 @@ arguments; its callee a free function"), so the outer call never sees a chosen i
 its 3 bodies refused at the inner call. **Reverted** (28f95e55, 57012311); src/, tests/ and docs/ are 549c76da's.
 **Next, by name:** the inner call - a function template returning `T &&` over a forwarding or `T &` parameter bound to an
 lvalue (std::move, std::forward) - made by the free-function door (lane m8r5c38's row, frozen here); then this step's
-callArgTypes rule, whose 2 rows on x86_64-linux do not repay it alone. Owed: cl, names.sh, overload.sh, clang's .expected.
+callArgTypes rule, which has no row of its own left on x86_64-linux (the x86_64-windows count over today's sources unmeasured). Owed: cl, names.sh, overload.sh, clang's .expected.
