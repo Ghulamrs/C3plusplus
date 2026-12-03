@@ -14196,7 +14196,7 @@ returning a reference to a class** - none from a class template, none a scalar. 
 it (the 2); only both together move the total.
 **Gates on the final content (tree e8ca06d1, Windows):** exclusions --check 131 sites, 0 uncited, 0 stale (outside 554 =
 baseline, broken 95, arm64 4); ast-residue --check lower than the baseline, no raise; overload.sh 46 agreed, 0 differed plain
-and under `-templates=subst`; run.sh: see the handover. Owed to Linux: identical four targets both ways, the x86_64-linux
+and under `-templates=subst`; **run.sh 1,449 passed, 0 failed plain and under `-templates=subst`** (alone); cl /W4 /WX 0. Owed to Linux: identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh. No accepted lines, no
 wave-expected rows.
 
