@@ -14281,8 +14281,8 @@ both. src/ +94 -14 over 06771b5c (Templates.cpp, Templates.h, Typing.cpp). **Gat
 stage 0 102 of 102; static with --check: exclusions 0 uncited / 0 stale (d0f06a8c re-points five citations +8, each line read),
 comments 0 over, memory-gate lower, ast-residue all down (ExprPtr 2012), replay-residue tokens 15 at-jumps 14 binds 24 trials 6;
 g++ -Werror build rc 0, no warning; probes template-subst-move-placed and -placement-class = g++ at -O0/1/2 plain and under the
-flag (move-placed's D and C members now replay by the new reason, its P stays made). **Not run in the hour (the slots shared
-with m8r5c47 and m8r5c49; my builds queued 17 minutes):** identical four targets -O0/1/2 plain and under -templates=subst,
-run.sh both ways, subst.sh, probe -xvalue-arg. So **not yet kept by the brief's rule** - the commits stand on m8-r5c39 for
+flag (move-placed's D and C members now replay by the new reason, its P stays made), -xvalue-arg the same; run.sh plain 1,474
+passed, 0 failed. **Not run in the hour (the slots shared with m8r5c47 and m8r5c49; my builds queued 17 minutes):** identical
+four targets -O0/1/2 plain and under -templates=subst, run.sh under the flag, subst.sh. So **not yet kept by the brief's rule** - the commits stand on m8-r5c39 for
 those gates to decide. **Next, by name:** those five on d0f06a8c; then making the two shapes' frames match instead (the
 read's step for the wrap's slot, and for placement's two). Owed: cl, names.sh, overload.sh, clang's .expected.
