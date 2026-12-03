@@ -13823,7 +13823,11 @@ function 4, a pointer to member or pack expansion 2, a member type's class not c
 **With `-check=templates` over the same sources, NEW = REF**: falling back 105,577 (sfinae-trials 35,175), classes 81,482 made /
 0 replayed, frame differ 0, class differ 33 (differ md5 a6d79554380f both), 32,341 formed, every one held as the replay read it.
 cl /W4 /WX 0 warnings (n 9126152a 240 s; REF p 549c76da; r ab985e57 195 s); exclusions 131 sites 0 uncited / 0 stale (outside
-554, broken 95, arm64 4); ast-residue --check passes; **overload.sh 46 / 0 plain and under the flag**.
+554, broken 95, arm64 4); ast-residue --check passes; **overload.sh 46 / 0 plain and under the flag**; **tests/run.sh plain at
+9126152a + its .expected: 1,438 passed, 0 failed** (1,060 printed, 374 refused as recorded). **Owed:** run.sh under
+`-templates=subst` on the final tree (the hour ended), Linux's list (identical four targets both ways - by construction equal,
+not shown - the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh - its census ceilings may name the lower
+sfinae count -, comments/memory gates), names.sh.
 **Owed by m8r3sa, measured here (step 0):** tests/run.sh at m8-3rl ab985e57, x86_64-windows: **plain 1,422 passed, 0 failed; under `-templates=subst` 1,422 passed, 0 failed** (1,044 printed, 374 refused as
 recorded, each way).
 
