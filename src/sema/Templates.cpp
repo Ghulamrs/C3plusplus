@@ -2505,7 +2505,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
-                    return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
+                    return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s) + " DIAG[" + why + "]";
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
