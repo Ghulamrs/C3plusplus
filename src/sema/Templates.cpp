@@ -1118,7 +1118,8 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     bool lx = false, ly = false;
     const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
     if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
-    *t = x->unqualified() != y->unqualified() && x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y) : x->unqualified();
+    *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
+       : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
     return std::string();
 }
 
@@ -2356,7 +2357,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
 }
 
 // R5-g: why `c ? a : b` replays, or empty with `shape` its kind - [expr.cond] over its two arms typed under `s`, as the Typer
-// and the lowering make it with no slot of the replay's: void, arithmetic, pointer arms of one type.
+// and the lowering make it with no slot of the replay's: void, arithmetic, pointer arms of one type or a composite one.
 std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                         const std::map<std::uint32_t, const Type *> &members, std::string *shape) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -2378,9 +2379,10 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     *shape = x->isVoid() && y->isVoid() ? "two void arms"
            : (x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified() ? "scalar arms of one type"
            : x->isArithmetic() && y->isArithmetic() ? "arithmetic arms by the usual conversions"
-           : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type" : "";
+           : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type"
+           : x->isPointer() && y->isPointer() && p_.compositePointer(x, y) != nullptr ? "pointer arms at their composite pointer type" : "";
     if (!shape->empty()) return std::string();
-    if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types, which [expr.cond]/6's composite pointer type meets";
+    if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types with no composite pointer type ([expr.cond]/6)";
     if (x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified())
         return lx && ly ? "a 'conditional' of two lvalues of one class, whose use the made path does not yet hold apart from a copy"
                         : "a 'conditional' of a class prvalue arm, which the replay builds in a slot of its own";
