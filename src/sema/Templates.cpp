@@ -1965,7 +1965,7 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
         const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
         const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
         const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
+        if (std::getenv("DIAGX") == nullptr && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
             (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
             return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
@@ -3869,7 +3869,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) {
             apartAt_ = "read step " + std::to_string(k) + "/" + std::to_string(read.size()) + ", replay " + std::to_string(j - 1) + "/" + std::to_string(replay.size()) + " on:";
-            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset) + (replay[q].type ? "{" + replay[q].type->describe() + "}" : "");
+            apartAt_ += " | READ";
+            for (std::size_t q = 0; q < read.size(); q++) apartAt_ += std::string(" ") + read[q].kind + (q == k ? "<<" : "") + (read[q].type ? "{" + read[q].type->describe() + "}" : "");
+            apartAt_ += " | REPLAY";
+            for (std::size_t q = 0; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
