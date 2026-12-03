@@ -13452,3 +13452,12 @@ returned); its .expected is clang's on the Windows box ("105 5 3 3 3 5"); plain 
 53,010 -> NEW 52,953 (-57): all 57 made**; the composite-pointer row is gone, no new row, the top eight first reasons
 unchanged; classes 81,294 made / 0 replayed both; frame differ 0. Under -check (NEW and REF): classes 0 replayed, frame differ 0,
 made differ 311 both ("an exception specification or landing pads"), falling back 105,474 both.
+**Gate (Windows, NEW 60780899):** cl /W4 /WX 0 warnings; run.sh plain 1433 passed, 0 failed (the probe included);
+exclusions: five Templates.cpp citations re-pointed by text (+2, each read, e4e2a3a7). The m8r5d12 trees were gone already.
+**Not run in the hour:** run.sh -templates=subst (started 17:53, past the hour), overload.sh both ways, exclusions --check,
+ast-residue --check - and m8r5d12's owed checks at 3adb08d3 (REF built, its censuses run, its suites not).
+
+**Owed by name:** run.sh -templates=subst 0 failed, overload.sh 46/0 both ways, exclusions --check 0/0, ast-residue --check
+(Windows); identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the
+ceiling, static gates, names.sh (Linux). `templateCandidates` passes no calls map to callArgTypes, so a non-dependent
+template call over a conditional with a call arm (the probe's `first()`) replays. No accepted lines, no wave-expected rows.
