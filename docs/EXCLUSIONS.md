@@ -214,7 +214,7 @@ is left:
   has no body. `src/parser/ParserType.cpp:1431`
 - **a delegating constructor of a class with a virtual base** - the target
   would have to be told whether the object is the most derived one.
-  `src/parser/ParserTopLevel.cpp:2577`
+  `src/parser/ParserTopLevel.cpp:2576`
 - **a mem-initialiser that would run a constructor once per element of an
   array member** - `src/parser/ParserTopLevel.cpp:1314`
 - **a virtual base initialised with an argument that needs a temporary** - the
@@ -386,7 +386,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   `catch` handler, on x86_64-windows** - the cleanup would be a funclet inside
   the handler's funclet. `src/parser/ParserStmt.cpp:992`
 - **a trailing return type that is itself deduced**, `auto f() -> auto` -
-  C++14. `src/parser/ParserTopLevel.cpp:2490`
+  C++14. `src/parser/ParserTopLevel.cpp:2489`
 - **an expression form the Itanium name was not measured for, over a template's
   parameters in a function template's signature** - a postfix `++` or `--`, a
   lambda, `new`, `throw`, `typeid`, `noexcept`, a C-style cast to a reference
@@ -433,7 +433,7 @@ refused (CLAUDE.md, "The volatile sweep"):
 | a pointer or reference to a volatile type | clang `_Z1fPVi`, cl `PECH` | `src/parser/ParserType.cpp:2286` |
 | `T *volatile` | cl `REAH`; Itanium right by accident | `src/parser/ParserType.cpp:2258` |
 | a volatile member function | the cv on `this` is in the name on both ABIs | `src/parser/ParserType.cpp:1341` |
-| a typedef of a volatile type | it would launder the qualifier past the above | `src/parser/ParserType.cpp:2286` |
+| a typedef of a volatile type | it would launder the qualifier past the above | `src/parser/ParserType.cpp:2293` |
 
 ## Keywords the parser has no rule for
 

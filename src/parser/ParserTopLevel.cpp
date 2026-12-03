@@ -2255,8 +2255,7 @@ void Parser::declareMemberSpecialization(const std::string &qualifier, const Typ
                                          bool constThis, RefQual refThis, bool staticTemplate, std::size_t pos) {
     const std::string key = qualifier + "::" + memberTemplateName_;
     const Type *fnType = types_.functionType(returns, params, variadic);
-    // Itanium spells the pattern - `RK1VIXT_EE`, the parameter as T_ - and Microsoft
-    // the substituted signature, the split a free function template already makes.
+    // Itanium spells the pattern (`RK1VIXT_EE`, T_), Microsoft the substituted signature, as a free function template does.
     const Type *patternFn = memberTemplatePattern_ != nullptr ? memberTemplatePattern_ : fnType;
     // `template <class T> static T f(T)`: no `this`, and cl spells it S, K or C.
     const char code = memberTemplateAccess_ == Access::Public ? (staticTemplate ? 'S' : 'Q')
