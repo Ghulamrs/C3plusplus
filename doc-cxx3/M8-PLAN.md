@@ -14260,3 +14260,35 @@ s). **tests/run.sh under `-templates=subst` at 4f7ec939 (x86_64-windows): 1,444 
 recorded). **Owed:** run.sh plain, overload.sh both ways,
 exclusions/ast-residue, the -check censuses NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the
 FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
+
+## R5: sfinae-trials, the formed trials the replay still takes (step 4) (lane m8r5s5, 2026-12-03)
+
+Base e3c560f6, Windows only; commit 9b97e7fd (the code and the probe), this entry; log `boxkit/m8r5s5-handover.md`, scripts
+`boxkit/m8r5s5-{wb,wj,ws,cen,chain0,chain1,chain2}.sh`. src/ +2 / -2 (Templates.cpp).
+
+**THE MEASURE** (x86_64-windows self-host, cl builds, `-templates=subst`, no check, `m8r5s5-cen.sh f h n n` over e3c560f6's 102
+sources, all rc 0): **falling back 19,285 (e3c560f6) -> 15,186 (9b97e7fd), -4,099; REF 0cfdeae7 over the same sources 20,112
+(m8r5s4's), -4,926. sfinae-trials 3,571 -> 242 (types alone 3,271 -> 3; a default 300 -> 239), member-templates 1,135 -> 375 (a
+constructor 1,057 -> 297), defaults 805 -> 795**; members 11,982, functions 1,125, constexpr-ahead 667 equal; no part above
+e3c560f6's or REF's. Classes 81,643 made / 0 replayed; frame and class differ 0. "held: a member template formed as the replay
+read it" 3,323 -> 53.
+
+**The split (DIAG, tree 0d01f00c, never committed):** every formed trial sent to the replay counted by the first gate refusing
+it, census over e3c560f6's sources (= e3c560f6's own numbers, 19,285): **`!mt.isConstructor` 3,332, `patternUses_` 100, nothing
+else** - not plain, not defined, out of line and `declareFormedMember`'s refusals were all 0 (m8r5s4's guess, the set test,
+was not it). **What it does:** the constructor gate dropped; `declareFormedMember` keys a constructor by `ownerLocal`, as
+`instantiateMemberTemplate` does, so `replayOwedMembers` finds the same `made` key; `declareMemberSpecialization` already
+spells a constructor's names (Itanium C1/C2, Microsoft's). The 100 in a pattern read stay on the replay (a pattern's
+specialization is not the program's).
+
+**Probe** `tests/cases/template-subst-sfinaector` (constructor templates formed and chosen, one dropped by SFINAE for a
+non-template, a class template's converting constructor): clang 19.1.5 `5 9 7 9 12 7`; e3c560f6 and 9b97e7fd the same; its census
+falling back 12 (sfinae-trials 7) -> 5 (sfinae-trials 1). sfinaememberbody and sfinaemember still = clang, sfinae-trials 0.
+cl /W4 /WX 0 warnings (f 135 s). **Found, not this change's:** `template<class T> Box(T)` beside `template<class T> Box(T*)`,
+called with an `int *`, is "ambiguous" under `-templates=subst` at e3c560f6 already (clang picks `T*`, [temp.func.order]) -
+constructor templates' partial ordering, owed; left out of the probe.
+**Not measured in the hour:** (0) at e3c560f6 - its run.sh plain is void (I copied the probe into its tree mid-run; it died on
+the missing report), overload/exclusions/-check censuses not run; on 9b97e7fd see the handover for what finished. **Owed:** the
+-check censuses NEW/REF, run.sh both ways, overload.sh both ways, exclusions/ast-residue on 9b97e7fd; Linux's list (identical
+four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates);
+names.sh (the probe's constructors are in-class: a constructor template defined out of line takes the replay).
