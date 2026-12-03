@@ -1083,6 +1083,45 @@ int Templates::objectCategory(syntax::NodeId a) {
     return b != nullptr && (b->isPointer() || b->isArray()) ? 1 : -1;
 }
 
+// What a call passed returns by its record (the body's, asked first, or the read's), in `*t`; else why not - an xvalue (`T &&`)
+// or void replays.
+std::string Templates::chosenReturn(syntax::NodeId a, const std::map<std::uint32_t, std::size_t> *calls, const Type **t) {
+    if (calls == nullptr) return DeducedCall;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
+    *t = nullptr;
+    if (k != calls->end()) *t = p_.lookup_.functions_[k->second].returns;
+    else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) *t = r->second.type->returns();
+    if (*t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
+    if ((*t)->isRValueReference() || (*t)->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
+    return std::string();
+}
+
+// R5-d step 8: `c ? x : y` passed, as the body's conditionalShape takes it (its arms by armUnder), an arm that is a call one
+// the body or the read chose (chosenReturn) and no other call in it; a prvalue - two lvalue arms replay. Else why not.
+std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                           const Type **t) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const bool arm = id == st.child(a, 1) || id == st.child(a, 2);
+        if (st.node(id).kind == syntax::Kind::Call && !arm) return "a call a function template may answer over an argument that holds a call";
+        const std::string why = st.node(id).kind == syntax::Kind::Call ? chosenReturn(id, &calls, t) : std::string();
+        if (!why.empty()) return why;
+        for (std::uint32_t k = 0; st.node(id).kind != syntax::Kind::Call && k < st.node(id).count; k++) work.push_back(st.child(id, k));
+    }
+    static const std::map<std::uint32_t, const Type *> noMembers;
+    std::string shape;
+    const std::string why = conditionalShape(a, s, calls, noMembers, &shape);
+    if (!why.empty()) return "a call a function template may answer over " + why;
+    bool lx = false, ly = false;
+    const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
+    if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
+    *t = x->unqualified() != y->unqualified() && x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y) : x->unqualified();
+    return std::string();
+}
+
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
@@ -1098,13 +1137,12 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (st.node(a).kind == syntax::Kind::Call) {
             // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, any other
             // a prvalue, a scalar's cv dropped ([expr]/6); an xvalue (`T &&`) or void replays.
-            if (calls == nullptr) return DeducedCall;
-            const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
-            if (k != calls->end()) t = p_.lookup_.functions_[k->second].returns;
-            else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) t = r->second.type->returns();
-            if (t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
-            if (t->isRValueReference() || t->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
+            const std::string why = chosenReturn(a, calls, &t);
+            if (!why.empty()) return why;
             if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
+        } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
+            const std::string why = conditionalArgument(a, s, *calls, &t);
+            if (!why.empty()) return why;
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
