@@ -2200,7 +2200,9 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
-    const bool functor = name == "operator()";     // step 28b: a function object's call keeps the scalar rule (std::hash's, owed)
+    bool fresh = true;     // step 28c: an operator() not used yet keeps the scalar rule - the made call would emit it ahead of REF
+    for (std::size_t k = 0; k < set->size(); k++) fresh = fresh && !p_.lookup_.functions_[(*set)[k]].used;
+    const bool functor = name == "operator()" && fresh;
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
         if (functor && !given.back()->isScalar()) return "a member call on a bound class over a class argument, whose conversions the read does not ask";
