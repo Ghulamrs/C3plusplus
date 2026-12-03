@@ -945,14 +945,15 @@ static const char DependentArgument[] = "a call with a type-dependent argument o
 // a named function of scalars that is no specialization; the rest replays by name. The callee's use is made in callsUsed.
 std::string Templates::nondependentCall(syntax::NodeId call) const {
     const syntax::Tree &st = p_.syntaxTree_;
+    const auto templateCallee = [&]() -> bool {
+        const std::string written = st.text(st.child(call, 0)), name = written.substr(0, written.find('<'));
+        const std::string::size_type cut = name.rfind("::");
+        return fnTemplates_.count(cut == std::string::npos ? name : name.substr(cut + 2)) != 0;
+    };
     for (std::uint32_t c = 0; c < st.node(call).count; c++) {
         if ((st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) continue;
         if (st.node(st.child(call, 0)).kind != syntax::Kind::Name) return "a call through a value or a member with a type-dependent part";
-        const std::string written = st.text(st.child(call, 0)), name = written.substr(0, written.find('<'));
-        const std::string::size_type cut = name.rfind("::");
-        if (fnTemplates_.count(cut == std::string::npos ? name : name.substr(cut + 2)) != 0)
-            return TemplateCallee;
-        return DependentArgument;
+        return templateCallee() ? TemplateCallee : DependentArgument;
     }
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
     if ((st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 || st.node(call).count == 0 ||
@@ -965,7 +966,8 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     if (!scalars) return "a call of a function over a class, a reference or variadic arguments";
     for (std::size_t q = 0; q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
-    return std::string();
+    // `value(&head_)`: a function template the read deduced is no specialization the read made - the replay asks for it.
+    return templateCallee() ? TemplateCallee : std::string();
 }
 
 // R5-c's census, counts only: a DependentArgument call's callee the read did not mark a dependent name - its written form,
