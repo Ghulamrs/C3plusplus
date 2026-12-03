@@ -132,7 +132,8 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
     const bool dtor = p_.syntaxTree_.node(id).kind == syntax::Kind::Member && p_.syntaxTree_.text(id).find('~') != std::string::npos;
     const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's or a Unary's is its operator's call (boundOperator, boundUnary)
-    out.what = k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || dtor ? Resolution::Call : Resolution::Callee;
+    out.what = k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix || dtor
+             ? Resolution::Call : Resolution::Callee;
     out.type = TypeTable::id(p_.tmpl_.chosenType(binding_, id.v));
     if (p_.tmpl_.boundTemporary(c->second) != nullptr) {     // R5-e: a temporary's constructor, the parser's Temporary and TypeName
         out.what = k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;

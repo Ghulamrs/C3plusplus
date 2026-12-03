@@ -15,6 +15,16 @@ template <class I> int twice(I &it) { return *it + *it; }
 template <class T> T dbl(T v) { return v + v; }
 template <class I> int pass(const I &it) { return dbl(*it); }     // step 14: `*it` as a template call's argument
 
+// step 15: `*it` returning a reference to a class, `++it` and `it++` of a class iterator.
+struct Pt { int x; };
+struct PIt { Pt *p; Pt &operator*() const; PIt &operator++(); PIt operator++(int); };
+Pt &PIt::operator*() const { return *p; }
+PIt &PIt::operator++() { ++p; return *this; }
+PIt PIt::operator++(int) { PIt was = *this; ++p; return was; }
+int getx(const Pt &q) { return q.x; }
+template <class I> int walk(I &it) { ++it; it++; return getx(*it); }
+template <class I> int step(I &it) { int v = getx(*it); it++; return v + getx(*it); }
+
 template <class T> struct Hold {
     T t_;
     T *q_;
@@ -42,5 +52,11 @@ int main() {
     hb.q_ = &b;
     printf("%d %d\n", hb.get(), hb.through());
     printf("%d %d\n", pass(it), pass(b));
+    Pt ps[5] = {{1}, {2}, {3}, {4}, {5}};
+    PIt pi;
+    pi.p = ps;
+    const int w = walk(pi);
+    const int sv = step(pi);
+    printf("%d %d %d\n", w, sv, getx(*pi));
     return 0;
 }
