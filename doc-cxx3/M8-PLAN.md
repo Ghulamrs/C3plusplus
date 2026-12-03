@@ -13876,8 +13876,10 @@ sources: classes 81,521, falling back 51,537** (members 12,266, functions 1,122,
 back 157 more: members -503 (bodies made), functions +113 and sfinae-trials +547 (new rows), classes +778.** **Why it did not
 land:** the totals rose - the newly made bodies request the `std::move` specializations and what they reach, 778 classes more,
 whose own functions and trials now count - which trialAgain's rule does not explain and no census here split; and the hour
-ended before its gates (FULL self-compile, identical four targets plain and under the flag, run.sh, subst.sh, the static
-gates, the `-check` census: none run). **Reverted** (1eb92f17, 46f7d3c2, 7b074f5b,
+ended before most gates: on 68a2c854 the FULL self-compile stage 0 was 102 of 102 (188 s); the static gates owed two fixes
+(exclusions 5 uncited / 5 stale - Templates.cpp citations moved; `make comments` one group over at requestCall's `moved`
+comment); memory-gate, ast-residue (ExprPtr 2012), replay-residue and ide rc 0; identical four targets, run.sh, subst.sh
+and the `-check` census not run. **Reverted** (1eb92f17, 46f7d3c2, 7b074f5b,
 9af07b6b, and step 24's own again); src/ and tests/ are 549c76da's. **Next, by name:** re-apply 341dabe3 2f360a93 1f741ae2
 07cb4bc9 68a2c854 and run the gates; split the census's rise by unit (c0's per-unit sfinae-trials list); then `std::forward<A>`
 as an explicit-argument request. Owed: cl, names.sh, overload.sh, clang's .expected.
