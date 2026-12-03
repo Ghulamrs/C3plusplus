@@ -14058,7 +14058,11 @@ differ 0 both. **-check:** classes 0 replayed, frame differ 0, made differ 311 "
 both (the 132 made bodies agree with their replays); falling back 105,662 both (-check replays every body it checks); the
 first reasons diff alike (133 -> 1). **The one left** (a DIAG, 6f20142c/f21c69b9, reverted in 1fd2501c/c06ee1a7, over
 Templates.cpp's unit): `std::operator!=<basic_string<char>>(const vector<basic_string<char>> &, const vector<...> &)` -
-include/vector's `!(a == b)`, both operands a class not bound - why it still replays is owed.
+include/vector's `!(a == b)`, both operands a class not bound. **Why** (a second DIAG, 42d115d5, reverted in 55cd033a, over a
+four-line `vector<string> != vector<string>` probe, -check): operatorOperands gets classBound **true** - T is bound to a class,
+`basic_string<char>` - so boundObjectType takes `substitute`, and both operands come out `const vector<$T0>`, incomplete. f38b09a2's
+`need` covers only classBound false; the operand's class here is one the read names over the parameter (`vector<T>`), not T.
+The next step, by name: boundObjectType by `need` where the read's type is over the parameters (overRead) whatever classBound.
 **Gates on 2e95b2e5 (Windows):** cl /W4 /WX 0 warnings (both trees); **exclusions --check 131 sites, 0 uncited, 0 stale**
 (outside 554 = baseline, broken 95, arm64 4 - the merge's re-pointing holds); **ast-residue --check passes** (lower than the
 baseline: ExprPtr, node-casts, node-refs; no raise); **run.sh 1,443 passed, 0 failed plain and under `-templates=subst`** (1,065
