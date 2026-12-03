@@ -265,7 +265,7 @@ public:
     void valueHeld(const std::vector<std::string> &keys, bool replayed);
     std::map<std::string, long> valueReport_;
     const char *trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
-                                 const Packs &packs, Substituted *s);
+                                 const Packs &packs, Substituted *s, bool ownLayer = false);
     // 4e: a function template's types-alone signature under the deduced binding through the kernel: the replay's words where a
     // complete class it carries lacks the member type named or a qualifier is no class (the candidate drops), else empty; `sfinaeReport_`.
     // `formed`: the whole signature substituted where it forms (the candidate declared from it), else null.
@@ -355,6 +355,13 @@ public:
                                 std::map<std::uint32_t, const Type *> *members);     // why `p[i].~T()` of a class with one replays
     std::string boundMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                 std::size_t *chosen, const Type **full);     // why `o.f(x)` replays, or empty
+    std::string memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                             const Type *obj, const std::string &name, std::size_t *chosen, const Type **full);     // boundMemberCall's ranking
+    std::string functorCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            std::size_t *chosen, const Type **full);     // why `m(x)` of a bound class object replays, or empty
+    bool functorCallee(syntax::NodeId callee, const Substituted &s) const;     // a data member or local of a class under the binding
+    const Type *resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            const std::map<std::uint32_t, const Type *> &members, bool *temporary) const;     // `f().m`'s class (R5-c step 25)
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
@@ -445,6 +452,8 @@ public:
     std::string typedefsCarried(std::size_t start, const Substituted &s, std::vector<const Type *> *wanted = nullptr);
     std::vector<std::pair<std::string, const Type *> > memberTypedefs(const std::string &owner, const std::string &injected, std::size_t from) const;
     std::map<std::size_t, std::vector<MemberRecord> > readOrder_;     // R3 3R-a: by start, each member declaration in order
+    std::map<std::size_t, std::size_t> readEnd_;     // 3R-l: by start, the read class's `}` (lastReadEnd_: readClassBody's last)
+    std::size_t lastReadEnd_ = 0;
     const std::vector<MemberRecord> &orderOf(std::size_t start) const;
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
@@ -462,7 +471,8 @@ public:
                               const std::vector<TemplateArg> &args, const Substituted &s, std::size_t pos, std::vector<PendingBody> *bodies,
                               const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                               const Type *enclosing = nullptr);     // 3R-g: with `enclosing`, its nested class `tag` (`start` its key)
-    std::size_t staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init = nullptr) const;     // a static member's declarator
+    std::size_t staticAt(std::size_t start, const std::string &n, bool *cx, std::size_t *name, std::uint32_t *init = nullptr,
+                         std::size_t *initTo = nullptr) const;     // a static member's declarator
     void staticAgainst(std::uint32_t init, const Type *owner, const std::string &n, const Substituted &s, const std::vector<TemplateParam> &params,
                        const std::vector<long long> &values, const std::string &enums);     // 3R-d's census: the read's node folded
     bool staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
@@ -521,7 +531,8 @@ public:
     std::map<std::string, int> frameCensus_;
     std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
-    std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid);
+    std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
+                         const Bound *b);     // b: the body's member calls, which 'M' asks
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;
     std::string shellApart(const Function &g, const Function &f) const;

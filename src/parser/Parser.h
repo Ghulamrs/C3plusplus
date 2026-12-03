@@ -574,7 +574,8 @@ private:
         std::size_t pos, nameAt;
         syntax::NodeId operand, index;
         unsigned argGen;
-        PostfixStep() : active(false), kind(syntax::Kind::Other), pos(0), nameAt(0), argGen(0) {}
+        bool unlaid;     // a read's dependent callee called: no result slot laid (layFrame's 'M')
+        PostfixStep() : active(false), kind(syntax::Kind::Other), pos(0), nameAt(0), argGen(0), unlaid(false) {}
     };
     PostfixStep beginPostfix(const ExprPtr &n) const;
     ExprPtr notePostfix(ExprPtr n, PostfixStep &st);
@@ -1956,6 +1957,7 @@ private:
     void skipHeldBody() { const std::size_t from = at_; skipBracedBlock(); logBody(from, at_); }     // 3R-k: a member function's, logged
     void logTypedef();
     void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
+    void logOutline(std::vector<MemberRecord> &log, std::size_t end, std::size_t from, ReadHead *head) const;     // 3R-l step 7, at the `}`
     int alignasSpecifier();
     void refuseWeakAlignas(int asked, const Type *t, std::size_t pos);
     void declareStaticLocal(const std::string &name, const Type *type,

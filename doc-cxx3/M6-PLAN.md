@@ -5801,3 +5801,57 @@ the read's 'T' step laid as the replay's 'a'; castObjectClass makes an incomplet
 argument's base classes' namespaces, a wrong refusal mended - [basic.lookup.argdep]/2; the 12 rows are its case
 template-subst-adlbase, clang's answer). **Self-host falling back (x86_64-windows) 56,977 -> about 56,483;** classes replayed
 suite 23, self-host 0. wave-expected emptied.
+
+**m6d-w69's wave landed, 2026-12-02 (gate m6dw69g at 9c46c04f against main cc842014, its names and winstruct steps re-run
+with -k at the .nonames commit ce2ca57e: 40 passed, 0 failed; 0 rows) - the eighth batch, five branches.** m8-r5c19 (R5-c steps
+13-15, with m8-r5m8 ee35098e merged: -check frame differ 443 -> 0), m8-r5m8 (R5-m step 8: the empty-list base guard, the made
+shell's pads; made differ 311 shown equal - the +59 `<atomic>` noexcept bodies replayed for their marks), m8-r5d5 (R5-d step 3:
+binary operators answered by an operator template via requestCall, +116; trialAgain counts a request's trial once - a counting
+rule, not bodies: same-rule gain +116), m8-3rl (R3 3R-l steps 1-2: literal tokens and aliasedClass from records, tokens 44 -> 35),
+m8-r5c28 (R5-c step 16: order::less through a waited scope, nodeValue(n), a call argument returning an lvalue reference - +1,160
+on x86_64-windows). Merge conflict in Templates.cpp (callArgTypes, substShape) kept step 15's rule with step 16's additions.
+**Self-host falling back (x86_64-linux, no -check, NEW vs main over the same sources) 56,469 -> 55,370;** classes made 80,496 ->
+81,318, replayed 0. Gate names: the five new probes' recorded kinds (.nonames). wave-expected empty.
+
+**m6d-w70's wave landed, 2026-12-03 (gate m6dw70g at 4893bdb2 against main 58f58ccb. Linux went down mid-gate at ~00:03, so
+the gate was stopped and re-run with -k after the box came back; its names step was re-run again at the .nonames commit
+a86c98e8: 40 passed, 0 failed; 12 rows) - the ninth batch, five branches.** m8-r5pf (a string literal in a class template's
+constructor: the stand-in parameters of a dependent call decayed - template-printf-in-based-ctor, which main refused, now
+compiles; its 12 rows), m8-r5d7 (R5-d step 4: a member an operator copies, -1,707 members on Linux), m8-r5c30 (R5-c step 19:
+an indirect callee, 280 ~function bodies made), m8-r5c28 (R5-c step 16's tail; step 20 not landed - reverted at e65ecace),
+m8-3rl (R3 3R-l: replay-residue tokens 35 -> 31). **Self-host falling back (x86_64-linux, no -check, NEW vs main over the same
+sources) 55,370 -> 53,219;** classes made 81,318 -> 81,333, replayed 0. Gate names: the four new probes' inline C1/D1 forms
+(.nonames).
+
+**m6d-w71's wave landed, 2026-12-03 (gate m6dw71h at aa9f835e against main 149e40a5, its three winpass steps re-run with -k
+at b8d17534: 40 passed, 0 failed; 0 rows) - the tenth batch, four branches.** m8-r5d7 (R5-d step 7: a member type's
+functional cast, 556 `iterator(&head_, &head_)` bodies), m8-r5c30 (R5-c steps 21-22: functor calls, +52), m8-r5c28 (R5-c step
+20: the result slot of a bound member call's class return, read event 'M'), m8-3rl (R3 3R-l step 7: namedLater from the
+outline, replay-residue tokens 31 -> 23). Merge: substShape keeps m8-r5d7's passed loop after m8-r5c30's functor loop, whose
+calls it reads; memberFrame passes step 20's bound calls to layFrame. The pre-gate (Linux) found four faults, mended in
+4e694f0c: step 20's const-object skip dropped a static member function (template-subst-mcall's reason); a new ExprPtr local
+(2012 -> 2013, the residue only goes down - notePostfix reuses `n`); a comment over the cap; and run.sh and subst.sh racing in
+one tree (the pre-gate's script). Gate m6dw71g: names (one probe's inline C1/D1, .nonames) and identical x4 (w70's 12 rows the
+same now, wave-expected emptied) at aa9f835e; a judges' file changed after the gated commit fails `baselines`, so regated whole
+as m6dw71h. Its winpass MASM halves never ran: tools/windows/run-cases.cmd compiled verify-tools' MASM\src\assembler.cpp and
+src\encoder\Assembler.cpp into one /Fo folder - one assembler.obj on Windows, which cl /MP refused - once the shared
+verify-tools tree was re-created (2026-12-03 08:21, outside the coordinator's lanes); b8d17534 builds the encoder in a folder
+of its own (masm-enc). **Self-host falling back (x86_64-linux, no -check, NEW vs main over the same sources) 53,219 -> 51,521;**
+classes made 81,333 -> 81,521, replayed 0.
+
+**m6d-w72's wave landed, 2026-12-03 (gate m6dw72g at 125f96f5 against main 549c76da, names re-run with -k at f12d2d7e:
+40 passed, 0 failed; 0 rows) - the eleventh batch, five branches.** m8-3rl (R3 3R-l step 9: classShape's second scan from
+the read's outline - replay-residue tokens 20 -> 15, 3R-l's token count; again 0 on x86_64-windows), m8-r5d7 (R5-d step 9:
+the conditional's composite pointer type, the 57 `begin() const` bodies, and a deduced non-dependent call instantiated),
+m8-r5s1 (R5 sfinae steps 1-2: **the census's counting rule** - a trial its substitution decides with no re-read is no longer
+counted as falling back, as the functions part subtracts bodies made with no replay; kept by the user's word 2026-12-03 - and
+a member template's failed substitution dropped with no re-read), m8-r5c38 (R5-c step 25: `f().m(x)` waits until `f()` is
+chosen), m8-r5c39 (plan entries of steps 24, 26, 27, 29, reverted). The user's word "complete w72 now" recalled four lanes;
+their later commits (m8-r5d7 f38b09a2, m8-r5c38 step 28b, m8-r5c39 step 29's 60415c3e: std::move, -863 without -check) stay
+on their branches for w73. Pre-gate (Linux): EXCLUSIONS' doc merge doubled lines and left 18 citations stale, and one comment
+went over the cap - mended c3142403 (0/0, 0 over); ceiling re-recorded 125f96f5. Gate m6dw72g 39/1: names - three new
+probes' inline C1/D1 forms on x86_64-linux (.nonames f12d2d7e). **Self-host falling back (x86_64-linux, no -check): main
+549c76da 51,521 under the old rule -> 20,111 under the new;** of the fall, the rule's correction is ~31,200 sfinae trials
+already made since 4e (measured on x86_64-windows: 51,583 -> 20,376 with every other part equal) - sfinae-trials 35,078 ->
+3,944; what was made is members 12,266 -> 11,988 (-278). Classes made 81,521 -> 81,537, replayed 0. From here the measure is
+the new rule's.
