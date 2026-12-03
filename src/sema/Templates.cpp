@@ -8327,8 +8327,9 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
             return;
         }
         // R5 step 3: a formed one is declared from that signature, its body owed until chosen; under the check the replay runs.
+        // Not a constructor (step 8): an unchosen one's replayed body instantiates what the plain compile emits.
         const Signature *made = formed != nullptr && !checkBodies_ && !p_.patternUses_ && mt.patternPlain && mt.defined &&
-                                !mt.outOfLineBody ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
+                                !mt.outOfLineBody && !mt.isConstructor ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
         if (made == nullptr) {
             countWhy(SfinaeTrial, "a member template, " + shape);
             counted = true;
