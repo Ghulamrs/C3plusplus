@@ -13501,3 +13501,24 @@ the first minutes of that run.sh (its result unaffected, noted).
 **Owed by name:** the 133 by boundObjectType's `need` (above); run.sh both ways over 0328969f's tests (the new probe in the
 suite run); identical four targets both ways, the x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a class operand typed by need (step 11) (lane m8r5d15, 2026-12-03)
+
+Base 2a262d06, Windows only (cl); REF = 2a262d06; log `boxkit/m8r5d15-handover.md`, scripts `boxkit/m8r5d15-{c,wb,ws,sel,after}.sh`.
+**f38b09a2:** boundObjectType types the operand's name by `need` where classBound is false (`substitute` where true), so a
+function template's `const Str<C> &` is the made `Str<char>`, as callArgTypes types a local; boundObject, boundAssign,
+boundReturn and operatorShape lose `const` (need makes ids). Step 10's scalarLocal (by need) and operatorChosen's scalar
+parameter by value re-applied (7208782c, 8eca376d). **0c8d4ef8:** EXCLUSIONS' five Templates.cpp citations +15 by text
+(4585, 4637, 5342, 6835, 7131).
+**Measured (x86_64-windows, cl /W4 /WX 0 warnings on both trees):** the probe `template-subst-classopscalar` on 0c8d4ef8 =
+.expected plain and under `-templates=subst` -O0/1/2 (ledger built=1 gone=1, rest 0); under -check its four function
+bodies **covered** (both `operator!=` bodies made - at 2a262d06 they replayed with the 133's reason); the one replay left is
+`a.s[i] == b[i]`, step 10's char-element over-count. **exclusions --check 131 sites, 0 uncited, 0 stale** (outside 554 =
+baseline, broken 95, arm64 4); **ast-residue --check passes** (lower than the baseline, no raise).
+**Not measured: the Windows box went down at about 19:10 (ssh "Host is down", ping lost, the gateway answering) and had not
+returned at 19:37.** The NEW census without -check, run.sh plain and under the flag, and overload.sh lost their ssh before a
+result; REF's census and NEW's -check census never started. So: how many of the 133 the self-host makes, which other rows
+moved, run.sh 0 failed both ways and overload.sh 46/0 are **owed by name**, on the Windows box when it answers (REF
+2a262d06 = bdc405c3's src: without -check 52,953 falling back, -check made differ 311, m8r5d14's).
+**Owed by name:** the above; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror,
+subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
