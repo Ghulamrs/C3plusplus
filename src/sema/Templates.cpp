@@ -5804,13 +5804,14 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     const std::map<std::size_t, ReadHead>::const_iterator readHead = readHeads_.find(start);
     if (readHead == readHeads_.end()) return "replayed: no class read at the declaration";
     std::map<std::size_t, const OutlineMark *> walk;
+    const auto place = [&](std::size_t t) { if (walk.count(t) == 0) walk[t] = nullptr; };
     for (const OutlineMark &m : readHead->second.outline) walk[m.pos] = &m;
     for (const MemberRecord &r : orderOf(start)) {
         for (const OutlineMark &m : r.outline) walk[m.pos] = &m;
-        if (r.assertWritten) walk.insert(std::make_pair(r.start, nullptr));
+        if (r.assertWritten) place(r.start);
     }
-    for (const std::size_t h : heads) walk.insert(std::make_pair(h, nullptr));
-    for (const std::pair<const std::size_t, std::size_t> &h : heldBodies) walk.insert(std::make_pair(h.first, nullptr));
+    for (const std::size_t h : heads) place(h);
+    for (const std::pair<const std::size_t, std::size_t> &h : heldBodies) place(h.first);
     std::size_t depth = 0, head = 0;
     for (std::map<std::size_t, const OutlineMark *>::const_iterator at = walk.lower_bound(start); at != walk.end(); ++at) {
         const std::size_t t = at->first;
