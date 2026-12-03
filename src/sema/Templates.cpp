@@ -1102,15 +1102,19 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             t = need(s, r->second.type).type;
             t = t->isReference() ? t : p_.types_.referenceTo(t);
         } else if (st.node(a).kind == syntax::Kind::Call) {
-            // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, any other
-            // a prvalue, a scalar's cv dropped ([expr]/6); an xvalue (`T &&`) or void replays.
+            // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, `T &&` an
+            // xvalue travelling as T, its cv kept (useReference's deref, deductionArgType's), any other a prvalue, a scalar's cv
+            // dropped ([expr]/6); void, or a class xvalue the ranking would take for a temporary, replays.
             if (calls == nullptr) return DeducedCall;
             const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
             if (k != calls->end()) t = p_.lookup_.functions_[k->second].returns;
             else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) t = r->second.type->returns();
             if (t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
-            if (t->isRValueReference() || t->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
-            if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
+            if (t->isVoid()) return "a call a function template may answer over a call returning nothing";
+            if (t->isRValueReference() && !t->referent()->unqualified()->isScalar())
+                return "a call a function template may answer over a call returning an rvalue reference to other than a scalar";
+            if (t->isRValueReference()) t = t->referent();
+            else if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
