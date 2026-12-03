@@ -317,8 +317,9 @@ public:
     struct Binding { std::vector<TypeId> types; std::vector<long long> values; };
     // Specialization `i` built from its template's body read at the declaration, under `b`; false with `why` the reason it replays.
     bool instantiate(std::size_t i, const Binding &b, std::string *why);
-    // R5-i: a made `delete p` of a class (its destructor by symbol or deleting slot), or (placed) a scalar's program-allocated `new (p) T`.
-    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr; std::string dtor; int dslot = -1; bool placed = false; };
+    // R5-i: a made `delete p` of a class (its destructor by symbol or deleting slot), or (placed) a program-allocated `new (p) T`,
+    // a class's by `ctor` (its type with `T *` first) or by its bytes.
+    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor; int dslot = -1; bool placed = false, bytes = false; };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
@@ -348,6 +349,10 @@ public:
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
     bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
+    bool boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                     std::map<std::uint32_t, Deleted> *deletes);     // `new (p) T(v)` of a bound class
+    std::string placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            std::map<std::uint32_t, Deleted> *deletes);     // those held for their argument's call
     const Type *addressUnder(syntax::NodeId id, const Substituted &s) const;     // a placement `new`'s address under the binding
     bool boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes);     // `delete p` of a class
     std::string castShape(syntax::NodeId id, const Substituted &s) const;     // a cast's form and target, for the census (R5-h)

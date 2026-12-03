@@ -823,6 +823,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const Specialization outer = sp;     // `sp` may move
     const std::string asked = requestAll(outer, &requests, made.s, &made.calls, &needing);
     if (!asked.empty()) return *why = "replayed: " + asked, false;
+    const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
+    if (!placed.empty()) return *why = "replayed: " + placed, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
@@ -1142,13 +1144,15 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const Type *t = nullptr;
         if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
-            t = t->isReference() ? t : p_.types_.referenceTo(t);
+            t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
         } else if (st.node(a).kind == syntax::Kind::Call) {
-            // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, any other
-            // a prvalue, a scalar's cv dropped ([expr]/6); an xvalue (`T &&`) or void replays.
+            // A call passed is what its record returns (chosenReturn): `T &` an lvalue of T, a scalar's `T &&` an xvalue travelling
+            // as T, its cv kept (useReference's deref, deductionArgType's), any other a prvalue, a scalar's cv dropped ([expr]/6).
             const std::string why = chosenReturn(a, calls, &t);
-            if (!why.empty()) return why;
-            if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
+            const bool xvalue = t != nullptr && t->isRValueReference() && t->referent()->unqualified()->isScalar();
+            if (!why.empty() && !xvalue) return why;
+            if (xvalue) t = t->referent();
+            else if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
@@ -1286,11 +1290,14 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     const std::string ranked = rankedBest(*set, argTypes, "a deduced call", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    // A reference returned is to a scalar (the call an lvalue or an xvalue); a reference parameter binds the lvalue - a class's
-    // by `&` alone - directly ([dcl.init.ref]/5: the same type, so no temporary), its address passed as the replay's call does.
+    // A reference returned is to a scalar (the call an lvalue or an xvalue), or `std::move(x)`'s C (one `C &`, `C &&` returned: an
+    // xvalue of the class); a reference parameter binds the lvalue - a class's by `&` alone - directly ([dcl.init.ref]/5: the
+    // same type, so no temporary), its address passed as the replay's call does.
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    const bool moved = f.returns->isRValueReference() && ret->unqualified()->isStructOrUnion() && f.params.size() == 1 &&
+                       f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
-                   (f.returns->isVoid() || ret->isScalar());
+                   (f.returns->isVoid() || ret->isScalar() || moved);
     if (!scalars || !bindsAsItIs(f, argTypes)) return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
     *chosen = best;
     return std::string();
@@ -1898,6 +1905,60 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::
     if (n.count != parts) return false;
     if (f.userArgs != 0) (*deletes)[id.v].made = m, (*deletes)[id.v].placed = true;
     return true;
+}
+
+// R5-i step 4: `new (a) T(v)` of a bound class, `a` a pointer under the binding - the reserved form (boundNew's), T built by the
+// constructor constructorFor chooses from v as the parser's newExpression resolves it, or v's bytes where the copy is trivial.
+bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                            std::map<std::uint32_t, Deleted> *deletes) {
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    const syntax::Node n = p_.syntaxTree_.node(id);
+    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 2) return false;
+    const Parser::NewFacts &f = i->second;
+    if (f.userArgs != 1 || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || !f.ctor.empty() || !f.vectorLoop.empty())
+        return false;
+    const Type *at = addressUnder(p_.syntaxTree_.child(id, 0), s), *m = substitute(s, f.made).type;
+    const Type *u = m != nullptr && !p_.dependentType(m) ? m->unqualified() : nullptr;
+    if (at == nullptr || !at->isPointer() || u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() ||
+        p_.classAllocator(u, "operatornew") != nullptr)
+        return false;
+    std::vector<const Type *> argTypes;
+    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 1);
+    const Signature *c = nullptr;
+    // R5-c step 27: `T(std::move(v))`, a chosen call returning `T &&` - an xvalue of T, built by its move constructor (movedConstructor).
+    const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(id, 1).v);
+    const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
+    if (xr != nullptr && xr->isRValueReference() && xr->referent() == u) {     // a const xvalue's copy replays
+        const bool trivial = p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr;
+        if (!trivial && !movedConstructor(u, &c).empty()) return false;
+    } else if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() || !constructorFor(u, argTypes, "a placement new", &c, &zeros).empty()) {
+        return false;
+    }
+    Deleted d;
+    d.made = u, d.placed = true, d.bytes = c == nullptr;
+    if (c != nullptr) {
+        std::vector<const Type *> full(1, p_.types_.pointerTo(u));
+        full.insert(full.end(), c->params.begin(), c->params.end());
+        d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
+    }
+    (*deletes)[id.v] = d;
+    return true;
+}
+
+// The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
+std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
+    for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
+        // `new (p) T(std::move(v))` of a class its constructor builds: the replay holds two slots its read never laid (vector's insert).
+        const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
+        const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
+        const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
+        if (d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
+            (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
+            return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
+        if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
+            return "a 'new' in the body; " + newShape(syntax::NodeId(d->first), s);
+    }
+    return std::string();
 }
 
 // The type of a placement `new`'s address under the binding: a name the read resolved, `(e)`, or `p + n`, `n + p`, `p - n`.
@@ -2830,14 +2891,20 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::New: case Kind::Delete:
-                if (boundNew(id, s, deletes) || boundDelete(id, s, deletes)) continue;
+                if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes)) continue;
+                if (n.kind == Kind::New && n.count == 2 && p_.syntaxTree_.node(p_.syntaxTree_.child(id, 1)).kind == Kind::Call) {
+                    (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`: asked again once the requests chose f (placedAfter)
+                    continue;
+                }
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
             }
         }
         bool asked = false;
-        for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
+        for (std::size_t q = 0; q < requests->size(); q++)     // a requested call, or its callee (`std::move`), which requestAll records
+            asked = asked || (*requests)[q].v == id.v || (p_.syntaxTree_.node((*requests)[q]).kind == Kind::Call &&
+                                                          p_.syntaxTree_.child((*requests)[q], 0).v == id.v);
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end();
@@ -4093,8 +4160,8 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
     for (std::map<std::uint32_t, Deleted>::const_iterator d = bound_.at(sp.symbol).deletes.begin(); d != bound_.at(sp.symbol).deletes.end(); ++d)
-        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !d->second.dtor.empty(); q++)     // the destructor destructorCall marks
-            if (p_.lookup_.functions_[q].symbol == d->second.dtor) { p_.noteUsed(q); break; }
+        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
+            if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
     return true;
 }
@@ -7727,6 +7794,12 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             return "replayed: a function template's call its class's member of the name may hide";
     const std::string asked = requestAll(cls, &requests, s, &made->calls, nullptr);
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
+    // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap lays a slot its read never had.
+    for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
+        if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept)
+            return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
+    const std::string placed = placedAfter(s, made->calls, &made->deletes);
+    if (!placed.empty()) return "replayed: " + placed;
     return "covered: typed under the class's binding beside the replay";
 }
 
