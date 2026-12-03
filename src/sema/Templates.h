@@ -265,7 +265,7 @@ public:
     void valueHeld(const std::vector<std::string> &keys, bool replayed);
     std::map<std::string, long> valueReport_;
     const char *trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
-                                 const Packs &packs, Substituted *s);
+                                 const Packs &packs, Substituted *s, bool ownLayer = false);
     // 4e: a function template's types-alone signature under the deduced binding through the kernel: the replay's words where a
     // complete class it carries lacks the member type named or a qualifier is no class (the candidate drops), else empty; `sfinaeReport_`.
     // `formed`: the whole signature substituted where it forms (the candidate declared from it), else null.

@@ -2975,8 +2975,8 @@ private:
 }
 
 const char *Templates::trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding,
-                                        const std::vector<long long> &values, const Packs &packs, Substituted *s) {
-    const char *why = decl.isMember ? "a member template's, its class's parameters numbered apart" : nullptr;
+                                        const std::vector<long long> &values, const Packs &packs, Substituted *s, bool ownLayer) {
+    const char *why = decl.isMember && !ownLayer ? "a member template's, its class's parameters numbered apart" : nullptr;
     s->packs = packs;     // as defaultMade's: a value by its index, a template by its name, a type mapped
     for (std::size_t k = 0; why == nullptr && k < decl.params.size(); k++) {
         const TemplateParam &q = decl.params[k];
@@ -3095,8 +3095,8 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
 std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding,
                                          const std::vector<long long> &values, const Packs &packs, std::size_t pos,
                                          const Type **formed) {
-    Substituted s;
-    const char *why = trialSubstituted(decl, binding, values, packs, &s);
+    Substituted s;     // R5 step 2: a member template's pattern not layered has its class bound already, its own parameters from 0
+    const char *why = trialSubstituted(decl, binding, values, packs, &s, !decl.layered);
     std::string failed;
     const Type *at = nullptr;
     *formed = nullptr;
@@ -8035,12 +8035,30 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     std::vector<std::size_t> *const wasUses = p_.candidateUses_;
     p_.candidateUses_ = &uses;
     const std::string shape = trialShape(mt, defaulted);
-    countWhy(SfinaeTrial, "a member template, " + shape);
     std::vector<std::string> folded;     // 4d: counted by why; a member template's two layers are 4h's
     if (substitute_ && shape == "a value over the parameters") valueTrial(mt, binding, values, packs, pos, &folded);
+    // R5 step 2: the pattern read under the class's binding, its own parameters substituted; a failure drops it with no re-read.
+    const Type *formed = nullptr;
+    std::string failed;
+    bool counted = false;
     try {
         Parser::Trial trial(&p_);
+        bool classBound = !mt.layered;     // a class layer over parameters would share the own layer's numbers
+        for (const Type *c : mt.classBinding) classBound = classBound && c != nullptr && !p_.dependentType(c);
+        if (substitute_ && classBound && (shape == "types alone" || shape == "a default")) failed = sfinaeSubstituted(mt, binding, values, packs, pos, &formed);
+        if (!failed.empty() && !checkBodies_) {
+            count(SfinaeFailed);
+            p_.candidateUses_ = wasUses;
+            p_.memberTemplateBody_ = wasBody;
+            return;
+        }
+        countWhy(SfinaeTrial, "a member template, " + shape);
+        counted = true;
         const Signature *made = instantiateMemberTemplate(mt, binding, values, args, pos);
+        if (!failed.empty()) sfinaeReport_["held: differ: a member template's substituted failure, the replay formed it"]++;
+        if (formed != nullptr && made != nullptr)
+            sfinaeReport_[p_.types_.functionType(made->returns, made->params, made->variadic)->describe() == formed->describe()
+                          ? "held: a member template formed as the replay read it" : "held: differ: a member template formed, the replay read another"]++;
         p_.candidateUses_ = wasUses;
         if (made != nullptr) {
             const std::size_t at = static_cast<std::size_t>(made - &p_.lookup_.functions_[0]);
@@ -8050,6 +8068,8 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
         }
     } catch (const SubstitutionFailure &f) {
         p_.candidateUses_ = wasUses;
+        if (!counted) countWhy(SfinaeTrial, "a member template, " + shape);
+        if (!failed.empty()) sfinaeReport_[f.why == failed ? "held: a member template, the replay's failure" : "held: a member template, both failed"]++;
         count(SfinaeFailed);
         // This one does not apply - unless it was a refusal, which is a fact about the compiler
         // rather than about this candidate, or **the body failed**, which [temp.deduct]/8 does not
