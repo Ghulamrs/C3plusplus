@@ -945,14 +945,15 @@ static const char DependentArgument[] = "a call with a type-dependent argument o
 // a named function of scalars that is no specialization; the rest replays by name. The callee's use is made in callsUsed.
 std::string Templates::nondependentCall(syntax::NodeId call) const {
     const syntax::Tree &st = p_.syntaxTree_;
+    const auto templateCallee = [&]() -> bool {
+        const std::string written = st.text(st.child(call, 0)), name = written.substr(0, written.find('<'));
+        const std::string::size_type cut = name.rfind("::");
+        return fnTemplates_.count(cut == std::string::npos ? name : name.substr(cut + 2)) != 0;
+    };
     for (std::uint32_t c = 0; c < st.node(call).count; c++) {
         if ((st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) continue;
         if (st.node(st.child(call, 0)).kind != syntax::Kind::Name) return "a call through a value or a member with a type-dependent part";
-        const std::string written = st.text(st.child(call, 0)), name = written.substr(0, written.find('<'));
-        const std::string::size_type cut = name.rfind("::");
-        if (fnTemplates_.count(cut == std::string::npos ? name : name.substr(cut + 2)) != 0)
-            return TemplateCallee;
-        return DependentArgument;
+        return templateCallee() ? TemplateCallee : DependentArgument;
     }
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
     if ((st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 || st.node(call).count == 0 ||
@@ -971,7 +972,8 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     if (!scalars) return "a call of a function over a class, a reference or variadic arguments";
     for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
-    return std::string();
+    // `value(&head_)`: a function template the read deduced is no specialization the read made - the replay asks for it.
+    return templateCallee() ? TemplateCallee : std::string();
 }
 
 // R5-c's census, counts only: a DependentArgument call's callee the read did not mark a dependent name - its written form,
@@ -1089,6 +1091,46 @@ int Templates::objectCategory(syntax::NodeId a) {
     return b != nullptr && (b->isPointer() || b->isArray()) ? 1 : -1;
 }
 
+// What a call passed returns by its record (the body's, asked first, or the read's), in `*t`; else why not - an xvalue (`T &&`)
+// or void replays.
+std::string Templates::chosenReturn(syntax::NodeId a, const std::map<std::uint32_t, std::size_t> *calls, const Type **t) {
+    if (calls == nullptr) return DeducedCall;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
+    *t = nullptr;
+    if (k != calls->end()) *t = p_.lookup_.functions_[k->second].returns;
+    else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) *t = r->second.type->returns();
+    if (*t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
+    if ((*t)->isRValueReference() || (*t)->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
+    return std::string();
+}
+
+// R5-d step 8: `c ? x : y` passed, as the body's conditionalShape takes it (its arms by armUnder), an arm that is a call one
+// the body or the read chose (chosenReturn) and no other call in it; a prvalue - two lvalue arms replay. Else why not.
+std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                           const Type **t) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const bool arm = id.v == st.child(a, 1).v || id.v == st.child(a, 2).v;
+        if (st.node(id).kind == syntax::Kind::Call && !arm) return "a call a function template may answer over an argument that holds a call";
+        const std::string why = st.node(id).kind == syntax::Kind::Call ? chosenReturn(id, &calls, t) : std::string();
+        if (!why.empty()) return why;
+        for (std::uint32_t k = 0; st.node(id).kind != syntax::Kind::Call && k < st.node(id).count; k++) work.push_back(st.child(id, k));
+    }
+    static const std::map<std::uint32_t, const Type *> noMembers;
+    std::string shape;
+    const std::string why = conditionalShape(a, s, calls, noMembers, &shape);
+    if (!why.empty()) return "a call a function template may answer over " + why;
+    bool lx = false, ly = false;
+    const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
+    if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
+    *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
+       : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
+    return std::string();
+}
+
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
@@ -1104,13 +1146,12 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (st.node(a).kind == syntax::Kind::Call) {
             // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, any other
             // a prvalue, a scalar's cv dropped ([expr]/6); an xvalue (`T &&`) or void replays.
-            if (calls == nullptr) return DeducedCall;
-            const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
-            if (k != calls->end()) t = p_.lookup_.functions_[k->second].returns;
-            else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) t = r->second.type->returns();
-            if (t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
-            if (t->isRValueReference() || t->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
+            const std::string why = chosenReturn(a, calls, &t);
+            if (!why.empty()) return why;
             if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
+        } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
+            const std::string why = conditionalArgument(a, s, *calls, &t);
+            if (!why.empty()) return why;
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
@@ -2372,7 +2413,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
 }
 
 // R5-g: why `c ? a : b` replays, or empty with `shape` its kind - [expr.cond] over its two arms typed under `s`, as the Typer
-// and the lowering make it with no slot of the replay's: void, arithmetic, pointer arms of one type.
+// and the lowering make it with no slot of the replay's: void, arithmetic, pointer arms of one type or a composite one.
 std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                         const std::map<std::uint32_t, const Type *> &members, std::string *shape) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -2394,9 +2435,10 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     *shape = x->isVoid() && y->isVoid() ? "two void arms"
            : (x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified() ? "scalar arms of one type"
            : x->isArithmetic() && y->isArithmetic() ? "arithmetic arms by the usual conversions"
-           : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type" : "";
+           : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type"
+           : x->isPointer() && y->isPointer() && p_.compositePointer(x, y) != nullptr ? "pointer arms at their composite pointer type" : "";
     if (!shape->empty()) return std::string();
-    if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types, which [expr.cond]/6's composite pointer type meets";
+    if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types with no composite pointer type ([expr.cond]/6)";
     if (x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified())
         return lx && ly ? "a 'conditional' of two lvalues of one class, whose use the made path does not yet hold apart from a copy"
                         : "a 'conditional' of a class prvalue arm, which the replay builds in a slot of its own";
