@@ -325,12 +325,12 @@ public:
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
                            std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes);     // requests: calls a function template answers
-    const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) const;     // boundObject's class
+    const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed);     // boundObject's class
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
-                            std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const;     // why `a = b` replays (R5-d)
+                            std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
-    std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) const;
+    std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes);
     std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
@@ -341,9 +341,9 @@ public:
     const char *accessShape(const Member &m, const Type *c, const Type *madeClass) const;     // a refused non-public `o.m`, by where it is named
     const char *elementShape(syntax::NodeId named, bool arrow, const Substituted &s) const;     // its `a[i]` or `*p` by `a`'s type
     const char *calleeShape(syntax::NodeId call, const Substituted &s) const;     // a refused call's callee, for the census (R5-c)
-    std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const;     // for the census (R5-d)
+    std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s);     // for the census (R5-d)
     const Type *thisClass(syntax::NodeId thisNode, const Substituted &s) const;     // a `this` node's bound class (R5-b, R5-f)
-    std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound) const;     // R5-f: `return e;` over a bound class
+    std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound);     // R5-f: `return e;` over a bound class
     const Type *bodyReturns_ = nullptr;     // the return type, under the binding, of the body substShape is asked of (R5-f)
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
@@ -369,7 +369,8 @@ public:
     std::string pointerCast(const Type *v, const Type *to, bool stat) const;     // why a cast to the pointer `to` from `v` replays (R5-h)
     int downcastBy(const Type *v, const Type *to, bool *viaVirtual) const;     // a static_cast's step back from a base (R5-h), or -1
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
-    bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const;     // an lvalue of a bound class, by its name or a pointer's
+    bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound);     // an lvalue of a bound class, by its name or a pointer's
+    const Type *scalarLocal(syntax::NodeId id, const Substituted &s);     // a scalar local by name (operatorOperands)
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
     // Slice 2f: each value-dependent name of a read worth its value under `values`, by node; why it is not, or empty.
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const;

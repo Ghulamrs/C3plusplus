@@ -1521,13 +1521,14 @@ bool Templates::overRead(const Type *read) const {
 
 // `t`, `*p`, `p[i]` or `(t)` where `t` names a bound class (a reference to one) and `p` a pointer to one: no copy is made of it.
 // Without a class bound, the class is one the read named over the parameters (`basic_string<C> &`), which an id answers.
-bool Templates::boundObject(syntax::NodeId id, const Substituted &s, bool classBound) const {
+bool Templates::boundObject(syntax::NodeId id, const Substituted &s, bool classBound) {
     bool unnamed = false;
     return boundObjectType(id, s, classBound, &unnamed) != nullptr || unnamed;
 }
 
-// boundObject's class, its cv kept; null with `unnamed` where it is `*e` or `e[i]` of no resolved name.
-const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) const {
+// boundObject's class, its cv kept; null with `unnamed` where it is `*e` or `e[i]` of no resolved name. With no class bound,
+// by `need`: the class the read named over the parameters (`const Str<C> &`) made, as callArgTypes types a local.
+const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed) {
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Node n = st.node(id);
     if (n.kind == syntax::Kind::Paren && n.count == 1) return boundObjectType(st.child(id, 0), s, classBound, unnamed);
@@ -1535,16 +1536,27 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     const syntax::NodeId named = deref ? st.child(id, 0) : id;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
-    const Type *t = substitute(s, r->second.type).type;
+    const Type *t = (classBound ? substitute(s, r->second.type) : need(s, r->second.type)).type;
     if (t->isReference()) t = t->referent();
     if (deref) t = t->isPointer() ? t->pointee() : nullptr;
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
 }
 
+// A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
+const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local || r->second.type == nullptr) return nullptr;
+    const Type *t = need(s, r->second.type).type;     // as callArgTypes types a local
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && !p_.dependentType(t) && t->isScalar() && !t->isMemberPointer() ? t : nullptr;
+}
+
 // R5-d: `a = b` of one class, each a name, `*p` or `p[i]` boundObject answers - the operator= assignValue calls (copyAssignFor,
 // the lvalue's), or the class's bytes; on `assigns` by the value's node, as `a.m = b.m`'s.
 std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
-                                   std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) const {
+                                   std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *to = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
@@ -1578,7 +1590,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     if (!operands.empty()) return operands;
     const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
     const std::string name = "operator" + st.text(id);
-    const Type *declaring = p_.declaringClassOf(l->unqualified(), name);
+    const Type *declaring = l->isStructOrUnion() ? p_.declaringClassOf(l->unqualified(), name) : nullptr;
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
     for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
         std::vector<const Type *> binding;
@@ -1607,12 +1619,14 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     return std::string();
 }
 
-// A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue).
-std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) const {
+// A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
+// one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
+std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
         return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
     argTypes->push_back(p_.types_.referenceTo(l)), argTypes->push_back(p_.types_.referenceTo(r));
@@ -1634,6 +1648,7 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
                  (f.returns->isVoid() || f.returns->isScalar());
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
+        if (!o->isStructOrUnion()) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == o->unqualified(); continue; }     // by value
         exact = f.params[q]->isReference() && !f.params[q]->isRValueReference() && f.params[q]->referent()->unqualified() == o->unqualified() &&
                 (f.params[q]->referent()->isConst() || !o->isConst());
     }
@@ -2034,7 +2049,7 @@ const char *Templates::memberObjectShape(syntax::NodeId member, const Substitute
 }
 
 // R5-d's census: the node (its kind, operator and the class operand's place) and the operand's form - counts only.
-std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) const {
+std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s) {
     typedef syntax::Kind Kind;
     const syntax::Tree &st = p_.syntaxTree_;
     const Kind k = st.node(op).kind;
@@ -2061,7 +2076,7 @@ std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, 
 
 // R5-f: `return e;`, e boundObject's: by a reference to e's own class (its cv kept or added) nothing is copied - the address is
 // returned, as the read's; by value the caller's object is built by buildReturned's forms, which the replay records. Why not.
-std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound) const {
+std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound) {
     typedef syntax::Kind Kind;
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
