@@ -13815,6 +13815,12 @@ falling back only where it re-reads: under `-templates=subst` without the check,
 which replays beside) or meets a `SubstitutionFailure` still counts, once (`fellBack`); `trialAgain`'s twin rule is kept. **Nothing
 that runs changes** - only where the count is taken - so the emitted output is identical by construction; under the check every
 part equals REF's. The 31,207 are the trials the census showed formed; the 3,937 left are the member templates' (4h).
+**With `-check=templates` over the same sources, NEW = REF**: falling back 105,577 (sfinae-trials 35,175), classes 81,482 made /
+0 replayed, frame differ 0, class differ 33 (differ md5 a6d79554380f both), 32,341 formed, every one held as the replay read it.
+cl /W4 /WX 0 warnings (n 9126152a 240 s; REF p 549c76da; r ab985e57 195 s); exclusions 131 sites 0 uncited / 0 stale (outside
+554, broken 95, arm64 4); ast-residue --check passes; **overload.sh 46 / 0 plain and under the flag**.
+**Owed by m8r3sa, measured here (step 0):** tests/run.sh at m8-3rl ab985e57, x86_64-windows: **plain 1,422 passed, 0 failed; under `-templates=subst` 1,422 passed, 0 failed** (1,044 printed, 374 refused as
+recorded, each way).
 
 **Probe** `tests/cases/template-subst-sfinaenoreread` (`-templates=subst`): a formed `typename T::type pick(T *)` chosen over a
 `const void *` overload, the same template dropped for a class with no `type`, and two formed calls; clang 19.1.5 `105 2 42 14`.
