@@ -150,6 +150,9 @@ private:
     bool memberTemplateDeclOnly_ = false; // a specialization declared from the declaration alone, its body owed
     // Set once the specialization's body has begun: a failure after that is the body's, not a substitution's.
     bool memberTemplateBody_ = false;
+    void declareMemberSpecialization(const std::string &qualifier, const Type *memberOf, const std::string &name,
+                                     const Type *returns, const std::vector<const Type *> &params, bool variadic,
+                                     bool constThis, RefQual refThis, bool staticTemplate, std::size_t pos);
     // A constructor template specialization's C2 by its C1: a pattern's C2 cannot be recomputed from the substituted parameters.
     std::map<std::string, std::string> constructorC2_;
     // Member-template specializations made as *candidates*: one never chosen is emitted by neither oracle.
@@ -2603,6 +2606,8 @@ private:
     int throwsSeen_ = 0;
     // Whether the function template signature readTemplateDeclaration last read says `noexcept` (1.27).
     bool patternNoexcept_ = false;
+    // And what it says past `)`: const, a ref-qualifier, and whether volatile or an exception specification follows (R5 step 3).
+    struct PatternQuals { bool isConst = false, other = false; RefQual ref = RefQual::None; } patternQuals_;
     // **`o.*p` for a member *function* pointer has to carry two things to the call** -
     // the object's address and the code pointer - and no expression holds a pair. The
     // address is left here and the `(` in `postfix` picks it up. One token wide.

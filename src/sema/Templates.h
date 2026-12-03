@@ -604,6 +604,12 @@ private:
     std::map<std::string, std::size_t> memberTemplateMade_;
     struct Owed { std::vector<const Type *> binding; std::vector<long long> values; std::vector<TemplateArg> args; std::size_t pos; };
     std::map<std::string, std::vector<Owed> > owedBodies_;   // by the declaration's "<owner>::<name>@<declaredAt>"
+    // R5 step 3: a formed member trial's specialization, declared from its substituted signature at `at`, its body owed.
+    struct OwedFormed { TemplateDecl mt; Owed w; std::size_t at; std::string made; };
+    std::vector<OwedFormed> owedFormed_;
+    const Signature *declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed);
+public:
+    void replayOwedMembers();     // [temp.point]: the owed bodies of those chosen, at the unit's end
 };
 
 }   // namespace sema

@@ -7932,6 +7932,58 @@ void Templates::definedOutOfLine(const TemplateDecl &mt) {
     p_.at_ = resume;
 }
 
+// R5 step 3: a formed trial's specialization declared from its substituted signature, as the replay would register it
+// (ParserTopLevel's branch); its body is owed until it is chosen. Null where another of these parameters is the replay's.
+const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed) {
+    const std::string display = specializationKey(mt.name, w.args);
+    const std::string key = mt.ownerTag + "::" + display;
+    const std::string made = key + "@" + std::to_string(mt.declaredAt != 0 ? mt.declaredAt : mt.afterParams);
+    if (memberTemplateMade_.count(made) != 0) return &p_.lookup_.functions_[memberTemplateMade_[made]];
+    const Type *owner = p_.lookup_.findTypedef(mt.ownerTag);
+    if (owner == nullptr || !owner->isStructOrUnion()) return nullptr;
+    if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key))
+        for (std::size_t k = 0; k < set->size(); k++)
+            if (p_.lookup_.functions_[(*set)[k]].fromTemplate) return nullptr;
+    struct Back {
+        Parser *p; std::string name; std::vector<TemplateArg> args; Access access; const Type *pattern; std::vector<std::size_t> defaults;
+        ~Back() { p->memberTemplateName_ = name; p->memberTemplateArgs_ = args; p->memberTemplateAccess_ = access;
+                  p->memberTemplatePattern_ = pattern; p->pendingDefaults_ = defaults; }
+    } back{ &p_, p_.memberTemplateName_, p_.memberTemplateArgs_, p_.memberTemplateAccess_, p_.memberTemplatePattern_, p_.pendingDefaults_ };
+    p_.memberTemplateName_ = display;
+    p_.memberTemplateArgs_ = w.args;
+    p_.memberTemplateAccess_ = mt.memberAccess;
+    p_.memberTemplatePattern_ = mt.pattern;
+    p_.pendingDefaults_.clear();
+    const std::size_t at = p_.lookup_.functions_.size();
+    p_.declareMemberSpecialization(mt.ownerTag, owner, mt.name, formed->returns(), formed->params(), formed->isVariadicFn(),
+                                   mt.patternConst, mt.patternRef, false, w.pos);
+    memberTemplateMade_[made] = at;
+    owedFormed_.push_back(OwedFormed{ mt, w, at, made });
+    return &p_.lookup_.functions_[at];
+}
+
+// [temp.point]: a formed specialization's body, owed since its trial, replayed at the unit's end for each one chosen.
+void Templates::replayOwedMembers() {
+    std::vector<OwedFormed> owed;
+    owed.swap(owedFormed_);
+    for (const OwedFormed &o : owed) {
+        if (o.at >= p_.lookup_.functions_.size() || !p_.lookup_.functions_[o.at].used) { owedFormed_.push_back(o); continue; }
+        memberTemplateMade_.erase(o.made);     // the replay finds the declaration and defines it
+        const std::vector<std::string> wasStack = p_.namespaceStack_;
+        p_.namespaceStack_ = Parser::namespacePathStack(o.mt.ns);
+        try {
+            instantiateMemberTemplate(o.mt, o.w.binding, o.w.values, o.w.args, o.w.pos);
+        } catch (const SubstitutionFailure &f) {
+            p_.namespaceStack_ = wasStack;
+            if (f.unsupported) p_.src_.fail(f.pos, f.why);
+            p_.src_.fail(f.pos, f.why + " - in the instantiation of '" + o.mt.ownerTag + "::" + specializationKey(o.mt.name, o.w.args) +
+                                "', asked for at " + p_.src_.where(o.w.pos));
+        }
+        p_.namespaceStack_ = wasStack;
+        memberTemplateMade_[o.made] = o.at;
+    }
+}
+
 // The enclosing namespaces, the using-directives' and the operands' associated ones (inline aliases too); a
 // template declared in none of them is no candidate - `N::R`'s for an `N::S` (p150 dt15).
 std::vector<TemplateDecl> Templates::operatorTemplates(const std::string &name,
@@ -8158,13 +8210,18 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
             p_.memberTemplateBody_ = wasBody;
             return;
         }
-        countWhy(SfinaeTrial, "a member template, " + shape);
-        counted = true;
-        const Signature *made = instantiateMemberTemplate(mt, binding, values, args, pos);
-        if (!failed.empty()) sfinaeReport_["held: differ: a member template's substituted failure, the replay formed it"]++;
-        if (formed != nullptr && made != nullptr)
-            sfinaeReport_[p_.types_.functionType(made->returns, made->params, made->variadic)->describe() == formed->describe()
-                          ? "held: a member template formed as the replay read it" : "held: differ: a member template formed, the replay read another"]++;
+        // R5 step 3: a formed one is declared from that signature, its body owed until chosen; under the check the replay runs.
+        const Signature *made = formed != nullptr && !checkBodies_ && !p_.patternUses_ && mt.patternPlain && mt.defined &&
+                                !mt.outOfLineBody && !mt.isConstructor ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
+        if (made == nullptr) {
+            countWhy(SfinaeTrial, "a member template, " + shape);
+            counted = true;
+            made = instantiateMemberTemplate(mt, binding, values, args, pos);
+            if (!failed.empty()) sfinaeReport_["held: differ: a member template's substituted failure, the replay formed it"]++;
+            if (formed != nullptr && made != nullptr)
+                sfinaeReport_[p_.types_.functionType(made->returns, made->params, made->variadic)->describe() == formed->describe()
+                              ? "held: a member template formed as the replay read it" : "held: differ: a member template formed, the replay read another"]++;
+        }
         p_.candidateUses_ = wasUses;
         if (made != nullptr) {
             const std::size_t at = static_cast<std::size_t>(made - &p_.lookup_.functions_[0]);

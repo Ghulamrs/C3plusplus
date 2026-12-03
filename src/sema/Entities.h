@@ -378,6 +378,9 @@ struct TemplateDecl {
     bool staticMember = false;  // the declaration's `static`, which the definition may not repeat
     std::size_t declaredAt = 0; // the declaration's afterParams, kept when the definition replaces it
     bool layered = false;       // R3 3R-h: read in a class read, its `pattern`'s own parameters after the class's (classParams.size() + i)
+    // R5 step 3: what its pattern's read saw past `)` and before the name - the declaration a formed trial declares from.
+    bool patternConst = false, patternPlain = false;     // plain: no volatile, exception specification, constexpr or static
+    RefQual patternRef = RefQual::None;
 };
 
 // **A pack while a specialization is being read**: the types it was given and, once its function

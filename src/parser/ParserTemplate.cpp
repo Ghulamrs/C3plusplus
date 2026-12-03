@@ -364,11 +364,17 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
         // signature so the replay finds the same promise (1.27, review of 1.25, item 3). A `noexcept(e)`
         // with a dependent e is left to the body's reading.
         patternNoexcept_ = false;
+        patternQuals_ = PatternQuals();
         {
             std::size_t q = at_;
             while (tokens_[q].is("const") || tokens_[q].is("volatile") || tokens_[q].is("&") ||
-                   tokens_[q].is("&&"))
+                   tokens_[q].is("&&")) {
+                patternQuals_.isConst = patternQuals_.isConst || tokens_[q].is("const");
+                patternQuals_.other = patternQuals_.other || tokens_[q].is("volatile");
+                if (tokens_[q].is("&") || tokens_[q].is("&&")) patternQuals_.ref = tokens_[q].is("&") ? RefQual::LValue : RefQual::RValue;
                 q++;
+            }
+            patternQuals_.other = patternQuals_.other || tokens_[q].is("noexcept") || tokens_[q].is("throw");
             if (tokens_[q].is("noexcept") && !tokens_[q + 1].is("(")) patternNoexcept_ = true;
             if (tokens_[q].is("throw") && tokens_[q + 1].is("(") && tokens_[q + 2].is(")"))
                 patternNoexcept_ = true;
