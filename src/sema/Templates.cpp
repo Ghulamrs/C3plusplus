@@ -1694,6 +1694,8 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
     if (v != nullptr && v->isReference()) v = v->referent();
+    if (pointer && (v == nullptr || !v->isPointer()))
+        return pointerCast(v, to, false) + " [DIAG " + syntax::kindName(st.node(st.child(id, 0)).kind) + " " + st.text(st.child(id, 0)).substr(0, 40) + " : " + (v == nullptr ? std::string("null") : v->describe()) + "]";
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
