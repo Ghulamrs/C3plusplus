@@ -432,7 +432,7 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
             // [expr.cond]/3: an arm the parser converted to the other arm's class meets it there.
             for (std::uint32_t arm = 1; arm <= 2; arm++)
                 if (isClass(parts[3 - arm]) && convertedTo(st.child(id, arm), *parts[3 - arm]->unqualified())) return parts[3 - arm]->unqualified();
-            return nullptr;
+            return x->isPointer() && y->isPointer() ? p_.compositePointer(x, y) : nullptr;     // [expr.cond]/6 with [expr]/13
         }
         case syntax::Kind::Subscript:
             if (da != nullptr && da->isPointer() && b != nullptr && b->isInteger()) return da->pointee();

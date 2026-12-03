@@ -5838,3 +5838,20 @@ src\encoder\Assembler.cpp into one /Fo folder - one assembler.obj on Windows, wh
 verify-tools tree was re-created (2026-12-03 08:21, outside the coordinator's lanes); b8d17534 builds the encoder in a folder
 of its own (masm-enc). **Self-host falling back (x86_64-linux, no -check, NEW vs main over the same sources) 53,219 -> 51,521;**
 classes made 81,333 -> 81,521, replayed 0.
+
+**m6d-w72's wave landed, 2026-12-03 (gate m6dw72g at 125f96f5 against main 549c76da, names re-run with -k at f12d2d7e:
+40 passed, 0 failed; 0 rows) - the eleventh batch, five branches.** m8-3rl (R3 3R-l step 9: classShape's second scan from
+the read's outline - replay-residue tokens 20 -> 15, 3R-l's token count; again 0 on x86_64-windows), m8-r5d7 (R5-d step 9:
+the conditional's composite pointer type, the 57 `begin() const` bodies, and a deduced non-dependent call instantiated),
+m8-r5s1 (R5 sfinae steps 1-2: **the census's counting rule** - a trial its substitution decides with no re-read is no longer
+counted as falling back, as the functions part subtracts bodies made with no replay; kept by the user's word 2026-12-03 - and
+a member template's failed substitution dropped with no re-read), m8-r5c38 (R5-c step 25: `f().m(x)` waits until `f()` is
+chosen), m8-r5c39 (plan entries of steps 24, 26, 27, 29, reverted). The user's word "complete w72 now" recalled four lanes;
+their later commits (m8-r5d7 f38b09a2, m8-r5c38 step 28b, m8-r5c39 step 29's 60415c3e: std::move, -863 without -check) stay
+on their branches for w73. Pre-gate (Linux): EXCLUSIONS' doc merge doubled lines and left 18 citations stale, and one comment
+went over the cap - mended c3142403 (0/0, 0 over); ceiling re-recorded 125f96f5. Gate m6dw72g 39/1: names - three new
+probes' inline C1/D1 forms on x86_64-linux (.nonames f12d2d7e). **Self-host falling back (x86_64-linux, no -check): main
+549c76da 51,521 under the old rule -> 20,111 under the new;** of the fall, the rule's correction is ~31,200 sfinae trials
+already made since 4e (measured on x86_64-windows: 51,583 -> 20,376 with every other part equal) - sfinae-trials 35,078 ->
+3,944; what was made is members 12,266 -> 11,988 (-278). Classes made 81,521 -> 81,537, replayed 0. From here the measure is
+the new rule's.
