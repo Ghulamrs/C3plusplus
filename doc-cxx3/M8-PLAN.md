@@ -13815,6 +13815,11 @@ falling back only where it re-reads: under `-templates=subst` without the check,
 which replays beside) or meets a `SubstitutionFailure` still counts, once (`fellBack`); `trialAgain`'s twin rule is kept. **Nothing
 that runs changes** - only where the count is taken - so the emitted output is identical by construction; under the check every
 part equals REF's. The 31,207 are the trials the census showed formed; the 3,937 left are the member templates' (4h).
+**The suite** (x86_64-windows, no check, 9126152a's tests/cases, 1,474 units, 400 nonzero both, set sum 96e71d1f61fd): falling
+back 5,299 -> 3,727, **sfinae-trials 2,109 -> 537** (function templates: types alone 1,549 -> 8, a `decltype` 97 -> 85, a
+default 19 -> 0, a value 82 = 82; member templates 233 + 106 + 23 unchanged), every other part equal; classes 2,897 made / 29
+replayed both; frame differ 0 both. What the suite still re-reads: a `decltype` of no member call 79, of a member call not one
+function 4, a pointer to member or pack expansion 2, a member type's class not carried 2, four singles.
 **With `-check=templates` over the same sources, NEW = REF**: falling back 105,577 (sfinae-trials 35,175), classes 81,482 made /
 0 replayed, frame differ 0, class differ 33 (differ md5 a6d79554380f both), 32,341 formed, every one held as the replay read it.
 cl /W4 /WX 0 warnings (n 9126152a 240 s; REF p 549c76da; r ab985e57 195 s); exclusions 131 sites 0 uncited / 0 stale (outside
