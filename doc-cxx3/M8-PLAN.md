@@ -13776,23 +13776,6 @@ census over the same sources classes 81,521 / 0 replayed, frame differ 0 (equal 
 bound class's member (`tree_.findLink(k)`, 312) - memberCallOn ranking a `const K &` parameter over a class lvalue - then
 measure all 885 bodies together. Owed: cl, names.sh, overload.sh, clang's .expected (w71's).
 
-## R5, slice R5-c: a class argument by reference (step 28) (lane m8r5c43, 2026-12-03)
-
-Base m8-r5c38 1848642d, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c43-handover.md`, scripts `boxkit/m8r5c43-*.sh`.
-**Step 25 brought back** (3b6da37f, 8761284d, 24106162 revert its reverts) **with the door it uncovered, 9c00b3a0
-(Templates.cpp +22 -9):** memberCallOn no longer refuses a class argument - callArgTypes gives a class lvalue as a reference
-and refuses a prvalue - nor a candidate over an lvalue reference (an rvalue reference, a default or variadic arguments still
-refuse); where either is present the candidates are ranked by rankedBest (a class candidate that could take a temporary
-refuses, a converting constructor unasked) and the chosen one must bind each argument as it is (bindsAsItIs - [over.ics.ref]
-identity, no temporary); a scalar-only call ranks as before. c0dcc1bc: five EXCLUSIONS citations +13. Probe
-`tests/cases/template-subst-classref` (`tree_.findLink(k)` over `const K &` beside `findLink(int)`, `bump(K &)`, a local
-`Key` passed, LF_BALANCE_ONLY): g++ = `.expected`; NEW plain and `-templates=subst` -O0/1/2 = `.expected`; under the check 5
-member bodies covered where REF covers 3 (left: `findLink(n)` beside the `const K &` candidate, rightly - a temporary's
-converting constructor; `both`'s by-value local). `template-subst-callresult` the same both ways.
-**THE MEASURE (x86_64-linux, the census WITHOUT -check over 549c76da's 102 sources, rc 0 all, 9c00b3a0): falling back REF
-51,521 -> NEW 50,840; members 12,266 -> 11,585 - 681 member bodies made; sfinae-trials 35,078 = 35,078; classes 81,521 made /
-0 replayed both.**
-
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log

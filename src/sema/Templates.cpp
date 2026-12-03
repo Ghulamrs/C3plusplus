@@ -2835,10 +2835,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                               : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                                : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
-        bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
-        for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
-            classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
-        if (classRef) return "a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee " + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
         (*members)[results[q]] = (*members)[callee.v] = full;
     }
