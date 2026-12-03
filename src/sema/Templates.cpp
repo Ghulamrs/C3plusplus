@@ -1143,8 +1143,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
             t = t->isReference() ? t : p_.types_.referenceTo(t);
-        } else if (st.node(a).kind == syntax::Kind::Call || (st.node(a).kind == syntax::Kind::Unary && calls != nullptr && calls->count(a.v) != 0)) {
-            // A call passed (or a `*a` boundUnary chose) is what its record returns (the body's or the read's): `T &` an lvalue of T, any other
+        } else if (st.node(a).kind == syntax::Kind::Call) {
+            // A call passed is what its record returns (the body's, asked first, or the read's): `T &` an lvalue of T, any other
             // a prvalue, a scalar's cv dropped ([expr]/6); an xvalue (`T &&`) or void replays.
             const std::string why = chosenReturn(a, calls, &t);
             if (!why.empty()) return why;
@@ -2646,17 +2646,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool binary = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                            boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
-            const bool deref = n.kind == Kind::Unary && n.count == 1 && p_.syntaxTree_.text(id) == "*" &&
-                               boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
             std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
-                            : deref ? boundUnary(id, s, classBound, calls, members)
+                            : n.kind == Kind::Unary && n.count == 1 && p_.syntaxTree_.text(id) == "*" &&
+                              boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ? boundUnary(id, s, classBound, calls, members)
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
             }
-            if (deref && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // boundUnary's own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
