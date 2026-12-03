@@ -14024,6 +14024,52 @@ the first minutes of that run.sh (its result unaffected, noted).
 **Owed by name:** the 133 by boundObjectType's `need` (above); run.sh both ways over 0328969f's tests (the new probe in the
 suite run); identical four targets both ways, the x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a class operand typed by need (step 11) (lane m8r5d15, 2026-12-03)
+
+Base 2a262d06, Windows only (cl); REF = 2a262d06; log `boxkit/m8r5d15-handover.md`, scripts `boxkit/m8r5d15-{c,wb,ws,sel,after}.sh`.
+**f38b09a2:** boundObjectType types the operand's name by `need` where classBound is false (`substitute` where true), so a
+function template's `const Str<C> &` is the made `Str<char>`, as callArgTypes types a local; boundObject, boundAssign,
+boundReturn and operatorShape lose `const` (need makes ids). Step 10's scalarLocal (by need) and operatorChosen's scalar
+parameter by value re-applied (7208782c, 8eca376d). **0c8d4ef8:** EXCLUSIONS' five Templates.cpp citations +15 by text
+(4585, 4637, 5342, 6835, 7131).
+**Measured (x86_64-windows, cl /W4 /WX 0 warnings on both trees):** the probe `template-subst-classopscalar` on 0c8d4ef8 =
+.expected plain and under `-templates=subst` -O0/1/2 (ledger built=1 gone=1, rest 0); under -check its four function
+bodies **covered** (both `operator!=` bodies made - at 2a262d06 they replayed with the 133's reason); the one replay left is
+`a.s[i] == b[i]`, step 10's char-element over-count. **exclusions --check 131 sites, 0 uncited, 0 stale** (outside 554 =
+baseline, broken 95, arm64 4); **ast-residue --check passes** (lower than the baseline, no raise).
+**Not measured: the Windows box went down at about 19:10 (ssh "Host is down", ping lost, the gateway answering) and had not
+returned at 19:37.** The NEW census without -check, run.sh plain and under the flag, and overload.sh lost their ssh before a
+result; REF's census and NEW's -check census never started. So: how many of the 133 the self-host makes, which other rows
+moved, run.sh 0 failed both ways and overload.sh 46/0 are **owed by name**, on the Windows box when it answers (REF
+2a262d06 = bdc405c3's src: without -check 52,953 falling back, -check made differ 311, m8r5d14's).
+**Owed by name:** the above; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror,
+subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: a class operand typed by need (step 11, measured) (lane m8r5d17, 2026-12-03)
+
+Base 2e95b2e5 (fa6722fd with main 0cfdeae7 - w72 - merged in), Windows only (cl); REF = main 0cfdeae7; log
+`boxkit/m8r5d17-handover.md`, scripts `boxkit/m8r5d17-{c,wb,ws,cmp}.sh`. No src/ change; f38b09a2 stays (not reverted).
+**THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule of 9126152a, NEW 2e95b2e5 and REF 0cfdeae7 over
+REF's 102 sources, all rc 0): without -check falling back 20,108 -> 19,976 (-132): the row "binary `==` left, its operand a
+reference of a class not bound" 133 -> 1 - 132 of include/string's `operator!=` bodies made; the other 61 first-reason rows
+equal (diffed on the box, `m8r5d17-cmp.sh`: one line differs), none rose.** Classes 81,498 made / 0 replayed both; frame
+differ 0 both. **-check:** classes 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"
+both (the 132 made bodies agree with their replays); falling back 105,662 both (-check replays every body it checks); the
+first reasons diff alike (133 -> 1). **The one left** (a DIAG, 6f20142c/f21c69b9, reverted in 1fd2501c/c06ee1a7, over
+Templates.cpp's unit): `std::operator!=<basic_string<char>>(const vector<basic_string<char>> &, const vector<...> &)` -
+include/vector's `!(a == b)`, both operands a class not bound. **Why** (a second DIAG, 42d115d5, reverted in 55cd033a, over a
+four-line `vector<string> != vector<string>` probe, -check): operatorOperands gets classBound **true** - T is bound to a class,
+`basic_string<char>` - so boundObjectType takes `substitute`, and both operands come out `const vector<$T0>`, incomplete. f38b09a2's
+`need` covers only classBound false; the operand's class here is one the read names over the parameter (`vector<T>`), not T.
+The next step, by name: boundObjectType by `need` where the read's type is over the parameters (overRead) whatever classBound.
+**Gates on 2e95b2e5 (Windows):** cl /W4 /WX 0 warnings (both trees); **exclusions --check 131 sites, 0 uncited, 0 stale**
+(outside 554 = baseline, broken 95, arm64 4 - the merge's re-pointing holds); **ast-residue --check passes** (lower than the
+baseline: ExprPtr, node-casts, node-refs; no raise); **run.sh 1,443 passed, 0 failed plain and under `-templates=subst`** (1,065
+printed, 374 refused as recorded); **overload.sh 46 agreed, 0 differed both ways**; the probe `template-subst-classopscalar`
+= .expected plain and under the flag at default, -O0, -O1, -O2.
+**Owed by name:** the one `==` body left; identical four targets both ways, the x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
