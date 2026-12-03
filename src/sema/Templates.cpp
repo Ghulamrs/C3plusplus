@@ -2884,7 +2884,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
         for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
             classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
-        if (classRef) return "a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee " + calleeShape(call, s);
+        if (classRef) return std::string("a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
         (*members)[results[q]] = (*members)[callee.v] = full;
     }
