@@ -14135,6 +14135,19 @@ boundUnary's reason in the census row; then the typed tree's argument typing of 
 **Owed by name:** the 43; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror,
 subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
 
+## R5, slice R5-d: unary `*` of a bound class (step 14) (lane m8r5d20, 2026-12-04)
+
+Base ffd40acd, Windows only (cl); log `boxkit/m8r5d20-handover.md`, scripts `boxkit/m8r5d20-{c,wb,ws,b}.sh`. **No measure: the
+box never ran a job of this lane.** GATE-WINDOWS-BUSY.txt (the w74 gate) stood from 00:28:50 past 01:08:42; both drivers' waits
+ran out at 80 turns and refused, starting nothing (REF ffd40acd not built). **Written, unmeasured, reverted (src/ = ffd40acd's):**
+aff6646d/32ceaf27 (e1703ee6 and its .expected back); 77cf6a4c (+6/-4, Templates.cpp): substShape returns boundUnary's own reason
+for a `*a` over a bound object instead of operatorShape's row (the DIAG, kept as the row's text), and callArgTypes takes a `*a`
+boundUnary chose (`calls` has it) as a call passed, typed by chosenReturn - aimed at the 2 "an argument the typed tree does not
+type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's clang). Reverted by ce934e19, 34fc2d53, 618ea4c2,
+62c6691a. **Next, by name:** `git revert 62c6691a 618ea4c2 34fc2d53 ce934e19`, build REF ffd40acd and NEW, census without -check
+by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
+step 13's. No accepted lines, no wave-expected rows.
+
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
