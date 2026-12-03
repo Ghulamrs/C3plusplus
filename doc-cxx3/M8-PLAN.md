@@ -14070,6 +14070,38 @@ printed, 374 refused as recorded); **overload.sh 46 agreed, 0 differed both ways
 = .expected plain and under the flag at default, -O0, -O1, -O2.
 **Owed by name:** the one `==` body left; identical four targets both ways, the x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: step 12 (lane m8r5d18, 2026-12-03)
+
+Base e721935f, Windows only (cl); REF = e721935f; log `boxkit/m8r5d18-handover.md`, scripts `boxkit/m8r5d18-{c,wb,ws,q,q2}.sh`.
+**5a0ac7d7 (src/ +22 lines, Templates.cpp/.h):** boundObjectType (1) types a read type over the parameters by `need` whatever
+classBound - include/vector's `!(a == b)`, T bound to `basic_string<char>`, whose `const vector<$T0>` `substitute` left incomplete
+(step 11's named next step); (2) gives `*f()` / `f()[i]`, f returning a pointer to a complete class under the binding, that class;
+(3) gives `o.p[i]`, `*o.p`, `this->p[i]` - a bound object's pointer member - the pointee class (`memberElement`, new). So
+boundAssign's `copyAssignFor` and operatorOperands' resolveOperator reach them. Probe `template-subst-elemassign` (813901ca; clang
+19.1.5's .expected on the box, ledger 4/4, rest 0): `*at() = x`, `at()[i] = x`, `this->p_[i] = x`, `b.p_[i] = *b.p_` over a class
+with a user operator= and over a trivially copied one, and `Vec<P> != Vec<P>`; = .expected plain and under `-templates=subst` at
+default/-O0/-O1/-O2; under -check REF replays 8 of its bodies, NEW none (made 3 equal, member 7 equal, subst 3 covered).
+765fb9d5: EXCLUSIONS' five Templates.cpp citations +22 by text (4742, 4794, 5499, 7010, 7306).
+**THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, NEW 813901ca and REF e721935f over REF's 102
+sources, all rc 0): without -check falling back 19,981 -> 19,980 (-1): "binary `==` left, its operand a reference of a class
+not bound" 1 -> 0 (the last include/vector `operator!=` made); every other first-reason row equal, none rose.** Classes 81,498
+made / 0 replayed both; frame differ 0 both. **The rows the brief named, at REF e721935f:** `=` to an element of a call - **0**
+(bdc405c3's 54 were gone before this step; the probe's three such bodies are made now); `=` to an element of a member **32 -> 32**;
+unary `*` of a bound class's name **43 -> 43** (an overloaded `operator*` - not tried). **Why the 32 stay** (a census probe over
+`std::string::swap`, the box): include/string:143 `small_[i] = o.small_[i]; o.small_[i] = c;` - the element of a *scalar* `C`
+array member; memberElement takes pointer members only, so boundObjectType falls to `unnamed` and the census counts a char as a
+class's object (step 10's over-count kind). The next step, by name: memberElement answers an array member's element too, and
+boundObjectType answers null without `unnamed` where that element is no class.
+**-check (NEW and REF):** classes 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"
+both; falling back 105,667 both; the first-reason tables of each census differ on the box in one line (the `==` row).
+**Gates (Windows, the trees built from 813901ca; src/ = 765fb9d5's):** cl /W4 /WX 0 warnings (both trees); **run.sh 1,444
+passed, 0 failed plain and under `-templates=subst`** (1,066 printed, 374 refused as recorded; +1 the probe); **overload.sh 46
+agreed, 0 differed both ways**; **exclusions --check on 765fb9d5's file 131 sites, 0 uncited, 0 stale** (outside 554 = baseline,
+broken 95, arm64 4); **ast-residue --check passes** (lower than the baseline: ExprPtr, node-casts, node-refs; no raise).
+**Owed by name:** the 32 (above) and the 43; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile,
+g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
