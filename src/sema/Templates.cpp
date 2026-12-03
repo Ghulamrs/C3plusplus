@@ -1703,8 +1703,10 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     syntax::NodeId o = st.child(id, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     // `(T *)f(n)`: the walk reaches the cast before it chooses f, so it is asked again over the chosen calls (castsAfter).
-    if (pointer && calls == nullptr && castsHeld_ != nullptr && st.node(o).kind == syntax::Kind::Call && (v == nullptr || p_.dependentType(v)))
-        return castsHeld_->push_back(id.v), std::string();
+    if (pointer && calls == nullptr && castsHeld_ != nullptr && st.node(o).kind == syntax::Kind::Call && (v == nullptr || p_.dependentType(v))) {
+        castsHeld_->push_back(id.v);
+        return std::string();
+    }
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
