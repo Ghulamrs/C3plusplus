@@ -7750,6 +7750,10 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             return "replayed: a function template's call its class's member of the name may hide";
     const std::string asked = requestAll(cls, &requests, s, &made->calls, nullptr);
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
+    // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap lays a slot its read never had.
+    for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
+        if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept)
+            return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
     return "covered: typed under the class's binding beside the replay";
