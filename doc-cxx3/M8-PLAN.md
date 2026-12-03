@@ -13778,3 +13778,26 @@ value node with `enumEnd` as `close`; a braced initialiser keeps no node (3R-d),
 `;`/`,` answers it. Then classShape's 8 (step 3's plan: ownId -2, the two scans -6 together).
 **Owed:** Linux's list (identical four targets both ways, the x86_64-linux censuses, the FULL self-compile - the parser changed -
 g++ -Werror, subst.sh, comments/memory gates); names.sh.
+
+## R5, slice R5-c: an rvalue-reference argument (step 24) (lane m8r5c39, 2026-12-03) - not made, reverted
+
+Base main 549c76da, Linux only, REF a g++ build of 549c76da; log `boxkit/m8r5c39-handover.md`, scripts `boxkit/m8r5c39-*.sh`.
+**THE MEASURE (x86_64-linux, 102 units rc 0, classes 81,521 made / 0 replayed): without `-check`, REF 549c76da 51,521 = NEW
+0134cc6a 51,521** (members 12,266, sfinae-trials 35,078, functions 1,122, member-templates 1,404, defaults 986, constexpr-ahead
+665 equal) - **no body made.** **The rows now:** m8r5c32's 657 was x86_64-windows over cc842014's sources; at 549c76da on
+x86_64-linux the `-check` census (REF over its own sources: falling back 105,516, frame differ 0, made differ 311) holds **2**
+"a dependent-name call of a member: a call a function template may answer over a call returning an rvalue reference or
+nothing"; the other rows naming rvalues are 15 + 12 + 2 class prvalue/array rows (not this door). Without `-check` the census
+prints door-level reasons only (sfinae, member-template, default, constexpr-ahead): no body row is visible there.
+**Tried (a77de8cc, 0134cc6a):** callArgTypes took a call returning a scalar's `T &&` as an xvalue of T, its cv kept - what
+useReference's deref and deductionArgType give the replay - so rankedBest and memberCallOn rank it with `lvalue` false
+([over.ics.rank]/3.2.3, [over.ics.ref]); void and a class xvalue refused, split by name. g++ -Werror rc 0; FULL self-compile
+stage 0 102 of 102; run.sh 1,466 passed, 0 failed plain and under `-templates=subst`. **Why it made nothing (the exact
+reason):** a call returning `T &&` - `std::move(x)`, or any function handing an xvalue back - takes its operand by
+reference, and the call door refuses that call itself first ("a call of a function over a class, a reference or variadic
+arguments; its callee a free function"), so the outer call never sees a chosen inner call. The probe (`add(x, take(w))`,
+`add(x, std::move(w))`, `add(x, keep(w))` in `Acc<T>`; g++ `29 3` / `109 2`) showed it: REF = NEW at -O0/1/2 under the check,
+its 3 bodies refused at the inner call. **Reverted** (28f95e55, 57012311); src/, tests/ and docs/ are 549c76da's.
+**Next, by name:** the inner call - a function template returning `T &&` over a forwarding or `T &` parameter bound to an
+lvalue (std::move, std::forward) - made by the free-function door (lane m8r5c38's row, frozen here); then this step's
+callArgTypes rule, whose 2 rows on x86_64-linux do not repay it alone. Owed: cl, names.sh, overload.sh, clang's .expected.
