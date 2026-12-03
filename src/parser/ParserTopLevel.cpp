@@ -988,58 +988,9 @@ void Parser::topLevel(Program &program) {
                         lookup_.functions_[(*set)[k]].refThis == refThis &&
                         classes_.sameParameters(lookup_.functions_[(*set)[k]].params, params))
                         declared = true;
-            if (!declared) {
-                const Type *fnType =
-                    types_.functionType(d.type, params, variadic);
-                // Itanium spells the pattern - `RK1VIXT_EE`, the parameter as T_ - and Microsoft
-                // the substituted signature, the split a free function template already makes.
-                const Type *patternFn = memberTemplatePattern_ != nullptr ? memberTemplatePattern_
-                                                                           : fnType;
-                // `template <class T> static T f(T)`: no `this`, and cl spells it S, K or C.
-                const bool staticTemplate = sc == StorageStatic || memberTemplateStatic_;
-                const char code = memberTemplateAccess_ == Access::Public ? (staticTemplate ? 'S' : 'Q')
-                                : memberTemplateAccess_ == Access::Protected ? (staticTemplate ? 'K' : 'I')
-                                                                             : (staticTemplate ? 'C' : 'A');
-                const bool ctor = d.name == localOf(d.qualifier);
-                std::string sym, why, c2;
-                bool ok;
-                if (ctor && target_.microsoftNames())
-                    ok = microsoftConstructorTemplateName(d.qualifier, memberOf, linkage_.manglingType(fnType),
-                                                          memberTemplateArgs_, code, &sym, &why);
-                else if (ctor)
-                    ok = itaniumConstructorTemplateName(d.qualifier, memberOf, patternFn,
-                                                        memberTemplateArgs_, true, &sym, &why) &&
-                         itaniumConstructorTemplateName(d.qualifier, memberOf, patternFn,
-                                                        memberTemplateArgs_, false, &c2, &why);
-                else if (target_.microsoftNames())
-                    ok = microsoftMemberTemplateName(d.qualifier, memberOf, d.name,
-                          fnType, memberTemplateArgs_, code, constThis, refThis, &sym, &why);
-                else
-                    ok = itaniumMemberTemplateName(d.qualifier, memberOf, d.name,
-                          patternFn, memberTemplateArgs_, constThis, refThis, &sym, &why);
-                if (!ok && patternBody_) sym = sema::Linkage::patternSymbol(key, fnType, constThis, refThis);      // read, never emitted
-                else if (!ok)
-                    src_.fail(d.pos, "'" + key + "' cannot be given a name the "
-                                     "linker can hold: " + why);
-                if (!c2.empty()) constructorC2_[sym] = c2;
-                // **Under two keys, as a free specialization is.**
-                lookup_.functionIndex_[d.qualifier + "::" + d.name]
-                    .push_back(lookup_.functions_.size());
-                // One key when they meet: `Box<M>`'s constructor template at U = M is `Box<M>::Box<M>`.
-                if (key != d.qualifier + "::" + d.name) lookup_.functionIndex_[key].push_back(lookup_.functions_.size());
-                lookup_.functions_.push_back(Signature{
-                    memberTemplateName_, sym, d.type, params, variadic, false,
-                    d.pos, false, d.qualifier, constThis,
-                    memberTemplateAccess_, false });
-                lookup_.functions_.back().fromTemplate = true;
-                lookup_.functions_.back().isStaticMember = staticTemplate;
-                lookup_.functions_.back().refThis = refThis;
-                // **The defaults its parameter list just read.**
-                if (!pendingDefaults_.empty()) {
-                    defaultArgs_[sym] = pendingDefaults_;
-                    defaultArgNamespace_[sym] = definitionNamespace_.empty() ? namespaceStack_ : definitionNamespace_;
-                }
-            }
+            if (!declared)
+                declareMemberSpecialization(d.qualifier, memberOf, d.name, d.type, params, variadic, constThis, refThis,
+                                            sc == StorageStatic || memberTemplateStatic_, d.pos);
         }
         if (const std::vector<std::size_t> *set = lookup_.overloadsOf(key)) {
             for (std::size_t k = 0; k < set->size() && member == nullptr; k++) {
@@ -2297,6 +2248,54 @@ std::size_t Parser::declarationEnd(std::size_t from) const {
     return tokens_.size();
 }
 
+// A member template's specialization registered under `memberTemplateName_`: by its replayed definition, or (R5 step 3)
+// by a formed trial from its substituted signature, its body owed.
+void Parser::declareMemberSpecialization(const std::string &qualifier, const Type *memberOf, const std::string &name,
+                                         const Type *returns, const std::vector<const Type *> &params, bool variadic,
+                                         bool constThis, RefQual refThis, bool staticTemplate, std::size_t pos) {
+    const std::string key = qualifier + "::" + memberTemplateName_;
+    const Type *fnType = types_.functionType(returns, params, variadic);
+    // Itanium spells the pattern (`RK1VIXT_EE`, T_), Microsoft the substituted signature, as a free function template does.
+    const Type *patternFn = memberTemplatePattern_ != nullptr ? memberTemplatePattern_ : fnType;
+    // `template <class T> static T f(T)`: no `this`, and cl spells it S, K or C.
+    const char code = memberTemplateAccess_ == Access::Public ? (staticTemplate ? 'S' : 'Q')
+                    : memberTemplateAccess_ == Access::Protected ? (staticTemplate ? 'K' : 'I')
+                                                                 : (staticTemplate ? 'C' : 'A');
+    const bool ctor = name == localOf(qualifier);
+    std::string sym, why, c2;
+    bool ok;
+    if (ctor && target_.microsoftNames())
+        ok = microsoftConstructorTemplateName(qualifier, memberOf, linkage_.manglingType(fnType),
+                                              memberTemplateArgs_, code, &sym, &why);
+    else if (ctor)
+        ok = itaniumConstructorTemplateName(qualifier, memberOf, patternFn, memberTemplateArgs_, true, &sym, &why) &&
+             itaniumConstructorTemplateName(qualifier, memberOf, patternFn, memberTemplateArgs_, false, &c2, &why);
+    else if (target_.microsoftNames())
+        ok = microsoftMemberTemplateName(qualifier, memberOf, name, fnType, memberTemplateArgs_, code, constThis, refThis, &sym, &why);
+    else
+        ok = itaniumMemberTemplateName(qualifier, memberOf, name, patternFn, memberTemplateArgs_, constThis, refThis, &sym, &why);
+    if (!ok && patternBody_) sym = sema::Linkage::patternSymbol(key, fnType, constThis, refThis);      // read, never emitted
+    else if (!ok)
+        src_.fail(pos, "'" + key + "' cannot be given a name the linker can hold: " + why);
+    if (!c2.empty()) constructorC2_[sym] = c2;
+    // **Under two keys, as a free specialization is.**
+    lookup_.functionIndex_[qualifier + "::" + name].push_back(lookup_.functions_.size());
+    // One key when they meet: `Box<M>`'s constructor template at U = M is `Box<M>::Box<M>`.
+    if (key != qualifier + "::" + name) lookup_.functionIndex_[key].push_back(lookup_.functions_.size());
+    lookup_.functions_.push_back(Signature{
+        memberTemplateName_, sym, returns, params, variadic, false,
+        pos, false, qualifier, constThis,
+        memberTemplateAccess_, false });
+    lookup_.functions_.back().fromTemplate = true;
+    lookup_.functions_.back().isStaticMember = staticTemplate;
+    lookup_.functions_.back().refThis = refThis;
+    // **The defaults its parameter list just read.**
+    if (!pendingDefaults_.empty()) {
+        defaultArgs_[sym] = pendingDefaults_;
+        defaultArgNamespace_[sym] = definitionNamespace_.empty() ? namespaceStack_ : definitionNamespace_;
+    }
+}
+
 void Parser::topLevelRecovering(Program &program) {
     if (src_.keepGoing() == 0) { topLevel(program); return; }
     const std::size_t start = at_;
@@ -2334,6 +2333,7 @@ Program Parser::parse() {
     for (int pass = 0; pass < 64; pass++) {
         const std::size_t had = program.functions.size();
         tmpl_.instantiatePending();
+        tmpl_.replayOwedMembers();
         classes_.defineImplicitFunctions();
         if (program.functions.size() == had) break;
     }

@@ -1,3 +1,4 @@
+1 class-members | '' is a function template and no specialization of it could be made for these arguments
 1 member-templates | '' is a member function template and '' cannot be worked out from this call: '' does not give a valu
 1 member-templates | a call with a dependent argument, which would instantiate its callee
 1 member-templates | a cast from '' to '' - the two classes are unrelated and '' has no conversion function to '', so the
@@ -11,11 +12,11 @@
 4 | an array whose bound depends on a template parameter
 2 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=14301 read=14301 unread=0 shape=12
-door functions bodies=4179 read=4166 unread=13 shape=55
-door member-templates bodies=569 read=566 unread=3 shape=6
+door class-members bodies=14331 read=14330 unread=1 shape=12
+door functions bodies=4203 read=4190 unread=13 shape=55
+door member-templates bodies=575 read=572 unread=3 shape=6
 door out-of-line bodies=55 read=54 unread=1 shape=1
-door partial-members bodies=697 read=697 unread=0 shape=0
+door partial-members bodies=705 read=705 unread=0 shape=0
 shape chrono:37:4
 shape deduce-through-function-type.cpp:7:34
 shape direct-init-scalar.cpp:48:28
