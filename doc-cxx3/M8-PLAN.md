@@ -14262,3 +14262,27 @@ rule): NEW 19,439 vs REF 20,118 (-679)** - members 11,317 (-671), sfinae-trials 
 Gates not run on it: static, self-compile, identical, run.sh, subst.sh. **Next, by name:** the noexcept member's made frame against
 the replay's at e@32 (swap's three `std::swap` calls: the replay's unnamed slot - a noexcept region's, or a call's) - mend
 the made frame or refuse that shape by name, then the census again. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-c: std::move under the binding, the frame's three shapes refused (step 29b) (lane m8r5c48, 2026-12-03)
+
+Base m8-r5c39 06771b5c, Linux only, REF a g++ build of main 0cfdeae7; log `boxkit/m8r5c48-handover.md`, scripts
+`boxkit/m8r5c48-{ship,chain,gate}.sh`. ced6f753 puts 8ba0588a's src/ docs/ tests/ back (step 29 as m8r5c46 had it). The three
+shapes, seen on one probe (`boxkit/m8r5c48-q.cpp` under `-check=templates`): **function::swap** is a noexcept member whose
+requested `std::swap` calls may throw - the replay's [except.spec]/9 wrap lays a slot the read never had (bodyNamed: "noexcept
+mayThrow=3", no pads); ff70fbd3 refuses it in memberShape after requestAll, "replayed: a noexcept member's deduced call that may
+throw, which the replay wraps". **vector::insert (:241) and insertMoved (:296)**: at `new (p) T(std::move(x))` of a class its
+constructor builds the replay lays two unnamed slots (a@76 a@88, a@36 a@48) the read never laid; 96410386 refuses it in
+placedAfter, "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid" (a class
+with no copy or move constructor stays made by its bytes). Both are census reasons, not user refusals: no EXCLUSIONS line.
+**The `-check` census, NEW vs REF over NEW's sources:** frame differ **0** (REF 0), equal 55,931 (REF 54,653); made differ 311
+= REF; classes 81,537 made, 0 replayed, both. **Without `-check` (new census rule): NEW 19,467 vs REF 20,119 (-652)** - members
+11,337 vs 11,989 (-652: of m8r5c46's 671, 652 stay made), sfinae-trials 3,950 = REF (m8r5c46 -8), the rest equal; 102 units rc 0
+both. src/ +94 -14 over 06771b5c (Templates.cpp, Templates.h, Typing.cpp). **Gates on d0f06a8c's src/:** the FULL self-compile,
+stage 0 102 of 102; static with --check: exclusions 0 uncited / 0 stale (d0f06a8c re-points five citations +8, each line read),
+comments 0 over, memory-gate lower, ast-residue all down (ExprPtr 2012), replay-residue tokens 15 at-jumps 14 binds 24 trials 6;
+g++ -Werror build rc 0, no warning; probes template-subst-move-placed and -placement-class = g++ at -O0/1/2 plain and under the
+flag (move-placed's D and C members now replay by the new reason, its P stays made). **Not run in the hour (the slots shared
+with m8r5c47 and m8r5c49; my builds queued 17 minutes):** identical four targets -O0/1/2 plain and under -templates=subst,
+run.sh both ways, subst.sh, probe -xvalue-arg. So **not yet kept by the brief's rule** - the commits stand on m8-r5c39 for
+those gates to decide. **Next, by name:** those five on d0f06a8c; then making the two shapes' frames match instead (the
+read's step for the wrap's slot, and for placement's two). Owed: cl, names.sh, overload.sh, clang's .expected.
