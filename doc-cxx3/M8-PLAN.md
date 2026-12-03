@@ -14296,3 +14296,41 @@ re-run at e3c560f6 in the hour, owed. The lowering's 554/95 sites 0 uncited, 0 s
 run.sh and overload.sh under the flag, exclusions at e3c560f6 against 9b97e7fd; Linux's list (identical
 four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates);
 names.sh (the probe's constructors are in-class: a constructor template defined out of line takes the replay).
+
+## R5: sfinae-trials, a constructor template's partial order (step 5) (lane m8r5s6, 2026-12-04)
+
+Base 393a4fba, Windows only; commits 4d01d02e, 1995b2a2 (the case, the open entry), de3ada91 (EXCLUSIONS.md), f79bf2c2,
+bd2e90f5, this entry; log `boxkit/m8r5s6-handover.md`, scripts `boxkit/m8r5s6-{wb,wj,wr,wp,ws,cen,chain0..4}.sh`. src/ +6 / -1 (ParserTopLevel.cpp,
+Templates.cpp, Overload.cpp).
+
+**THE MEASURE** (x86_64-windows, cl builds, case `tests/cases/template-subst-partialorder`: `template<class T> Box(T)` beside
+`Box(T *)` called with `int *` and `const int *`, `pick(T)`/`pick(T *)`, a class template's constructor pair): clang 19.1.5 `1 2 2 /
+1 2 2 / 5 6`. **main 0cfdeae7, e3c560f6 and 393a4fba all refuse it, plain AND under `-templates=subst`, at -O0/1/2: "this call to
+'Box::Box' is ambiguous"** - not a subst defect and not the branch's: no commit brought it. `Overload::betterCandidate` orders two
+template specializations by `moreSpecializedFunction` only when both Signatures carry `pattern`; ordering by pattern came with
+8ee8a77c (2026-09-19) for free function templates, and `declareMemberSpecialization` (the replay's branch, and step 3's formed
+path since 6211d973) never set it. **4d01d02e: the specialization keeps `memberTemplatePattern_` as `pattern`** (matchPattern grows
+partial ordering's binding, sized by the function's parameters, where a layered member's index passes it): the case = clang both
+ways at -O0/1/2 (tree 4d01d02e + the case). **f79bf2c2: Order::atLeast compares referents with top-level cv dropped,
+[temp.deduct.partial]/5-7** - run.sh plain on 4d01d02e failed `constructor-template-ambiguous` (`S(T)` beside `S(const T &)`,
+clang ambiguous), which the ordered members now took as `const T &`.
+**Found, not mended (tests/open/template-member-partial-order, clang `2 1 2 2 2 2`):** a call of a member function template
+(not a constructor) takes the FIRST of the name's templates that deduces - `Parser::memberTemplateCall`, ParserTemplate.cpp's "The
+first of the name's templates that deduces is the one called" - with no overload resolution at all; `take(T)` beside `take(T *)`
+with `int *` answers 1 silently (declared the other way round, 2), const, non-const and static, plain and subst, at 393a4fba as
+now. Owed: rank the deducing ones (instantiateViableMemberTemplates and resolveOverload with the object, as constructors are).
+
+**Gates.** On 4d01d02e (plain): run.sh 1,445 passed, 1 failed (the one above; 1,068 printed, 373 refused as recorded);
+overload.sh 46 agreed, 0 differed; cl /W4 /WX 0 warnings (f 225 s). **run.sh under `-templates=subst` on 4d01d02e (the first
+measure of step 4's code under the flag, owed by m8r5s5): 1,443 passed, 3 failed** - constructor-template-ambiguous (above);
+**explicit-constructor-template-refused** compiled (9b97e7fd's formed constructor dropped `explicit`: `declareFormedMember` now
+marks it as `instantiateMemberTemplate` does, bd2e90f5, +1 line - **not built or run**); **member-template-body-chosen-refused**:
+the chosen formed constructor's body error is reported without "- in the instantiation of 'W<int>::W<int>'" (the owed body's
+error is a plain refusal, not the SubstitutionFailure `replayOwedMembers` wraps) - 9b97e7fd's, not mended, owed. On f79bf2c2: cl /W4 /WX 0 warnings (m 225 s). **Not run on
+f79bf2c2: the case, run.sh both ways, overload.sh both ways, the censuses** - the coordinator's gate m6dw74g took the box at 00:28
+(GATE-WINDOWS-BUSY.txt) and held it past the hour. `tools/exclusions --check` (tree 4d01d02e with de3ada91's document): 131 sites,
+**0 uncited, 0 stale** (52 re-pointed by text: 49 parser lines moved before this branch, ParserTemplate +6, ParserType +7,
+ParserTopLevel -49, and 4d01d02e's own line); lowering 554/95 0/0; ast-residue below its baseline. **Owed:** everything above on
+bd2e90f5 (its build; the case at -O0/1/2 both ways, run.sh and overload.sh both ways, the -check and plain censuses NEW/REF over the same
+sources); Linux's list (identical four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh
+with the ceiling, static gates); names.sh.
