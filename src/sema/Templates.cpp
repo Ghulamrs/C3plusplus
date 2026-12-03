@@ -1641,6 +1641,51 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     return std::string();
 }
 
+// R5-d step 13: `*a`, a boundObject's complete class with an overloaded operator* - chooseOperator's one-operand pick, as the read's
+// resolveOperator, where no template of that name deduces; returning a scalar or a reference to one. On `calls`, a member's on `members`.
+std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
+                                  std::map<std::uint32_t, const Type *> *members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *l = st.node(id).count == 1 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    if (l == nullptr || !l->unqualified()->isComplete()) return "a unary operator over a class's object other than of a class lvalue by name, `*p` or `p[i]`";
+    const std::string name = "operator" + st.text(id);
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
+    const std::vector<const Type *> argTypes(1, p_.types_.referenceTo(l));
+    for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
+            return "a unary operator over a class's object a function template of that name deduces for, which the replay instantiates";
+    }
+    const Type *declaring = p_.declaringClassOf(l->unqualified(), name);
+    if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
+        return "a unary operator over a class's object its class declares a member template of, which the replay instantiates";
+    RankedArgument a;
+    a.type = TypeTable::id(l), a.lvalue = true;
+    std::size_t chosen = 0;
+    std::string ambiguous;
+    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, nullptr, &chosen, &ambiguous);
+    if (choice == OperatorChoice::None || !ambiguous.empty()) return "a unary operator over a class's object no one operator answers, which the replay refuses";
+    const Signature &f = p_.lookup_.functions_[chosen];
+    const bool member = choice == OperatorChoice::Member;
+    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    if (f.variadic || f.deleted || f.fromTemplate || ret->isVoid() || !ret->isScalar() || f.params.size() != (member ? 0u : 1u) ||
+        (!member && (!f.params[0]->isReference() || f.params[0]->isRValueReference() || f.params[0]->referent()->unqualified() != l->unqualified() ||
+                     (l->isConst() && !f.params[0]->referent()->isConst()))))
+        return "a unary operator over a class's object whose operator takes other than a reference to its class or returns other than a scalar";
+    if (!member) { (*calls)[id.v] = chosen; return std::string(); }
+    const Type *owner = p_.lookup_.findMemberOwner(l->unqualified(), name);
+    if (owner != l->unqualified()) return "a unary operator over a class's object its base declares, whose conversion the replay lays a slot for";
+    if (f.access != Access::Public || f.isVirtual || f.isStaticMember || f.refThis != RefQual::None)
+        return "a unary operator over a class's object whose member operator is other than public, non-virtual and unqualified";
+    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
+    (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
+    return std::string();
+}
+
 // A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
 // one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
 std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) {
@@ -2681,6 +2726,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                                            boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
             std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
+                            : n.kind == Kind::Unary && n.count == 1 && p_.syntaxTree_.text(id) == "*" &&
+                              boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ? boundUnary(id, s, classBound, calls, members)
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
