@@ -13884,19 +13884,6 @@ argument, whose conversions the read does not ask" (REF 145): an operator() nobo
 call would emit ahead of the replay (step 28's unordered-map order). Owed by name: cl, names.sh, overload.sh, clang's
 `.expected` (the probe's is hand-written).
 
-## R5, slice R5-c: a function object's first call (step 28d) (lane m8r5c51, 2026-12-04)
-
-Base m8-r5c38 cafa32b5, Linux only, REF a g++ build of cafa32b5; log `boxkit/m8r5c51-handover.md`, scripts `boxkit/m8r5c51-*.sh`.
-**Why the made call emitted std::hash's operator() early** - DIAG 632a2560 (reverted ff5b4a0e; a trace of the first use, the
-gate as an environment switch), unordered-map -O0 under the flag: REF's first use is the replay of `__hash_table::find`'s
-`const size_t i = h_(k) % nb_;` - a const local's fold, which makes the held operator() nested in find
-(Constexpr::instantiateForConstant), so it is emitted just before find. With the gate off the made find never reaches it:
-instantiatePending's foldsHeld block made a covered member's held fold callee at shape time, ahead of the whole batch.
-**565bba70:** memberCallOn's functor gate goes (fbc9b69d's `used` rule and step 28b's two functor texts: a function object's
-call ranks as any member call); the held fold callee is made in madeMember, just before its caller as the replay's fold makes
-it (the caller's start alignment taken before it); EXCLUSIONS' five Templates.cpp citations -5 (4723 4775 5480 6991 7287).
-RESULTS
-
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
