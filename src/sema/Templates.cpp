@@ -2299,10 +2299,11 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
-    const bool functor = name == "operator()";     // step 28b: a function object's call keeps the scalar rule (std::hash's, owed)
+    bool fresh = name == "operator()";     // step 28d: an operator() not used yet, over a class or a reference, as the body replayed before
+    for (std::size_t k = 0; k < set->size(); k++) fresh = fresh && !p_.lookup_.functions_[(*set)[k]].used;
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
-        if (functor && !given.back()->isScalar()) return "a member call on a bound class over a class argument, whose conversions the read does not ask";
+        freshFunctor_ = freshFunctor_ || (fresh && !given.back()->isScalar());
         refs = refs || !given.back()->isScalar();
     }
     std::vector<std::size_t> viable, cands;
@@ -2314,11 +2315,10 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
-            scalars = f.params[q]->isScalar() || (!functor && f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            scalars = f.params[q]->isScalar() || (f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            freshFunctor_ = freshFunctor_ || (fresh && !f.params[q]->isScalar());
             refs = refs || !f.params[q]->isScalar();
         }
-        if (!scalars && functor)
-            return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
         if (!scalars)
             return "a member call on a bound class beside a candidate over a class, an rvalue reference, a default, variadic arguments or another object qualifier";
         if (f.params.size() != given.size() || (obj->isConst() && !f.constThis && !f.isStaticMember)) continue;     // a static one has no object
@@ -4156,7 +4156,7 @@ void Templates::constantsHeld(const std::string &symbol, syntax::NodeId replay, 
 // read alone; false - and replayed - where the read leaves what the made function does not carry or a generator walks the Ast.
 bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member,
                                   const std::vector<std::string> *guards) {
-    if (std::string(p_.target_.name()) == "tms6747") return *why = "a target whose generator may walk the Ast body", false;
+    if (astTarget()) return *why = "a target whose generator may walk the Ast body", false;
     for (const Signature &f : p_.lookup_.functions_)     // slice 3w: its read kept the deleting form pushed beside it
         if (f.symbol == sp.symbol && f.isVirtual && f.name[0] == '~') return *why = "a virtual destructor, whose deleting form the replay emits", false;
     int raised = 0;
@@ -4222,6 +4222,11 @@ bool Templates::madeMember(const PendingBody &body) {
     sp.start = body.start;
     sp.symbol = p_.lookup_.functions_[body.which].symbol;
     const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
+    const int startAlign = p_.frameAlign_;
+    std::vector<std::string> held;     // step 28d: a held body its const fold calls, made here - just before its caller, as the replay's fold makes it
+    if (!astTarget()) foldsHeld(sp.symbol, &held);     // there the body replays, and its own fold makes them
+    for (std::size_t h = 0; h < held.size(); h++)
+        if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
     std::string why;
     Built built;     // its members' constructors noted and recorded as the replay's constructMember does
     std::vector<std::string> guards;
@@ -4234,7 +4239,7 @@ bool Templates::madeMember(const PendingBody &body) {
         p_.noteChosen(built[q].second.first);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.first, built[q].second.second, false, false });
     }
-    if (why.empty() && madeWithoutReplay(sp, s, p_.frameAlign_, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
+    if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
         replayCensus_["member: substituted with no replay"]++;
         return true;
     }
@@ -4685,6 +4690,7 @@ void Templates::instantiatePending() {
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
                     Bound made;
+                    freshFunctor_ = false;
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
@@ -4694,7 +4700,7 @@ void Templates::instantiatePending() {
                     }
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
                     std::vector<std::string> held;     // a held body its const fold calls is made now, ahead of the caller and not inside it
-                    foldsHeld(p_.lookup_.functions_[now[b].which].symbol, &held);
+                    if (!freshFunctor_) foldsHeld(p_.lookup_.functions_[now[b].which].symbol, &held);
                     for (std::size_t h = 0; h < held.size(); h++)
                         if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
@@ -8408,5 +8414,7 @@ const Type *Templates::temporarySignature(std::size_t f) const {
     ps.insert(ps.end(), s.params.begin(), s.params.end());
     return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
 }
+
+bool Templates::astTarget() const { return std::string(p_.target_.name()) == "tms6747"; }
 
 }   // namespace sema
