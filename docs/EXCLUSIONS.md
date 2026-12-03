@@ -157,23 +157,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5373`,
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5327`,
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5420`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:5462`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:7210`
+  `src/sema/Templates.cpp:7269`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6867`
-  `src/sema/Templates.cpp:6834`
-- **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6538`
-  `src/sema/Templates.cpp:7116`
-- **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6820`
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6914`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:6973`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1198`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -322,9 +313,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1709`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:4668`
-  deduced one does not - `src/sema/Templates.cpp:4622`
-  deduced one does not - `src/sema/Templates.cpp:4715`
+  deduced one does not - `src/sema/Templates.cpp:4757`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:870`
@@ -451,8 +440,6 @@ refused (CLAUDE.md, "The volatile sweep"):
 Two, from `pending[]` in `src/parser/Parser.cpp`, each refused **by name** at
 the three doors a keyword can arrive at - a name, an expression, a declaration:
 `src/parser/Parser.cpp:114`, `src/parser/ParserExpr.cpp:1392`,
-`src/parser/ParserType.cpp:2576`; `tests/cases/refused.cpp` holds one.
-`src/parser/Parser.cpp:114`, `src/parser/ParserExpr.cpp:1385`,
 `src/parser/ParserType.cpp:2589`; `tests/cases/refused.cpp` holds one.
 
     asm   export
@@ -536,9 +523,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:4616` - a template instantiating itself past
-- `src/sema/Templates.cpp:4570` - a template instantiating itself past
-- `src/sema/Templates.cpp:4663` - a template instantiating itself past
+- `src/sema/Templates.cpp:4705` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 

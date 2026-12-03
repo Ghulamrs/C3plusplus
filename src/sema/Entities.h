@@ -190,8 +190,7 @@ struct MemberRecord {
     std::vector<OutlineMark> outline;     // 3R-l step 7: its tokens namedLater asks, in order (logOutline, at the body's `}`)
 };
 
-// R3 3R-j: what a read class asked of its layout, kept at the read: `#pragma pack` at its head, an `alignas` read in it.
-// 3R-l step 9: the outline of its tokens before its first member declaration (all of them, if it has none).
+// R3 3R-j: a read class's `#pragma pack` and `alignas`; 3R-l step 9: its tokens' outline before its first member (all, if none).
 struct ReadHead { int pack = 0; bool alignasRead = false; std::vector<OutlineMark> outline; };
 
 struct TypedefName {
