@@ -14176,6 +14176,27 @@ type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's cl
 by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
 step 13's. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-d: `*` and `++` of a bound class (step 15) (lane m8r5d22, 2026-12-04)
+
+Base 6d0b847b (= **REF**, src/ = e8ca06d1's), Windows only (cl); log `boxkit/m8r5d22-handover.md`, scripts
+`boxkit/m8r5d22-{c,wb,ws}.sh`. Steps 13-14 back by `git revert 4d7f9dd1 7a935a3e 676802df ab26edd9 af99b335` (the DIAG stays
+out), then 154eeeb1 (= **NEW**): boundUnary takes an operator returning an lvalue reference to a complete class (or such a class
+with no destructor by value) beside void and scalars, and the `++`/`--` of a bound class's name, prefix (Unary) and postfix
+(Postfix: chooseOperator with an int beside the operand, the member's function type carrying it so the lowering passes its 0);
+Typer::boundCall, callsUsed and callArgTypes take a Postfix it chose (callsUsed a Unary too). f8cae4f5: five Templates.cpp
+citations +15, each line read. **THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, over REF's 102
+sources, all rc 0): without -check 18,338 -> 18,335 (-3).** Rows moved: "unary `*`, its operand a name of a bound class" 43 -> 0;
+"unary `--`, its operand a reference of a bound class" 2 -> 0 and "... a name of a bound class" 1 -> 0; **"binary `!=` left, its
+operand a name of a bound class" 0 -> 42** (all 43 now pass their `*`; 42 meet `it != end` next); "a local or a parameter of a
+class by value" (member) 26 -> 27. No other row moved. Classes 81,643 made / 0 replayed both. **-check, NEW and REF equal:**
+classes 0 replayed, frame differ 0, made differ 311 ("an exception specification or landing pads"), falling back 105,800.
+Probe template-subst-unaryderef with `walk`/`step` over a class iterator (`++it`, `it++`, `getx(*it)`, `*it` returning `Pt &`):
+the box's clang 19.1.5 printed the hand-written `3 7 4` (ledger 0); = .expected plain and flag at default/-O0/-O1/-O2.
+**Next, by name:** the 42 `!=` of two bound iterators (boundOperator's operands, a member `operator!=` over a class lvalue).
+GATES_LINE
+Owed to Linux: identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates, names.sh. No accepted lines, no wave-expected rows.
+
 ## R5, slice R5-d: unary `*` of a bound class (step 14, measured) (lane m8r5d21, 2026-12-04)
 
 Base a9efd3c6, Windows only (cl); log `boxkit/m8r5d21-handover.md`, scripts `boxkit/m8r5d21-{c,wb,ws}.sh`. e8ca06d1 merges main
