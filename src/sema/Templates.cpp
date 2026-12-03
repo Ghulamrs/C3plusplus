@@ -2792,7 +2792,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
         }
         bool asked = false;
-        for (std::size_t q = 0; q < requests->size(); q++) asked = asked || (*requests)[q].v == id.v;
+        for (std::size_t q = 0; q < requests->size(); q++)     // a requested call, or its callee (`std::move`), which requestAll records
+            asked = asked || (*requests)[q].v == id.v || (p_.syntaxTree_.node((*requests)[q]).kind == Kind::Call &&
+                                                          p_.syntaxTree_.child((*requests)[q], 0).v == id.v);
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
