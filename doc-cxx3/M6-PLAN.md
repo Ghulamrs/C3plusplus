@@ -5822,3 +5822,19 @@ an indirect callee, 280 ~function bodies made), m8-r5c28 (R5-c step 16's tail; s
 m8-3rl (R3 3R-l: replay-residue tokens 35 -> 31). **Self-host falling back (x86_64-linux, no -check, NEW vs main over the same
 sources) 55,370 -> 53,219;** classes made 81,318 -> 81,333, replayed 0. Gate names: the four new probes' inline C1/D1 forms
 (.nonames).
+
+**m6d-w71's wave landed, 2026-12-03 (gate m6dw71h at aa9f835e against main 149e40a5, its three winpass steps re-run with -k
+at b8d17534: 40 passed, 0 failed; 0 rows) - the tenth batch, four branches.** m8-r5d7 (R5-d step 7: a member type's
+functional cast, 556 `iterator(&head_, &head_)` bodies), m8-r5c30 (R5-c steps 21-22: functor calls, +52), m8-r5c28 (R5-c step
+20: the result slot of a bound member call's class return, read event 'M'), m8-3rl (R3 3R-l step 7: namedLater from the
+outline, replay-residue tokens 31 -> 23). Merge: substShape keeps m8-r5d7's passed loop after m8-r5c30's functor loop, whose
+calls it reads; memberFrame passes step 20's bound calls to layFrame. The pre-gate (Linux) found four faults, mended in
+4e694f0c: step 20's const-object skip dropped a static member function (template-subst-mcall's reason); a new ExprPtr local
+(2012 -> 2013, the residue only goes down - notePostfix reuses `n`); a comment over the cap; and run.sh and subst.sh racing in
+one tree (the pre-gate's script). Gate m6dw71g: names (one probe's inline C1/D1, .nonames) and identical x4 (w70's 12 rows the
+same now, wave-expected emptied) at aa9f835e; a judges' file changed after the gated commit fails `baselines`, so regated whole
+as m6dw71h. Its winpass MASM halves never ran: tools/windows/run-cases.cmd compiled verify-tools' MASM\src\assembler.cpp and
+src\encoder\Assembler.cpp into one /Fo folder - one assembler.obj on Windows, which cl /MP refused - once the shared
+verify-tools tree was re-created (2026-12-03 08:21, outside the coordinator's lanes); b8d17534 builds the encoder in a folder
+of its own (masm-enc). **Self-host falling back (x86_64-linux, no -check, NEW vs main over the same sources) 53,219 -> 51,521;**
+classes made 81,333 -> 81,521, replayed 0.
