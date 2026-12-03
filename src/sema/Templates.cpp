@@ -1542,12 +1542,12 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
 }
 
 // A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
-const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) const {
+const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local || r->second.type == nullptr) return nullptr;
-    const Type *t = substitute(s, r->second.type).type;
+    const Type *t = need(s, r->second.type).type;     // as callArgTypes types a local
     if (t != nullptr && t->isReference()) t = t->referent();
     return t != nullptr && !p_.dependentType(t) && t->isScalar() && !t->isMemberPointer() ? t : nullptr;
 }
@@ -1620,7 +1620,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
 
 // A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
 // one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
-std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) const {
+std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
