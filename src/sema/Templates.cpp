@@ -1622,6 +1622,8 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     if (!operands.empty()) return operands;
     const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
     const std::string name = "operator" + st.text(id);
+    if (prvalue && fnTemplates_.count(name) != 0)
+        return "a binary operator over a class's object and a call's class by value, a function template of that name beside it";
     const Type *declaring = l->isStructOrUnion() ? p_.declaringClassOf(l->unqualified(), name) : nullptr;
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
     for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
@@ -1630,8 +1632,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         Packs packs;
         std::string ignored;
         if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))     // step 3: asked as a call's (requestCall)
-            return prvalue ? "a binary operator over a class's object and a call's class by value a function template of that name deduces for"
-                 : declaring == nullptr ? std::string(DeducedCall)
+            return declaring == nullptr ? std::string(DeducedCall)
                                         : "a binary operator over a class's object a function template of that name deduces for beside a member operator";
     }
     if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
