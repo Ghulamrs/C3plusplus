@@ -14815,3 +14815,36 @@ its baseline. **The census without `-check`** (`-templates=subst`, d1f38256's 10
 constexpr-ahead 667); classes 81,650 made / 0 replayed both. **The `-check` census is owed** (another lane's census held the box
 06:08-06:20, so the hour reached only the pair above). **Owed to Linux:** identical four targets both ways (plain output may change only in the moved case), the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, step 4 back and the branch measured (step 10) (lane m8r5s11, 2026-12-04)
+
+Base m8-r5s1 fdef13b6 (the coordinator's `git revert c0554c5b`: step 4's constructor gate back - the user's word, 2026-12-04:
+keep the -4,099 and record the plain/subst difference as known), Windows only; commits c1732164, 19ec5b00, b4aaedf0, 7003eb66,
+this entry; log `boxkit/m8r5s11-handover.md`, scripts `boxkit/m8r5s11-{wb,wbg,wr,wr2,ws,chain0,chain1,chain2}.sh`. src/ +53 / -5
+(ParserTemplate.cpp +38/-4, Overload.cpp +15/-1).
+
+**Known and accepted, not chased:** under `-templates=subst`, thread-sleep-yield, template-subst-meminit-moved-template and
+library-cppparse-pieces at -O2 compile to other code than plain, because plain keeps what a losing constructor-template trial's
+replayed body instantiated (step 8's finding); every answer is the same.
+**THE MEASURE on fdef13b6 (x86_64-windows, cl builds NEW fdef13b6 / REF main 986df777, /W4 /WX 0 warnings both; the census
+`-templates=subst` without `-check` over fdef13b6's 102 sources, rc 0 each): falling back REF 16,698 -> NEW 12,599, -4,099:
+sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), member-templates 1,135 -> 375 (a constructor 1,057 ->
+297)**; members 9,517, functions 992, defaults 806, constexpr-ahead 667 equal - no part above REF's; classes 81,650 made / 0
+replayed both; frame/made differ 0 both. `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95 0/0);
+ast-residue below its baseline.
+GATES-FDEF13B6
+
+**(2) [over.ics.rank] before partial ordering, for member templates (c1732164, 19ec5b00).** `memberTemplateCall` took the more
+specialized pattern of those that deduced before any conversion was compared, so `take(T &)` beside `take(const T &)` on a
+non-const lvalue answered `const T &`. Now a fit no worse for every argument and better for one beats another - [over.ics.rank]
+/3.2.6, two deduced lvalue references to one type, the less const referent (`boundReferent`: a `cv T &` over a bare parameter,
+T's binding) - and level fits go to [temp.func.order]. That alone answered `T &` for a const lvalue too, where clang answers
+`const T &`: `Overload::moreSpecializedPattern` strips references and drops cv, so the two tied. It now applies [temp.deduct.partial]
+/9-10 to a tie both ways - of two reference parameters an lvalue one beats an rvalue one, then the more const referent is the more
+specialized - which reaches the free calls through `moreSpecializedFunction` too (one ordering). Case `tests/cases/template-member-ics-rank`
+(either declaration order, a class template's const members, a static member's second parameter): the box's clang `1 2 1 2` / `1 2 1 2`,
+cxx3-msvc on b4aaedf0 plain and `-templates=subst`, -O0/1/2, gnu and masm **12 of 12 = clang**; template-member-partial-order 12 of 12
+still; **overload.sh 46 agreed / 0 differed both ways**; exclusions 0/0 (ParserTemplate.cpp 2136 -> 2170, Overload.cpp 731 -> 745).
+GATES-B4AAEDF0
+**Owed to Linux:** identical four targets both ways (the three cases above excepted under the flag), the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
