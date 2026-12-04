@@ -2700,7 +2700,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 for (std::size_t k = 0; boundTo(s.to[q])->isStructOrUnion() && k < boundTo(s.to[q])->bases().size(); k++)
                     if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
             while (by != nullptr && by->isArray()) by = by->pointee();
-            if (by != nullptr && by->unqualified()->isStructOrUnion() && (classBound || overRead(v->second)))
+            // R5 step 32: a class the read named itself (`std::string s;` under T = a class): its constructor and destructor are the read's.
+            if (by != nullptr && by->unqualified()->isStructOrUnion() && overRead(v->second))
                 return "a local or a parameter of a class by value, which its constructor builds";
         }
         if (pass == 1) {
