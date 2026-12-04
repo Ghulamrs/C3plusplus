@@ -14259,6 +14259,24 @@ type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's cl
 by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
 step 13's. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-d: `!=` of a bound iterator and a member call (step 16) (lane m8r5d24, 2026-12-04)
+
+Base 30299622 (= REF main 986df777 + step 15's records); Windows only (cl); log `boxkit/m8r5d24-handover.md`, scripts
+`boxkit/m8r5d24-{c,wb,ws}.sh`. **(0) m8r5d23's owed gates at 30299622, x86_64-windows: run.sh under `-templates=subst` 1,452
+passed, 0 failed (alone); overload.sh 46/0 plain and under the flag; exclusions --check 0 uncited, 0 stale (SSA 554/95 =
+baseline); ast-residue --check below the baseline; cl /W4 /WX 0 warnings (REF and 30299622).** The -check census (30299622
+and REF) not run - the session was recalled; owed.
+**(1) The DIAG (8502f51f, reverted by b13067b4), census without -check over REF's 102 sources: 16,693, all 42 `!=` rows (19
+units) one story: `c.end()` IS a Call the read recorded, but its type stays dependent under the binding (substitute leaves the
+return dependent), so e277308e's classPrvalue answered null; boundMemberCall under the binding chooses a member returning the
+left's own class by value with no destructor.** So the 42 want classPrvalue to ask boundMemberCall where the record's type
+stays dependent. That change (a7246b21 + 9ad41ecf: e277308e and 31d7b7e1 re-applied, the boundMemberCall branch, probe
+`over(c, it)` with .expected `3 3 4` hand-written) was committed but never measured - the recall came during its build - and is
+reverted (062bc99b, 2bda2c71); src/ and tests/ = 30299622's. **Next, by name:** cherry-pick a7246b21 and 9ad41ecf, measure the
+census both ways against REF and the probe against the box's clang. Owed to Linux: identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh. No accepted
+lines, no wave-expected rows.
+
 ## R5, slice R5-d: step 15's records, and `!=` of bound iterators (step 16) (lane m8r5d23, 2026-12-04)
 
 Base e16f3773; 0d438217 merges main 986df777 (w75; main's EXCLUSIONS, its five Templates.cpp citations +64 by their text) =
