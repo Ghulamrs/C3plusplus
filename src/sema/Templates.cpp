@@ -1713,9 +1713,37 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
     if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
-        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
+        return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`" + diagRight(id, s, l, r);
     argTypes->push_back(p_.types_.referenceTo(l)), argTypes->push_back(p_.types_.referenceTo(r));
     return std::string();
+}
+
+// DIAG (to be reverted): why the right operand of a refused Binary is no class the read resolved.
+std::string Templates::diagRight(syntax::NodeId id, const Substituted &s, const Type *l, const Type *r) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (l == nullptr || r != nullptr || st.node(id).count != 2) return " DR(other)";
+    syntax::NodeId o = st.child(id, 1);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    if (st.node(o).kind != syntax::Kind::Call) return std::string(" DR(right ") + syntax::kindName(st.node(o).kind) + ")";
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator rr = p_.resolutions_.find(o.v);
+    std::string out = rr == p_.resolutions_.end() ? " DR(call, no record" : rr->second.what == Parser::Resolved::Call ? " DR(call, record Call" : " DR(call, record other";
+    if (rr != p_.resolutions_.end()) out += rr->second.type == nullptr ? " no type" : p_.dependentType(rr->second.type) ? " dependent type" : " type";
+    const syntax::NodeId callee = st.node(o).count != 0 ? st.child(o, 0) : syntax::NodeId();
+    if (!callee.valid() || st.node(callee).kind != syntax::Kind::Member) return out + std::string("; callee ") + (callee.valid() ? syntax::kindName(st.node(callee).kind) : "none") + ")";
+    out += (st.node(o).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 ? "; dependent" : "; not dependent";
+    const Type *obj = boundObjectClass(callee, s);
+    if (obj == nullptr) return out + "; member callee, object no bound class)";
+    std::size_t chosen = 0;
+    const Type *full = nullptr;
+    const std::map<std::uint32_t, std::size_t> none;
+    const std::string why = boundMemberCall(o, s, none, &chosen, &full);
+    if (!why.empty()) return out + "; boundMemberCall: " + why + ")";
+    const Type *ret = full != nullptr && full->isFunction() ? full->returns() : nullptr;
+    if (ret == nullptr) return out + "; chosen, no type)";
+    if (ret->isReference()) return out + "; chosen, returns a reference)";
+    if (!ret->unqualified()->isStructOrUnion()) return out + "; chosen, returns no class)";
+    return out + (ret->unqualified() != l->unqualified() ? "; chosen, another class" : "; chosen, the left's class") +
+           (ret->unqualified()->hasDestructor() ? ", with a destructor)" : ", no destructor)");
 }
 
 // chooseOperator's pick for two lvalues, taking `const`-fitting references to their own classes and returning a scalar or void;
@@ -2774,7 +2802,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             if (deref && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // boundUnary's own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
-                    return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
+                    return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s) +
+                           (binary ? " DIAG[" + why + "]" : std::string());
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
