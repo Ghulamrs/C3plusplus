@@ -4014,6 +4014,14 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
     madeCensus_[side.empty() ? "member: equal" : "member: differ: " + side]++;
     if (side == "its landing pads" && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's landing pads apart");
+    if (fromRead != "an exception specification or landing pads" || !shell.empty()) return;
+    // That body replays; what the comparison would need: the read's marks carried onto the made function, held as madeApart holds them.
+    const Function &f = readFns_[readFnAt_.at(body.start)];
+    Function &g = own.back();
+    g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec()); g.setHasLandingPads(f.hasLandingPads() || owed != 0);
+    g.setHasThis(f.hasThis()); g.setInline(!f.isStatic());
+    const std::string marks = madeApart(g, made[at]);
+    madeCensus_["member: replayed for its marks, carried: " + (marks.empty() ? std::string("equal") : "apart: " + marks)]++;
 }
 
 // **Step 2's shell**: a Function's records, made from the read's steps as laid - a parameter's and a
@@ -4065,8 +4073,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     const Type *r = returnLeaf(f->returns());
     if (r != nullptr && r->dependentExpr() != nullptr) return "a decltype return, which the replay works out";
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
-    // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's
-    g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(f->hasLandingPads());
+    if (f->isNoexcept() || !f->exceptionSpec().empty() || f->hasLandingPads()) return "an exception specification or landing pads";
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
     g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
@@ -4180,7 +4187,6 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());
     if (guarded || guardLaid_) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
-    if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
     p_.current_->functions.push_back(std::move(own.back()));
     for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
         if (p_.lookup_.functions_[q].symbol == sp.symbol) p_.lookup_.functions_[q].defined = true;
