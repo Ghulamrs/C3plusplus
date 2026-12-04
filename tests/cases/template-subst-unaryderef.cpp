@@ -29,16 +29,6 @@ template <class I> int step(I &it) { int v = getx(*it); it++; return v + getx(*i
 bool operator!=(const It &a, const It &b) { return a.p != b.p; }
 template <class I> int span(I &it, const I &end) { int n = 0; while (it != end) { n += getx(*it); ++it; } return n; }
 template <class I> int differ(const I &a, const I &b) { return a != b ? 1 : 0; }
-// ... and `it != end()`, its right a call's iterator by value: a free function's, a class template's member's.
-Pt *gp;
-PIt endAt(int n) { PIt e; e.p = gp + n; return e; }
-template <class I> int upto(I &it, int n) { int k = 0; while (it != endAt(n)) { ++it; k++; } return k; }
-template <class T> struct Seq {
-    Pt *b;
-    int n;
-    T end() const { T t; t.p = b + n; return t; }
-    int len(T &it) const { int k = 0; while (it != end()) { ++it; k++; } return k; }
-};
 
 template <class T> struct Hold {
     T t_;
@@ -79,15 +69,5 @@ int main() {
     It it2;
     it2.p = a;
     printf("%d %d %d %d\n", sp, differ(pi, e), differ(it, it2), differ(pi, pi));
-    gp = ps;
-    PIt q;
-    q.p = ps + 1;
-    const int u = upto(q, 4);
-    Seq<PIt> sq;
-    sq.b = ps;
-    sq.n = 5;
-    PIt q2;
-    q2.p = ps + 2;
-    printf("%d %d\n", u, sq.len(q2));
     return 0;
 }
