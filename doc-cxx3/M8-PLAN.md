@@ -14638,3 +14638,119 @@ with SUBST_RECORD=1 in a commit of its own; identical `-templates=subst` arm64-d
 plain and `-templates=subst`, x86_64-windows/linux 9,999 compared and arm64-darwin/tms6747 6,666, **0 differ** each; the `-check`
 census above is 5dba3489's too. Every gate equals REF: **kept**. Owed by name: cl, names.sh, overload.sh, clang's .expected
 (the probe's is g++'s); on 77a41b6a, the identical legs and the `-check` census the hour did not reach (the handover names them).
+
+## R5: a placement new from an xvalue, with the replay's frame (step 31) (lane m8r5c54, 2026-12-04)
+
+Base m8-r5c39 5be58421, Linux only; REF a g++ build of a09e6d53 (r), and of 5be58421 itself (b) for (1); log
+`boxkit/m8r5c54-handover.md`, scripts `boxkit/m8r5c54-{ship,chain,gate}.sh` (m8r5c53's, censuses over b's sources).
+**(0) m8r5c53's owed gates on 77a41b6a's src (= 5be58421's), x86_64-linux, 102 units rc 0 each:** the `-check` census of b - classes
+81,682 made / 0 replayed, frame differ **0** (equal 57,392), made differ **311**; of r over the same sources - 0 replayed, frame
+differ 0 (equal 56,285), made differ 311: **equal to REF**. Without `-check`, b: falling back 17,266 (members 10,091, sfinae-trials
+3,580, member-templates 1,134, functions 990, defaults 805, constexpr-ahead 666), m8r5c53's. identical plain x86_64-windows/linux
+-O0/1/2, b against r: **9,999 compared, 0 differ**; under `-templates=subst`: **9,999 compared, 0 differ**.
+
+**(1) not made - what the shape's frames hold (the 1,106 rows' reason).** A DIAG build (3e4bbc2f, reverted by 726a1ab7) lifted
+96410386's refusal and named both frames' steps where they part, over the probe and `boxkit/m8r5c48-q.cpp`. Each body parts alike: right after the placement new's own `T *` slot the
+replay lays an **`int` slot**, and a **`void *` slot** at the statement's end, which the read never lays - template-subst-move-placed's
+`Slots<C>::moveIn` and `Slots<D>::moveIn` (read `z d d a e`, replay `z d d a a{int} a{void *} e`); `<vector>`'s insert (:241),
+insertMoved (:296) and grow (:309, the `void *` at the loop statement's end). **The root, by reading (not measured):**
+`Parser::newExpression` moves `placement` into its Cast (ParserExprNew.cpp:1797), so at :2049 (and :1906 for arrays)
+`placement == nullptr` holds for every placement new: a constructor not `noexcept` arms `guardFlag()` - the `int` - and pushes a
+`newStorage` statement temporary, whose cleanup lays wrapCleanups' exception pointer - the `void *`. The read's `T` has no
+constructors, so it lays neither. Not explained in the hour: why template-subst-placement-class's `new (p) T(v)` (C's copy
+constructor is not `noexcept` either) is held equal. **Two ways on, neither taken:** (a) the made frame lays the two slots as the
+replay does - a read marker at the new (as 'D' and 'C' are) and one at its statement's cleanup, layFrame turning them into the
+`int` and the `void *` where the bound constructor may throw; (b) the parser keeps `placement != nullptr` before the move, so a
+placement new arms no storage guard ([expr.new]/20 gives placement storage back by the placement delete, which frees nothing) -
+that changes every such frame in non-template code too, so identical would differ by design and it is the user's word. The
+refusal stays; members 10,091 as in (0). **Next, by name:** settle placement-class's case, then (a) under the gates of this step.
+Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: a placement new from an xvalue, the read's two slots (step 31a) (lane m8r5c55, 2026-12-04)
+
+Base m8-r5c39 28787014 (src/ = 5be58421), Linux only; REF a g++ build of 5be58421 (r); log `boxkit/m8r5c55-handover.md`, scripts
+`boxkit/m8r5c55-{ship,chain,gate}.sh` (m8r5c54's; censuses over r's sources). **REF, x86_64-linux, 102 units rc 0:** `-check`
+census - classes 81,682 made / 0 replayed, frame differ 0 (equal 57,392), made differ 311, members covered 53,242, the shape's
+reason 1,106; without `-check` falling back 17,266, members 10,091.
+**Way (a), built, measured, reverted** (df5ce9d8, 3431769d, b69a6721; reverted by dee1ce95, src/ = 5be58421 again): the read logs
+'G' (an `int`, after the new's `T *` slot, its node given at noteParts) and its block's end 'H' (a `void *`, where the read lays no
+cleanup and is in no `try`); layFrame lays them where boundPlaced's xvalue branch chose a constructor not `noexcept`
+(Deleted::guarded); the refusal kept on the Microsoft targets. **Two roots on the way:** `placement` is moved at
+ParserExprNew.cpp:1797, and the read's `new (items_ + size_) T(...)` over a dependent address is no placement in the read at all - it
+takes the program's allocation function (`userArgs` 1, boundNew's and boundPlaced's own form). **The measure, NEW vs REF, `-check`:**
+members covered 53,242 -> 54,347 (+1,105 of the 1,106), the reason gone; move-placed's moveIn frames equal - **but made differ
+311 -> 1,405** (the probe's two: "member: differ: its landing pads") **and frame differ 0 -> 10** (`<vector>`:241 insert, "the read's a
+slot given back where the replay has a slot no local names"). The replay's guard is more than two slots: its `newStorage` statement
+temporary gives the body a cleanup pad the made function lacks, so a made body would be wrong code. Not kept; no identical,
+self-compile or suite leg ran on it.
+**placement-class, settled:** it is not held equal - its `push`/`fill` member frames differ under `-check` as move-placed's did (read
+4/5 against replay 4/7, `a@28 a@40`; m8r5c54's DIAG looked only at the xvalue rows), and those members replay; a case, it counts
+nowhere in the src census.
+**Next, by name:** the made body's pad for a guarded placement new (the lowering's `newStorage` cleanup, [expr.new]/20, which
+Typing's bound new facts do not carry), and vector:241's given-back slot - then (a) again under this step's gates; or way (b), the
+user's word. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: a placement new from an xvalue, its landing pad (step 31b) (lane m8r5c56, 2026-12-04)
+
+Base m8-r5c39 25c9fd92 (src/ = 5be58421), Linux only; REF a g++ build of 5be58421 (r); log `boxkit/m8r5c56-handover.md`, scripts
+`boxkit/m8r5c56-{ship,chain,gate}.sh` (m8r5c55's; censuses over r's sources). a098a4cb brings step 31a back (reverts dee1ce95);
+3dab7b82 completes way (a); abd64a9e re-points nine EXCLUSIONS citations. **The two roots of 31a's failure:** (1) "its landing pads":
+the replay's guarded placement new pushes a `newStorage` statement temporary whose wrapCleanups sets `functionHasPads_`, so the
+replay's Function has pads (an LSDA, `X86_64Linux` landingPads_) though the lowering frees nothing for a placed new; the made function
+now takes `hasLandingPads` where layFrame bound a 'G' (`Templates::guardLaid_`, read in madeWithoutReplay and the -check holding).
+(2) vector:241's frame: its second new, `new (items_ + where + k) T(*p)` at :255, is from an lvalue - its copy constructor not
+`noexcept` arms the replay's guard too, but Deleted::guarded asked the xvalue branch alone. `guarded` is now Itanium and a bound
+constructor not `noexcept`, from either branch; Microsoft stays as REF (placedAfter's refusal, wrapMsCleanups unmarked).
+**The measure, x86_64-linux, NEW (3dab7b82) vs REF:** `-check` census, 102 units rc 0 - classes 81,682 made / 0 replayed, frame
+differ **0** (equal 58,497), made differ **311** (= REF), members covered 53,242 -> **54,347** (+1,105), the shape's reason gone.
+Without `-check`: falling back 17,266 -> **16,000**; members 10,091 -> **8,986** (1,105 fell), sfinae-trials 3,580 -> 3,420, defaults
+805 -> 804, member-templates 1,134, functions 990, constexpr-ahead 666. Probes move-placed and placement-class: `-check` frames and
+made all equal (placement-class's push/fill, apart in REF, too); g++ = .expected; NEW -O0/1/2 plain and `-templates=subst` right,
+census falling back 0 - their bodies made. **identical:** plain x86_64-windows/linux 9,999 / 0 differ, arm64-darwin/tms6747 6,666 /
+0 differ; under `-templates=subst` 9,999 / **6 differ** and 6,666 / **6 differ** - template-subst-placement and
+template-subst-placement-class, x86_64-linux and arm64-darwin -O0/1/2 (the lvalue `new (p) T(v)` bodies). Measured: NEW's
+`-templates=subst` output for each of the 12 equals NEW's plain (the replay's) byte for byte; REF's subst differs from REF's plain on
+all 12 - REF made those bodies without the guard's slots and pads, so the 12 are REF's wrong answers set right, not new ones. Kept
+on that ground; **the coordinator's word** (the rule asks every gate = REF; reverting 3dab7b82 and a098a4cb restores REF's src).
+On the final tree: self-compile stage 0 102 of 102; run.sh 1,477 passed, 0 failed plain and `-templates=subst`; subst.sh 0
+failed (ceiling unmoved, 26 under 26); comments 0 over, memory-gate lower, exclusions 0/0 after abd64a9e, ast-residue and
+replay-residue down or equal; g++ -Werror build rc 0. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: the next member row (step 32) (lane m8r5c57, 2026-12-04)
+
+Base m8-r5c39 317749ef, Linux only; REF a g++ build of 317749ef (r); log `boxkit/m8r5c57-handover.md`, scripts
+`boxkit/m8r5c57-{ship,chain,gate}.sh` (m8r5c56's; censuses over r's sources). **(1) The census at 317749ef (x86_64-linux,
+`-check=templates`, 102 units rc 0):** classes 81,692 made / 0 replayed; frame differ 0 (equal 58,529); made differ 311; member
+bodies 62,391, covered 54,379. The top five member rows (`replayed: ...`):
+
+| bodies | the member door's reason | slice |
+|---|---|---|
+| 1,816 | a local or a parameter of a class by value, which its constructor builds | R5-e |
+| 657 | a member that is no data member of a bound class reached by name; its object a call's result | R5-b |
+| 490 | a dependent-name call of a member: ... an argument whose value category the read does not decide here: a subscript | R5-c |
+| 403 | a class temporary of a member type: ... over a call whose function the body and the read have not chosen | R5-e / R5-c (3) |
+| 402 | a member of a class the read named over its parameter | R5-n |
+
+Without `-check`: falling back 16,006 (members 8,991, sfinae-trials 3,420, member-templates 1,134, functions 990, defaults 804,
+constexpr-ahead 667).
+**(2) The 1,816, tried (667b3473, kept):** substShape refused a class-by-value local or parameter wherever any binding is a class
+(`classBound || overRead`); now only one whose class the read named over its parameters (`overRead`: a dependent type or a
+`readIds_` class) - a class the read named itself (`L l;` under T = a class) has the read's own constructor and destructor, as where
+no class is bound. **The measure, NEW vs REF over the same sources: every census number equal** - `-check` frame differ 0, made
+differ 311, covered 54,379, the row still 1,816; without `-check` 16,006 both. **So all 1,816 are classes over the parameters** (`T
+x(...)`, `vector<T> out;`): the self-host had no body of the classBound-only part. Making them needs R5-e's constructor action for a
+class over the parameters - and, for one with a destructor, the made body's landing pads: the probe shows it.
+**Probe** `tests/cases/template-subst-ownlocal` (a local, a copy, an array and a by-value parameter of `L`, which has a destructor,
+in `Box<C>`'s members; ledger 0): REF 5 members on this row; NEW 5 covered, frame 5 equal, made 1 equal and **4 "member: differ:
+replayed: an exception specification or landing pads"** - the 311 row's reason: a destructible local gives the read's Function pads,
+and madeFromRead refuses a function with pads - so without `-check` 5 -> 4 fall back (one body made). g++ = .expected; NEW -O0/1/2
+plain and `-templates=subst` right.
+**Gates (Linux, NEW 667b3473):** identical plain x86_64-windows/linux -O0/1/2 10,008 / **0 differ**, arm64-darwin/tms6747 6,672 /
+**0 differ**; under `-templates=subst` 10,008 / **0** and 6,672 / **0**; FULL self-compile stage 0 **102 of 102** (166 s); run.sh
+**1,478 passed, 0 failed** plain and `-templates=subst`; comments 0 over, memory-gate lower, ast-residue (ExprPtr 2012) and
+replay-residue (tokens 15) equal, ide up to date; exclusions 5 stale after the comment line -> re-pointed by text (dbce80e6), 0 / 0;
+g++ -Werror build rc 0; **subst.sh 0 failed** (run -O0/-O2 1,478/0, typed 1,103/0, self 102 of 102, ceiling self 26 of 26, cases
+18 of 18) with "1 counts below the record" - the probe moved a door, so the ceiling is re-recorded with SUBST_RECORD=1 in a commit
+of its own. Owed: cl, names.sh, overload.sh, clang's .expected (the probe's is g++'s).
+**Next, by name:** the 311 "an exception specification or landing pads" - a made body whose read has pads (a destructible local's
+cleanup) takes the pads as 31b's guard did - then R5-e's constructor action for a class local over the parameters (the 1,816).

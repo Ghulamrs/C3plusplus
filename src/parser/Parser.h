@@ -749,7 +749,8 @@ private:
     struct NewFacts { std::string symbol, why, ctor, dtor, vectorLoop, release; const Type *made = nullptr, *ctorSig = nullptr, *dtorSig = nullptr;
                       bool array = false, placed = false, ctorZero = false, ctorDefaulted = false, bytesCopied = false, nothrow = false;
                       int init = 0, dslot = -1, cookie = 0;
-                      const Type *allocSig = nullptr; int userArgs = 0; };   // a placement `new` of the program's operator new
+                      const Type *allocSig = nullptr; int userArgs = 0;      // a placement `new` of the program's operator new
+                      int guardMark = -1; };     // a read's: its 'G' step in frameLog_, given this node at noteParts
     std::unordered_map<std::uint32_t, NewFacts> newFacts_;
     NewFacts pendingNew_;
     // A dynamic_cast to a pointer, for the SSA lowering (M3b.2): 1 the runtime's walk between the two type_infos, 2 an upcast,
@@ -1931,6 +1932,9 @@ private:
                   const Type *from = nullptr) {
         if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from });
     }
+    // R5 step 31a: a read's `new (p) T(x)` logs 'G' in block group placedGroup_, and that block's end 'H' (layFrame binds both).
+    int placedGroup_ = 0, placedGroups_ = 0;
+    bool placedHere_ = false;
     // R3 3R-a: one record per member declaration of the class body that takes `memberLog_`, in order.
     typedef sema::MemberRecord MemberRecord;
     std::vector<MemberRecord> *memberLog_ = nullptr;     // taken by the first class body after `memberLogFrom_`: the read's own
