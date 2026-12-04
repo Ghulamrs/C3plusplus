@@ -1724,8 +1724,8 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     return std::string();
 }
 
-// A call the read resolved, or `c.end()` on a bound class whose read type stays dependent, by boundMemberCall's choice under the
-// binding - returning by value a complete class with no destructor; else null.
+// A call the read resolved, or `c.end()` on a bound class by boundMemberCall's choice under the binding, returning by value a
+// complete class with no destructor; else null.
 const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
@@ -1736,8 +1736,8 @@ const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
     std::size_t chosen = 0;
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && r->second.type != nullptr && r->second.type->isFunction())
         f = substitute(s, r->second.type).type;
-    if ((f == nullptr || !f->isFunction() || p_.dependentType(f->returns())) && st.node(callee).kind == syntax::Kind::Member &&
-        boundObjectClass(callee, s) != nullptr && !boundMemberCall(id, s, std::map<std::uint32_t, std::size_t>(), &chosen, &f).empty())
+    else if (st.node(callee).kind == syntax::Kind::Member && boundObjectClass(callee, s) != nullptr &&
+             !boundMemberCall(id, s, std::map<std::uint32_t, std::size_t>(), &chosen, &f).empty())
         f = nullptr;
     const Type *ret = f != nullptr && f->isFunction() && !p_.dependentType(f->returns()) ? f->returns() : nullptr;
     if (ret == nullptr || ret->isReference() || !ret->unqualified()->isStructOrUnion() || !ret->unqualified()->isComplete()) return nullptr;
