@@ -1617,8 +1617,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
                                      std::map<std::uint32_t, const Type *> *members) {
     const syntax::Tree &st = p_.syntaxTree_;
     std::vector<const Type *> argTypes;
-    bool prvalue = false;
-    const std::string operands = operatorOperands(id, s, classBound, &argTypes, &prvalue);
+    const std::string operands = operatorOperands(id, s, classBound, &argTypes);
     if (!operands.empty()) return operands;
     const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
     const std::string name = "operator" + st.text(id);
@@ -1630,15 +1629,14 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         Packs packs;
         std::string ignored;
         if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))     // step 3: asked as a call's (requestCall)
-            return prvalue ? "a binary operator over a class's object and a call's class by value a function template of that name deduces for"
-                 : declaring == nullptr ? std::string(DeducedCall)
+            return declaring == nullptr ? std::string(DeducedCall)
                                         : "a binary operator over a class's object a function template of that name deduces for beside a member operator";
     }
     if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
-    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue);
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member);
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -1708,15 +1706,11 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
 
 // A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
 // one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
-std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes,
-                                        bool *prvalue) {
+std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
-    // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
-    const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
-    if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
     if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
         return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
@@ -1724,33 +1718,12 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     return std::string();
 }
 
-// A call the read resolved, or `c.end()` on a bound class by boundMemberCall's choice under the binding, returning by value a
-// complete class with no destructor; else null.
-const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
-    const syntax::Tree &st = p_.syntaxTree_;
-    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
-    if (st.node(id).kind != syntax::Kind::Call || st.node(id).count == 0) return nullptr;
-    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-    const syntax::NodeId callee = st.child(id, 0);
-    const Type *f = nullptr;
-    std::size_t chosen = 0;
-    if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && r->second.type != nullptr && r->second.type->isFunction())
-        f = substitute(s, r->second.type).type;
-    else if (st.node(callee).kind == syntax::Kind::Member && boundObjectClass(callee, s) != nullptr &&
-             !boundMemberCall(id, s, std::map<std::uint32_t, std::size_t>(), &chosen, &f).empty())
-        f = nullptr;
-    const Type *ret = f != nullptr && f->isFunction() && !p_.dependentType(f->returns()) ? f->returns() : nullptr;
-    if (ret == nullptr || ret->isReference() || !ret->unqualified()->isStructOrUnion() || !ret->unqualified()->isComplete()) return nullptr;
-    return ret->unqualified()->hasDestructor() ? nullptr : ret->unqualified();
-}
-
-// chooseOperator's pick for two lvalues (the right a prvalue where `rightPrvalue`), taking `const`-fitting references to their own
-// classes and returning a scalar or void; a function template's specialization only where `requested` made it (requestCall).
-std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                                      bool rightPrvalue) {
+// chooseOperator's pick for two lvalues, taking `const`-fitting references to their own classes and returning a scalar or void;
+// a function template's specialization only where `requested` made it (requestCall).
+std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member) {
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
-    a.lvalue = true, b.lvalue = !rightPrvalue;
+    a.lvalue = b.lvalue = true;
     std::string ambiguous;
     const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, &b, chosen, &ambiguous);
     if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
