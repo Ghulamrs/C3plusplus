@@ -14569,3 +14569,25 @@ g++ -Werror build rc 0; **subst.sh 0 failed** (run -O0/-O2 1,478/0, typed 1,103/
 of its own. Owed: cl, names.sh, overload.sh, clang's .expected (the probe's is g++'s).
 **Next, by name:** the 311 "an exception specification or landing pads" - a made body whose read has pads (a destructible local's
 cleanup) takes the pads as 31b's guard did - then R5-e's constructor action for a class local over the parameters (the 1,816).
+
+## R5: a made body's landing pads (step 33) (lane m8r5c58, 2026-12-04)
+
+Base m8-r5c39 13048e75, Linux only; REF a g++ build of 13048e75 (r); log `boxkit/m8r5c58-handover.md`, scripts
+`boxkit/m8r5c58-{ship,chain,gate}.sh` (m8r5c57's). **Tried and reverted** (226ea606, 689ee36e, 16bd329e; reverts 22b175d3,
+a32e0813, 8b49187e - src/ = REF). At 317749ef all 311 of the row are "member: replayed for its marks, carried: equal": the read's
+`noexcept`, dynamic specification and pads equal the replay's, and the lowering takes only those marks (Driver's factsOf/laidOf),
+laying pads and regions from the typed tree. 226ea606 carried them in madeFromRead instead of refusing (a made member with pads also
+counting its may-throw call in `mayThrow_`, as the replay does for wrapInherited). **The measure, NEW vs REF over the same sources:**
+`-check` census 102 rc 0 - classes 81,692 made / 0 replayed, frame differ 0 (58,529 equal), **made differ 311 -> 0** (member equal
+54,068 -> 54,379); without `-check` falling back **16,006 -> 15,695**, members **8,991 -> 8,680**; probe template-subst-ownlocal 5
+bodies made and equal; identical plain A 10,008 / 0 and B 6,672 / 0; self-compile 102 of 102. **Why reverted:** under
+`-templates=subst` identical A 18 differ and B 6 differ (template-subst-ownlocal, template-subst-classref, x86_64 and arm64
+-O0/1/2), and on every one NEW's subst differs from NEW's plain while REF's subst equals REF's plain - wrong answers of the change,
+three roots: (1) `L ls[3]` (ownlocal's many()): the made body lacks the replay's vector helper `__cxx1_vec_del_1L`; (2)
+classref's `Map<Key>::both(K &)` with a destructible local: the lowering refuses its parameter as "decltype(a dependent expression)"
+- the typed tree's, not the read Function's params (16bd329e's check of f->params() missed it); (3) a dynamic specification
+(probe template-subst-madepads, `int listed() throw(int)`): the made body lacks the replay's specification wrap (its try region and
+frame, 192 against 176 bytes) - output still right, code not the replay's. 16bd329e refused (1) and ownlocal then matched; (2) and
+(3) were open at the hour. **Next, by name:** carry pads only (no `noexcept`, no specification), refuse an array local, and find
+where classref's parameter turns decltype in the typed tree under a made body; the probe at 689ee36e (g++ .expected, ledger 0)
+comes back with it. Owed: cl, names.sh, overload.sh, clang's .expected.
