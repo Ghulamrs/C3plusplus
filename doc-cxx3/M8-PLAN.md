@@ -14530,3 +14530,42 @@ on that ground; **the coordinator's word** (the rule asks every gate = REF; reve
 On the final tree: self-compile stage 0 102 of 102; run.sh 1,477 passed, 0 failed plain and `-templates=subst`; subst.sh 0
 failed (ceiling unmoved, 26 under 26); comments 0 over, memory-gate lower, exclusions 0/0 after abd64a9e, ast-residue and
 replay-residue down or equal; g++ -Werror build rc 0. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: the next member row (step 32) (lane m8r5c57, 2026-12-04)
+
+Base m8-r5c39 317749ef, Linux only; REF a g++ build of 317749ef (r); log `boxkit/m8r5c57-handover.md`, scripts
+`boxkit/m8r5c57-{ship,chain,gate}.sh` (m8r5c56's; censuses over r's sources). **(1) The census at 317749ef (x86_64-linux,
+`-check=templates`, 102 units rc 0):** classes 81,692 made / 0 replayed; frame differ 0 (equal 58,529); made differ 311; member
+bodies 62,391, covered 54,379. The top five member rows (`replayed: ...`):
+
+| bodies | the member door's reason | slice |
+|---|---|---|
+| 1,816 | a local or a parameter of a class by value, which its constructor builds | R5-e |
+| 657 | a member that is no data member of a bound class reached by name; its object a call's result | R5-b |
+| 490 | a dependent-name call of a member: ... an argument whose value category the read does not decide here: a subscript | R5-c |
+| 403 | a class temporary of a member type: ... over a call whose function the body and the read have not chosen | R5-e / R5-c (3) |
+| 402 | a member of a class the read named over its parameter | R5-n |
+
+Without `-check`: falling back 16,006 (members 8,991, sfinae-trials 3,420, member-templates 1,134, functions 990, defaults 804,
+constexpr-ahead 667).
+**(2) The 1,816, tried (667b3473, kept):** substShape refused a class-by-value local or parameter wherever any binding is a class
+(`classBound || overRead`); now only one whose class the read named over its parameters (`overRead`: a dependent type or a
+`readIds_` class) - a class the read named itself (`L l;` under T = a class) has the read's own constructor and destructor, as where
+no class is bound. **The measure, NEW vs REF over the same sources: every census number equal** - `-check` frame differ 0, made
+differ 311, covered 54,379, the row still 1,816; without `-check` 16,006 both. **So all 1,816 are classes over the parameters** (`T
+x(...)`, `vector<T> out;`): the self-host had no body of the classBound-only part. Making them needs R5-e's constructor action for a
+class over the parameters - and, for one with a destructor, the made body's landing pads: the probe shows it.
+**Probe** `tests/cases/template-subst-ownlocal` (a local, a copy, an array and a by-value parameter of `L`, which has a destructor,
+in `Box<C>`'s members; ledger 0): REF 5 members on this row; NEW 5 covered, frame 5 equal, made 1 equal and **4 "member: differ:
+replayed: an exception specification or landing pads"** - the 311 row's reason: a destructible local gives the read's Function pads,
+and madeFromRead refuses a function with pads - so without `-check` 5 -> 4 fall back (one body made). g++ = .expected; NEW -O0/1/2
+plain and `-templates=subst` right.
+**Gates (Linux, NEW 667b3473):** identical plain x86_64-windows/linux -O0/1/2 10,008 / **0 differ**, arm64-darwin/tms6747 6,672 /
+**0 differ**; under `-templates=subst` 10,008 / **0** and 6,672 / **0**; FULL self-compile stage 0 **102 of 102** (166 s); run.sh
+**1,478 passed, 0 failed** plain and `-templates=subst`; comments 0 over, memory-gate lower, ast-residue (ExprPtr 2012) and
+replay-residue (tokens 15) equal, ide up to date; exclusions 5 stale after the comment line -> re-pointed by text (dbce80e6), 0 / 0;
+g++ -Werror build rc 0; **subst.sh 0 failed** (run -O0/-O2 1,478/0, typed 1,103/0, self 102 of 102, ceiling self 26 of 26, cases
+18 of 18) with "1 counts below the record" - the probe moved a door, so the ceiling is re-recorded with SUBST_RECORD=1 in a commit
+of its own. Owed: cl, names.sh, overload.sh, clang's .expected (the probe's is g++'s).
+**Next, by name:** the 311 "an exception specification or landing pads" - a made body whose read has pads (a destructible local's
+cleanup) takes the pads as 31b's guard did - then R5-e's constructor action for a class local over the parameters (the 1,816).
