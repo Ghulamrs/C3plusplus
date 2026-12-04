@@ -14504,3 +14504,29 @@ nowhere in the src census.
 **Next, by name:** the made body's pad for a guarded placement new (the lowering's `newStorage` cleanup, [expr.new]/20, which
 Typing's bound new facts do not carry), and vector:241's given-back slot - then (a) again under this step's gates; or way (b), the
 user's word. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: a placement new from an xvalue, its landing pad (step 31b) (lane m8r5c56, 2026-12-04)
+
+Base m8-r5c39 25c9fd92 (src/ = 5be58421), Linux only; REF a g++ build of 5be58421 (r); log `boxkit/m8r5c56-handover.md`, scripts
+`boxkit/m8r5c56-{ship,chain,gate}.sh` (m8r5c55's; censuses over r's sources). a098a4cb brings step 31a back (reverts dee1ce95);
+3dab7b82 completes way (a); abd64a9e re-points nine EXCLUSIONS citations. **The two roots of 31a's failure:** (1) "its landing pads":
+the replay's guarded placement new pushes a `newStorage` statement temporary whose wrapCleanups sets `functionHasPads_`, so the
+replay's Function has pads (an LSDA, `X86_64Linux` landingPads_) though the lowering frees nothing for a placed new; the made function
+now takes `hasLandingPads` where layFrame bound a 'G' (`Templates::guardLaid_`, read in madeWithoutReplay and the -check holding).
+(2) vector:241's frame: its second new, `new (items_ + where + k) T(*p)` at :255, is from an lvalue - its copy constructor not
+`noexcept` arms the replay's guard too, but Deleted::guarded asked the xvalue branch alone. `guarded` is now Itanium and a bound
+constructor not `noexcept`, from either branch; Microsoft stays as REF (placedAfter's refusal, wrapMsCleanups unmarked).
+**The measure, x86_64-linux, NEW (3dab7b82) vs REF:** `-check` census, 102 units rc 0 - classes 81,682 made / 0 replayed, frame
+differ **0** (equal 58,497), made differ **311** (= REF), members covered 53,242 -> **54,347** (+1,105), the shape's reason gone.
+Without `-check`: falling back 17,266 -> **16,000**; members 10,091 -> **8,986** (1,105 fell), sfinae-trials 3,580 -> 3,420, defaults
+805 -> 804, member-templates 1,134, functions 990, constexpr-ahead 666. Probes move-placed and placement-class: `-check` frames and
+made all equal (placement-class's push/fill, apart in REF, too); g++ = .expected; NEW -O0/1/2 plain and `-templates=subst` right,
+census falling back 0 - their bodies made. **identical:** plain x86_64-windows/linux 9,999 / 0 differ, arm64-darwin/tms6747 6,666 /
+0 differ; under `-templates=subst` 9,999 / **6 differ** and 6,666 / **6 differ** - template-subst-placement and
+template-subst-placement-class, x86_64-linux and arm64-darwin -O0/1/2 (the lvalue `new (p) T(v)` bodies). Measured: NEW's
+`-templates=subst` output for each of the 12 equals NEW's plain (the replay's) byte for byte; REF's subst differs from REF's plain on
+all 12 - REF made those bodies without the guard's slots and pads, so the 12 are REF's wrong answers set right, not new ones. Kept
+on that ground; **the coordinator's word** (the rule asks every gate = REF; reverting 3dab7b82 and a098a4cb restores REF's src).
+On the final tree: self-compile stage 0 102 of 102; run.sh 1,477 passed, 0 failed plain and `-templates=subst`; subst.sh 0
+failed (ceiling unmoved, 26 under 26); comments 0 over, memory-gate lower, exclusions 0/0 after abd64a9e, ast-residue and
+replay-residue down or equal; g++ -Werror build rc 0. Owed: cl, names.sh, overload.sh, clang's .expected.
