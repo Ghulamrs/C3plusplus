@@ -805,7 +805,10 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     needing_ = &needing;
     bodyReturns_ = fn != readFnAt_.end() && readFns_[fn->second].returns() != nullptr ? substitute(made.s, readFns_[fn->second].returns()).type : nullptr;
     bodyThis_ = -1;
+    std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
+    castsHeld_ = &casts;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
+    castsHeld_ = outerCasts;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
@@ -825,6 +828,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!asked.empty()) return *why = "replayed: " + asked, false;
     const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
     if (!placed.empty()) return *why = "replayed: " + placed, false;
+    const std::string cast = castsAfter(made.s, made.calls, casts);
+    if (!cast.empty()) return *why = "replayed: " + cast, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
@@ -1738,7 +1743,7 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
 
 // `(T)e`, `T(e)` or a named cast but dynamic_cast to an arithmetic type, void or a pointer, its record the read's under the
 // binding (castRecord), over an operand typed to match: the conversion the lowering makes of any cast ([expr.cast]/4).
-std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
+std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls) {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string &t = st.text(id);
     const Type *read = p_.castTypes_.at(id.v), *to = need(s, read).type;
@@ -1752,10 +1757,18 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s) {
     if (st.node(id).count != 1) return "a cast other than a static_cast to a reference, which the read records no type for";
     Bound under;
     under.s = s;
+    if (calls != nullptr) under.calls = *calls;
     bound_[" operand"] = under;
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
     if (v != nullptr && v->isReference()) v = v->referent();
+    syntax::NodeId o = st.child(id, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    // `(T *)f(n)`: the walk reaches the cast before it chooses f, so it is asked again over the chosen calls (castsAfter).
+    if (pointer && calls == nullptr && castsHeld_ != nullptr && st.node(o).kind == syntax::Kind::Call && (v == nullptr || p_.dependentType(v))) {
+        castsHeld_->push_back(id.v);
+        return std::string();
+    }
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
@@ -2038,6 +2051,15 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
             return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
             return "a 'new' in the body; " + newShape(syntax::NodeId(d->first), s);
+    }
+    return std::string();
+}
+
+// The casts valueCast held for their operand's call, asked once the walk and requestAll chose it; else the census's reason.
+std::string Templates::castsAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, const std::vector<std::uint32_t> &held) {
+    for (std::size_t q = 0; q < held.size(); q++) {
+        const std::string why = valueCast(syntax::NodeId(held[q]), s, &calls);
+        if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
     }
     return std::string();
 }
@@ -2357,10 +2379,11 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
-    const bool functor = name == "operator()";     // step 28b: a function object's call keeps the scalar rule (std::hash's, owed)
+    bool fresh = name == "operator()";     // step 28d: an operator() not used yet, over a class or a reference, as the body replayed before
+    for (std::size_t k = 0; k < set->size(); k++) fresh = fresh && !p_.lookup_.functions_[(*set)[k]].used;
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
-        if (functor && !given.back()->isScalar()) return "a member call on a bound class over a class argument, whose conversions the read does not ask";
+        freshFunctor_ = freshFunctor_ || (fresh && !given.back()->isScalar());
         refs = refs || !given.back()->isScalar();
     }
     std::vector<std::size_t> viable, cands;
@@ -2372,11 +2395,10 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
-            scalars = f.params[q]->isScalar() || (!functor && f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            scalars = f.params[q]->isScalar() || (f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            freshFunctor_ = freshFunctor_ || (fresh && !f.params[q]->isScalar());
             refs = refs || !f.params[q]->isScalar();
         }
-        if (!scalars && functor)
-            return "a member call on a bound class beside a candidate over a class, a reference, a default, variadic arguments or another object qualifier";
         if (!scalars)
             return "a member call on a bound class beside a candidate over a class, an rvalue reference, a default, variadic arguments or another object qualifier";
         if (f.params.size() != given.size() || (obj->isConst() && !f.constThis && !f.isStaticMember)) continue;     // a static one has no object
@@ -4220,7 +4242,7 @@ void Templates::constantsHeld(const std::string &symbol, syntax::NodeId replay, 
 // read alone; false - and replayed - where the read leaves what the made function does not carry or a generator walks the Ast.
 bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member,
                                   const std::vector<std::string> *guards) {
-    if (std::string(p_.target_.name()) == "tms6747") return *why = "a target whose generator may walk the Ast body", false;
+    if (astTarget()) return *why = "a target whose generator may walk the Ast body", false;
     for (const Signature &f : p_.lookup_.functions_)     // slice 3w: its read kept the deleting form pushed beside it
         if (f.symbol == sp.symbol && f.isVirtual && f.name[0] == '~') return *why = "a virtual destructor, whose deleting form the replay emits", false;
     int raised = 0;
@@ -4286,6 +4308,11 @@ bool Templates::madeMember(const PendingBody &body) {
     sp.start = body.start;
     sp.symbol = p_.lookup_.functions_[body.which].symbol;
     const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
+    const int startAlign = p_.frameAlign_;
+    std::vector<std::string> held;     // step 28d: a held body its const fold calls, made here - just before its caller, as the replay's fold makes it
+    if (!astTarget()) foldsHeld(sp.symbol, &held);     // there the body replays, and its own fold makes them
+    for (std::size_t h = 0; h < held.size(); h++)
+        if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
     std::string why;
     Built built;     // its members' constructors noted and recorded as the replay's constructMember does
     std::vector<std::string> guards;
@@ -4298,7 +4325,7 @@ bool Templates::madeMember(const PendingBody &body) {
         p_.noteChosen(built[q].second.first);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.first, built[q].second.second, false, false });
     }
-    if (why.empty() && madeWithoutReplay(sp, s, p_.frameAlign_, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
+    if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
         replayCensus_["member: substituted with no replay"]++;
         return true;
     }
@@ -4749,6 +4776,7 @@ void Templates::instantiatePending() {
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
                     Bound made;
+                    freshFunctor_ = false;
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
@@ -4758,7 +4786,7 @@ void Templates::instantiatePending() {
                     }
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
                     std::vector<std::string> held;     // a held body its const fold calls is made now, ahead of the caller and not inside it
-                    foldsHeld(p_.lookup_.functions_[now[b].which].symbol, &held);
+                    if (!freshFunctor_) foldsHeld(p_.lookup_.functions_[now[b].which].symbol, &held);
                     for (std::size_t h = 0; h < held.size(); h++)
                         if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
@@ -7872,7 +7900,10 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::vector<syntax::NodeId> requests;
     bodyReturns_ = p_.lookup_.functions_[body.which].returns != nullptr ? substitute(s, p_.lookup_.functions_[body.which].returns).type : nullptr;
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
+    std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
+    castsHeld_ = &casts;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
+    castsHeld_ = outerCasts;
     if (!shape.empty()) return "replayed: " + shape;
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
@@ -7887,6 +7918,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
+    const std::string cast = castsAfter(s, made->calls, casts);
+    if (!cast.empty()) return "replayed: " + cast;
     return "covered: typed under the class's binding beside the replay";
 }
 
@@ -8472,5 +8505,7 @@ const Type *Templates::temporarySignature(std::size_t f) const {
     ps.insert(ps.end(), s.params.begin(), s.params.end());
     return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
 }
+
+bool Templates::astTarget() const { return std::string(p_.target_.name()) == "tms6747"; }
 
 }   // namespace sema

@@ -5872,3 +5872,17 @@ constructor templates `Box(T)` beside `Box(T*)` refused as ambiguous, is in main
 their pattern) and is mended on m8-r5s1 for the next wave. **Self-host falling back (x86_64-linux, no -check, the census
 rule kept 2026-12-03) 20,111 -> 18,373;** members 11,988 -> 11,198, sfinae-trials 3,944 -> 3,580, functions 1,122 -> 990,
 member-templates 1,405 -> 1,134; classes made 81,537, replayed 0.
+
+**m6d-w75's wave landed, 2026-12-04 (gate m6dw75g at d8e5795b against main a09e6d53: 40 passed, 0 failed; 0 rows) - the
+thirteenth batch, three branches.** m8-r5c39 (R5 step 30: a C-style cast to a pointer of a dependent call asked again once
+the call is chosen - castsAfter, the 2,188 `(T *)std::malloc(...)` of vector and string; -1,107), m8-r5c38 (R5-c steps
+28c-28d: a function object over a class argument, its first operator() made where the replay would have; -539), m8-r5d7
+(R5-d step 13: `=` and `++` to an element of a scalar array member; -33). Two pieces left out and why: m8-r5s1's steps 4-8 -
+under -templates=subst three cases (thread-sleep-yield, template-subst-meminit-moved-template, library-cppparse-pieces -O2)
+compiled to other code than plain, where main's agree: plain keeps what a losing constructor-template trial instantiated,
+subst does not (no wrong answer; the user's word asked); and m8-r5d7's step 15 (unary `*`/`++` of a bound class) - typed.sh's
+copied records for the unary operators were not the parser's (template-subst-unaryderef, library-self-compile-pieces-2).
+Pre-gate (Linux, w75c): identical 0 differ on four targets plain and under -templates=subst; run.sh, subst.sh 0 failed;
+self-compile 102; static 0; subst.sh's template-subst-spec lines 6 -> 7 (its element body made); ceiling re-recorded and
+copied into the wave. **Self-host falling back (x86_64-linux, no -check) 18,373 -> 16,693;** members 11,198 -> 9,519;
+classes made 81,682, replayed 0.
