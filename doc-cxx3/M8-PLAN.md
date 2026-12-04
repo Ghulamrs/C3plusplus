@@ -14788,3 +14788,30 @@ with SUBST_RECORD=1 in a commit of its own; identical `-templates=subst` arm64-d
 plain and `-templates=subst`, x86_64-windows/linux 9,999 compared and arm64-darwin/tms6747 6,666, **0 differ** each; the `-check`
 census above is 5dba3489's too. Every gate equals REF: **kept**. Owed by name: cl, names.sh, overload.sh, clang's .expected
 (the probe's is g++'s); on 77a41b6a, the identical legs and the `-check` census the hour did not reach (the handover names them).
+
+## R5: a member function template's partial order (step 9) (lane m8r5s10, 2026-12-04)
+
+Base m8-r5s1 5a8eb3e1 merged with main 986df777 (0b45beda), Windows only; commits d1f38256 (the code, the case moved),
+e1b46ace (clang's .expected, two citations re-pointed), this entry; log `boxkit/m8r5s10-handover.md`, scripts
+`boxkit/m8r5s10-{wb,ws,wr,chain0,chain1,chain2,chain3}.sh`. src/ +28 / -9 (ParserTemplate.cpp +21/-7, Overload.cpp +6/-2, Overload.h +1).
+
+**The wrong answer (tests/open since m8r5s6):** `Parser::memberTemplateCall` took the first of a name's member function
+templates that deduced, so `take(T)` beside `take(T *)` called with an `int *` answered 1 where clang answers 2 - plain and
+under `-templates=subst`, const, non-const and static, and declared the other way round it answered right by luck. **Now** it
+deduces every template of the name and keeps the one more specialized than every other, [temp.func.order], by
+`Overload::moreSpecializedPattern` - the free and constructor templates' ordering itself (`moreSpecializedFunction` now calls it
+with the two signatures' patterns; one ordering, [temp.deduct.partial]/5-7 with top-level cv dropped, not a second copy). With no
+such template the first that deduces is kept, as before: `take(T &)` beside `take(const T &)` is ordered by [over.ics.rank]
+before partial ordering, which this call path does not rank yet (owed, by name).
+
+**THE MEASURE (x86_64-windows, cl builds d1f38256 / REF 986df777, /W4 /WX 0 warnings both):** the case moved to
+`tests/cases/template-member-partial-order` and extended - a const object (`take(T)` beside `take(const T *)`), `take(const T &)`
+and `take(T &)` beside `take(T *)`; the box's clang (`-x c++ -std=c++11 -pedantic-errors`) prints `2 1 2 2 2 2` / `12 11 2 1 2 1`,
+and cxx3-msvc plain and `-templates=subst` at -O0/1/2, `-masm=gnu` and `masm`: **12 of 12 = clang**. **Gates on d1f38256 (with
+e1b46ace's .expected):** run.sh `-templates=subst` rc 0, no FAIL; run.sh plain rc 0, no FAIL; **overload.sh 46 agreed / 0
+differed both ways**; exclusions --check on e1b46ace 131 sites **0 uncited / 0 stale**, lowering 554/95 0/0; ast-residue lower than
+its baseline. **The census without `-check`** (`-templates=subst`, d1f38256's 102 sources, rc 0 each): **falling back NEW 16,698 = REF
+986df777's 16,698, every part equal** (sfinae-trials 3,581, member-templates 1,135, members 9,517, functions 992, defaults 806,
+constexpr-ahead 667); classes 81,650 made / 0 replayed both. **The `-check` census is owed** (another lane's census held the box
+06:08-06:20, so the hour reached only the pair above). **Owed to Linux:** identical four targets both ways (plain output may change only in the moved case), the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
