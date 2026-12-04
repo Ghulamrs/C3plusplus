@@ -14592,3 +14592,19 @@ frame, 192 against 176 bytes) - output still right, code not the replay's. 16bd3
 (3) were open at the hour. **Next, by name:** carry pads only (no `noexcept`, no specification), refuse an array local, and find
 where classref's parameter turns decltype in the typed tree under a made body; the probe at 689ee36e (g++ .expected, ledger 0)
 comes back with it. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5: a made body's landing pads, its three faults refused (step 33b) (lane m8r5c59, 2026-12-04)
+
+Base m8-r5c39 4e3964b1, Linux only; REF a g++ build of 13048e75 (r); log `boxkit/m8r5c59-handover.md`, scripts
+`boxkit/m8r5c59-{ship,chain,gate}.sh`. **Measured, then reverted at the coordinator's recall** (the gate set unfinished; src/,
+tests/ = 13048e75). Tried: step 33 back (df9e68ae f5356187 a934f7c6), 65774d4e (a dynamic specification refused outright), d9dd76d6
+(root (2) refused), 3d2197ef (five citations +33); reverts c0902fee..e4e51893. **Root (2) was misnamed:** the parameter `K &k`
+substitutes to `Key &`; the lowering's "a parameter of type 'decltype(...)'" is argumentList's for `Key local(k.k + 1)` (28:22) -
+Typer::localBuilt hands the parser's `LocalBuilt.signature` on **unbound**, the read's `Key(decltype)`. d9dd76d6's dependentCallee
+refused a pads body holding such a local (or an unbound call whose read parameter stays a decltype). **The measure, NEW d9dd76d6 vs
+REF:** probes classref/ownlocal/madepads = g++ .expected -O0/1/2 plain and subst; `-check` census 102 rc 0 - classes 81,692 made /
+0 replayed, frame differ 0 (58,529 equal), **made differ 311 -> 0**; without `-check` **falling back 16,006 -> 15,695, members
+8,991 -> 8,680 (311 fell)**, others = REF; identical under -templates=subst A (x86_64 pair) 10,017 / 3 differ, all the probe
+template-subst-madepads on x86_64-linux -O0/1/2 (its NEW subst-vs-plain check not run). **Not run (recall):** identical subst B,
+plain A/B, self-compile (stopped mid-run), static gates, run.sh both, subst.sh, typed.sh. **Next:** re-apply d9dd76d6's tree and run
+that set; check madepads's NEW subst = NEW plain. Owed: cl, names.sh, overload.sh, clang's .expected.
