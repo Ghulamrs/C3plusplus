@@ -17,13 +17,18 @@ template <class I> int pass(const I &it) { return dbl(*it); }     // step 14: `*
 
 // step 15: `*it` returning a reference to a class, `++it` and `it++` of a class iterator.
 struct Pt { int x; };
-struct PIt { Pt *p; Pt &operator*() const; PIt &operator++(); PIt operator++(int); };
+struct PIt { Pt *p; Pt &operator*() const; PIt &operator++(); PIt operator++(int); bool operator!=(const PIt &o) const; };
 Pt &PIt::operator*() const { return *p; }
+bool PIt::operator!=(const PIt &o) const { return p != o.p; }
 PIt &PIt::operator++() { ++p; return *this; }
 PIt PIt::operator++(int) { PIt was = *this; ++p; return was; }
 int getx(const Pt &q) { return q.x; }
 template <class I> int walk(I &it) { ++it; it++; return getx(*it); }
 template <class I> int step(I &it) { int v = getx(*it); it++; return v + getx(*it); }
+// step 16: `it != end` of two bound iterators - a member operator!= and a free one.
+bool operator!=(const It &a, const It &b) { return a.p != b.p; }
+template <class I> int span(I &it, const I &end) { int n = 0; while (it != end) { n += getx(*it); ++it; } return n; }
+template <class I> int differ(const I &a, const I &b) { return a != b ? 1 : 0; }
 
 template <class T> struct Hold {
     T t_;
@@ -58,5 +63,11 @@ int main() {
     const int w = walk(pi);
     const int sv = step(pi);
     printf("%d %d %d\n", w, sv, getx(*pi));
+    PIt e;
+    e.p = ps + 5;
+    const int sp = span(pi, e);
+    It it2;
+    it2.p = a;
+    printf("%d %d %d %d\n", sp, differ(pi, e), differ(it, it2), differ(pi, pi));
     return 0;
 }
