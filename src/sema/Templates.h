@@ -556,7 +556,7 @@ public:
     bool wrapInherited(const PendingBody &body) const;
     std::map<std::string, int> madeCensus_;
     std::string madeFromRead(const Specialization &sp, const Substituted &s, const std::vector<FrameEvent> &read, const std::vector<int> &laid, std::vector<Function> *out);
-    bool dependentCallee(const Substituted &s, const std::string &symbol, syntax::NodeId fn) const;
+    bool dependentParam(const Substituted &s, syntax::NodeId fn) const;
     std::string madeApart(const Function &g, const Function &f) const;
     // A covered body's constants as the Typer reads them under `symbol`'s binding, against its replay's: apart fails the unit.
     void constantsHeld(const std::string &symbol, syntax::NodeId replay, std::size_t start);
