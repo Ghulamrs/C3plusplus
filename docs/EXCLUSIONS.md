@@ -193,7 +193,7 @@ is left:
   reaches the member: `typedef Box<int> B; B::m`.
   `src/parser/ParserTemplate.cpp:2052`, `src/parser/ParserType.cpp:36`
 - **a member function template named without being called** -
-  `src/parser/ParserTemplate.cpp:2136`; **a member class template** -
+  `src/parser/ParserTemplate.cpp:2170`; **a member class template** -
   `src/parser/ParserType.cpp:65`; **an out-of-line member template
   definition of a class template's member, or of a constructor template** (a
   non-template class's other member templates are defined out of line) -
