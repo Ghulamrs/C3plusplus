@@ -320,6 +320,8 @@ private:
     // Under a binding, a dependent-name call's record or its callee's as the instantiation chose (Templates::dependentCall),
     // the parser's record of a direct call (Parser::call); `what` None for any other node.
     Resolution boundCall(syntax::NodeId id) const;
+    // The kind of boundCall's record for node `id`, chosen function `c` - one answer, which recordDiffers holds it to.
+    static Resolution::What boundWhat(const Parser &p, syntax::NodeId id, std::size_t c);
     TypeId boundMember(syntax::NodeId id, TypeId object);     // `o.m` or `p->m` of a bound class, recorded as Parser::memberRecord
     std::unordered_map<std::uint32_t, Resolution> boundMembers_;
     std::unordered_map<std::uint32_t, std::pair<std::string, TypeId> > boundAssigns_;     // a made body's, by typed node

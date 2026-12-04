@@ -14259,6 +14259,56 @@ type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's cl
 by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
 step 13's. No accepted lines, no wave-expected rows.
 
+## R5, slice R5-d: step 15's records, and `!=` of bound iterators (step 16) (lane m8r5d23, 2026-12-04)
+
+Base e16f3773; 0d438217 merges main 986df777 (w75; main's EXCLUSIONS, its five Templates.cpp citations +64 by their text) =
+**REF**. Windows only (cl); log `boxkit/m8r5d23-handover.md`, scripts `boxkit/m8r5d23-{c,wb,ws}.sh` (ws.sh runs typed.sh).
+**Step 15's records (ff74da0f): typed.sh failed because recordDiffers held a chosen Unary or Postfix (and a `~` member) to
+Callee where Typer::boundCall wrote Call** - two copies of one rule. Typer::boundWhat is now the one answer both ask. **typed.sh
+1,086 passed, 0 failed plain and under `-templates=subst`**. **THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the
+census rule, over REF's 102 sources, all rc 0): without -check REF 16,696 -> 16,693 (-3)** - step 15's `*` and `--` rows to 0 as
+m8r5d22 measured, the 42 `!=` row the next door; classes 81,643 made / 0 replayed both. 090fd616: the probe's `span` (a member
+`operator!=` over two named iterators) and `differ` (a free one), `9 0 1 0` - the box's clang 19.1.5 printed it (ledger 0);
+= .expected plain at default/-O0/-O1/-O2.
+**Step 16, measured and reverted.** A DIAG (9c1b7e61, reverted by dc9df3d9) named boundOperator's why for the 42: **all are
+"other than of two class lvalues", the right operand a Call** - `it != c.end()`, a class prvalue, not two named iterators.
+e277308e (classPrvalue: a call the read resolved returning by value the left's class with no destructor, ranked as a prvalue,
+bound only to a const reference) and 31d7b7e1 (its function-template guard narrowed to a deducing one): **16,693 -> 16,693 both
+times, the 42 row unchanged** - the right `end()` of those bodies is not a call the read resolved to a Call (likely a dependent
+member call of the current instantiation; unproven). Reverted by d6982e89, cd64f6ca; src/ = ff74da0f's. **Next, by name:** a
+DIAG on classPrvalue's first failing test for the 42, then type `end()` by its chosen member call if it is dependent.
+**Gates (Windows):** cl /W4 /WX 0 warnings (REF, ff74da0f, e277308e, 31d7b7e1); typed.sh 0 failed both ways on ff74da0f and
+plain on e277308e; **run.sh 1,452 passed, 0 failed plain on 31d7b7e1** (alone; its src/ = ff74da0f + the inert step 16) - not
+re-run on the reverted tip; -check census on e277308e: classes 0 replayed, frame differ 0, falling back 105,806 - REF's -check
+census not run (out of time), owed. **Not run, owed:** run.sh and overload.sh under `-templates=subst`, overload.sh plain,
+exclusions --check and ast-residue --check on the final tree (no src/ line cited in EXCLUSIONS moved after the merge's re-point).
+Owed to Linux: identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates, names.sh. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: `*` and `++` of a bound class (step 15) (lane m8r5d22, 2026-12-04)
+
+Base 6d0b847b (= **REF**, src/ = e8ca06d1's), Windows only (cl); log `boxkit/m8r5d22-handover.md`, scripts
+`boxkit/m8r5d22-{c,wb,ws}.sh`. Steps 13-14 back by `git revert 4d7f9dd1 7a935a3e 676802df ab26edd9 af99b335` (the DIAG stays
+out), then 154eeeb1 (= **NEW**): boundUnary takes an operator returning an lvalue reference to a complete class (or such a class
+with no destructor by value) beside void and scalars, and the `++`/`--` of a bound class's name, prefix (Unary) and postfix
+(Postfix: chooseOperator with an int beside the operand, the member's function type carrying it so the lowering passes its 0);
+Typer::boundCall, callsUsed and callArgTypes take a Postfix it chose (callsUsed a Unary too). f8cae4f5: five Templates.cpp
+citations +15, each line read. **THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, over REF's 102
+sources, all rc 0): without -check 18,338 -> 18,335 (-3).** Rows moved: "unary `*`, its operand a name of a bound class" 43 -> 0;
+"unary `--`, its operand a reference of a bound class" 2 -> 0 and "... a name of a bound class" 1 -> 0; **"binary `!=` left, its
+operand a name of a bound class" 0 -> 42** (all 43 now pass their `*`; 42 meet `it != end` next); "a local or a parameter of a
+class by value" (member) 26 -> 27. No other row moved. Classes 81,643 made / 0 replayed both. **-check, NEW and REF equal:**
+classes 0 replayed, frame differ 0, made differ 311 ("an exception specification or landing pads"), falling back 105,800.
+Probe template-subst-unaryderef with `walk`/`step` over a class iterator (`++it`, `it++`, `getx(*it)`, `*it` returning `Pt &`):
+the box's clang 19.1.5 printed the hand-written `3 7 4` (ledger 0); = .expected plain and flag at default/-O0/-O1/-O2.
+**Next, by name:** the 42 `!=` of two bound iterators (boundOperator's operands, a member `operator!=` over a class lvalue).
+**Gates on the final content (cl tree of 154eeeb1 with f8cae4f5's EXCLUSIONS, Windows):** exclusions --check 131 sites, 0
+uncited, 0 stale (outside 554 = baseline, broken 95, arm64 4); ast-residue --check lower than the baseline, no raise; overload.sh
+46 agreed, 0 differed plain and under `-templates=subst`; **run.sh 1,450 passed, 0 failed plain and under `-templates=subst`**
+(alone; +1 = the probe, out of the tree at REF); cl /W4 /WX 0 warnings (NEW and REF).
+Owed to Linux: identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates, names.sh. No accepted lines, no wave-expected rows.
+
 ## R5, slice R5-d: unary `*` of a bound class (step 14, measured) (lane m8r5d21, 2026-12-04)
 
 Base a9efd3c6, Windows only (cl); log `boxkit/m8r5d21-handover.md`, scripts `boxkit/m8r5d21-{c,wb,ws}.sh`. e8ca06d1 merges main
