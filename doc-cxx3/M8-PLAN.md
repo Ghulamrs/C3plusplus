@@ -14585,7 +14585,8 @@ bodies made and equal; identical plain A 10,008 / 0 and B 6,672 / 0; self-compil
 -O0/1/2), and on every one NEW's subst differs from NEW's plain while REF's subst equals REF's plain - wrong answers of the change,
 three roots: (1) `L ls[3]` (ownlocal's many()): the made body lacks the replay's vector helper `__cxx1_vec_del_1L`; (2)
 classref's `Map<Key>::both(K &)` with a destructible local: the lowering refuses its parameter as "decltype(a dependent expression)"
-- the typed tree's, not the read Function's params (16bd329e's check of f->params() missed it); (3) a dynamic specification
+- the typed tree's: the parameter Var's node type (Lowering.cpp's parameter loop, `tree_.node(p).type`) is a DependentExpr, not the
+read Function's params (16bd329e's check of f->params() missed it; REF makes the pad-less `touch(K &)` beside it rightly); (3) a dynamic specification
 (probe template-subst-madepads, `int listed() throw(int)`): the made body lacks the replay's specification wrap (its try region and
 frame, 192 against 176 bytes) - output still right, code not the replay's. 16bd329e refused (1) and ownlocal then matched; (2) and
 (3) were open at the hour. **Next, by name:** carry pads only (no `noexcept`, no specification), refuse an array local, and find
