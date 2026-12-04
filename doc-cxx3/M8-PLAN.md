@@ -14832,7 +14832,9 @@ sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), membe
 297)**; members 9,517, functions 992, defaults 806, constexpr-ahead 667 equal - no part above REF's; classes 81,650 made / 0
 replayed both; frame/made differ 0 both. `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95 0/0);
 ast-residue below its baseline.
-GATES-FDEF13B6
+**Recalled by the coordinator at 06:50 (the user's word: conclude the session for the week), so on fdef13b6 these are owed:**
+run.sh under `-templates=subst` (stopped by PID at 06:51, three minutes in) and plain, overload.sh both ways, typed.sh both ways,
+and the `-check` census pair NEW/REF.
 
 **(2) [over.ics.rank] before partial ordering, for member templates (c1732164, 19ec5b00).** `memberTemplateCall` took the more
 specialized pattern of those that deduced before any conversion was compared, so `take(T &)` beside `take(const T &)` on a
@@ -14845,6 +14847,7 @@ specialized - which reaches the free calls through `moreSpecializedFunction` too
 (either declaration order, a class template's const members, a static member's second parameter): the box's clang `1 2 1 2` / `1 2 1 2`,
 cxx3-msvc on b4aaedf0 plain and `-templates=subst`, -O0/1/2, gnu and masm **12 of 12 = clang**; template-member-partial-order 12 of 12
 still; **overload.sh 46 agreed / 0 differed both ways**; exclusions 0/0 (ParserTemplate.cpp 2136 -> 2170, Overload.cpp 731 -> 745).
-GATES-B4AAEDF0
+cl /W4 /WX 0 warnings on c1732164 and b4aaedf0. **Owed on b4aaedf0:** run.sh both ways, typed.sh both ways, the censuses (the
+change reaches no trial, so they should equal fdef13b6's).
 **Owed to Linux:** identical four targets both ways (the three cases above excepted under the flag), the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
