@@ -14608,3 +14608,31 @@ REF:** probes classref/ownlocal/madepads = g++ .expected -O0/1/2 plain and subst
 template-subst-madepads on x86_64-linux -O0/1/2 (its NEW subst-vs-plain check not run). **Not run (recall):** identical subst B,
 plain A/B, self-compile (stopped mid-run), static gates, run.sh both, subst.sh, typed.sh. **Next:** re-apply d9dd76d6's tree and run
 that set; check madepads's NEW subst = NEW plain. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+## R5, slice R5-e: a class local over the parameters, by its constructor (the 1,816) (lane m8r5e3, 2026-12-07)
+
+Base m8-r5e3 7afc0ec8 (m8-r5c39 43882686 with step 33b's d9dd76d6 re-applied), Windows only, cl; REF a cl build of 7afc0ec8;
+log `boxkit/m8r5e3-handover.md`, scripts `boxkit/m8r5e3-{wb,ws,wr}.sh` (m8r5s11's). **Made (46338a60, 0fb0c123):** substShape
+no longer refuses every class-by-value local whose class the read named over its parameters (`T x(a)`, `Vec<T> out;`).
+`ownedShape` refuses by name what it cannot make - an array of them, a union or a class the binding leaves incomplete, a
+destructor not public, a parameter of a class with a destructor, a braced initialiser, the read's own constructor with defaults;
+`ownedLocal`, once the walk has chosen its arguments' calls, types them under the binding (callArgTypes) and asks
+`constructorFor` (R5-m's and R5-e's chooser) - a constructor template, a candidate over a class taking a temporary, a constructor
+not public keep their names - and keys the choice on the `var` node in the binding's `calls`; Typer::boundCall gives that node the
+parser's own record (Call, the constructor's symbol, the local's serial) and Typer::localBuilt the constructor's signature, `this`
+first (temporarySignature), so the lowering's builtLocal calls it; callsUsed marks the constructor and the class's destructor used.
+A class with no copy constructor of its own, no destructor and no read record copied from its own lvalue is classLocal's bytes,
+nothing recorded. **A destructible one refuses where the read laid no pads** ("a class local over the parameters with a destructor,
+where the read laid no pads"): tried first as pads given to the made Function (78f5a821) - right output at -O0/1/2, but under
+`-check` the frame differs ("the read's a slot given back where the replay has a slot no local names": the replay keeps the
+return's slot across the destructor; the read of a dependent T lays none), so kept a refusal. **Probe**
+`tests/cases/template-subst-classlocal` (K with a destructor in `Box<K>`, `Hold<T>`, P with no copy constructor in `Plain<P>`;
+.expected the Windows box's clang, ledger 0): NEW and REF 12 of 12 = clang plain and `-templates=subst`; Plain<P>::twice made.
+**THE MEASURE (x86_64-windows, NEW 0fb0c123 vs REF 7afc0ec8 over NEW's 102 sources, rc 0 both):** without `-check` falling back
+**16,986 -> 16,662 (-324)**: members **9,783 -> 9,461 (-322)**, functions 993 -> 991 (-2); sfinae-trials 3,597, member-templates
+1,137, defaults 806, constexpr-ahead 670 equal; classes 81,653 made / 0 replayed; frame, made and class differ 0 both.
+GATES_HERE
+**Next, by name:** the destructible local where the read laid no pads - lay the replay's return slot in the made frame (as
+guardedFrame lays a guard's), then give the Function pads; a candidate over a class that takes a temporary (K(int) beside
+K(const K &)): rankedBest's converting-constructor question. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling (the probe moves a door), comments and memory-gate; names.sh.
