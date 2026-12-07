@@ -553,6 +553,7 @@ public:
     std::vector<Function> readFns_;
     std::map<std::size_t, std::size_t> readFnAt_;
     void keepRead(std::size_t at, const Function &f);
+    std::set<std::size_t> specRead_;     // by `at`: the read wrote `throw(T...)`, which on the hosts no Function carries
     void memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed);     // slice 3b: frame, shell
     // A replayed body's start where the bodies replayed before it in one call had counted a call that may throw (mayThrow_).
     std::set<std::size_t> throwsBefore_;

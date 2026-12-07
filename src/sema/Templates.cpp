@@ -4055,6 +4055,8 @@ void Templates::keepRead(std::size_t at, const Function &f) {
                                 f.isVariadic(), f.regSaveSlot(), f.pos()));
     Function &g = readFns_.back();
     g.setHasThis(f.hasThis()); g.setHasLandingPads(f.hasLandingPads()); g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec());
+    if (p_.lastDefinedSpec_) specRead_.insert(at);
+    else specRead_.erase(at);
 }
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
@@ -4154,7 +4156,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
-    if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
+    if (!f->exceptionSpec().empty() || specRead_.count(sp.start) != 0) return "a dynamic exception specification, whose wrap the replay lays";
     if (f->isNoexcept() || f->hasLandingPads()) {
         for (const Param &q : f->params()) {
             const Type *t = returnLeaf(q.type);
