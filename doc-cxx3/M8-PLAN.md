@@ -15096,3 +15096,72 @@ equal), **made differ 0** (118,240 equal). **Identical under -templates=subst: A
 lowering 554/95 0/0, comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide up to date);
 subst.sh 0 failed (ceiling self 26 of 26; it notes one body count below the record - not re-recorded); typed.sh plain and subst 1110 / 0 failed; run.sh plain and subst 1485 / 0
 failed. Every gate equals REF or betters it: **kept.** Owed by name: cl, names.sh, overload.sh.
+## R5: sfinae-trials, step 4 back and the branch measured (step 10) (lane m8r5s11, 2026-12-04)
+
+Base m8-r5s1 fdef13b6 (the coordinator's `git revert c0554c5b`: step 4's constructor gate back - the user's word, 2026-12-04:
+keep the -4,099 and record the plain/subst difference as known), Windows only; commits c1732164, 19ec5b00, b4aaedf0, 7003eb66,
+this entry; log `boxkit/m8r5s11-handover.md`, scripts `boxkit/m8r5s11-{wb,wbg,wr,wr2,ws,chain0,chain1,chain2}.sh`. src/ +53 / -5
+(ParserTemplate.cpp +38/-4, Overload.cpp +15/-1).
+
+**Known and accepted, not chased:** under `-templates=subst`, thread-sleep-yield, template-subst-meminit-moved-template and
+library-cppparse-pieces at -O2 compile to other code than plain, because plain keeps what a losing constructor-template trial's
+replayed body instantiated (step 8's finding); every answer is the same.
+**THE MEASURE on fdef13b6 (x86_64-windows, cl builds NEW fdef13b6 / REF main 986df777, /W4 /WX 0 warnings both; the census
+`-templates=subst` without `-check` over fdef13b6's 102 sources, rc 0 each): falling back REF 16,698 -> NEW 12,599, -4,099:
+sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), member-templates 1,135 -> 375 (a constructor 1,057 ->
+297)**; members 9,517, functions 992, defaults 806, constexpr-ahead 667 equal - no part above REF's; classes 81,650 made / 0
+replayed both; frame/made differ 0 both. `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95 0/0);
+ast-residue below its baseline.
+**Recalled by the coordinator at 06:50 (the user's word: conclude the session for the week), so on fdef13b6 these are owed:**
+run.sh under `-templates=subst` (stopped by PID at 06:51, three minutes in) and plain, overload.sh both ways, typed.sh both ways,
+and the `-check` census pair NEW/REF.
+
+**(2) [over.ics.rank] before partial ordering, for member templates (c1732164, 19ec5b00).** `memberTemplateCall` took the more
+specialized pattern of those that deduced before any conversion was compared, so `take(T &)` beside `take(const T &)` on a
+non-const lvalue answered `const T &`. Now a fit no worse for every argument and better for one beats another - [over.ics.rank]
+/3.2.6, two deduced lvalue references to one type, the less const referent (`boundReferent`: a `cv T &` over a bare parameter,
+T's binding) - and level fits go to [temp.func.order]. That alone answered `T &` for a const lvalue too, where clang answers
+`const T &`: `Overload::moreSpecializedPattern` strips references and drops cv, so the two tied. It now applies [temp.deduct.partial]
+/9-10 to a tie both ways - of two reference parameters an lvalue one beats an rvalue one, then the more const referent is the more
+specialized - which reaches the free calls through `moreSpecializedFunction` too (one ordering). Case `tests/cases/template-member-ics-rank`
+(either declaration order, a class template's const members, a static member's second parameter): the box's clang `1 2 1 2` / `1 2 1 2`,
+cxx3-msvc on b4aaedf0 plain and `-templates=subst`, -O0/1/2, gnu and masm **12 of 12 = clang**; template-member-partial-order 12 of 12
+still; **overload.sh 46 agreed / 0 differed both ways**; exclusions 0/0 (ParserTemplate.cpp 2136 -> 2170, Overload.cpp 731 -> 745).
+cl /W4 /WX 0 warnings on c1732164 and b4aaedf0. **Owed on b4aaedf0:** run.sh both ways, typed.sh both ways, the censuses (the
+change reaches no trial, so they should equal fdef13b6's).
+**Owed to Linux:** identical four targets both ways (the three cases above excepted under the flag), the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, the branch gated on Windows (step 11) (lane m8r5s12, 2026-12-07)
+
+Base m8-r5s1 65927bf7, Windows only, no src/ change; log `boxkit/m8r5s12-handover.md`, scripts `boxkit/m8r5s12-{wb,wr,ws,chain0}.sh`.
+cl /W4 /WX builds NEW 65927bf7 and REF main 986df777, **0 warnings** both.
+**THE MEASURE (x86_64-windows, `-templates=subst` over 65927bf7's 102 sources, rc 0 each):** without `-check`, falling back
+**REF 16,701 -> NEW 12,602, -4,099** - sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), member-templates
+1,135 -> 375 (a constructor 1,057 -> 297); members 9,520, functions 992, defaults 806, constexpr-ahead 667 equal, no part above
+REF's (members 3 above step 10's count on both sides: c1732164's own lines). With `-check=templates` NEW = REF exactly: 105,831,
+classes 81,656 made / **0 replayed**, **frame differ 0**, made differ 33 = REF's 33. Without `-check` classes 0 replayed both too.
+**Gates on 65927bf7:** `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95, arm64 4, at baseline);
+ast-residue below its baseline (no raise); **run.sh under `-templates=subst` 1,455 passed, 0 failed** (1,077 printed, 374 refused
+as recorded). Then the w76 gate's marker appeared (m6dw76g, 22:29) and no further Windows job was started.
+**Owed on Windows:** run.sh plain, typed.sh both ways, overload.sh both ways (46/0 both on b4aaedf0, step 10 - the same src/),
+names.sh. **Owed to Linux:** identical four targets both ways (the three known cases excepted under the flag), the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates.
+
+## R5: owed Windows gates of m8-r5s1 and m8-r5e3 (m8r5s13, 2026-12-08)
+
+Windows only, no src/ change; log `boxkit/m8r5s13-handover.md`, scripts `boxkit/m8r5s13-{wb,ws,wr,chain1,chain2,chain3}.sh`.
+**(A) m8-r5s1:** `git merge 17205f3d` clean -> 8b5e8fd4. cl /W4 /WX **0 warnings** (8b5e8fd4, main 17205f3d, d23a07b3,
+7afc0ec8). Census without `-check` over 8b5e8fd4's 102 sources, rc 0 each: **falling back 12,606** (sfinae-trials 242,
+member-templates 375, members 9,524, functions 990, defaults 807, constexpr-ahead 668); classes 81,666 made / 0 replayed;
+frame/made/class differ 0. **REF main 17205f3d's census was not taken** (its wait on another lane's census ran out). Gates on
+8b5e8fd4: exclusions --check 131 sites 0/0 (lowering 554/95, arm64 4); ast-residue below baseline; **overload.sh 46/0 both ways;
+typed.sh 1,091 passed / 0 failed both ways** (46 untyped); **names.sh 1,119 passed, 0 failed**.
+**(B) m8-r5e3 at d23a07b3:** census WITH `-check` over its own 102 sources, rc 0 each: falling back 105,881, classes 81,653 made /
+**0 replayed**, made differ 0, **frame differ 5** - "the read's a slot given back where the replay has a slot no local names", all
+at include/vector's `T keep(v);` (insert, line 223, in OptAlign, OptHoist, OptJumps, Templates; resize, line 203, in Typing): the
+class local over the parameters (46338a60..5ecbdbcc) still made where the replay keeps a slot. REF 7afc0ec8 with `-check` was not
+taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: exclusions --check 0/0; **overload.sh 46/0 both ways;
+typed.sh 1,086 / 0 both ways**.
+**Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
+plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.

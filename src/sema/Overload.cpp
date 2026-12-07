@@ -402,7 +402,21 @@ bool Overload::moreSpecializedPattern(const Type *a, const Type *b) const {
             return true;
         }
     };
-    return Order::atLeast(p_, a, b) && !Order::atLeast(p_, b, a);
+    const bool ab = Order::atLeast(p_, a, b), ba = Order::atLeast(p_, b, a);
+    if (!ab || !ba) return ab && !ba;
+    // [temp.deduct.partial]/9-10, a tie both ways: of two references an lvalue one beats an rvalue one, then the more const
+    // referent is the more specialized (`const T &` over `T &`) - for some parameter, and no less for any other.
+    bool more = false;
+    for (std::size_t i = 0; i < a->params().size(); i++) {
+        const Type *x = a->params()[i], *y = b->params()[i];
+        if (!x->isReference() || !y->isReference()) continue;
+        int s = 0;
+        if (x->isRValueReference() != y->isRValueReference()) s = x->isRValueReference() ? -1 : 1;
+        else if (x->referent()->isConst() != y->referent()->isConst()) s = x->referent()->isConst() ? 1 : -1;
+        if (s < 0) return false;
+        if (s > 0) more = true;
+    }
+    return more;
 }
 
 
