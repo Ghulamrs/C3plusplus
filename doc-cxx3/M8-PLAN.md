@@ -15165,3 +15165,34 @@ taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: ex
 typed.sh 1,086 / 0 both ways**.
 **Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
 plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
+
+## R5: a placement new from an xvalue on the Microsoft ABI (step 31c) (m8r5k3, 2026-12-08)
+
+Branch m8-r5k3 at main 24176027, Windows only; REF = cl build of 24176027; log `boxkit/m8r5k3-handover.md`, scripts
+`boxkit/m8r5k3-{wb,ws,wr}.sh`. **The row, picked by a DIAG census** (73fd437b, reverted 48691a10: each member body's first
+reason with its file:line), `-check` over REF's 102 sources, x86_64-windows: members 62,413; the largest rows 1,859 a class local
+by value (vector:135/124 - R5-e, m8-r5e3's), **1,108 "a placement 'new' of a class built from an xvalue by its constructor, whose
+slots the read never laid"** (vector:309 grow 1,088, :241 10, :296 9), 657 a member of a call's result (unordered_map:66,
+map:97), 491 a dependent-name member call over a subscript (vector:289), 403 a member type's temporary (m8r5c63's), 402 a member
+of a class the read named (__tree:190), 389 a non-public member function (string:87), 378 a `new` of a class no pattern made
+(__hash_table:89). The 1,108 is step 31b's Microsoft half: placedAfter refused it there.
+**Why it can be made** (DIAG2 210a96ae, reverted 8306ec8f, the refusal lifted and the frames' parting named): the replay's
+frame on Microsoft is the read's with the 'G' guard int and **without** the 'H' `void *` - wrapMsCleanups lays no exception
+pointer (wrapCleanups does). **b04df54e:** boundPlaced guards a constructor not `noexcept` on every target; layFrame's 'H' lays
+no slot on Microsoft; placedAfter's Microsoft refusal is gone (src/ -7 lines, Templates.cpp only); aad7c466 re-points five
+citations. The made function takes the pads flag (guardLaid_) as on Itanium.
+**Probes** (cl build b04df54e, /W4 /WX 0 warnings): new `tests/cases/template-subst-placed-grow` (grow's shape over a local
+`mv` template, so the box's clang answers it: `3001 2002 1003 4 / 4 4 / 3 2 2`, ledger 9/9, 0) - NEW plain and flag -O0/1/2 gnu
+and masm 12 of 12, `-check` 12 members covered, frame and made all equal, falling back 4 (REF) -> 0, and the `.s` under the flag
+**byte for byte the plain `.s`** at every level and spelling. move-placed (its `<utility>` is MSVC's to the box's clang, so the
+Linux .expected): outputs right, frame/made equal, falling back 2 -> 0, `.s` flag = plain. placement-class: REF made its
+`push`/`fill` without the guard on Microsoft, its flag `.s` apart from plain (a frame 16 bytes short) - **REF's wrong code, set
+right**: NEW's flag `.s` = plain at -O0/1/2; placement likewise equal.
+**THE MEASURE (x86_64-windows, `-templates=subst` over NEW's 102 sources, rc 0 each), without `-check`: falling back REF 12,295
+-> NEW 11,187 (-1,108): members 9,213 -> 8,106 (-1,107), defaults 807 -> 806**; sfinae-trials 242, member-templates 375,
+functions 990, constexpr-ahead 668 equal - no part above REF's; classes 0 replayed both (made 81,666 REF, 81,657 NEW). Frame and
+made differ lines 0 both. Gates: `tools/exclusions --check` 131 sites 0 uncited / 0 stale (lowering 554/95 0/0); ast-residue
+lower than its baseline.
+**Owed to Linux:** identical four targets both ways (x86_64-windows's code under the flag changes where REF's was wrong), the
+x86_64-linux censuses (Itanium is unchanged by design: 'H' and the guard there are as before), the FULL self-compile, g++
+-Werror, subst.sh with the ceiling, static gates; names.sh.
