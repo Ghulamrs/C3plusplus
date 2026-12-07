@@ -4065,7 +4065,16 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     const Type *r = returnLeaf(f->returns());
     if (r != nullptr && r->dependentExpr() != nullptr) return "a decltype return, which the replay works out";
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
-    // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's
+    // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
+    // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
+    if (f->isNoexcept() || !f->exceptionSpec().empty() || f->hasLandingPads()) {
+        for (const Param &q : f->params()) {
+            const Type *t = returnLeaf(q.type);
+            if (t != nullptr && t->dependentExpr() != nullptr) return "landing pads beside a decltype parameter, which the replay works out";
+        }
+        for (const ::Local &l : locals)
+            if (l.type->isArray()) return "landing pads beside an array, whose vector helper the replay emits";
+    }
     g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(f->hasLandingPads());
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
