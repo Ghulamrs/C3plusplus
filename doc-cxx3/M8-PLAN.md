@@ -15266,3 +15266,24 @@ GATE-WINDOWS-BUSY.txt appeared at 02:02 and held the box to the lane's end, so h
 uncited / 0 stale, lowering 554/95 0/0, arm64 4; ast-residue lower than its baseline. **Owed (Windows):** the b/m census pair,
 run.sh both ways, typed.sh both, overload.sh both, names.sh. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, make comments. No accepted lines, no wave-expected rows.
+
+## R5-b joined over main (m8r5b8, 2026-12-08)
+
+m8-r5b2 (8b419ccb) merged with main 24176027 (c35b6885) and m8-r5b5 900b762c (89ad0348): conflicts only in this file (both sides'
+entries kept) and EXCLUSIONS (Templates.cpp's five citations re-pointed by text: 5077, 5129, 5835, 7346, 7642). Linux only; REF a
+g++ build of 24176027; log `boxkit/m8r5b8-handover.md`, scripts `boxkit/m8r5b8-{ship,chain,gate}.sh`. **THE MEASURE (x86_64-linux,
+over 89ad0348's 102 sources, rc 0 each): without `-check` falling back NEW 11,188 = REF 11,188, every part equal** (members 8,112,
+functions 987, defaults 805, constexpr-ahead 668, member-templates 374, sfinae-trials 242; classes 81,696 / 0 replayed) - no self-host
+body made by the join. **With `-check` NEW = REF 105,849**, NEW frame differ 0 (59,137 equal), made differ 0 (118,274 equal), classes
+81,705 / 0 replayed. The rows: REF's 657 "a member ... its object a call's result" -> 0; the 307 "static member function called
+through its object" -> 0 (no line); the class `T()` refusals now hold 426 (369 with a destructor, 51 not a return's or a declarator's,
+5 members with constructors, 1 no best candidate) - the bodies went to those and the later doors. **Probes** (staticthrough,
+valueinit-class, valueinit, resultmember): g++ = .expected, NEW -O0/1/2 plain and `-templates=subst` right, 24 of 24. **Gates on
+89ad0348:** g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102; static gates rc 0 (exclusions 131 sites 0 / 0, lowering
+554/95 0 / 0, comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide); typed.sh 1,115 / 0 plain
+and `-templates=subst`; identical under `-templates=subst` A 10,116 / 0 differ, B 6,744 / 0; subst.sh run -O0/-O2 1,490 / 0, typed
+-O0/-O2 1,115 / 0, bodies 1,112 of 1,112, **but 5 FAIL lines, all template-subst-mcall's**: its static member called through the
+object is made now (900b762c), so its four probe lines (replay (4), made (4), frame (4), the static refusal) are stale - to be
+re-recorded from a `-check` run of the case (queued, it never had a slot in the hour). **Owed by name:** that subst.sh re-record, then
+identical plain A/B and run.sh both ways on Linux (the hour), cl, names.sh, overload.sh, clang's .expected. No accepted lines, no
+wave-expected rows.
