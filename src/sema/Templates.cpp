@@ -752,6 +752,36 @@ std::pair<TypeId, bool> Templates::castRecord(std::uint32_t id, const std::strin
     return std::make_pair(TypeTable::id(c.first), c.second);
 }
 
+// R5-b: a read's `T()` - a value cast with no operand - to an arithmetic type or an object pointer, `to` its type under the
+// binding: that type unqualified, whose zero it is ([dcl.init]/8, functionalCast's keywordValues_); else null.
+const Type *Templates::valueInitScalar(syntax::NodeId id, const Type *to) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(id).kind != syntax::Kind::Cast || st.node(id).count != 0 || p_.refCastTypes_.count(id.v) != 0 || p_.castTypes_.count(id.v) == 0)
+        return nullptr;
+    if (to == nullptr || p_.dependentType(to) || to->isReference() || !(to->isArithmetic() || to->isPointer())) return nullptr;
+    return to->unqualified();
+}
+
+// R5-b: a read's `T()` of a class under the binding ([dcl.init]/8): built by the default constructor constructorFor chooses -
+// zeroed first where it is implicit (Typer::temporaryBuilt) - or, a class no constructor builds, zeroed; false where T is no class.
+bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::size_t *chosen, std::string *why) {
+    const Type *to = need(s, p_.castTypes_.at(id.v)).type;
+    if (to == nullptr || p_.dependentType(to) || to->isReference() || !to->isStructOrUnion()) return false;
+    const Type *cls = to->unqualified();
+    const Signature *f = nullptr;
+    *chosen = static_cast<std::size_t>(-1);
+    if (!cls->isComplete() || cls->kind() == Kind::Union || cls->polymorphic() || cls->hasVirtualBase())
+        *why = "a value-initialised class `T()` of a union, a polymorphic class or one with a virtual base";
+    else if (cls->hasDestructor())
+        *why = "a value-initialised class `T()` with a destructor, whose temporary the read laid no pads for";
+    else if (!p_.constructedClass(cls) && p_.needsConstruction(cls))
+        *why = "a value-initialised class `T()` whose members' classes have constructors";
+    else if (p_.constructedClass(cls) && (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f)).empty() && f == nullptr)
+        *why = "a value-initialised class `T()` no default constructor builds";
+    if (why->empty() && f != nullptr) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    return true;
+}
+
 // A dependent decltype's operand the read holds as an expression and notes no syntax for, so its parts are not the replay's.
 static bool unnotedOperand(const DepExpr *e) {
     if (e == nullptr) return false;
@@ -1550,7 +1580,8 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's, a Unary's or a Postfix's: boundOperator's or boundUnary's
-        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix) && chosen != calls.end()) {
+        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
+             k == syntax::Kind::Cast) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
             p_.noteUsed(chosen->second);
             continue;
         }
@@ -1827,6 +1858,9 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     const Type *read = p_.castTypes_.at(id.v), *to = need(s, read).type;
     const bool named = (t.compare(0, 12, "static_cast<") == 0 || t.compare(0, 11, "const_cast<") == 0 ||
                         t.compare(0, 17, "reinterpret_cast<") == 0) && t.find('&') == std::string::npos;
+    if (st.node(id).count == 0 && valueInitScalar(id, to) != nullptr) return std::string();     // R5-b: `T()`, its zero (Typer::record)
+    if (st.node(id).count == 0 && to != nullptr && !p_.dependentType(to) && to->isStructOrUnion())
+        return "a value-initialised class `T()`, whose temporary the made body does not build";
     if (st.node(id).count == 0 || !(named || t == read->describe()))
         return "a cast other than a static_cast to a reference, which the read records no type for";
     const bool pointer = to != nullptr && !p_.dependentType(to) && to->isPointer();
@@ -2472,7 +2506,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         // R5-c: a complete class returned is the call's temporary, as implicitMemberCall's (R5-f); `end() const` beside `end()`.
-        const Type *rt = f.returns->unqualified();
+        // R5-b: an lvalue reference returned is its referent's lvalue ([expr.call]/11), as callArgTypes takes it.
+        const Type *rt = f.returns->isReference() && !f.returns->isRValueReference() ? f.returns->referent()->unqualified() : f.returns->unqualified();
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
@@ -2512,7 +2547,10 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     for (std::size_t k = 0; f.constThis && !obj->isConst() && k < others.size(); k++)
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     if (f.access != Access::Public) return "a bound class's member function other than public, whose access the replay checks";
-    if (f.isStaticMember) return "a bound class's static member function called through its object, which the replay evaluates apart";
+    if (f.isStaticMember) {     // [expr.ref]/4.3.1: the object evaluated, f called with no `this` (the lowering's staticThrough): no full type
+        *full = nullptr, *chosen = viable[static_cast<std::size_t>(best)];
+        return std::string();
+    }
     if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
     if (obj->isConst() && !f.constThis) return "a bound class's non-const member function on a const object, which the replay refuses";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
@@ -2793,6 +2831,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
     std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
+    std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
         while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
@@ -2899,6 +2938,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (self != nullptr) c = self;
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
                 if (c == nullptr) c = castObjectClass(id, s);
+                if (c == nullptr && resultOf(id).valid()) { resultMembers.push_back(id.v); continue; }
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
                 const Member &m = *c->unqualified()->findMember(name);
@@ -2977,7 +3017,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *full = nullptr;
                     const std::string why = functorCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
-                    (*calls)[id.v] = chosen, (*members)[id.v] = full;
+                    (*calls)[id.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = full;     // a static one has no `this` (memberCallOn)
                     continue;
                 }
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
@@ -3011,7 +3052,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
-                    (*members)[id.v] = (*members)[callee.v] = full;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
                     continue;
                 }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
@@ -3035,6 +3076,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator c = p_.refCastTypes_.find(id.v);
                 const syntax::NodeId o = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
+                std::size_t built = 0;
+                std::string classWhy;
+                if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
+                    if (!classWhy.empty()) return classWhy + castShape(id, s);
+                    const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;     // the replay's elided temporaries
+                    if (at != Kind::Return && at != Kind::Var)
+                        return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for" + castShape(id, s);
+                    if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
+                    continue;
+                }
                 if (c == p_.refCastTypes_.end() && p_.castTypes_.count(id.v) != 0) {
                     const std::string why = valueCast(id, s);
                     if (!why.empty()) return why + castShape(id, s);
@@ -3107,7 +3158,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                           p_.syntaxTree_.child((*requests)[q], 0).v == id.v);
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
-        asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end();
+        asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end() ||
+                std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         // A member door's, or a free template's dependent one (`T::s;`, `2 * X::value` beside a by-value parameter of a class).
@@ -3165,12 +3217,32 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                               : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                                : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        if (full == nullptr && temporary)     // the lowering's staticThrough takes an lvalue or a pointer, never a prvalue
+            return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
         bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
         for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
             classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
         if (classRef) return std::string("a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
-        (*members)[results[q]] = (*members)[callee.v] = full;
+        if (full != nullptr) (*members)[results[q]] = (*members)[callee.v] = full;
+    }
+    for (std::size_t q = 0; q < resultMembers.size(); q++) {     // a scalar data member of f()'s class, which the Typer types (boundMember)
+        const syntax::NodeId id(resultMembers[q]);
+        bool temporary = false;
+        const Type *c = resultClass(id, resultOf(id), s, *calls, *members, &temporary);
+        const std::string &t = p_.syntaxTree_.text(id);
+        const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
+        const Member *m = c != nullptr && !name.empty() && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
+        if (m == nullptr) return "a member of a call's result the binding gives no complete class of a data member of that name";
+        if (m->type == nullptr || !m->type->isScalar() || m->isBitField() || m->isVolatile)
+            return "a data member of a call's result other than a scalar, which the replay reads apart";
+        if (m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous)
+            return "a data member of a call's result in a virtual base, an anonymous union or two bases, which the replay reaches apart";
+        if (m->access != Access::Public && !p_.accessibleIn(madeClass, std::string(), c, *m))
+            return std::string("a data member of a call's result other than public, whose access the replay checks; ") + accessShape(*m, c, madeClass);
+        const Signature *d = temporary ? p_.destructorOf(c->unqualified()) : nullptr;     // memberTypeTemporary's rule
+        if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
+            return "a data member of a call's class temporary whose destructor is not public or not used yet";
     }
     for (std::size_t q = 0; q < owned.size(); q++) {     // R5-e: keyed by its `var` node (Typer::boundCall, localBuilt)
         std::size_t chosen = 0;
@@ -4342,6 +4414,8 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     *has = true;
     if (b != nullptr && b->values.count(id.v) != 0) return static_cast<long long>(b->values.at(id.v)) - 2147483648LL;
     if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedUnder(b->s, id)->size(p.target_);     // R5-l: Typer::record's fold
+    const auto vc = b != nullptr && p.syntaxTree_.node(id).count == 0 ? p.castTypes_.find(id.v) : p.castTypes_.end();
+    if (vc != p.castTypes_.end() && vc->second != nullptr && valueInitScalar(id, substitute(b->s, vc->second, Keyed).type) != nullptr) return 0;     // R5-b: `T()`
     const auto k = p.keywordValues_.find(id.v);
     if (k != p.keywordValues_.end()) return k->second.first;
     const auto c = p.caseFacts_.find(id.v);

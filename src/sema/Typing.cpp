@@ -126,7 +126,8 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
     // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
     const syntax::Kind k = p.syntaxTree_.node(id).kind;     // a Binary's, Unary's or Postfix's is its operator's call (boundOperator, boundUnary)
     const bool dtor = k == syntax::Kind::Member && p.syntaxTree_.text(id).find('~') != std::string::npos;
-    if (p.tmpl_.boundTemporary(c) != nullptr) return k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;     // R5-e
+    if (p.tmpl_.boundTemporary(c) != nullptr)     // R5-e; R5-b's `T()`, a Cast of no operand
+        return k == syntax::Kind::Call || (k == syntax::Kind::Cast && p.syntaxTree_.node(id).count == 0) ? Resolution::Temporary : Resolution::TypeName;
     return k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix || dtor
          ? Resolution::Call : Resolution::Callee;
 }
@@ -202,6 +203,10 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (parts != p_.forParts_.end()) tree_.setForParts(t, parts->second);
     const auto k = p_.keywordValues_.find(id.v);
     if (k != p_.keywordValues_.end()) tree_.setFolded(t, k->second.first, TypeTable::id(k->second.second));
+    // R5-b: a read's `T()` of a scalar or a pointer under the binding is its zero, as functionalCast notes a plain one's
+    const TypeId zero = binding_.empty() || k != p_.keywordValues_.end() || p_.castTypes_.count(id.v) == 0 ? TypeId()
+                      : TypeTable::id(p_.tmpl_.valueInitScalar(id, p_.types_.type(p_.tmpl_.castRecord(id.v, binding_).first)));
+    if (zero.valid()) tree_.setFolded(t, 0, zero);
     // R5-l: a read's dependent `sizeof` at its type's size under the binding (Templates::sizedUnder, substShape's test)
     if (!binding_.empty() && p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id) != nullptr)
         tree_.setFolded(t, p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id)->size(p_.target_), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
@@ -818,7 +823,8 @@ bool Typer::temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signa
     if (!under.empty() && p_.tmpl_.bound_.at(under).calls.count(id.v) != 0 &&
         p_.tmpl_.boundTemporary(p_.tmpl_.bound_.at(under).calls.at(id.v)) != nullptr) {     // R5-e: the constructor, `this` first
         const std::size_t f = p_.tmpl_.bound_.at(under).calls.at(id.v);
-        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), zeroFirst = false;
+        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f));
+        zeroFirst = p_.lookup_.functions_[f].implicit && p_.lookup_.functions_[f].params.empty();     // R5-b: `T()`, [dcl.init]/8
         return true;
     }
     const std::unordered_map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator i = p_.temporaryBuilt_.find(id.v);

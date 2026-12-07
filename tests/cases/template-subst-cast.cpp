@@ -1,5 +1,5 @@
 // M8.2 2f: a C-style cast, a functional cast and a static_cast to a non-reference type under -templates=subst - each the
-// conversion the replay makes to the type the binding gives T; a cast to a pointer and `T()` replay by name.
+// conversion the replay makes to the type the binding gives T; a cast to a pointer replays by name, `T()` is made (R5-b).
 extern "C" int printf(const char *, ...);
 
 template <class T> T cstyle(double d) { return (T)d; }

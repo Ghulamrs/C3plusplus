@@ -15150,6 +15150,75 @@ constexpr-ahead 667); classes 81,650 made / 0 replayed both. **The `-check` cens
 06:08-06:20, so the hour reached only the pair above). **Owed to Linux:** identical four targets both ways (plain output may change only in the moved case), the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
 
+## R5, slice R5-b: a member reached through a call's result (the 657 row) (lane m8r5b3, 2026-12-07)
+
+Base main 17205f3d, Linux only, REF a g++ build of 17205f3d; log `boxkit/m8r5b3-handover.md`, scripts `boxkit/m8r5b3-{ship,chain,gate}.sh`.
+**The row on x86_64-linux** (REF's `-check` census, 102 units rc 0): 657 "a member that is no data member of a bound class reached
+by name; its object a call's result" - the same count m8r5c32 found on x86_64-windows. **Made (88cdceb8, a7825650):** substShape's
+Member case defers `f().m` / `f()->m` past its walk (`resultMembers`) and asks it once f() is chosen: resultClass, a scalar data
+member, access as the made class has it, no virtual base / anonymous union / two bases, a class temporary's destructor used and
+public - each other shape refused by name; memberCallOn takes a member function returning an lvalue reference as its referent's
+lvalue ([expr.call]/11, as callArgTypes does). **THE MEASURE: the row 657 -> 0, but no body made - falling back 11,494 = REF without
+`-check`, every part equal**; under `-check` frame differ 0, made differ 311, covered 54,960, falling back 105,807 all = REF. The 657
+went whole to the next doors: **307** "a bound class's static member function called through its object, which the replay
+evaluates apart" and **350** "a cast other than a static_cast to a reference, which the read records no type for; functional to a
+class / a scalar / a pointer, no operand" (236 + 90 + 24: `T()` value-initialised objects). Those are the next steps, by name.
+**Probe** `tests/cases/template-subst-resultmember` (`h.get().x`, `h.ptr()->x`, `h.copy().y`, assignments through both): g++ =
+.expected; NEW -O0/1/2 plain and `-templates=subst` right; REF 3 bodies on the row, NEW 3 covered, frame and made equal, falling back 0.
+**Gates on a7825650:** identical under `-templates=subst` x86_64-windows/linux -O0/1/2 10,071 / 0 differ, arm64-darwin/tms6747 6,714 /
+0 differ; run.sh 1,485 passed, 0 failed plain and `-templates=subst`; g++ build rc 0. **Not measured (the hour ran out; a chain's
+outer timeout cut the self-compile):** FULL self-compile, identical plain, subst.sh, typed.sh, static gates; owed with cl, names.sh,
+overload.sh, clang's .expected.
+
+## R5-b: value-initialisation `T()` in a made body (m8r5b4, 2026-12-08)
+
+Branch m8-r5b2 on 69301501, Linux only, REF a g++ build of 17205f3d; log `boxkit/m8r5b4-handover.md`, scripts
+`boxkit/m8r5b4-{ship,chain,gate,chain2,gate2,chain3,gate3}.sh`. **The door:** the 350 bodies m8r5b3 moved to "a cast other than a
+static_cast to a reference ...; functional to a class / a scalar / a pointer, no operand" (236 + 90 + 24) - a read's `T()`, which
+functionalCast notes with no zero when T is dependent (keywordValues_ is a plain `T()`'s). **Made (668b94f5, 08769cc1, 315e6b19):**
+`Templates::valueInitScalar` - a value cast with no operand to an arithmetic type or an object pointer under the binding; valueCast
+accepts it, Typer::record folds it 0 of that type (so the lowering's valueInitialised zeroes it as a plain one's), constantOf holds
+that 0 against the replay's (-check's constants). A class's `T()` is refused by name: "a value-initialised class `T()`, whose
+temporary the made body does not build" (the 236; zero-then-constructor is the next step). **Probe** `tests/cases/template-subst-valueinit`
+(`T()` of int, double, char, bool, unsigned, int *, a typedef'd pointer; `T s = T()` in a loop; `v == T()`): g++ = .expected; NEW
+-O0/1/2 plain and `-templates=subst` right; -check rc 0: 10 covered, frame 10 equal, made 10 equal, constants 10 equal (one body
+replays: a `typedef` in it). template-subst-cast's zero<int>() is made now: subst.sh's replay and made counts 6 -> 7 (d56c545f).
+**THE MEASURE (x86_64-linux), census without `-check` over 08769cc1's sources: falling back 11,494 = REF, every part equal**
+(members 8,419, functions 987, defaults 805, constexpr-ahead 667, member-templates 374, sfinae-trials 242; classes 81,690 / 0
+replayed both) - as with m8r5b3's row, the bodies `T()` held have other doors behind it. **Gates on 08769cc1** (the final tree
+d56c545f differs by the fold held as a TypeId, EXCLUSIONS, subst.sh's two counts and a comment): FULL self-compile stage 0 102 of 102;
+run.sh 1,486 passed, 0 failed; subst.sh 3 failed, all template-subst-cast's 6 (now 7, d56c545f), and "1 count below the record"
+(bodies self - the ceiling is owed a SUBST_RECORD=1 run); comments 0 over, ast-residue (ExprPtr 2012), replay-residue, ide ok;
+memory-gate 89 -> 90 and exclusions 5/5 stale there, both mended in 315e6b19 (a TypeId; Templates.cpp's five citations +37 by text).
+**The `-check` census (NEW 08769cc1, its sources):** frame differ 0 (59,116 equal), made differ 311 (= REF's), classes 81,699 / 0
+replayed, falling back 105,809, covered 54,962; **the row 350 -> 0 under its old name**: 236 now the class refusal above, the 114
+scalar and pointer bodies past the `T()` door and held by later ones (none of them made outright). **On the final tree d56c545f:**
+g++ -Werror build; probe as above; static gates all rc 0 (exclusions 0 / 0, comments 0 over, memory-gate below its baseline,
+ast-residue, replay-residue, ide); subst.sh 0 failed (run -O0/-O2 1,486 passed, typed -O0/-O2 1,111 passed). **Not measured (the
+box's two slots were held by the other lane 20:03-20:24 UTC):** identical plain and `-templates=subst`, typed.sh both ways on its
+own, run.sh under the flag, the subst ceiling's re-record (bodies self); owed with cl, names.sh, overload.sh, clang's .expected.
+
+## R5-b: a class `T()` (m8r5b7, 2026-12-08)
+
+Branch m8-r5b2 on d81ba580, Windows only (cl), REF a cl build of main 17205f3d; log `boxkit/m8r5b7-handover.md`, scripts
+`boxkit/m8r5b7-{wb,wr,ws,chain0,chain1}.sh`. **The door:** m8r5b4's 236, "a value-initialised class `T()`, whose temporary the
+made body does not build". **Made (31ef3de2, c6261ff1):** `Templates::valueInitClass` - [dcl.init]/8 under the binding: a class the
+parser builds by a constructor gets the default one constructorFor chooses, keyed in the bound `calls` on the Cast (Typer::boundWhat
+makes it the parser's Temporary; temporaryBuilt zeroes first where the constructor is implicit; callsUsed marks it used); a class no
+constructor builds is zeroed (Lowering::zeroedCast, `temporary`'s memset); Lowering::temporaryShape takes a cast of no operand.
+Refused by name: a union, a polymorphic class or one with a virtual base; a class with a destructor ("whose temporary the read laid
+no pads for"); members whose classes have constructors; no default constructor; and **a `T()` other than a return's or a
+declarator's value** - as a statement or an argument the replay lays its temporary a frame slot the read does not, which 31ef3de2
+showed as -check frame differ 2 on the probe (discard<Counter>, discard<Plain>: a@8 / a@16). **Probe**
+`tests/cases/template-subst-valueinit-class` (.expected = the box's clang; LF_BALANCE_ONLY: clang elides to 3 built, cxx3 4, both
+balanced): 12 of 12 = clang (plain, `-templates=subst`, with `-check=templates`; -O0/-O2), falling back 11 = REF's 11, no frame differ -
+the bodies pass this door and stop at later ones (7 "a bound class returned by value", 1 a call's value category, 1 Tracked's destructor).
+**Census without -check over c6261ff1's 102 sources (x86_64-windows), NEW:** rc 0 x102, falling back 12,606 (members 9,523,
+functions 990, defaults 807, constexpr-ahead 669, member-templates 375, sfinae-trials 242), classes 81,660 made / 0 replayed, frame,
+made and class differ 0. **REF's census, the -check pair, run.sh, typed.sh, overload.sh and exclusions on the box were not reached:**
+gate m6dw77g's Windows steps held the box from 01:54 PKT (the marker). cl /W4 /WX 0 warnings on 31ef3de2 and c6261ff1. Owed:
+those gates on Windows; to Linux, m8r5b4's owed identical and typed, g++ -Werror, the FULL self-compile, subst.sh with its ceiling.
+
 ## R5 step 33b, gated (m8r5c61, 2026-12-08)
 
 m8-r5c39 merged with main 17205f3d; the six reverts reverted (91cbd34b..d9acebd0, src/ = main + d9dd76d6's step + 3d2197ef's five
@@ -15269,3 +15338,55 @@ exclusions 0/0. REF with `-check`: falling back 105,865 = NEW's, frame/made diff
 `-templates=subst` 10,098 / 0 differ, plain 10,098 / 0 differ** (no probe excepted). **Not run (the hour):** identical B both
 ways (subst B stopped mid-run), subst.sh (stopped), run.sh both, typed.sh both, the four probes against g++; every one owed on
 ff6a7957, with its build. Owed by name: names.sh.
+## R5-b: a static member called through its object (lane m8r5b6, 2026-12-08)
+
+Base main 17205f3d, Windows only (cl builds, the box's clang the oracle); branch m8-r5b5: 8bad316a (the code, the probe), 8cdb841f
+(its .expected), 10baa23c (five citations), this entry; log `boxkit/m8r5b6-handover.md`, scripts `boxkit/m8r5b6-*.sh`. src/ +10 / -4
+(Templates.cpp alone).
+
+**The step:** `memberCallOn` refused a static member function chosen for `o.f()` / `p->f()` / `g().f()` on a bound class. Now it
+chooses it with no full type, so the callers keep no `members` entry: the record's `hasThis` is false, `chosenType` is the static's
+own type, and the lowering's `staticThrough` evaluates the object (an lvalue, or `->`'s pointer) and then calls with no `this`
+([expr.ref]/4.3.1) - the replay's own path, so the order is the same. A call's class temporary (`g().f()`, g returning a prvalue)
+stays refused by name: `staticThrough` takes no prvalue. **Probe** `tests/cases/template-subst-staticthrough` (a data member, a
+pointer member, `arr[i++].f()`, a function template over `T &` and `T *`): box clang `6 8 110 24 30 / touched 11` = .expected;
+NEW and REF 12 of 12 = clang (plain and `-templates=subst`, -O0/1/2, gnu and masm); under -check REF 4 bodies on the row, NEW 4
+covered, frame equal, made equal; without -check falling back 7 -> 3. The result path is not probed (`ref().f()` stops at an
+earlier door: a `this` call returning a reference).
+
+**THE MEASURE (x86_64-windows census, 102 units rc 0 each).** On main the row is **0**: no line of REF 17205f3d's -check census names
+it - the 307 are only behind m8r5b3's 657-row step (m8-r5b2 69301501, not on main). **NEW 8cdb841f = REF 17205f3d, every number**
+(over 8cdb841f's sources): with -check falling back 105,866 (members 62,393, sfinae-trials 35,266, functions 5,140,
+member-templates 1,410, defaults 989, constexpr-ahead 668), classes 81,660 / 0 replayed, frame differ 0, made differ 33 = REF's 33;
+without -check 12,603 both (members 9,521, functions 990, defaults 807, constexpr-ahead 668, member-templates 375, sfinae-trials 242).
+**The row where it is:** b = 69301501's -check census over m's sources: **307** "member" lines on the row (278 bodies by kind), every
+one by the one callee shape "a member of a bound class through . or ->", 2 lines a unit across the units (AsmCodeView, Backend,
+C6xPack, C6xPipe, C6xSched, C6xSelect, Classes, CodeViewTypes, CoffEmitter, CompleteObject, ...) - one shared header's template,
+not traced to its line. **Owed:** m = f4096f76 (8cdb841f with 69301501, on no branch, built 0 warnings) censused against b -
+GATE-WINDOWS-BUSY.txt appeared at 02:02 and held the box to the lane's end, so how many of the 307 go is not measured.
+
+**Gates (Windows):** cl /W4 /WX 0 warnings (8cdb841f, 17205f3d, 69301501, f4096f76); exclusions --check on 10baa23c 131 sites 0
+uncited / 0 stale, lowering 554/95 0/0, arm64 4; ast-residue lower than its baseline. **Owed (Windows):** the b/m census pair,
+run.sh both ways, typed.sh both, overload.sh both, names.sh. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, make comments. No accepted lines, no wave-expected rows.
+
+## R5-b joined over main (m8r5b8, 2026-12-08)
+
+m8-r5b2 (8b419ccb) merged with main 24176027 (c35b6885) and m8-r5b5 900b762c (89ad0348): conflicts only in this file (both sides'
+entries kept) and EXCLUSIONS (Templates.cpp's five citations re-pointed by text: 5077, 5129, 5835, 7346, 7642). Linux only; REF a
+g++ build of 24176027; log `boxkit/m8r5b8-handover.md`, scripts `boxkit/m8r5b8-{ship,chain,gate}.sh`. **THE MEASURE (x86_64-linux,
+over 89ad0348's 102 sources, rc 0 each): without `-check` falling back NEW 11,188 = REF 11,188, every part equal** (members 8,112,
+functions 987, defaults 805, constexpr-ahead 668, member-templates 374, sfinae-trials 242; classes 81,696 / 0 replayed) - no self-host
+body made by the join. **With `-check` NEW = REF 105,849**, NEW frame differ 0 (59,137 equal), made differ 0 (118,274 equal), classes
+81,705 / 0 replayed. The rows: REF's 657 "a member ... its object a call's result" -> 0; the 307 "static member function called
+through its object" -> 0 (no line); the class `T()` refusals now hold 426 (369 with a destructor, 51 not a return's or a declarator's,
+5 members with constructors, 1 no best candidate) - the bodies went to those and the later doors. **Probes** (staticthrough,
+valueinit-class, valueinit, resultmember): g++ = .expected, NEW -O0/1/2 plain and `-templates=subst` right, 24 of 24. **Gates on
+89ad0348:** g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102; static gates rc 0 (exclusions 131 sites 0 / 0, lowering
+554/95 0 / 0, comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide); typed.sh 1,115 / 0 plain
+and `-templates=subst`; identical under `-templates=subst` A 10,116 / 0 differ, B 6,744 / 0; subst.sh run -O0/-O2 1,490 / 0, typed
+-O0/-O2 1,115 / 0, bodies 1,112 of 1,112, **but 5 FAIL lines, all template-subst-mcall's**: its static member called through the
+object is made now (900b762c), so its four probe lines (replay (4), made (4), frame (4), the static refusal) are stale - to be
+re-recorded from a `-check` run of the case (queued, it never had a slot in the hour). **Owed by name:** that subst.sh re-record, then
+identical plain A/B and run.sh both ways on Linux (the hour), cl, names.sh, overload.sh, clang's .expected. No accepted lines, no
+wave-expected rows.

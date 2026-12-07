@@ -425,8 +425,9 @@ private:
     bool zeroedTemporary(sema::TypedId id) const;
     bool temporaryNode(sema::TypedId id) const {
         return plainTemporary(id) || constructedTemporary(id) || destroyedTemporary(id) || copiedTemporary(id)
-            || listTemporaryNode(id) || zeroedTemporary(id) || recordedTemporaryNode(id);
+            || listTemporaryNode(id) || zeroedTemporary(id) || recordedTemporaryNode(id) || zeroedCast(id);
     }
+    bool zeroedCast(sema::TypedId id) const;
     bool recordedTemporaryNode(sema::TypedId id) const;
     void constructHere(sema::TypedId id, ValueId at, const Type &t);
     bool listTemporaryNode(sema::TypedId id) const;
