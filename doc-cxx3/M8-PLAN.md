@@ -15165,3 +15165,25 @@ taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: ex
 typed.sh 1,086 / 0 both ways**.
 **Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
 plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
+
+## R5-f: a bound class returned by value (m8r5f4, 2026-12-08)
+
+Windows only, base main 24176027, branch m8-r5f3: ecd14815 (code, probe), 486fe89a and 2041b429 (EXCLUSIONS +50, a refusal,
+probe .expected); log `boxkit/m8r5f4-handover.md`, scripts `boxkit/m8r5f4-*.sh`. src/ about +60 / -5 (Templates.cpp/.h, Typing.cpp).
+**REF's rows (x86_64-windows, -check, REF over its own 102 sources): 25** - member door "a local or parameter by name (NRVO
+when a local)" 15, function door "a bound class returned by value" 4, "a member copied" 3, by name of a reference 2, of a class
+not bound 1. **Made:** `return e;` by value, e a parameter, `*this`, `*p` or `p[i]` of the returned class - a plain class by its
+bytes, one with a copy of its own by buildReturned's form 4 (the move constructor for a parameter by value, else the copy) on
+`Bound::returns`, which `Typer::returnBuilt` hands the lowering under the binding; the function door's `T f()` asks every return
+(returnsCopied). Refused by name: a local (NRVO), a name resolving to a member, another class, a destructor with a trivial copy, a
+constructor deleted/explicit/template/not public. **THE MEASURE (x86_64-windows, 102 rc 0 each): without -check NEW 2041b429 =
+REF 24176027 over NEW's sources, falling back 12,296 (members 9,214, functions 990, defaults 807, constexpr-ahead 668,
+member-templates 375, sfinae-trials 242) - 0 self-host bodies made by this shape**; with -check NEW 105,908 (rows 25 -> 22: the
+function door's 4 -> 2, member "a member copied" 3 now "of what is no local, parameter or `this`", NRVO 15 named), classes
+81,666 / 0 replayed, frame differ 0, made differ 0 (REF's -check over its own sources: 105,890, frame/made 0).
+**Probe** `template-subst-returnclass` = the box's clang at -O0/-O2 plain, subst and subst+check; 5 function bodies made, frame
+equal; **but frame differ 2 on Box<int>::self/from** (`return *this;`/`return o;` with Box's own copy: the read lays locals the
+replay does not) - 2041b429's readReturns_ refusal did not catch them (the member door's read return type is not overRead): **owed
+first**, before this branch merges. Gates on 2041b429: cl /W4 /WX 0 warnings; run.sh 1,459 / 0 both ways; overload.sh 46/0 both;
+typed.sh 1,093 / 0 both (46 untyped); exclusions --check 131 sites 0/0 (lowering 554/95, arm64 4); ast-residue below baseline.
+**Owed to Linux:** identical four targets both ways, x86_64-linux censuses, FULL self-compile, g++ -Werror, subst.sh, names.sh.
