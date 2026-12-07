@@ -828,7 +828,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!asked.empty()) return *why = "replayed: " + asked, false;
     const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
     if (!placed.empty()) return *why = "replayed: " + placed, false;
-    const std::string cast = castsAfter(made.s, made.calls, casts);
+    needing_ = &needing;     // a held temporary's arguments need their classes as the walk's did
+    const std::string cast = castsAfter(made.s, &made.calls, casts);
+    needing_ = outerNeeding;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
@@ -1065,6 +1067,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
 }
 
 static const char DeducedCall[] = "a call a function template answers, deduced at the instantiation";
+static const char NotChosen[] = "a call a function template may answer over a call whose function the body and the read have not chosen";
 
 // An argument's value category by its form ([expr.unary.op]/1, [expr.prim.paren]): 1 an lvalue, 0 a prvalue, -1 not decided here.
 static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
@@ -1107,7 +1110,7 @@ std::string Templates::chosenReturn(syntax::NodeId a, const std::map<std::uint32
     *t = nullptr;
     if (k != calls->end()) *t = p_.lookup_.functions_[k->second].returns;
     else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) *t = r->second.type->returns();
-    if (*t == nullptr) return "a call a function template may answer over a call whose function the body and the read have not chosen";
+    if (*t == nullptr) return NotChosen;
     if ((*t)->isRValueReference() || (*t)->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
     return std::string();
 }
@@ -2085,10 +2088,21 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
     return std::string();
 }
 
-// The casts valueCast held for their operand's call, asked once the walk and requestAll chose it; else the census's reason.
-std::string Templates::castsAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, const std::vector<std::uint32_t> &held) {
+// The casts valueCast held for their operand's call, and the member types' temporaries substShape held for an argument's call
+// (in the walk's order, an inner one first), asked once the walk and requestAll chose it; else the census's reason.
+std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls, const std::vector<std::uint32_t> &held) {
     for (std::size_t q = 0; q < held.size(); q++) {
-        const std::string why = valueCast(syntax::NodeId(held[q]), s, &calls);
+        const syntax::NodeId id(held[q]);
+        std::size_t chosen = 0;
+        std::string why;
+        if (p_.syntaxTree_.node(id).kind != syntax::Kind::Call) continue;
+        if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) return "a class temporary of a member type the walk held, which names none now";
+        if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
+        (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
+    }
+    for (std::size_t q = 0; q < held.size(); q++) {
+        if (p_.syntaxTree_.node(syntax::NodeId(held[q])).kind == syntax::Kind::Call) continue;
+        const std::string why = valueCast(syntax::NodeId(held[q]), s, calls);
         if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
     }
     return std::string();
@@ -2960,6 +2974,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 std::string why;
                 if (memberTypeTemporary(id, s, *calls, &chosen, &why)) {
+                    // `iterator(f(x))`: f is chosen after the walk (requestAll), so the temporary is asked again then (castsAfter).
+                    if (castsHeld_ != nullptr && why == std::string("a class temporary of a member type: ") + NotChosen) {
+                        castsHeld_->push_back(id.v);
+                        continue;
+                    }
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
                     continue;
@@ -7999,7 +8018,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
-    const std::string cast = castsAfter(s, made->calls, casts);
+    const std::string cast = castsAfter(s, &made->calls, casts);
     if (!cast.empty()) return "replayed: " + cast;
     return "covered: typed under the class's binding beside the replay";
 }
