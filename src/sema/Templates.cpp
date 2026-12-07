@@ -830,6 +830,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!placed.empty()) return *why = "replayed: " + placed, false;
     const std::string cast = castsAfter(made.s, made.calls, casts);
     if (!cast.empty()) return *why = "replayed: " + cast, false;
+    const std::string unpadded = ownedUnpadded(outer.start, made.calls);
+    if (!unpadded.empty()) return *why = "replayed: " + unpadded, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
@@ -1519,14 +1521,15 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     return std::string();
 }
 
-// R5-e: a made body's class local over the parameters whose class has a destructor - its pads must be the read's.
-bool Templates::ownedDestructible(const std::string &symbol) const {
-    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
-    if (b == bound_.end()) return false;
-    for (const std::pair<const std::uint32_t, std::size_t> &c : b->second.calls)
+// R5-e step 3: a class local over the parameters with a destructor where the read laid no pads (its dependent T has none): the
+// replay's frame keeps a slot the read's lacks, so the body is refused at its door, before any frame is laid or compared.
+std::string Templates::ownedUnpadded(std::size_t start, const std::map<std::uint32_t, std::size_t> &calls) const {
+    const std::map<std::size_t, std::size_t>::const_iterator at = readFnAt_.find(start);
+    if (at == readFnAt_.end() || readFns_[at->second].hasLandingPads()) return std::string();
+    for (const std::pair<const std::uint32_t, std::size_t> &c : calls)
         if (p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var && boundTemporary(c.second) != nullptr &&
-            p_.destructorOf(boundTemporary(c.second)) != nullptr) return true;
-    return false;
+            p_.destructorOf(boundTemporary(c.second)) != nullptr) return "a destructible class local the read laid no pads for";
+    return std::string();
 }
 
 // The type a call the instantiation chose records, a member's with `this` first (boundMemberCall); `id` the call's or its callee's node.
@@ -4133,8 +4136,6 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
     if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
-    // R5-e: the read's T laid no pads, and the replay's frame keeps a slot for the return its destructor runs after.
-    if (!f->hasLandingPads() && ownedDestructible(sp.symbol)) return "a class local over the parameters with a destructor, where the read laid no pads";
     const bool pads = f->hasLandingPads();
     if (f->isNoexcept() || pads) {
         for (const Param &q : f->params()) {
@@ -7947,6 +7948,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!placed.empty()) return "replayed: " + placed;
     const std::string cast = castsAfter(s, made->calls, casts);
     if (!cast.empty()) return "replayed: " + cast;
+    const std::string unpadded = ownedUnpadded(body.start, made->calls);
+    if (!unpadded.empty()) return "replayed: " + unpadded;
     return "covered: typed under the class's binding beside the replay";
 }
 
