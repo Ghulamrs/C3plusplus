@@ -752,6 +752,16 @@ std::pair<TypeId, bool> Templates::castRecord(std::uint32_t id, const std::strin
     return std::make_pair(TypeTable::id(c.first), c.second);
 }
 
+// R5-b: a read's `T()` - a value cast with no operand - to an arithmetic type or an object pointer, `to` its type under the
+// binding: that type unqualified, whose zero it is ([dcl.init]/8, functionalCast's keywordValues_); else null.
+const Type *Templates::valueInitScalar(syntax::NodeId id, const Type *to) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(id).kind != syntax::Kind::Cast || st.node(id).count != 0 || p_.refCastTypes_.count(id.v) != 0 || p_.castTypes_.count(id.v) == 0)
+        return nullptr;
+    if (to == nullptr || p_.dependentType(to) || to->isReference() || !(to->isArithmetic() || to->isPointer())) return nullptr;
+    return to->unqualified();
+}
+
 // A dependent decltype's operand the read holds as an expression and notes no syntax for, so its parts are not the replay's.
 static bool unnotedOperand(const DepExpr *e) {
     if (e == nullptr) return false;
@@ -1749,6 +1759,9 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     const Type *read = p_.castTypes_.at(id.v), *to = need(s, read).type;
     const bool named = (t.compare(0, 12, "static_cast<") == 0 || t.compare(0, 11, "const_cast<") == 0 ||
                         t.compare(0, 17, "reinterpret_cast<") == 0) && t.find('&') == std::string::npos;
+    if (st.node(id).count == 0 && valueInitScalar(id, to) != nullptr) return std::string();     // R5-b: `T()`, its zero (Typer::record)
+    if (st.node(id).count == 0 && to != nullptr && !p_.dependentType(to) && to->isStructOrUnion())
+        return "a value-initialised class `T()`, whose temporary the made body does not build";
     if (st.node(id).count == 0 || !(named || t == read->describe()))
         return "a cast other than a static_cast to a reference, which the read records no type for";
     const bool pointer = to != nullptr && !p_.dependentType(to) && to->isPointer();

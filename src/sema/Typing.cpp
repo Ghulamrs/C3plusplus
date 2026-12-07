@@ -198,6 +198,10 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (parts != p_.forParts_.end()) tree_.setForParts(t, parts->second);
     const auto k = p_.keywordValues_.find(id.v);
     if (k != p_.keywordValues_.end()) tree_.setFolded(t, k->second.first, TypeTable::id(k->second.second));
+    // R5-b: a read's `T()` of a scalar or a pointer under the binding is its zero, as functionalCast notes a plain one's
+    const Type *zero = binding_.empty() || k != p_.keywordValues_.end() || p_.castTypes_.count(id.v) == 0 ? nullptr
+                     : p_.tmpl_.valueInitScalar(id, p_.types_.type(p_.tmpl_.castRecord(id.v, binding_).first));
+    if (zero != nullptr) tree_.setFolded(t, 0, TypeTable::id(zero));
     // R5-l: a read's dependent `sizeof` at its type's size under the binding (Templates::sizedUnder, substShape's test)
     if (!binding_.empty() && p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id) != nullptr)
         tree_.setFolded(t, p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id)->size(p_.target_), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
