@@ -1648,7 +1648,8 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
                                      std::map<std::uint32_t, const Type *> *members) {
     const syntax::Tree &st = p_.syntaxTree_;
     std::vector<const Type *> argTypes;
-    const std::string operands = operatorOperands(id, s, classBound, &argTypes);
+    bool prvalue = false;
+    const std::string operands = operatorOperands(id, s, classBound, &argTypes, &prvalue);
     if (!operands.empty()) return operands;
     const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
     const std::string name = "operator" + st.text(id);
@@ -1660,14 +1661,15 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         Packs packs;
         std::string ignored;
         if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))     // step 3: asked as a call's (requestCall)
-            return declaring == nullptr ? std::string(DeducedCall)
+            return prvalue ? "a binary operator over a class's object and a call's class by value a function template of that name deduces for"
+                 : declaring == nullptr ? std::string(DeducedCall)
                                         : "a binary operator over a class's object a function template of that name deduces for beside a member operator";
     }
     if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
-    const std::string why = operatorChosen(name, l, r, false, &chosen, &member);
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue);
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -1737,11 +1739,15 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
 
 // A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
 // one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
-std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes) {
+std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes,
+                                        bool *prvalue) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
+    const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
+    if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
     if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
         return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
@@ -1749,12 +1755,33 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     return std::string();
 }
 
-// chooseOperator's pick for two lvalues, taking `const`-fitting references to their own classes and returning a scalar or void;
-// a function template's specialization only where `requested` made it (requestCall).
-std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member) {
+// A call the read resolved, or `c.end()` on a bound class whose read type stays dependent, by boundMemberCall's choice under the
+// binding - returning by value a complete class with no destructor; else null.
+const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    if (st.node(id).kind != syntax::Kind::Call || st.node(id).count == 0) return nullptr;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    const syntax::NodeId callee = st.child(id, 0);
+    const Type *f = nullptr;
+    std::size_t chosen = 0;
+    if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && r->second.type != nullptr && r->second.type->isFunction())
+        f = substitute(s, r->second.type).type;
+    if ((f == nullptr || !f->isFunction() || p_.dependentType(f->returns())) && st.node(callee).kind == syntax::Kind::Member &&
+        boundObjectClass(callee, s) != nullptr && !boundMemberCall(id, s, std::map<std::uint32_t, std::size_t>(), &chosen, &f).empty())
+        f = nullptr;
+    const Type *ret = f != nullptr && f->isFunction() && !p_.dependentType(f->returns()) ? f->returns() : nullptr;
+    if (ret == nullptr || ret->isReference() || !ret->unqualified()->isStructOrUnion() || !ret->unqualified()->isComplete()) return nullptr;
+    return ret->unqualified()->hasDestructor() ? nullptr : ret->unqualified();
+}
+
+// chooseOperator's pick for two lvalues (the right a prvalue where `rightPrvalue`), taking `const`-fitting references to their own
+// classes and returning a scalar or void; a function template's specialization only where `requested` made it (requestCall).
+std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
+                                      bool rightPrvalue) {
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
-    a.lvalue = b.lvalue = true;
+    a.lvalue = true, b.lvalue = !rightPrvalue;
     std::string ambiguous;
     const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, &b, chosen, &ambiguous);
     if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
@@ -4121,6 +4148,8 @@ void Templates::keepRead(std::size_t at, const Function &f) {
                                 f.isVariadic(), f.regSaveSlot(), f.pos()));
     Function &g = readFns_.back();
     g.setHasThis(f.hasThis()); g.setHasLandingPads(f.hasLandingPads()); g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec());
+    if (p_.lastDefinedSpec_) specRead_.insert(at);
+    else specRead_.erase(at);
 }
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
@@ -4167,14 +4196,6 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
     madeCensus_[side.empty() ? "member: equal" : "member: differ: " + side]++;
     if (side == "its landing pads" && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's landing pads apart");
-    if (fromRead != "an exception specification or landing pads" || !shell.empty()) return;
-    // That body replays; what the comparison would need: the read's marks carried onto the made function, held as madeApart holds them.
-    const Function &f = readFns_[readFnAt_.at(body.start)];
-    Function &g = own.back();
-    g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec()); g.setHasLandingPads(f.hasLandingPads() || owed != 0);
-    g.setHasThis(f.hasThis()); g.setInline(!f.isStatic());
-    const std::string marks = madeApart(g, made[at]);
-    madeCensus_["member: replayed for its marks, carried: " + (marks.empty() ? std::string("equal") : "apart: " + marks)]++;
 }
 
 // **Step 2's shell**: a Function's records, made from the read's steps as laid - a parameter's and a
@@ -4226,11 +4247,51 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     const Type *r = returnLeaf(f->returns());
     if (r != nullptr && r->dependentExpr() != nullptr) return "a decltype return, which the replay works out";
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
-    if (f->isNoexcept() || !f->exceptionSpec().empty() || f->hasLandingPads()) return "an exception specification or landing pads";
+    // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
+    // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
+    if (!f->exceptionSpec().empty() || specRead_.count(sp.start) != 0) return "a dynamic exception specification, whose wrap the replay lays";
+    if (f->isNoexcept() || f->hasLandingPads()) {
+        for (const Param &q : f->params()) {
+            const Type *t = returnLeaf(q.type);
+            if (t != nullptr && t->dependentExpr() != nullptr) return "landing pads beside a decltype parameter, which the replay works out";
+        }
+        if (dependentCallee(s, sp.symbol, body != readBody_.end() ? body->second : syntax::NodeId()))
+            return "landing pads beside a call whose read parameter stays a decltype, which the replay resolves";
+        for (const ::Local &l : locals)
+            if (l.type->isArray()) return "landing pads beside an array, whose vector helper the replay emits";
+    }
+    g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(f->hasLandingPads());
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
     g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
     return std::string();
+}
+
+// A call in the read body the binding chose no callee for, its read function type's parameter still a decltype under the
+// binding: the lowering's argument list refuses it (classref's `Key local(k.k + 1)`, read as `Key(decltype(k.k + 1))`).
+bool Templates::dependentCallee(const Substituted &s, const std::string &symbol, syntax::NodeId fn) const {
+    if (!fn.valid()) return false;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    std::vector<syntax::NodeId> todo(1, fn);
+    while (!todo.empty()) {
+        const syntax::NodeId id = todo.back();
+        todo.pop_back();
+        for (std::uint32_t i = 0; i < st.node(id).count; i++) todo.push_back(st.child(id, i));
+        const auto l = p_.localBuilt_.find(id.v);     // a local's constructor, which Typer::localBuilt hands on unbound
+        if (l != p_.localBuilt_.end() && l->second.signature != nullptr && l->second.signature->isFunction())
+            for (const Type *q : l->second.signature->params())
+                if (returnLeaf(q) != nullptr && returnLeaf(q)->dependentExpr() != nullptr) return true;
+        const auto r = p_.resolutions_.find(id.v);
+        if (r == p_.resolutions_.end() || r->second.type == nullptr || (b != bound_.end() && b->second.calls.count(id.v) != 0)) continue;
+        const Type *ft = substitute(s, r->second.type, Keyed).type;
+        if (ft == nullptr || !ft->isFunction()) continue;
+        for (const Type *q : ft->params()) {
+            const Type *leaf = returnLeaf(q);
+            if (leaf != nullptr && leaf->dependentExpr() != nullptr) return true;
+        }
+    }
+    return false;
 }
 
 // The shell made from the read held against the replay's function, record for record; serials one for one.
@@ -4342,6 +4403,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());
     if (guarded || guardLaid_) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
+    if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
     p_.current_->functions.push_back(std::move(own.back()));
     for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
         if (p_.lookup_.functions_[q].symbol == sp.symbol) p_.lookup_.functions_[q].defined = true;

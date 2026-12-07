@@ -2054,6 +2054,17 @@ void Parser::refuseTemplateId() {
                    " template, and instantiating one is not supported yet");
 }
 
+// A deduced `cv T &` parameter's referent, T's binding unqualified, its const in `*isConst`; null for any other shape.
+static const Type *boundReferent(const Type *p, const std::vector<const Type *> &b, bool *isConst) {
+    if (p == nullptr || p->kind() != Kind::LValueRef) return nullptr;
+    const Type *r = p->pointee(), *u = r->unqualified();
+    if (u->kind() != Kind::TemplateParam || u->length() < 0 || u->length() >= static_cast<long long>(b.size())) return nullptr;
+    const Type *t = b[static_cast<std::size_t>(u->length())];
+    if (t == nullptr) return nullptr;
+    *isConst = r->isConst() || t->isConst();
+    return t->unqualified();
+}
+
 
 // **A member function template call, v.head<3>().**
 ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
@@ -2107,14 +2118,37 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
         if (fits.empty())
             src_.fail(pos, "'" + plain->describe() + "::" + name + "' is a "
                            "member function template and " + why);
-        // [temp.func.order]: of the templates that deduce, the one more specialized than every other, as a free
-        // function template's call is ordered (Overload::moreSpecializedFunction); with none such, the first.
+        // [over.match.best]: a fit no worse for every argument and better for one ([over.ics.rank]/3.2.6, the less const
+        // reference binding) beats another; level ones by [temp.func.order], as a free call (moreSpecializedFunction).
+        std::vector<std::vector<int> > ics(fits.size(), std::vector<int>(fits.size(), 0));     // 1 better, -1 worse, 2 mixed
+        for (std::size_t x = 0; x < fits.size(); x++)
+            for (std::size_t y = 0; y < fits.size(); y++) {
+                const Type *px = templates[fits[x].t].pattern, *py = templates[fits[y].t].pattern;
+                if (x == y || px == nullptr || py == nullptr) continue;
+                bool better = false, worse = false;
+                for (std::size_t i = 0; i < argTypes.size() && i < px->params().size() && i < py->params().size(); i++) {
+                    bool cx = false, cy = false;
+                    const Type *rx = boundReferent(px->params()[i], fits[x].binding, &cx);
+                    const Type *ry = boundReferent(py->params()[i], fits[y].binding, &cy);
+                    if (rx == nullptr || rx != ry || cx == cy) continue;
+                    if (cy) better = true;
+                    else worse = true;
+                }
+                ics[x][y] = better && worse ? 2 : better ? 1 : worse ? -1 : 0;
+            }
+        struct Beats {
+            static bool over(const std::vector<std::vector<int> > &ics, sema::Overload &o, const Type *px, const Type *py,
+                             std::size_t x, std::size_t y) {
+                return ics[x][y] == 1 || (ics[x][y] == 0 && o.moreSpecializedPattern(px, py));
+            }
+        };
         std::size_t best = 0;
         for (std::size_t k = 1; k < fits.size(); k++)
-            if (overload_.moreSpecializedPattern(templates[fits[k].t].pattern, templates[fits[best].t].pattern)) best = k;
+            if (Beats::over(ics, overload_, templates[fits[k].t].pattern, templates[fits[best].t].pattern, k, best)) best = k;
         bool beatsAll = true;
         for (std::size_t k = 0; k < fits.size(); k++)
-            if (k != best && !overload_.moreSpecializedPattern(templates[fits[best].t].pattern, templates[fits[k].t].pattern)) beatsAll = false;
+            if (k != best && !Beats::over(ics, overload_, templates[fits[best].t].pattern, templates[fits[k].t].pattern, best, k))
+                beatsAll = false;
         if (!beatsAll) best = 0;
         mt = templates[fits[best].t];
         binding = fits[best].binding;

@@ -5902,3 +5902,16 @@ now = NEW plain, 370 the same lines in another order, the rest the three known c
 failed (ceiling re-recorded, e384574e); selfc 102; static 0. The gate's first run, 33/7: the partialorder .expected in CRLF
 (four tms legs), three cases' names (C1 forms on x86_64-linux in partialorder and sfinaector; unaryderef's unused ledger
 functions, three targets - .nonames), Windows disk 71% (a lane's trees, removed), lldb d1 empty once; all passed on -k.
+
+**m6d-w77's wave landed, 2026-12-08 (gate m6dw77g at 1d36dd70, judges a60ac593, against main 17205f3d: 40 passed, 0 failed
+after one -k; 13 rows) - the fifteenth batch, three branches.** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **11,494 -> 11,185 (-309)**; members 8,110; classes 81,696 made, 0 replayed. m8-r5c39 5eddd716 (R5 step 33b: a
+made body carries the read's landing pads - made differ 311 -> 0 - with its three faults refused by name: an array local's
+helper, a local constructor whose read signature stays a decltype, and a dynamic exception specification, which on the hosts
+is a filter no Function records - the parser now marks it), m8-r5d7 e2ec00e6 (R5-d step 16: the 42 `it != c.end()` bodies
+pass their door - classPrvalue asks boundMemberCall where the record's type stays dependent; they stop at the class-local
+row now), m8-r5s1 d95a646e (member templates rank [over.ics.rank] before partial ordering, and [temp.deduct.partial]/9-10
+orders `T &` / `const T &`; its -4,099 landed in w76). The 13 rows: template-member-ics-rank on four targets at three levels
+(main's wrong answer set right, NEW = clang's .expected), and template-subst-unaryderef tms6747 -O2 in emit (the case's own
+source grew in step 16). Pre-gate (Linux): identical plain and under -templates=subst 0 differ but those rows; run.sh
+1,486/0 both ways; subst.sh 0 failed (ceiling re-recorded); selfc 102; static 0 after five citations re-pointed (+27).
