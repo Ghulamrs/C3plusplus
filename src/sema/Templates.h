@@ -583,6 +583,9 @@ public:
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
     const Type *memberTypeCalled(syntax::NodeId callee, const Substituted &s);     // R5-e: the member type a callee names, or null
     const Type *temporarySignature(std::size_t f) const;     // R5-e: constructor `f`'s function type, `this` first
+    std::string ownedShape(syntax::NodeId var, const Type *cls, bool array, bool param) const;     // R5-e: a class local over the parameters
+    std::string ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
+    bool ownedDestructible(const std::string &symbol) const;     // R5-e: such a local in the made body has a destructor
     bool movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const;     // `: m(static_cast<M &&>(x))`
     std::string movedConstructor(const Type *mc, const Signature **chosen);     // the constructor that xvalue builds it by
     bool templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes);     // a constructor template a candidate

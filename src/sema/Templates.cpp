@@ -1487,6 +1487,45 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     return true;
 }
 
+// R5-e: what keeps a local or parameter of class `cls`, which the read named over the parameters, from the made body; empty if none.
+std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool array, bool param) const {
+    if (array) return "an array of them, whose vector helper the replay emits";
+    if (cls->kind() == Kind::Union || p_.dependentType(cls) || !cls->isComplete()) return "a union, or a class the binding leaves incomplete";
+    const Signature *d = p_.destructorOf(cls);
+    if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
+    if (param) return d != nullptr ? "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys" : std::string();
+    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
+    if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
+    const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
+    return l != p_.localBuilt_.end() && l->second.defaulted ? "the read's constructor with default arguments" : std::string();
+}
+
+// R5-e: the constructor that builds such a local from its declarator's values typed under the binding, as constructorFor chooses.
+std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
+    const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
+    std::vector<const Type *> argTypes;
+    std::string why = callArgTypes(var, s, &calls, &argTypes, 0);
+    if (!why.empty()) return why;
+    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
+    const Signature *f = nullptr;
+    if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros)).empty()) return why;
+    if (f == nullptr) return "a class local over the parameters copied as bytes";
+    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
+    if (f->isExplicit && form != p_.varForms_.end()) return "an explicit constructor, where `= e` and `(e)` read alike";
+    *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    return std::string();
+}
+
+// R5-e: a made body's class local over the parameters whose class has a destructor - its pads must be the read's.
+bool Templates::ownedDestructible(const std::string &symbol) const {
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    if (b == bound_.end()) return false;
+    for (const std::pair<const std::uint32_t, std::size_t> &c : b->second.calls)
+        if (p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var && boundTemporary(c.second) != nullptr &&
+            p_.destructorOf(boundTemporary(c.second)) != nullptr) return true;
+    return false;
+}
+
 // The type a call the instantiation chose records, a member's with `this` first (boundMemberCall); `id` the call's or its callee's node.
 const Type *Templates::chosenType(const std::string &binding, std::uint32_t id) const {
     const Bound &b = bound_.at(binding);
@@ -1505,6 +1544,12 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's: boundOperator's operator
         if ((k == syntax::Kind::Call || k == syntax::Kind::Binary) && chosen != calls.end()) { p_.noteUsed(chosen->second); continue; }
+        if (k == syntax::Kind::Var && chosen != calls.end()) {     // R5-e's ownedLocal: its constructor, and the destructor its scope's end calls
+            p_.noteUsed(chosen->second);
+            const Signature *d = boundTemporary(chosen->second) != nullptr ? p_.destructorOf(boundTemporary(chosen->second)) : nullptr;
+            if (d != nullptr) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+            continue;
+        }
         if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
             p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
@@ -2633,6 +2678,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
+    std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
         while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
@@ -2699,10 +2745,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             for (std::size_t q = 0; at != nullptr && at->isStructOrUnion() && q < s.to.size(); q++)
                 for (std::size_t k = 0; boundTo(s.to[q])->isStructOrUnion() && k < boundTo(s.to[q])->bases().size(); k++)
                     if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
+            const bool array = by != nullptr && by->isArray();
             while (by != nullptr && by->isArray()) by = by->pointee();
             // R5 step 32: a class the read named itself (`std::string s;` under T = a class): its constructor and destructor are the read's.
-            if (by != nullptr && by->unqualified()->isStructOrUnion() && overRead(v->second))
-                return "a local or a parameter of a class by value, which its constructor builds";
+            // R5-e: one over the parameters (`T x(a)`, `Vec<T> out;`) is built by the constructor the binding chooses (ownedLocal, below).
+            if (by != nullptr && by->unqualified()->isStructOrUnion() && overRead(v->second)) {
+                const auto dl = p_.declaredLocals_.find(id.v);
+                const bool param = dl != p_.declaredLocals_.end() && dl->second.isParameter;
+                const std::string why = dl == p_.declaredLocals_.end() ? std::string("a declarator the read recorded no local for")
+                                                                        : ownedShape(id, by->unqualified(), array, param);
+                if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
+                if (!param) owned.push_back(id.v);
+            }
         }
         if (pass == 1) {
             switch (n.kind) {
@@ -2995,6 +3049,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (classRef) return std::string("a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
         (*members)[results[q]] = (*members)[callee.v] = full;
+    }
+    for (std::size_t q = 0; q < owned.size(); q++) {     // R5-e: keyed by its `var` node (Typer::boundCall, localBuilt)
+        std::size_t chosen = 0;
+        const std::string why = ownedLocal(syntax::NodeId(owned[q]), s, *calls, &chosen);
+        if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
+        (*calls)[owned[q]] = chosen;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(passed[q].first);
@@ -4068,6 +4128,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
     if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
+    if (!f->hasLandingPads() && ownedDestructible(sp.symbol)) return "a class local over the parameters with a destructor, where the read laid no pads";
     if (f->isNoexcept() || f->hasLandingPads()) {
         for (const Param &q : f->params()) {
             const Type *t = returnLeaf(q.type);
@@ -4097,7 +4158,8 @@ bool Templates::dependentCallee(const Substituted &s, const std::string &symbol,
         todo.pop_back();
         for (std::uint32_t i = 0; i < st.node(id).count; i++) todo.push_back(st.child(id, i));
         const auto l = p_.localBuilt_.find(id.v);     // a local's constructor, which Typer::localBuilt hands on unbound
-        if (l != p_.localBuilt_.end() && l->second.signature != nullptr && l->second.signature->isFunction())
+        const bool chosen = b != bound_.end() && b->second.calls.count(id.v) != 0;     // R5-e's ownedLocal: bound
+        if (!chosen && l != p_.localBuilt_.end() && l->second.signature != nullptr && l->second.signature->isFunction())
             for (const Type *q : l->second.signature->params())
                 if (returnLeaf(q) != nullptr && returnLeaf(q)->dependentExpr() != nullptr) return true;
         const auto r = p_.resolutions_.find(id.v);

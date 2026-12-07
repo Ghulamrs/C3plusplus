@@ -129,6 +129,10 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(id.v);
     if (c == calls.end()) return out;
     const Signature &f = p_.lookup_.functions_[c->second];
+    if (p_.syntaxTree_.node(id).kind == syntax::Kind::Var) {     // R5-e: a class local's constructor (ownedLocal), the parser's own record
+        out.what = Resolution::Call, out.symbol = f.symbol, out.serial = p_.declaredLocals_.at(id.v).serial;
+        return out;
+    }
     // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
     const bool dtor = p_.syntaxTree_.node(id).kind == syntax::Kind::Member && p_.syntaxTree_.text(id).find('~') != std::string::npos;
     const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's is its operator's call (Templates::boundOperator)
@@ -989,6 +993,12 @@ long long Typer::vbaseOffsetSlot(TypeId cls, TypeId vbase) const {
 }
 
 bool Typer::localBuilt(syntax::NodeId var, std::string &symbol, TypeId &signature, bool &defaulted, bool &zeroed) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // R5-e: the constructor ownedLocal chose, `this` first
+    if (!under.empty() && p_.tmpl_.bound_.at(under).calls.count(var.v) != 0 && p_.syntaxTree_.node(var).kind == syntax::Kind::Var) {
+        const std::size_t f = p_.tmpl_.bound_.at(under).calls.at(var.v);
+        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), defaulted = false, zeroed = false;
+        return true;
+    }
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator i = p_.localBuilt_.find(var.v);
     if (i == p_.localBuilt_.end() || i->second.symbol.empty()) return false;
     symbol = i->second.symbol;
