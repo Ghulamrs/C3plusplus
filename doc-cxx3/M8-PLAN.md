@@ -14259,6 +14259,44 @@ type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's cl
 by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
 step 13's. No accepted lines, no wave-expected rows.
 
+## R5-d step 16, measured (m8r5d25, 2026-12-07)
+
+Base f3f89092 (src/ = 30299622 = **REF**); Linux (g++); log `boxkit/m8r5d25-handover.md`, scripts
+`boxkit/m8r5d25-{ship,chain,gate}.sh`. `git cherry-pick a7246b21 9ad41ecf` -> 8626ec2a, 6fd1d8a2 (= **NEW**). **THE MEASURE
+(x86_64-linux, `-templates=subst`, the census rule, over NEW's 102 sources, all rc 0): the 42 `!=` rows ("binary `!=` left, its
+operand a name of a bound class") 42 -> 0 - every one went; each body now falls back at the next door, "a local or a parameter
+of a class by value, which its constructor builds" 1,817 -> 1,859 (+42). Falling back unchanged: without -check 16,696 = REF's,
+with -check 105,764 = REF's; classes 81,682 made / 0 replayed both; frame differ 0, made differ 311 (= REF's).** The probe
+template-subst-unaryderef: g++ prints the hand-written .expected line for line (`3 3 4`, ledger 0) - it is g++'s now; clang's
+owed. NEW = g++ at -O0/1/2 plain and under the flag. **Gates (Linux, on NEW):** g++ -Werror build clean (NEW and REF); FULL
+self-compile stage 0 102 of 102; exclusions --check 0 uncited 0 stale after fdcaf2b9 (five Templates.cpp citations +27, each
+read by its text); memory-gate, ast-residue (ExprPtr 2012) and replay-residue (tokens 15) lower than their baselines;
+`make comments` failed on src/sema/Typing.h:320 (2 lines over 1), already at 30299622 - 073d7e3a puts it on one line (comment
+only; `make comments` 0 over with it). **identical NEW vs REF, -O0/1/2: under `-templates=subst` x86_64-windows + x86_64-linux
+10,026 compared, arm64-darwin + tms6747 6,684, 0 differ; plain the same counts, 0 differ. run.sh 1,480 passed, 0 failed plain
+and under the flag; subst.sh 0 failed (no door moved, ceiling not re-recorded); typed.sh plain 1,105 passed, 0 failed.** Kept.
+**Next, by name:** the 42 bodies' next door, a by-value class local or parameter its constructor builds. Owed: typed.sh under
+the flag (the gate script's quoting gave typed.sh no compiler - 1,107 "did not compile", not a measure), cl, names.sh,
+overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: `!=` of a bound iterator and a member call (step 16) (lane m8r5d24, 2026-12-04)
+
+Base 30299622 (= REF main 986df777 + step 15's records); Windows only (cl); log `boxkit/m8r5d24-handover.md`, scripts
+`boxkit/m8r5d24-{c,wb,ws}.sh`. **(0) m8r5d23's owed gates at 30299622, x86_64-windows: run.sh under `-templates=subst` 1,452
+passed, 0 failed (alone); overload.sh 46/0 plain and under the flag; exclusions --check 0 uncited, 0 stale (SSA 554/95 =
+baseline); ast-residue --check below the baseline; cl /W4 /WX 0 warnings (REF and 30299622).** The -check census (30299622
+and REF) not run - the session was recalled; owed.
+**(1) The DIAG (8502f51f, reverted by b13067b4), census without -check over REF's 102 sources: 16,693, all 42 `!=` rows (19
+units) one story: `c.end()` IS a Call the read recorded, but its type stays dependent under the binding (substitute leaves the
+return dependent), so e277308e's classPrvalue answered null; boundMemberCall under the binding chooses a member returning the
+left's own class by value with no destructor.** So the 42 want classPrvalue to ask boundMemberCall where the record's type
+stays dependent. That change (a7246b21 + 9ad41ecf: e277308e and 31d7b7e1 re-applied, the boundMemberCall branch, probe
+`over(c, it)` with .expected `3 3 4` hand-written) was committed but never measured - the recall came during its build - and is
+reverted (062bc99b, 2bda2c71); src/ and tests/ = 30299622's. **Next, by name:** cherry-pick a7246b21 and 9ad41ecf, measure the
+census both ways against REF and the probe against the box's clang. Owed to Linux: identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh. No accepted
+lines, no wave-expected rows.
+
 ## R5, slice R5-d: step 15's records, and `!=` of bound iterators (step 16) (lane m8r5d23, 2026-12-04)
 
 Base e16f3773; 0d438217 merges main 986df777 (w75; main's EXCLUSIONS, its five Templates.cpp citations +64 by their text) =
