@@ -14259,6 +14259,24 @@ type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's cl
 by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
 step 13's. No accepted lines, no wave-expected rows.
 
+## R5-d step 16, measured (m8r5d25, 2026-12-07)
+
+Base f3f89092 (src/ = 30299622 = **REF**); Linux (g++); log `boxkit/m8r5d25-handover.md`, scripts
+`boxkit/m8r5d25-{ship,chain,gate}.sh`. `git cherry-pick a7246b21 9ad41ecf` -> 8626ec2a, 6fd1d8a2 (= **NEW**). **THE MEASURE
+(x86_64-linux, `-templates=subst`, the census rule, over NEW's 102 sources, all rc 0): the 42 `!=` rows ("binary `!=` left, its
+operand a name of a bound class") 42 -> 0 - every one went; each body now falls back at the next door, "a local or a parameter
+of a class by value, which its constructor builds" 1,817 -> 1,859 (+42). Falling back unchanged: without -check 16,696 = REF's,
+with -check 105,764 = REF's; classes 81,682 made / 0 replayed both; frame differ 0, made differ 311 (= REF's).** The probe
+template-subst-unaryderef: g++ prints the hand-written .expected line for line (`3 3 4`, ledger 0) - it is g++'s now; clang's
+owed. NEW = g++ at -O0/1/2 plain and under the flag. **Gates (Linux, on NEW):** g++ -Werror build clean (NEW and REF); FULL
+self-compile stage 0 102 of 102; exclusions --check 0 uncited 0 stale after fdcaf2b9 (five Templates.cpp citations +27, each
+read by its text); memory-gate, ast-residue (ExprPtr 2012) and replay-residue (tokens 15) lower than their baselines;
+`make comments` failed on src/sema/Typing.h:320 (2 lines over 1), already at 30299622 - 073d7e3a puts it on one line (comment
+only). **Next, by name:** the 42 bodies' next door, a by-value class local or parameter its constructor builds. The rest of the
+gates (identical four targets both ways, run.sh both ways, subst.sh, typed.sh, comments on 073d7e3a): the handover's last lines
+say which ran in the hour; the others are owed, with cl, names.sh, overload.sh and clang's .expected. No accepted lines, no
+wave-expected rows.
+
 ## R5, slice R5-d: `!=` of a bound iterator and a member call (step 16) (lane m8r5d24, 2026-12-04)
 
 Base 30299622 (= REF main 986df777 + step 15's records); Windows only (cl); log `boxkit/m8r5d24-handover.md`, scripts
