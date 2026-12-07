@@ -1509,7 +1509,10 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
     const Signature *f = nullptr;
     if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros)).empty()) return why;
-    if (f == nullptr) return "a class local over the parameters copied as bytes";
+    *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
+    if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
+        return "a class local over the parameters copied as bytes, with a destructor or the read's own constructor";
+    if (f == nullptr) return std::string();
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (f->isExplicit && form != p_.varForms_.end()) return "an explicit constructor, where `= e` and `(e)` read alike";
     *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
@@ -3054,7 +3057,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         std::size_t chosen = 0;
         const std::string why = ownedLocal(syntax::NodeId(owned[q]), s, *calls, &chosen);
         if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
-        (*calls)[owned[q]] = chosen;
+        if (chosen != static_cast<std::size_t>(-1)) (*calls)[owned[q]] = chosen;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(passed[q].first);
@@ -4128,7 +4131,9 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
     if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
-    const bool pads = f->hasLandingPads() || ownedDestructible(sp.symbol);     // R5-e: the read's T laid none; the bound class's does
+    // R5-e: the read's T laid no pads, and the replay's frame keeps a slot for the return its destructor runs after.
+    if (!f->hasLandingPads() && ownedDestructible(sp.symbol)) return "a class local over the parameters with a destructor, where the read laid no pads";
+    const bool pads = f->hasLandingPads();
     if (f->isNoexcept() || pads) {
         for (const Param &q : f->params()) {
             const Type *t = returnLeaf(q.type);
