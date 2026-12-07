@@ -2394,7 +2394,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         // R5-c: a complete class returned is the call's temporary, as implicitMemberCall's (R5-f); `end() const` beside `end()`.
-        const Type *rt = f.returns->unqualified();
+        // R5-b: an lvalue reference returned is its referent's lvalue ([expr.call]/11), as callArgTypes takes it.
+        const Type *rt = f.returns->isReference() && !f.returns->isRValueReference() ? f.returns->referent()->unqualified() : f.returns->unqualified();
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
