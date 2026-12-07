@@ -762,6 +762,26 @@ const Type *Templates::valueInitScalar(syntax::NodeId id, const Type *to) const 
     return to->unqualified();
 }
 
+// R5-b: a read's `T()` of a class under the binding ([dcl.init]/8): built by the default constructor constructorFor chooses -
+// zeroed first where it is implicit (Typer::temporaryBuilt) - or, a class no constructor builds, zeroed; false where T is no class.
+bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::size_t *chosen, std::string *why) {
+    const Type *to = need(s, p_.castTypes_.at(id.v)).type;
+    if (to == nullptr || p_.dependentType(to) || to->isReference() || !to->isStructOrUnion()) return false;
+    const Type *cls = to->unqualified();
+    const Signature *f = nullptr;
+    *chosen = static_cast<std::size_t>(-1);
+    if (!cls->isComplete() || cls->kind() == Kind::Union || cls->polymorphic() || cls->hasVirtualBase())
+        *why = "a value-initialised class `T()` of a union, a polymorphic class or one with a virtual base";
+    else if (cls->hasDestructor())
+        *why = "a value-initialised class `T()` with a destructor, whose temporary the read laid no pads for";
+    else if (!p_.constructedClass(cls) && p_.needsConstruction(cls))
+        *why = "a value-initialised class `T()` whose members' classes have constructors";
+    else if (p_.constructedClass(cls) && (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f)).empty() && f == nullptr)
+        *why = "a value-initialised class `T()` no default constructor builds";
+    if (why->empty() && f != nullptr) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    return true;
+}
+
 // A dependent decltype's operand the read holds as an expression and notes no syntax for, so its parts are not the replay's.
 static bool unnotedOperand(const DepExpr *e) {
     if (e == nullptr) return false;
@@ -1515,7 +1535,8 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's, a Unary's or a Postfix's: boundOperator's or boundUnary's
-        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix) && chosen != calls.end()) {
+        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
+             k == syntax::Kind::Cast) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
             p_.noteUsed(chosen->second);
             continue;
         }
@@ -2964,6 +2985,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator c = p_.refCastTypes_.find(id.v);
                 const syntax::NodeId o = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
+                std::size_t built = 0;
+                std::string classWhy;
+                if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
+                    if (!classWhy.empty()) return classWhy + castShape(id, s);
+                    if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
+                    continue;
+                }
                 if (c == p_.refCastTypes_.end() && p_.castTypes_.count(id.v) != 0) {
                     const std::string why = valueCast(id, s);
                     if (!why.empty()) return why + castShape(id, s);

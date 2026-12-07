@@ -126,7 +126,8 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
     // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
     const syntax::Kind k = p.syntaxTree_.node(id).kind;     // a Binary's, Unary's or Postfix's is its operator's call (boundOperator, boundUnary)
     const bool dtor = k == syntax::Kind::Member && p.syntaxTree_.text(id).find('~') != std::string::npos;
-    if (p.tmpl_.boundTemporary(c) != nullptr) return k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;     // R5-e
+    if (p.tmpl_.boundTemporary(c) != nullptr)     // R5-e; R5-b's `T()`, a Cast of no operand
+        return k == syntax::Kind::Call || (k == syntax::Kind::Cast && p.syntaxTree_.node(id).count == 0) ? Resolution::Temporary : Resolution::TypeName;
     return k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix || dtor
          ? Resolution::Call : Resolution::Callee;
 }
@@ -818,7 +819,8 @@ bool Typer::temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signa
     if (!under.empty() && p_.tmpl_.bound_.at(under).calls.count(id.v) != 0 &&
         p_.tmpl_.boundTemporary(p_.tmpl_.bound_.at(under).calls.at(id.v)) != nullptr) {     // R5-e: the constructor, `this` first
         const std::size_t f = p_.tmpl_.bound_.at(under).calls.at(id.v);
-        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), zeroFirst = false;
+        symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f));
+        zeroFirst = p_.lookup_.functions_[f].implicit && p_.lookup_.functions_[f].params.empty();     // R5-b: `T()`, [dcl.init]/8
         return true;
     }
     const std::unordered_map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator i = p_.temporaryBuilt_.find(id.v);

@@ -1739,6 +1739,13 @@ bool Lowering::plainTemporary(sema::TypedId id) const {
            tree_.resolution(child(id, 0)).what == sema::Resolution::TypeName && (!list || listFits(T(t), count(id) - 1));
 }
 
+// A made body's `T()` of a plain class (R5-b, Templates::valueInitClass): a cast of no operand, no constructor recorded - zeroed.
+bool Lowering::zeroedCast(sema::TypedId id) const {
+    const TypeId t = TypeTable::id(tree_.node(id).type);
+    return syn(id).kind == syntax::Kind::Cast && count(id) == 0 && tree_.resolution(id).what == sema::Resolution::None && t.valid() &&
+           plainClass(T(t));
+}
+
 // A class with constructors the lowering can build on storage it has: buildableLayout's, with no destructor to run
 // at a temporary's end and no virtual base - the constructor the parser chose called on the address, nothing else; a
 // member array of a class is that constructor's to build, as any member is.
@@ -1777,12 +1784,13 @@ bool Lowering::zeroedTemporary(sema::TypedId id) const {
 }
 
 // A class temporary a constructor built, `*(ctor(&$tmp, ...), &$tmp)`: `T(...)`, a call whose head names the type, its
-// arguments from child 1; or `(T)v` and `static_cast<T>(v)` through T's converting constructor, a cast of one operand.
+// arguments from child 1; or `(T)v` and `static_cast<T>(v)` through T's converting constructor, a cast of one operand;
+// or a made body's `T()`, a cast of none (R5-b).
 bool Lowering::temporaryShape(sema::TypedId id, std::uint32_t &from) const {
     const bool cast = syn(id).kind == syntax::Kind::Cast;
     if (tree_.resolution(id).what != sema::Resolution::Temporary || !temporaryBuilt_) return false;
     // `static_cast<T &&>(T(v))` names the temporary its operand built, not one of its own (M3b.2).
-    if (cast ? count(id) != 1 || referenceCast(id) : syn(id).kind != syntax::Kind::Call || count(id) == 0 ||
+    if (cast ? count(id) > 1 || (count(id) == 1 && referenceCast(id)) : syn(id).kind != syntax::Kind::Call || count(id) == 0 ||
                                 tree_.resolution(child(id, 0)).what != sema::Resolution::TypeName)
         return false;
     from = cast ? 0 : 1;
@@ -1945,7 +1953,7 @@ Lowering::Val Lowering::temporary(sema::TypedId id) {
     } else if (text(id) == "{}") {
         if (!plainTemporary(id)) outside("a class temporary from a braced list");
         listInit(slot, t, id, 1);      // `P{a, b}`, an aggregate's list ([dcl.init.list]/3)
-    } else if (count(id) == 1) {
+    } else if (count(id) == 1 || zeroedCast(id)) {
         const InstId z = add(Op::Memset, TypeId(), std::vector<ValueId>(1, slot));
         at(z).k = t.size(target_);
         if (zeroedTemporary(id)) guard(slot, t, temporaryDestructor(t));
@@ -4538,6 +4546,7 @@ Lowering::Val Lowering::expr(sema::TypedId id) {
         break;
     }
     case syntax::Kind::Cast: {
+        if (k == 0 && temporaryNode(id)) { temporary(id); e = Val(); break; }     // R5-b: a class's `T()` as a statement
         if (k == 0) { e = valueInitialised(id); break; }
         if (k == 1 && text(id).compare(0, 12, "dynamic_cast") == 0) { e = dynamicCastPointer(id); break; }
         if (k != 1 || !n.castType.valid()) broken("a cast not recorded");
