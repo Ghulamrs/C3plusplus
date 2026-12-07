@@ -1256,6 +1256,11 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
 // What a type parameter bound to `t` reaches: the class or scalar itself, or what an lvalue reference to one refers to.
 static const Type *boundTo(const Type *t) { return (t->isReference() ? t->referent() : t)->unqualified(); }
 
+// The class a member body is made in: the read class last in a Substituted's map, and what it is bound to; else null.
+static const Type *madeIn(const std::vector<const Type *> &from, const std::vector<const Type *> &to) {
+    return !from.empty() && !to.empty() && from.back()->isStructOrUnion() ? boundTo(to.back()) : nullptr;
+}
+
 // A parameter of the binding (a Substituted's `to`) is bound to a class (boundObject's `classBound`).
 static bool classBoundIn(const std::vector<const Type *> &to) {
     bool classBound = false;
@@ -2560,7 +2565,9 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::vector<std::size_t> &others = refs ? cands : viable;
     for (std::size_t k = 0; f.constThis && !obj->isConst() && k < others.size(); k++)
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
-    if (f.access != Access::Public) return "a bound class's member function other than public, whose access the replay checks";
+    Member asked = Member();     // R5 (m8r5k1): S8b's question of the made class, as a data member's
+    asked.name = name, asked.access = f.access, asked.declaredIn = owner != plain ? owner : nullptr;
+    if (!p_.accessibleIn(madeIn(s.from, s.to), std::string(), plain, asked)) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) {     // [expr.ref]/4.3.1: the object evaluated, f called with no `this` (the lowering's staticThrough): no full type
         *full = nullptr, *chosen = viable[static_cast<std::size_t>(best)];
         return std::string();
@@ -2590,7 +2597,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Type *made = self != nullptr ? self->unqualified() : nullptr;
     bool own = false;
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
-    const Type *const into = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    const Type *const into = madeIn(s.from, s.to);
     // A base's function on one public non-virtual direct base at offset zero: `this` is its address, as the lowering's toBase gives it.
     int base = 0;     // 1: that path; 2: any other path to it
     for (std::size_t q = 0; !own && made != nullptr && into != nullptr && into->isStructOrUnion() && q < into->bases().size(); q++) {
@@ -2647,7 +2654,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
                                            std::size_t *chosen, const Type **full) {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string name = st.text(st.child(call, 0));
-    const Type *into = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    const Type *into = madeIn(s.from, s.to);
     if (into == nullptr || !into->isStructOrUnion() || bodyThis_ < 0 || name.find_first_of(":<~ ") != std::string::npos)
         return "a dependent-name call of a member outside a bound class's member function, or by an operator or template name";
     const Type *owner = p_.lookup_.findMemberOwner(into, name);
@@ -2824,7 +2831,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
     std::vector<std::string> conditionals;    // R5-g: each `?:` made, by its shape, counted once the body passes
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
-    const Type *const madeClass = !s.from.empty() && !s.to.empty() && s.from.back()->isStructOrUnion() ? boundTo(s.to.back()) : nullptr;
+    const Type *const madeClass = madeIn(s.from, s.to);
     const auto staticOfBound = [&](syntax::NodeId call) {
         const std::string &f = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
         return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
