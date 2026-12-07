@@ -4133,8 +4133,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
     if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
-    // R5-e: the read's T laid no pads, and the replay's frame keeps a slot for the return its destructor runs after.
-    if (!f->hasLandingPads() && ownedDestructible(sp.symbol)) return "a class local over the parameters with a destructor, where the read laid no pads";
+    // R5-e: the replay's frame keeps a slot no local names beside such a local's destructor, pads or none (vector's `T keep(v)`).
+    if (ownedDestructible(sp.symbol)) return "a class local over the parameters with a destructor, whose frame the replay lays apart";
     const bool pads = f->hasLandingPads();
     if (f->isNoexcept() || pads) {
         for (const Param &q : f->params()) {
