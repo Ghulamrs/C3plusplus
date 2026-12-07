@@ -4160,8 +4160,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
             const Type *t = returnLeaf(q.type);
             if (t != nullptr && t->dependentExpr() != nullptr) return "landing pads beside a decltype parameter, which the replay works out";
         }
-        if (dependentParam(s, body != readBody_.end() ? body->second : syntax::NodeId()))
-            return "landing pads beside a parameter the typed tree leaves dependent, which the replay works out";
+        if (dependentCallee(s, sp.symbol, body != readBody_.end() ? body->second : syntax::NodeId()))
+            return "landing pads beside a call whose read parameter stays a decltype, which the replay resolves";
         for (const ::Local &l : locals)
             if (l.type->isArray()) return "landing pads beside an array, whose vector helper the replay emits";
     }
@@ -4172,17 +4172,29 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     return std::string();
 }
 
-// A read function's parameter as the typed tree types it under the binding (Typer::bound) still a decltype: the lowering refuses it.
-bool Templates::dependentParam(const Substituted &s, syntax::NodeId fn) const {
+// A call in the read body the binding chose no callee for, its read function type's parameter still a decltype under the
+// binding: the lowering's argument list refuses it (classref's `Key local(k.k + 1)`, read as `Key(decltype(k.k + 1))`).
+bool Templates::dependentCallee(const Substituted &s, const std::string &symbol, syntax::NodeId fn) const {
     if (!fn.valid()) return false;
     const syntax::Tree &st = p_.syntaxTree_;
-    for (std::uint32_t i = 0; i < st.node(fn).count; i++) {
-        const syntax::NodeId c = st.child(fn, i);
-        if (st.node(c).kind == syntax::Kind::MemInit || st.node(c).kind == syntax::Kind::Block) break;
-        const std::unordered_map<std::uint32_t, const Type *>::const_iterator t = p_.declaredTypes_.find(c.v);
-        if (st.node(c).kind != syntax::Kind::Var || t == p_.declaredTypes_.end() || t->second == nullptr) continue;
-        const Type *leaf = returnLeaf(substitute(s, t->second, Keyed).type);
-        if (leaf != nullptr && leaf->dependentExpr() != nullptr) return true;
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    std::vector<syntax::NodeId> todo(1, fn);
+    while (!todo.empty()) {
+        const syntax::NodeId id = todo.back();
+        todo.pop_back();
+        for (std::uint32_t i = 0; i < st.node(id).count; i++) todo.push_back(st.child(id, i));
+        const auto l = p_.localBuilt_.find(id.v);     // a local's constructor, which Typer::localBuilt hands on unbound
+        if (l != p_.localBuilt_.end() && l->second.signature != nullptr && l->second.signature->isFunction())
+            for (const Type *q : l->second.signature->params())
+                if (returnLeaf(q) != nullptr && returnLeaf(q)->dependentExpr() != nullptr) return true;
+        const auto r = p_.resolutions_.find(id.v);
+        if (r == p_.resolutions_.end() || r->second.type == nullptr || (b != bound_.end() && b->second.calls.count(id.v) != 0)) continue;
+        const Type *ft = substitute(s, r->second.type, Keyed).type;
+        if (ft == nullptr || !ft->isFunction()) continue;
+        for (const Type *q : ft->params()) {
+            const Type *leaf = returnLeaf(q);
+            if (leaf != nullptr && leaf->dependentExpr() != nullptr) return true;
+        }
     }
     return false;
 }
