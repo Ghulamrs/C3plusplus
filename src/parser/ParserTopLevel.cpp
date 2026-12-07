@@ -2059,6 +2059,7 @@ void Parser::topLevel(Program &program) {
     program.functions.back().setHasLandingPads(functionHasPads_);
     program.functions.back().setNoexcept(inNoexceptFunction_);
     if (declaredSpec.written && target_.specInTable()) program.functions.back().setExceptionSpec(specSymbols);
+    lastDefinedSpec_ = declaredSpec.written;
     // Everything replayed from inside a class body - and every member of a
     // template specialization, which is replayed the same way - is implicitly
     // inline, so its definition may appear in several translation units.
@@ -2287,6 +2288,7 @@ void Parser::declareMemberSpecialization(const std::string &qualifier, const Typ
         pos, false, qualifier, constThis,
         memberTemplateAccess_, false });
     lookup_.functions_.back().fromTemplate = true;
+    lookup_.functions_.back().pattern = memberTemplatePattern_;     // [temp.func.order] orders two of these by it
     lookup_.functions_.back().isStaticMember = staticTemplate;
     lookup_.functions_.back().refThis = refThis;
     // **The defaults its parameter list just read.**

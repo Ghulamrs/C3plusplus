@@ -122,6 +122,15 @@ TypedId Typer::node(syntax::NodeId id) {
 // (a reference cast's with its category), a sizeof's or a literal's folded value, and a literal's token - so the
 // lowering reads the typed tree and nothing of the parser. The layout maps stay the parser's: M3's layout is its own.
 
+Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_t c) {
+    // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
+    const syntax::Kind k = p.syntaxTree_.node(id).kind;     // a Binary's, Unary's or Postfix's is its operator's call (boundOperator, boundUnary)
+    const bool dtor = k == syntax::Kind::Member && p.syntaxTree_.text(id).find('~') != std::string::npos;
+    if (p.tmpl_.boundTemporary(c) != nullptr) return k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;     // R5-e
+    return k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix || dtor
+         ? Resolution::Call : Resolution::Callee;
+}
+
 Resolution Typer::boundCall(syntax::NodeId id) const {
     Resolution out;
     if (binding_.empty()) return out;
@@ -133,15 +142,9 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
         out.what = Resolution::Call, out.symbol = f.symbol, out.serial = p_.declaredLocals_.at(id.v).serial;
         return out;
     }
-    // `p[i].~T()` is its call on the member alone (Templates::boundDestructor), the parser's destructorCall.
-    const bool dtor = p_.syntaxTree_.node(id).kind == syntax::Kind::Member && p_.syntaxTree_.text(id).find('~') != std::string::npos;
-    const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's is its operator's call (Templates::boundOperator)
-    out.what = k == syntax::Kind::Call || k == syntax::Kind::Binary || dtor ? Resolution::Call : Resolution::Callee;
+    out.what = boundWhat(p_, id, c->second);
     out.type = TypeTable::id(p_.tmpl_.chosenType(binding_, id.v));
-    if (p_.tmpl_.boundTemporary(c->second) != nullptr) {     // R5-e: a temporary's constructor, the parser's Temporary and TypeName
-        out.what = k == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;
-        out.type = TypeTable::id(p_.tmpl_.boundTemporary(c->second));
-    }
+    if (p_.tmpl_.boundTemporary(c->second) != nullptr) out.type = TypeTable::id(p_.tmpl_.boundTemporary(c->second));     // R5-e's class
     out.hasThis = p_.tmpl_.bound_.at(binding_).members.count(id.v) != 0;     // a member call's (Templates::boundMemberCall)
     out.symbol = f.symbol;
     return out;
@@ -533,11 +536,9 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const bool chosen = !binding.empty() && p.tmpl_.bound_.at(binding).calls.count(id) != 0;
     if (chosen) {
         const Signature &f = p.lookup_.functions_[p.tmpl_.bound_.at(binding).calls.at(id)];
-        const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call || p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Binary;     // boundCall's
         const std::size_t c = p.tmpl_.bound_.at(binding).calls.at(id);
         const bool made = p.tmpl_.boundTemporary(c) != nullptr;     // R5-e: Temporary and TypeName, the class
-        const Resolution::What what = made ? (call ? Resolution::Temporary : Resolution::TypeName) : call ? Resolution::Call : Resolution::Callee;
-        if (n.resolved == 0 || tree.resolution(t).what != what || tree.resolution(t).symbol != f.symbol ||
+        if (n.resolved == 0 || tree.resolution(t).what != boundWhat(p, n.syntax, c) || tree.resolution(t).symbol != f.symbol ||
             p.types_.type(tree.resolution(t).type) != (made ? p.tmpl_.boundTemporary(c) : p.tmpl_.chosenType(binding, id)) ||
             tree.resolution(t).hasThis != (p.tmpl_.bound_.at(binding).members.count(id) != 0))
             return "the record the instantiation chose";

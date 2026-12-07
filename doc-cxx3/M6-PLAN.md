@@ -5872,3 +5872,46 @@ constructor templates `Box(T)` beside `Box(T*)` refused as ambiguous, is in main
 their pattern) and is mended on m8-r5s1 for the next wave. **Self-host falling back (x86_64-linux, no -check, the census
 rule kept 2026-12-03) 20,111 -> 18,373;** members 11,988 -> 11,198, sfinae-trials 3,944 -> 3,580, functions 1,122 -> 990,
 member-templates 1,405 -> 1,134; classes made 81,537, replayed 0.
+
+**m6d-w75's wave landed, 2026-12-04 (gate m6dw75g at d8e5795b against main a09e6d53: 40 passed, 0 failed; 0 rows) - the
+thirteenth batch, three branches.** m8-r5c39 (R5 step 30: a C-style cast to a pointer of a dependent call asked again once
+the call is chosen - castsAfter, the 2,188 `(T *)std::malloc(...)` of vector and string; -1,107), m8-r5c38 (R5-c steps
+28c-28d: a function object over a class argument, its first operator() made where the replay would have; -539), m8-r5d7
+(R5-d step 13: `=` and `++` to an element of a scalar array member; -33). Two pieces left out and why: m8-r5s1's steps 4-8 -
+under -templates=subst three cases (thread-sleep-yield, template-subst-meminit-moved-template, library-cppparse-pieces -O2)
+compiled to other code than plain, where main's agree: plain keeps what a losing constructor-template trial instantiated,
+subst does not (no wrong answer; the user's word asked); and m8-r5d7's step 15 (unary `*`/`++` of a bound class) - typed.sh's
+copied records for the unary operators were not the parser's (template-subst-unaryderef, library-self-compile-pieces-2).
+Pre-gate (Linux, w75c): identical 0 differ on four targets plain and under -templates=subst; run.sh, subst.sh 0 failed;
+self-compile 102; static 0; subst.sh's template-subst-spec lines 6 -> 7 (its element body made); ceiling re-recorded and
+copied into the wave. **Self-host falling back (x86_64-linux, no -check) 18,373 -> 16,693;** members 11,198 -> 9,519;
+classes made 81,682, replayed 0.
+
+**m6d-w76's wave landed, 2026-12-07 (gate m6dw76g at 9bcaa389, judges b8f66da1, against main 986df777: 40 passed, 0 failed
+after one -k re-run; 24 rows) - the fourteenth batch, three branches.** Self-host falling back (x86_64-linux, the census rule
+kept 2026-12-03) **16,693 -> 11,494 (-5,199)**; members 8,419, sfinae-trials 242, member-templates 374; classes 81,690 made, 0
+replayed. m8-r5c39 13048e75 (R5 steps 31b-32: placement new from an xvalue made with the replay's guard and pads; an own-named
+class made), m8-r5d7 30299622 (R5-d step 15: typed.sh's records for unary `*`/`++`/`--`), m8-r5s1 fdef13b6 (step 4 back - the
+user's word 2026-12-04, keep the -4,099 - with steps 5-9: member function template partial ordering). **Known and accepted:**
+under -templates=subst, thread-sleep-yield, template-subst-meminit-moved-template and library-cppparse-pieces -O2 compile to
+other code than plain, because plain keeps what a losing constructor-template trial instantiated (a plain-side cleanup is
+owed); template-subst-placement(-class) under the flag: NEW subst = NEW plain, REF's were wrong. The 24 rows:
+template-member-partial-order and template-subst-partialorder on four targets at three levels, main's wrong answers set
+right (NEW = clang's .expected). Pre-gate (Linux): identical plain 0 differ but those rows; under -templates=subst 27 outputs
+now = NEW plain, 370 the same lines in another order, the rest the three known cases; run.sh 1,484/0 both ways; subst.sh 0
+failed (ceiling re-recorded, e384574e); selfc 102; static 0. The gate's first run, 33/7: the partialorder .expected in CRLF
+(four tms legs), three cases' names (C1 forms on x86_64-linux in partialorder and sfinaector; unaryderef's unused ledger
+functions, three targets - .nonames), Windows disk 71% (a lane's trees, removed), lldb d1 empty once; all passed on -k.
+
+**m6d-w77's wave landed, 2026-12-08 (gate m6dw77g at 1d36dd70, judges a60ac593, against main 17205f3d: 40 passed, 0 failed
+after one -k; 13 rows) - the fifteenth batch, three branches.** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **11,494 -> 11,185 (-309)**; members 8,110; classes 81,696 made, 0 replayed. m8-r5c39 5eddd716 (R5 step 33b: a
+made body carries the read's landing pads - made differ 311 -> 0 - with its three faults refused by name: an array local's
+helper, a local constructor whose read signature stays a decltype, and a dynamic exception specification, which on the hosts
+is a filter no Function records - the parser now marks it), m8-r5d7 e2ec00e6 (R5-d step 16: the 42 `it != c.end()` bodies
+pass their door - classPrvalue asks boundMemberCall where the record's type stays dependent; they stop at the class-local
+row now), m8-r5s1 d95a646e (member templates rank [over.ics.rank] before partial ordering, and [temp.deduct.partial]/9-10
+orders `T &` / `const T &`; its -4,099 landed in w76). The 13 rows: template-member-ics-rank on four targets at three levels
+(main's wrong answer set right, NEW = clang's .expected), and template-subst-unaryderef tms6747 -O2 in emit (the case's own
+source grew in step 16). Pre-gate (Linux): identical plain and under -templates=subst 0 differ but those rows; run.sh
+1,486/0 both ways; subst.sh 0 failed (ceiling re-recorded); selfc 102; static 0 after five citations re-pointed (+27).

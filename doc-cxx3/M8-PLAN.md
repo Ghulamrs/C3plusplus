@@ -13838,6 +13838,89 @@ replay-residue tokens 15, ide/generate) rc 0; run.sh plain and under the flag 0 
 "1 count below the record" - the SUBST_RECORD=1 re-record was stopped at the hour's end, not committed); g++ -Werror rc 0.
 **Kept.** Owed: the subst.sh re-record (SUBST_RECORD=1, its own commit); cl, names.sh, overload.sh, clang's `.expected`; the functor path over a class argument (std::hash's call).
 
+## R5, slice R5-c: a class argument by reference, the rest (step 28c) (lane m8r5c49, 2026-12-03)
+
+Base m8-r5c38 69a56e1a, Linux only, REF a g++ build of 69a56e1a; log `boxkit/m8r5c49-handover.md`, scripts `boxkit/m8r5c49-*.sh`.
+(0) 442619ec: subst-cases.ceiling re-recorded at 69a56e1a (SUBST_RECORD=1, 0 failed; class-members read 14,301 -> 14,308).
+(1) **What refuses the rest now** - DIAG f3dd453c (memberCallOn's `functor` gate off; reverted aa2d9c50), x86_64-linux, the census
+WITHOUT `-check` over 69a56e1a's 102 sources: **REF falling back 19,969, members 11,846; DIAG 19,430 / 11,307 - 539 member
+bodies, every one the functor gate's**; sfinae-trials 3,944 both; classes 81,537 / 0 replayed both. Their first reasons (the
+`-check` census, m8r5c47's nr): a function object called by name, a data member - "beside a candidate over a class, a reference
+..." 394 and "over a class argument" 145; a local - 18 and 12; the compare refusal ("a call's class temporary over a class
+reference") 14, outside the 539. DIAG `-check`: frame differ 0, made differ 311, frame equal 55,332. **Step 28's fault (a) is
+emission order alone**: unordered-map -O0 under the flag, REF and DIAG both 18,161 lines; the DIAG emits
+`_ZNKSt4hashISbIcEEclERKS0_` (the same 81 lines) ahead of `__hash_table`'s constructor, REF after `end() const` - the made call
+asks for an operator() nobody had used yet earlier than the replay does.
+(2) **The largest made without the faults - fbc9b69d (trial)**: the functor path takes step 28's class argument when some
+candidate operator() of the set is already `used`; one not used yet keeps REF's scalar rule (the compare refusal unchanged).
+**Census WITHOUT `-check`, the same sources: falling back 19,969 -> 19,525; members 11,846 -> 11,402 - 444 of the 539 made;
+sfinae-trials 3,944 = REF; classes 0 replayed.** `-check`: classes 0 replayed, frame differ 0 (equal 54,793 -> 55,237), made
+differ 311 = REF. unordered-map: no diff. identical x86_64-windows/linux -O0/1/2 under the flag and plain: 9,954 compared, 0
+differ. g++ -Werror rc 0; comments, memory-gate, ast-residue (ExprPtr 2012), replay-residue (tokens 15), ide/generate rc 0;
+exclusions 5 uncited / 5 stale (the five Templates.cpp citations +2: 4728 4780 5485 6996 7292, each line read). **Not every
+gate ran in the hour (arm64-darwin/tms6747 identical stopped mid-run, run.sh both ways, subst.sh queued and stopped, the
+probe), so reverted (59840866)**; the FULL self-compile on it was 102 of 102 (177 s).
+**Next:** fbc9b69d as it is plus the five citations +2, measured by the remaining gates; then the 95 the `used` rule leaves.
+
+## R5, slice R5-c: a class argument by reference, the rest (step 28c, gated) (lane m8r5c50, 2026-12-04)
+
+Base m8-r5c38 a0e075ec, Linux only, REF a g++ build of 69a56e1a; log `boxkit/m8r5c50-handover.md`, scripts `boxkit/m8r5c50-*.sh`.
+4a1894ef brings fbc9b69d back (revert of 59840866: memberCallOn's functor path takes step 28's class argument when some candidate
+operator() is already `used`); 1d1627a9 re-points the five Templates.cpp citations +2 (4728 4780 5485 6996 7292, each line
+read); eb7588cb the probe `template-subst-functor-classarg` (a function object's call over a class argument by reference, one
+operator() used in main before the made call, one not; `.expected` by hand, g++'s agrees); 38a61512 the subst.sh ceiling
+re-recorded (class-members 14,308 -> 14,315 read: the probe's bodies). **THE MEASURE, x86_64-linux, the census WITHOUT `-check`
+over 69a56e1a's 102 sources on the final tree: falling back 19,969 -> 19,525 (-444); members 11,846 -> 11,402; sfinae-trials
+3,944 = REF; classes 81,537 / 0 replayed; 102 units rc 0.** Gates NEW vs REF: identical arm64-darwin + tms6747 -O0/1/2 plain
+and under `-templates=subst`, 6,642 compared each way, 0 differ (x86_64 both ways m8r5c49's on fbc9b69d, the same src/: 9,954,
+0 differ); run.sh plain and under the flag 1,473 passed, 0 failed; subst.sh 0 failed (one door read above the record - the
+probe - re-recorded, its own commit); probe = g++ plain and under the flag -O0/1/2; g++ -Werror rc 0; exclusions 131 sites 0
+uncited / 0 stale, comments 0 over, memory-gate, ast-residue (ExprPtr 2012), replay-residue (tokens 15), ide/generate rc 0;
+the FULL self-compile 102 of 102 (m8r5c49's, the same src/); subst.sh again against the new ceiling 0 failed; the `-check`
+census of the final tree: classes 0 replayed, frame differ 0 (equal 55,237), made differ 311 = REF. **Kept.**
+**The 95 the `used` rule leaves** (that `-check` census, counts only): a function object called by name, a data
+member of a bound class - 60 "beside a candidate over a class, a reference, a default, ..." (REF 394) and 35 "over a class
+argument, whose conversions the read does not ask" (REF 145): an operator() nobody used before the made call, which the made
+call would emit ahead of the replay (step 28's unordered-map order). Owed by name: cl, names.sh, overload.sh, clang's
+`.expected` (the probe's is hand-written).
+
+## R5, slice R5-c: a function object's first call (step 28d) (lane m8r5c51, 2026-12-04)
+
+Base m8-r5c38 cafa32b5, Linux only, REF a g++ build of cafa32b5; log `boxkit/m8r5c51-handover.md`, scripts `boxkit/m8r5c51-*.sh`.
+**Why the made call emitted std::hash's operator() early** (DIAG 632a2560, reverted ff5b4a0e: a trace of a symbol's first use,
+the gate as a switch; unordered-map -O0 under the flag): REF's first use is the replay of `__hash_table::find`'s `const size_t i
+= h_(k) % nb_;` - a const local's fold, which makes the held operator() nested in find (Constexpr::instantiateForConstant), so it
+is emitted just before find. With the gate off, instantiatePending's foldsHeld block made it at shape time, ahead of the batch.
+**Trial, in three commits:** 565bba70 drops the gate (a function object's call ranks as any member call) and makes every held
+fold callee in madeMember, just before its caller - x86_64 under the flag 36 differ (`__tree::height`, update/rebalance's const
+locals: REF makes those ahead of the batch); b32ae5c2 does that only for a body whose shape called an operator() nobody used,
+over a class or a non-scalar parameter (`freshFunctor_` - the 95 REF replayed), the rest ahead as before; 9454df2c leaves the
+held callee to the replay on tms6747 (madeWithoutReplay's Ast target), where b32ae5c2 differed in unordered-map -O0/1/2.
+**THE MEASURE on b32ae5c2 (x86_64-linux, the census WITHOUT -check over cafa32b5's sources): falling back 19,525 -> 19,430
+(-95); members 11,402 -> 11,307 - all 95 made; sfinae-trials 3,944 = REF; classes 81,537 / 0 replayed.** -check: classes 0
+replayed, frame differ 0 (equal 55,237 -> 55,332), made differ 311 = REF. identical under `-templates=subst` x86_64-windows/linux
+-O0/1/2: 9,963, 0 differ (the hash operator() at REF's label); arm64-darwin/tms6747: 6,642, 3 differ (unordered-map tms6747,
+the fault 9454df2c addresses). g++ -Werror rc 0. On 565bba70 (the same plain path): identical plain x86_64 9,963, 0 differ;
+FULL self-compile 102 of 102; static gates rc 0 (exclusions 0/0, comments, memory-gate, ast-residue ExprPtr 2012, replay-residue
+tokens 15); probe template-subst-functor-classarg = g++ both ways -O0/1/2. **9454df2c never built or measured in the hour, so all
+three reverted (40a263ee, e76d6554, 3d63a231); src/ = cafa32b5's.** **Next:** 9454df2c as it is (citations 4732 4784 5489 7000
+7296), every gate on it: arm64/tms6747 under the flag first, then run.sh both ways, subst.sh (a re-record if a door moves),
+plain identical, self-compile, static. Owed by name: cl, names.sh, overload.sh, clang's `.expected`.
+
+## R5, slice R5-c: a function object's first call (step 28d, gated) (lane m8r5c52, 2026-12-04)
+
+Base m8-r5c38 99f92b25, Linux only, REF a g++ build of cafa32b5; log `boxkit/m8r5c52-handover.md`, scripts `boxkit/m8r5c52-*.sh`.
+m8r5c51's trial brought back by reverting its reverts (b87efd55 = 565bba70, 099441ff = b32ae5c2, 3d9cf4f0 = 9454df2c; src/ and
+docs/ equal 9454df2c's, the citations 4732 4784 5489 7000 7296 as it left them). **THE MEASURE (x86_64-linux, the census WITHOUT
+-check, NEW and REF in one run over cafa32b5's sources): falling back 19,525 -> 19,430 (-95); members 11,402 -> 11,307 - all 95
+made; sfinae-trials 3,944 = REF; classes 81,537 / 0 replayed.** -check: classes 0 replayed, frame differ 0 (equal 55,237 ->
+55,332), made differ 311 = REF. identical under `-templates=subst` -O0/1/2: arm64-darwin/tms6747 6,642, 0 differ (the three
+unordered-map tms6747 gone - 9454df2c), x86_64-windows/linux 9,963, 0 differ; plain: 6,642 and 9,963, 0 differ. run.sh 1473 passed,
+0 failed, plain and under the flag; subst.sh 0 failed (ceilings 17/17 cases, 26/26 self - no door moved, no re-record). FULL self-compile stage 0 102 of 102; static gates rc 0 (exclusions 131 sites 0/0,
+comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide/generate up to date); g++ -Werror rc 0;
+probe template-subst-functor-classarg = g++ plain and under the flag -O0/1/2. **Kept: every gate equals REF.** Owed by name: cl,
+names.sh, overload.sh, clang's `.expected`.
+
 ## R3, slice 3R-l: step 6, laterInOrder from the records (lane m8r3rx, 2026-12-02)
 
 Base a081ea4a, Windows only; commits 94278e6f (the code and the baseline) and e00218d8 (two citations); log
@@ -14098,6 +14181,196 @@ printed, 374 refused as recorded); **overload.sh 46 agreed, 0 differed both ways
 = .expected plain and under the flag at default, -O0, -O1, -O2.
 **Owed by name:** the one `==` body left; identical four targets both ways, the x86_64-linux censuses, the FULL
 self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: step 12 (lane m8r5d18, 2026-12-03)
+
+Base e721935f, Windows only (cl); REF = e721935f; log `boxkit/m8r5d18-handover.md`, scripts `boxkit/m8r5d18-{c,wb,ws,q,q2}.sh`.
+**5a0ac7d7 (src/ +22 lines, Templates.cpp/.h):** boundObjectType (1) types a read type over the parameters by `need` whatever
+classBound - include/vector's `!(a == b)`, T bound to `basic_string<char>`, whose `const vector<$T0>` `substitute` left incomplete
+(step 11's named next step); (2) gives `*f()` / `f()[i]`, f returning a pointer to a complete class under the binding, that class;
+(3) gives `o.p[i]`, `*o.p`, `this->p[i]` - a bound object's pointer member - the pointee class (`memberElement`, new). So
+boundAssign's `copyAssignFor` and operatorOperands' resolveOperator reach them. Probe `template-subst-elemassign` (813901ca; clang
+19.1.5's .expected on the box, ledger 4/4, rest 0): `*at() = x`, `at()[i] = x`, `this->p_[i] = x`, `b.p_[i] = *b.p_` over a class
+with a user operator= and over a trivially copied one, and `Vec<P> != Vec<P>`; = .expected plain and under `-templates=subst` at
+default/-O0/-O1/-O2; under -check REF replays 8 of its bodies, NEW none (made 3 equal, member 7 equal, subst 3 covered).
+765fb9d5: EXCLUSIONS' five Templates.cpp citations +22 by text (4742, 4794, 5499, 7010, 7306).
+**THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, NEW 813901ca and REF e721935f over REF's 102
+sources, all rc 0): without -check falling back 19,981 -> 19,980 (-1): "binary `==` left, its operand a reference of a class
+not bound" 1 -> 0 (the last include/vector `operator!=` made); every other first-reason row equal, none rose.** Classes 81,498
+made / 0 replayed both; frame differ 0 both. **The rows the brief named, at REF e721935f:** `=` to an element of a call - **0**
+(bdc405c3's 54 were gone before this step; the probe's three such bodies are made now); `=` to an element of a member **32 -> 32**;
+unary `*` of a bound class's name **43 -> 43** (an overloaded `operator*` - not tried). **Why the 32 stay** (a census probe over
+`std::string::swap`, the box): include/string:143 `small_[i] = o.small_[i]; o.small_[i] = c;` - the element of a *scalar* `C`
+array member; memberElement takes pointer members only, so boundObjectType falls to `unnamed` and the census counts a char as a
+class's object (step 10's over-count kind). The next step, by name: memberElement answers an array member's element too, and
+boundObjectType answers null without `unnamed` where that element is no class. **Tried and measured, not gated, reverted:**
+32a8d31a (that, +1 line), reverted in 6c59652a: without -check 19,980 -> **19,947 (-33)** - the 32 row and "unary `++`, an
+element or *p of member" 1 gone, every other row equal, none rose; cl /W4 /WX 0 warnings. Owed before it lands: the -check census
+(made differ not above 311), run.sh and overload.sh both ways.
+**-check (NEW and REF):** classes 0 replayed, frame differ 0, made differ 311 "an exception specification or landing pads"
+both; falling back 105,667 both; the first-reason tables of each census differ on the box in one line (the `==` row).
+**Gates (Windows, the trees built from 813901ca; src/ = 765fb9d5's):** cl /W4 /WX 0 warnings (both trees); **run.sh 1,444
+passed, 0 failed plain and under `-templates=subst`** (1,066 printed, 374 refused as recorded; +1 the probe); **overload.sh 46
+agreed, 0 differed both ways**; **exclusions --check on 765fb9d5's file 131 sites, 0 uncited, 0 stale** (outside 554 = baseline,
+broken 95, arm64 4); **ast-residue --check passes** (lower than the baseline: ExprPtr, node-casts, node-refs; no raise).
+**Owed by name:** the 32 (above) and the 43; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile,
+g++ -Werror, subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: step 13 (lane m8r5d19, 2026-12-03)
+
+Base b05dbc1a, Windows only (cl); REF = b05dbc1a; log `boxkit/m8r5d19-handover.md`, scripts `boxkit/m8r5d19-{c,wb,ws,b,d}.sh`.
+**(1) 400f2343 = 32a8d31a back (`git revert 6c59652a`; src/ +1 line):** memberElement answers a scalar element of an array or
+pointer member, boundObjectType null for it - include/string:143's `small_[i] = o.small_[i]` no longer counted as a class's
+object. 6e3cb0f1: EXCLUSIONS' five Templates.cpp citations +1 by text (4743, 4795, 5500, 7011, 7307).
+**THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, NEW 400f2343 and REF b05dbc1a over REF's 102
+sources, all rc 0): without -check falling back 19,980 -> 19,947 (-33)**: "assign `=` left, an element or *p of member" 32 -> 0,
+"unary `++`, an element or *p of member" 1 -> 0; every other first-reason row equal, none rose. Classes 81,498 made / 0 replayed
+both; frame differ 0 both. **-check (NEW and REF):** classes 0 replayed, frame differ 0, made differ 311 ("an exception
+specification or landing pads") both, falling back 105,667 both.
+**Gates (Windows, tree 400f2343):** cl /W4 /WX 0 warnings; **run.sh 1,444 passed, 0 failed plain and under `-templates=subst`**;
+**overload.sh 46 agreed, 0 differed both ways**; probe template-subst-elemassign = .expected plain and flag, default/-O0/-O1/-O2;
+**exclusions --check (6e3cb0f1's file) 131 sites, 0 uncited, 0 stale** (outside 554 = baseline, broken 95, arm64 4);
+**ast-residue --check passes** (lower than the baseline, no raise).
+**(2) unary `*` of a bound class (the 43) - tried, measured, not gated in the hour, reverted:** e1703ee6 (boundUnary, +47 lines:
+substShape's pass 1 asks, for a Unary `*` over a boundObject, Overload::chooseOperator's one-operand pick - no `operator*`
+template deducing, no member template, a scalar or a reference to one returned, a member one public, non-virtual, unqualified,
+of the operand's own class; Typer::boundCall takes a Unary as a Call), probe template-subst-unaryderef (clang 19.1.5 on the box:
+`5 10 / 4 9 6 / 70 140 / 9 10 / 70 71`, ledger 0) = .expected plain and flag at every level; cl 0 warnings; exclusions 0/0 at
++48. **Census without -check over REF's sources: 19,947 -> 19,947** - the `*` row 43 -> 41, and a new row "a dependent-name call
+of a member: a call a function template may answer over an argument the typed tree does not type" 0 -> 2: the two that passed
+the door met the next one, where `*it` is an argument. **The 41 still refused in boundUnary** - its own reason is not printed
+(the census shows operatorShape's row); the likeliest, by the code: a library iterator's `operator*` returns a reference to a
+class (the door takes scalars) or is a class template's member (`fromTemplate`). The -check census, run.sh and overload.sh on it
+did not fit the hour, so 9bff7334/a12a82e8/90956650 revert it (code, .expected, the +48 citations). **Next, by name:** print
+boundUnary's reason in the census row; then the typed tree's argument typing of a Unary operator call (the 2).
+**Owed by name:** the 43; identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror,
+subst.sh with the ceiling, static gates, names.sh (Linux). No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: unary `*` of a bound class (step 14) (lane m8r5d20, 2026-12-04)
+
+Base ffd40acd, Windows only (cl); log `boxkit/m8r5d20-handover.md`, scripts `boxkit/m8r5d20-{c,wb,ws,b}.sh`. **No measure: the
+box never ran a job of this lane.** GATE-WINDOWS-BUSY.txt (the w74 gate) stood from 00:28:50 past 01:08:42; both drivers' waits
+ran out at 80 turns and refused, starting nothing (REF ffd40acd not built). **Written, unmeasured, reverted (src/ = ffd40acd's):**
+aff6646d/32ceaf27 (e1703ee6 and its .expected back); 77cf6a4c (+6/-4, Templates.cpp): substShape returns boundUnary's own reason
+for a `*a` over a bound object instead of operatorShape's row (the DIAG, kept as the row's text), and callArgTypes takes a `*a`
+boundUnary chose (`calls` has it) as a call passed, typed by chosenReturn - aimed at the 2 "an argument the typed tree does not
+type"; 5e221e89: the probe's `dbl(*it)` (`18 140`, by hand, owed to the box's clang). Reverted by ce934e19, 34fc2d53, 618ea4c2,
+62c6691a. **Next, by name:** `git revert 62c6691a 618ea4c2 34fc2d53 ce934e19`, build REF ffd40acd and NEW, census without -check
+by first reason (boundUnary's reasons now visible; mend the largest of the 41), then every gate of step 13. Owed to Linux as
+step 13's. No accepted lines, no wave-expected rows.
+
+## R5-d step 16, measured (m8r5d25, 2026-12-07)
+
+Base f3f89092 (src/ = 30299622 = **REF**); Linux (g++); log `boxkit/m8r5d25-handover.md`, scripts
+`boxkit/m8r5d25-{ship,chain,gate}.sh`. `git cherry-pick a7246b21 9ad41ecf` -> 8626ec2a, 6fd1d8a2 (= **NEW**). **THE MEASURE
+(x86_64-linux, `-templates=subst`, the census rule, over NEW's 102 sources, all rc 0): the 42 `!=` rows ("binary `!=` left, its
+operand a name of a bound class") 42 -> 0 - every one went; each body now falls back at the next door, "a local or a parameter
+of a class by value, which its constructor builds" 1,817 -> 1,859 (+42). Falling back unchanged: without -check 16,696 = REF's,
+with -check 105,764 = REF's; classes 81,682 made / 0 replayed both; frame differ 0, made differ 311 (= REF's).** The probe
+template-subst-unaryderef: g++ prints the hand-written .expected line for line (`3 3 4`, ledger 0) - it is g++'s now; clang's
+owed. NEW = g++ at -O0/1/2 plain and under the flag. **Gates (Linux, on NEW):** g++ -Werror build clean (NEW and REF); FULL
+self-compile stage 0 102 of 102; exclusions --check 0 uncited 0 stale after fdcaf2b9 (five Templates.cpp citations +27, each
+read by its text); memory-gate, ast-residue (ExprPtr 2012) and replay-residue (tokens 15) lower than their baselines;
+`make comments` failed on src/sema/Typing.h:320 (2 lines over 1), already at 30299622 - 073d7e3a puts it on one line (comment
+only; `make comments` 0 over with it). **identical NEW vs REF, -O0/1/2: under `-templates=subst` x86_64-windows + x86_64-linux
+10,026 compared, arm64-darwin + tms6747 6,684, 0 differ; plain the same counts, 0 differ. run.sh 1,480 passed, 0 failed plain
+and under the flag; subst.sh 0 failed (no door moved, ceiling not re-recorded); typed.sh plain 1,105 passed, 0 failed.** Kept.
+**Next, by name:** the 42 bodies' next door, a by-value class local or parameter its constructor builds. Owed: typed.sh under
+the flag (the gate script's quoting gave typed.sh no compiler - 1,107 "did not compile", not a measure), cl, names.sh,
+overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: `!=` of a bound iterator and a member call (step 16) (lane m8r5d24, 2026-12-04)
+
+Base 30299622 (= REF main 986df777 + step 15's records); Windows only (cl); log `boxkit/m8r5d24-handover.md`, scripts
+`boxkit/m8r5d24-{c,wb,ws}.sh`. **(0) m8r5d23's owed gates at 30299622, x86_64-windows: run.sh under `-templates=subst` 1,452
+passed, 0 failed (alone); overload.sh 46/0 plain and under the flag; exclusions --check 0 uncited, 0 stale (SSA 554/95 =
+baseline); ast-residue --check below the baseline; cl /W4 /WX 0 warnings (REF and 30299622).** The -check census (30299622
+and REF) not run - the session was recalled; owed.
+**(1) The DIAG (8502f51f, reverted by b13067b4), census without -check over REF's 102 sources: 16,693, all 42 `!=` rows (19
+units) one story: `c.end()` IS a Call the read recorded, but its type stays dependent under the binding (substitute leaves the
+return dependent), so e277308e's classPrvalue answered null; boundMemberCall under the binding chooses a member returning the
+left's own class by value with no destructor.** So the 42 want classPrvalue to ask boundMemberCall where the record's type
+stays dependent. That change (a7246b21 + 9ad41ecf: e277308e and 31d7b7e1 re-applied, the boundMemberCall branch, probe
+`over(c, it)` with .expected `3 3 4` hand-written) was committed but never measured - the recall came during its build - and is
+reverted (062bc99b, 2bda2c71); src/ and tests/ = 30299622's. **Next, by name:** cherry-pick a7246b21 and 9ad41ecf, measure the
+census both ways against REF and the probe against the box's clang. Owed to Linux: identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh. No accepted
+lines, no wave-expected rows.
+
+## R5, slice R5-d: step 15's records, and `!=` of bound iterators (step 16) (lane m8r5d23, 2026-12-04)
+
+Base e16f3773; 0d438217 merges main 986df777 (w75; main's EXCLUSIONS, its five Templates.cpp citations +64 by their text) =
+**REF**. Windows only (cl); log `boxkit/m8r5d23-handover.md`, scripts `boxkit/m8r5d23-{c,wb,ws}.sh` (ws.sh runs typed.sh).
+**Step 15's records (ff74da0f): typed.sh failed because recordDiffers held a chosen Unary or Postfix (and a `~` member) to
+Callee where Typer::boundCall wrote Call** - two copies of one rule. Typer::boundWhat is now the one answer both ask. **typed.sh
+1,086 passed, 0 failed plain and under `-templates=subst`**. **THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the
+census rule, over REF's 102 sources, all rc 0): without -check REF 16,696 -> 16,693 (-3)** - step 15's `*` and `--` rows to 0 as
+m8r5d22 measured, the 42 `!=` row the next door; classes 81,643 made / 0 replayed both. 090fd616: the probe's `span` (a member
+`operator!=` over two named iterators) and `differ` (a free one), `9 0 1 0` - the box's clang 19.1.5 printed it (ledger 0);
+= .expected plain at default/-O0/-O1/-O2.
+**Step 16, measured and reverted.** A DIAG (9c1b7e61, reverted by dc9df3d9) named boundOperator's why for the 42: **all are
+"other than of two class lvalues", the right operand a Call** - `it != c.end()`, a class prvalue, not two named iterators.
+e277308e (classPrvalue: a call the read resolved returning by value the left's class with no destructor, ranked as a prvalue,
+bound only to a const reference) and 31d7b7e1 (its function-template guard narrowed to a deducing one): **16,693 -> 16,693 both
+times, the 42 row unchanged** - the right `end()` of those bodies is not a call the read resolved to a Call (likely a dependent
+member call of the current instantiation; unproven). Reverted by d6982e89, cd64f6ca; src/ = ff74da0f's. **Next, by name:** a
+DIAG on classPrvalue's first failing test for the 42, then type `end()` by its chosen member call if it is dependent.
+**Gates (Windows):** cl /W4 /WX 0 warnings (REF, ff74da0f, e277308e, 31d7b7e1); typed.sh 0 failed both ways on ff74da0f and
+plain on e277308e; **run.sh 1,452 passed, 0 failed plain on 31d7b7e1** (alone; its src/ = ff74da0f + the inert step 16) - not
+re-run on the reverted tip; -check census on e277308e: classes 0 replayed, frame differ 0, falling back 105,806 - REF's -check
+census not run (out of time), owed. **Not run, owed:** run.sh and overload.sh under `-templates=subst`, overload.sh plain,
+exclusions --check and ast-residue --check on the final tree (no src/ line cited in EXCLUSIONS moved after the merge's re-point).
+Owed to Linux: identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates, names.sh. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: `*` and `++` of a bound class (step 15) (lane m8r5d22, 2026-12-04)
+
+Base 6d0b847b (= **REF**, src/ = e8ca06d1's), Windows only (cl); log `boxkit/m8r5d22-handover.md`, scripts
+`boxkit/m8r5d22-{c,wb,ws}.sh`. Steps 13-14 back by `git revert 4d7f9dd1 7a935a3e 676802df ab26edd9 af99b335` (the DIAG stays
+out), then 154eeeb1 (= **NEW**): boundUnary takes an operator returning an lvalue reference to a complete class (or such a class
+with no destructor by value) beside void and scalars, and the `++`/`--` of a bound class's name, prefix (Unary) and postfix
+(Postfix: chooseOperator with an int beside the operand, the member's function type carrying it so the lowering passes its 0);
+Typer::boundCall, callsUsed and callArgTypes take a Postfix it chose (callsUsed a Unary too). f8cae4f5: five Templates.cpp
+citations +15, each line read. **THE MEASURE (x86_64-windows, cl-built, `-templates=subst`, the census rule, over REF's 102
+sources, all rc 0): without -check 18,338 -> 18,335 (-3).** Rows moved: "unary `*`, its operand a name of a bound class" 43 -> 0;
+"unary `--`, its operand a reference of a bound class" 2 -> 0 and "... a name of a bound class" 1 -> 0; **"binary `!=` left, its
+operand a name of a bound class" 0 -> 42** (all 43 now pass their `*`; 42 meet `it != end` next); "a local or a parameter of a
+class by value" (member) 26 -> 27. No other row moved. Classes 81,643 made / 0 replayed both. **-check, NEW and REF equal:**
+classes 0 replayed, frame differ 0, made differ 311 ("an exception specification or landing pads"), falling back 105,800.
+Probe template-subst-unaryderef with `walk`/`step` over a class iterator (`++it`, `it++`, `getx(*it)`, `*it` returning `Pt &`):
+the box's clang 19.1.5 printed the hand-written `3 7 4` (ledger 0); = .expected plain and flag at default/-O0/-O1/-O2.
+**Next, by name:** the 42 `!=` of two bound iterators (boundOperator's operands, a member `operator!=` over a class lvalue).
+**Gates on the final content (cl tree of 154eeeb1 with f8cae4f5's EXCLUSIONS, Windows):** exclusions --check 131 sites, 0
+uncited, 0 stale (outside 554 = baseline, broken 95, arm64 4); ast-residue --check lower than the baseline, no raise; overload.sh
+46 agreed, 0 differed plain and under `-templates=subst`; **run.sh 1,450 passed, 0 failed plain and under `-templates=subst`**
+(alone; +1 = the probe, out of the tree at REF); cl /W4 /WX 0 warnings (NEW and REF).
+Owed to Linux: identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates, names.sh. No accepted lines, no wave-expected rows.
+
+## R5, slice R5-d: unary `*` of a bound class (step 14, measured) (lane m8r5d21, 2026-12-04)
+
+Base a9efd3c6, Windows only (cl); log `boxkit/m8r5d21-handover.md`, scripts `boxkit/m8r5d21-{c,wb,ws}.sh`. e8ca06d1 merges main
+a09e6d53 (w74): main's EXCLUSIONS, its five Templates.cpp citations +23 over the branch's steps 12-13, each line read = **REF**.
+`git revert 62c6691a 618ea4c2 34fc2d53 ce934e19` (34fc2d53's conflicted in callArgTypes with main's named-`T &&` line: main's
+line kept, the Unary clause added) and cc61127f (citations +49) = **NEW**. **THE MEASURE (x86_64-windows, cl-built,
+`-templates=subst`, the census rule, over REF's 102 sources, all rc 0): without -check 18,338 -> 18,338 (0).** Rows moved:
+"unary `*`, its operand a name of a bound class" 43 -> 0; boundUnary's own "whose operator takes other than a reference to its
+class or returns other than a scalar" 0 -> 41; "unary `++`, its operand a name of a bound class" 0 -> 2 (the 2 `*it` that pass
+meet a `++it` in the same body). Classes 81,643 made / 0 replayed, frame differ 0, both. **-check, NEW and REF equal:** classes
+0 replayed, frame differ 0, made differ 311 ("an exception specification or landing pads"), falling back 105,800. Probe
+template-subst-unaryderef with `dbl(*it)`: the box's clang 19.1.5 printed the hand-written `18 140` (ledger 0); = .expected
+plain and flag at default/-O0/-O1/-O2; cl 0 warnings. **The total did not fall, so step 14 and step 13's boundUnary are
+reverted** (d9f5b4e8 af99b335 ab26edd9 676802df 7a935a3e 4d7f9dd1; `git diff e8ca06d1 HEAD` empty).
+**The 41, by a DIAG (ef1dc345, reverted; census over the same sources): all 41 are a plain (non-template) `operator*`
+returning a reference to a class** - none from a class template, none a scalar. **Next, by name:** boundUnary taking a
+`C &` return (an lvalue of a class, as a member call returning `C &` is typed) and the `++`/`--` of a bound class's name beside
+it (the 2); only both together move the total.
+**Gates on the final content (tree e8ca06d1, Windows):** exclusions --check 131 sites, 0 uncited, 0 stale (outside 554 =
+baseline, broken 95, arm64 4); ast-residue --check lower than the baseline, no raise; overload.sh 46 agreed, 0 differed plain
+and under `-templates=subst`; **run.sh 1,449 passed, 0 failed plain and under `-templates=subst`** (alone); cl /W4 /WX 0. Owed to Linux: identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates, names.sh. No accepted lines, no
+wave-expected rows.
+
 ## R5: sfinae-trials by reason (step 1) (lane m8r5s1, 2026-12-03)
 
 Base 549c76da, Windows only; commits 9126152a (the count and the probe), 0af2e963 (the probe's .expected, clang 19.1.5 on the
@@ -14399,6 +14672,156 @@ recorded). **Owed:** run.sh plain, overload.sh both ways,
 exclusions/ast-residue, the -check censuses NEW/REF; Linux's list (identical four targets both ways, x86_64-linux censuses, the
 FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh.
 
+## R5: sfinae-trials, the formed trials the replay still takes (step 4) (lane m8r5s5, 2026-12-03)
+
+Base e3c560f6, Windows only; commit 9b97e7fd (the code and the probe), this entry; log `boxkit/m8r5s5-handover.md`, scripts
+`boxkit/m8r5s5-{wb,wj,ws,cen,chain0,chain1,chain2}.sh`. src/ +2 / -2 (Templates.cpp).
+
+**THE MEASURE** (x86_64-windows self-host, cl builds, `-templates=subst`, no check, `m8r5s5-cen.sh f h n n` over e3c560f6's 102
+sources, all rc 0): **falling back 19,285 (e3c560f6) -> 15,186 (9b97e7fd), -4,099; REF 0cfdeae7 over the same sources 20,112
+(m8r5s4's), -4,926. sfinae-trials 3,571 -> 242 (types alone 3,271 -> 3; a default 300 -> 239), member-templates 1,135 -> 375 (a
+constructor 1,057 -> 297), defaults 805 -> 795**; members 11,982, functions 1,125, constexpr-ahead 667 equal; no part above
+e3c560f6's or REF's. Classes 81,643 made / 0 replayed; frame and class differ 0. "held: a member template formed as the replay
+read it" 3,323 -> 53.
+
+**The split (DIAG, tree 0d01f00c, never committed):** every formed trial sent to the replay counted by the first gate refusing
+it, census over e3c560f6's sources (= e3c560f6's own numbers, 19,285): **`!mt.isConstructor` 3,332, `patternUses_` 100, nothing
+else** - not plain, not defined, out of line and `declareFormedMember`'s refusals were all 0 (m8r5s4's guess, the set test,
+was not it). **What it does:** the constructor gate dropped; `declareFormedMember` keys a constructor by `ownerLocal`, as
+`instantiateMemberTemplate` does, so `replayOwedMembers` finds the same `made` key; `declareMemberSpecialization` already
+spells a constructor's names (Itanium C1/C2, Microsoft's). The 100 in a pattern read stay on the replay (a pattern's
+specialization is not the program's).
+
+**Probe** `tests/cases/template-subst-sfinaector` (constructor templates formed and chosen, one dropped by SFINAE for a
+non-template, a class template's converting constructor): clang 19.1.5 `5 9 7 9 12 7`; e3c560f6 and 9b97e7fd the same; its census
+falling back 12 (sfinae-trials 7) -> 5 (sfinae-trials 1). sfinaememberbody and sfinaemember still = clang, sfinae-trials 0.
+cl /W4 /WX 0 warnings (f 135 s). **Found, not this change's:** `template<class T> Box(T)` beside `template<class T> Box(T*)`,
+called with an `int *`, is "ambiguous" under `-templates=subst` at e3c560f6 already (clang picks `T*`, [temp.func.order]) -
+constructor templates' partial ordering, owed; left out of the probe.
+**Not measured in the hour:** (0) at e3c560f6 - its run.sh plain is void (I copied the probe into its tree mid-run; it died on
+the missing report), overload/exclusions/-check censuses not run. **On 9b97e7fd's code (x86_64-windows, plain): tests/run.sh 1,445 passed, 0
+failed (1,067 printed, 374 refused as recorded); overload.sh 46 agreed, 0 differed; ast-residue below its baseline (ExprPtr,
+node-casts, node-refs).** `tools/exclusions --check` on the box said 131 parser sites, 49 uncited / 49 stale (ParserTemplate,
+ParserTopLevel, ParserType lines) - this change moves no parser line (Templates.cpp +2/-2), so it is not this tree's; not
+re-run at e3c560f6 in the hour, owed. The lowering's 554/95 sites 0 uncited, 0 stale. **Owed:** the -check censuses NEW/REF,
+run.sh and overload.sh under the flag, exclusions at e3c560f6 against 9b97e7fd; Linux's list (identical
+four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates);
+names.sh (the probe's constructors are in-class: a constructor template defined out of line takes the replay).
+
+## R5: sfinae-trials, a constructor template's partial order (step 5) (lane m8r5s6, 2026-12-04)
+
+Base 393a4fba, Windows only; commits 4d01d02e, 1995b2a2 (the case, the open entry), de3ada91 (EXCLUSIONS.md), f79bf2c2,
+bd2e90f5, this entry; log `boxkit/m8r5s6-handover.md`, scripts `boxkit/m8r5s6-{wb,wj,wr,wp,ws,cen,chain0..4}.sh`. src/ +6 / -1 (ParserTopLevel.cpp,
+Templates.cpp, Overload.cpp).
+
+**THE MEASURE** (x86_64-windows, cl builds, case `tests/cases/template-subst-partialorder`: `template<class T> Box(T)` beside
+`Box(T *)` called with `int *` and `const int *`, `pick(T)`/`pick(T *)`, a class template's constructor pair): clang 19.1.5 `1 2 2 /
+1 2 2 / 5 6`. **main 0cfdeae7, e3c560f6 and 393a4fba all refuse it, plain AND under `-templates=subst`, at -O0/1/2: "this call to
+'Box::Box' is ambiguous"** - not a subst defect and not the branch's: no commit brought it. `Overload::betterCandidate` orders two
+template specializations by `moreSpecializedFunction` only when both Signatures carry `pattern`; ordering by pattern came with
+8ee8a77c (2026-09-19) for free function templates, and `declareMemberSpecialization` (the replay's branch, and step 3's formed
+path since 6211d973) never set it. **4d01d02e: the specialization keeps `memberTemplatePattern_` as `pattern`** (matchPattern grows
+partial ordering's binding, sized by the function's parameters, where a layered member's index passes it): the case = clang both
+ways at -O0/1/2 (tree 4d01d02e + the case). **f79bf2c2: Order::atLeast compares referents with top-level cv dropped,
+[temp.deduct.partial]/5-7** - run.sh plain on 4d01d02e failed `constructor-template-ambiguous` (`S(T)` beside `S(const T &)`,
+clang ambiguous), which the ordered members now took as `const T &`.
+**Found, not mended (tests/open/template-member-partial-order, clang `2 1 2 2 2 2`):** a call of a member function template
+(not a constructor) takes the FIRST of the name's templates that deduces - `Parser::memberTemplateCall`, ParserTemplate.cpp's "The
+first of the name's templates that deduces is the one called" - with no overload resolution at all; `take(T)` beside `take(T *)`
+with `int *` answers 1 silently (declared the other way round, 2), const, non-const and static, plain and subst, at 393a4fba as
+now. Owed: rank the deducing ones (instantiateViableMemberTemplates and resolveOverload with the object, as constructors are).
+
+**Gates.** On 4d01d02e (plain): run.sh 1,445 passed, 1 failed (the one above; 1,068 printed, 373 refused as recorded);
+overload.sh 46 agreed, 0 differed; cl /W4 /WX 0 warnings (f 225 s). **run.sh under `-templates=subst` on 4d01d02e (the first
+measure of step 4's code under the flag, owed by m8r5s5): 1,443 passed, 3 failed** - constructor-template-ambiguous (above);
+**explicit-constructor-template-refused** compiled (9b97e7fd's formed constructor dropped `explicit`: `declareFormedMember` now
+marks it as `instantiateMemberTemplate` does, bd2e90f5, +1 line - **not built or run**); **member-template-body-chosen-refused**:
+the chosen formed constructor's body error is reported without "- in the instantiation of 'W<int>::W<int>'" (the owed body's
+error is a plain refusal, not the SubstitutionFailure `replayOwedMembers` wraps) - 9b97e7fd's, not mended, owed. On f79bf2c2: cl /W4 /WX 0 warnings (m 225 s). **Not run on
+f79bf2c2: the case, run.sh both ways, overload.sh both ways, the censuses** - the coordinator's gate m6dw74g took the box at 00:28
+(GATE-WINDOWS-BUSY.txt) and held it past the hour. `tools/exclusions --check` (tree 4d01d02e with de3ada91's document): 131 sites,
+**0 uncited, 0 stale** (52 re-pointed by text: 49 parser lines moved before this branch, ParserTemplate +6, ParserType +7,
+ParserTopLevel -49, and 4d01d02e's own line); lowering 554/95 0/0; ast-residue below its baseline. **Owed:** everything above on
+bd2e90f5 (its build; the case at -O0/1/2 both ways, run.sh and overload.sh both ways, the -check and plain censuses NEW/REF over the same
+sources); Linux's list (identical four targets both ways, x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh
+with the ceiling, static gates); names.sh.
+
+## R5: sfinae-trials, steps 4-5 gated (step 6) (lane m8r5s7, 2026-12-04)
+
+Base 79b77ced, Windows only; commit a7b94706 (the mend), this entry; log `boxkit/m8r5s7-handover.md`, scripts
+`boxkit/m8r5s7-{wb,ws,wr,wj,cen,chain0}.sh`. src/ +11 / -10 (Templates.cpp: net +1 line, past every EXCLUSIONS citation).
+
+**The mend (member-template-body-chosen-refused under `-templates=subst`):** step 4's formed constructor has its body owed to
+`Templates::replayOwedMembers`, which ran `instantiateMemberTemplate` outside any trial: the body's error was `Source::fail`'s
+fatal one, and the catch that appends "- in the instantiation of ..." never saw it. The replay now runs inside Source's trial
+(`Diagnosed`, moved up beside it - no token is restored), and the name is the made key's (`W<int>::W<int>`; `o.mt.name` was a
+constructor's wrong spelling). bd2e90f5 (`explicit` kept) stands.
+
+**Measured (x86_64-windows, cl):** build of a7b94706 480 s, cl /W4 /WX **0 warnings** (C: 69.1%); template-subst-partialorder =
+clang `1 2 2 / 1 2 2 / 5 6` plain and `-templates=subst` at -O0/1/2. **run.sh under `-templates=subst`, stopped
+by PID at 01:43 (the hour) after 780 of ~1,446 cases: 780 pass, 0 fail - member-template-body-chosen-refused,
+explicit-constructor-template-refused and constructor-template-ambiguous (m8r5s6's three on 4d01d02e) pass.** **Not measured in
+the hour:** the box was under the coordinator's gate m6dw74g from 00:28 to 01:28 (the build's wait took 39 minutes), so run.sh
+plain and the flag's remaining cases, overload.sh both ways, exclusions/ast-residue and the four censuses (NEW a7b94706 / REF
+0cfdeae7, plain and -check) are owed on a7b94706. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, steps 4-6 measured (step 7) (lane m8r5s8, 2026-12-04)
+
+Base 619d8931, Windows only; commits 1cd739c2 (main a09e6d53 merged in: EXCLUSIONS.md taken from main and re-pointed by each cited
+line's text past the branch's lines - Templates.cpp 5566/7373/7077, ParserTopLevel.cpp 2577/2490, Overload.cpp 727), this entry;
+log `boxkit/m8r5s8-handover.md`, scripts `boxkit/m8r5s8-{wb,wr,wj,ws,cen,chain0}.sh`. src/ unchanged by this lane.
+
+**Measured on the merged tip 1cd739c2 (x86_64-windows, cl):** builds NEW 1cd739c2 and REF a09e6d53 135 s each, cl /W4 /WX **0
+warnings** both (C: 69.0%). **tests/run.sh under `-templates=subst` 1,450 passed, 0 failed; tests/run.sh plain 1,450 passed, 0
+failed** (1,072 printed, 374 refused as recorded, both). **overload.sh 46 agreed, 0 differed, plain and under the flag.**
+`tools/exclusions --check` 131 sites, **0 uncited, 0 stale**; the lowering 554/95 0/0; ast-residue below its baseline (ExprPtr,
+node-casts, node-refs). No gate failed, so no step's commit was reverted.
+**THE MEASURE** (x86_64-windows self-host, `-templates=subst`, no check, `m8r5s8-cen.sh <t> h n f` over 1cd739c2's 102 sources,
+all rc 0): **falling back 18,372 (REF a09e6d53) -> 14,273 (NEW 1cd739c2), -4,099: sfinae-trials 3,581 -> 242 (types alone 3,281
+-> 3, a default 300 -> 239), member-templates 1,135 -> 375 (a constructor 1,057 -> 297)**; members 11,190, functions 993, defaults
+806, constexpr-ahead 667 equal - no part above REF's. Classes 81,643 made / 0 replayed both; frame/class/made differ 0 both. "held:
+a member template formed as the replay read it" 3,333 -> 53. **With -check (NEW only):** classes 0 replayed, frame differ 0, made
+differ 33 (falling back 105,797); **REF's -check census was not run in the hour** (another lane's census held the box 02:15-02:23
+and 02:29-02:33), so "made differ not above REF's" is owed.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with
+the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, the made bodies as the replay emits them (step 8) (lane m8r5s9, 2026-12-04)
+
+Base 3afbe80e, Windows only; commit c0554c5b (the revert), this entry; log `boxkit/m8r5s9-handover.md`, scripts
+`boxkit/m8r5s9-{wb,ws,wr,chain0,chain1,chain2}.sh`, the three cases' diffs `boxkit/m8r5s9-cmp/`. src/ +2 / -1 (Templates.cpp).
+
+**What w75's pre-gate found, measured (x86_64-windows cl builds, each case `-S` plain against `-templates=subst`, -O0/1/2,
+x86_64-windows GNU and MASM, x86_64-linux):** on 3afbe80e thread-sleep-yield differs at every level (-O0 340/346/338 lines),
+template-subst-meminit-moved-template at every level (-O0 4/18/4), library-cppparse-pieces in order alone at -O0/-O1 and in lines
+at -O2 (116/114/118); REF a09e6d53 SAME, SAME, ORDER. **Why, by function:** (1) plain alone emits `duration_cast<milliseconds>`
+and `duration_cast<microseconds>` of `seconds` - the replayed body of `duration`'s converting constructor template, run in a
+trial that loses, instantiates them; pruneUnchosenCandidates drops the body, not the function template it instantiated. Under
+the flag that constructor is formed (step 4, 9b97e7fd), never chosen, so no body and no duration_cast. (2) meminit: K(I, I),
+K(U *) and F(U &&) move to the unit's end (`replayOwedMembers`), and plain spends one string literal's number on an unchosen
+body, so every later `.L.str` / `$_L_str_` differs. (3) cppparse at -O2: only the order of definitions, and the inliner then
+takes vector::push_back into vector(n, v) under the flag and not plain. No answer is wrong (run.sh 0 failed both ways on
+3afbe80e); the flag's output is the leaner. Making them agree with the constructors formed means pruning what plain's losing
+trials instantiate - main's behaviour, not this branch's - so it was not mended in the hour.
+**The revert (c0554c5b):** step 4's gate alone - a formed constructor trial goes back to the replay (`!mt.isConstructor` in
+`instantiateViableMemberTemplate`, as before 9b97e7fd); 9b97e7fd's `ownerLocal` key, bd2e90f5 and a7b94706 stay (unreached by a
+constructor now, kept for non-constructors' names). Step 5 (4d01d02e, f79bf2c2) is not the cause and stays: it orders plain too.
+**On c0554c5b:** cl /W4 /WX 0 warnings (105 s); thread-sleep-yield and meminit-moved-template SAME at every level and target,
+library-cppparse-pieces ORDER at every level - REF's answer. **The suite (tools/identical.sh, the one compiler plain against
+`-templates=subst`, x86_64-windows GNU and MASM, -O0/1/2): 6,672 compared, 108 differ - 96 in order alone, 12 in lines, all 12
+template-subst-placement and template-subst-placement-class; REF a09e6d53 differs in those two by the same counts (38/28/20 and
+76/56/144-145 lines), so they are main's, not this branch's.** **tests/run.sh 1,450 passed, 0 failed under `-templates=subst` and plain** (1,072
+printed, 374 refused as recorded); **overload.sh 46 agreed, 0 differed both ways**; `tools/exclusions --check` 131 sites, 0
+uncited, 0 stale (the lowering 554/95 0/0); ast-residue below its baseline.
+**THE MEASURE, and the cost** (x86_64-windows self-host, `-templates=subst`, no check, `m8r5s9-cen.sh f` over c0554c5b's 102
+sources, all rc 0): **falling back 18,372 - REF a09e6d53's own number (m8r5s8, over 1cd739c2's sources), up from 3afbe80e's
+14,273: sfinae-trials 3,581 (types alone 3,281, a default 300), member-templates 1,135 (a constructor 1,057)**; members 11,190,
+functions 993, defaults 806, constexpr-ahead 667; classes 81,643 made / 0 replayed. Step 4's -4,099 is given back whole: the
+constructors were all of it. **Owed:** Linux's list (identical four targets both
+ways, the x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates); names.sh; and the
+real mend - plain's losing constructor trials leave nothing behind (then step 4 can come back).
+
 ## R5: the member door's rows at a09e6d53, and the largest made (step 30) (lane m8r5c53, 2026-12-04)
 
 Base m8-r5c39 a09e6d53 (= main after w74), Linux only, REF a g++ build of a09e6d53; log `boxkit/m8r5c53-handover.md`, scripts
@@ -14608,6 +15031,11 @@ REF:** probes classref/ownlocal/madepads = g++ .expected -O0/1/2 plain and subst
 template-subst-madepads on x86_64-linux -O0/1/2 (its NEW subst-vs-plain check not run). **Not run (recall):** identical subst B,
 plain A/B, self-compile (stopped mid-run), static gates, run.sh both, subst.sh, typed.sh. **Next:** re-apply d9dd76d6's tree and run
 that set; check madepads's NEW subst = NEW plain. Owed: cl, names.sh, overload.sh, clang's .expected.
+**Lane m8r5c60, 2026-12-07 (gate not run, reverted again):** the six reverts reverted (860b6dab..7032a7fa, src/ = d9dd76d6 +
+3d2197ef); REF r built in 13 min, but NEW's build waited 46 min for a slot (`~/slot` polls every 5 s, so other chains took each
+freed slot first) and started at the hour's end; stopped by PID. Re-reverted as ungated (29dcdfeb..aacaae9e; src/, tests/ =
+13048e75). No new number: m8r5c59's (made differ 311 -> 0, falling back 16,006 -> 15,695) stand unconfirmed. **Next:** the same
+set from a slot granted first (the coordinator's order), not queued behind the pre-gate.
 
 ## R5, slice R5-e: a class local over the parameters, by its constructor (the 1,816) (lane m8r5e3, 2026-12-07)
 
@@ -14694,3 +15122,131 @@ re-pointed by text (6f3e1b1d), re-checked **0 uncited / 0 stale**; lowering 554/
 **Not here:** step 33b's root (3), `listed() throw(int)` (probe template-subst-madepads), is lane m8r5c62's on m8-r5c39.
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (Sema's doors changed), g++
 -Werror, subst.sh with the ceiling, comments and memory-gate; names.sh.
+
+## R5: a member function template's partial order (step 9) (lane m8r5s10, 2026-12-04)
+
+Base m8-r5s1 5a8eb3e1 merged with main 986df777 (0b45beda), Windows only; commits d1f38256 (the code, the case moved),
+e1b46ace (clang's .expected, two citations re-pointed), this entry; log `boxkit/m8r5s10-handover.md`, scripts
+`boxkit/m8r5s10-{wb,ws,wr,chain0,chain1,chain2,chain3}.sh`. src/ +28 / -9 (ParserTemplate.cpp +21/-7, Overload.cpp +6/-2, Overload.h +1).
+
+**The wrong answer (tests/open since m8r5s6):** `Parser::memberTemplateCall` took the first of a name's member function
+templates that deduced, so `take(T)` beside `take(T *)` called with an `int *` answered 1 where clang answers 2 - plain and
+under `-templates=subst`, const, non-const and static, and declared the other way round it answered right by luck. **Now** it
+deduces every template of the name and keeps the one more specialized than every other, [temp.func.order], by
+`Overload::moreSpecializedPattern` - the free and constructor templates' ordering itself (`moreSpecializedFunction` now calls it
+with the two signatures' patterns; one ordering, [temp.deduct.partial]/5-7 with top-level cv dropped, not a second copy). With no
+such template the first that deduces is kept, as before: `take(T &)` beside `take(const T &)` is ordered by [over.ics.rank]
+before partial ordering, which this call path does not rank yet (owed, by name).
+
+**THE MEASURE (x86_64-windows, cl builds d1f38256 / REF 986df777, /W4 /WX 0 warnings both):** the case moved to
+`tests/cases/template-member-partial-order` and extended - a const object (`take(T)` beside `take(const T *)`), `take(const T &)`
+and `take(T &)` beside `take(T *)`; the box's clang (`-x c++ -std=c++11 -pedantic-errors`) prints `2 1 2 2 2 2` / `12 11 2 1 2 1`,
+and cxx3-msvc plain and `-templates=subst` at -O0/1/2, `-masm=gnu` and `masm`: **12 of 12 = clang**. **Gates on d1f38256 (with
+e1b46ace's .expected):** run.sh `-templates=subst` rc 0, no FAIL; run.sh plain rc 0, no FAIL; **overload.sh 46 agreed / 0
+differed both ways**; exclusions --check on e1b46ace 131 sites **0 uncited / 0 stale**, lowering 554/95 0/0; ast-residue lower than
+its baseline. **The census without `-check`** (`-templates=subst`, d1f38256's 102 sources, rc 0 each): **falling back NEW 16,698 = REF
+986df777's 16,698, every part equal** (sfinae-trials 3,581, member-templates 1,135, members 9,517, functions 992, defaults 806,
+constexpr-ahead 667); classes 81,650 made / 0 replayed both. **The `-check` census is owed** (another lane's census held the box
+06:08-06:20, so the hour reached only the pair above). **Owed to Linux:** identical four targets both ways (plain output may change only in the moved case), the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5 step 33b, gated (m8r5c61, 2026-12-08)
+
+m8-r5c39 merged with main 17205f3d; the six reverts reverted (91cbd34b..d9acebd0, src/ = main + d9dd76d6's step + 3d2197ef's five
+citations re-pointed by text to 4974/5026/5732/7243/7539); REF = g++ build of 17205f3d; log `boxkit/m8r5c61-handover.md`, scripts
+`boxkit/m8r5c61-{ship,chain,gate}.sh`. **The measure, NEW vs REF over NEW's 102 sources (x86_64-linux):** without `-check` **falling
+back 11,494 -> 11,183, members 8,419 -> 8,108 (-311)**, every other part equal; `-check` census 102 rc 0 - classes 81,699 made / 0
+replayed, frame differ 0 (59,120 equal), **made differ 0** (118,240 equal). Passed: g++ -Werror build; self-compile 102 of 102;
+static gates (exclusions 131 sites 0/0, lowering 554/95 0/0, comments, memory-gate, ast-residue, replay-residue, ide); run.sh plain
+and subst 1485 / 0 failed; typed.sh both ways 1110 / 0; subst.sh 0 failed (ceiling 26 of 26, no re-record); identical plain A
+10,071 / 0 differ. **Failed:** identical subst A 10,071 / 3 differ, all template-subst-madepads x86_64-linux -O0/1/2, and NEW subst
+differs from NEW plain there: `Box<C>::listed() throw(int)` is still made without the replay's specification wrap (176 against 192
+bytes, no try region) - root (3) of step 33, which 58036add was to refuse, is not refused. **Reverted** (c609f970..d971dfde; src/,
+tests/ = main). Not run: identical subst B and plain B (stopped at the hour). **Next, by name:** find why madeFromRead's dynamic
+specification refusal does not reach `listed()` (the made path that skips it), then gate again. Owed: cl, names.sh, overload.sh.
+
+## R5 step 33b, root (3) refused (m8r5c62, 2026-12-08)
+
+The six reverts reverted (bd927de7..9795fc05); REF = g++ build of main 17205f3d; log `boxkit/m8r5c62-handover.md`, scripts
+`boxkit/m8r5c62-{ship,chain,gate}.sh`. **Why the refusal missed `listed()`:** on the hosts `throw(T...)` is a filter round the
+body (ParserTopLevel's `specFilter`) and `Function::exceptionSpec()` is set only where `target_.specInTable()` (tms6747, which
+replays every made body anyway) - so `!f->exceptionSpec().empty()` was never true on x86 or arm64. **2e2dbd1a:** the parser marks
+the last definition that wrote one (`lastDefinedSpec_`), `keepRead` keeps it by the read's start (`specRead_`), and madeFromRead
+refuses on either. Probe: `listed()` "replayed: a dynamic exception specification, whose wrap the replay lays"; NEW -O0/1/2 plain
+and subst = g++ = .expected; the .s subst = plain at -O0/1/2. **The measure, NEW vs REF over NEW's 102 sources (x86_64-linux):**
+without `-check` **falling back 11,494 -> 11,183, members 8,419 -> 8,108 (-311)**, every other part equal (no self-host body
+writes `throw(T...)` in a class template); `-check` census 102 rc 0 - classes 81,699 made / 0 replayed, frame differ 0 (59,120
+equal), **made differ 0** (118,240 equal). **Identical under -templates=subst: A 10,071 / 0 differ, B 6,714 / 0; plain A 10,071 /
+0, B 6,714 / 0.** Passed: g++ -Werror build; FULL self-compile stage 0 102 of 102; static gates (exclusions 131 sites 0/0,
+lowering 554/95 0/0, comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide up to date);
+subst.sh 0 failed (ceiling self 26 of 26; it notes one body count below the record - not re-recorded); typed.sh plain and subst 1110 / 0 failed; run.sh plain and subst 1485 / 0
+failed. Every gate equals REF or betters it: **kept.** Owed by name: cl, names.sh, overload.sh.
+## R5: sfinae-trials, step 4 back and the branch measured (step 10) (lane m8r5s11, 2026-12-04)
+
+Base m8-r5s1 fdef13b6 (the coordinator's `git revert c0554c5b`: step 4's constructor gate back - the user's word, 2026-12-04:
+keep the -4,099 and record the plain/subst difference as known), Windows only; commits c1732164, 19ec5b00, b4aaedf0, 7003eb66,
+this entry; log `boxkit/m8r5s11-handover.md`, scripts `boxkit/m8r5s11-{wb,wbg,wr,wr2,ws,chain0,chain1,chain2}.sh`. src/ +53 / -5
+(ParserTemplate.cpp +38/-4, Overload.cpp +15/-1).
+
+**Known and accepted, not chased:** under `-templates=subst`, thread-sleep-yield, template-subst-meminit-moved-template and
+library-cppparse-pieces at -O2 compile to other code than plain, because plain keeps what a losing constructor-template trial's
+replayed body instantiated (step 8's finding); every answer is the same.
+**THE MEASURE on fdef13b6 (x86_64-windows, cl builds NEW fdef13b6 / REF main 986df777, /W4 /WX 0 warnings both; the census
+`-templates=subst` without `-check` over fdef13b6's 102 sources, rc 0 each): falling back REF 16,698 -> NEW 12,599, -4,099:
+sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), member-templates 1,135 -> 375 (a constructor 1,057 ->
+297)**; members 9,517, functions 992, defaults 806, constexpr-ahead 667 equal - no part above REF's; classes 81,650 made / 0
+replayed both; frame/made differ 0 both. `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95 0/0);
+ast-residue below its baseline.
+**Recalled by the coordinator at 06:50 (the user's word: conclude the session for the week), so on fdef13b6 these are owed:**
+run.sh under `-templates=subst` (stopped by PID at 06:51, three minutes in) and plain, overload.sh both ways, typed.sh both ways,
+and the `-check` census pair NEW/REF.
+
+**(2) [over.ics.rank] before partial ordering, for member templates (c1732164, 19ec5b00).** `memberTemplateCall` took the more
+specialized pattern of those that deduced before any conversion was compared, so `take(T &)` beside `take(const T &)` on a
+non-const lvalue answered `const T &`. Now a fit no worse for every argument and better for one beats another - [over.ics.rank]
+/3.2.6, two deduced lvalue references to one type, the less const referent (`boundReferent`: a `cv T &` over a bare parameter,
+T's binding) - and level fits go to [temp.func.order]. That alone answered `T &` for a const lvalue too, where clang answers
+`const T &`: `Overload::moreSpecializedPattern` strips references and drops cv, so the two tied. It now applies [temp.deduct.partial]
+/9-10 to a tie both ways - of two reference parameters an lvalue one beats an rvalue one, then the more const referent is the more
+specialized - which reaches the free calls through `moreSpecializedFunction` too (one ordering). Case `tests/cases/template-member-ics-rank`
+(either declaration order, a class template's const members, a static member's second parameter): the box's clang `1 2 1 2` / `1 2 1 2`,
+cxx3-msvc on b4aaedf0 plain and `-templates=subst`, -O0/1/2, gnu and masm **12 of 12 = clang**; template-member-partial-order 12 of 12
+still; **overload.sh 46 agreed / 0 differed both ways**; exclusions 0/0 (ParserTemplate.cpp 2136 -> 2170, Overload.cpp 731 -> 745).
+cl /W4 /WX 0 warnings on c1732164 and b4aaedf0. **Owed on b4aaedf0:** run.sh both ways, typed.sh both ways, the censuses (the
+change reaches no trial, so they should equal fdef13b6's).
+**Owed to Linux:** identical four targets both ways (the three cases above excepted under the flag), the x86_64-linux censuses,
+the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, the branch gated on Windows (step 11) (lane m8r5s12, 2026-12-07)
+
+Base m8-r5s1 65927bf7, Windows only, no src/ change; log `boxkit/m8r5s12-handover.md`, scripts `boxkit/m8r5s12-{wb,wr,ws,chain0}.sh`.
+cl /W4 /WX builds NEW 65927bf7 and REF main 986df777, **0 warnings** both.
+**THE MEASURE (x86_64-windows, `-templates=subst` over 65927bf7's 102 sources, rc 0 each):** without `-check`, falling back
+**REF 16,701 -> NEW 12,602, -4,099** - sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), member-templates
+1,135 -> 375 (a constructor 1,057 -> 297); members 9,520, functions 992, defaults 806, constexpr-ahead 667 equal, no part above
+REF's (members 3 above step 10's count on both sides: c1732164's own lines). With `-check=templates` NEW = REF exactly: 105,831,
+classes 81,656 made / **0 replayed**, **frame differ 0**, made differ 33 = REF's 33. Without `-check` classes 0 replayed both too.
+**Gates on 65927bf7:** `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95, arm64 4, at baseline);
+ast-residue below its baseline (no raise); **run.sh under `-templates=subst` 1,455 passed, 0 failed** (1,077 printed, 374 refused
+as recorded). Then the w76 gate's marker appeared (m6dw76g, 22:29) and no further Windows job was started.
+**Owed on Windows:** run.sh plain, typed.sh both ways, overload.sh both ways (46/0 both on b4aaedf0, step 10 - the same src/),
+names.sh. **Owed to Linux:** identical four targets both ways (the three known cases excepted under the flag), the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates.
+
+## R5: owed Windows gates of m8-r5s1 and m8-r5e3 (m8r5s13, 2026-12-08)
+
+Windows only, no src/ change; log `boxkit/m8r5s13-handover.md`, scripts `boxkit/m8r5s13-{wb,ws,wr,chain1,chain2,chain3}.sh`.
+**(A) m8-r5s1:** `git merge 17205f3d` clean -> 8b5e8fd4. cl /W4 /WX **0 warnings** (8b5e8fd4, main 17205f3d, d23a07b3,
+7afc0ec8). Census without `-check` over 8b5e8fd4's 102 sources, rc 0 each: **falling back 12,606** (sfinae-trials 242,
+member-templates 375, members 9,524, functions 990, defaults 807, constexpr-ahead 668); classes 81,666 made / 0 replayed;
+frame/made/class differ 0. **REF main 17205f3d's census was not taken** (its wait on another lane's census ran out). Gates on
+8b5e8fd4: exclusions --check 131 sites 0/0 (lowering 554/95, arm64 4); ast-residue below baseline; **overload.sh 46/0 both ways;
+typed.sh 1,091 passed / 0 failed both ways** (46 untyped); **names.sh 1,119 passed, 0 failed**.
+**(B) m8-r5e3 at d23a07b3:** census WITH `-check` over its own 102 sources, rc 0 each: falling back 105,881, classes 81,653 made /
+**0 replayed**, made differ 0, **frame differ 5** - "the read's a slot given back where the replay has a slot no local names", all
+at include/vector's `T keep(v);` (insert, line 223, in OptAlign, OptHoist, OptJumps, Templates; resize, line 203, in Typing): the
+class local over the parameters (46338a60..5ecbdbcc) still made where the replay keeps a slot. REF 7afc0ec8 with `-check` was not
+taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: exclusions --check 0/0; **overload.sh 46/0 both ways;
+typed.sh 1,086 / 0 both ways**.
+**Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
+plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.

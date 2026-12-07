@@ -2548,6 +2548,8 @@ private:
     bool pendingNoexcept_ = false;
     // The other half of what exceptionSpecification() read: `throw(T...)` with a type in it.
     DynamicSpec pendingSpec_;
+    // The last function defined wrote `throw(T...)`: on the hosts a filter round its body, not on the Function (Templates::keepRead).
+    bool lastDefinedSpec_ = false;
     // **Is the function being parsed declared `noexcept`?** [except.spec]/9.
     bool inNoexceptFunction_ = false;
     // Set when `explicit operator T()` is seen, consumed by the next declareFunction of a conversion name, which stamps the signature.
