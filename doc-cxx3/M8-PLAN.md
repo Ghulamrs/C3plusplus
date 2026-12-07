@@ -14631,7 +14631,14 @@ return's slot across the destructor; the read of a dependent T lays none), so ke
 **THE MEASURE (x86_64-windows, NEW 0fb0c123 vs REF 7afc0ec8 over NEW's 102 sources, rc 0 both):** without `-check` falling back
 **16,986 -> 16,662 (-324)**: members **9,783 -> 9,461 (-322)**, functions 993 -> 991 (-2); sfinae-trials 3,597, member-templates
 1,137, defaults 806, constexpr-ahead 670 equal; classes 81,653 made / 0 replayed; frame, made and class differ 0 both.
-GATES_HERE
+**Gates (cl, x86_64-windows):** REF and NEW built cl /W4 /WX 0 warnings (C: 68.9-69.5%); exclusions on 0fb0c123 5 stale
+(Templates.cpp +67) re-pointed by text (a4c98f31); lowering 554/95 0/0; ast-residue lower than its baseline. run.sh under
+`-templates=subst` on 0fb0c123: **2 failed** - template-read-shapes (`f3<R,1>`) and typename-dependent-member (`twice<T>`), "a 'name'
+/ 'binary' the typer did not type", REF compiling both: a by-value **parameter** of a class over the parameters, accepted with no
+destructor, leaves its name untyped in the made body. **5ecbdbcc refuses a parameter by name again**; its measure is a part of
+0fb0c123's -324 (the parameters' share not split). On 5ecbdbcc (cl 0 warnings): run.sh under `-templates=subst` **rc 0, 0 failed**.
+**Not run (the hour, then the w76 gate's marker):** the censuses on 5ecbdbcc (without and with `-check`), run.sh plain, overload.sh
+and typed.sh both ways, the exclusions re-check of a4c98f31 - owed before this lands.
 **Next, by name:** the destructible local where the read laid no pads - lay the replay's return slot in the made frame (as
 guardedFrame lays a guard's), then give the Function pads; a candidate over a class that takes a temporary (K(int) beside
 K(const K &)): rankedBest's converting-constructor question. **Owed to Linux:** identical four targets both ways, the x86_64-linux
