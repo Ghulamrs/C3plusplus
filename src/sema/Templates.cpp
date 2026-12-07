@@ -4128,8 +4128,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
     if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
-    if (!f->hasLandingPads() && ownedDestructible(sp.symbol)) return "a class local over the parameters with a destructor, where the read laid no pads";
-    if (f->isNoexcept() || f->hasLandingPads()) {
+    const bool pads = f->hasLandingPads() || ownedDestructible(sp.symbol);     // R5-e: the read's T laid none; the bound class's does
+    if (f->isNoexcept() || pads) {
         for (const Param &q : f->params()) {
             const Type *t = returnLeaf(q.type);
             if (t != nullptr && t->dependentExpr() != nullptr) return "landing pads beside a decltype parameter, which the replay works out";
@@ -4139,7 +4139,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         for (const ::Local &l : locals)
             if (l.type->isArray()) return "landing pads beside an array, whose vector helper the replay emits";
     }
-    g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(f->hasLandingPads());
+    g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(pads);
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
     g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
