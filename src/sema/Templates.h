@@ -327,10 +327,13 @@ public:
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
                            std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes);     // requests: calls a function template answers
     const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed);     // boundObject's class
+    const Type *memberElement(syntax::NodeId member, const Substituted &s) const;     // `o.p[i]`'s class, of a bound object's member
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
+    std::string boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
+                           std::map<std::uint32_t, const Type *> *members);     // why `*a` replays (R5-d step 13)
     std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes);
     std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
@@ -565,6 +568,8 @@ public:
                            const std::vector<std::string> *guards = nullptr);
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol
     bool madeMember(const PendingBody &body);           // in replayInlineBodies, in place of its topLevel: false replays it
+    bool astTarget() const;     // a target whose generator may walk the Ast body: a made member replays there
+    bool freshFunctor_ = false;     // step 28d: the shape called an operator() nobody used yet - its fold's held bodies wait for madeMember
     std::string foldsHeld(const std::string &symbol, std::vector<std::string> *held = nullptr) const;     // why a fold makes a held body ahead
     bool heldBody(const std::string &symbol) const;     // a class specialization's member body still held for its batch
     typedef std::vector<std::pair<std::string, std::pair<std::string, const Type *> > > Built;     // memberBuilt_ keys: constructor, type

@@ -383,6 +383,11 @@ bool Overload::betterCandidate(const std::vector<Rank> &a,
 }
 
 bool Overload::moreSpecializedFunction(const Signature &a, const Signature &b) const {
+    return moreSpecializedPattern(a.pattern, b.pattern);
+}
+
+bool Overload::moreSpecializedPattern(const Type *a, const Type *b) const {
+    if (a == nullptr || b == nullptr) return false;
     struct Order {
         static bool atLeast(const Parser &p, const Type *a, const Type *b) {
             const std::vector<const Type *> &pa = a->params(), &pb = b->params();
@@ -390,13 +395,14 @@ bool Overload::moreSpecializedFunction(const Signature &a, const Signature &b) c
             // b's parameters bound afresh; a's stand as the opaque types they are.
             std::vector<const Type *> binding(pb.size() + pa.size());
             std::string why;
+            // [temp.deduct.partial]/5-7: a reference is its referent, then top-level cv goes - S(T) and S(const T &) tie.
+            const auto bare = [](const Type *t) { return (t->isReference() ? t->referent() : t)->unqualified(); };
             for (std::size_t i = 0; i < pa.size(); i++)
-                if (!p.tmpl_.matchPattern(pb[i], pa[i], &binding, &why)) return false;
+                if (!p.tmpl_.matchPattern(bare(pb[i]), bare(pa[i]), &binding, &why)) return false;
             return true;
         }
     };
-    return Order::atLeast(p_, a.pattern, b.pattern) &&
-           !Order::atLeast(p_, b.pattern, a.pattern);
+    return Order::atLeast(p_, a, b) && !Order::atLeast(p_, b, a);
 }
 
 

@@ -2091,21 +2091,35 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
         for (std::size_t i = 0; i < deducedArgs.size(); i++)
             argTypes.push_back(tmpl_.deductionArgType(*deducedArgs[i]));
         std::string why;
-        bool ok = false;
-        // **The first of the name's templates that deduces is the one called.**
-        for (std::size_t t = 0; t < templates.size() && !ok; t++) {
+        struct Fit { std::size_t t; std::vector<const Type *> binding; std::vector<long long> values; Packs packs; };
+        std::vector<Fit> fits;
+        for (std::size_t t = 0; t < templates.size(); t++) {
             BoundParams bound(this);
             if (!templates[t].classParams.empty())
                 tmpl_.bindTemplateParameters(templates[t].classParams, templates[t].classBinding, templates[t].classValues, templates[t].classPacks,
                                        &bound.undo);
-            ok = tmpl_.deduceTemplateArguments(templates[t], argTypes, &binding, &values,
-                                         &packs, &why);
+            Fit f;
+            f.t = t;
+            const bool ok = tmpl_.deduceTemplateArguments(templates[t], argTypes, &f.binding, &f.values, &f.packs, &why);
             bound.unbindNow();
-            if (ok) mt = templates[t];
+            if (ok) fits.push_back(f);
         }
-        if (!ok)
+        if (fits.empty())
             src_.fail(pos, "'" + plain->describe() + "::" + name + "' is a "
                            "member function template and " + why);
+        // [temp.func.order]: of the templates that deduce, the one more specialized than every other, as a free
+        // function template's call is ordered (Overload::moreSpecializedFunction); with none such, the first.
+        std::size_t best = 0;
+        for (std::size_t k = 1; k < fits.size(); k++)
+            if (overload_.moreSpecializedPattern(templates[fits[k].t].pattern, templates[fits[best].t].pattern)) best = k;
+        bool beatsAll = true;
+        for (std::size_t k = 0; k < fits.size(); k++)
+            if (k != best && !overload_.moreSpecializedPattern(templates[fits[best].t].pattern, templates[fits[k].t].pattern)) beatsAll = false;
+        if (!beatsAll) best = 0;
+        mt = templates[fits[best].t];
+        binding = fits[best].binding;
+        values = fits[best].values;
+        packs = fits[best].packs;
         args = tmpl_.argumentsFromBinding(mt.params, binding, values, packs);
     }
 
