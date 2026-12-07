@@ -14608,3 +14608,9 @@ REF:** probes classref/ownlocal/madepads = g++ .expected -O0/1/2 plain and subst
 template-subst-madepads on x86_64-linux -O0/1/2 (its NEW subst-vs-plain check not run). **Not run (recall):** identical subst B,
 plain A/B, self-compile (stopped mid-run), static gates, run.sh both, subst.sh, typed.sh. **Next:** re-apply d9dd76d6's tree and run
 that set; check madepads's NEW subst = NEW plain. Owed: cl, names.sh, overload.sh, clang's .expected.
+
+**Lane m8r5c60, 2026-12-07 (gate not run, reverted again):** the six reverts reverted (860b6dab..7032a7fa, src/ = d9dd76d6 +
+3d2197ef); REF r built in 13 min, but NEW's build waited 46 min for a slot (`~/slot` polls every 5 s, so other chains took each
+freed slot first) and started at the hour's end; stopped by PID. Re-reverted as ungated (29dcdfeb..aacaae9e; src/, tests/ =
+13048e75). No new number: m8r5c59's (made differ 311 -> 0, falling back 16,006 -> 15,695) stand unconfirmed. **Next:** the same
+set from a slot granted first (the coordinator's order), not queued behind the pre-gate.
