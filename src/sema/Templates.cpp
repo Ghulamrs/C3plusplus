@@ -1528,8 +1528,8 @@ std::string Templates::ownedUnpadded(std::size_t start, const std::map<std::uint
     const std::map<std::size_t, std::size_t>::const_iterator at = readFnAt_.find(start);
     if (at == readFnAt_.end() || readFns_[at->second].hasLandingPads()) return std::string();
     for (const std::pair<const std::uint32_t, std::size_t> &c : calls)
-        if (p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var && boundTemporary(c.second) != nullptr &&
-            p_.destructorOf(boundTemporary(c.second)) != nullptr) return "a destructible class local the read laid no pads for";
+        if (boundTemporary(c.second) != nullptr && p_.destructorOf(boundTemporary(c.second)) != nullptr &&
+            p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var) return "a destructible class local the read laid no pads for";
     return std::string();
 }
 
