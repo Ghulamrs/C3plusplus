@@ -2989,6 +2989,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 std::string classWhy;
                 if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
                     if (!classWhy.empty()) return classWhy + castShape(id, s);
+                    const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;     // the replay's elided temporaries
+                    if (at != Kind::Return && at != Kind::Var)
+                        return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for" + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
                     continue;
                 }

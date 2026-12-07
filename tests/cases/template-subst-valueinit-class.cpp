@@ -1,5 +1,6 @@
 // R5-b: `T()` of a class in a body made under the binding ([dcl.init]/8) - a user-provided default constructor called,
 // an implicit non-trivial one zeroed then called, a plain class zeroed; a class with a destructor replays (the ledger).
+#define LF_BALANCE_ONLY     // the copies elided are the compiler's choice: clang 3, cxx3 4
 #include "lifetime.h"
 
 struct Plain { int a; double b; };
