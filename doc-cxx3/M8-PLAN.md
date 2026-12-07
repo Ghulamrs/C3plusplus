@@ -15000,3 +15000,27 @@ class / a scalar / a pointer, no operand" (236 + 90 + 24: `T()` value-initialise
 0 differ; run.sh 1,485 passed, 0 failed plain and `-templates=subst`; g++ build rc 0. **Not measured (the hour ran out; a chain's
 outer timeout cut the self-compile):** FULL self-compile, identical plain, subst.sh, typed.sh, static gates; owed with cl, names.sh,
 overload.sh, clang's .expected.
+
+## R5-b: value-initialisation `T()` in a made body (m8r5b4, 2026-12-08)
+
+Branch m8-r5b2 on 69301501, Linux only, REF a g++ build of 17205f3d; log `boxkit/m8r5b4-handover.md`, scripts
+`boxkit/m8r5b4-{ship,chain,gate,chain2,gate2,chain3,gate3}.sh`. **The door:** the 350 bodies m8r5b3 moved to "a cast other than a
+static_cast to a reference ...; functional to a class / a scalar / a pointer, no operand" (236 + 90 + 24) - a read's `T()`, which
+functionalCast notes with no zero when T is dependent (keywordValues_ is a plain `T()`'s). **Made (668b94f5, 08769cc1, 315e6b19):**
+`Templates::valueInitScalar` - a value cast with no operand to an arithmetic type or an object pointer under the binding; valueCast
+accepts it, Typer::record folds it 0 of that type (so the lowering's valueInitialised zeroes it as a plain one's), constantOf holds
+that 0 against the replay's (-check's constants). A class's `T()` is refused by name: "a value-initialised class `T()`, whose
+temporary the made body does not build" (the 236; zero-then-constructor is the next step). **Probe** `tests/cases/template-subst-valueinit`
+(`T()` of int, double, char, bool, unsigned, int *, a typedef'd pointer; `T s = T()` in a loop; `v == T()`): g++ = .expected; NEW
+-O0/1/2 plain and `-templates=subst` right; -check rc 0: 10 covered, frame 10 equal, made 10 equal, constants 10 equal (one body
+replays: a `typedef` in it). template-subst-cast's zero<int>() is made now: subst.sh's replay and made counts 6 -> 7 (d56c545f).
+**THE MEASURE (x86_64-linux), census without `-check` over 08769cc1's sources: falling back 11,494 = REF, every part equal**
+(members 8,419, functions 987, defaults 805, constexpr-ahead 667, member-templates 374, sfinae-trials 242; classes 81,690 / 0
+replayed both) - as with m8r5b3's row, the bodies `T()` held have other doors behind it. **Gates on 08769cc1** (the final tree
+d56c545f differs by the fold held as a TypeId, EXCLUSIONS, subst.sh's two counts and a comment): FULL self-compile stage 0 102 of 102;
+run.sh 1,486 passed, 0 failed; subst.sh 3 failed, all template-subst-cast's 6 (now 7, d56c545f), and "1 count below the record"
+(bodies self - the ceiling is owed a SUBST_RECORD=1 run); comments 0 over, ast-residue (ExprPtr 2012), replay-residue, ide ok;
+memory-gate 89 -> 90 and exclusions 5/5 stale there, both mended in 315e6b19 (a TypeId; Templates.cpp's five citations +37 by text).
+**Not measured (the box's two slots were held by the other lane from 20:03 UTC):** the `-check` census (the row's count after, made
+differ), identical plain and `-templates=subst`, typed.sh, run.sh under the flag, gates on d56c545f itself; owed with cl, names.sh,
+overload.sh, clang's .expected.
