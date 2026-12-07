@@ -4067,14 +4067,11 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
-    if (!f->exceptionSpec().empty()) return "a dynamic exception specification, whose wrap the replay lays";
-    if (f->isNoexcept() || f->hasLandingPads()) {
+    if (f->isNoexcept() || !f->exceptionSpec().empty() || f->hasLandingPads()) {
         for (const Param &q : f->params()) {
             const Type *t = returnLeaf(q.type);
             if (t != nullptr && t->dependentExpr() != nullptr) return "landing pads beside a decltype parameter, which the replay works out";
         }
-        if (dependentParam(s, body != readBody_.end() ? body->second : syntax::NodeId()))
-            return "landing pads beside a parameter the typed tree leaves dependent, which the replay works out";
         for (const ::Local &l : locals)
             if (l.type->isArray()) return "landing pads beside an array, whose vector helper the replay emits";
     }
@@ -4083,21 +4080,6 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     g.setHasThis(f->hasThis());
     g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
     return std::string();
-}
-
-// A read function's parameter as the typed tree types it under the binding (Typer::bound) still a decltype: the lowering refuses it.
-bool Templates::dependentParam(const Substituted &s, syntax::NodeId fn) const {
-    if (!fn.valid()) return false;
-    const syntax::Tree &st = p_.syntaxTree_;
-    for (std::uint32_t i = 0; i < st.node(fn).count; i++) {
-        const syntax::NodeId c = st.child(fn, i);
-        if (st.node(c).kind == syntax::Kind::MemInit || st.node(c).kind == syntax::Kind::Block) break;
-        const std::unordered_map<std::uint32_t, const Type *>::const_iterator t = p_.declaredTypes_.find(c.v);
-        if (st.node(c).kind != syntax::Kind::Var || t == p_.declaredTypes_.end() || t->second == nullptr) continue;
-        const Type *leaf = returnLeaf(substitute(s, t->second, Keyed).type);
-        if (leaf != nullptr && leaf->dependentExpr() != nullptr) return true;
-    }
-    return false;
 }
 
 // The shell made from the read held against the replay's function, record for record; serials one for one.
