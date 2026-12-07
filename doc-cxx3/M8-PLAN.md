@@ -15176,7 +15176,7 @@ callArgTypes found it unchosen. **f58f230f (src/ +25 -6, Templates.cpp/.h):** th
 constructor `constructorFor` picks as the call's and its callee's, then the casts; what still fails is refused by its own reason.
 **THE MEASURE (102 units rc 0 each, over NEW's sources):** without `-check` falling back **REF 12,295 -> NEW 11,939 (-356)**,
 members 9,213 -> 8,857, every other part equal; the row 356 -> 0. With `-check`: the row 117 -> 0, classes 81,666 made / 0
-replayed, **frame differ 0, made differ 0** (REF over its own sources the same). Probe `template-subst-membertemp-call` (`iterator
+replayed, **frame differ 0, made differ 0**, falling back 105,896 = REF's over the same sources. Probe `template-subst-membertemp-call` (`iterator
 (pick(p_, j), b_, 0)` returned, a four-member `hop(pick(..), b_, twice(nb_), nb_)`, a ledger temporary read off): clang 19.1.5 on
 Windows = cxx3 plain = `-templates=subst`, -O0/1/2, GNU and MASM: `5 7 10` / `48`, LEDGER 1/1 0; `-check` REF covered 2, NEW 4,
 frame and made equal; the ledger body refused by name ("destructor ... not used yet", 4 such in the self-host beside 25 "copied
