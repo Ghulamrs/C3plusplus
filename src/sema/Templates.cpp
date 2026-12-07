@@ -1493,7 +1493,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     if (cls->kind() == Kind::Union || p_.dependentType(cls) || !cls->isComplete()) return "a union, or a class the binding leaves incomplete";
     const Signature *d = p_.destructorOf(cls);
     if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
-    if (param) return d != nullptr ? "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys" : std::string();
+    if (param) return "a parameter, whose name the typer does not type under the binding (template-read-shapes' `f3<R,1>`)";
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
