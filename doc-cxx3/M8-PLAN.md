@@ -15187,3 +15187,9 @@ replay does not) - 2041b429's readReturns_ refusal did not catch them (the membe
 first**, before this branch merges. Gates on 2041b429: cl /W4 /WX 0 warnings; run.sh 1,459 / 0 both ways; overload.sh 46/0 both;
 typed.sh 1,093 / 0 both (46 untyped); exclusions --check 131 sites 0/0 (lowering 554/95, arm64 4); ast-residue below baseline.
 **Owed to Linux:** identical four targets both ways, x86_64-linux censuses, FULL self-compile, g++ -Werror, subst.sh, names.sh.
+**m8r5f5 (763e6b97, 23e2d538; `boxkit/m8r5f5-handover.md`):** the frame differ 2 closed by refusal - memberShape refuses by name a
+body with a held form-4 return ("a return by value of a class with a copy of its own, whose read lays a local the replay does not");
+returnCopy's read-class test (763e6b97) never fires in the member door. **Probe frame differ 0, made differ 0** (5 function bodies made,
+= clang six ways, ledger 0). x86_64-windows -check 105,910 (+2 members), frame/made/class 0; without -check 12,296 = REF.
+Gates on 763e6b97: cl 0 warnings, run.sh 1,459/0 both, typed 1,093/0 both, overload 46/0 both; on 23e2d538: cl 0, excl 0/0,
+ast-residue below baseline. Owed: run/typed/overload on 23e2d538, a REF rebuild over its sources, and the Linux list above.
