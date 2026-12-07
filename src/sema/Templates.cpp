@@ -8045,6 +8045,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames;
     if (!shape.empty()) return "replayed: " + shape;
+    if (!made->returns.empty())     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
+        return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
     for (std::size_t q = 0; q < requests.size(); q++)
