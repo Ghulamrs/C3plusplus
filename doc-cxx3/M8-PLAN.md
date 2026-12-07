@@ -14851,3 +14851,19 @@ cl /W4 /WX 0 warnings on c1732164 and b4aaedf0. **Owed on b4aaedf0:** run.sh bot
 change reaches no trial, so they should equal fdef13b6's).
 **Owed to Linux:** identical four targets both ways (the three cases above excepted under the flag), the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5: sfinae-trials, the branch gated on Windows (step 11) (lane m8r5s12, 2026-12-07)
+
+Base m8-r5s1 65927bf7, Windows only, no src/ change; log `boxkit/m8r5s12-handover.md`, scripts `boxkit/m8r5s12-{wb,wr,ws,chain0}.sh`.
+cl /W4 /WX builds NEW 65927bf7 and REF main 986df777, **0 warnings** both.
+**THE MEASURE (x86_64-windows, `-templates=subst` over 65927bf7's 102 sources, rc 0 each):** without `-check`, falling back
+**REF 16,701 -> NEW 12,602, -4,099** - sfinae-trials 3,581 -> 242 (types alone 3,281 -> 3, a default 300 -> 239), member-templates
+1,135 -> 375 (a constructor 1,057 -> 297); members 9,520, functions 992, defaults 806, constexpr-ahead 667 equal, no part above
+REF's (members 3 above step 10's count on both sides: c1732164's own lines). With `-check=templates` NEW = REF exactly: 105,831,
+classes 81,656 made / **0 replayed**, **frame differ 0**, made differ 33 = REF's 33. Without `-check` classes 0 replayed both too.
+**Gates on 65927bf7:** `tools/exclusions --check` 131 sites 0 uncited / 0 stale (the lowering 554/95, arm64 4, at baseline);
+ast-residue below its baseline (no raise); **run.sh under `-templates=subst` 1,455 passed, 0 failed** (1,077 printed, 374 refused
+as recorded). Then the w76 gate's marker appeared (m6dw76g, 22:29) and no further Windows job was started.
+**Owed on Windows:** run.sh plain, typed.sh both ways, overload.sh both ways (46/0 both on b4aaedf0, step 10 - the same src/),
+names.sh. **Owed to Linux:** identical four targets both ways (the three known cases excepted under the flag), the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates.
