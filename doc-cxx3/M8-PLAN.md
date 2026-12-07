@@ -15165,3 +15165,22 @@ taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: ex
 typed.sh 1,086 / 0 both ways**.
 **Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
 plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
+
+## R5-e: a member type's temporary over an unchosen call (m8r5c63)
+
+Base main 24176027, Windows only (cl /W4 /WX 0 warnings, REF a cl build of 24176027), log `boxkit/m8r5c63-handover.md`, scripts
+`boxkit/m8r5c63-{wb,ws,wr}.sh`. **The row at REF (x86_64-windows, `-check`): 117 member bodies, every one "its callee a dependent
+name"** - `T(f(x), ...)` whose argument's call is a function template's, requested only after the walk (requestAll), so
+callArgTypes found it unchosen. **f58f230f (src/ +25 -6, Templates.cpp/.h):** that reason (`NotChosen`) holds the temporary in
+`castsHeld_`; `castsAfter` asks the held temporaries again over the chosen calls (walk order, an inner one first), records the
+constructor `constructorFor` picks as the call's and its callee's, then the casts; what still fails is refused by its own reason.
+**THE MEASURE (102 units rc 0 each, over NEW's sources):** without `-check` falling back **REF 12,295 -> NEW 11,939 (-356)**,
+members 9,213 -> 8,857, every other part equal; the row 356 -> 0. With `-check`: the row 117 -> 0, classes 81,666 made / 0
+replayed, **frame differ 0, made differ 0** (REF over its own sources the same). Probe `template-subst-membertemp-call` (`iterator
+(pick(p_, j), b_, 0)` returned, a four-member `hop(pick(..), b_, twice(nb_), nb_)`, a ledger temporary read off): clang 19.1.5 on
+Windows = cxx3 plain = `-templates=subst`, -O0/1/2, GNU and MASM: `5 7 10` / `48`, LEDGER 1/1 0; `-check` REF covered 2, NEW 4,
+frame and made equal; the ledger body refused by name ("destructor ... not used yet", 4 such in the self-host beside 25 "copied
+as bytes, from another class" - the next rows). **Gates (7349cc9a's tree):** run.sh rc 0 plain and `-templates=subst`; overload.sh 46/0
+both ways; typed.sh 1,093 / 0 both ways; exclusions --check 0/0 (five Templates.cpp citations +19, 1300f596); ast-residue
+below its baseline. **Owed:** five file:line examples (a DIAG build); to Linux: identical four targets both ways, the
+x86_64-linux censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, comments, static gates; names.sh.
