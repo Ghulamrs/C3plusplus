@@ -350,8 +350,14 @@ public:
     const char *calleeShape(syntax::NodeId call, const Substituted &s) const;     // a refused call's callee, for the census (R5-c)
     std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s);     // for the census (R5-d)
     const Type *thisClass(syntax::NodeId thisNode, const Substituted &s) const;     // a `this` node's bound class (R5-b, R5-f)
-    std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound);     // R5-f: `return e;` over a bound class
+    std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound,
+                            syntax::NodeId ret = syntax::NodeId());     // R5-f: `return e;` over a bound class
     const Type *bodyReturns_ = nullptr;     // the return type, under the binding, of the body substShape is asked of (R5-f)
+    // R5-f (m8r5f4): a copied return's constructor and its type, `T *` first, by the `return` node; the read's frame it asks.
+    std::map<std::uint32_t, std::pair<std::string, const Type *> > *returnsHeld_ = nullptr;
+    const std::vector<FrameEvent> *returnFrames_ = nullptr;
+    std::string returnsCopied(syntax::NodeId body, const Substituted &s);     // the function door's: why a by-value class replays
+    std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
     bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
@@ -450,7 +456,8 @@ public:
     // Slice 2b: a covered specialization's read body and its parameters' types, by symbol; what the lowering made of each.
     struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false;
-                   std::map<std::uint32_t, Deleted> deletes; };     // deletes: `delete p` of a class, by its node
+                   std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
+                   std::map<std::uint32_t, std::pair<std::string, const Type *> > returns; };     // R5-f: returnsHeld_'s
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node
     std::map<std::string, Bound> bound_;
