@@ -317,8 +317,7 @@ private:
     // Where two typed bodies differ for the lowering, empty if nowhere; a local's serial, a frame fact, is the replay's (`serials`).
     std::string typedApart(TypedId a, TypedId b, std::map<int, int> &serials, std::vector<std::pair<TypedId, TypedId> > &locals) const;
     const Type *resolvedType(syntax::NodeId id, syntax::Kind kind) const;
-    // Under a binding, a dependent-name call's record or its callee's as the instantiation chose (Templates::dependentCall),
-    // the parser's record of a direct call (Parser::call); `what` None for any other node.
+    // A call's record under the binding (Templates::dependentCall) or the parser's (Parser::call); else `what` None.
     Resolution boundCall(syntax::NodeId id) const;
     // The kind of boundCall's record for node `id`, chosen function `c` - one answer, which recordDiffers holds it to.
     static Resolution::What boundWhat(const Parser &p, syntax::NodeId id, std::size_t c);
