@@ -1,23 +1,22 @@
-// R5 (m8r5k1): a bound class's private member function called through its object from a member of a class template nested in it.
+// R5 (m8r5k1): a made class's own private member function called through another object of it, from its member's body.
 #include <stdio.h>
 
-struct Outer {
-    explicit Outer(int v);
-    template <class T> struct Use {
-        int twice(const T &o) const { return o.get() * 2; }
-        int bump(T &o) { return o.add(3); }
-    };
+template <class T> struct Box {
+    explicit Box(T v);
+    bool same(const Box &o) const { return o.get() == get(); }
+    T sum(Box &o) { return o.add(1) + v_; }
 private:
-    int get() const { return v_; }
-    int add(int k) { v_ += k; return v_; }
-    int v_;
+    T get() const { return v_; }
+    T add(T k) { v_ += k; return v_; }
+    T v_;
 };
 
-Outer::Outer(int v) : v_(v) {}
+template <class T> Box<T>::Box(T v) : v_(v) {}
 
 int main() {
-    Outer o(4);
-    Outer::Use<Outer> u;
-    printf("%d %d %d\n", u.twice(o), u.bump(o), u.twice(o));
+    Box<int> a(4), b(4), c(6);
+    const bool s1 = a.same(b), s2 = a.same(c);
+    const int t = a.sum(c);
+    printf("%d %d %d\n", s1 ? 1 : 0, s2 ? 1 : 0, t);
     return 0;
 }
