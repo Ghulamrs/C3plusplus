@@ -15264,4 +15264,8 @@ falling back 105,865; class-local rows: "a destructible class local the read lai
 1,149 + 42 + 2 still refused by name. **Gates on fc6664af:** g++ -Werror build rc 0; **FULL self-compile stage 0 102 of 102**
 (173 s); exclusions 131 sites 0/0 (lowering 554/95 0/0); comments 0 over; memory-gate lower; replay-residue tokens 15; ide up to
 date; **ast-residue failed: node-refs 298 -> 299** - its regex read ownedUnpadded's `Kind::Var && boundTemporary(` as a node-ref;
-**ff6a7957** puts the Var test last (same side-effect-free predicates), not rebuilt. The rest: see the handover.
+**ff6a7957** puts the Var test last (same side-effect-free predicates), not rebuilt; on its source **node-refs 298 = baseline**,
+exclusions 0/0. REF with `-check`: falling back 105,865 = NEW's, frame/made differ 0. **Identical x86 pair -O0/1/2: under
+`-templates=subst` 10,098 / 0 differ, plain 10,098 / 0 differ** (no probe excepted). **Not run (the hour):** identical B both
+ways (subst B stopped mid-run), subst.sh (stopped), run.sh both, typed.sh both, the four probes against g++; every one owed on
+ff6a7957, with its build. Owed by name: names.sh.
