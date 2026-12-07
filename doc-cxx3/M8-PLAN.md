@@ -15056,5 +15056,5 @@ writes `throw(T...)` in a class template); `-check` census 102 rc 0 - classes 81
 equal), **made differ 0** (118,240 equal). **Identical under -templates=subst: A 10,071 / 0 differ, B 6,714 / 0; plain A 10,071 /
 0, B 6,714 / 0.** Passed: g++ -Werror build; FULL self-compile stage 0 102 of 102; static gates (exclusions 131 sites 0/0,
 lowering 554/95 0/0, comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide up to date);
-subst.sh 0 failed (ceiling self 26 of 26; it notes one body count below the record - not re-recorded).
-Owed by name: cl, names.sh, overload.sh.
+subst.sh 0 failed (ceiling self 26 of 26; it notes one body count below the record - not re-recorded); typed.sh plain and subst 1110 / 0 failed; run.sh plain and subst 1485 / 0
+failed. Every gate equals REF or betters it: **kept.** Owed by name: cl, names.sh, overload.sh.
