@@ -15250,3 +15250,18 @@ taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: ex
 typed.sh 1,086 / 0 both ways**.
 **Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
 plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
+
+## R5-e over main, gated on Linux (m8r5e6, 2026-12-08)
+
+m8-r5e3 b6ba11c6 merged with main 24176027 (fc6664af: main's step 33b lines kept, R5-e's Var lines beside them in callsUsed,
+boundCall before boundWhat and dependentCallee; five Templates.cpp citations re-pointed by text, +69); REF = g++ build of 24176027;
+log `boxkit/m8r5e6-handover.md`, scripts `boxkit/m8r5e6-{ship,chain,gate}.sh` (m8r5d25's; typed.sh's flag through a wrapper,
+since it runs `"$CXX1"` quoted). **THE MEASURE (x86_64-linux, NEW fc6664af vs REF over NEW's 102 sources, rc 0 all):** without
+`-check` **falling back 11,191 -> 10,850 (-341)**: members **8,112 -> 7,788 (-324)**, functions 987 -> 970 (-17); sfinae-trials
+242, member-templates 376, defaults 805, constexpr-ahead 669 equal - no part above REF's; classes 81,696 made / 0 replayed both.
+With `-check` (NEW): classes 81,705 made / **0 replayed**, **frame differ 0** (59,482 equal), **made differ 0** (118,964 equal);
+falling back 105,865; class-local rows: "a destructible class local the read laid no pads for" 343, constructor-template calls
+1,149 + 42 + 2 still refused by name. **Gates on fc6664af:** g++ -Werror build rc 0; **FULL self-compile stage 0 102 of 102**
+(173 s); exclusions 131 sites 0/0 (lowering 554/95 0/0); comments 0 over; memory-gate lower; replay-residue tokens 15; ide up to
+date; **ast-residue failed: node-refs 298 -> 299** - its regex read ownedUnpadded's `Kind::Var && boundTemporary(` as a node-ref;
+**ff6a7957** puts the Var test last (same side-effect-free predicates), not rebuilt. The rest: see the handover.
