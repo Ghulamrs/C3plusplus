@@ -14272,10 +14272,12 @@ owed. NEW = g++ at -O0/1/2 plain and under the flag. **Gates (Linux, on NEW):** 
 self-compile stage 0 102 of 102; exclusions --check 0 uncited 0 stale after fdcaf2b9 (five Templates.cpp citations +27, each
 read by its text); memory-gate, ast-residue (ExprPtr 2012) and replay-residue (tokens 15) lower than their baselines;
 `make comments` failed on src/sema/Typing.h:320 (2 lines over 1), already at 30299622 - 073d7e3a puts it on one line (comment
-only). **Next, by name:** the 42 bodies' next door, a by-value class local or parameter its constructor builds. The rest of the
-gates (identical four targets both ways, run.sh both ways, subst.sh, typed.sh, comments on 073d7e3a): the handover's last lines
-say which ran in the hour; the others are owed, with cl, names.sh, overload.sh and clang's .expected. No accepted lines, no
-wave-expected rows.
+only; `make comments` 0 over with it). **identical NEW vs REF, -O0/1/2: under `-templates=subst` x86_64-windows + x86_64-linux
+10,026 compared, arm64-darwin + tms6747 6,684, 0 differ; plain the same counts, 0 differ. run.sh 1,480 passed, 0 failed plain
+and under the flag; subst.sh 0 failed (no door moved, ceiling not re-recorded); typed.sh plain 1,105 passed, 0 failed.** Kept.
+**Next, by name:** the 42 bodies' next door, a by-value class local or parameter its constructor builds. Owed: typed.sh under
+the flag (the gate script's quoting gave typed.sh no compiler - 1,107 "did not compile", not a measure), cl, names.sh,
+overload.sh, clang's .expected. No accepted lines, no wave-expected rows.
 
 ## R5, slice R5-d: `!=` of a bound iterator and a member call (step 16) (lane m8r5d24, 2026-12-04)
 
