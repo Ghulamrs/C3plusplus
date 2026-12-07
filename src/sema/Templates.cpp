@@ -1150,9 +1150,10 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
             t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
-        } else if (st.node(a).kind == syntax::Kind::Call) {
-            // A call passed is what its record returns (chosenReturn): `T &` an lvalue of T, a scalar's `T &&` an xvalue travelling
-            // as T, its cv kept (useReference's deref, deductionArgType's), any other a prvalue, a scalar's cv dropped ([expr]/6).
+        } else if (st.node(a).kind == syntax::Kind::Call || ((st.node(a).kind == syntax::Kind::Unary || st.node(a).kind == syntax::Kind::Postfix) &&
+                                                             calls != nullptr && calls->count(a.v) != 0)) {
+            // A call passed, or a `*a` boundUnary chose, is what its record returns (chosenReturn): `T &` an lvalue of T, a scalar's
+            // `T &&` an xvalue travelling as T, its cv kept (deductionArgType's), any other a prvalue, a scalar's cv dropped ([expr]/6).
             const std::string why = chosenReturn(a, calls, &t);
             const bool xvalue = t != nullptr && t->isRValueReference() && t->referent()->unqualified()->isScalar();
             if (!why.empty() && !xvalue) return why;
@@ -1503,8 +1504,11 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         work.pop_back();
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
-        const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's: boundOperator's operator
-        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary) && chosen != calls.end()) { p_.noteUsed(chosen->second); continue; }
+        const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's, a Unary's or a Postfix's: boundOperator's or boundUnary's
+        if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix) && chosen != calls.end()) {
+            p_.noteUsed(chosen->second);
+            continue;
+        }
         if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
             p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
@@ -1642,6 +1646,60 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         return "a binary operator over a class's object whose member operator is other than public, non-virtual and unqualified";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
+    (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
+    return std::string();
+}
+
+// R5-d steps 13, 15: `*a`, `++a`, `a--`, a boundObject's complete class with an overloaded operator - chooseOperator's pick (a postfix's
+// with its dummy int), as the read's resolveOperator, where no template of that name deduces; returning void, a scalar, a reference to
+// a scalar or a class, or a class with no destructor by value. On `calls`, a member's on `members`.
+std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
+                                  std::map<std::uint32_t, const Type *> *members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool unnamed = false;
+    const Type *l = st.node(id).count == 1 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    if (l == nullptr || !l->unqualified()->isComplete()) return "a unary operator over a class's object other than of a class lvalue by name, `*p` or `p[i]`";
+    const std::string name = "operator" + st.text(id);
+    const bool postfix = st.node(id).kind == syntax::Kind::Postfix;
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
+    std::vector<const Type *> argTypes(1, p_.types_.referenceTo(l));
+    if (postfix) argTypes.push_back(p_.types_.intType());
+    for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
+            return "a unary operator over a class's object a function template of that name deduces for, which the replay instantiates";
+    }
+    const Type *declaring = p_.declaringClassOf(l->unqualified(), name);
+    if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
+        return "a unary operator over a class's object its class declares a member template of, which the replay instantiates";
+    RankedArgument a, zero;
+    a.type = TypeTable::id(l), a.lvalue = true;
+    zero.type = TypeTable::id(p_.types_.intType());
+    std::size_t chosen = 0;
+    std::string ambiguous;
+    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, postfix ? &zero : nullptr, &chosen, &ambiguous);
+    if (choice == OperatorChoice::None || !ambiguous.empty()) return "a unary operator over a class's object no one operator answers, which the replay refuses";
+    const Signature &f = p_.lookup_.functions_[chosen];
+    const bool member = choice == OperatorChoice::Member;
+    const std::size_t self = member ? 0u : 1u;
+    const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
+    const bool classRet = ret->unqualified()->isStructOrUnion() && ret->unqualified()->isComplete() && !f.returns->isRValueReference() &&
+                          (f.returns->isReference() || !ret->unqualified()->hasDestructor());
+    if (f.variadic || f.deleted || f.fromTemplate || !(ret->isVoid() || ret->isScalar() || classRet) ||
+        f.params.size() != self + (postfix ? 1u : 0u) || (postfix && f.params[self]->unqualified() != p_.types_.intType()) ||
+        (!member && (!f.params[0]->isReference() || f.params[0]->isRValueReference() || f.params[0]->referent()->unqualified() != l->unqualified() ||
+                     (l->isConst() && !f.params[0]->referent()->isConst()))))
+        return "a unary operator over a class's object whose operator takes other than a reference to its class or returns other than a scalar";
+    if (!member) { (*calls)[id.v] = chosen; return std::string(); }
+    const Type *owner = p_.lookup_.findMemberOwner(l->unqualified(), name);
+    if (owner != l->unqualified()) return "a unary operator over a class's object its base declares, whose conversion the replay lays a slot for";
+    if (f.access != Access::Public || f.isVirtual || f.isStaticMember || f.refThis != RefQual::None)
+        return "a unary operator over a class's object whose member operator is other than public, non-virtual and unqualified";
+    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
+    params.insert(params.end(), f.params.begin(), f.params.end());     // a postfix's int, which the lowering passes as 0
     (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
     return std::string();
 }
@@ -1972,6 +2030,8 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     }
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
+    // Steps 31a/31b: the read's 'G', bound where the constructor may throw - from an xvalue or not (vector:241's `T(*p)`)
+    d.guarded = !p_.target_.microsoftNames() && c != nullptr && !c->isNoexcept;
     if (c != nullptr) {
         std::vector<const Type *> full(1, p_.types_.pointerTo(u));
         full.insert(full.end(), c->params.begin(), c->params.end());
@@ -1984,11 +2044,12 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
 std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
-        // `new (p) T(std::move(v))` of a class its constructor builds: the replay holds two slots its read never laid (vector's insert).
+        // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' and 'H' lay the replay's two slots on
+        // Itanium (step 31a); wrapMsCleanups lays its own, which the read does not mark (vector's insert).
         const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
         const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
         const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
+        if (p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
             (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
             return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
@@ -2701,13 +2762,19 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool binary = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                            boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
+            const std::string &spelt = p_.syntaxTree_.text(id);
+            const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
+                                                (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
+                               boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
             std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
+                            : deref ? boundUnary(id, s, classBound, calls, members)
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
             }
+            if (deref && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // boundUnary's own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
@@ -2720,7 +2787,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 for (std::size_t k = 0; boundTo(s.to[q])->isStructOrUnion() && k < boundTo(s.to[q])->bases().size(); k++)
                     if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
             while (by != nullptr && by->isArray()) by = by->pointee();
-            if (by != nullptr && by->unqualified()->isStructOrUnion() && (classBound || overRead(v->second)))
+            // R5 step 32: a class the read named itself (`std::string s;` under T = a class): its constructor and destructor are the read's.
+            if (by != nullptr && by->unqualified()->isStructOrUnion() && overRead(v->second))
                 return "a local or a parameter of a class by value, which its constructor builds";
         }
         if (pass == 1) {
@@ -3849,7 +3917,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     int nested = 0, passed = 0;
     *raised = 0;
     apartAt_.clear();
+    guardLaid_ = false;
     std::vector<Frame> saved;
+    std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0;
@@ -3885,6 +3955,17 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const Type *fn = b->members.at(static_cast<std::uint32_t>(r.serial));
             if (fn == nullptr || !fn->isFunction() || !fn->returns()->isStructOrUnion()) continue;
             r.kind = 'a', r.type = fn->returns(), r.serial = 0;
+        }
+        if (r.kind == 'G') {     // step 31a: a read's `new (p) T(x)`: guardFlag's int where the bound constructor arms the guard
+            const std::map<std::uint32_t, Deleted>::const_iterator g = b != nullptr ? b->deletes.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, Deleted>::const_iterator();
+            if (b == nullptr || g == b->deletes.end() || !g->second.guarded) continue;
+            guardedBlocks.insert(r.block);
+            guardLaid_ = true;
+            r.kind = 'a', r.serial = 0, r.block = 0;
+        }
+        if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound
+            if (guardedBlocks.count(r.serial) == 0) continue;
+            r.kind = 'a', r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;
@@ -4014,6 +4095,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::string fromRead = madeFromRead(sp, s, read, laid, &own);
     memberNamed(body, &own.back());
     if (owed != 0) own.back().setHasLandingPads(true);     // every guard the replay's assemble lays, where membersBuilt stopped too
+    if (guardLaid_) own.back().setHasLandingPads(true);    // step 31b: a guarded placement new's newStorage cleanup region
     const std::string shell = shellApart(own.back(), made[at]);
     shellCensus_[shell.empty() ? "member: equal" : "member: differ: " + shell]++;
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
@@ -4191,7 +4273,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());
-    if (guarded) own.back().setHasLandingPads(true);
+    if (guarded || guardLaid_) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
     p_.current_->functions.push_back(std::move(own.back()));
     for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
         if (p_.lookup_.functions_[q].symbol == sp.symbol) p_.lookup_.functions_[q].defined = true;

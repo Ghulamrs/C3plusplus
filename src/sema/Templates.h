@@ -319,7 +319,7 @@ public:
     bool instantiate(std::size_t i, const Binding &b, std::string *why);
     // R5-i: a made `delete p` of a class (its destructor by symbol or deleting slot), or (placed) a program-allocated `new (p) T`,
     // a class's by `ctor` (its type with `T *` first) or by its bytes.
-    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor; int dslot = -1; bool placed = false, bytes = false; };
+    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor; int dslot = -1; bool placed = false, bytes = false, guarded = false; };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
@@ -332,6 +332,8 @@ public:
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
+    std::string boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
+                           std::map<std::uint32_t, const Type *> *members);     // why `*a` replays (R5-d step 13)
     std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes);
     std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
@@ -540,6 +542,7 @@ public:
     std::map<std::size_t, std::vector<FrameEvent> > readFrames_;
     std::map<std::string, int> frameCensus_;
     std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
+    bool guardLaid_ = false;  // step 31b: layFrame's last bound a 'G' - the replay's newStorage pad, so the made function has pads
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
     std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
                          const Bound *b);     // b: the body's member calls, which 'M' asks
