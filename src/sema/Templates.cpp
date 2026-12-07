@@ -2496,7 +2496,10 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     for (std::size_t k = 0; f.constThis && !obj->isConst() && k < others.size(); k++)
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     if (f.access != Access::Public) return "a bound class's member function other than public, whose access the replay checks";
-    if (f.isStaticMember) return "a bound class's static member function called through its object, which the replay evaluates apart";
+    if (f.isStaticMember) {     // [expr.ref]/4.3.1: the object evaluated, f called with no `this` (the lowering's staticThrough): no full type
+        *full = nullptr, *chosen = viable[static_cast<std::size_t>(best)];
+        return std::string();
+    }
     if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
     if (obj->isConst() && !f.constThis) return "a bound class's non-const member function on a const object, which the replay refuses";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
@@ -2954,7 +2957,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *full = nullptr;
                     const std::string why = functorCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
-                    (*calls)[id.v] = chosen, (*members)[id.v] = full;
+                    (*calls)[id.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = full;     // a static one has no `this` (memberCallOn)
                     continue;
                 }
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
@@ -2988,7 +2992,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
-                    (*members)[id.v] = (*members)[callee.v] = full;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
                     continue;
                 }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
@@ -3151,12 +3155,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                               : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                                : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        if (full == nullptr && temporary)     // the lowering's staticThrough takes an lvalue or a pointer, never a prvalue
+            return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
         bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
         for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
             classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
         if (classRef) return std::string("a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
-        (*members)[results[q]] = (*members)[callee.v] = full;
+        if (full != nullptr) (*members)[results[q]] = (*members)[callee.v] = full;
     }
     for (std::size_t q = 0; q < resultMembers.size(); q++) {     // a scalar data member of f()'s class, which the Typer types (boundMember)
         const syntax::NodeId id(resultMembers[q]);

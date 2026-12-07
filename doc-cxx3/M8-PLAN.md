@@ -15234,3 +15234,35 @@ taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: ex
 typed.sh 1,086 / 0 both ways**.
 **Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
 plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
+
+## R5-b: a static member called through its object (lane m8r5b6, 2026-12-08)
+
+Base main 17205f3d, Windows only (cl builds, the box's clang the oracle); branch m8-r5b5: 8bad316a (the code, the probe), 8cdb841f
+(its .expected), 10baa23c (five citations), this entry; log `boxkit/m8r5b6-handover.md`, scripts `boxkit/m8r5b6-*.sh`. src/ +10 / -4
+(Templates.cpp alone).
+
+**The step:** `memberCallOn` refused a static member function chosen for `o.f()` / `p->f()` / `g().f()` on a bound class. Now it
+chooses it with no full type, so the callers keep no `members` entry: the record's `hasThis` is false, `chosenType` is the static's
+own type, and the lowering's `staticThrough` evaluates the object (an lvalue, or `->`'s pointer) and then calls with no `this`
+([expr.ref]/4.3.1) - the replay's own path, so the order is the same. A call's class temporary (`g().f()`, g returning a prvalue)
+stays refused by name: `staticThrough` takes no prvalue. **Probe** `tests/cases/template-subst-staticthrough` (a data member, a
+pointer member, `arr[i++].f()`, a function template over `T &` and `T *`): box clang `6 8 110 24 30 / touched 11` = .expected;
+NEW and REF 12 of 12 = clang (plain and `-templates=subst`, -O0/1/2, gnu and masm); under -check REF 4 bodies on the row, NEW 4
+covered, frame equal, made equal; without -check falling back 7 -> 3. The result path is not probed (`ref().f()` stops at an
+earlier door: a `this` call returning a reference).
+
+**THE MEASURE (x86_64-windows census, 102 units rc 0 each).** On main the row is **0**: no line of REF 17205f3d's -check census names
+it - the 307 are only behind m8r5b3's 657-row step (m8-r5b2 69301501, not on main). **NEW 8cdb841f = REF 17205f3d, every number**
+(over 8cdb841f's sources): with -check falling back 105,866 (members 62,393, sfinae-trials 35,266, functions 5,140,
+member-templates 1,410, defaults 989, constexpr-ahead 668), classes 81,660 / 0 replayed, frame differ 0, made differ 33 = REF's 33;
+without -check 12,603 both (members 9,521, functions 990, defaults 807, constexpr-ahead 668, member-templates 375, sfinae-trials 242).
+**The row where it is:** b = 69301501's -check census over m's sources: **307** "member" lines on the row (278 bodies by kind), every
+one by the one callee shape "a member of a bound class through . or ->", 2 lines a unit across the units (AsmCodeView, Backend,
+C6xPack, C6xPipe, C6xSched, C6xSelect, Classes, CodeViewTypes, CoffEmitter, CompleteObject, ...) - one shared header's template,
+not traced to its line. **Owed:** m = f4096f76 (8cdb841f with 69301501, on no branch, built 0 warnings) censused against b -
+GATE-WINDOWS-BUSY.txt appeared at 02:02 and held the box to the lane's end, so how many of the 307 go is not measured.
+
+**Gates (Windows):** cl /W4 /WX 0 warnings (8cdb841f, 17205f3d, 69301501, f4096f76); exclusions --check on 10baa23c 131 sites 0
+uncited / 0 stale, lowering 554/95 0/0, arm64 4; ast-residue lower than its baseline. **Owed (Windows):** the b/m census pair,
+run.sh both ways, typed.sh both, overload.sh both, names.sh. **Owed to Linux:** identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, make comments. No accepted lines, no wave-expected rows.
