@@ -15165,3 +15165,24 @@ taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: ex
 typed.sh 1,086 / 0 both ways**.
 **Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
 plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
+
+## R5: a bound class's non-public member function through its object (m8r5k1, 2026-12-08)
+
+Base main 24176027 (= **REF**), Linux only (g++); log `boxkit/m8r5k1-handover.md`, scripts `boxkit/m8r5k1-{ship,chain,gate}.sh`
+(m8r5b8's). **The census of REF (`-check`, 102 rc 0):** falling back 105,830, classes 81,705 / 0 replayed, frame and made differ 0;
+member rows 1,860 a by-value class local its constructor builds, 657 a member of a call's result (R5-b), 491 a dependent member
+call over a subscript, 403 a class temporary of a member type, 402 a member of a class the read named over its parameter, **390 a
+bound class's member function other than public**, 378 a `new` of a class no pattern made, 306 a conditional. **The brief's
+`it != c.end()` row (42) is gone:** step 16 (m8r5d25) moved it into the 1,860. Taken: the 390 (the 1,860 is R5-e's constructor
+action). cd08e6ca: memberCallOn asks `accessibleIn` of the made class (S8b's question, as a data member's in substShape) instead
+of refusing every non-public function; `madeIn()` names the made class once (three copies of the expression gone). **THE MEASURE
+(x86_64-linux, `-templates=subst`, 102 rc 0): without -check falling back 11,185 -> 10,992 (-193), members 8,110 -> 7,917, every
+other part = REF; with -check covered 54,978 -> 55,171, frame equal 59,132 -> 59,325, frame differ 0, made differ 0, classes
+81,705 / 0 replayed.** The row left the top 14 (below 218; 197 by difference, not read) - friend classes and friend functions still refused by it. Probe
+template-subst-privcall (Box<T>'s own private functions through another Box; .expected `1 0 11` hand-written, ledger not used).
+**Gates (Linux, NEW):** g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102 (170 s); run.sh 1,487 passed, 0 failed plain
+and under `-templates=subst` (with the probe); comments 0 over, memory-gate lower, ast-residue (ExprPtr 2012) and replay-residue
+(tokens 15) below their baselines, ide up to date; exclusions 5 stale after the +7 lines -> re-pointed by text (0a54e061), its
+--check on 0a54e061 not run. **Owed:** exclusions --check on 0a54e061; typed.sh and subst.sh results (running at the hour);
+identical four targets both ways; the probe's g++ and clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
+wave-expected rows.
