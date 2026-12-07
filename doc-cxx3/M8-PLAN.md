@@ -14980,3 +14980,23 @@ its baseline. **The census without `-check`** (`-templates=subst`, d1f38256's 10
 constexpr-ahead 667); classes 81,650 made / 0 replayed both. **The `-check` census is owed** (another lane's census held the box
 06:08-06:20, so the hour reached only the pair above). **Owed to Linux:** identical four targets both ways (plain output may change only in the moved case), the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5, slice R5-b: a member reached through a call's result (the 657 row) (lane m8r5b3, 2026-12-07)
+
+Base main 17205f3d, Linux only, REF a g++ build of 17205f3d; log `boxkit/m8r5b3-handover.md`, scripts `boxkit/m8r5b3-{ship,chain,gate}.sh`.
+**The row on x86_64-linux** (REF's `-check` census, 102 units rc 0): 657 "a member that is no data member of a bound class reached
+by name; its object a call's result" - the same count m8r5c32 found on x86_64-windows. **Made (88cdceb8, a7825650):** substShape's
+Member case defers `f().m` / `f()->m` past its walk (`resultMembers`) and asks it once f() is chosen: resultClass, a scalar data
+member, access as the made class has it, no virtual base / anonymous union / two bases, a class temporary's destructor used and
+public - each other shape refused by name; memberCallOn takes a member function returning an lvalue reference as its referent's
+lvalue ([expr.call]/11, as callArgTypes does). **THE MEASURE: the row 657 -> 0, but no body made - falling back 11,494 = REF without
+`-check`, every part equal**; under `-check` frame differ 0, made differ 311, covered 54,960, falling back 105,807 all = REF. The 657
+went whole to the next doors: **307** "a bound class's static member function called through its object, which the replay
+evaluates apart" and **350** "a cast other than a static_cast to a reference, which the read records no type for; functional to a
+class / a scalar / a pointer, no operand" (236 + 90 + 24: `T()` value-initialised objects). Those are the next steps, by name.
+**Probe** `tests/cases/template-subst-resultmember` (`h.get().x`, `h.ptr()->x`, `h.copy().y`, assignments through both): g++ =
+.expected; NEW -O0/1/2 plain and `-templates=subst` right; REF 3 bodies on the row, NEW 3 covered, frame and made equal, falling back 0.
+**Gates on a7825650:** identical under `-templates=subst` x86_64-windows/linux -O0/1/2 10,071 / 0 differ, arm64-darwin/tms6747 6,714 /
+0 differ; run.sh 1,485 passed, 0 failed plain and `-templates=subst`; g++ build rc 0. **Not measured (the hour ran out; a chain's
+outer timeout cut the self-compile):** FULL self-compile, identical plain, subst.sh, typed.sh, static gates; owed with cl, names.sh,
+overload.sh, clang's .expected.
