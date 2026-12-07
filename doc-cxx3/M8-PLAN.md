@@ -15028,3 +15028,24 @@ g++ -Werror build; probe as above; static gates all rc 0 (exclusions 0 / 0, comm
 ast-residue, replay-residue, ide); subst.sh 0 failed (run -O0/-O2 1,486 passed, typed -O0/-O2 1,111 passed). **Not measured (the
 box's two slots were held by the other lane 20:03-20:24 UTC):** identical plain and `-templates=subst`, typed.sh both ways on its
 own, run.sh under the flag, the subst ceiling's re-record (bodies self); owed with cl, names.sh, overload.sh, clang's .expected.
+
+## R5-b: a class `T()` (m8r5b7, 2026-12-08)
+
+Branch m8-r5b2 on d81ba580, Windows only (cl), REF a cl build of main 17205f3d; log `boxkit/m8r5b7-handover.md`, scripts
+`boxkit/m8r5b7-{wb,wr,ws,chain0,chain1}.sh`. **The door:** m8r5b4's 236, "a value-initialised class `T()`, whose temporary the
+made body does not build". **Made (31ef3de2, c6261ff1):** `Templates::valueInitClass` - [dcl.init]/8 under the binding: a class the
+parser builds by a constructor gets the default one constructorFor chooses, keyed in the bound `calls` on the Cast (Typer::boundWhat
+makes it the parser's Temporary; temporaryBuilt zeroes first where the constructor is implicit; callsUsed marks it used); a class no
+constructor builds is zeroed (Lowering::zeroedCast, `temporary`'s memset); Lowering::temporaryShape takes a cast of no operand.
+Refused by name: a union, a polymorphic class or one with a virtual base; a class with a destructor ("whose temporary the read laid
+no pads for"); members whose classes have constructors; no default constructor; and **a `T()` other than a return's or a
+declarator's value** - as a statement or an argument the replay lays its temporary a frame slot the read does not, which 31ef3de2
+showed as -check frame differ 2 on the probe (discard<Counter>, discard<Plain>: a@8 / a@16). **Probe**
+`tests/cases/template-subst-valueinit-class` (.expected = the box's clang; LF_BALANCE_ONLY: clang elides to 3 built, cxx3 4, both
+balanced): 12 of 12 = clang (plain, `-templates=subst`, with `-check=templates`; -O0/-O2), falling back 11 = REF's 11, no frame differ -
+the bodies pass this door and stop at later ones (7 "a bound class returned by value", 1 a call's value category, 1 Tracked's destructor).
+**Census without -check over c6261ff1's 102 sources (x86_64-windows), NEW:** rc 0 x102, falling back 12,606 (members 9,523,
+functions 990, defaults 807, constexpr-ahead 669, member-templates 375, sfinae-trials 242), classes 81,660 made / 0 replayed, frame,
+made and class differ 0. **REF's census, the -check pair, run.sh, typed.sh, overload.sh and exclusions on the box were not reached:**
+gate m6dw77g's Windows steps held the box from 01:54 PKT (the marker). cl /W4 /WX 0 warnings on 31ef3de2 and c6261ff1. Owed:
+those gates on Windows; to Linux, m8r5b4's owed identical and typed, g++ -Werror, the FULL self-compile, subst.sh with its ceiling.
