@@ -5886,3 +5886,19 @@ Pre-gate (Linux, w75c): identical 0 differ on four targets plain and under -temp
 self-compile 102; static 0; subst.sh's template-subst-spec lines 6 -> 7 (its element body made); ceiling re-recorded and
 copied into the wave. **Self-host falling back (x86_64-linux, no -check) 18,373 -> 16,693;** members 11,198 -> 9,519;
 classes made 81,682, replayed 0.
+
+**m6d-w76's wave landed, 2026-12-07 (gate m6dw76g at 9bcaa389, judges b8f66da1, against main 986df777: 40 passed, 0 failed
+after one -k re-run; 24 rows) - the fourteenth batch, three branches.** Self-host falling back (x86_64-linux, the census rule
+kept 2026-12-03) **16,693 -> 11,494 (-5,199)**; members 8,419, sfinae-trials 242, member-templates 374; classes 81,690 made, 0
+replayed. m8-r5c39 13048e75 (R5 steps 31b-32: placement new from an xvalue made with the replay's guard and pads; an own-named
+class made), m8-r5d7 30299622 (R5-d step 15: typed.sh's records for unary `*`/`++`/`--`), m8-r5s1 fdef13b6 (step 4 back - the
+user's word 2026-12-04, keep the -4,099 - with steps 5-9: member function template partial ordering). **Known and accepted:**
+under -templates=subst, thread-sleep-yield, template-subst-meminit-moved-template and library-cppparse-pieces -O2 compile to
+other code than plain, because plain keeps what a losing constructor-template trial instantiated (a plain-side cleanup is
+owed); template-subst-placement(-class) under the flag: NEW subst = NEW plain, REF's were wrong. The 24 rows:
+template-member-partial-order and template-subst-partialorder on four targets at three levels, main's wrong answers set
+right (NEW = clang's .expected). Pre-gate (Linux): identical plain 0 differ but those rows; under -templates=subst 27 outputs
+now = NEW plain, 370 the same lines in another order, the rest the three known cases; run.sh 1,484/0 both ways; subst.sh 0
+failed (ceiling re-recorded, e384574e); selfc 102; static 0. The gate's first run, 33/7: the partialorder .expected in CRLF
+(four tms legs), three cases' names (C1 forms on x86_64-linux in partialorder and sfinaector; unaryderef's unused ledger
+functions, three targets - .nonames), Windows disk 71% (a lane's trees, removed), lldb d1 empty once; all passed on -k.
