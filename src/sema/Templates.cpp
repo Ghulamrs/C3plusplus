@@ -4247,6 +4247,8 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     *has = true;
     if (b != nullptr && b->values.count(id.v) != 0) return static_cast<long long>(b->values.at(id.v)) - 2147483648LL;
     if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedUnder(b->s, id)->size(p.target_);     // R5-l: Typer::record's fold
+    const auto vc = b != nullptr && p.syntaxTree_.node(id).count == 0 ? p.castTypes_.find(id.v) : p.castTypes_.end();
+    if (vc != p.castTypes_.end() && vc->second != nullptr && valueInitScalar(id, substitute(b->s, vc->second, Keyed).type) != nullptr) return 0;     // R5-b: `T()`
     const auto k = p.keywordValues_.find(id.v);
     if (k != p.keywordValues_.end()) return k->second.first;
     const auto c = p.caseFacts_.find(id.v);
