@@ -15021,6 +15021,10 @@ d56c545f differs by the fold held as a TypeId, EXCLUSIONS, subst.sh's two counts
 run.sh 1,486 passed, 0 failed; subst.sh 3 failed, all template-subst-cast's 6 (now 7, d56c545f), and "1 count below the record"
 (bodies self - the ceiling is owed a SUBST_RECORD=1 run); comments 0 over, ast-residue (ExprPtr 2012), replay-residue, ide ok;
 memory-gate 89 -> 90 and exclusions 5/5 stale there, both mended in 315e6b19 (a TypeId; Templates.cpp's five citations +37 by text).
-**Not measured (the box's two slots were held by the other lane from 20:03 UTC):** the `-check` census (the row's count after, made
-differ), identical plain and `-templates=subst`, typed.sh, run.sh under the flag, gates on d56c545f itself; owed with cl, names.sh,
-overload.sh, clang's .expected.
+**The `-check` census (NEW 08769cc1, its sources):** frame differ 0 (59,116 equal), made differ 311 (= REF's), classes 81,699 / 0
+replayed, falling back 105,809, covered 54,962; **the row 350 -> 0 under its old name**: 236 now the class refusal above, the 114
+scalar and pointer bodies past the `T()` door and held by later ones (none of them made outright). **On the final tree d56c545f:**
+g++ -Werror build; probe as above; static gates all rc 0 (exclusions 0 / 0, comments 0 over, memory-gate below its baseline,
+ast-residue, replay-residue, ide); subst.sh 0 failed (run -O0/-O2 1,486 passed, typed -O0/-O2 1,111 passed). **Not measured (the
+box's two slots were held by the other lane 20:03-20:24 UTC):** identical plain and `-templates=subst`, typed.sh both ways on its
+own, run.sh under the flag, the subst ceiling's re-record (bodies self); owed with cl, names.sh, overload.sh, clang's .expected.
