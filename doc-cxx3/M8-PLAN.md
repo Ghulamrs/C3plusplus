@@ -15183,7 +15183,9 @@ template-subst-privcall (Box<T>'s own private functions through another Box; .ex
 **Gates (Linux, NEW):** g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102 (170 s); run.sh 1,487 passed, 0 failed plain
 and under `-templates=subst` (with the probe); comments 0 over, memory-gate lower, ast-residue (ExprPtr 2012) and replay-residue
 (tokens 15) below their baselines, ide up to date; exclusions 5 stale after the +7 lines -> re-pointed by text (0a54e061), its
---check on 0a54e061 not run; **typed.sh 1,112 passed, 0 failed plain and under the flag; subst.sh 0 failed** (self 102 of 102)
-with "1 counts below the record". **Owed:** exclusions --check on 0a54e061; the subst ceiling re-recorded (SUBST_RECORD=1);
-identical four targets both ways (the handover says what finished); the probe's g++ and clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
+--check on 0a54e061 0 uncited, 0 stale (131 sites, lowering 554/95, arm64 4); **typed.sh 1,112 passed, 0 failed plain and under
+the flag; subst.sh 0 failed** (self 102 of 102) with "1 counts below the record"; **identical NEW vs REF -O0/1/2, plain and under
+the flag: x86_64-windows + x86_64-linux 10,089 compared, arm64-darwin + tms6747 6,726, 0 differ all four.** The probe: g++ prints
+the .expected; NEW right -O0/1/2 plain and flag; its census falls back 3 (members 1, constexpr-ahead 2 - which member not read).
+Kept. **Owed:** the subst ceiling re-recorded (SUBST_RECORD=1); the probe's clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
 wave-expected rows.
