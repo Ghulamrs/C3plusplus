@@ -1493,7 +1493,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     if (cls->kind() == Kind::Union || p_.dependentType(cls) || !cls->isComplete()) return "a union, or a class the binding leaves incomplete";
     const Signature *d = p_.destructorOf(cls);
     if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
-    if (param) return "a parameter, whose name the typer does not type under the binding (template-read-shapes' `f3<R,1>`)";
+    if (param) return d != nullptr ? "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys" : std::string();
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
@@ -2993,8 +2993,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end();
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (madeClass != nullptr && n.kind == Kind::Name && r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
-            return "a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped";     // the member door's
+        // A member door's, or a free template's dependent one (`T::s;`, `2 * X::value` beside a by-value parameter of a class).
+        if ((madeClass != nullptr || (n.marks & (syntax::DependentName | syntax::TypeDependent)) != 0) && n.kind == Kind::Name &&
+            r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
+            return "a qualified name the read did not resolve (`X::value`), which the Typer leaves untyped";
         // R5-g: a member door's `?:`, or one the read held for a dependent arm, from its two arms typed under the binding.
         if (n.kind == Kind::Conditional && (madeClass != nullptr || (r != p_.resolutions_.end() && r->second.type != nullptr &&
                                                                       p_.dependentType(need(s, r->second.type).type)))) {
