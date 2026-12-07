@@ -14671,3 +14671,26 @@ made frame); a free template's dependent qualified name (`T::s`) typed from the 
 **Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the change is Sema's walk),
 g++ -Werror, subst.sh with the ceiling (template-read-shapes' f3 and typename-dependent-member's twice now refuse by name; the probe
 adds a door), comments and memory-gate; names.sh.
+
+## R5-e step 3: the frame (m8r5e5, 2026-12-08)
+
+Base m8-r5e3 ab76cd0e, Windows only, cl; REF a cl build of 9ef93977; log `boxkit/m8r5e5-handover.md`, scripts
+`boxkit/m8r5e5-{wb,ws,wr,ch1}.sh` (m8r5e4's). **The fault:** with `-check`, frame differ 5 - `vector::resize(n, v)` and `insert(at, v)`'s
+`T keep(v)` (include/vector 203, 223): the replay keeps a slot no local names where the read gives one back. madeFromRead's refusal of
+a destructible class local the read laid no pads for came after layFrame had compared the frame (b9294e90 widened it; no help).
+**Made (0775b7ea):** the refusal moved to the doors - `Templates::ownedUnpadded(start, calls)`: a `var` whose chosen constructor's class
+has a destructor, where the read function laid no pads, refuses the body ("a destructible class local the read laid no pads for") in
+the free door before `bound_` is set and in memberShape before "covered", so no frame is laid or compared for it. madeFromRead's late
+check and ownedDestructible are gone (one implementation). The replay's slot is not laid in the made frame: not needed for 0.
+**THE MEASURE (x86_64-windows, NEW 0775b7ea vs REF 9ef93977 over NEW's 102 sources, rc 0 all four):** with `-check` **frame differ
+5 -> 0**, made differ 0, class differ 0 both; falling back **105,882 both, every part equal** (functions 5,139, members 62,401,
+sfinae-trials 35,272, member-templates 1,412, defaults 988, constexpr-ahead 670); classes 81,653 made / 0 replayed. Without `-check`
+**16,662 both, every part equal** (members 9,461, functions 991, sfinae-trials 3,597, member-templates 1,137, defaults 806,
+constexpr-ahead 670): the refusal gives **0** bodies back to the replay - every body it refuses fell back already, by the late check.
+**Gates (cl, x86_64-windows, on 0775b7ea):** REF and NEW cl /W4 /WX 0 warnings (C: 68.8%); probes classlocal, ownlocal, byvalparam
+**12/12 = the box's clang each** (classlocal's Box<K> two now refused at the door); run.sh **1,453 passed, 0 failed** plain and
+`-templates=subst`; typed.sh **1,087 / 0** both (46 untyped each); overload.sh **46 / 0** both; exclusions 5 stale (Templates.cpp +1)
+re-pointed by text (6f3e1b1d), re-checked **0 uncited / 0 stale**; lowering 554/95 0/0; ast-residue lower than its baseline.
+**Not here:** step 33b's root (3), `listed() throw(int)` (probe template-subst-madepads), is lane m8r5c62's on m8-r5c39.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (Sema's doors changed), g++
+-Werror, subst.sh with the ceiling, comments and memory-gate; names.sh.
