@@ -2059,7 +2059,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
     // Steps 31a/31b: the read's 'G', bound where the constructor may throw - from an xvalue or not (vector:241's `T(*p)`)
-    d.guarded = (!p_.target_.microsoftNames() || std::getenv("CXX1_DIAGP") != nullptr) && c != nullptr && !c->isNoexcept;
+    d.guarded = !p_.target_.microsoftNames() && c != nullptr && !c->isNoexcept;
     if (c != nullptr) {
         std::vector<const Type *> full(1, p_.types_.pointerTo(u));
         full.insert(full.end(), c->params.begin(), c->params.end());
@@ -2077,7 +2077,7 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
         const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
         const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
         const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (std::getenv("CXX1_DIAGP") == nullptr && p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
+        if (p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
             (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
             return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
@@ -4109,8 +4109,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
                                        b != bound_.end() ? &b->second : nullptr);
-    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol) +
-                 (std::getenv("CXX1_DIAGP") != nullptr ? " {" + apartAt_ + "}" : std::string())]++;
+    frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
     if (!apart.empty()) frameCensus_["member " + bodyNamed(body.start, symbol) + " (guards " + std::to_string(guards.size()) + ")"]++;
     const std::string place = where + ": ";     // a guarded member's frame or pads apart fail it
     if (!apart.empty() && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's frame apart: " + apart);
