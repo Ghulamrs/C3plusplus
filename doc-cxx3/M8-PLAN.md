@@ -15026,3 +15026,18 @@ its baseline. **The census without `-check`** (`-templates=subst`, d1f38256's 10
 constexpr-ahead 667); classes 81,650 made / 0 replayed both. **The `-check` census is owed** (another lane's census held the box
 06:08-06:20, so the hour reached only the pair above). **Owed to Linux:** identical four targets both ways (plain output may change only in the moved case), the x86_64-linux censuses,
 the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5 step 33b, gated (m8r5c61, 2026-12-08)
+
+m8-r5c39 merged with main 17205f3d; the six reverts reverted (91cbd34b..d9acebd0, src/ = main + d9dd76d6's step + 3d2197ef's five
+citations re-pointed by text to 4974/5026/5732/7243/7539); REF = g++ build of 17205f3d; log `boxkit/m8r5c61-handover.md`, scripts
+`boxkit/m8r5c61-{ship,chain,gate}.sh`. **The measure, NEW vs REF over NEW's 102 sources (x86_64-linux):** without `-check` **falling
+back 11,494 -> 11,183, members 8,419 -> 8,108 (-311)**, every other part equal; `-check` census 102 rc 0 - classes 81,699 made / 0
+replayed, frame differ 0 (59,120 equal), **made differ 0** (118,240 equal). Passed: g++ -Werror build; self-compile 102 of 102;
+static gates (exclusions 131 sites 0/0, lowering 554/95 0/0, comments, memory-gate, ast-residue, replay-residue, ide); run.sh plain
+and subst 1485 / 0 failed; typed.sh both ways 1110 / 0; subst.sh 0 failed (ceiling 26 of 26, no re-record); identical plain A
+10,071 / 0 differ. **Failed:** identical subst A 10,071 / 3 differ, all template-subst-madepads x86_64-linux -O0/1/2, and NEW subst
+differs from NEW plain there: `Box<C>::listed() throw(int)` is still made without the replay's specification wrap (176 against 192
+bytes, no try region) - root (3) of step 33, which 58036add was to refuse, is not refused. **Reverted** (c609f970..d971dfde; src/,
+tests/ = main). Not run: identical subst B and plain B (stopped at the hour). **Next, by name:** find why madeFromRead's dynamic
+specification refusal does not reach `listed()` (the made path that skips it), then gate again. Owed: cl, names.sh, overload.sh.
