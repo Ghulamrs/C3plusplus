@@ -15032,3 +15032,21 @@ as recorded). Then the w76 gate's marker appeared (m6dw76g, 22:29) and no furthe
 **Owed on Windows:** run.sh plain, typed.sh both ways, overload.sh both ways (46/0 both on b4aaedf0, step 10 - the same src/),
 names.sh. **Owed to Linux:** identical four targets both ways (the three known cases excepted under the flag), the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, static gates.
+
+## R5: owed Windows gates of m8-r5s1 and m8-r5e3 (m8r5s13, 2026-12-08)
+
+Windows only, no src/ change; log `boxkit/m8r5s13-handover.md`, scripts `boxkit/m8r5s13-{wb,ws,wr,chain1,chain2,chain3}.sh`.
+**(A) m8-r5s1:** `git merge 17205f3d` clean -> 8b5e8fd4. cl /W4 /WX **0 warnings** (8b5e8fd4, main 17205f3d, d23a07b3,
+7afc0ec8). Census without `-check` over 8b5e8fd4's 102 sources, rc 0 each: **falling back 12,606** (sfinae-trials 242,
+member-templates 375, members 9,524, functions 990, defaults 807, constexpr-ahead 668); classes 81,666 made / 0 replayed;
+frame/made/class differ 0. **REF main 17205f3d's census was not taken** (its wait on another lane's census ran out). Gates on
+8b5e8fd4: exclusions --check 131 sites 0/0 (lowering 554/95, arm64 4); ast-residue below baseline; **overload.sh 46/0 both ways;
+typed.sh 1,091 passed / 0 failed both ways** (46 untyped); **names.sh 1,119 passed, 0 failed**.
+**(B) m8-r5e3 at d23a07b3:** census WITH `-check` over its own 102 sources, rc 0 each: falling back 105,881, classes 81,653 made /
+**0 replayed**, made differ 0, **frame differ 5** - "the read's a slot given back where the replay has a slot no local names", all
+at include/vector's `T keep(v);` (insert, line 223, in OptAlign, OptHoist, OptJumps, Templates; resize, line 203, in Typing): the
+class local over the parameters (46338a60..5ecbdbcc) still made where the replay keeps a slot. REF 7afc0ec8 with `-check` was not
+taken (main's and the branch's earlier REFs were frame 0). Gates on d23a07b3: exclusions --check 0/0; **overload.sh 46/0 both ways;
+typed.sh 1,086 / 0 both ways**.
+**Owed on Windows:** census without -check of REF 17205f3d (A) and of d23a07b3 / 7afc0ec8 (B); 7afc0ec8 with -check; run.sh
+plain on 8b5e8fd4; run.sh plain and flag on d23a07b3. **Owed to Linux** as step 11 says.
