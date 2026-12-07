@@ -356,6 +356,7 @@ public:
     // R5-f (m8r5f4): a copied return's constructor and its type, `T *` first, by the `return` node; the read's frame it asks.
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *returnsHeld_ = nullptr;
     const std::vector<FrameEvent> *returnFrames_ = nullptr;
+    const Type *readReturns_ = nullptr;     // that body's return type as the read declared it, before the binding
     std::string returnsCopied(syntax::NodeId body, const Substituted &s);     // the function door's: why a by-value class replays
     std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)

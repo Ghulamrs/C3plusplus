@@ -803,7 +803,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
-    bodyReturns_ = fn != readFnAt_.end() && readFns_[fn->second].returns() != nullptr ? substitute(made.s, readFns_[fn->second].returns()).type : nullptr;
+    readReturns_ = fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
+    bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
     bodyThis_ = -1;
     const std::string copies = classByValue ? returnsCopied(read->second, made.s) : std::string();
     if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
@@ -2332,6 +2333,8 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     if (obj == nullptr || cls == nullptr || !cls->isStructOrUnion()) return "-";
     if (obj->unqualified() != cls) return "by value, from another class, a base or what the read does not name";
     if (!cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase()) return "by value, of a class incomplete, polymorphic or with a virtual base";
+    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
+        return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
     bool param = deref;     // `*p`, `p[i]`, `*this`: an lvalue copied, never the named return value
     for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
         if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param;
@@ -8026,7 +8029,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
-    bodyReturns_ = p_.lookup_.functions_[body.which].returns != nullptr ? substitute(s, p_.lookup_.functions_[body.which].returns).type : nullptr;
+    readReturns_ = p_.lookup_.functions_[body.which].returns;
+    bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
