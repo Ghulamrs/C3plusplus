@@ -14643,3 +14643,31 @@ and typed.sh both ways, the exclusions re-check of a4c98f31 - owed before this l
 guardedFrame lays a guard's), then give the Function pads; a candidate over a class that takes a temporary (K(int) beside
 K(const K &)): rankedBest's converting-constructor question. **Owed to Linux:** identical four targets both ways, the x86_64-linux
 censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling (the probe moves a door), comments and memory-gate; names.sh.
+
+## R5-e step 2: by-value parameters over the parameters (m8r5e4, 2026-12-07)
+
+Base m8-r5e3 d23a07b3, Windows only, cl; REF a cl build of d23a07b3; log `boxkit/m8r5e4-handover.md`, scripts
+`boxkit/m8r5e4-{wb,ws,wr,ch1,ch2}.sh` (m8r5e3's). **Why the two cases failed:** not the parameter. Taking a by-value parameter of
+a class over the parameters let in bodies its refusal had kept out, and two of them name a dependent qualified name the read did
+not resolve - template-read-shapes' `T::s;` (f3) and typename-dependent-member's `2 * X::value` (twice). The Typer leaves such a
+name untyped; substShape refused it only for a member door (madeClass, m8r5l2). **Made (ba7f5e70):** the parameter taken again
+when its class has no destructor (m8r5e3's rule: with one the Microsoft ABI's callee destroys it), and the refusal of such a name
+widened to a free template's, marked DependentName or TypeDependent. **Probe** `tests/cases/template-subst-byvalparam` (9ef93977;
+.expected the Windows box's clang "7 14 6 11 / 7 3", no destructor so no ledger): NEW and REF 12 of 12 = clang plain and
+`-templates=subst`; NEW makes sum and scale (frame equal), twice falls back (a deduced call over a class by value), withStatic by
+the widened name. template-read-shapes and typename-dependent-member 12 of 12; classlocal and ownlocal 12 of 12.
+**THE MEASURE (x86_64-windows, NEW 9ef93977 vs REF d23a07b3 over NEW's 102 sources, rc 0 both):** without `-check` falling back
+**16,695 -> 16,662 (-33)**: members **9,492 -> 9,461 (-31)**, functions 993 -> 991 (-2); sfinae-trials 3,597, member-templates
+1,137, defaults 806, constexpr-ahead 670 equal; classes 81,653 made / 0 replayed. (16,662 is m8r5e3's 0fb0c123 number: the
+parameters were 33 of its -324.) With `-check`: **equal to REF in every part** (105,881; functions 5,139, members 62,402), classes
+0 replayed, made differ 0, **frame differ 5 both** - the same five lines on REF: `vector::resize(n, v)` and `insert(at, v)`'s
+`T keep(v)` (include/vector 203, 223), bodies that fall back by the pads rule.
+**Gates (cl, x86_64-windows):** REF and NEW cl /W4 /WX 0 warnings (C: 68.8%); run.sh under `-templates=subst` **1,453 passed, 0
+failed**; exclusions 5 stale (Templates.cpp +2) re-pointed by text (6e55dbfe), re-checked **0 uncited / 0 stale**; lowering
+554/95 0/0; ast-residue lower than its baseline; **overload.sh 46 / 0 plain and flag**; **typed.sh 1,087 passed / 0 failed plain
+and flag** (46 untyped each way: other 38, name 8; 21 not for this host). run.sh plain: see the handover (begun 00:32).
+**Next, by name:** the destructible local where the read laid no pads (step 2's (2), not started: the replay's return slot in the
+made frame); a free template's dependent qualified name (`T::s`) typed from the bound class's static, as scopedStatics_ folds one.
+**Owed to Linux:** identical four targets both ways, the x86_64-linux censuses, the FULL self-compile (the change is Sema's walk),
+g++ -Werror, subst.sh with the ceiling (template-read-shapes' f3 and typename-dependent-member's twice now refuse by name; the probe
+adds a door), comments and memory-gate; names.sh.
