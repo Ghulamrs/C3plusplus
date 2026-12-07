@@ -15041,3 +15041,20 @@ differs from NEW plain there: `Box<C>::listed() throw(int)` is still made withou
 bytes, no try region) - root (3) of step 33, which 58036add was to refuse, is not refused. **Reverted** (c609f970..d971dfde; src/,
 tests/ = main). Not run: identical subst B and plain B (stopped at the hour). **Next, by name:** find why madeFromRead's dynamic
 specification refusal does not reach `listed()` (the made path that skips it), then gate again. Owed: cl, names.sh, overload.sh.
+
+## R5 step 33b, root (3) refused (m8r5c62, 2026-12-08)
+
+The six reverts reverted (bd927de7..9795fc05); REF = g++ build of main 17205f3d; log `boxkit/m8r5c62-handover.md`, scripts
+`boxkit/m8r5c62-{ship,chain,gate}.sh`. **Why the refusal missed `listed()`:** on the hosts `throw(T...)` is a filter round the
+body (ParserTopLevel's `specFilter`) and `Function::exceptionSpec()` is set only where `target_.specInTable()` (tms6747, which
+replays every made body anyway) - so `!f->exceptionSpec().empty()` was never true on x86 or arm64. **2e2dbd1a:** the parser marks
+the last definition that wrote one (`lastDefinedSpec_`), `keepRead` keeps it by the read's start (`specRead_`), and madeFromRead
+refuses on either. Probe: `listed()` "replayed: a dynamic exception specification, whose wrap the replay lays"; NEW -O0/1/2 plain
+and subst = g++ = .expected; the .s subst = plain at -O0/1/2. **The measure, NEW vs REF over NEW's 102 sources (x86_64-linux):**
+without `-check` **falling back 11,494 -> 11,183, members 8,419 -> 8,108 (-311)**, every other part equal (no self-host body
+writes `throw(T...)` in a class template); `-check` census 102 rc 0 - classes 81,699 made / 0 replayed, frame differ 0 (59,120
+equal), **made differ 0** (118,240 equal). **Identical under -templates=subst: A 10,071 / 0 differ, B 6,714 / 0; plain A 10,071 /
+0, B 6,714 / 0.** Passed: g++ -Werror build; FULL self-compile stage 0 102 of 102; static gates (exclusions 131 sites 0/0,
+lowering 554/95 0/0, comments 0 over, memory-gate lower, ast-residue ExprPtr 2012, replay-residue tokens 15, ide up to date);
+subst.sh 0 failed (ceiling self 26 of 26; it notes one body count below the record - not re-recorded).
+Owed by name: cl, names.sh, overload.sh.
