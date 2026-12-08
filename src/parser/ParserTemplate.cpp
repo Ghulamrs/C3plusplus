@@ -1632,10 +1632,8 @@ const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, T
 // R5: member template `mt`'s type defaults, refused inside the class alone, read once its own parameters stand as `self` does -
 // after the class's in a class read (templateUnder substitutes the class layer), from 0 where the class's binding holds no stand-in.
 void Parser::memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *> &self) {
-    bool concrete = !patternOnly_ && !patternBody_ && logging_ == nullptr;
-    for (std::size_t k = 0; concrete && k < mt.classBinding.size(); k++)
-        concrete = mt.classBinding[k] != nullptr && !dependentType(mt.classBinding[k]);
-    if (!tmpl_.substitute_ || !(mt.layered || concrete)) return;
+    // A concrete class's replay (-check's beside a read) is left to the replay: its read in pattern mode dropped duration's ctor (m8r5e24).
+    if (!tmpl_.substitute_ || !mt.layered) return;
     for (std::size_t i = 0; i < mt.params.size(); i++) {
         TemplateParam &p = mt.params[i];
         if (p.defUnread != defaultInClass || p.type != nullptr || p.isTemplate || p.isPack) continue;
