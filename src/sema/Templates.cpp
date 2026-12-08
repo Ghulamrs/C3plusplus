@@ -1718,12 +1718,12 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
                                      std::map<std::uint32_t, const Type *> *members) {
     const syntax::Tree &st = p_.syntaxTree_;
     std::vector<const Type *> argTypes;
-    bool prvalue = false;
-    const std::string operands = operatorOperands(id, s, classBound, &argTypes, &prvalue);
+    bool prvalue = false, leftPrvalue = false;
+    const std::string operands = operatorOperands(id, s, classBound, &argTypes, &prvalue, &leftPrvalue);
     if (!operands.empty()) return operands;
     const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
     const std::string name = "operator" + st.text(id);
-    const Type *declaring = l->isStructOrUnion() ? p_.declaringClassOf(l->unqualified(), name) : nullptr;
+    const Type *declaring = l->unqualified()->isStructOrUnion() ? p_.declaringClassOf(l->unqualified(), name) : nullptr;
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
     for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
         std::vector<const Type *> binding;
@@ -1739,7 +1739,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
-    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue);
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue);
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -1810,7 +1810,7 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
 // A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
 // one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
 std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes,
-                                        bool *prvalue) {
+                                        bool *prvalue, bool *leftPrvalue) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
@@ -1818,6 +1818,9 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
     const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
     if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
+    // `c.find(k) == c.end()`: two prvalues of one class, each made const the same way
+    const Type *both = leftPrvalue != nullptr && l == nullptr && r == nullptr ? prvaluePair(id, s) : nullptr;
+    if (both != nullptr) l = r = p_.types_.withConst(both), *prvalue = *leftPrvalue = true;
     if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
         return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
@@ -1845,15 +1848,23 @@ const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
     return ret->unqualified()->hasDestructor() ? nullptr : ret->unqualified();
 }
 
+// A Binary of two classPrvalue operands of one class: that class; else null.
+const Type *Templates::prvaluePair(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(id).kind != syntax::Kind::Binary || st.node(id).count != 2) return nullptr;
+    const Type *l = classPrvalue(st.child(id, 0), s);
+    return l != nullptr && classPrvalue(st.child(id, 1), s) == l ? l : nullptr;
+}
+
 // chooseOperator's pick for two lvalues (the right a prvalue where `rightPrvalue`), taking `const`-fitting references to their own
 // classes and returning a scalar or void; a function template's specialization only where `requested` made it (requestCall).
 std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                                      bool rightPrvalue) {
+                                      bool rightPrvalue, bool leftPrvalue) {
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
-    a.lvalue = true, b.lvalue = !rightPrvalue;
+    a.lvalue = !leftPrvalue, b.lvalue = !rightPrvalue;
     std::string ambiguous;
-    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, true, &b, chosen, &ambiguous);
+    const OperatorChoice choice = p_.overload_.chooseOperator(name, a, !leftPrvalue, &b, chosen, &ambiguous);
     if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[*chosen];
     *member = choice == OperatorChoice::Member;
@@ -3065,8 +3076,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
-            const bool binary = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
-                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
+            const bool named = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
+                                                                          boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
+            const bool pair = !named && n.kind == Kind::Binary && prvaluePair(id, s) != nullptr, binary = named || pair;
             const std::string &spelt = p_.syntaxTree_.text(id);
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
@@ -3079,7 +3091,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 requests->push_back(id);
                 why.clear();
             }
-            if (deref && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // boundUnary's own
+            if ((deref || pair) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
