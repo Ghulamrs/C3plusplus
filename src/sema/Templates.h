@@ -203,6 +203,8 @@ public:
     std::string defaultFailure_;     // 4c: the kernel's answer that the default does not substitute, in the replay's words
     mutable std::map<std::string, long> defaultReport_;
     void countAhead(const std::string &tag, bool constructor);         // constexpr-ahead, by whether its class was made
+    std::string constexprMade(const PendingBody &body, const std::string &symbol, long long *out) const;     // R5: empty = made, `out` its constant
+    void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;
     std::set<std::size_t> memberTemplateRead_;                         // a member template's body the read read, by `afterParams`
     // R0 (D5, D7): each parser re-entry under a binding, a bind or a jump of `p_.at_`, read or instantiation, by the door
@@ -366,6 +368,9 @@ public:
     bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
     bool boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                      std::map<std::uint32_t, Deleted> *deletes);     // `new (p) T(v)` of a bound class
+    bool boundClassNew(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                       std::map<std::uint32_t, Deleted> *deletes);     // `new T(v)` of a class the read named over its parameters
+    std::string xvalueConstructor(const Type *u, const Type *xr, const Signature **chosen);     // its `T(V &&)` from an xvalue of V
     std::string placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             std::map<std::uint32_t, Deleted> *deletes);     // those held for their argument's call
     const Type *addressUnder(syntax::NodeId id, const Substituted &s) const;     // a placement `new`'s address under the binding
@@ -385,6 +390,7 @@ public:
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
+    bool overScopedCall(syntax::NodeId call) const;     // an argument is a scoped call, asked after the walk
     std::string dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     std::size_t *chosen, const Type **full);     // why such a `f(t)` replays, or empty (R5-c step 12)
     int bodyThis_ = -1;     // the made member body's `this`: 1 const, 0 not, -1 no member body (R5-c step 12)
@@ -464,6 +470,7 @@ public:
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node
     std::map<std::string, Bound> bound_;
+    bool madeConstant(const Bound &b, syntax::NodeId id, int depth, bool *sized, long long *out) const;     // R5: foldUnder's over constantOf
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag
     // While the function door asks a body's shape: its binding, and each id the id step made over it at first need (R1, m8r1k).
     struct Needing { const Substituted *s; std::vector<std::pair<const Type *, const Type *> > made; };
@@ -597,7 +604,7 @@ public:
     std::size_t guardsOwed(const PendingBody &body, const Substituted &s) const;     // every such pad of a constructor, none stopping
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                               const std::vector<bool> *nulls = nullptr);     // `nulls`: which arguments are a literal 0
+                               const std::vector<bool> *nulls = nullptr, bool converting = false);     // `nulls`: which arguments are a literal 0
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null

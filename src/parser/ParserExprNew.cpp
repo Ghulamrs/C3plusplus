@@ -1653,8 +1653,23 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     std::vector<ExprPtr> ctorArgs;
     // A read's `new __tree_node<V>(v)` over a class no pattern has made: its operands read, its value a zero.
     if (patternBody_ && !made->isComplete() && dependentType(made)) {
-        if (peek().is("{")) parseInitialiser();
+        const bool braced = peek().is("{");
+        if (braced) parseInitialiser();
         else if (consume("(")) parseArguments(ctorArgs);
+        // `new T(v)`, one value and the global allocation function: the facts and the pointer's slot the instance's
+        // newExpression lays, for Templates::boundClassNew to make under the binding (its constructor chosen there).
+        if (!braced && !array && placement == nullptr && !nothrow && !userAlloc && ctorArgs.size() == 1 && made->isStructOrUnion()) {
+            pendingNew_ = NewFacts();
+            pendingNew_.made = made;
+            pendingNew_.init = 2;
+            pendingNew_.symbol = target_.microsoftNames() ? "??2@YAPEAX_K@Z" : std::string("_Znw") + itaniumBuiltinCode(target_.sizeType());
+            allocateFrameSlot(types_.pointerTo(made));
+            if (frameLog_ != nullptr) {     // guardFlag's int where the bound constructor may throw (layFrame's 'G', its block's 'H')
+                pendingNew_.guardMark = static_cast<int>(frameLog_->size());
+                logFrame('G', types_.intType(), 0, frameSize_, 0, nullptr, false, placedGroup_);
+                if (!target_.microsoftNames()) placedHere_ = true;     // wrapMsCleanups lays no exception pointer for it
+            }
+        }
         return zeroOf(types_.pointerTo(made));
     }
     if (!made->isComplete())

@@ -110,6 +110,9 @@ TypedId Typer::node(syntax::NodeId id) {
     if ((type == nullptr || p_.dependentType(type)) && !binding_.empty() && p_.tmpl_.bound_.at(binding_).folds &&
         p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d: a static, its value in long long
         type = p_.types_.get(Kind::LongLong);
+    if (n.kind == syntax::Kind::New && n.count == 1 && !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
+        p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
+        type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
     if (n.kind == syntax::Kind::Var && p_.declaredTypes_.count(id.v) != 0) type = p_.types_.type(bound(TypeTable::id(p_.declaredTypes_.at(id.v))));
     if (scoped) scopes_.pop_back();
@@ -183,6 +186,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
+        out.type = classNewType(p_, binding_, id.v, out.type);
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
         if (!binding_.empty() && r->second.what == Parser::Resolved::Member)       // the offset the program's class lays it at
@@ -527,6 +531,15 @@ void Typer::expectBraces(syntax::NodeId list, TypeId t, std::uint32_t first) {
     }
 }
 
+TypeId Typer::classNewType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t) {
+    if (binding.empty() || !t.valid() || p.newFacts_.count(id) == 0 || p.tmpl_.bound_.at(binding).deletes.count(id) == 0) return t;
+    const auto &was = p.newFacts_.at(id).made;
+    const auto &now = p.tmpl_.bound_.at(binding).deletes.at(id).made;
+    if (now == nullptr || was == nullptr) return t;
+    if (p.types_.type(t) == was) return TypeTable::id(now);
+    return p.types_.type(t) == p.types_.pointerTo(was) ? TypeTable::id(p.types_.pointerTo(now)) : t;
+}
+
 // **The copy held against its source** (M3b.0): the record, cast type, folded value and literal token the Typer put on
 // typed node `t` against the parser's maps for its syntax node - what is missing, or copied differently, by name.
 std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId t, const std::string &binding) {
@@ -553,8 +566,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const Resolution &r = tree.resolution(t);
         // Under a binding (M8.2's read, no replay) the parser's record names the pattern's parameters, the typed tree its types.
         const bool value = pr->second.what == Parser::Resolved::Value;
-        const TypeId want = TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
-                                                                                    : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type);
+        const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
+                                                                                    : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;
         if (r.what != pr->second.what || p.types_.type(r.type) != p.types_.type(want) ||
             p.types_.type(r.owner) != (binding.empty() ? pr->second.owner : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.owner).type) ||

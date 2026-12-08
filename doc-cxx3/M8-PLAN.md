@@ -15582,3 +15582,114 @@ sfinae-trials 242 -> 239, member-templates 376 -> 373**; defaults 805, constexpr
 81,703 made / 0 replayed. With `-check`: **frame differ 0** (61,427 equal), **made differ 0** (122,854 equal), 0 replayed; the row gone.
 **Not run (the hour):** FULL self-compile, run.sh both, typed.sh both, subst.sh, identical four targets both ways, static gates;
 Windows (owed, named): cl /W4 /WX, names.sh, overload.sh, the Microsoft frame (no 'W' slot there); clang's .expected.
+
+## R5: the constexpr-ahead row (m8r5k8, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl); log `boxkit/m8r5k8-handover.md`, scripts `boxkit/m8r5k8-{wb,ws,wr}.sh` (m8r5k3's).
+**DIAG -check census of REF (x86_64-windows, over one tree's 102 sources):** falling back 105,984, **constexpr-ahead 672**; classes
+81,667 / 0 replayed, frame and made differ 0. By the read return: 347 `n != 0 ? n->height : 0` (__tree:230), 141 `size_` (vector:154),
+50 + 25 calls (string:486, :224), 39 `==` (vector:155, string:133), 22 OptCore.h:246, 19 `!=`, 15 `npos`, 8 `len_`. **None is a
+constexpr function:** each is an inline member a const integer local's initialiser calls (`const int l = height(n->left)`), which the
+fold asks ahead (instantiateForConstant) and which can never fold - REF replayed it only for the attempt, because an ahead body never
+reached the member door's typing (memberShape runs in instantiatePending's batch alone). Made: `aheadShaped` types the ahead body as
+its batch would (memberShape, `bound_`, `memberMade_`; not under -check, which replays as the batch does), so madeMember makes it from
+its read; `countAhead` counts only a body replayed. A constexpr member function is made too where its one `return` folds on the
+typed tree (`madeConstant`: foldUnder's operators over constantOf's leaves and int literals, a `sizeof` unsigned), kept as a
+ConstexprFn with `made`/`madeValue` - no Ast node; else refused by name ("a constexpr member, whose constant the definition's path
+keeps: " a constructor's steps / a return type other than an integer / no bound read / a body other than one return of a value / a
+return the typed tree folds to no constant / an unsigned value past long long's). **THE MEASURE (x86_64-windows, NEW 89388264,
+without -check, the same sources, 102 units): constexpr-ahead 672 -> 127 (-545); falling back 10,329** (REF's 672 is its -check
+census's; every earlier entry has the door equal with and without -check) (members 7,804, functions
+972, defaults 807, member-templates 377, sfinae 242); classes 81,667 / 0 replayed, frame and made differ 0. Templates.cpp rc 1 on
+REF's DIAG and NEW alike. **REF without -check and NEW with -check are owed** (another lane's census held the box 07:20-07:36).
+Probe template-subst-constexprahead (array bounds, an enumerator, a case label from a class template's constexpr members; .expected
+= the box's clang, LEDGER 0): 12 of 12 = clang on REF and NEW, plain and `-templates=subst`, -O0/1/2 GNU and MASM; .s under the flag
+= plain; its constexpr-ahead 7 -> 5, members 3 -> 1. **Gates (Windows, NEW):** cl /W4 /WX 0 warnings; run.sh rc 0, no FAIL, plain and
+under the flag; exclusions --check 0 uncited, 0 stale (Templates.cpp citations +91, Constexpr.cpp +1); ast-residue below its
+baseline. **Owed:** overload.sh and typed.sh both ways, names.sh; to Linux: identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, comments, static gates. No accepted lines, no wave-expected rows.
+
+## R5: a member of a class the read named over its parameter (m8r5k6, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl), log `boxkit/m8r5k6-handover.md`, scripts `boxkit/m8r5k6-{wb,ws,wr}.sh`.
+**DIAG `-check` census of REF (x86_64-windows, 102 rc 0):** falling back 105,950, members 62,431, classes 81,666 / 0, frame and made
+differ 0. **The row 402: `__tree:190` 278 + `:183` 82 (`new __tree_node<V>(std::move(v))` / `(v)` in insertUnique - 360, the
+largest), `OptCore.h` 42 (:260 22, :273 8, :254 8, four single lines).** The 378 below it ("a 'new' of a class no pattern had made",
+`__hash_table:89` 350, `:87` 28) is the same `new`. **Nothing kept in src/: the measure unmoved (no census of a NEW ran).** What was
+learnt, for the next lane: (1) memberShape's refusal fires on the `New` node's own record (owner `Node<$T0>`); skipping it there moves
+the bodies on. (2) The read of an incomplete `Node<$T0>` (ParserExprNew's `patternBody_ && !isComplete()` branch) returns a zero with
+no NewFacts and no `.new` slot; recording the facts there (one value, global operator new) and laying the slot made `need()` answer
+`Node<P>` complete, but the frame then differed ("read step 5/6, replay 4/6", the read's slot a step late) and under
+`-templates=subst` the made body failed the compile - "a 'new' the typer and the lowering type apart: `Node<P> *` against
+`Node<$T0> *`": need's class is not in the Bound's map, so Typer types the node as the read's. (3) constructorFor's bytes shortcut
+refuses `Node(const V &)` from a V (Node has no copy constructor: "copied as bytes, from another class"); an xvalue argument
+(`std::move(v)`, a class's `V &&`) is refused by chosenReturn - both block the 278. (4) `put(new Node<V>(mv(v)))`: callArgTypes
+refuses an argument holding a call; a `new` passed could be typed as its `T *`. Withdrawn 3220b209; probe
+`template-subst-classnew` kept (Node<V> under a Link base, copy and move forms, D/C/P; .expected = the box's clang 19.1.5, LEDGER 4/4
+0; REF 12 of 12 plain and flag, .s flag = plain, its 6 bodies on this row). **Owed:** the row, from (1)-(4) with the Bound's map
+carrying need's class and the read's slot at the replay's step. No accepted lines, no wave-expected rows.
+## R5: `new Node<V>(args)` of a bound class no pattern made yet (m8r5k7, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl), log `boxkit/m8r5k7-handover.md`, scripts `boxkit/m8r5k7-{wb,ws,wr}.sh`. m8r5k6's four
+causes, mended: **boundClassNew** (m8r5k6's, back) makes `new T(v)` of a class the read named over its parameters; the read of an
+incomplete `Node<$T0>` records the facts, lays the `.new` slot and now logs a **'G'** after it (newExpression's [expr.new]/20 guardFlag,
+bound where the chosen constructor may throw; no 'H' on Microsoft, whose wrapMsCleanups lays no exception pointer for it) - the frame's
+late step; the **Typer** types such a `new` (and its resolution's `Node<$T0>`) as the class need made, from the Bound's deletes - the
+"Node<P> * against Node<$T0> *"; **xvalueConstructor** chooses T(V &&) for an xvalue of V and T(const V &) for an lvalue (no lvalue
+binds V &&), refused where another one-parameter constructor or a template could choose. **Probe `template-subst-classnew`:** 12/12 =
+clang plain and `-templates=subst`, .s flag = plain O0-2 gnu and masm; its 19 members covered (frame, made equal); no-check falling
+back 9 -> 4. **Census (x86_64-windows, -check, REF's sources): NEW = REF 105,950** (members 62,431, classes 81,666 / 0, frame 0, made
+0, 102 rc 0). The row's bodies move past the `new` to the call after it: "a dependent-name call of a member returning a class or a
+reference" 335 -> 713, "... a call whose function the body and the read have not chosen; its callee a dependent name" 301 -> 661 -
+the next rows (__tree's and __hash_table's insert after the node is made). Without -check NEW = REF 11,414. Gates on 444a6aef: cl
+/W4 /WX 0; run.sh plain and flag rc 0; overload.sh 46/46 both; typed.sh plain 1101/0, **flag 1100/1 - template-subst-classnew, "the
+census or a copied record"**; excl 7/7 moved lines (re-pointed b57f778b, not re-checked). **Withdrawn a5957431 (src/ = fd58f2b3): a gate
+below REF and the measure unmoved.** **Owed:** typed.sh's flag failure on the probe (the made `new`'s typed record against the
+replay's), then ea885b94..b57f778b again with the next row (the call after the `new`); Linux (Itanium's 'H'). No accepted lines, no
+wave-expected rows.
+## R5: `new Node<V>(args)` and the call after it - __tree's insertUnique (m8r5k9, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl), log `boxkit/m8r5k9-handover.md`, scripts `boxkit/m8r5k9-{wb,ws,wr,rows}.sh`. m8r5k7's
+work restored (e84f8f66 reverts a5957431), then: (1) typed.sh's flag failure on `template-subst-classnew` was -check=typed's
+"the record's fields" on the made `new` - the Typer rewrote the read's `Node<$T0>` to need's class, recordDiffers compared it with
+the bare substitution; **Typer::classNewType** is that rewrite once, asked by record and recordDiffers (typed flag 1100/1 -> 1102/0).
+(2) __tree's `place(KeyOf::get(v), &parent, &goLeft)`: a member call by a dependent name passed a scoped call was asked before the
+scoped call was chosen (NotChosen); it is held (**heldMembers**) and asked after the scoped calls, as functors are (**overScopedCall**,
+one test for both). A class returned by such a call (__hash_table's `linkNew` -> iterator) was tried with memberThisCall's R5-f rule
+and gave **frame differ 3** on the probe (the read gives back the slot the replay lays for the returned class): refused again, owed.
+**Probe `template-subst-classnew-link`** (a __tree insert: `place(K::get(v), &seen)`, `link(new Node<V>(v|mv(v)), seen)`; D and int;
+.expected = the box's clang 19.1.5, LEDGER 4/4 0): 12/12 = clang plain and flag, .s flag = plain O0-2 gnu and masm, frame/made equal,
+typed copy=0. `template-subst-classnew` 12/12 both, typed copy 6 -> 0.
+**Census (x86_64-windows, REF's 102 sources), NEW 86d9fd95: without -check falling back 11,414 -> 11,054 (-360, members 8,345 ->
+7,985)** - __tree's two insertUnique made; frame 0, made 0, 102 rc 0. With -check NEW = REF 105,950 (members 62,431, classes 81,666 /
+0, frame 0, made 0): the 'new' row 378 gone, "a member of a class the read named over its parameter" 402 -> 42 (the 360 covered),
+"a dependent-name call of a member returning a class or a reference" 335 -> 713 (__hash_table's insertNew, the next row).
+Gates on 86d9fd95 (+ c9fef8eb's .expected, dd81cc5e's citations): cl /W4 /WX 0 warnings; typed.sh plain 1102/0, flag 1102/0;
+exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; **overload.sh not run** (a wave gate's GATE-WINDOWS-BUSY.txt from 08:16 to the lane's end; owed).
+**Owed:** the 713 row (a dependent member call returning a class: the made frame's slot for the returned class); Linux (Itanium's
+'H', the full self-compile). No accepted lines, no wave-expected rows.
+
+## R5: m8-r5k8 and m8-r5k6 joined over w79, gated on Linux (m8r5j2)
+
+m8-r5j2 at w79 66da2d9b (= **REF**, a g++ build): m8-r5k8 23925035 merged (0fc060e6), then m8-r5k6 9309ac1b (23420efd); conflicts in
+this file (both sides' entries kept), EXCLUSIONS (Templates.cpp's five citations re-pointed by text, ec1261c2) and placedAfter (w79's
+step-31c form, no Microsoft refusal, with m8-r5k6's `plain` road to boundClassNew). Log `boxkit/m8r5j2-handover.md`, scripts
+`boxkit/m8r5j2-{ship,chain,gate}.sh` (m8r5d25's; typed.sh under the flag through a wrapper, its `"$CXX1"` being one word).
+**The join's first gates found two faults, mended in eeb3c82a:** the FULL self-compile refused Templates.cpp (101 of 102) - m8-r5k8's
+constexprMade returned `*out = v, std::string()` ("a class copied on return from what is not an object"), now statements; memory-gate
+raw-pointers 89 -> 90 - m8-r5k6's classNewType named `const Type *was`, now `const auto &`; three citations (Constexpr.cpp:947,
+ParserExprNew.cpp 1726/1696) were the branches' own, lost to the merge.
+**THE MEASURE (x86_64-linux, `-templates=subst` over NEW eeb3c82a's 102 sources, rc 0 each), without `-check`: falling back REF
+8,448 -> NEW 6,997 (-1,451): constexpr-ahead 671 -> 126 (-545, m8-r5k8's), members 5,396 -> 4,490 (-906, both branches)**;
+functions 963, defaults 806, member-templates 373, sfinae-trials 239 equal - no part above REF's; classes 81,704 / 0 replayed both.
+**With `-check` (NEW): 106,023 (constexpr-ahead 671, as the door replays under -check), classes 81,713 / 0 replayed, frame differ 0
+(62,318 equal), made differ 0 (124,636 equal).** **Gates on eeb3c82a (Linux, g++):** -Werror build rc 0, no warning; FULL
+self-compile stage 0 102 of 102 (205 s); exclusions 131 sites 0 / 0 (lowering 554/95 0 / 0, arm64 4), comments 0 over, memory-gate
+lower than its baseline, ast-residue (ExprPtr 2012, node-refs 298), replay-residue (tokens 15), ide up to date; run.sh 1,502 passed,
+0 failed plain and under the flag; typed.sh 1,127 / 0 plain and under the flag (through a wrapper); subst.sh 0 FAIL (run and typed
+-O0/-O2 0 failed, self 102 of 102) - **2 counts below the record: the ceiling's re-record (SUBST_RECORD=1) owed**. Probes against g++
+(each g++ -O0/1/2 = its .expected): template-subst-constexprahead, -classnew, -classnew-link - NEW right -O0/1/2 plain and under the
+flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-windows + x86_64-linux -O0/1/2: under the flag
+10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
+subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
+no wave-expected rows.

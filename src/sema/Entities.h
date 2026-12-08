@@ -495,6 +495,8 @@ struct ConstexprFn {
     const Expr *value = nullptr;   // owned by the Function in the Program
     std::vector<int> slots;        // parameter frame slots, in order
     std::size_t pos = 0;
+    bool made = false;             // R5 (m8r5k8): made from its read, `value` null - the return's constant, folded on the typed tree
+    long long madeValue = 0;
 };
 
 // **A constant object of literal class type** - [basic.types]/10, [expr.const]/2: its scalar
