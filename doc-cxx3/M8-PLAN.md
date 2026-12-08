@@ -15999,3 +15999,22 @@ falling-back line; the +1 was against m8r5e32's REF 03d7541b. Census WITHOUT -ch
 -templates=subst all equal g++'s. **m8r5e30's and m8r5e32's owed identical, paid:** 7e071f79 (a build carrying the inert
 diagnostic) vs c3f0612d, arm64-darwin and tms6747 -O0/1/2: plain 6,882 compared 0 differ, -templates=subst 6,882 0 differ.
 **Owed:** clang's .expected and Windows names.sh/cl/overload.sh for template-subst-enableifqualified; the 50's change.
+
+## R5: a static member no constant, made (m8r5e36, 2026-12-08)
+
+Branch m8-r5e36 = m8-r5e34 64d9a0bd + 884eb38d (REF r = c3f0612d), Linux only (g++); log `boxkit/m8r5e36-handover.md`, scripts
+`boxkit/m8r5e36-{ship,chain,gate}.sh`. **The change** (src/sema/Templates.cpp, +13 lines): TrialLeaf, reading a static member
+of a class the read holds incomplete (`held_`, is_integral<int> at include/vector:93's default), wants it (`want`, as
+refuseHeldClass does) and refuses by name ("a static member of a class the read holds"); the outermost read makes it
+(makeWanted) and is made again, its default counts (defaultReport_, deducedDefaults_, fallbackCensus_'s "default: " keys)
+restored first, so a default the read tried is counted once. **Census over n's sources, x86_64-linux, WITHOUT -check:**
+c3f0612d 5,330 (defaults 810, members 2,844, functions 963, sfinae-trials 239, member-templates 376, constexpr-ahead 98) ->
+NEW **4,394 (defaults 24** = 20 "read inside a class or a pattern" + 4 "the declaration's read refused it"; members 2,844,
+functions 963, sfinae-trials 139, member-templates 326, constexpr-ahead 98); no part above REF's; m8r5e34's base 4,438 /
+defaults 74 over its own sources. **With -check:** frame differ 0 (64,089 equal = REF), made differ 0 (128,178 = REF), 102 rc
+0; falling back 106,210 -> 106,110, defaults 995 -> 895, every other part = REF. Probe template-subst-defaultheld (FlowOf's
+shape): g++ "42 6" = .expected; NEW -O0/1/2 plain and -templates=subst ok; its census 13 -> 2 (defaults 8 -> 0). typed.sh
+plain and -templates=subst 1139 passed, 0 failed. identical vs c3f0612d -O0/1/2 arm64-darwin + tms6747: plain 6,888 0 differ,
+subst 6,888 0 differ; x86_64-windows + x86_64-linux plain 10,332 0 differ, subst 10,332 0 differ. FULL self-compile stage 0
+102 of 102. run.sh plain and -templates=subst 1514 passed, 0 failed. **Owed:** subst.sh and the static gates if the handover
+does not show them; clang's .expected and Windows names.sh/cl/overload.sh for the probe.
