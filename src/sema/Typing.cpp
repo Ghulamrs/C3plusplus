@@ -866,6 +866,11 @@ bool Typer::argumentCopy(syntax::NodeId id, TypeId cls, std::string &symbol, Typ
 }
 
 bool Typer::returnBuilt(syntax::NodeId ret, int &form, std::string &symbol, TypeId &signature) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // R5-f (m8r5f4): a made body's copy, buildReturned's form 4
+    if (!under.empty() && p_.tmpl_.bound_.at(under).returns.count(ret.v) != 0) {
+        const std::pair<std::string, const Type *> &r = p_.tmpl_.bound_.at(under).returns.at(ret.v);
+        return form = 4, symbol = r.first, signature = TypeTable::id(r.second), true;
+    }
     const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator i = p_.returnBuilt_.find(ret.v);
     if (i == p_.returnBuilt_.end() || i->second.form == 0) return false;
     form = i->second.form;
