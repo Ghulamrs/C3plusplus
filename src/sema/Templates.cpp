@@ -3530,6 +3530,11 @@ public:
         const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
         const bool folded = m != nullptr && m->folded;     // R5: else an enumerator of the class, `enum { value = ... }` (std::function's)
         const auto *c = size || folded ? nullptr : lookup_->enumInClass(u, e->name);
+        if (!size && !folded && c == nullptr && !u->isComplete() && t_->held_.count(u) != 0) {     // made below the read, which is made again
+            t_->want(u);
+            why = "a static member of a class the read holds";
+            return false;
+        }
         if (!size && !folded && (c == nullptr || c->valueDependent)) { why = "a static member no constant"; return false; }
         *out = size ? u->size(*target_) : folded ? m->value : c->value;
         return true;
@@ -3949,6 +3954,9 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         hadUnread.push_back(declUnread_[d]);
     }
     const std::pair<std::size_t, std::size_t> hadNotes = p_.syntaxTree_.noted();
+    const std::map<std::string, long> hadDefaults = outermost ? defaultReport_ : std::map<std::string, long>();
+    const std::map<std::string, long> hadFallback = outermost ? fallbackCensus_ : std::map<std::string, long>();
+    const long hadDeduced = deducedDefaults_;
     if (outermost) { wanted_.clear(); held_.clear(); }
     {
         // The read's own layer: its signature, its typedefs and a function specialization it asks for are found in it, and go with it.
@@ -4151,6 +4159,11 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
             declUnread_[d] = hadUnread[static_cast<std::size_t>(d)];
         }
         p_.syntaxTree_.forget(hadNotes);
+        defaultReport_ = hadDefaults, deducedDefaults_ = hadDeduced;     // a default the read tried, counted by the read made again
+        for (std::map<std::string, long>::iterator f = fallbackCensus_.begin(); f != fallbackCensus_.end();)
+            if (f->first.compare(0, 9, "default: ") != 0) ++f;
+            else if (hadFallback.count(f->first) != 0) f->second = hadFallback.at(f->first), ++f;
+            else fallbackCensus_.erase(f++);
         readDeclaration(decl, door, which);
         return;
     }
