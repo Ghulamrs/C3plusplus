@@ -4282,10 +4282,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
-    std::size_t k = 0, j = 0;
+    std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
+    const Type *castOf = nullptr;     // the class a 'T' just laid, whose cast the read laid a slot for as well
     for (; k < read.size() && (!held || j < replay.size()); k++) {
         FrameEvent r = read[k];
         bool flagged = false;
+        if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
             if (p_.dependentType(u)) return "the return type: a type the binding does not carry";
@@ -4311,6 +4313,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
             flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
+            castOf = r.type, castAt = k;
+        }
+        if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
+            laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
+            continue;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
             if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
