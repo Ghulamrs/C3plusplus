@@ -513,6 +513,12 @@ const DepExpr *Templates::exprPattern(const Substituted &s, const DepExpr *e, st
         else return nullptr;
         return p_.types_.intern(n);
     }
+    if (e->op == DepExpr::QualifiedParamName) {     // R5: `Same<U, T>::value` in a member default's id, its class by Pattern
+        const Substitution r = substituteIn(s, e->type, Pattern, nullptr, pos);
+        if (!r.carried() || r.type == nullptr) return nullptr;
+        n.type = r.type;
+        return p_.types_.intern(n);
+    }
     if (e->op != DepExpr::Literal && e->op != DepExpr::Operator && e->op != DepExpr::SizeofType) return nullptr;
     if (e->op == DepExpr::SizeofType) {     // one over no parameter left is the size it has, as the replay's read spells it
         const Substitution r = substituteIn(s, e->type, Pattern, nullptr, pos);
