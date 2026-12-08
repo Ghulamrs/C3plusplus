@@ -2568,6 +2568,22 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     return memberCallOn(call, s, calls, boundObjectClass(callee, s), t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), chosen, full);
 }
 
+// R5 (m8r5e16), [expr.call]/1: `o.fp(x)` over a bound class whose data member fp points to a function: called through it, no
+// member chosen (the Typer's call through a pointer); a scalar-only, non-variadic one.
+const Type *Templates::pointerMemberCallee(syntax::NodeId call, const Substituted &s) const {
+    const syntax::NodeId callee = p_.syntaxTree_.node(call).count != 0 ? p_.syntaxTree_.child(call, 0) : syntax::NodeId();
+    if (!callee.valid() || p_.syntaxTree_.node(callee).kind != syntax::Kind::Member) return nullptr;
+    const Type *c = boundObjectClass(callee, s);
+    const std::string &t = p_.syntaxTree_.text(callee);
+    const Member *m = c != nullptr ? c->unqualified()->findMember(t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1)) : nullptr;
+    const Type *f = m != nullptr && m->type->unqualified()->isPointer() ? m->type->unqualified()->pointee() : nullptr;
+    if (f == nullptr || !f->isFunction() || f->isVariadicFn() || p_.dependentType(f) || f->params().size() + 1 != p_.syntaxTree_.node(call).count)
+        return nullptr;
+    for (std::size_t q = 0; q < f->params().size(); q++)
+        if (!f->params()[q]->isScalar()) return nullptr;
+    return f->returns()->isVoid() || f->returns()->isScalar() ? f : nullptr;
+}
+
 // R5-c step 21, [over.call.object]/1: `m(x)` for a data member or a local m whose type under the binding is a class - its own
 // operator(), ranked as boundMemberCall ranks, on that object (the lowering's functorMember for a member).
 std::string Templates::functorCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -2868,6 +2884,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(arm.v);
         const Type *f = m != members.end() ? m->second : r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call ? need(s, read).type : nullptr;
         const Type *t = m == members.end() && k != calls.end() ? p_.lookup_.functions_[k->second].returns : f != nullptr && f->isFunction() ? f->returns() : nullptr;
+        if (t == nullptr && pointerMemberCallee(arm, s) != nullptr) t = pointerMemberCallee(arm, s)->returns();
         return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
     }
     case SK::Unary:
@@ -3194,6 +3211,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
                     continue;
                 }
+                if (pointerMemberCallee(id, s) != nullptr) continue;     // its callee a scalar data member, the Member case's
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && boundObjectClass(callee, s) != nullptr) {
                     const Type *full = nullptr;
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
