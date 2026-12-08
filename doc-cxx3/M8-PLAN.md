@@ -15431,3 +15431,87 @@ the flag: x86_64-windows + x86_64-linux 10,089 compared, arm64-darwin + tms6747 
 the .expected; NEW right -O0/1/2 plain and flag; its census falls back 3 (members 1, constexpr-ahead 2 - which member not read).
 Kept. **Owed:** the subst ceiling re-recorded (SUBST_RECORD=1); the probe's clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
 wave-expected rows.
+
+## R5: a placement new from an xvalue on the Microsoft ABI (step 31c) (m8r5k3, 2026-12-08)
+
+Branch m8-r5k3 at main 24176027, Windows only; REF = cl build of 24176027; log `boxkit/m8r5k3-handover.md`, scripts
+`boxkit/m8r5k3-{wb,ws,wr}.sh`. **The row, picked by a DIAG census** (73fd437b, reverted 48691a10: each member body's first
+reason with its file:line), `-check` over REF's 102 sources, x86_64-windows: members 62,413; the largest rows 1,859 a class local
+by value (vector:135/124 - R5-e, m8-r5e3's), **1,108 "a placement 'new' of a class built from an xvalue by its constructor, whose
+slots the read never laid"** (vector:309 grow 1,088, :241 10, :296 9), 657 a member of a call's result (unordered_map:66,
+map:97), 491 a dependent-name member call over a subscript (vector:289), 403 a member type's temporary (m8r5c63's), 402 a member
+of a class the read named (__tree:190), 389 a non-public member function (string:87), 378 a `new` of a class no pattern made
+(__hash_table:89). The 1,108 is step 31b's Microsoft half: placedAfter refused it there.
+**Why it can be made** (DIAG2 210a96ae, reverted 8306ec8f, the refusal lifted and the frames' parting named): the replay's
+frame on Microsoft is the read's with the 'G' guard int and **without** the 'H' `void *` - wrapMsCleanups lays no exception
+pointer (wrapCleanups does). **b04df54e:** boundPlaced guards a constructor not `noexcept` on every target; layFrame's 'H' lays
+no slot on Microsoft; placedAfter's Microsoft refusal is gone (src/ -7 lines, Templates.cpp only); aad7c466 re-points five
+citations. The made function takes the pads flag (guardLaid_) as on Itanium.
+**Probes** (cl build b04df54e, /W4 /WX 0 warnings): new `tests/cases/template-subst-placed-grow` (grow's shape over a local
+`mv` template, so the box's clang answers it: `3001 2002 1003 4 / 4 4 / 3 2 2`, ledger 9/9, 0) - NEW plain and flag -O0/1/2 gnu
+and masm 12 of 12, `-check` 12 members covered, frame and made all equal, falling back 4 (REF) -> 0, and the `.s` under the flag
+**byte for byte the plain `.s`** at every level and spelling. move-placed (its `<utility>` is MSVC's to the box's clang, so the
+Linux .expected): outputs right, frame/made equal, falling back 2 -> 0, `.s` flag = plain. placement-class: REF made its
+`push`/`fill` without the guard on Microsoft, its flag `.s` apart from plain (a frame 16 bytes short) - **REF's wrong code, set
+right**: NEW's flag `.s` = plain at -O0/1/2; placement likewise equal.
+**THE MEASURE (x86_64-windows, `-templates=subst` over NEW's 102 sources, rc 0 each), without `-check`: falling back REF 12,295
+-> NEW 11,187 (-1,108): members 9,213 -> 8,106 (-1,107), defaults 807 -> 806**; sfinae-trials 242, member-templates 375,
+functions 990, constexpr-ahead 668 equal - no part above REF's; classes 0 replayed both (made 81,666 REF, 81,657 NEW). Frame and
+made differ lines 0 both. Gates: `tools/exclusions --check` 131 sites 0 uncited / 0 stale (lowering 554/95 0/0); ast-residue
+lower than its baseline.
+**Owed to Linux:** identical four targets both ways (x86_64-windows's code under the flag changes where REF's was wrong), the
+x86_64-linux censuses (Itanium is unchanged by design: 'H' and the guard there are as before), the FULL self-compile, g++
+-Werror, subst.sh with the ceiling, static gates; names.sh.
+
+## R5-f: a bound class returned by value (m8r5f4, 2026-12-08)
+
+Windows only, base main 24176027, branch m8-r5f3: ecd14815 (code, probe), 486fe89a and 2041b429 (EXCLUSIONS +50, a refusal,
+probe .expected); log `boxkit/m8r5f4-handover.md`, scripts `boxkit/m8r5f4-*.sh`. src/ about +60 / -5 (Templates.cpp/.h, Typing.cpp).
+**REF's rows (x86_64-windows, -check, REF over its own 102 sources): 25** - member door "a local or parameter by name (NRVO
+when a local)" 15, function door "a bound class returned by value" 4, "a member copied" 3, by name of a reference 2, of a class
+not bound 1. **Made:** `return e;` by value, e a parameter, `*this`, `*p` or `p[i]` of the returned class - a plain class by its
+bytes, one with a copy of its own by buildReturned's form 4 (the move constructor for a parameter by value, else the copy) on
+`Bound::returns`, which `Typer::returnBuilt` hands the lowering under the binding; the function door's `T f()` asks every return
+(returnsCopied). Refused by name: a local (NRVO), a name resolving to a member, another class, a destructor with a trivial copy, a
+constructor deleted/explicit/template/not public. **THE MEASURE (x86_64-windows, 102 rc 0 each): without -check NEW 2041b429 =
+REF 24176027 over NEW's sources, falling back 12,296 (members 9,214, functions 990, defaults 807, constexpr-ahead 668,
+member-templates 375, sfinae-trials 242) - 0 self-host bodies made by this shape**; with -check NEW 105,908 (rows 25 -> 22: the
+function door's 4 -> 2, member "a member copied" 3 now "of what is no local, parameter or `this`", NRVO 15 named), classes
+81,666 / 0 replayed, frame differ 0, made differ 0 (REF's -check over its own sources: 105,890, frame/made 0).
+**Probe** `template-subst-returnclass` = the box's clang at -O0/-O2 plain, subst and subst+check; 5 function bodies made, frame
+equal; **but frame differ 2 on Box<int>::self/from** (`return *this;`/`return o;` with Box's own copy: the read lays locals the
+replay does not) - 2041b429's readReturns_ refusal did not catch them (the member door's read return type is not overRead): **owed
+first**, before this branch merges. Gates on 2041b429: cl /W4 /WX 0 warnings; run.sh 1,459 / 0 both ways; overload.sh 46/0 both;
+typed.sh 1,093 / 0 both (46 untyped); exclusions --check 131 sites 0/0 (lowering 554/95, arm64 4); ast-residue below baseline.
+**Owed to Linux:** identical four targets both ways, x86_64-linux censuses, FULL self-compile, g++ -Werror, subst.sh, names.sh.
+**m8r5f5 (763e6b97, 23e2d538; `boxkit/m8r5f5-handover.md`):** the frame differ 2 closed by refusal - memberShape refuses by name a
+body with a held form-4 return ("a return by value of a class with a copy of its own, whose read lays a local the replay does not");
+returnCopy's read-class test (763e6b97) never fires in the member door. **Probe frame differ 0, made differ 0** (5 function bodies made,
+= clang six ways, ledger 0). x86_64-windows -check 105,910 (+2 members), frame/made/class 0; without -check 12,296 = REF.
+Gates on 763e6b97: cl 0 warnings, run.sh 1,459/0 both, typed 1,093/0 both, overload 46/0 both; on 23e2d538: cl 0, excl 0/0,
+ast-residue below baseline. Owed: run/typed/overload on 23e2d538, a REF rebuild over its sources, and the Linux list above.
+
+## R5: m8-r5k3 and m8-r5f3 joined over w78, gated on Linux (m8r5j1)
+
+m8-r5j1 at w78 a2232c5e (= **REF**, a g++ build): m8-r5k3 b91b6cee merged (09f5fe9f), then m8-r5f3 7572bec2 (a1813b2d); conflicts
+only in this file (both sides' entries kept) and EXCLUSIONS (Templates.cpp's five citations re-pointed by text, read at the merged
+tree: 5220, 5272, 5978, 7489, 7785). Log `boxkit/m8r5j1-handover.md`, scripts `boxkit/m8r5j1-{ship,chain,gate}.sh` (m8r5k1's).
+**THE MEASURE (x86_64-linux, `-templates=subst` over NEW's 102 sources, rc 0 each), without `-check`: falling back REF 10,304 ->
+NEW 10,302 (-2): functions 970 -> 968**; members 7,241, defaults 805, constexpr-ahead 670, member-templates 376, sfinae-trials 242
+equal - no part above REF's; classes 81,696 / 0 replayed both. **With `-check` (NEW): 105,910, classes 81,705 / 0 replayed, frame
+differ 0 (60,049 equal), made differ 0 (120,098 equal).** **Gates on a1813b2d (Linux):** g++ -Werror build rc 0; FULL self-compile
+stage 0 102 of 102 (176 s); exclusions 131 sites 0 / 0 (lowering 554/95 0 / 0, arm64 4), comments 0 over, ast-residue (ExprPtr
+2012, node-refs 298), replay-residue (tokens 15), ide up to date - **but memory-gate raw-pointers 89 -> 90**: R5-f's returnBuilt
+named `const std::pair<std::string, const Type *> &r` in Typing.cpp; **010ac1d0** names it `const auto &r` (the same type), and
+memory-gate on that source is below its baseline (not rebuilt: the hour). **Identical NEW vs REF under `-templates=subst`,
+x86_64-windows + x86_64-linux, -O0/1/2: 10,170 compared, 12 differ** - every one x86_64-windows, template-subst-placement and
+-placement-class at every level and both spellings: step 31c's intent (REF made those bodies without the guard on Microsoft, its
+flag `.s` apart from plain; m8r5k3 measured NEW's flag `.s` = plain on Windows); **x86_64-linux 0 differ**. Probes against g++:
+template-subst-returnclass g++ = .expected, NEW -O0/1/2 plain and flag right, falling back 10; template-subst-placed-grow **g++
+cannot build it on the box** (glibc declares `atexit` noexcept, lifetime.h does not) - its Linux answer is owed by hand against the
+clang .expected. **Identical plain, the same pair of targets: 10,170 compared, 0 differ.** run.sh 1,496 passed, 0 failed plain and under the flag; typed.sh 1,121 / 0 both ways; subst.sh run
+and typed -O0/-O2 0 failed, self 102 of 102, **but 4 FAIL lines, all template-subst-bound's** (replay (6), made (6) equal, its
+"a bound class returned by value" subst refusal): R5-f makes that shape now, so the lines are stale - to be re-recorded from a
+`-check` run of the case, and the ceiling (2 counts below the record). **Owed (the hour), on 010ac1d0's build:** that re-record,
+identical plain B and subst B, the placed-grow output; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines, no
+wave-expected rows.

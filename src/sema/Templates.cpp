@@ -816,11 +816,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(sp.start);
     if (read == readBody_.end()) return *why = "replayed: no body read at the declaration", false;
     const std::map<std::size_t, std::size_t>::const_iterator fn = readFnAt_.find(sp.start);
+    bool classByValue = false;     // R5-f (m8r5f4): returnsCopied asks each `return` once the binding is made
     for (std::size_t q = 0; q < b.types.size() && fn != readFnAt_.end(); q++)
-        if (readFns_[fn->second].returns() != nullptr && b.types[q].valid() &&
-            p_.types_.type(b.types[q])->unqualified()->isStructOrUnion() &&
-            readFns_[fn->second].returns()->unqualified() == p_.types_.templateParam(static_cast<int>(q)))
-            return *why = "replayed: a bound class returned by value, which its copy would build", false;
+        classByValue = classByValue || (readFns_[fn->second].returns() != nullptr && b.types[q].valid() &&
+                                         p_.types_.type(b.types[q])->unqualified()->isStructOrUnion() &&
+                                         readFns_[fn->second].returns()->unqualified() == p_.types_.templateParam(static_cast<int>(q)));
     // Slice 2b: the replay still lays the frame; the Typer types this read under `b` and the lowering takes it (Typer::typeBody).
     Bound made;
     made.read = read->second;
@@ -833,12 +833,19 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
-    bodyReturns_ = fn != readFnAt_.end() && readFns_[fn->second].returns() != nullptr ? substitute(made.s, readFns_[fn->second].returns()).type : nullptr;
+    readReturns_ = fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
+    bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
     bodyThis_ = -1;
+    const std::string copies = classByValue ? returnsCopied(read->second, made.s) : std::string();
+    if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
+    std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
+    const std::vector<FrameEvent> *const outerFrames = returnFrames_;
+    const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
+    returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
-    castsHeld_ = outerCasts;
+    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
@@ -2151,7 +2158,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
     // Steps 31a/31b: the read's 'G', bound where the constructor may throw - from an xvalue or not (vector:241's `T(*p)`)
-    d.guarded = !p_.target_.microsoftNames() && c != nullptr && !c->isNoexcept;
+    d.guarded = c != nullptr && !c->isNoexcept;
     if (c != nullptr) {
         std::vector<const Type *> full(1, p_.types_.pointerTo(u));
         full.insert(full.end(), c->params.begin(), c->params.end());
@@ -2164,14 +2171,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
 std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
-        // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' and 'H' lay the replay's two slots on
-        // Itanium (step 31a); wrapMsCleanups lays its own, which the read does not mark (vector's insert).
-        const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
-        const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
-        const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
-            (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
-            return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
+        // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' lays the replay's guard on both ABIs (step 31a).
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
             return "a 'new' in the body; " + newShape(syntax::NodeId(d->first), s);
     }
@@ -2393,8 +2393,8 @@ std::string Templates::operatorShape(syntax::NodeId op, syntax::NodeId operand, 
 }
 
 // R5-f: `return e;`, e boundObject's: by a reference to e's own class (its cv kept or added) nothing is copied - the address is
-// returned, as the read's; by value the caller's object is built by buildReturned's forms, which the replay records. Why not.
-std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound) {
+// returned, as the read's; by value a class copied by bytes is the lowering's, one with a copy of its own buildReturned's form 4.
+std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound, syntax::NodeId ret) {
     typedef syntax::Kind Kind;
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
@@ -2410,6 +2410,9 @@ std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s,
         const bool deref = (st.node(o).kind == Kind::Unary && st.node(o).count == 1) || st.node(o).kind == Kind::Subscript;
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find((deref ? st.child(o, 0) : o).v);
         const Parser::Resolved::What w = r != p_.resolutions_.end() ? r->second.what : Parser::Resolved::None;
+        const std::string copied = returnCopy(obj, w, r != p_.resolutions_.end() ? r->second.serial : -1,
+                                              r != p_.resolutions_.end() ? r->second.type : nullptr, deref, ret);
+        if (copied != "-") return copied;
         if (deref) return w == Parser::Resolved::This ? "by value, *this copied" : "by value, *p or p[i] copied";
         return w == Parser::Resolved::Local ? "by value, a local or parameter by name (NRVO when a local)"
              : w == Parser::Resolved::Member ? "by value, a member copied" : "by value, other";
@@ -2417,6 +2420,51 @@ std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s,
     if (rt->isRValueReference()) return "by an rvalue reference";
     if (obj == nullptr || rt->referent()->unqualified() != obj->unqualified()) return "by reference to another class, a base or what the read does not name";
     if (obj->isConst() && !rt->referent()->isConst()) return "by reference dropping its const";
+    return std::string();
+}
+
+// R5-f (m8r5f4): `return e;` by value, e a parameter, `*this`, `*p` or `p[i]` of the returned class: its bytes, or buildReturned's
+// form 4 - the move constructor for a parameter by value, else the copy - on returnsHeld_; a local (NRVO) is refused. "-": not this.
+std::string Templates::returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret) {
+    const Type *cls = bodyReturns_ != nullptr ? bodyReturns_->unqualified() : nullptr;
+    if (obj == nullptr || cls == nullptr || !cls->isStructOrUnion()) return "-";
+    if (obj->unqualified() != cls) return "by value, from another class, a base or what the read does not name";
+    if (!cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase()) return "by value, of a class incomplete, polymorphic or with a virtual base";
+    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
+        return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
+    // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
+    // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.
+    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && readReturns_->unqualified() != cls &&
+        (deref || declared == nullptr || declared->isReference()))
+        return "by value, the read's own class copied from `*this` or a reference, whose read lays a local the replay does not";
+    bool param = deref;     // `*p`, `p[i]`, `*this`: an lvalue copied, never the named return value
+    for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
+        if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param;
+    if (what != Parser::Resolved::Local && what != Parser::Resolved::This) return "by value, of what is no local, parameter or `this`";
+    if (!param) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
+    if (!cls->nonTrivialCopy()) return cls->hasDestructor() ? "by value, a class with a destructor copied by its bytes" : std::string();
+    const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
+    const Signature *mv = p_.classes_.moveConstructorOf(cls), *use = xvalue && mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
+    if (use == nullptr || use->deleted || use->isExplicit || use->fromTemplate || use->access != Access::Public || use->params.size() != 1 ||
+        !use->params[0]->isReference())
+        return "by value, by a copy or move constructor absent, deleted, explicit, a template's or not public";
+    std::vector<const Type *> ps(1, p_.types_.pointerTo(cls));
+    ps.push_back(use->params[0]);
+    if (returnsHeld_ != nullptr && ret.valid()) (*returnsHeld_)[ret.v] = std::make_pair(use->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false));
+    return std::string();
+}
+
+// The function door's `T f(...)`, T bound to a class: every `return e;` one returnCopy takes, else the replay's.
+std::string Templates::returnsCopied(syntax::NodeId body, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool classBound = classBoundIn(s.to);
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(st.child(id, c));
+        if (st.node(id).kind != syntax::Kind::Return) continue;
+        if (st.node(id).count != 1 || !boundObject(st.child(id, 0), s, classBound)) return "a bound class returned by value, which its copy would build";
+    }
     return std::string();
 }
 
@@ -2908,7 +2956,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
                             : deref ? boundUnary(id, s, classBound, calls, members)
-                            : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound) : std::string("-");
+                            : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
@@ -4156,8 +4204,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             guardLaid_ = true;
             r.kind = 'a', r.serial = 0, r.block = 0;
         }
-        if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound
-            if (guardedBlocks.count(r.serial) == 0) continue;
+        if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound (wrapMsCleanups lays none)
+            if (guardedBlocks.count(r.serial) == 0 || p_.target_.microsoftNames()) continue;
             r.kind = 'a', r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
@@ -8148,13 +8196,19 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
-    bodyReturns_ = p_.lookup_.functions_[body.which].returns != nullptr ? substitute(s, p_.lookup_.functions_[body.which].returns).type : nullptr;
+    readReturns_ = p_.lookup_.functions_[body.which].returns;
+    bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
+    std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
+    const std::vector<FrameEvent> *const outerFrames = returnFrames_;
+    returnsHeld_ = &made->returns, returnFrames_ = &steps;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
-    castsHeld_ = outerCasts;
+    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames;
     if (!shape.empty()) return "replayed: " + shape;
+    if (!made->returns.empty())     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
+        return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
     for (std::size_t q = 0; q < requests.size(); q++)
