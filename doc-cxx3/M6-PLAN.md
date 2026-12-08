@@ -5915,3 +5915,18 @@ orders `T &` / `const T &`; its -4,099 landed in w76). The 13 rows: template-mem
 (main's wrong answer set right, NEW = clang's .expected), and template-subst-unaryderef tms6747 -O2 in emit (the case's own
 source grew in step 16). Pre-gate (Linux): identical plain and under -templates=subst 0 differ but those rows; run.sh
 1,486/0 both ways; subst.sh 0 failed (ceiling re-recorded); selfc 102; static 0 after five citations re-pointed (+27).
+
+**m6d-w78's wave landed, 2026-12-08 (gate m6dw78g at 72e7950c, judges a2232c5e, against main 24176027: 40 passed, 0 failed
+after one -k; 0 rows) - the sixteenth batch, four branches.** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **11,185 -> 10,304 (-881)**; members 8,110 -> 7,241, functions 987 -> 970, no part above main's; classes 81,696
+made, 0 replayed. m8-r5e3 400f0ac4 (R5-e: a class local over the parameters built by its constructor, gated on Linux by
+m8r5e6 - -341 alone), m8-r5b2 8e93e3fd (R5-b with m8-r5b5 joined: a static member function called through its object, the
+307 row 0 - no body alone), m8-r5c40 72c4b84d (R5-e: a member type's temporary over a call chosen after the walk, held and
+asked again - x86_64-windows -356 alone), m8-r5k1 b3c270ef (R5: a bound class's non-public member function through its
+object, memberCallOn asks accessibleIn of the made class - -193 alone). Merge: Templates.cpp two conflicts, both sides
+kept (the static-through path after m8r5k1's access question); five EXCLUSIONS citations re-pointed by text. Pre-gate
+fixes 72e7950c: subst.sh's probe lines for template-subst-bound (6), -spec (8), -mcall (5) - the joined steps make what
+they refused - and the ceiling re-recorded. Judges a2232c5e: .nonames for template-subst-classlocal, -membertemp-call,
+-privcall (x86_64-linux C1/D1 forms) and -valueinit-class (lifetime.h's lfWatch and atexit). Next: m8-r5k3 (x86_64-windows
+-1,108, placement new from an xvalue on the Microsoft ABI) and m8-r5f3 joined and gated on Linux (lane m8r5j1); R5-e's
+class-local row (lane m8r5e7).
