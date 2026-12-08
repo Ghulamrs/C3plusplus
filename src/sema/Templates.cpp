@@ -2763,7 +2763,11 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
-    if (!(f.returns->isVoid() || f.returns->isScalar())) return "a dependent-name call of a member returning a class or a reference";
+    // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T').
+    const Type *rt = f.returns->unqualified();
+    if (!(f.returns->isVoid() || f.returns->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->kind() == Kind::Union))
+        return "a dependent-name call of a member returning a reference, a union or a class the binding does not complete";
+    if (rt->isStructOrUnion() && p_.destructorOf(rt) != nullptr) return "a dependent-name call of a member returning a class with a destructor";
     for (std::size_t q = 0; q < f.params.size(); q++)
         if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
     if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
@@ -4224,7 +4228,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             r.kind = 'a', r.type = p_.types_.pointerTo(p_.types_.get(Kind::Char));
         }
         if (r.kind == 'T') {     // a read's dependent-name call: the replay's temporary slot where the bound class names it a class
-            const Type *u = memberTypeCalled(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s);
+            const syntax::NodeId callee(static_cast<std::uint32_t>(r.serial));
+            const Type *u = memberTypeCalled(callee, s);
+            if (u == nullptr && b != nullptr && b->members.count(callee.v) != 0 && foundMembers(callee) &&     // R5: dependentMemberCall's
+                (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0)
+                u = b->members.at(callee.v) != nullptr && b->members.at(callee.v)->isFunction() ? b->members.at(callee.v)->returns() : nullptr;
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
         }
