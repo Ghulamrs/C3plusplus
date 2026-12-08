@@ -16276,3 +16276,45 @@ arm64's 37 agree). run.sh x86_64-windows plain and -templates=subst 1493 passed,
 1127 passed, 0 failed, untyped 46 each; overload.sh plain and -templates=subst 46 agreed with clang, 0 differed; exclusions 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline. **Not run (the
 hour): REF's suites beside (w84's gate: 40 passed).** Owed to Linux: the x86_64-linux censuses, the
 FULL self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
+## R5: the functions part's largest row, `return r;` under a return type over the parameters (m8r5k23, 2026-12-09)
+
+Branch m8-r5k23 at w84 8210da43 (REF), Windows only (cl); log `boxkit/m8r5k23-handover.md`, scripts `boxkit/m8r5k23-{wb,ws,wr}.sh`.
+**The census (x86_64-windows, no -check, REF + a stderr DIAG, reverted):** falling back 3,850 - functions 965, members 2,308,
+member-templates 327, sfinae 139, constexpr-ahead 87, defaults 24; classes 81,296 / 0. Functions by first reason: **243** "a
+return with a return type the binding does not carry" (basic_string's three operator+, string:521/526/531, `return r;`); 235
+std::forward's explicit argument (held, m8r5e33); 170 + 68 a member call on a parameter of `basic_string<C>` unresolved by the
+read (string:501/508/516); 55 a pack bound by name (Owned.h); 42 a C-style cast to a scalar (memory:53); 30 + 16 deduced calls
+(algorithm); 19 no data member by name (utility:64); 16 a member call over an argument the read does not type (algorithm:137).
+**The change (src/sema/Templates.cpp, +1 line):** the function door's `bodyReturns_` - `substitute` leaves a return type over
+the parameters (`basic_string<C>`) dependent - is made with `need` (the id made at first need), so the `return` is asked under
+the binding. **Measure: falling back 3,850 -> 3,850, functions 965 -> 965; nothing made.** The 243 move whole to the reason
+that holds them: returnCopy's "a return by value, a class the read named over its parameters, whose read lays locals the
+replay does not" - `Str<C> r(a); ... return r;`, a local over the parameters returned by NRVO, R5-e's ownedLocal and R5-f's
+returned local together; that is the next step, not made in the hour. **-check (NEW over its sources):** 106,225, frame differ
+0, made differ 0, classes 82,047 / 0, 102 rc 0. Probe template-subst-retlocal (operator+'s shape over Str<char> and Str<int>;
+no ledger - a returned local's copies are elision-dependent): .expected = the box's clang; NEW 12 of 12 plain and
+-templates=subst, .s subst = plain at -O0/1/2 gnu+masm, its 3 functions on the new reason; names.sh 1 passed (.nonames: the
+inline C1/D1 forms, x86_64-linux). EXCLUSIONS: five Templates.cpp citations +1. **Owed:** REF's -check over the same sources;
+run.sh plain, typed.sh and overload.sh both ways, cl /W4 /WX on the final tree (f's log was cut by the build cap); to Linux the
+FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, the static gates.
+
+## R5: basic_string's operator+, a returned local over the parameters (m8r5k25, 2026-12-09)
+
+Branch m8-r5k25 at m8r5k23's b727e757 (REF = main c75efdee, src/ = 8210da43), Windows only (cl); log
+`boxkit/m8r5k25-handover.md`, scripts `boxkit/m8r5k25-{wb,ws,wr}.sh`. `Str<C> r(a); r += b; return r;` (include/string:521/526/531)
+is made from the typed tree in three parts. **The return (Templates::returnCopy):** a function door's local the replay's
+`Parser::nrvoNamed` (nrvoCandidate's token rule, split out; `basic_string<C> r` follows a `>`, so the replay never builds it in
+the caller's object) does not choose is copied as a parameter is (buildReturned's form 4, move before copy); the overRead
+refusal is lifted for it alone, and a local nrvoNamed chooses stays refused (NRVO). **`r += b`:** a compound assignment over
+a class lvalue is boundOperator's binary operator; operatorChosen's `selfRef` takes a member returning its own class by
+lvalue reference; Typer::boundWhat gives an Assign's record as a call (the lowering's operatorCalls already lowers it) and
+callsUsed notes the chosen operator used - without that the made body linked to an `operator+=` nobody instantiated, which
+frame/made equal did not see and the probe's link did. A compound assignment boundOperator refuses is refused by its own
+reason. **Probe template-subst-retlocal (f 106bea8d):** 12 of 12 = clang; -check 3 functions covered, frame 3 equal, made 3
+equal; .s subst = plain at -O0/1/2 gnu+masm; no -check falling back 13 -> 10 (functions 3 -> 0). cl /W4 /WX 0 warnings (five
+builds). run.sh -templates=subst 1493 passed, 0 failed. EXCLUSIONS: five Templates.cpp citations +9; excl and ast-residue as
+the handover records. **THE MEASURE (x86_64-windows census over REF's 102 sources): see the handover** - waited on another
+lane's census past the hour if absent. **Owed:** the census by part (REF and NEW, no -check) and -check NEW vs REF if the
+handover lacks them; run.sh plain, typed.sh and overload.sh both ways where the handover lacks them; names.sh for the probe
+(its .nonames stands); to Linux the FULL self-compile (the parser and Sema's typing changed), run.sh both, subst.sh with the
+ceiling, identical four targets, g++ -Werror, the static gates.

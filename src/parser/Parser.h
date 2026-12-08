@@ -1045,6 +1045,7 @@ private:
     std::string dtorExit_;
     bool dtorExitTaken_ = false;
     std::string nrvoCandidate() const;
+    std::string nrvoNamed(std::size_t open) const;     // its choice off the tokens of a body opened at `open`
     // Set while a lambda's body is read to find its return type: a `return`
     // writes the type of its operand here, the first one deciding, and is
     // not checked against returnType_, there being none yet.

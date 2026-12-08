@@ -346,7 +346,7 @@ public:
     const Type *classPrvalue(syntax::NodeId id, const Substituted &s);     // `c.end()`'s class by value (R5-d step 16)
     const Type *prvaluePair(syntax::NodeId id, const Substituted &s);      // `c.find(k) == c.end()`'s one class (m8r5e25)
     std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                               bool rightPrvalue = false, bool leftPrvalue = false);
+                               bool rightPrvalue = false, bool leftPrvalue = false, bool selfRef = false);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
     const Type *pointerMemberCallee(syntax::NodeId call, const Substituted &s) const;     // `o.fp(x)`'s function type (R5, m8r5e16)
     // [expr.cond]/7: `c ? p : 0` - the pointer arm's type when the other is a literal 0 or a nullptr_t, else null (m8r5e18).
@@ -368,6 +368,7 @@ public:
     // R5-f (m8r5f4): a copied return's constructor and its type, `T *` first, by the `return` node; the read's frame it asks.
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *returnsHeld_ = nullptr;
     const std::vector<FrameEvent> *returnFrames_ = nullptr;
+    std::size_t bodyOpen_ = static_cast<std::size_t>(-1);     // the function door's body `{` while its walk runs, else -1
     const Type *readReturns_ = nullptr;     // that body's return type as the read declared it, before the binding
     std::string returnsCopied(syntax::NodeId body, const Substituted &s);     // the function door's: why a by-value class replays
     std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);

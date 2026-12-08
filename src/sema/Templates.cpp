@@ -845,9 +845,18 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     needing_ = &needing;
     readReturns_ = fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
     bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
+    if (bodyReturns_ != nullptr && p_.dependentType(bodyReturns_)) bodyReturns_ = need(made.s, readReturns_).type;     // `basic_string<C>`
     bodyThis_ = -1;
+    int depth = 0;
+    bool trailing = false;
+    std::size_t bodyAt = sp.start;     // the body's `{`, where the replay's nrvoNamed reads from
+    for (; bodyAt < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[bodyAt].is("{") || p_.tokens_[bodyAt].is(";"))); bodyAt++) {
+        depth += p_.tokens_[bodyAt].is("(") ? 1 : p_.tokens_[bodyAt].is(")") ? -1 : 0;
+        trailing = trailing || (depth == 0 && p_.tokens_[bodyAt].is("->"));
+    }
     const std::string copies = classByValue ? returnsCopied(read->second, made.s) : std::string();
     if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
+    bodyOpen_ = bodyAt;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
@@ -855,19 +864,13 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
-    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames;
+    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
     if (!value.empty()) return *why = "replayed: " + value, false;
     // A trailing decltype's operand the read keeps no syntax for leaves the function other parts than the replay's.
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator ret = p_.declaredReturns_.find(read->second.v);
-    int depth = 0;
-    bool trailing = false;
-    for (std::size_t t = sp.start; t < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[t].is("{") || p_.tokens_[t].is(";"))); t++) {
-        depth += p_.tokens_[t].is("(") ? 1 : p_.tokens_[t].is(")") ? -1 : 0;
-        trailing = trailing || (depth == 0 && p_.tokens_[t].is("->"));
-    }
     if (trailing && ret != p_.declaredReturns_.end() && ret->second != nullptr && unnotedOperand(ret->second->unqualified()->dependentExpr()))
         return *why = "replayed: a trailing 'decltype' over a sizeof, cast or qualified name, which the read notes in other parts", false;
     const Specialization outer = sp;     // `sp` may move
@@ -1689,7 +1692,7 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's, a Unary's or a Postfix's: boundOperator's or boundUnary's
         if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
-             k == syntax::Kind::Cast) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
+             k == syntax::Kind::Cast || k == syntax::Kind::Assign) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
             p_.noteUsed(chosen->second);
             continue;
         }
@@ -1828,7 +1831,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
-    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue);
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue, st.node(id).kind == syntax::Kind::Assign);
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -1948,7 +1951,7 @@ const Type *Templates::prvaluePair(syntax::NodeId id, const Substituted &s) {
 // chooseOperator's pick for two lvalues (the right a prvalue where `rightPrvalue`), taking `const`-fitting references to their own
 // classes and returning a scalar or void; a function template's specialization only where `requested` made it (requestCall).
 std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                                      bool rightPrvalue, bool leftPrvalue) {
+                                      bool rightPrvalue, bool leftPrvalue, bool selfRef) {
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
     a.lvalue = !leftPrvalue, b.lvalue = !rightPrvalue;
@@ -1958,7 +1961,8 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     const Signature &f = p_.lookup_.functions_[*chosen];
     *member = choice == OperatorChoice::Member;
     bool exact = f.params.size() == (*member ? 1u : 2u) && !f.variadic && !f.deleted && (requested || !f.fromTemplate) &&
-                 (f.returns->isVoid() || f.returns->isScalar());
+                 (f.returns->isVoid() || f.returns->isScalar() ||     // `r += b`'s member returning `*this` by reference (selfRef)
+                  (selfRef && *member && f.returns->isReference() && !f.returns->isRValueReference() && f.returns->referent()->unqualified() == l->unqualified()));
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
         if (!o->isStructOrUnion()) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == o->unqualified(); continue; }     // by value
@@ -2613,24 +2617,28 @@ std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s,
 }
 
 // R5-f (m8r5f4): `return e;` by value, e a parameter, `*this`, `*p` or `p[i]` of the returned class: its bytes, or buildReturned's
-// form 4 - the move constructor for a parameter by value, else the copy - on returnsHeld_; a local (NRVO) is refused. "-": not this.
+// form 4 - the move constructor for a parameter by value, else the copy - on returnsHeld_; a local the replay may build in place (NRVO) is refused. "-": not this.
 std::string Templates::returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret) {
     const Type *cls = bodyReturns_ != nullptr ? bodyReturns_->unqualified() : nullptr;
     if (obj == nullptr || cls == nullptr || !cls->isStructOrUnion()) return "-";
     if (obj->unqualified() != cls) return "by value, from another class, a base or what the read does not name";
     if (!cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase()) return "by value, of a class incomplete, polymorphic or with a virtual base";
-    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
+    bool param = deref;     // `*p`, `p[i]`, `*this`: an lvalue copied, never the named return value
+    std::string name;
+    for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
+        if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param, name = (*returnFrames_)[k].name;
+    // R5 (m8r5k25): the function door's local `Str<C> r(a); return r;` the replay's nrvoNamed does not choose - copied as a parameter is.
+    const bool copiedLocal = bodyOpen_ != static_cast<std::size_t>(-1) && what == Parser::Resolved::Local && !param && !name.empty() &&
+                             p_.nrvoNamed(bodyOpen_) != name;
+    if (!copiedLocal && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
         return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
     // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
     // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.
     if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && readReturns_->unqualified() != cls &&
         (deref || declared == nullptr || declared->isReference()))
         return "by value, the read's own class copied from `*this` or a reference, whose read lays a local the replay does not";
-    bool param = deref;     // `*p`, `p[i]`, `*this`: an lvalue copied, never the named return value
-    for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
-        if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param;
     if (what != Parser::Resolved::Local && what != Parser::Resolved::This) return "by value, of what is no local, parameter or `this`";
-    if (!param) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
+    if (!param && !copiedLocal) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
     if (!cls->nonTrivialCopy()) return cls->hasDestructor() ? "by value, a class with a destructor copied by its bytes" : std::string();
     const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
     const Signature *mv = p_.classes_.moveConstructorOf(cls), *use = xvalue && mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
@@ -3200,12 +3208,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool named = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
-            const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair;     // prvaluePair asks Binary itself
             const std::string &spelt = p_.syntaxTree_.text(id);
+            // R5 (m8r5k25): `r += b`, a compound assignment over a class lvalue - its operator as a binary one's (boundOperator).
+            const bool compound = n.kind == Kind::Assign && n.count == 2 && spelt != "=" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+            const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair || compound;     // prvaluePair asks Binary itself
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
                                boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
-            std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
+            std::string why = n.kind == Kind::Assign && !compound ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
                             : deref ? boundUnary(id, s, classBound, calls, members)
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
@@ -3213,7 +3223,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 requests->push_back(id);
                 why.clear();
             }
-            if ((deref || pair) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
+            if ((deref || pair || compound) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
