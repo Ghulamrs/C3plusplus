@@ -16318,3 +16318,66 @@ lane's census past the hour if absent. **Owed:** the census by part (REF and NEW
 handover lacks them; run.sh plain, typed.sh and overload.sh both ways where the handover lacks them; names.sh for the probe
 (its .nonames stands); to Linux the FULL self-compile (the parser and Sema's typing changed), run.sh both, subst.sh with the
 ceiling, identical four targets, g++ -Werror, the static gates.
+## R5: a class temporary of a member type binding a scalar prvalue - map's `value_type(k, V())` (m8r5e38), 2026-12-09
+
+On m8r5e37's 32cd67d4 (`T()` a prvalue). constructorFor asks bindsAsItIs with `temporaries`: a `const T &` or `T &&` parameter
+binds a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5) - pair's best for `value_type(k, V())` is
+`(const T1 &, T2 &&)`. **x86_64-linux, falling back 4,585 -> 4,585 (members 2,345 -> 2,345; -check census = REF 98871874 in every
+part: 106,232, members 62,639, classes 82,082 / 0 replayed, frame differ 0 (64,572), made differ 0 (129,144)).** The 202 row passed
+the constructor and split in two at the next doors, both the same expression `insertUnique(value_type(k, V()), &made)` (map:99) /
+`insertNew(value_type(k, V()))` (unordered_map:69): 105 "a member call on a bound class over an argument the read does not type
+here (... returning an rvalue reference or nothing)" - a class temporary passed to a member call (Templates 9, C6xPipe 6, Classes 5);
+97 "a class temporary of a member type whose destructor is not public or not used yet" (4 -> 101; Templates 9, C6xPipe 4, Parser 4) -
+pair<const string, V>'s destructor not used there. Neither makes a body alone; next: a class prvalue as a member call's argument.
+Probe template-subst-mapindex (map and unordered_map operator[], and Table<K,V>'s `value_type(k, V())`; hand-written .expected =
+g++'s; NEW right -O0/1/2 plain and flag). **Found, not mended: a member body `value_type made(value_type(k, V()));` - a local
+direct-initialised from a member-type temporary - is unread under the flag ("expected ''", a class-members unread in subst.sh; REF not
+asked); the probe writes `const value_type made = value_type(k, V());`.**
+Gates (Linux, g++ -Werror): run.sh 1,513 / 0 plain and flag; typed.sh 1,138 / 0 both; FULL self-compile stage 0 102 of 102 (178 s);
+exclusions 0 uncited / 0 stale (five citations re-pointed), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012),
+replay-residue rc 0, ide up to date; subst.sh 0 failed NEW and REF (cases 18 unread under 18, no probe line changed); identical vs REF
+plain and under the flag, four targets, 0 differ (10,323 and 6,882 compared each way). Owed to Windows: names.sh for template-subst-mapindex, cl /W4 /WX,
+overload; clang's .expected. No accepted lines, no wave-expected rows.
+
+### R5: the 202 row - a class prvalue as a member call's argument (m8r5e39), 2026-12-09
+
+On m8r5e38's 4ebcb0fc (REF main 98871874). memberCallOn now takes memberTypeTemporary's class prvalue as an argument (callArgTypes'
+`temporaries`, a member call's alone), a `C &&` candidate beside `const C &` ([over.ics.rank]/3.2.3 picks `C &&`), and bindsAsItIs binds
+a class prvalue by the temporary it is; memberTypeTemporary notes any public destructor used, as the replay's temporary uses it (was the
+injected name's alone). Probe template-subst-memberprvalue (ledger; hand-written .expected = g++'s): `keep_.put(value_type(k, v))` is
+made, frame equal; `keep_.put(value_type(k, V()))` was made with frame differ 2 - the replay lays a V-typed slot for V()'s reference
+temporary inside the class temporary that the read does not (map:97 likewise) - so that sub-shape is **refused by name**: "a class
+prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart". The census row is all that sub-shape:
+m8r5e38's 105 + 97 are one row of 202 under the new name (map:99 insertUnique, unordered_map:69 insertNew; their `V()`). Next: lay the
+read's slot for a scalar prvalue's reference temporary inside a class temporary passed as an argument, as the replay does.
+-check census NEW = REF (over NEW's sources): 102 rc 0, falling back 106,233, members 62,640, classes 82,082 / 0 replayed, frame
+differ 0 (64,573), made differ 0 (129,146). Without -check: REF 4,585 (members 2,345, functions 963, defaults 565, member-templates
+375, sfinae 239, constexpr-ahead 98); NEW the same, every part. Gates (Linux, g++ -Werror, NEW): FULL self-compile stage 0 102 of 102;
+typed.sh 1,139 / 0 and run.sh 1,514 / 0, plain and flag; subst.sh 0 failed; comments 0 over, memory-gate lower, ast-residue rc 0
+(ExprPtr 2012), replay-residue rc 0, ide up to date; five Templates.cpp citations re-pointed (+13), not re-checked. Not run (the hour):
+subst.sh REF, identical four targets, exclusions --check after the re-point. Owed to Windows: names.sh for template-subst-memberprvalue,
+cl /W4 /WX, overload; clang's .expected. No accepted lines, no wave-expected rows.
+
+### R5: the 202 row - the read lays a class temporary's bound scalar prvalue (m8r5e42), 2026-12-09
+
+On m8r5e39's 75ff6f87 (REF main 98871874). layFrame's 'T' (a member-type class temporary) now lays, past its guard flag, one slot for
+each scalar prvalue argument its constructor binds by reference (Templates::prvaluesBound; the referent's type, in parameter order, as
+completeCall's bindReference lays it inside constructTemporary), and callArgTypes keeps m8r5e39's refusal for a class referent alone.
+The probe template-subst-memberprvalue's add() is now made: 8 members covered, frame 8 equal, made 8 equal (were 6, the 2 refused).
+The census then showed 62 frames apart, all include/map:97 - map<string,int/long/unsigned long>, map<Term,..>, map<pair<..>,int>: a
+pair<const K, V> whose destructor is implicit and non-trivial; the read's step 10 of 14 lays a slot no local names where the replay's
+10 of 13 gives one back ("f@17 f@96 e@96": the replay lays no block's cleanup slot there) - so that sub-shape is **refused by name**: "a
+class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays
+apart" (102). Of the 202, 26 are made; 102 the new name; the rest reach "a member that is no data member of a bound class reached by
+name; its object a local or parameter of no class" (86 in all). Next: why the replay lays no cleanup slot for map:97 with an implicit
+destructor where it does for Item's written one (the 102).
+-check census (over NEW's sources) REF: 102 rc 0, falling back 106,236, members 62,642, classes 82,082 / 0 replayed, frame differ 0
+(64,575), made differ 0 (129,150); NEW: the same falling back and members, frame differ 0 (64,601), made differ 0 (129,202), covered
+60,394 -> 60,420. **Without -check: REF 4,585 -> NEW 4,559, members 2,345 -> 2,319** (functions 963, defaults 565, member-templates
+375, sfinae 239, constexpr-ahead 98, each equal). Gates (Linux, g++ -Werror, NEW a0b24543 + the re-point): FULL self-compile stage 0
+102 of 102 (182 s); probe g++ = .expected, NEW right -O0/1/2 plain and flag (ledger 0); exclusions 0 uncited / 0 stale (five
+Templates.cpp citations re-pointed, +11), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0,
+ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 under the flag at -O0 and -O2; "4 counts are below
+the record" in bodies self, not re-recorded); run.sh plain 1,514 / 0. Not run (the hour): typed.sh plain, anything on REF but its
+censuses, identical four targets.
+Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.

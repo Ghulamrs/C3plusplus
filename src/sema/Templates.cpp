@@ -1127,6 +1127,7 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
     const std::string &op = st.text(a);
     if (k == syntax::Kind::Paren && st.node(a).count == 1) return argumentCategory(st, st.child(a, 0));
     if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit) return 0;
+    if (k == syntax::Kind::Cast && st.node(a).count == 0) return 0;     // `T()`, no operand: a prvalue ([expr.type.conv]/2)
     if (k == syntax::Kind::Unary && st.node(a).count == 1) return op == "*" ? 1 : op == "&" || op == "-" || op == "+" || op == "!" || op == "~" ? 0 : -1;
     if (k == syntax::Kind::Member && st.node(a).count == 1)      // `p->m` names an object; `o.m` one where `o` is a name
         return op.compare(0, 2, "->") == 0 || (op.compare(0, 1, ".") == 0 && st.node(st.child(a, 0)).kind == syntax::Kind::Name) ? 1 : -1;
@@ -1205,13 +1206,25 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                                    std::vector<const Type *> *argTypes, std::uint32_t first) {
+                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries) {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::uint32_t c = first; c < st.node(call).count; c++) {
         const syntax::NodeId a = st.child(call, c);
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
+        const std::map<std::uint32_t, std::size_t>::const_iterator made = calls != nullptr ? calls->find(a.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
         const Type *t = nullptr;
-        if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
+        if (temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && made != calls->end() && boundTemporary(made->second) != nullptr) {
+            const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
+            for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
+                if (ctor.params[q]->isReference() && !ctor.params[q]->referent()->unqualified()->isScalar() &&     // m8r5e42: a scalar's laid
+                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
+                    return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
+            const Signature *dt = p_.destructorOf(boundTemporary(made->second));     // m8r5e42: map:97's frame apart at its block's end
+            if (dt != nullptr && dt->implicit && !prvaluesBound(a, made->second).empty())
+                return "a class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays apart";
+            argTypes->push_back(boundTemporary(made->second));
+            continue;
+        } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
             t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
         } else if (st.node(a).kind == syntax::Kind::Call || ((st.node(a).kind == syntax::Kind::Unary || st.node(a).kind == syntax::Kind::Postfix) &&
@@ -1302,10 +1315,18 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
     return classBound;
 }
 
-// Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`.
-static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes) {
+// Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
+// with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
+static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false) {
     for (std::size_t k = 0; k < f.params.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+        // R5 (m8r5e39): a class prvalue (callArgTypes' temporaries) bound by the temporary it is, [dcl.init.ref]/5.2.1.1
+        if (!argTypes[k]->isReference() && given->isStructOrUnion() && f.params[k]->isReference() &&
+            (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
+            continue;
+        if (temporaries && !argTypes[k]->isReference() && given->isScalar() && f.params[k]->isReference() &&
+            (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
+            continue;
         if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
                                              (!given->isScalar() && f.params[k]->isRValueReference())
                                        : !f.params[k]->isScalar()) return false;
@@ -1626,7 +1647,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
-    if (injected && d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes
+    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
         p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
         *why = "a class temporary of a member type whose destructor is not public or not used yet";
@@ -2771,7 +2792,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (moved) return "a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for";
     }
     std::vector<const Type *> argTypes, given;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
     bool fresh = name == "operator()";     // step 28d: an operator() not used yet, over a class or a reference, as the body replayed before
@@ -2791,7 +2812,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
-            scalars = f.params[q]->isScalar() || (f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            const Type *to = f.params[q]->isReference() ? f.params[q]->referent()->unqualified() : nullptr;     // `C &&`: m8r5e39's
+            scalars = f.params[q]->isScalar() || (to != nullptr && (!f.params[q]->isRValueReference() || to->isStructOrUnion()));
             freshFunctor_ = freshFunctor_ || (fresh && !f.params[q]->isScalar());
             refs = refs || !f.params[q]->isScalar();
         }
@@ -4471,6 +4493,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     for (; k < read.size() && (!held || j < replay.size()); k++) {
         FrameEvent r = read[k];
         bool flagged = false;
+        std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
@@ -4503,6 +4526,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
             if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
             castOf = r.type, castAt = k;
+            if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
+                for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
+                    if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
+                        boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
             laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
@@ -4613,13 +4640,15 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
-        if (!flagged) continue;
-        const Type *flag = p_.types_.intType();
-        now.size = alignTo(now.size + flag->size(p_.target_), objectAlign(flag, p_.target_));
-        while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
-        if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != flag || replay[j].offset != now.size))
-            return "a temporary's guard flag: apart from the replay's";
-        if (held) j++;
+        if (flagged) bound.insert(bound.begin(), p_.types_.intType());     // the guard flag first, then bindReference's temporaries
+        for (std::size_t e = 0; e < bound.size(); e++) {
+            now.size = alignTo(now.size + bound[e]->size(p_.target_), objectAlign(bound[e], p_.target_));
+            if (objectAlign(bound[e], p_.target_) > now.align) { now.align = objectAlign(bound[e], p_.target_); if (nested == 0) *raised = now.align; }
+            while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
+            if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != bound[e] || replay[j].offset != now.size))
+                return flagged && e == 0 ? "a temporary's guard flag: apart from the replay's" : "a temporary's prvalue argument bound by reference: apart from the replay's";
+            if (held) j++;
+        }
     }
     while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
     if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
@@ -5262,7 +5291,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))
+    if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes, true))
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();
@@ -9343,6 +9372,17 @@ const Type *Templates::boundTemporary(std::size_t f) const {
     const std::vector<std::size_t> *ctors = s.owner.empty() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(s.owner));
     if (ctors == nullptr || std::find(ctors->begin(), ctors->end(), f) == ctors->end()) return nullptr;
     return p_.lookup_.findTypedef(s.owner);
+}
+
+// R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot.
+std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::size_t f) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Signature &ctor = p_.lookup_.functions_[f];
+    std::vector<const Type *> out;
+    for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++)
+        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() &&
+            argumentCategory(st, st.child(call, static_cast<std::uint32_t>(q + 1))) == 0) out.push_back(ctor.params[q]->referent()->unqualified());
+    return out;
 }
 
 const Type *Templates::temporarySignature(std::size_t f) const {
