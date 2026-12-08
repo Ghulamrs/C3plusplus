@@ -15900,3 +15900,20 @@ differ 0, defaults 838 = 568 refused + 270 "read inside a class".
 **Next, by name:** the 385 (templateUnder's enable_if default after exprPattern), then the 421 (`refuseUntypedMember` on an
 expression operand inside a default's read). **Not run (owed):** run.sh both, typed.sh both, subst.sh, identical four targets,
 static gates, REF's -check census; clang's .expected, cl, names.sh, overload.sh (Windows).
+
+## R5: the `::type` defaults row - d27's -check regression mended (m8r5e24, 2026-12-08)
+
+Branch m8-r5e24 = main c3f0612d + m8-r5d27 (REF = c3f0612d), Linux only (g++); log `boxkit/m8r5e24-handover.md`, scripts
+`boxkit/m8r5e24-{ship,chain,gate}.sh`. **Why the candidate dropped:** memberDefaultsRead also read a member template's defaults
+in a concrete class - under -check duration<double,milli> is replayed beside its read, and that replay's read (pattern mode)
+left duration's converting constructor template no candidate (Driver.cpp:1722; probe: only `duration()` and `duration(const
+double &)` listed). 7994295a reads a layered member template's defaults alone; a concrete class's are left to the replay. (A first
+theory - readClassBody restoring its enclosing state only on its normal way out - built and did not mend it; taken back.)
+**-check census, NEW 7994295a vs REF over the same sources: 102 rc 0 both, frame differ 0 (64,077 equal), made differ 0
+(128,154), falling back 106,191 both, defaults 995 both (all "read inside a class or a pattern"), every part equal.** Probe
+`template-subst-durationconv` (a converting ctor template whose `::` default sits under `||`, and chrono's own): g++ = the
+hand-written .expected, NEW right -O0/1/2 plain and flag. Static at 7994295a: memory-gate, ast-residue, replay-residue, ide 0;
+make comments 2 over (d27's two groups, mended in ce45b5b5, comments only); **exclusions 36 uncited / 36 stale - d27's Templates.cpp
+lines moved (TrialLeaf moved up), not re-pointed: owed.** **Not run (owed):** the census WITHOUT -check by part (see the handover
+for whether it finished), FULL self-compile, run.sh both, typed.sh both, subst.sh both, identical four targets; clang's .expected;
+to Windows: names.sh for the probe, cl, overload.sh. Slot waits of 7-15 min a job (m6dw83p's pre-gate on the box) took the hour.
