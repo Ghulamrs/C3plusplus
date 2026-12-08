@@ -4428,13 +4428,18 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     constantsHeld(symbol, root < p_.definedBodies_.size() ? p_.definedBodies_[root] : syntax::NodeId(), body.start);
     // Where membersBuilt stopped, the body replays and its read is only held: with every guard's slot the replay lays.
     const std::size_t owed = guardsOwed(body, s);
-    const std::vector<FrameEvent> read = guardedFrame(readFrames_[body.start], stops.empty() ? guards.size() : owed);
+    std::vector<FrameEvent> read = guardedFrame(readFrames_[body.start], stops.empty() ? guards.size() : owed);
     if (read.empty() || replayed.empty()) { frameCensus_["member: no steps logged"]++; return; }
     if (stops.empty() && owed != guards.size()) frameCensus_["member: a guard membersBuilt did not ask (its list empty, a base's)"]++;
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
     int raised = 0;
     std::vector<int> laid;
     const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    const bool throws = b != bound_.end() && b->second.throws;     // m8r5e11: laid alone first, for its pads, then with the wrap's slot
+    if (throws && layFrame(read, std::vector<FrameEvent>(), s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
+                           &b->second).empty() && throwsWrapped(b->second, body.start, (stops.empty() ? guards.size() : owed) != 0))
+        read = guardedFrame(read, 1);
+    laid.clear();
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
                                        b != bound_.end() ? &b->second : nullptr);
     frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
@@ -4454,6 +4459,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     memberNamed(body, &own.back());
     if (owed != 0) own.back().setHasLandingPads(true);     // every guard the replay's assemble lays, where membersBuilt stopped too
     if (guardLaid_) own.back().setHasLandingPads(true);    // step 31b: a guarded placement new's newStorage cleanup region
+    if (throws && throwsWrapped(b->second, body.start, (stops.empty() ? guards.size() : owed) != 0)) own.back().setHasLandingPads(true);
     const std::string shell = shellApart(own.back(), made[at]);
     shellCensus_[shell.empty() ? "member: equal" : "member: differ: " + shell]++;
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
@@ -4660,15 +4666,20 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     int raised = 0;
     std::vector<int> laid;
     const bool guarded = guards != nullptr && !guards->empty();
-    const std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[sp.start], guards->size()) : readFrames_[sp.start];
+    std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[sp.start], guards->size()) : readFrames_[sp.start];
     const std::map<std::string, Bound>::const_iterator b = bound_.find(sp.symbol);
     *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid, b != bound_.end() ? &b->second : nullptr);
     if (!why->empty()) return *why = "the frame: " + *why, false;
+    // m8r5e11: [except.spec]/9's wrap, as wrapUp lays it where the body has no pads - its pointer slot, then the frame laid again
+    const bool wraps = member != nullptr && b != bound_.end() && throwsWrapped(b->second, sp.start, guarded);
+    if (wraps && !(*why = layFrame(frame = guardedFrame(frame, 1), std::vector<FrameEvent>(), s, startAlign, &raised, &laid, &b->second)).empty())
+        return *why = "the frame: " + *why, false;
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());
-    if (guarded || guardLaid_) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
+    if (guarded || guardLaid_ || wraps) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
     if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
+    if (wraps) p_.typeIndexFor(std::string()), p_.noexceptWraps_.insert(sp.symbol), p_.wrappedBodies_.insert(sp.symbol);
     p_.current_->functions.push_back(std::move(own.back()));
     for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
         if (p_.lookup_.functions_[q].symbol == sp.symbol) p_.lookup_.functions_[q].defined = true;
@@ -4698,6 +4709,13 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
     return out;
+}
+
+// m8r5e11: wrapUp's [except.spec]/9 wrap over a noexcept member whose deduced call may throw, where layFrame's last laid no pads.
+bool Templates::throwsWrapped(const Bound &b, std::size_t start, bool guarded) const {
+    const std::map<std::size_t, std::size_t>::const_iterator f = readFnAt_.find(start);
+    return b.throws && !guarded && !guardLaid_ && !ownedPads_ && !p_.target_.microsoftNames() && f != readFnAt_.end() &&
+           !readFns_[f->second].hasLandingPads();
 }
 
 // [except.spec]/9's wrap the replay gives a noexcept body whose read made no pads: mayThrow_ is cleared once per replayInlineBodies
@@ -8428,10 +8446,12 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             return "replayed: a function template's call its class's member of the name may hide";
     const std::string asked = requestAll(cls, &requests, s, &made->calls, nullptr);
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
-    // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap lays a slot its read never had.
+    // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap, which madeWithoutReplay lays (Itanium).
     for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
-        if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept)
-            return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
+        if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept) {
+            if (p_.target_.microsoftNames()) return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
+            made->throws = true;
+        }
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
     const std::string cast = castsAfter(s, &made->calls, casts);
