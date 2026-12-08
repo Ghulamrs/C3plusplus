@@ -15996,5 +15996,6 @@ direct-initialised from a member-type temporary - is unread under the flag ("exp
 asked); the probe writes `const value_type made = value_type(k, V());`.**
 Gates (Linux, g++ -Werror): run.sh 1,513 / 0 plain and flag; typed.sh 1,138 / 0 both; FULL self-compile stage 0 102 of 102 (178 s);
 exclusions 0 uncited / 0 stale (five citations re-pointed), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012),
-replay-residue rc 0, ide up to date; subst.sh REF 0 failed. Owed to Windows: names.sh for template-subst-mapindex, cl /W4 /WX,
+replay-residue rc 0, ide up to date; subst.sh 0 failed NEW and REF (cases 18 unread under 18, no probe line changed); identical vs REF
+plain and under the flag, four targets, 0 differ (10,323 and 6,882 compared each way). Owed to Windows: names.sh for template-subst-mapindex, cl /W4 /WX,
 overload; clang's .expected. No accepted lines, no wave-expected rows.
