@@ -15976,5 +15976,8 @@ use by name; 20 read inside a class; 4 the declaration's read refused it - (b) a
 239 -> 139; members 2,838, functions 963, constexpr-ahead 98 unchanged; no part above REF's. **-check census:** 102 rc 0,
 frame differ 0 (64,077 equal = REF), made differ 0 (128,154 = REF), classes 82,086 / 0 replayed; falling back 106,192 (sfinae
 35,325, one above REF's 35,324; every other part = REF). Gates: FULL self-compile 102/102 (190 s); typed.sh plain and subst
-1138/0 (the probe the +1). **Not run in the hour (owed):** run.sh both, subst.sh, static gates, identical four targets both
-ways, the -check sfinae +1's cause, clang's .expected and Windows names.sh/cl/overload.sh for template-subst-enableifqualified.
+1138/0 (the probe the +1); run.sh plain and subst rc 0; subst.sh 0 failed (2 counts below the record, not re-recorded); static
+(exclusions 0/0, comments 0, memory-gate lower, ast-residue rc 0 ExprPtr 2012, replay-residue 15, ide up to date); identical vs
+REF x86_64-windows and x86_64-linux -O0/1/2: plain 10,323 compared 0 differ, -templates=subst 10,323 0 differ. **Owed:**
+identical arm64-darwin and tms6747 both ways, the -check sfinae +1's cause, clang's .expected and Windows
+names.sh/cl/overload.sh for template-subst-enableifqualified.
