@@ -198,9 +198,6 @@ public:
     // **-dump=typed** (R12): every body the census finds, typed; a node a line - kind, parts, text, type, record, folded value.
     static std::string dump(Parser &p, const Program &program);
     static Census census(const Parser &p, const Program &program);
-    // [expr.cond]/7: `c ? p : 0` - the pointer arm's type when the other is a literal 0 or a nullptr_t, else null.
-    static const Type *pointerBesideNull(const syntax::Tree &st, syntax::NodeId cond, const Type *x, const Type *y);
-    static bool zeroLiteral(const syntax::Tree &st, syntax::NodeId id);     // an integer literal whose value is 0
     // Facts of a function's declaration the lowering is told (M3b.1): its return type as written, and whether its body is a try.
     TypeId declaredReturn(syntax::NodeId fn) const;
     bool wrappedBody(const std::string &symbol) const;

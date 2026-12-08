@@ -456,7 +456,7 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
             if (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()) x = p_.decayedType(x), y = p_.decayedType(y);
             if (x->unqualified() == y->unqualified()) return x->unqualified();
             if (x->isArithmetic() && y->isArithmetic()) return p_.usualArithmetic(x, y);
-            if (const Type *p = pointerBesideNull(st, id, x, y)) return p;
+            if (Templates::pointerBesideNull(st, id, x, y) != nullptr) return Templates::pointerBesideNull(st, id, x, y);
             // [expr.cond]/3: an arm the parser converted to the other arm's class meets it there.
             for (std::uint32_t arm = 1; arm <= 2; arm++)
                 if (isClass(parts[3 - arm]) && convertedTo(st.child(id, arm), *parts[3 - arm]->unqualified())) return parts[3 - arm]->unqualified();
@@ -877,19 +877,6 @@ bool Typer::convertedTo(syntax::NodeId arm, const Type &c) const {
     const std::unordered_map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator i = p_.convertedBuilt_.find(arm.v);
     if (i == p_.convertedBuilt_.end() || i->second.signature == nullptr || !i->second.signature->isFunction()) return false;
     return i->second.signature->params().size() == 2 && i->second.signature->params()[0]->pointee()->unqualified() == &c;
-}
-
-const Type *Typer::pointerBesideNull(const syntax::Tree &st, syntax::NodeId cond, const Type *x, const Type *y) {
-    if (x->isPointer() && (y->isNullPtr() || zeroLiteral(st, st.child(cond, 2)))) return x->unqualified();
-    if (y->isPointer() && (x->isNullPtr() || zeroLiteral(st, st.child(cond, 1)))) return y->unqualified();
-    return nullptr;
-}
-
-bool Typer::zeroLiteral(const syntax::Tree &st, syntax::NodeId id) {
-    std::string x = st.node(id).kind == syntax::Kind::IntLit ? st.text(id) : std::string();
-    while (!x.empty() && std::string("uUlL").find(x.back()) != std::string::npos) x.pop_back();
-    if (x.size() > 2 && x[0] == '0' && std::string("xXbB").find(x[1]) != std::string::npos) x.erase(0, 2);
-    return !x.empty() && x.find_first_not_of('0') == std::string::npos;
 }
 
 bool Typer::argumentCopy(syntax::NodeId id, TypeId cls, std::string &symbol, TypeId &signature, bool &elided) const {
