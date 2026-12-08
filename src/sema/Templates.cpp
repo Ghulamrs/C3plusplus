@@ -1195,7 +1195,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const std::map<std::uint32_t, std::size_t>::const_iterator made = calls != nullptr ? calls->find(a.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
         const Type *t = nullptr;
         if (temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && made != calls->end() && boundTemporary(made->second) != nullptr) {
-            argTypes->push_back(boundTemporary(made->second));     // R5 (m8r5e39): memberTypeTemporary's class prvalue, as it is
+            const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
+            for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
+                if (ctor.params[q]->isReference() && argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
+                    return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
+            argTypes->push_back(boundTemporary(made->second));
             continue;
         } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
