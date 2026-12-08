@@ -15463,4 +15463,9 @@ clang plain and `-templates=subst`, .s flag = plain O0-2 gnu and masm; its 19 me
 back 9 -> 4. **Census (x86_64-windows, -check, REF's sources): NEW = REF 105,950** (members 62,431, classes 81,666 / 0, frame 0, made
 0, 102 rc 0). The row's bodies move past the `new` to the call after it: "a dependent-name call of a member returning a class or a
 reference" 335 -> 713, "... a call whose function the body and the read have not chosen; its callee a dependent name" 301 -> 661 -
-the next rows (__tree's and __hash_table's insert after the node is made).
+the next rows (__tree's and __hash_table's insert after the node is made). Without -check NEW = REF 11,414. Gates on 444a6aef: cl
+/W4 /WX 0; run.sh plain and flag rc 0; overload.sh 46/46 both; typed.sh plain 1101/0, **flag 1100/1 - template-subst-classnew, "the
+census or a copied record"**; excl 7/7 moved lines (re-pointed b57f778b, not re-checked). **Withdrawn a5957431 (src/ = fd58f2b3): a gate
+below REF and the measure unmoved.** **Owed:** typed.sh's flag failure on the probe (the made `new`'s typed record against the
+replay's), then ea885b94..b57f778b again with the next row (the call after the `new`); Linux (Itanium's 'H'). No accepted lines, no
+wave-expected rows.
