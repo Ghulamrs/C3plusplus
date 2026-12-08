@@ -4602,6 +4602,47 @@ void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
     memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, c->second);
 }
 
+// R5 (m8r5k8): foldUnder's operators over constantOf's leaves and int literals, each value in int; a `sizeof` leaf is unsigned,
+// so a value below 0 beside one refuses rather than fold as int would.
+bool Templates::madeConstant(const Bound &b, syntax::NodeId id, int depth, bool *sized, long long *out) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::Node n = st.node(id);
+    const std::string op = st.text(id);
+    bool has = false;
+    long long a = 0, c = 0;
+    if (depth > 64) return false;
+    *out = constantOf(&b, id, &has);
+    if (n.kind == syntax::Kind::Sizeof) *sized = true;
+    if (has) {
+    } else if (n.kind == syntax::Kind::IntLit) {
+        const std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator lit = p_.literalTokens_.find(id.v);
+        if (lit == p_.literalTokens_.end()) return false;
+        const Token &t = lit->second.token;
+        if (t.kind != TokenKind::Num || t.isFloat || t.isChar || t.suffixU || t.suffixL || t.suffixLL || t.value < 0) return false;
+        *out = t.value;
+    } else if ((n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary) && n.count == 1) {
+        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a)) return false;
+        if (n.kind == syntax::Kind::Paren || op == "+") *out = a;
+        else if (op == "-") *out = -a;
+        else if (op == "!") *out = !a;
+        else return false;
+    } else if (n.kind == syntax::Kind::Binary && n.count == 2) {
+        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a) || !madeConstant(b, st.child(id, 1), depth + 1, sized, &c)) return false;
+        if ((op == "/" || op == "%") && (c == 0 || (a == INT_MIN && c == -1))) return false;
+        if (op == "+") *out = a + c; else if (op == "-") *out = a - c; else if (op == "*") *out = a * c;
+        else if (op == "/") *out = a / c; else if (op == "%") *out = a % c;
+        else if (op == "&") *out = a & c; else if (op == "|") *out = a | c; else if (op == "^") *out = a ^ c;
+        else if (op == "<") *out = a < c; else if (op == ">") *out = a > c; else if (op == "<=") *out = a <= c;
+        else if (op == ">=") *out = a >= c; else if (op == "==") *out = a == c; else if (op == "!=") *out = a != c;
+        else if (op == "&&") *out = a && c; else if (op == "||") *out = a || c;
+        else return false;
+        if (*sized && (a < 0 || c < 0)) return false;
+    } else {
+        return false;
+    }
+    return *out >= (*sized ? 0 : INT_MIN) && *out <= INT_MAX;
+}
+
 // R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding (constantOf), made from
 // its read; what folds to no constant, a constructor's steps, and a value no integer return holds replay, by name.
 std::string Templates::constexprMade(const PendingBody &body, const std::string &symbol, long long *out) const {
@@ -4618,9 +4659,9 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
     const syntax::NodeId block = n > 0 ? st.child(fn->second, n - 1) : syntax::NodeId();
     if (!block.valid() || st.node(block).count != 1 || st.node(st.child(block, 0)).kind != syntax::Kind::Return ||
         st.node(st.child(block, 0)).count != 1) return no + "a body other than one return of a value";
-    bool has = false;
-    const long long v = constantOf(&b->second, st.child(st.child(block, 0), 0), &has);
-    if (!has) return no + "a return the typed tree folds to no constant";
+    bool sized = false;
+    long long v = 0;
+    if (!madeConstant(b->second, st.child(st.child(block, 0), 0), 0, &sized, &v)) return no + "a return the typed tree folds to no constant";
     const Type *t = r->unqualified();
     const int size = t->size(p_.target_);
     if (t->isBool()) return *out = v != 0 ? 1 : 0, std::string();
