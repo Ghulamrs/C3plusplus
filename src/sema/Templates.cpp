@@ -1197,7 +1197,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         if (temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && made != calls->end() && boundTemporary(made->second) != nullptr) {
             const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
             for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
-                if (ctor.params[q]->isReference() && argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
+                if (ctor.params[q]->isReference() && !ctor.params[q]->referent()->unqualified()->isScalar() &&     // m8r5e42: a scalar's laid
+                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
                     return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
             argTypes->push_back(boundTemporary(made->second));
             continue;
@@ -4370,6 +4371,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     for (; k < read.size() && (!held || j < replay.size()); k++) {
         FrameEvent r = read[k];
         bool flagged = false;
+        std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
@@ -4402,6 +4404,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
             if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
             castOf = r.type, castAt = k;
+            if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
+                for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
+                    if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
+                        boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
             laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
@@ -4512,13 +4518,15 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
-        if (!flagged) continue;
-        const Type *flag = p_.types_.intType();
-        now.size = alignTo(now.size + flag->size(p_.target_), objectAlign(flag, p_.target_));
-        while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
-        if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != flag || replay[j].offset != now.size))
-            return "a temporary's guard flag: apart from the replay's";
-        if (held) j++;
+        if (flagged) bound.insert(bound.begin(), p_.types_.intType());     // the guard flag first, then bindReference's temporaries
+        for (std::size_t e = 0; e < bound.size(); e++) {
+            now.size = alignTo(now.size + bound[e]->size(p_.target_), objectAlign(bound[e], p_.target_));
+            if (objectAlign(bound[e], p_.target_) > now.align) { now.align = objectAlign(bound[e], p_.target_); if (nested == 0) *raised = now.align; }
+            while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
+            if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != bound[e] || replay[j].offset != now.size))
+                return flagged && e == 0 ? "a temporary's guard flag: apart from the replay's" : "a temporary's prvalue argument bound by reference: apart from the replay's";
+            if (held) j++;
+        }
     }
     while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
     if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
@@ -9234,6 +9242,17 @@ const Type *Templates::boundTemporary(std::size_t f) const {
     const std::vector<std::size_t> *ctors = s.owner.empty() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(s.owner));
     if (ctors == nullptr || std::find(ctors->begin(), ctors->end(), f) == ctors->end()) return nullptr;
     return p_.lookup_.findTypedef(s.owner);
+}
+
+// R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot.
+std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::size_t f) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Signature &ctor = p_.lookup_.functions_[f];
+    std::vector<const Type *> out;
+    for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++)
+        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() &&
+            argumentCategory(st, st.child(call, static_cast<std::uint32_t>(q + 1))) == 0) out.push_back(ctor.params[q]->referent()->unqualified());
+    return out;
 }
 
 const Type *Templates::temporarySignature(std::size_t f) const {
