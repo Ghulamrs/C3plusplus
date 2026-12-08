@@ -2169,8 +2169,8 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const syntax::Node n = p_.syntaxTree_.node(id);
     if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 1) return false;
     const Parser::NewFacts &f = i->second;
-    if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.ctor.empty() ||
-        f.bytesCopied || !f.vectorLoop.empty() || !readId(f.made->unqualified(), nullptr, nullptr))
+    if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
+        !f.vectorLoop.empty() || !(readId(f.made->unqualified(), nullptr, nullptr) || p_.dependentType(f.made)))
         return false;
     const Substitution m = need(s, f.made);
     const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
