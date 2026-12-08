@@ -16381,3 +16381,22 @@ ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 u
 the record" in bodies self, not re-recorded); run.sh plain 1,514 / 0. Not run (the hour): typed.sh plain, anything on REF but its
 censuses, identical four targets.
 Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
+
+## R5: a C-style cast to its operand's own type - algorithm's `(long)(to - from)` (m8r5e48), 2026-12-09
+
+Branch m8-r5e48 at w85 28ac9523 (REF), Linux only (g++); log `boxkit/m8r5e48-handover.md`, scripts `boxkit/m8r5e48-{ship,chain,chain2,gate}.sh`.
+**REF's functions rows (-check, x86_64-linux, units):** 235 std::forward's explicit argument (parked); 170 + 68 a member call on a name
+the read did not resolve (string:501/508/516, held); 83 a class local over the parameters beside a converting constructor (string:531's
+`basic_string<C> r(a)`, held); 55 a pack or template parameter bound by name (make_owned, make_shared, function's `==`: each body waits
+on the parked forward row); **44 a cast to its operand's own type, C-style to a scalar** (Templates 8, C6xPipe 6, C6xSelect 4 -
+include/algorithm:126/138/141/166/213/238 `(long)(to - from)`: ptrdiff_t is long on Itanium); 42 a cast over an operand not typed a
+scalar (`(bool)a` of unique_ptr, shared_ptr, function - memory:53/54/107/108, functional:92/93). **The change (valueCast, +1 line):** a
+scalar cast to its operand's own type whose operand is a binary (a prvalue) is made - the lowering converts it to itself; a pointer cast
+and a cast of an lvalue keep the refusal. **Measure: x86_64-linux falling back 3,374 -> 3,374, functions 801 -> 801; nothing made in
+the self-host** - the 44 bodies move whole to their next door, the calls over a comparator class: 30 "a deduced call of a function over
+a class, a default, or a reference that binds no local as it is" (a new row) and 14 "a deduced call beside a candidate over a class
+that takes a temporary, whose converting constructors the read does not ask". -check NEW vs REF over the same sources: 106,178 both,
+functions 5,144 both, frame differ 0 (65,093), made differ 0 (130,186), classes 82,086 / 0 replayed, 102 rc 0. Probe
+template-subst-castself (span/half over int * and const char *, twice<T> over int and long; hand-written .expected = g++'s): 6 functions
+covered, frame 6 equal, made 6 equal; NEW right -O0/1/2 plain and flag; no -check falling back 0. Next: the 30 - std::sort's deduced
+calls over a comparator class by value.
