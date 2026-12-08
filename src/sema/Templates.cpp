@@ -4089,7 +4089,7 @@ static const char *frameStepName(char kind) {
     case 'o': return "a synthesised frame"; case 'c': return "the frame it closed into"; case 'd': return "a local";
     case 'a': return "a slot no local names"; case 'f': return "a slot given back"; case 'S': case 'R': return "the sret slot";
     case 'V': return "the variadic save area"; case 'e': return "the frame's size"; case 'b': return "a block";
-    case 'K': return "a return's slot";
+    case 'K': return "a return's slot"; case 'W': return "a block's cleanup slot";
     }
     return "a step the check does not know";
 }
@@ -4174,8 +4174,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (owned.back().empty() || u == nullptr || u->isVoid()) continue;
             r.kind = 'a';
         }
+        if (r.kind == 'W') {     // R5-e: a block's end where it declared such a local: wrapCleanups' exception pointer (Itanium's)
+            bool mine = false;
+            for (const int o : owned.back()) mine = mine || o > r.serial;
+            if (!mine || p_.target_.microsoftNames()) continue;
+            r.kind = 'a', r.serial = 0;
+        }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
-        while (held && j < replay.size() && replay[j].kind == 'K') j++;     // a replay's 'K' marks nothing: its slot, if any, is laid
+        while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;     // a replay's marks: its slots are laid
         if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
@@ -4244,9 +4250,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
     }
-    while (held && j < replay.size() && replay[j].kind == 'K') j++;
+    while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
     if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
-    while (held && j < replay.size() && replay[j].kind == 'K') j++;
+    while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
     if (held && (k != read.size() || j != replay.size())) return "the read's " + std::to_string(read.size()) + " steps against the replay's " + std::to_string(replay.size());
     if (passed > 0) frameCensus_["passed over: a replay's nested frame, closed, the outer frame put back at its size"] += passed;
     *laidOut = laid;

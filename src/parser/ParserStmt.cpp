@@ -1449,6 +1449,7 @@ Kept Parser::block(bool functionTry) {
     // on the way in.
     const std::size_t usingAtEntry = lookup_.usingNamespaces_.size();
     const std::size_t aliveAtEntry = alive_.size();
+    const int serialAtEntry = localSerial_;     // R5-e: the locals this block declares are past it (layFrame's 'W')
     bool isBody = atFunctionBody_;
     atFunctionBody_ = false;
     // The regions of a function body reach back to its by-value parameters
@@ -1500,6 +1501,9 @@ Kept Parser::block(bool functionTry) {
     // A read's block of `new (p) T(x)` and no cleanup: the slot wrapCleanups lays where one binds to a guard (layFrame's 'H').
     if (patternBody_ && placedHere_ && built.empty() && handlerResumeLabel_.empty() && tryChainLabel_.empty())
         logFrame('H', types_.pointerTo(types_.get(Kind::Void)), 0, frameSize_, placedGroup_);
+    // R5-e: a block end with no cleanup, where a local of a dependent class may be destructible: wrapCleanups' slot, if so
+    if (built.empty() && handlerResumeLabel_.empty() && tryChainLabel_.empty())
+        logFrame('W', types_.pointerTo(types_.get(Kind::Void)), 0, frameSize_, serialAtEntry);
     placedGroup_ = groupOuter, placedHere_ = placedOuter;
 
     if (!built.empty()) {
