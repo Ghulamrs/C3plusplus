@@ -1616,10 +1616,10 @@ bool Parser::expandPackValues(TemplateArg &a) {
     return true;
 }
 
-// R2, slice 4b: type default `p`, just skipped, read once as a pattern - in its template's scope, the earlier parameters (4c:
-// values and templates too) standing for themselves, in a layer of its own; null with `p.defUnread` the reason where it is not.
 static const char *const defaultInClass ="read inside a class or a pattern, its parameters numbered apart";
 
+// R2, slice 4b: type default `p`, just skipped, read once as a pattern - in its template's scope, the earlier parameters (4c:
+// values and templates too) standing for themselves, in a layer of its own; null with `p.defUnread` the reason where it is not.
 const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool makesNothing) {
     for (std::size_t k = 0; k < earlier.size() && p.defUnread == nullptr; k++)
         if (earlier[k].isPack) p.defUnread = "a pack before it";
@@ -1630,9 +1630,8 @@ const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, T
 }
 
 // R5: member template `mt`'s type defaults, refused inside the class alone, read once its own parameters stand as `self` does -
-// after the class's in a class read (templateUnder substitutes the class layer), from 0 where the class's binding holds no stand-in.
+// after the class's in a class read (templateUnder substitutes the class layer); a concrete class's replay leaves them to it (m8r5e24).
 void Parser::memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *> &self) {
-    // A concrete class's replay (-check's beside a read) is left to the replay: its read in pattern mode dropped duration's ctor (m8r5e24).
     if (!tmpl_.substitute_ || !mt.layered) return;
     for (std::size_t i = 0; i < mt.params.size(); i++) {
         TemplateParam &p = mt.params[i];
