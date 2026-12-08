@@ -826,7 +826,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(sp.start);
     if (read == readBody_.end()) return *why = "replayed: no body read at the declaration", false;
     const std::map<std::size_t, std::size_t>::const_iterator fn = readFnAt_.find(sp.start);
-    if (fn != readFnAt_.end() && readFns_[fn->second].isStatic() && !p_.inUnnamedNamespace_)     // R5 (m8r5e43): SsaLoops.cpp's place<>
+    // R5 (m8r5e43): SsaLoops.cpp's place<>; a written `static` replays static wherever it is made (m8r5e45: Overload, ParserInit)
+    if (fn != readFnAt_.end() && unnamedRead_.count(sp.start) != 0 && !p_.inUnnamedNamespace_)
         return *why = "replayed: a function read internal (an unnamed namespace's) whose replay is defined outside it, with the linkage it has there", false;
     bool classByValue = false;     // R5-f (m8r5f4): returnsCopied asks each `return` once the binding is made
     for (std::size_t q = 0; q < b.types.size() && fn != readFnAt_.end(); q++)
@@ -4638,6 +4639,8 @@ void Templates::keepRead(std::size_t at, const Function &f) {
     g.setHasThis(f.hasThis()); g.setHasLandingPads(f.hasLandingPads()); g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec());
     if (p_.lastDefinedSpec_) specRead_.insert(at);
     else specRead_.erase(at);
+    if (p_.inUnnamedNamespace_) unnamedRead_.insert(at);
+    else unnamedRead_.erase(at);
 }
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
