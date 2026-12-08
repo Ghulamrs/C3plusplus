@@ -1387,7 +1387,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen, const std::vector<bool> *nulls) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls, bool losersBuilt) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1421,8 +1421,9 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
-    for (std::size_t k = 0; k < built.size(); k++)     // string:394's `substr(p, n).compare(s)`: frame differ, typed apart
-        if (built[k]) return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
+    // string:394's `substr(p, n).compare(s)`: frame differ, typed apart; a local's constructor (losersBuilt) converts only for the best.
+    for (std::size_t k = 0; k < built.size(); k++)
+        if (built[k] && (!losersBuilt || k == static_cast<std::size_t>(best))) return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
@@ -1662,7 +1663,7 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
-        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros)).empty()) return why;
+        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros, false, true)).empty()) return why;
     }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
@@ -5246,7 +5247,7 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls, bool converting) {
+                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
@@ -5259,7 +5260,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     if (set == nullptr) return what + " of a class with no constructor of its own";
     if (templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls, losersBuilt);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes))

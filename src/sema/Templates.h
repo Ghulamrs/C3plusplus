@@ -435,7 +435,8 @@ public:
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr);     // Overload::bestViable, or why not
+                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr,     // Overload::bestViable, or why not
+                           bool losersBuilt = false);     // a converting constructor may make a candidate the best outranks viable
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
     struct Needing;
@@ -619,7 +620,8 @@ public:
     std::size_t guardsOwed(const PendingBody &body, const Substituted &s) const;     // every such pad of a constructor, none stopping
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                               const std::vector<bool> *nulls = nullptr, bool converting = false);     // `nulls`: which arguments are a literal 0
+                               const std::vector<bool> *nulls = nullptr, bool converting = false,     // `nulls`: which arguments are a literal 0
+                               bool losersBuilt = false);
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
