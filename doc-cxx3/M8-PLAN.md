@@ -15876,3 +15876,24 @@ ExprPtr 2012, replay-residue 15, ide) rc 0, exclusions 0 uncited / 0 stale after
 re-recorded for the probe's bodies alone (class-members 14,452 -> 14,456, functions 4,260 -> 4,261; unread unchanged).
 **Owed:** to Windows: names.sh for the probe, cl /W4 /WX,
 overload. The 69 left are not examined. The 111 row untouched. No accepted lines, no wave-expected rows.
+
+## R5: the 'conditional' of two void or two lvalue arms (m8r5e35)
+
+m8-r5e35 at m8r5e31's fd3ec3dc (REF = fd3ec3dc; g++ builds; log `boxkit/m8r5e35-handover.md`, scripts
+`boxkit/m8r5e35-{ship,chain,gate}.sh`). The row at REF (-check, NEW's sources): 69 "a call a function template may answer over a
+'conditional' of two void or two lvalue arms". Split by a temporary print at the refusal (never committed): **one sub-shape,
+69 of 69** - `len_ < n ? len_ : n` at include/string:407 (basic_string::compareUnits, passed to `__cxx1_compare_n`), arms a
+`const unsigned long` lvalue (a member in a const function) and an `unsigned long` lvalue. cd779f95: conditionalArgument types
+lvalue arms of one scalar or enumeration type differing in const as [expr.cond]/4 does - an lvalue of the const one, the other
+binding to a reference to it; lvalue arms of two types as prvalues by /6 (the prvalue path's types); two void arms keep a refusal
+by name ("... of two void arms"), and a /6 type that does not exist another. The 1 "'new' arm" row (shared_ptr) stays refused.
+**THE MEASURE (x86_64-linux, 102 sources rc 0), without -check: falling back 5,254 -> 5,185 (-69), members 2,770 -> 2,701**;
+functions 963, defaults 809, member-templates 375, sfinae 239, constexpr-ahead 98, classes 82,073 / 0 replayed equal.
+**With -check: 0 replayed (82,082), frame differ 0 (equal 64,142 -> 64,211), made differ 0 (128,284 -> 128,422)**; the row 69 -> 0,
+all to covered (59,961 -> 60,030). Probe template-subst-condcv (compareUnits' shape, an lvalue result seen by overloading on
+`const U &`, int/short and pointer arms of two types): g++ = .expected (hand-written), NEW -O0/1/2 plain and flag right.
+Gates on cd779f95: FULL self-compile 102 of 102; run.sh 1,511 / 0 plain and flag; typed.sh 1,136 / 0 both; identical x86_64
+(windows + linux, -O0/1/2) 10,305 compared 0 differ plain and flag; static gates rc 0 (exclusions 0/0, comments, memory-gate
+lower, ast-residue ExprPtr 2012, replay-residue 15, ide); subst.sh 0 failed, 2 counts moved (the probe's bodies), re-recorded. Five EXCLUSIONS citations of Templates.cpp re-pointed (+2).
+**Owed:** clang's .expected for the probe; to Windows: names.sh for the probe, cl /W4 /WX, overload. No accepted lines, no
+wave-expected rows.
