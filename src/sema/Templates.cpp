@@ -8045,7 +8045,8 @@ const char *Templates::templateSame(const TemplateDecl &a, const TemplateDecl &b
         if (a.params[i].name != b.params[i].name || a.params[i].isPack != b.params[i].isPack || a.params[i].pos != b.params[i].pos ||
             a.params[i].type != b.params[i].type || a.params[i].typeOf != b.params[i].typeOf || a.params[i].isTemplate != b.params[i].isTemplate)
             return "its parameters";
-        else if (a.params[i].defBegin != b.params[i].defBegin || a.params[i].defEnd != b.params[i].defEnd || a.params[i].defPattern != b.params[i].defPattern ||
+        else if (a.params[i].defBegin != b.params[i].defBegin || a.params[i].defEnd != b.params[i].defEnd ||
+                 (a.params[i].defPattern != b.params[i].defPattern && (b.params[i].defPattern != nullptr || b.params[i].defUnread == nullptr)) ||     // R5: one the replay leaves to its use
                  a.params[i].defExpr != b.params[i].defExpr || a.params[i].defValued != b.params[i].defValued || a.params[i].defValue != b.params[i].defValue)
             return "its parameter's default";
     if (a.classParams.size() != b.classParams.size() || a.classBinding != b.classBinding || a.classValues != b.classValues) return "its class layer";
