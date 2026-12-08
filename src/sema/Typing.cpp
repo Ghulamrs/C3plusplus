@@ -110,9 +110,6 @@ TypedId Typer::node(syntax::NodeId id) {
     if ((type == nullptr || p_.dependentType(type)) && !binding_.empty() && p_.tmpl_.bound_.at(binding_).folds &&
         p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d: a static, its value in long long
         type = p_.types_.get(Kind::LongLong);
-    if (n.kind == syntax::Kind::New && n.count == 1 && !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
-        p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
-        type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
     if (n.kind == syntax::Kind::Var && p_.declaredTypes_.count(id.v) != 0) type = p_.types_.type(bound(TypeTable::id(p_.declaredTypes_.at(id.v))));
     if (scoped) scopes_.pop_back();
@@ -186,12 +183,6 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
-        if (!binding_.empty() && out.type.valid() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && p_.newFacts_.count(id.v) != 0 &&
-            p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr) {     // boundClassNew's: the read's Node<$T0> is need's class
-            const Type *was = p_.newFacts_.at(id.v).made, *now = p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made, *rt = p_.types_.type(out.type);
-            if (rt == was) out.type = TypeTable::id(now);
-            else if (rt == p_.types_.pointerTo(was)) out.type = TypeTable::id(p_.types_.pointerTo(now));
-        }
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
         if (!binding_.empty() && r->second.what == Parser::Resolved::Member)       // the offset the program's class lays it at
