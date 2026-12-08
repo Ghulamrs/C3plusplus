@@ -15431,3 +15431,22 @@ the flag: x86_64-windows + x86_64-linux 10,089 compared, arm64-darwin + tms6747 
 the .expected; NEW right -O0/1/2 plain and flag; its census falls back 3 (members 1, constexpr-ahead 2 - which member not read).
 Kept. **Owed:** the subst ceiling re-recorded (SUBST_RECORD=1); the probe's clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
 wave-expected rows.
+
+## R5: the defaults row - a member template's type default (m8r5d26, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Linux only (g++); log `boxkit/m8r5d26-handover.md`, scripts `boxkit/m8r5d26-{ship,chain,gate}.sh`.
+**The census of REF (`-check`):** defaults 975, ONE first reason - "replayed: a type: read inside a class or a pattern, its
+parameters numbered apart" (all "a type, deduced"): `typeDefaultRead` refused every default read in a class, `defaultMade` every
+member template's. **What changed:** `Parser::memberDefaultsRead` reads a member template's type default once in its class, its own
+parameters standing as the pattern read's `self` (after the class's in a class read; from 0 where the class binding holds no
+stand-in); `templateUnder` substitutes the class layer, else keeps the substitution's reason; `defaultMade` refuses a layered decl
+alone. **A default holding `::` is refused by name** ("a member template's default naming a member, read inside its class"): its read
+inside class `duration` left `duration` unread after it (include/chrono:61, Driver.cpp rc 1) - the leak not found in the hour.
+**THE MEASURE (x86_64-linux, no -check, 102 rc 0): NEW falling back 10,306, defaults 806 - every one the `::` shape** (the library's
+`class = typename enable_if<..>::type`); **REF over the same sources 10,306, every part equal** (members 7,241, functions 970,
+member-templates 377, sfinae-trials 242, constexpr-ahead 670, defaults 806; classes 81,700 / 0 both). So the self-host row is the enable_if shape
+whole, and this change makes none of it; the probe `template-subst-memberdefault` (`class R = T`, `class P = U *`, a plain
+class's two) makes 7 defaults, replays 2 (its enable_if ones); g++ prints the hand-written .expected, NEW right -O0/1/2 plain and
+under the flag. **Next, by name:** the leak a member default's read leaves in its class (chrono), then the enable_if default's
+class layer under `substitute` (the probe's two said "does not substitute" before the refusal). Owed: clang's .expected (no clang++
+on the box), cl, names.sh, overload.sh (Windows).
