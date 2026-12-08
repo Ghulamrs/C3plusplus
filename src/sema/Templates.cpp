@@ -1125,8 +1125,10 @@ int Templates::objectCategory(syntax::NodeId a) {
     const bool element = st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2;
     const syntax::NodeId of = element ? st.child(a, 0) : a;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(of.v);
-    if (st.node(of).kind != syntax::Kind::Name || r == p_.resolutions_.end()) return -1;
-    const Parser::Resolved::What w = r->second.what;
+    // R5 (m8r5k5): `o.m[i]`, `p->m[i]` - a member access's element, built in where the binding types the access a pointer or an array.
+    const bool access = element && st.node(of).kind == syntax::Kind::Member && st.node(of).count == 1;
+    if (!access && (st.node(of).kind != syntax::Kind::Name || r == p_.resolutions_.end())) return -1;
+    const Parser::Resolved::What w = access ? Parser::Resolved::Member : r->second.what;
     if (!element) return w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember || w == Parser::Resolved::Global ? 1 : -1;
     if (w != Parser::Resolved::Member && w != Parser::Resolved::StaticMember && w != Parser::Resolved::Global && w != Parser::Resolved::Local) return -1;
     const Type *b = p_.types_.type(Typer(p_).typeUnder(of, " argument"));
