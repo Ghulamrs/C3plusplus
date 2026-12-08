@@ -15805,3 +15805,36 @@ self 102 of 102; the 2 counts below the record are REF's, m8r5j2's owed re-recor
 both ways.** **Owed:** clang's .expected for the probe (g++'s here); to Windows: cl /W4 /WX, names.sh for the new probe (any
 .nonames), overload.sh, the Microsoft census. The next row: the 803 (a class returned by such a call - the made frame's slot for
 it). No accepted lines, no wave-expected rows.
+## R5: the 332 row - a dependent-name call of a member returning a reference (m8r5k13, 2026-12-08)
+
+Base m8-r5k10 6c7c81af (= **REF**), Windows only (cl), log `boxkit/m8r5k13-handover.md`, scripts `boxkit/m8r5k13-{wb,ws,wr}.sh`.
+**The row split (a DIAG build, 34404843, reverted by 8c480209; its -check census over REF's 102 sources = REF's: 105,977, members
+62,444, classes 81,666 / 0, frame 0, made 0):** all 332 are one sub-shape - an lvalue reference to a class returned, `<string>`'s
+appendUnits (string:117 202, :113 86, :162 35, :145 4, :164 2) and replaceUnits/append (:361, :343, :345 one each), the
+`basic_string &` that `+=` returns. No union, no incomplete class reached it.
+**dependentMemberCall** (691ee050) takes an lvalue reference returned - its referent's lvalue ([expr.call]/11), no slot laid, as
+memberCallWith's R5-b rule; its referent a scalar or a complete non-union class. An rvalue reference is refused by name; the row's
+text is now "returning a union or a class the binding does not complete". Five Templates.cpp citations +3, each line read.
+**Probe `template-subst-depref-member`** (9a8e10eb: `V &smaller(x)` bound to int and to a class with a destructor, `Span &`, a
+const `const V &` from a const body, and `+=` returning `grow(x)` - the bound class by reference, string's shape).
+**Not measured: the wave gate m6dw80g held GATE-WINDOWS-BUSY.txt from 10:30 past this lane's hour**, so the probe, the census
+NEW against REF (with and without -check), run.sh, typed.sh, overload.sh and excl on 9a8e10eb never ran; f 90899151 built with
+cl /W4 /WX 0 warnings. **Owed:** the probe's .expected (the box's clang) and every gate above on Windows, then Linux (Itanium,
+the full self-compile). No accepted lines, no wave-expected rows.
+
+## R5: the 332 row - measured (m8r5k14, 2026-12-08)
+
+Base m8-r5k13 e0393a45 (= **NEW**, 691ee050's code), REF m8-r5k10 6c7c81af, Windows only (cl), log `boxkit/m8r5k14-handover.md`,
+scripts `boxkit/m8r5k14-{wb,ws,wr}.sh`. Both built with cl /W4 /WX, 0 warnings. No src/ change in this round.
+**THE MEASURE (x86_64-windows census, no -check, over REF's 102 sources, rc 0): falling back REF 10,684 -> NEW 10,352 (-332):
+members 7,614 -> 7,282; functions 972, member-templates 377, defaults 808, constexpr-ahead 671, sfinae-trials 242 equal; classes
+81,666 / 0 replayed both.** -check NEW: 105,977, members 62,444, classes 81,666 / 0, frame 0, made 0 (= REF's, k13's cen c d).
+**Probe `template-subst-depref-member`** (.expected 87b2106b = the box's clang, LEDGER 0): NEW 12 of 12, -check 8 members covered
+(REF 6, its other 6 on the row), frame and made equal, .s subst = plain at -O0/1/2 gnu and masm; falling back REF 10 -> NEW 8.
+names.sh on Windows: .nonames 10016fe3 (x86_64-linux's C1/D1 inline forms, membertemp-plain's reason), 1 passed, 0 failed.
+**Gates on NEW (Windows):** run.sh 1470 passed / 0 failed under -templates=subst, rc 0 plain; typed.sh 1104 / 0, 46 untyped both
+ways (REF plain 1103 / 0, 46 untyped - the probe the one more); overload.sh 46 agreed / 0 differed both ways; exclusions --check
+131 sites 0 uncited / 0 stale, lowering 554/95 at baseline; ast-residue lower than baseline.
+**Not taken:** an rvalue reference returned - 0 in the census (the row was all `basic_string &`); still refused by name.
+**Owed to Linux:** Itanium's census and -check, run.sh both ways, the full self-compile (102 of 102). No accepted lines, no
+wave-expected rows.

@@ -2832,11 +2832,14 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
-    // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T').
-    const Type *rt = f.returns->unqualified();
-    if (!(f.returns->isVoid() || f.returns->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->kind() == Kind::Union))
-        return "a dependent-name call of a member returning a reference, a union or a class the binding does not complete";
-    if (rt->isStructOrUnion() && p_.destructorOf(rt) != nullptr) return "a dependent-name call of a member returning a class with a destructor";
+    // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T');
+    // an lvalue reference returned is its referent's lvalue ([expr.call]/11) and lays nothing, as memberCallWith's (R5-b).
+    const bool lref = f.returns->isReference() && !f.returns->isRValueReference();
+    const Type *rt = lref ? f.returns->referent()->unqualified() : f.returns->unqualified();
+    if (f.returns->isRValueReference()) return "a dependent-name call of a member returning an rvalue reference";
+    if (!(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->kind() == Kind::Union))
+        return "a dependent-name call of a member returning a union or a class the binding does not complete";
+    if (!lref && rt->isStructOrUnion() && p_.destructorOf(rt) != nullptr) return "a dependent-name call of a member returning a class with a destructor";
     for (std::size_t q = 0; q < f.params.size(); q++)
         if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
     if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
