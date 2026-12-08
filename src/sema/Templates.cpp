@@ -2865,6 +2865,14 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
     const Type *a = n.count > 0 && n.kind != SK::Call ? armUnder(st.child(arm, 0), s, calls, members, &la) : nullptr;
     const Type *b = n.count > 1 && n.kind != SK::Call ? armUnder(st.child(arm, 1), s, calls, members, &lb) : nullptr;
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && n.kind != SK::Call) return nullptr;     // a class's operator
+    if (n.kind == SK::Conditional) {     // a nested `?:` (string's compare): scalar arms of one type, or arithmetic by the usual conversions
+        bool lc = false;
+        const Type *c = n.count == 3 ? armUnder(st.child(arm, 2), s, calls, members, &lc) : nullptr;
+        if (b == nullptr || c == nullptr || !(b->isArithmetic() || b->isEnumeration() || b->isPointer()) ||
+            !(c->isArithmetic() || c->isEnumeration() || c->isPointer())) return nullptr;
+        if (b->unqualified() == c->unqualified()) return lb && lc && b == c ? (*lvalue = true, b) : b->unqualified();
+        return b->isArithmetic() && c->isArithmetic() ? p_.usualArithmetic(b, c) : nullptr;
+    }
     if (a != nullptr && a->isArray()) a = p_.types_.pointerTo(a->pointee());
     if (b != nullptr && b->isArray()) b = p_.types_.pointerTo(b->pointee());
     switch (n.kind) {
