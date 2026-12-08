@@ -313,7 +313,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1709`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:5822`
+  deduced one does not - `src/sema/Templates.cpp:5778`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:870`
