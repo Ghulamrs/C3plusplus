@@ -16318,3 +16318,28 @@ arm64's 37 agree). run.sh x86_64-windows plain and -templates=subst 1493 passed,
 1127 passed, 0 failed, untyped 46 each; overload.sh plain and -templates=subst 46 agreed with clang, 0 differed; exclusions 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline. **Not run (the
 hour): REF's suites beside (w84's gate: 40 passed).** Owed to Linux: the x86_64-linux censuses, the
 FULL self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
+
+## R5: string:531's r(a) over a const C * (m8r5k27, 2026-12-09)
+
+Branch m8-r5k27 = m8-r5k25 cb52dfe1 with m8-r5k24 merged (3eafcc76); REF = main c75efdee (w84), Windows only (cl); log
+`boxkit/m8r5k27-handover.md`, scripts `boxkit/m8r5k27-{wb,ws,wr,chB}.sh`. **The row:** the functions door's 83 bodies of
+include/string:531 (`basic_string<C> r(a)` over a `const C *`), refused by rankedBest's "beside a candidate a converting
+constructor makes viable": the copy constructor `const basic_string &` is viable only through `basic_string(const C *)`, which
+is itself a candidate and wins Exact. **The change (src/sema/Templates.cpp, .h):** rankedBest's `losersBuilt`, passed by
+ownedLocal's constructorFor alone: a class local's direct-initialisation refuses only when the best candidate needs the
+converting constructor - a loser's conversion is never built ([over.match.ctor]; the replay's userConversion runs on the chosen
+one's arguments). Member and free calls keep the old refusal (string:394's `compare(s)` gave frame differ when lifted, m8r5k22).
+**Probe template-subst-convlocal** (.expected = the box's clang 19.1.5): 12 of 12 plain and -templates=subst O0-2 gnu+masm;
+-check 2 functions covered, frame 2 equal, made 2 equal; .s subst = plain at all six; no -check falling back 10 -> 8 (functions
+2 -> 0). cl /W4 /WX 0 warnings (two builds). EXCLUSIONS: five Templates.cpp citations +45 (m8-r5k25's side taken at the merge);
+exclusions --check 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline.
+**THE MEASURE (x86_64-windows census WITHOUT -check, REF and NEW over REF's 102 sources, rc 0 each): falling back REF 3,850 ->
+NEW 3,568 (-282); functions 965 -> 722 (-243: m8r5k25's 160 and this row's 83), members 2,308 -> 2,272 (-36, m8r5k24's),
+constexpr-ahead 87 -> 84 (-3); member-templates 327, sfinae 139, defaults 24 equal - no part above REF's.** WITH -check, NEW
+over the same sources: 106,225 (members 62,652, functions 5,143), classes 82,047 / 0 replayed, frame differ 0, made differ 0,
+frame/made equal 4,421 / 4,421 (m8r5k25's 4,338: +83). x86_64-windows run.sh -templates=subst 1495 passed, 0 failed; typed.sh plain and -templates=subst
+1129 passed, 0 failed, untyped 46 each. **Not run (a wave gate's GATE-WINDOWS-BUSY.txt from 02:17 past the hour): run.sh
+plain, overload.sh both ways, names.sh for the probe, REF -check over these sources** (m8r5k24's REF -check over f's sources:
+106,230 / 0 replayed, frame 0, made 0).
+Owed to Linux: the FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror, static gates,
+the x86_64-linux censuses.
