@@ -1618,21 +1618,40 @@ bool Parser::expandPackValues(TemplateArg &a) {
 
 // R2, slice 4b: type default `p`, just skipped, read once as a pattern - in its template's scope, the earlier parameters (4c:
 // values and templates too) standing for themselves, in a layer of its own; null with `p.defUnread` the reason where it is not.
+static const char *const insideClass = "read inside a class or a pattern, its parameters numbered apart";
+
 const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool makesNothing) {
     for (std::size_t k = 0; k < earlier.size() && p.defUnread == nullptr; k++)
         if (earlier[k].isPack) p.defUnread = "a pack before it";
     if (!makesNothing) p.defUnread = "a template-id naming no parameter before it, made where the replay makes it";
-    if (!classStack_.empty() || patternOnly_) p.defUnread = "read inside a class or a pattern, its parameters numbered apart";
+    if (p.defUnread == nullptr && (!classStack_.empty() || patternOnly_)) p.defUnread = insideClass;     // memberDefaultsRead's
     if (p.defUnread != nullptr) return nullptr;
     return defaultReadAs(earlier, p, false, nullptr);
 }
 
+// R5: member template `mt`'s type defaults, refused inside the class alone, read once its own parameters stand as `self` does -
+// after the class's in a class read (templateUnder substitutes the class layer), from 0 where the class's binding holds no stand-in.
+void Parser::memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *> &self) {
+    bool concrete = !patternOnly_ && !patternBody_ && logging_ == nullptr;
+    for (std::size_t k = 0; concrete && k < mt.classBinding.size(); k++)
+        concrete = mt.classBinding[k] != nullptr && !dependentType(mt.classBinding[k]);
+    if (!tmpl_.substitute_ || !(mt.layered || concrete)) return;
+    for (std::size_t i = 0; i < mt.params.size(); i++) {
+        TemplateParam &p = mt.params[i];
+        if (p.defUnread != insideClass || p.type != nullptr || p.isTemplate || p.isPack) continue;
+        p.defUnread = nullptr;
+        const std::vector<TemplateParam> earlier(mt.params.begin(), mt.params.begin() + static_cast<std::ptrdiff_t>(i));
+        p.defPattern = defaultReadAs(earlier, p, false, nullptr, &self);
+    }
+}
+
 // The read both slices share, at the default in its template's scope, the parameters before it bound to themselves in a layer of
 // its own, inside a Trial: a type, or with `value` a value's (`p.type`; into `p` a tree over `names`, else a constant); null where
-// it refused or stopped short, `p.defUnread` saying which.
-const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, long long *value) {
+// it refused or stopped short, `p.defUnread` saying which. `self`: the stand-ins in place of 0, 1, ... (memberDefaultsRead).
+const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, long long *value,
+                                  const std::vector<const Type *> *self) {
     std::vector<const Type *> stand;
-    for (std::size_t k = 0; k < earlier.size(); k++) stand.push_back(types_.templateParam(static_cast<int>(k)));
+    for (std::size_t k = 0; k < earlier.size(); k++) stand.push_back(self != nullptr ? (*self)[k] : types_.templateParam(static_cast<int>(k)));
     sema::Lookup::Layer layer = lookup_.pushLayer();
     const sema::Templates::DoorAt reading(&tmpl_, "read");
     const Type *got = nullptr;
