@@ -110,6 +110,9 @@ TypedId Typer::node(syntax::NodeId id) {
     if ((type == nullptr || p_.dependentType(type)) && !binding_.empty() && p_.tmpl_.bound_.at(binding_).folds &&
         p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d: a static, its value in long long
         type = p_.types_.get(Kind::LongLong);
+    if (n.kind == syntax::Kind::New && n.count == 1 && !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
+        p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
+        type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
     if (n.kind == syntax::Kind::Var && p_.declaredTypes_.count(id.v) != 0) type = p_.types_.type(bound(TypeTable::id(p_.declaredTypes_.at(id.v))));
     if (scoped) scopes_.pop_back();
