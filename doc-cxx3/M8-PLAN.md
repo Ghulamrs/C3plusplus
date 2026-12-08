@@ -15431,3 +15431,22 @@ the flag: x86_64-windows + x86_64-linux 10,089 compared, arm64-darwin + tms6747 
 the .expected; NEW right -O0/1/2 plain and flag; its census falls back 3 (members 1, constexpr-ahead 2 - which member not read).
 Kept. **Owed:** the subst ceiling re-recorded (SUBST_RECORD=1); the probe's clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
 wave-expected rows.
+## R5: a member of a class the read named over its parameter (m8r5k6, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl), log `boxkit/m8r5k6-handover.md`, scripts `boxkit/m8r5k6-{wb,ws,wr}.sh`.
+**DIAG `-check` census of REF (x86_64-windows, 102 rc 0):** falling back 105,950, members 62,431, classes 81,666 / 0, frame and made
+differ 0. **The row 402: `__tree:190` 278 + `:183` 82 (`new __tree_node<V>(std::move(v))` / `(v)` in insertUnique - 360, the
+largest), `OptCore.h` 42 (:260 22, :273 8, :254 8, four single lines).** The 378 below it ("a 'new' of a class no pattern had made",
+`__hash_table:89` 350, `:87` 28) is the same `new`. **Nothing kept in src/: the measure unmoved (no census of a NEW ran).** What was
+learnt, for the next lane: (1) memberShape's refusal fires on the `New` node's own record (owner `Node<$T0>`); skipping it there moves
+the bodies on. (2) The read of an incomplete `Node<$T0>` (ParserExprNew's `patternBody_ && !isComplete()` branch) returns a zero with
+no NewFacts and no `.new` slot; recording the facts there (one value, global operator new) and laying the slot made `need()` answer
+`Node<P>` complete, but the frame then differed ("read step 5/6, replay 4/6", the read's slot a step late) and under
+`-templates=subst` the made body failed the compile - "a 'new' the typer and the lowering type apart: `Node<P> *` against
+`Node<$T0> *`": need's class is not in the Bound's map, so Typer types the node as the read's. (3) constructorFor's bytes shortcut
+refuses `Node(const V &)` from a V (Node has no copy constructor: "copied as bytes, from another class"); an xvalue argument
+(`std::move(v)`, a class's `V &&`) is refused by chosenReturn - both block the 278. (4) `put(new Node<V>(mv(v)))`: callArgTypes
+refuses an argument holding a call; a `new` passed could be typed as its `T *`. Withdrawn 3220b209; probe
+`template-subst-classnew` kept (Node<V> under a Link base, copy and move forms, D/C/P; .expected = the box's clang 19.1.5, LEDGER 4/4
+0; REF 12 of 12 plain and flag, .s flag = plain, its 6 bodies on this row). **Owed:** the row, from (1)-(4) with the Bound's map
+carrying need's class and the read's slot at the replay's step. No accepted lines, no wave-expected rows.
