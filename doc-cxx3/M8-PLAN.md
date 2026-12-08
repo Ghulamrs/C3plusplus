@@ -15893,7 +15893,8 @@ functions 963, defaults 809, member-templates 375, sfinae 239, constexpr-ahead 9
 all to covered (59,961 -> 60,030). Probe template-subst-condcv (compareUnits' shape, an lvalue result seen by overloading on
 `const U &`, int/short and pointer arms of two types): g++ = .expected (hand-written), NEW -O0/1/2 plain and flag right.
 Gates on cd779f95: FULL self-compile 102 of 102; run.sh 1,511 / 0 plain and flag; typed.sh 1,136 / 0 both; identical x86_64
-(windows + linux, -O0/1/2) 10,305 compared 0 differ plain and flag; static gates rc 0 (exclusions 0/0, comments, memory-gate
-lower, ast-residue ExprPtr 2012, replay-residue 15, ide); subst.sh 0 failed, 2 counts moved (the probe's bodies), re-recorded. Five EXCLUSIONS citations of Templates.cpp re-pointed (+2).
-**Owed:** clang's .expected for the probe; to Windows: names.sh for the probe, cl /W4 /WX, overload. No accepted lines, no
+(windows + linux, -O0/1/2) 10,305 and arm64-darwin + tms6747 6,870 compared, 0 differ plain and flag; static gates rc 0
+(exclusions 0/0, comments, memory-gate lower, ast-residue ExprPtr 2012, replay-residue 15, ide); subst.sh 0 failed, 2 counts
+moved (the new probe's bodies) - the SUBST_RECORD=1 run was stopped at the lane's hour, so the ceiling re-record is owed. Five EXCLUSIONS citations of Templates.cpp re-pointed (+2).
+**Owed:** subst.sh's ceiling re-recorded (SUBST_RECORD=1) for the probe; clang's .expected for the probe; to Windows: names.sh for the probe, cl /W4 /WX, overload. No accepted lines, no
 wave-expected rows.
