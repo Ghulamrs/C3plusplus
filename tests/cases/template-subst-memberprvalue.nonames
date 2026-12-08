@@ -1,0 +1,1 @@
+x86_64-linux  a definition cxx1 emits and clang emits only for a use - inline functions and special members (C1/D1 beside C2/D2 on Itanium), template instances and the library's inline members: emission, not spelling (docs/CLAUDE-history.md, "Weak definitions"). Every name clang emits, cxx1 emits with the same spelling.
