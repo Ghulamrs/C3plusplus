@@ -8397,7 +8397,10 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         const syntax::Node n = p_.syntaxTree_.node(id);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) return "replayed: a static member of its own class";
+        if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) {
+            const std::string why = staticUnder(s, r->second, id, made);
+            if (!why.empty()) return "replayed: " + why;
+        }
         if (r != p_.resolutions_.end() && n.kind != syntax::Kind::New && (overRead(s, r->second.owner) || overRead(s, r->second.type)))
             return "replayed: a member of a class the read named over its parameter";     // a `new`'s: boundClassNew's
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
@@ -8436,7 +8439,27 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!placed.empty()) return "replayed: " + placed;
     const std::string cast = castsAfter(s, &made->calls, casts);
     if (!cast.empty()) return "replayed: " + cast;
+    for (const std::pair<const std::uint32_t, Type::StaticMember> &m : made->statics)     // [temp.inst]/3: defined where it is named
+        if (!m.second.folded) p_.usedStaticMembers_.insert(m.second.symbol);
     return "covered: typed under the class's binding beside the replay";
+}
+
+// m8r5e14: a static data member a held body names, as the class `s` makes of its owner declares it, found by the read's name for it.
+std::string Templates::staticUnder(const Substituted &s, const Parser::Resolved &r, syntax::NodeId id, Bound *made) {
+    const Type *owner = r.owner != nullptr ? r.owner->unqualified() : nullptr;
+    if (owner == nullptr || !owner->isStructOrUnion()) return "a static member of no class recorded";
+    if (r.isThreadLocal) return "a static member of its own class, thread_local";
+    const Type::StaticMember *mine = nullptr;
+    for (const Type::StaticMember &m : owner->staticMembers()) if (m.symbol == r.symbol) mine = &m;
+    if (mine == nullptr) return "a static member of its own class, declared in a base";
+    const Type *to = substitute(s, owner).type;
+    to = to != nullptr ? to->unqualified() : nullptr;
+    const Type::StaticMember *theirs = to != nullptr && to->isStructOrUnion() ? to->findStaticMember(mine->name) : nullptr;
+    if (theirs == nullptr || (to == owner && overRead(s, owner))) return "a static member of a class the binding does not make";
+    if (theirs->folded != (r.serial == 1) || theirs->isThreadLocal || theirs->type != substitute(s, mine->type).type)
+        return "a static member of its own class, folded or typed apart from the read's";
+    made->statics[id.v] = *theirs;
+    return std::string();
 }
 
 // The read class standing for `made`, last in `s` (offsetUnder); before it the class the program declared under the read's own tag

@@ -65,6 +65,12 @@ static bool opensScope(syntax::Kind k) {
            k == syntax::Kind::Catch;
 }
 
+// m8r5e14: a static member its made body names as the made class declares it (Templates::staticUnder), else none.
+static const Type::StaticMember *staticUnder(const Parser &p, const std::string &binding, std::uint32_t id) {
+    if (binding.empty() || p.tmpl_.bound_.at(binding).statics.count(id) == 0) return nullptr;
+    return &p.tmpl_.bound_.at(binding).statics.at(id);
+}
+
 TypedId Typer::node(syntax::NodeId id) {
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Node &n = st.node(id);
@@ -189,7 +195,9 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         out.type = classNewType(p_, binding_, id.v, out.type);
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
-        if (!binding_.empty() && r->second.what == Parser::Resolved::Member)       // the offset the program's class lays it at
+        if (const Type::StaticMember *sm = staticUnder(p_, binding_, id.v))     // m8r5e14: the made class's own
+            out.symbol = sm->symbol, out.serial = sm->folded ? 1 : -1, out.value = sm->value;
+        if (!binding_.empty() && r->second.what == Parser::Resolved::Member)      // the offset the program's class lays it at
             out.serial = p_.tmpl_.offsetUnder(p_.tmpl_.bound_.at(binding_).s, r->second.owner, p_.syntaxTree_.text(id), out.serial);
         if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)
             out.value = static_cast<long long>(p_.tmpl_.bound_.at(binding_).values.at(id.v)) - 2147483648LL;     // slice 2f: the replay's value
@@ -569,12 +577,13 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
                                                                                     : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;
+        const Type::StaticMember *const sm = staticUnder(p, binding, id);
         if (r.what != pr->second.what || p.types_.type(r.type) != p.types_.type(want) ||
             p.types_.type(r.owner) != (binding.empty() ? pr->second.owner : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.owner).type) ||
-            r.symbol != (binding.empty() ? pr->second.symbol : p.tmpl_.symbolUnder(pr->second.symbol)) ||
-            r.serial != (binding.empty() || pr->second.what != Parser::Resolved::Member ? pr->second.serial
+            r.symbol != (sm != nullptr ? sm->symbol : binding.empty() ? pr->second.symbol : p.tmpl_.symbolUnder(pr->second.symbol)) ||
+            r.serial != (sm != nullptr ? (sm->folded ? 1 : -1) : binding.empty() || pr->second.what != Parser::Resolved::Member ? pr->second.serial
                          : p.tmpl_.offsetUnder(p.tmpl_.bound_.at(binding).s, pr->second.owner, p.syntaxTree_.text(n.syntax), pr->second.serial)) ||
-            r.value != (folded ? static_cast<long long>(p.tmpl_.bound_.at(binding).values.at(id)) - 2147483648LL : pr->second.value) || r.isConst != pr->second.isConst || r.isThreadLocal != pr->second.isThreadLocal ||
+            r.value != (sm != nullptr ? sm->value : folded ? static_cast<long long>(p.tmpl_.bound_.at(binding).values.at(id)) - 2147483648LL : pr->second.value) || r.isConst != pr->second.isConst || r.isThreadLocal != pr->second.isThreadLocal ||
             r.viaWrapper != pr->second.viaWrapper || r.isVolatile != pr->second.isVolatile ||
             r.hasThis != pr->second.hasThis || r.indirect != pr->second.indirect || r.vslot != pr->second.vslot || r.name != pr->second.name)
             return "the record's fields";
