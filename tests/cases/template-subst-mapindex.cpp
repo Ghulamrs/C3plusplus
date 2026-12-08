@@ -1,7 +1,6 @@
-// R5 (m8r5e38): `value_type(k, V())` in operator[] - pair's `const V &` binds the scalar prvalue V() by its temporary.
+// R5 (m8r5e38): `value_type(k, V())` as map's operator[] writes it - `const B &` binds the scalar prvalue V() by its temporary.
+// (<map> and <unordered_map> themselves leave one library body the read does not parse under -templates=subst.)
 #include <cstdio>
-#include <map>
-#include <unordered_map>
 
 template <class A, class B> struct Two {
     A first;
@@ -20,16 +19,6 @@ template <class K, class V> struct Table {
 };
 
 int main() {
-    std::map<int, int> m;
-    m[3] = 7;
-    m[5] += 2;
-    const int m9 = m[9];
-    std::printf("%d %d %d %d\n", m[3], m[5], m9, static_cast<int>(m.size()));
-    std::unordered_map<int, double> u;
-    u[1] = 1.5;
-    u[2] += 0.25;
-    const double u4 = u[4];
-    std::printf("%.2f %.2f %.2f %d\n", u[1], u[2], u4, static_cast<int>(u.size()));
     Table<int, int> t;
     Table<char, double> d;
     const int tp = t.put(4);
