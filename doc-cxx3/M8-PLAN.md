@@ -16261,3 +16261,16 @@ differ 0 (130,026), 0 replayed, 102 rc 0.** Probe template-subst-overcall-unname
 subst ok (at 482e7ffa), -check made differ 0. Static gates (9eb8b0d7 + citations): exclusions 0/0, comments 0, memory-gate
 lower, ast-residue down, replay-residue tokens 15. **Owed (not run in the hour):** FULL self-compile, run.sh both, subst.sh,
 typed.sh both, identical four targets; Windows names.sh/cl/overload.sh for the probe and clang's .expected (hand-written, g++).
+
+## R5: a function read internal, by a written `static` - the unnamed namespace alone refused (m8r5e45, 2026-12-09)
+
+Branch m8-r5e45 from m8r5e43's 4a33ab2b, REF c75efdee (src/ = 8210da43), Linux only (g++); log `boxkit/m8r5e45-handover.md`.
+m8r5e43's internal-read refusal asked `isStatic()`, which a written `static` function template answers too, though its replay
+is static wherever it is made: it now asks `unnamedRead_`, kept at the read (Overload.cpp:573 argumentTypes, ParserInit.cpp:564
+roundTrips<F> made; SsaLoops.cpp:14 place<>, in an unnamed namespace, still refused by name: its replay is laid outside it).
+**Without -check (x86_64-linux, at a8f37858): falling back 3,601 -> 3,451, functions 963 -> 813 (-150; 4a33ab2b 815)**, every
+other part = REF (members 2,062, member-templates 326, sfinae 139, defaults 24, constexpr-ahead 87), 102 rc 0. **-check: NEW
+frame differ 0 (65,015 equal), made differ 0 (130,030), 0 replayed, 102 rc 0; REF over the same sources 0/0 (64,865,
+129,730).** The internal-read row 5 -> 2. Probe template-subst-static-fn (.expected by hand). **Owed (not run in the hour,
+the slots held 16 min by the other lane):** FULL self-compile, run.sh both, subst.sh, typed.sh both, static gates, identical
+four targets, the probes' P/D legs; Windows: clang's .expected and names.sh/cl/overload.sh for both probes.
