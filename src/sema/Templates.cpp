@@ -4353,6 +4353,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
                        (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
             for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            apartAt_ += "; the read's:";
+            for (std::size_t q = 0; q < read.size(); q++) apartAt_ += std::string(" ") + read[q].kind + "@" + std::to_string(read[q].offset);
             return step + ": typed apart";
         }
         if (t != nullptr && p_.dependentType(t)) return step + ": a type the binding does not carry";
