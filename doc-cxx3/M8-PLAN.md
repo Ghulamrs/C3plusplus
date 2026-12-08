@@ -15978,3 +15978,68 @@ ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date; g++ -Werro
 were held by others 18 min at the start):** identical four targets plain and under the flag vs REF, run.sh both ways (m8r5e18's
 1508/0 stand for code generation: this change touches only -check=typed's comparison), -check census NEW vs REF; clang's
 .expected; Windows: names.sh for template-subst-condnull and -fnmember, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
+
+## R5: the 'conditional' with a class temporary in its condition (m8r5e25, 2026-12-08)
+
+m8-r5e25 over main c3f0612d (= **REF**, w82; g++ builds; log `boxkit/m8r5e25-handover.md`, scripts `boxkit/m8r5e25-{ship,chain,gate}.sh`).
+The row: 140 "a 'conditional' whose arm builds a class temporary" - include/unordered_map:64's `count()`, `t_.find(k) == t_.end() ? 0 : 1`.
+m8r5e23's conditionalShape (walk the arms alone; cherry-picked) made them under -check, but 6 units failed without it: the made `==`
+of two iterator prvalues was untyped. **5be3d53e: boundOperator takes two classPrvalue operands of one class (prvaluePair)**, each
+made const, the left no lvalue to chooseOperator; one no operator answers is refused by name. Probe template-subst-condtemp gains
+`Map<T>::count` (g++ = .expected; NEW right -O0/1/2 plain and flag, ledger 0).
+**THE MEASURE (x86_64-linux, 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,160 (-162): members 2,838 ->
+2,687, constexpr-ahead 98 -> 87**; classes 82,073 / 0 replayed both. **With -check: covered 59,893 -> 60,033 (+140), frame differ 0
+(64,214), made differ 0 (128,428)**; the row 140 -> 0.
+Gates on 4f8c71f9: run.sh flag 1,510 / 0; typed.sh 1,135 / 0 both; subst.sh 1 FAIL - "door class-members shape 14, above the record
+of 12" (two more reads differ in shape from their replay; not re-recorded - which bodies is owed); identical 0 differ on four
+targets plain and flag (10,296 + 6,864 each). **Owed:** that FAIL named; FULL self-compile (stopped at the hour); run.sh plain;
+static gates (the box's second slot was held 26 min). To
+Windows: names.sh for the probe, cl /W4 /WX, overload. **Overlap: m8-r5k19 (762047b4) rewrites the same conditionalShape loop and
+refuses this `==` by name; at merge take this branch's loop** (it makes what that refuses); the probe file is shared by both.
+
+## R5: a 'conditional' whose condition builds a class temporary (m8r5k19, 2026-12-08)
+
+Base main 9254b804 (= **REF**), Windows only (cl); log `boxkit/m8r5k19-handover.md`, scripts `boxkit/m8r5k19-{wb,ws,wr}.sh` (m8r5k3's).
+**REF's member door (`-check`, REF's 102 sources, rc 0; falling back 106,108, 0 replayed, frame/made differ 0), not held:** 139 "a
+'conditional' whose arm builds a class temporary" (map:79 87, set:58 31, unordered_map:64 19) - the rows above it are m8r5k18's (370,
+202), w82's (332 string's `+=`, 301, 256) and std::function's (247, 246, 245). All three are `count`: `tree_.findLink(k) !=
+tree_.end().link() ? 1 : 0` - the temporary (`end()`'s iterator) is the **condition's**, built whichever arm is taken, but
+conditionalShape walked all three children. **Made (e5548e94, 762047b4):** the walk keeps the arm rule; in the condition a call's class
+result whose member is read by `.` is made as anywhere; one handed to an operator (`t.find(k) == t.end() ? 0 : 1`, unordered_map:64),
+by `->`, or a `T()` temporary is refused by name ("a 'conditional' whose condition hands a class temporary on other than by `.m`, which
+the made path does not type") - made, the first gave "a 'binary' the typer did not type" in the lowering. **THE MEASURE
+(x86_64-windows, no `-check`, NEW d6263155's 102 sources, rc 0): falling back REF 6,278 -> NEW 6,142 (-136): members 3,783 -> 3,656,
+constexpr-ahead 105 -> 96**; member-templates 376, sfinae-trials 239, functions 965, defaults 810 equal - no part above REF's; classes
+81,680 / 0 replayed both. **With `-check` (NEW): 106,126, classes 81,689 / 0 replayed, frame differ 0, made differ 0; the 139 row gone.**
+Probe `template-subst-condtemp` (`count` by `.link()`, `has` by `==`; Set<int>, Set<char>; .expected = the box's clang 19.1.5): 12/12
+= clang plain and flag O0-2 gnu+masm, `-check` 12 covered, frame/shell/made 12 equal, `has` x2 refused by the new name, .s flag = plain
+all six. Gates on d6263155: cl /W4 /WX 0 warnings; exclusions --check 131 sites 0 / 0 (five Templates.cpp citations +12), lowering
+554/95 0 / 0 = baseline, arm64 4; ast-residue lower than baseline.
+run.sh plain rc 0 and under the flag rc 0 (no FAIL); names.sh on the probe: x86_64-windows 21 and arm64-darwin 23 agree, x86_64-linux
+the inline C1 form of Iter's constructor (the known difference) - `.nonames` written; overload.sh 46/0 plain and flag; typed.sh
+1,113 / 0 plain and flag (46 untyped both).
+**Owed to Linux:** the x86_64-linux censuses, the FULL self-compile (Templates.cpp changed), g++ -Werror, run.sh/typed.sh both ways,
+subst.sh with the ceiling, identical four targets both ways, static gates; the probe against g++. No accepted lines, no wave-expected
+rows.
+
+## R5: the count() condition temporary - m8-r5e25 and m8-r5k19 joined (m8r5e27, 2026-12-08)
+
+Branch m8-r5e27 at m8-r5e25 771e1fab, REF main c3f0612d; Linux only (g++); log `boxkit/m8r5e27-handover.md`, scripts
+`boxkit/m8r5e27-{ship,chain,gate}.sh` (m8r5e25's, with legs b and S). **54ff33ba merges m8-r5k19 a4dcc4b7:** conditionalShape's loop
+is m8-r5e25's (k19's src/ change was that loop alone; its condition refusal is the `==` prvaluePair makes); probe
+template-subst-condtemp joined by hand (Box/Map on the ledger, Set's `.link()` and `==` counts; g++ = .expected), k19's .nonames.
+**67c5af74:** substShape's `pair` asks prvaluePair alone (`Kind::Binary && prvaluePair(` counted as a node-ref: ast-residue 299 ->
+298); five Templates.cpp citations +15 (m8-r5e25 had not re-pointed them). **5d825c3b:** subst.sh's FAIL "door class-members shape
+14, above the record of 12" named - the probe's Box<L>::byArg `two(T(n))` and Box<L>::arm `T(5).v` (a functional cast to a bound
+class; written `mk(...)` the door's shape is 0) - and the ceiling's shape raised to 14 by hand.
+**THE MEASURE (x86_64-linux, 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,160 (-162): members 2,838 ->
+2,687, constexpr-ahead 98 -> 87**; member-templates 375, sfinae-trials 239, functions 963, defaults 809 equal; classes 82,073 / 0
+replayed both. **With -check: covered REF 59,893 -> NEW 60,033 (+140), frame differ 0 both (64,074 / 64,214 equal), made differ 0
+both (128,148 / 128,428), classes 82,082 / 0 replayed both.**
+Gates: g++ -Werror build rc 0 (54ff33ba and 5d825c3b); FULL self-compile 102 of 102 (167 s); subst.sh on 54ff33ba: run -O0/-O2
+1,510 / 0, typed -O0/-O2 1,135 / 0, self 102 of 102, the one FAIL above - on 5d825c3b `subst.sh bodies self` 0 failed and run.sh
+plain 1,510 passed / 0 failed, under the flag 1,510 / 0, typed.sh 1,135 / 0 plain and flag; identical NEW vs REF -O0/1/2:
+x86_64-windows + x86_64-linux 10,296 compared, 0 differ plain and flag; arm64-darwin + tms6747 6,864 compared, 0 differ plain and flag; probe P: NEW -O0/1/2 = g++ plain and
+flag; static gates on 67c5af74 all rc 0.
+Results of the last box jobs are in the handover. **Owed:** clang's .expected (no clang++ on the Linux box); to Windows: names.sh
+for the joined probe, cl /W4 /WX, overload.sh, the Microsoft census. No accepted lines, no wave-expected rows.
