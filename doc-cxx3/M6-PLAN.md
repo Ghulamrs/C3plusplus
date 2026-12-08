@@ -5945,3 +5945,14 @@ Pre-gate fixes 66da2d9b: template-subst-bound's lines (7), three ParserStmt.cpp 
 template-subst-elemarg, -ownedcall, -returnclass (x86_64-linux C1/D1 forms). Next: w80 = m8-r5k8 (constexpr-ahead,
 x86_64-windows 672 -> 127) and m8-r5k6 (`new Node<V>` and __tree insertUnique, x86_64-windows -360), joined on Linux by
 m8r5j2; the `::type` defaults (m8r5d27).
+
+**m6d-w80's wave landed, 2026-12-08 (gate m6dw80g at f3bf4a24, judges 57d29a16, against main 35ada8c8: 40 passed, 0 failed
+after one -k; 0 rows) - the eighteenth batch, one branch carrying two.** Self-host falling back (x86_64-linux, the census
+rule kept 2026-12-03) **8,435 -> 6,997 (-1,438)**; members 5,385 -> 4,490, constexpr-ahead down to 126, defaults 806,
+functions 963, sfinae-trials 239, member-templates 373, no part above main's; identical plain and subst over arm64-darwin
+and tms6747 0 differ (6,816). m8-r5j2 5532d224 = m8-r5k8 (a constexpr member made from its read, constantOf folded under
+the binding) and m8-r5k6 (`new Node<V>(args)` of a class the read named, boundClassNew; __tree's insertUnique), joined
+and gated on Linux by m8r5j2 (merge fixes eeb3c82a). No merge conflicts. Judges 57d29a16: .nonames for
+template-subst-classnew, -classnew-link (x86_64-linux C1/D1 forms) and -constexprahead (the ledger's unused internal
+functions, three targets). Next: w81 = m8-r5k10 (linkNew's class return, x86_64-windows -378) and m8-r5e9 (a member of a
+class the read named over its parameter, named); m8-r5k13 (string's `+=` reference return) once measured.
