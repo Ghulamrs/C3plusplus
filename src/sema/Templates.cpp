@@ -10,6 +10,7 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
+#include <cstdio>
 #include <algorithm>
 
 namespace sema {
@@ -1197,6 +1198,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
+        } else if (st.node(a).kind == syntax::Kind::New && p_.newFacts_.count(a.v) != 0 && p_.newFacts_.at(a.v).made != nullptr &&
+                   !p_.newFacts_.at(a.v).array) {
+            const Substitution m = need(s, p_.newFacts_.at(a.v).made);     // `new T(f(v))`: a prvalue `T *`, whatever it calls
+            if (!m.carried() || m.type == nullptr || p_.dependentType(m.type)) return "a call a function template may answer over a 'new' of a type the binding does not carry";
+            t = p_.types_.pointerTo(m.type);
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
@@ -2170,10 +2176,14 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 1) return false;
     const Parser::NewFacts &f = i->second;
     if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
-        !f.vectorLoop.empty() || !(readId(f.made->unqualified(), nullptr, nullptr) || p_.dependentType(f.made)))
+        !f.vectorLoop.empty() || !f.made->isStructOrUnion() || f.made->tag().find('<') == std::string::npos)
         return false;
     const Substitution m = need(s, f.made);
     const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
+    if (std::getenv("CXX1_DIAGM") != nullptr)
+        std::fprintf(stderr, "DIAGN %s readId=%d dep=%d inIds=%d -> %s complete=%d carried=%d\n", f.made->tag().c_str(), readId(f.made, nullptr, nullptr) ? 1 : 0,
+                     p_.dependentType(f.made) ? 1 : 0, readIds_.count(f.made) != 0 ? 1 : 0, m.type != nullptr ? m.type->tag().c_str() : "null",
+                     u != nullptr && u->isComplete() ? 1 : 0, m.carried() ? 1 : 0);
     if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
         return false;
     std::vector<const Type *> argTypes;
