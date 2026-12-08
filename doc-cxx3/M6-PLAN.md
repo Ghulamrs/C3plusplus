@@ -5983,3 +5983,13 @@ conflicts (castsAfter's members map inside w81's needing_ bracket; staticUnder's
 EXCLUSIONS re-pointed by text, 0/0 at the first check. Judges fab072c8: .nonames for template-subst-heldcall and
 -staticown (x86_64-linux C1 forms). Next: w83 = m8-r5e19 (std::function's operator=, the 'T' temporary's Itanium pad
 slot, -490) and m8-r5e20 (its copy constructor, pointerBesideNull and pointerCall one fact, -248).
+
+**m6d-w83's wave landed, 2026-12-08 (gate m6dw83g at 0a1a37ed, judges 0a1a37ed, against main c3f0612d: 40 passed, 0 failed
+after one -k, the Windows box down 80 minutes between; 0 rows) - the twenty-first batch, two branches.** Self-host falling
+back (x86_64-linux, the census rule kept 2026-12-03) **5,322 -> 4,585 (-737)**; no part above main's. m8-r5e19 (the 246
+row: std::function's operator=, the 'T' temporary's Itanium pad slot, -490), m8-r5e20 (its copy constructor - pointerBesideNull
+and Typer::pointerCall one fact for record and check, -248). EXCLUSIONS re-pointed by text at the merge. Judges 0a1a37ed:
+.nonames for template-subst-condnull and -fnmember (the ledger's unused internal functions, three targets; C1 forms on
+x86_64-linux) and -injected (x86_64-linux C1/D1 forms). Next: w84 = m8-r5e27 (x86_64-linux -162, m8-r5k19's
+x86_64-windows -136 inside), m8-r5e31 (the nested 'conditional' arm, -68), m8-r5e34 (m8-r5e30's `::type` defaults -385
+and m8-r5e32's qualified `ns::X<..>::v` -501).
