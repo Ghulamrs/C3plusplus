@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of Box's constructors beside the C2 where clang emits only the C2 a use asks for - the difference implicit-move.nonames and template-subst-membertemplate.nonames record. Every other name agrees, and the other two targets agree on all.
