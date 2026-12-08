@@ -16288,3 +16288,33 @@ lane's census past the hour if absent. **Owed:** the census by part (REF and NEW
 handover lacks them; run.sh plain, typed.sh and overload.sh both ways where the handover lacks them; names.sh for the probe
 (its .nonames stands); to Linux the FULL self-compile (the parser and Sema's typing changed), run.sh both, subst.sh with the
 ceiling, identical four targets, g++ -Werror, the static gates.
+## R5: a member call beside a candidate over a class that takes a temporary (m8r5k22, 2026-12-08)
+
+Branch m8-r5k22 at w84 8210da43 (= **REF**), Windows only (cl); log `boxkit/m8r5k22-handover.md`, scripts `boxkit/m8r5k22-{wb,ws,wr}.sh`
+(m8r5k3's, run beside gate m6dw84g by the user's word). **REF's member door (-check, REF's 102 sources, rc 0; falling back 106,225,
+members 62,652, 0 replayed, frame/made 0), not held:** 83 "a dependent-name call of a member beside a candidate over a class that
+takes a temporary, whose converting constructors the read does not ask" (string:205 35, :195 33, :204 10) + 65 the same on a member
+call (string:394) - rankedBest's one refusal; rows above it held (operator[]'s 371 and 202, std::function's 247 and 111).
+**The change (src/sema/Templates.cpp):** rankedBest asks the class's converting constructors for a scalar argument as
+Parser::convertingConstructor does (readConstructs) and drops a candidate none reaches (`find(c, 0)` beside `find(const basic_string &,
+size_type)`). Refused by name: a class argument (the old reason); a class with a constructor template that may take one argument
+(noOneArgumentTemplate - basic_string's `(It, It)` does not); **a candidate a converting constructor makes viable** - taken first, it
+gave -check frame differ 66 (65 string:394 `substr(pos, n1).compare(s)` "a slot no local names: typed apart", 1 string:305).
+**-check census, NEW 0b9a6480 over its own 102 sources, rc 0: frame differ 0, made differ 0, classes 82,047 / 0 replayed; falling
+back 106,230, members 62,656** (REF over REF's sources 106,225 / 62,652 - not the same sources; REF over NEW's not run). The 83 row
+leaves the top 12; the 65 carry the new name. Probe `template-subst-convcand` (.expected = the box's clang 19.1.5, LEDGER 0), on
+11512682: NEW 12/12 plain and flag O0-2 gnu+masm, -check 15 covered (REF 8), frame/shell/made equal; no -check falling back 18 -> 11;
+.s flag vs plain differs alike on REF and NEW (string-literal order, the constructor template's member-template fallback).
+Gates: cl /W4 /WX 0 warnings (three builds); exclusions --check 131 sites 0 / 0 at cca50deb (five Templates.cpp citations, +44 at
+0b9a6480 by the same lines), lowering 554/95 = baseline; ast-residue lower than baseline.
+**The measure (lane m8r5k24, 2026-12-09, REF = main c75efdee built beside NEW 14ca7365, both cl /W4 /WX 0 warnings; log
+`boxkit/m8r5k24-handover.md`): x86_64-windows census WITHOUT -check over one tree's sources (NEW's 102, rc 0 each): falling back
+REF 3,850 -> NEW 3,811 (-39); members 2,308 -> 2,272 (-36), constexpr-ahead 87 -> 84 (-3); functions 965, member-templates 327,
+sfinae 139, defaults 24 equal - no part above REF's.** WITH -check over the same sources: REF 106,230 / members 62,656, classes
+82,047 / 0 replayed, frame 0, made 0 - the same totals as NEW's (m8r5k22's at 0b9a6480, src/ = 14ca7365's). Probe on the final
+tree: 12/12 plain and flag O0-2 gnu+masm, -check 10 covered with frame/shell/made equal (7 carry b735b156's name), no -check
+falling back 16; names.sh 1 passed after `template-subst-convcand.nonames` (x86_64-linux C1/D1 beside C2/D2; Windows' 40 names and
+arm64's 37 agree). run.sh x86_64-windows plain and -templates=subst 1493 passed, 0 failed each; typed.sh plain and -templates=subst
+1127 passed, 0 failed, untyped 46 each; overload.sh plain and -templates=subst 46 agreed with clang, 0 differed; exclusions 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline. **Not run (the
+hour): REF's suites beside (w84's gate: 40 passed).** Owed to Linux: the x86_64-linux censuses, the
+FULL self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
