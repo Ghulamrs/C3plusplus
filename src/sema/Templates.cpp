@@ -3163,12 +3163,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool named = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
-            const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair;     // prvaluePair asks Binary itself
             const std::string &spelt = p_.syntaxTree_.text(id);
+            // R5 (m8r5k25): `r += b`, a compound assignment over a class lvalue - its operator as a binary one's (boundOperator).
+            const bool compound = n.kind == Kind::Assign && n.count == 2 && spelt != "=" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+            const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair || compound;     // prvaluePair asks Binary itself
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
                                boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
-            std::string why = n.kind == Kind::Assign ? boundAssign(id, s, classBound, assigns)
+            std::string why = n.kind == Kind::Assign && !compound ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
                             : deref ? boundUnary(id, s, classBound, calls, members)
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
