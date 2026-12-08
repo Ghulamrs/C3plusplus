@@ -4285,6 +4285,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::size_t k = 0, j = 0;
     for (; k < read.size() && (!held || j < replay.size()); k++) {
         FrameEvent r = read[k];
+        bool flagged = false;
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
             if (p_.dependentType(u)) return "the return type: a type the binding does not carry";
@@ -4309,6 +4310,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const Type *u = memberTypeCalled(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s);
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+            flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
             if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
@@ -4414,6 +4416,13 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
+        if (!flagged) continue;
+        const Type *flag = p_.types_.intType();
+        now.size = alignTo(now.size + flag->size(p_.target_), objectAlign(flag, p_.target_));
+        while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
+        if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != flag || replay[j].offset != now.size))
+            return "a temporary's guard flag: apart from the replay's";
+        if (held) j++;
     }
     while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
     if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
