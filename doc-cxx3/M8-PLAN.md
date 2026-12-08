@@ -15981,3 +15981,21 @@ frame differ 0 (64,077 equal = REF), made differ 0 (128,154 = REF), classes 82,0
 REF x86_64-windows and x86_64-linux -O0/1/2: plain 10,323 compared 0 differ, -templates=subst 10,323 0 differ. **Owed:**
 identical arm64-darwin and tms6747 both ways, the -check sfinae +1's cause, clang's .expected and Windows
 names.sh/cl/overload.sh for template-subst-enableifqualified.
+
+## R5: a static member no constant (m8r5e34, 2026-12-08)
+
+Branch m8-r5e34 = m8-r5e32 7e071f79 (REF r = c3f0612d), Linux only (g++), no src/ change; log `boxkit/m8r5e34-handover.md`,
+scripts `boxkit/m8r5e34-{ship,chain,gate}.sh`. **The 50 split** (a stderr line in a diagnostic build off the branch): one
+sub-shape, 50 of 50 - `std::is_integral<It>::value` in vector's iterator-range constructor default (include/vector:93), It =
+int under vector<int>, 2 reads in each of the 25 units that include src/optimizer/OptCore.h (dominators():
+`std::vector<int> order, postIndex(n, -1);`, `next(n, 0)`). **Cause:** the class the binding carries, `is_integral<int>`, is
+named but not yet instantiated at that read (complete=0, no bases), so TrialLeaf finds no static `value` and no enumerator;
+the replay instantiates it. A probe of OptCore's shape alone lands in the 20 "read inside a class" instead, so the shape needs
+the unit's order; not kept. Next: TrialLeaf instantiates an incomplete specialization as the replay does, then the gates.
+**The -check sfinae +1 of m8r5e32 is not there against c3f0612d:** over the same sources, NEW and c3f0612d both falling back
+106,200 (sfinae 35,333, defaults 995), frame differ 0 (64,077), made differ 0 (128,154), 102 rc 0, and no unit differs in any
+falling-back line; the +1 was against m8r5e32's REF 03d7541b. Census WITHOUT -check unchanged: falling back 4,438, defaults 74
+(50 + 20 + 4). Probe template-subst-enableifqualified's P leg: g++ prints "3 300 308" = .expected; NEW -O0/1/2 plain and
+-templates=subst all equal g++'s. **m8r5e30's and m8r5e32's owed identical, paid:** 7e071f79 (a build carrying the inert
+diagnostic) vs c3f0612d, arm64-darwin and tms6747 -O0/1/2: plain 6,882 compared 0 differ, -templates=subst 6,882 0 differ.
+**Owed:** clang's .expected and Windows names.sh/cl/overload.sh for template-subst-enableifqualified; the 50's change.
