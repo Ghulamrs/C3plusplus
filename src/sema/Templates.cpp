@@ -8400,6 +8400,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) {
             const std::string why = staticUnder(s, r->second.owner, r->second.symbol, r->second.serial == 1, r->second.isThreadLocal, id, made);
             if (!why.empty()) return "replayed: " + why;
+            if (r->second.serial == 1 && made->statics.at(id.v).value != r->second.value)
+                return "replayed: a static member of its own class, folded to another value under the binding";
         }
         if (r != p_.resolutions_.end() && n.kind != syntax::Kind::New && (overRead(s, r->second.owner) || overRead(s, r->second.type)))
             return "replayed: a member of a class the read named over its parameter";     // a `new`'s: boundClassNew's
@@ -8408,6 +8410,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
     for (std::size_t k = 0; k < steps.size(); k++)
         if (steps[k].kind == 'd' && overRead(s, steps[k].type)) return "replayed: a local of a class the read named over its parameter";
+    const Type *ret = p_.lookup_.functions_[body.which].returns;     // m8r5e14: `return substr(pos, npos);` - the lowering's returnBuilt_ has no record
+    if (!made->statics.empty() && ret != nullptr && ret->unqualified()->isStructOrUnion())
+        return "replayed: a static member of its own class in a body returning a class by value";
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
