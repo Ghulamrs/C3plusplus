@@ -16265,6 +16265,14 @@ leaves the top 12; the 65 carry the new name. Probe `template-subst-convcand` (.
 .s flag vs plain differs alike on REF and NEW (string-literal order, the constructor template's member-template fallback).
 Gates: cl /W4 /WX 0 warnings (three builds); exclusions --check 131 sites 0 / 0 at cca50deb (five Templates.cpp citations, +44 at
 0b9a6480 by the same lines), lowering 554/95 = baseline; ast-residue lower than baseline.
-**Not run (the hour): THE MEASURE - the census WITHOUT -check, NEW vs REF by part; run.sh, typed.sh and overload.sh both ways;
-names.sh for the probe (no .nonames written); the probe on 0b9a6480.** Owed to Linux: the x86_64-linux censuses, the FULL
-self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
+**The measure (lane m8r5k24, 2026-12-09, REF = main c75efdee built beside NEW 14ca7365, both cl /W4 /WX 0 warnings; log
+`boxkit/m8r5k24-handover.md`): x86_64-windows census WITHOUT -check over one tree's sources (NEW's 102, rc 0 each): falling back
+REF 3,850 -> NEW 3,811 (-39); members 2,308 -> 2,272 (-36), constexpr-ahead 87 -> 84 (-3); functions 965, member-templates 327,
+sfinae 139, defaults 24 equal - no part above REF's.** WITH -check over the same sources: REF 106,230 / members 62,656, classes
+82,047 / 0 replayed, frame 0, made 0 - the same totals as NEW's (m8r5k22's at 0b9a6480, src/ = 14ca7365's). Probe on the final
+tree: 12/12 plain and flag O0-2 gnu+masm, -check 10 covered with frame/shell/made equal (7 carry b735b156's name), no -check
+falling back 16; names.sh 1 passed after `template-subst-convcand.nonames` (x86_64-linux C1/D1 beside C2/D2; Windows' 40 names and
+arm64's 37 agree). run.sh x86_64-windows plain and -templates=subst 1493 passed, 0 failed each; typed.sh plain and -templates=subst
+1127 passed, 0 failed, untyped 46 each; overload.sh plain and -templates=subst 46 agreed with clang, 0 differed; exclusions 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline. **Not run (the
+hour): REF's suites beside (w84's gate: 40 passed).** Owed to Linux: the x86_64-linux censuses, the
+FULL self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
