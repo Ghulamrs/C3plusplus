@@ -15490,3 +15490,25 @@ returnCopy's read-class test (763e6b97) never fires in the member door. **Probe 
 = clang six ways, ledger 0). x86_64-windows -check 105,910 (+2 members), frame/made/class 0; without -check 12,296 = REF.
 Gates on 763e6b97: cl 0 warnings, run.sh 1,459/0 both, typed 1,093/0 both, overload 46/0 both; on 23e2d538: cl 0, excl 0/0,
 ast-residue below baseline. Owed: run/typed/overload on 23e2d538, a REF rebuild over its sources, and the Linux list above.
+
+## R5: m8-r5k3 and m8-r5f3 joined over w78, gated on Linux (m8r5j1)
+
+m8-r5j1 at w78 a2232c5e (= **REF**, a g++ build): m8-r5k3 b91b6cee merged (09f5fe9f), then m8-r5f3 7572bec2 (a1813b2d); conflicts
+only in this file (both sides' entries kept) and EXCLUSIONS (Templates.cpp's five citations re-pointed by text, read at the merged
+tree: 5220, 5272, 5978, 7489, 7785). Log `boxkit/m8r5j1-handover.md`, scripts `boxkit/m8r5j1-{ship,chain,gate}.sh` (m8r5k1's).
+**THE MEASURE (x86_64-linux, `-templates=subst` over NEW's 102 sources, rc 0 each), without `-check`: falling back REF 10,304 ->
+NEW 10,302 (-2): functions 970 -> 968**; members 7,241, defaults 805, constexpr-ahead 670, member-templates 376, sfinae-trials 242
+equal - no part above REF's; classes 81,696 / 0 replayed both. **With `-check` (NEW): 105,910, classes 81,705 / 0 replayed, frame
+differ 0 (60,049 equal), made differ 0 (120,098 equal).** **Gates on a1813b2d (Linux):** g++ -Werror build rc 0; FULL self-compile
+stage 0 102 of 102 (176 s); exclusions 131 sites 0 / 0 (lowering 554/95 0 / 0, arm64 4), comments 0 over, ast-residue (ExprPtr
+2012, node-refs 298), replay-residue (tokens 15), ide up to date - **but memory-gate raw-pointers 89 -> 90**: R5-f's returnBuilt
+named `const std::pair<std::string, const Type *> &r` in Typing.cpp; **010ac1d0** names it `const auto &r` (the same type), and
+memory-gate on that source is below its baseline (not rebuilt: the hour). **Identical NEW vs REF under `-templates=subst`,
+x86_64-windows + x86_64-linux, -O0/1/2: 10,170 compared, 12 differ** - every one x86_64-windows, template-subst-placement and
+-placement-class at every level and both spellings: step 31c's intent (REF made those bodies without the guard on Microsoft, its
+flag `.s` apart from plain; m8r5k3 measured NEW's flag `.s` = plain on Windows); **x86_64-linux 0 differ**. Probes against g++:
+template-subst-returnclass g++ = .expected, NEW -O0/1/2 plain and flag right, falling back 10; template-subst-placed-grow **g++
+cannot build it on the box** (glibc declares `atexit` noexcept, lifetime.h does not) - its Linux answer is owed by hand against the
+clang .expected. PLAINA. **Owed (the hour), on 010ac1d0's build:** identical plain B and subst B, run.sh both ways, typed.sh both
+ways, subst.sh, the placed-grow output; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines, no
+wave-expected rows.
