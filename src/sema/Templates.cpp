@@ -2945,7 +2945,7 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
             bool lv = false;
             const Type *t = st.node(e).kind == syntax::Kind::Call ? armUnder(e, s, calls, members, &lv) : nullptr;
             if ((r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary) || (t != nullptr && !lv && t->unqualified()->isStructOrUnion()))
-                return e == st.child(id, k) ? "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken; the arm itself"
+                return e.v == st.child(id, k).v ? "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken; the arm itself"
                                             : "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken; inside the arm";
         }
     *shape = x->isVoid() && y->isVoid() ? "two void arms"
