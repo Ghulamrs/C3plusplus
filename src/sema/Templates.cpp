@@ -2918,7 +2918,9 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
         x = p_.decayedType(x), y = p_.decayedType(y);     // [expr.cond]/6: arms of two types meet as prvalues, decayed
         lx = ly = false;
     }
-    for (std::vector<syntax::NodeId> work(1, id); !work.empty(); ) {
+    std::vector<syntax::NodeId> work(1, id);     // the arms alone: a condition's temporary is built whichever arm is taken
+    if (st.node(id).count == 3) work.assign(1, st.child(id, 1)), work.push_back(st.child(id, 2));
+    while (!work.empty()) {
         const syntax::NodeId e = work.back();
         work.pop_back();
         for (std::uint32_t c = 0; c < st.node(e).count; c++) work.push_back(st.child(e, c));
