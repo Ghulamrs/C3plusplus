@@ -16039,5 +16039,6 @@ destructor where it does for Item's written one (the 102).
 102 of 102 (182 s); probe g++ = .expected, NEW right -O0/1/2 plain and flag (ledger 0); exclusions 0 uncited / 0 stale (five
 Templates.cpp citations re-pointed, +11), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0,
 ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 under the flag at -O0 and -O2; "4 counts are below
-the record" in bodies self, not re-recorded). Not run (the hour): REF subst.sh, run.sh/typed.sh plain on REF, identical four targets.
+the record" in bodies self, not re-recorded); run.sh plain 1,514 / 0. Not run (the hour): typed.sh plain, anything on REF but its
+censuses, identical four targets.
 Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
