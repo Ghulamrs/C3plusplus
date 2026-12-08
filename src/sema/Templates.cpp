@@ -2716,6 +2716,16 @@ bool Templates::foundMembers(syntax::NodeId callee) const {
     return (p_.syntaxTree_.node(callee).marks & syntax::FoundMember) != 0;
 }
 
+// A call passed a scoped call (`G::get(x)`), which substShape asks only once its walk ends (scopedCall).
+bool Templates::overScopedCall(syntax::NodeId call) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        if (st.node(a).kind == syntax::Kind::Call && st.node(a).count != 0 && p_.scopedCallees_.count(st.child(a, 0).v) != 0) return true;
+    }
+    return false;
+}
+
 // R5-c step 12: `f(t)` by a dependent name whose definition's lookup found members: no ADL ([basic.lookup.argdep]/3); the bound
 // class's set (or a zero-offset base's) ranked over the bound argument types, the body's `this` the implied object.
 std::string Templates::dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -2753,7 +2763,9 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
-    if (!(f.returns->isVoid() || f.returns->isScalar())) return "a dependent-name call of a member returning a class or a reference";
+    const Type *rt = f.returns;     // a class returned is the call's temporary, as memberThisCall's (R5-f)
+    if (!(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
+        return "a dependent-name call of a member returning a reference, an incomplete class or a union";
     for (std::size_t q = 0; q < f.params.size(); q++)
         if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
     if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
@@ -2917,6 +2929,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     };
     std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
     std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
+    std::vector<std::uint32_t> heldMembers;     // R5: `place(K::get(v), &p)`, dependentMemberCall's once the same are asked
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
     std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
@@ -3096,13 +3109,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (nondependentCall(id).empty()) continue;
                 if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
                 if (functorCallee(callee, s)) {
-                    bool overScoped = false;
-                    for (std::uint32_t c = 1; c < n.count; c++) {
-                        const syntax::NodeId a = p_.syntaxTree_.child(id, c);
-                        overScoped = overScoped || (p_.syntaxTree_.node(a).kind == Kind::Call && p_.syntaxTree_.node(a).count != 0 &&
-                                                    p_.scopedCallees_.count(p_.syntaxTree_.child(a, 0).v) != 0);
-                    }
-                    if (overScoped) { functors.push_back(id.v); continue; }
+                    if (overScopedCall(id)) { functors.push_back(id.v); continue; }
                     const Type *full = nullptr;
                     const std::string why = functorCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
@@ -3121,6 +3128,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (implicit && dependent && (viaThis || (p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0)) implicit = false;
                 if (!implicit && callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Name &&
                     (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee)) {
+                    if (overScopedCall(id)) { heldMembers.push_back(id.v); continue; }
                     const Type *full = nullptr;
                     const std::string why = dependentMemberCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
@@ -3298,6 +3306,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(functors[q]), s);
         (*calls)[functors[q]] = chosen, (*members)[functors[q]] = full;
+    }
+    std::sort(heldMembers.begin(), heldMembers.end());
+    for (std::size_t q = 0; q < heldMembers.size(); q++) {
+        std::size_t chosen = 0;
+        const Type *full = nullptr;
+        const syntax::NodeId call(heldMembers[q]), callee = p_.syntaxTree_.child(call, 0);
+        const std::string why = dependentMemberCall(call, s, *calls, &chosen, &full);
+        if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        (*calls)[call.v] = (*calls)[callee.v] = chosen;
+        (*members)[call.v] = (*members)[callee.v] = full;
     }
     std::sort(results.begin(), results.end());     // `f().g().h()`: the inner call on a result before the outer
     for (std::size_t q = 0; q < results.size(); q++) {

@@ -306,6 +306,8 @@ private:
     }
     // -check=typed's half for the copy: what on typed node `t` is not the parser's (under `binding`'s types), or nothing.
     static std::string recordDiffers(const Parser &p, const TypedTree &tree, TypedId t, const std::string &binding);
+    // boundClassNew's `new`: the read's Node<$T0> (or its pointer) is the class need made under `binding` - record's and recordDiffers'.
+    static TypeId classNewType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t);
     const Type *expression(syntax::NodeId id, const std::vector<const Type *> &parts);
     const Type *literal(syntax::NodeId id);
     const Type *named(syntax::NodeId id, syntax::NodeId *decl);

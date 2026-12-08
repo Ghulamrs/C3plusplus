@@ -186,12 +186,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
-        if (!binding_.empty() && out.type.valid() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && p_.newFacts_.count(id.v) != 0 &&
-            p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr) {     // boundClassNew's: the read's Node<$T0> is need's class
-            const Type *was = p_.newFacts_.at(id.v).made, *now = p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made, *rt = p_.types_.type(out.type);
-            if (rt == was) out.type = TypeTable::id(now);
-            else if (rt == p_.types_.pointerTo(was)) out.type = TypeTable::id(p_.types_.pointerTo(now));
-        }
+        out.type = classNewType(p_, binding_, id.v, out.type);
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
         if (!binding_.empty() && r->second.what == Parser::Resolved::Member)       // the offset the program's class lays it at
@@ -538,6 +533,13 @@ void Typer::expectBraces(syntax::NodeId list, TypeId t, std::uint32_t first) {
 
 // **The copy held against its source** (M3b.0): the record, cast type, folded value and literal token the Typer put on
 // typed node `t` against the parser's maps for its syntax node - what is missing, or copied differently, by name.
+TypeId Typer::classNewType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t) {
+    if (binding.empty() || !t.valid() || p.newFacts_.count(id) == 0 || p.tmpl_.bound_.at(binding).deletes.count(id) == 0) return t;
+    const Type *was = p.newFacts_.at(id).made, *now = p.tmpl_.bound_.at(binding).deletes.at(id).made, *rt = p.types_.type(t);
+    if (now == nullptr || was == nullptr) return t;
+    return rt == was ? TypeTable::id(now) : rt == p.types_.pointerTo(was) ? TypeTable::id(p.types_.pointerTo(now)) : t;
+}
+
 std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId t, const std::string &binding) {
     const TypedNode &n = tree.node(t);
     const std::uint32_t id = n.syntax.v;
@@ -562,8 +564,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const Resolution &r = tree.resolution(t);
         // Under a binding (M8.2's read, no replay) the parser's record names the pattern's parameters, the typed tree its types.
         const bool value = pr->second.what == Parser::Resolved::Value;
-        const TypeId want = TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
-                                                                                    : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type);
+        const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
+                                                                                    : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;
         if (r.what != pr->second.what || p.types_.type(r.type) != p.types_.type(want) ||
             p.types_.type(r.owner) != (binding.empty() ? pr->second.owner : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.owner).type) ||
