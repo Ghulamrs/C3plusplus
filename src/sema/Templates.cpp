@@ -3383,6 +3383,35 @@ void Templates::countDefault(const TemplateParam &p, bool deduced) const {
                     (deduced ? ", deduced" : ", the class door's list")]++;
 }
 
+namespace {
+// 4d: a trial fold's leaf under the binding - `sizeof` a complete type, a class's static constant - its class made as the replay makes it.
+class TrialLeaf : public Templates::FoldLeaf {
+public:
+    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target)
+        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target) {}
+    bool leaf(const DepExpr *e, long long *out) const {
+        const bool size = e->op == DepExpr::SizeofType;
+        const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::At{ pos_ });
+        const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
+        if (u != nullptr && u->isReference()) u = u->referent()->unqualified();
+        if (u == nullptr) why = size ? "a size of a type the binding does not carry" : "a static member of a class the binding does not carry";
+        else if (size && !u->isScalar() && !(u->isStructOrUnion() && u->isComplete())) why = "a size of a type neither scalar nor a complete class";
+        else if (!size && !u->isStructOrUnion()) why = "a static member of a type no class";
+        if (u == nullptr || why != nullptr) return false;
+        const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
+        if (!size && (m == nullptr || !m->folded)) { why = "a static member no constant"; return false; }
+        *out = size ? u->size(*target_) : m->value;
+        return true;
+    }
+    mutable const char *why;
+private:
+    Templates *t_;
+    const Templates::Substituted *s_;
+    std::size_t pos_;
+    const Target *target_;
+};
+}
+
 const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, const std::vector<const Type *> &binding,
                                    const std::vector<long long> &values, long long *value) {
     const TemplateParam &p = decl.params[i];
@@ -3413,6 +3442,8 @@ const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, cons
         made = Parser::paramTypeIn(p, binding), *value = p.defValue;
         if (p.defExpr != nullptr && !foldArg(p.defExpr, s.values, value)) why = "a value over the parameters before it the fold does not carry";
     } else if (why == nullptr) {
+        const TrialLeaf leaf(this, &s, p.defBegin, &p_.target_);     // R5: `enable_if<X<T>::value>::type`, its value folded as a trial's
+        s.leaf = &leaf;
         const Substitution r = substitute(s, p.defPattern, At{ p.defBegin });
         made = r.type, why = r.why;
         // [temp.deduct]/7: a class the binding carries that lacks the member type named is a failed substitution, said as the replay says it.
@@ -3478,33 +3509,6 @@ std::string Templates::trialShape(const TemplateDecl &decl, bool defaulted) cons
 }
 
 namespace {
-// 4d: a trial fold's leaf under the binding - `sizeof` a complete type, a class's static constant - its class made as the replay makes it.
-class TrialLeaf : public Templates::FoldLeaf {
-public:
-    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target)
-        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target) {}
-    bool leaf(const DepExpr *e, long long *out) const {
-        const bool size = e->op == DepExpr::SizeofType;
-        const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::At{ pos_ });
-        const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
-        if (u != nullptr && u->isReference()) u = u->referent()->unqualified();
-        if (u == nullptr) why = size ? "a size of a type the binding does not carry" : "a static member of a class the binding does not carry";
-        else if (size && !u->isScalar() && !(u->isStructOrUnion() && u->isComplete())) why = "a size of a type neither scalar nor a complete class";
-        else if (!size && !u->isStructOrUnion()) why = "a static member of a type no class";
-        if (u == nullptr || why != nullptr) return false;
-        const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
-        if (!size && (m == nullptr || !m->folded)) { why = "a static member no constant"; return false; }
-        *out = size ? u->size(*target_) : m->value;
-        return true;
-    }
-    mutable const char *why;
-private:
-    Templates *t_;
-    const Templates::Substituted *s_;
-    std::size_t pos_;
-    const Target *target_;
-};
-
 // 3R-f: a typedef record's leaf - `T::n` a static constant of the class `s` binds T to: declared, or made at `pos` as the replay
 class RecordLeaf : public Templates::FoldLeaf {     // makes it there (`IsPtr<U>::value`, U the read class's own typedef)
 public:
