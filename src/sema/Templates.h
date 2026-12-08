@@ -359,6 +359,8 @@ public:
     bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
     bool boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                      std::map<std::uint32_t, Deleted> *deletes);     // `new (p) T(v)` of a bound class
+    bool boundClassNew(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                       std::map<std::uint32_t, Deleted> *deletes);     // `new T(v)` of a class the read named over its parameters
     std::string placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             std::map<std::uint32_t, Deleted> *deletes);     // those held for their argument's call
     const Type *addressUnder(syntax::NodeId id, const Substituted &s) const;     // a placement `new`'s address under the binding

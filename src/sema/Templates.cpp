@@ -2162,19 +2162,50 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     return true;
 }
 
+// R5: `new T(v)` of a class the read named over its parameters (`new __tree_node<V>(v)`) - the global allocation function the
+// read recorded, T made at need (as boundDelete's) and built by the constructor constructorFor chooses from v under the binding.
+bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                              std::map<std::uint32_t, Deleted> *deletes) {
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    const syntax::Node n = p_.syntaxTree_.node(id);
+    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 1) return false;
+    const Parser::NewFacts &f = i->second;
+    if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.ctor.empty() ||
+        f.bytesCopied || !f.vectorLoop.empty() || !readId(f.made->unqualified(), nullptr, nullptr))
+        return false;
+    const Substitution m = need(s, f.made);
+    const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
+    if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
+        return false;
+    std::vector<const Type *> argTypes;
+    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 0);
+    const Signature *c = nullptr;
+    if (!callArgTypes(id, s, &calls, &argTypes, 0).empty() || !constructorFor(u, argTypes, "a 'new'", &c, &zeros).empty() || c == nullptr)
+        return false;
+    Deleted d;
+    d.made = u;
+    std::vector<const Type *> full(1, p_.types_.pointerTo(u));
+    full.insert(full.end(), c->params.begin(), c->params.end());
+    d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
+    (*deletes)[id.v] = d;
+    return true;
+}
+
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
 std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
         // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' and 'H' lay the replay's two slots on
         // Itanium (step 31a); wrapMsCleanups lays its own, which the read does not mark (vector's insert).
-        const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
+        const syntax::NodeId at(d->first);
+        const bool plain = p_.syntaxTree_.node(at).count == 1;     // `new T(f(v))`, boundClassNew's
+        const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(at, plain ? 0 : 1).v);
         const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
         const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
+        if (!plain && p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
             (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
             return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
-        if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
-            return "a 'new' in the body; " + newShape(syntax::NodeId(d->first), s);
+        if (d->second.made == nullptr && !(plain ? boundClassNew(at, s, calls, deletes) : boundPlaced(at, s, calls, deletes)))
+            return "a 'new' in the body; " + newShape(at, s);
     }
     return std::string();
 }
@@ -3169,9 +3200,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::New: case Kind::Delete:
-                if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes)) continue;
-                if (n.kind == Kind::New && n.count == 2 && p_.syntaxTree_.node(p_.syntaxTree_.child(id, 1)).kind == Kind::Call) {
-                    (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`: asked again once the requests chose f (placedAfter)
+                if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes) ||
+                    boundClassNew(id, s, *calls, deletes)) continue;
+                if (n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call) {
+                    (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`, `new T(f(v))`: asked again once the requests chose f (placedAfter)
                     continue;
                 }
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
@@ -8142,7 +8174,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) return "replayed: a static member of its own class";
-        if (r != p_.resolutions_.end() && (overRead(s, r->second.owner) || overRead(s, r->second.type))) return "replayed: a member of a class the read named over its parameter";
+        if (r != p_.resolutions_.end() && n.kind != syntax::Kind::New && (overRead(s, r->second.owner) || overRead(s, r->second.type)))
+            return "replayed: a member of a class the read named over its parameter";     // a `new`'s: boundClassNew's
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
