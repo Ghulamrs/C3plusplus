@@ -15693,3 +15693,31 @@ flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-w
 10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
 subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
 no wave-expected rows.
+
+## R5: a dependent-name call over an unchosen call (m8r5e12, 2026-12-08)
+
+Base main 1730d327 (w80, = **REF**), Linux only (g++), branch m8-r5e12; log `boxkit/m8r5e12-handover.md`, scripts
+`boxkit/m8r5e12-{ship,chain,gate}.sh` (m8r5e9's). **The row at REF (`-check`, over NEW's 102 sources, rc 0): 302 "a dependent-name
+call of a member: a call a function template may answer over a call whose function the body and the read have not chosen; its
+callee a dependent name" - one sub-shape, the only `NotChosen` reason at either door:** `take(twice(v_))`, a member by a dependent
+name (dependentMemberCall) passed a function template's call, which requestAll chooses only after the walk (Constexpr, Driver,
+Masm 5 each at 35ada8c8 - the same std bodies in every unit). **581ba7f9 (src/ +24 -6, Templates.cpp/.h):** `heldUnchosen` holds such a
+call (dependentMemberCall's or dependentCall's reason ending in NotChosen) in `castsHeld_`, as R5-e held `T(f(x))`; `castsAfter` (given
+the members map now) asks it again after requestAll as the walk would - dependentMemberCall for a name the definition found as
+members, else dependentCall - and records calls and members; a DeducedCall there is refused by name. 767d174c: five Templates.cpp
+citations re-pointed (+17). **Probe `template-subst-heldcall`** (`take(twice(v_))` over two overloads, `at(pick(p_, j))`,
+`ns::h(twice(v_))`; Box<int>, Box<double>; .expected hand-written, = g++): NEW -O0/1/2 plain and flag right; `-check` 11 bodies
+covered, frame and made equal.
+**THE MEASURE (x86_64-linux, `-templates=subst`, NEW's 102 sources, rc 0 each), without `-check`: falling back REF 6,997 -> NEW
+6,784 (-213), members 4,490 -> 4,277**; functions 963, defaults 806, constexpr-ahead 126, member-templates 373, sfinae-trials 239
+equal; classes 81,704 / 0 both. **With `-check`: the row 302 -> 0, covered members 58,138 -> 58,351 (+213); 89 moved on to "a
+dependent-name call of a member returning a class or a reference" (714 -> 803, the next row); classes 81,713 / 0 replayed, frame
+differ 0 (62,531 equal), made differ 0 (125,062 equal).** **Gates on 581ba7f9 (+767d174c's citations):** g++ -Werror build rc 0;
+FULL self-compile stage 0 102 of 102 (152 s); exclusions 131 sites 0 uncited 0 stale (lowering 554/95, arm64 4), comments 0 over,
+memory-gate lower, ast-residue (ExprPtr 2012, node-refs 298), replay-residue (tokens 15), ide up to date; run.sh 1,503 passed, 0
+failed plain and under the flag; typed.sh 1,128 / 0 plain and under the flag; subst.sh 0 failed (run and typed -O0/-O2 0 failed,
+self 102 of 102; the 2 counts below the record are REF's, m8r5j2's owed re-record - no probe line changed). **Identical NEW vs REF
+-O0/1/2: x86_64-windows + x86_64-linux 10,233 compared, 0 differ plain and under the flag; arm64-darwin + tms6747 6,822, 0 differ
+both ways.** **Owed:** clang's .expected for the probe (g++'s here); to Windows: cl /W4 /WX, names.sh for the new probe (any
+.nonames), overload.sh, the Microsoft census. The next row: the 803 (a class returned by such a call - the made frame's slot for
+it). No accepted lines, no wave-expected rows.
