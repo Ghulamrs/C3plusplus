@@ -15857,3 +15857,20 @@ ExprPtr 2012, replay-residue 15, ide); FULL self-compile 102 of 102; run.sh 1,50
 **Owed:** those gates re-run on eaeb347e; subst.sh both; identical four targets plain and flag; clang's .expected; to Windows:
 names.sh for the probe, cl /W4 /WX, overload. Next: a made body's returned call of a class (returnBuilt_). No accepted lines, no
 wave-expected rows.
+
+## R5: the 'conditional' with a class temporary in its condition (m8r5e25, 2026-12-08)
+
+m8-r5e25 over main c3f0612d (= **REF**, w82; g++ builds; log `boxkit/m8r5e25-handover.md`, scripts `boxkit/m8r5e25-{ship,chain,gate}.sh`).
+The row: 140 "a 'conditional' whose arm builds a class temporary" - include/unordered_map:64's `count()`, `t_.find(k) == t_.end() ? 0 : 1`.
+m8r5e23's conditionalShape (walk the arms alone; cherry-picked) made them under -check, but 6 units failed without it: the made `==`
+of two iterator prvalues was untyped. **5be3d53e: boundOperator takes two classPrvalue operands of one class (prvaluePair)**, each
+made const, the left no lvalue to chooseOperator; one no operator answers is refused by name. Probe template-subst-condtemp gains
+`Map<T>::count` (.expected hand-written; g++ check owed).
+**THE MEASURE (x86_64-linux, 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,160 (-162): members 2,838 ->
+2,687, constexpr-ahead 98 -> 87**; classes 82,073 / 0 replayed both. **With -check: covered 59,893 -> 60,033 (+140), frame differ 0
+(64,214), made differ 0 (128,428)**; the row 140 -> 0.
+Gates on 4f8c71f9: run.sh flag 1,510 / 0; typed.sh 1,135 / 0 both; subst.sh 1 FAIL - "door class-members shape 14, above the record
+of 12" (two more reads differ in shape from their replay; not re-recorded - which bodies is owed). **Owed:** that FAIL named; the
+probe on g++; FULL self-compile; run.sh plain; static gates; identical four targets plain and flag (the box's slots were held). To
+Windows: names.sh for the probe, cl /W4 /WX, overload. **Overlap: m8-r5k19 (762047b4) rewrites the same conditionalShape loop and
+refuses this `==` by name; at merge take this branch's loop** (it makes what that refuses); the probe file is shared by both.
