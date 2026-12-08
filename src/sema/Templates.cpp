@@ -1787,7 +1787,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
-    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue);
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue, st.node(id).kind == syntax::Kind::Assign);
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -1907,7 +1907,7 @@ const Type *Templates::prvaluePair(syntax::NodeId id, const Substituted &s) {
 // chooseOperator's pick for two lvalues (the right a prvalue where `rightPrvalue`), taking `const`-fitting references to their own
 // classes and returning a scalar or void; a function template's specialization only where `requested` made it (requestCall).
 std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                                      bool rightPrvalue, bool leftPrvalue) {
+                                      bool rightPrvalue, bool leftPrvalue, bool selfRef) {
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
     a.lvalue = !leftPrvalue, b.lvalue = !rightPrvalue;
@@ -1917,7 +1917,8 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     const Signature &f = p_.lookup_.functions_[*chosen];
     *member = choice == OperatorChoice::Member;
     bool exact = f.params.size() == (*member ? 1u : 2u) && !f.variadic && !f.deleted && (requested || !f.fromTemplate) &&
-                 (f.returns->isVoid() || f.returns->isScalar());
+                 (f.returns->isVoid() || f.returns->isScalar() ||     // `r += b`'s member returning `*this` by reference (selfRef)
+                  (selfRef && *member && f.returns->isReference() && !f.returns->isRValueReference() && f.returns->referent()->unqualified() == l->unqualified()));
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
         if (!o->isStructOrUnion()) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == o->unqualified(); continue; }     // by value
