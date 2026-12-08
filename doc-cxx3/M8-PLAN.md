@@ -16245,3 +16245,24 @@ plain and -templates=subst 1139 passed, 0 failed. identical vs c3f0612d -O0/1/2 
 subst 6,888 0 differ; x86_64-windows + x86_64-linux plain 10,332 0 differ, subst 10,332 0 differ. FULL self-compile stage 0
 102 of 102. run.sh plain and -templates=subst 1514 passed, 0 failed. **Owed:** subst.sh and the static gates if the handover
 does not show them; clang's .expected and Windows names.sh/cl/overload.sh for the probe.
+
+## R5: an argument a built-in operator over a chosen call (`p() + pos`), x86_64-windows (m8r5k26, 2026-12-09)
+
+Branch m8-r5k26 at c75efdee (REF), Windows only (cl); log `boxkit/m8r5k26-handover.md`, scripts `boxkit/m8r5k26-{wb,ws,wr}.sh`.
+**The row** (a DIAG -check census of REF over its 102 sources: falling back 106,225, members 62,652, frame 0, made 0): the
+largest members row no lane holds, 75 "a class temporary of a member type: a call a function template may answer over an
+argument that holds a call" (string:182, substr's `basic_string(p() + pos, n > have ? have : n)`); next 73 "a qualified call
+... over an argument that holds a call ... across a using-declaration" (string:197 48, :217 25 - find's and rfind's
+`std::memcmp(p() + i, s, n)`). **The change** (src/sema/Templates.cpp, +20 lines): callArgTypes takes an argument that is a
+built-in binary prvalue (argumentCategory 0) over calls the body or the read chose (chosenReturn), typed by the typed tree.
+substr's temporary, so made, is not whole - -check "made: member: differ: its landing pads", and without -check the lowering's
+"a class with a copy of its own returned with no record of how" - so memberTypeTemporary refuses it by name (operatorOverCall:
+"a class temporary of a member type over a built-in operator that holds a call, whose landing pads the made body does not
+lay"). Probe template-subst-substr-arg (.expected = the Windows box's clang, ledger 0): 12/12 plain and -templates=subst
+O0-2 gnu+masm; -check find's shape covered, frame/made equal; substr/tail on the new name. An out-of-line member template of a
+class template is refused ("'template' is implemented, but not where a type was wanted") - met by the probe, not this row.
+names.sh: x86_64-linux C1/D1 beside C2/D2 (.nonames); Windows 27 and arm64 22 names agree. overload.sh plain and flag 46
+agreed, 0 differed; typed.sh plain and flag 1127 passed, 0 failed, 46 untyped; exclusions 5 Templates.cpp citations +20.
+**Not measured (the hour; other lanes' censuses held the box 02:08-02:25, my census's wait refused at 40 polls, then GATE-WINDOWS-BUSY.txt):** the census NEW vs REF with and without
+-check, run.sh both ways. **Owed:** those on Windows; Linux's censuses, FULL self-compile, g++ -Werror, subst.sh, identical
+four targets, the static gates.
