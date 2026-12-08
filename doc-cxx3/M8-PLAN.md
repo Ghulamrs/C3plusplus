@@ -15999,3 +15999,19 @@ exclusions 0 uncited / 0 stale (five citations re-pointed), comments 0 over, mem
 replay-residue rc 0, ide up to date; subst.sh 0 failed NEW and REF (cases 18 unread under 18, no probe line changed); identical vs REF
 plain and under the flag, four targets, 0 differ (10,323 and 6,882 compared each way). Owed to Windows: names.sh for template-subst-mapindex, cl /W4 /WX,
 overload; clang's .expected. No accepted lines, no wave-expected rows.
+
+### R5: the 202 row - a class prvalue as a member call's argument (m8r5e39), 2026-12-09
+
+On m8r5e38's 4ebcb0fc (REF main 98871874). memberCallOn now takes memberTypeTemporary's class prvalue as an argument (callArgTypes'
+`temporaries`, a member call's alone), a `C &&` candidate beside `const C &` ([over.ics.rank]/3.2.3 picks `C &&`), and bindsAsItIs binds
+a class prvalue by the temporary it is; memberTypeTemporary notes any public destructor used, as the replay's temporary uses it (was the
+injected name's alone). Probe template-subst-memberprvalue (ledger; hand-written .expected = g++'s): `keep_.put(value_type(k, v))` is
+made, frame equal; `keep_.put(value_type(k, V()))` was made with frame differ 2 - the replay lays a V-typed slot for V()'s reference
+temporary inside the class temporary that the read does not (map:97 likewise) - so that sub-shape is **refused by name**: "a class
+prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart". The census row is all that sub-shape:
+m8r5e38's 105 + 97 are one row of 202 under the new name (map:99 insertUnique, unordered_map:69 insertNew; their `V()`). Next: lay the
+read's slot for a scalar prvalue's reference temporary inside a class temporary passed as an argument, as the replay does.
+-check census NEW = REF (over NEW's sources): 102 rc 0, falling back 106,233, members 62,640, classes 82,082 / 0 replayed, frame
+differ 0 (64,573), made differ 0 (129,146). Without -check: REF 4,585 (members 2,345, functions 963, defaults 565, member-templates
+375, sfinae 239, constexpr-ahead 98); NEW: see the gates line. Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX,
+overload; clang's .expected. No accepted lines, no wave-expected rows.
