@@ -15871,7 +15871,8 @@ object" (a std::string out of a comma). e6efa4bf writes it as two statements; af
 -> 69 "a call a function template may answer over a 'conditional' of two void or two lvalue arms" + 1 "a 'new' arm" (shared_ptr),
 68 to covered (59,893 -> 59,961). Probe template-subst-condnest: g++ = .expected, NEW -O0/1/2 plain and flag right.
 Gates on e6efa4bf: FULL self-compile 102 of 102; run.sh 1,510 / 0 plain and flag; typed.sh 1,135 / 0 both; identical 0 differ
-plain four targets (10,296 + 6,864) and flag x86 (10,296); static gates (comments, memory-gate lower, ast-residue ExprPtr 2012,
-replay-residue 15, ide) rc 0, exclusions re-pointed at afab7239.
-**Owed:** to Windows: names.sh for the probe, cl /W4 /WX, overload. The 69 left: a `?:` of lvalue arms of different cv (`len_ < n ?
-len_ : n`, string:407), passed to a template. The 111 row untouched. No accepted lines, no wave-expected rows.
+plain four targets (10,296 + 6,864) and flag four targets (10,296 + 6,864); static gates (comments, memory-gate lower, ast-residue
+ExprPtr 2012, replay-residue 15, ide) rc 0, exclusions 0 uncited / 0 stale after afab7239; subst.sh 0 failed, the ceiling
+re-recorded for the probe's bodies alone (class-members 14,452 -> 14,456, functions 4,260 -> 4,261; unread unchanged).
+**Owed:** to Windows: names.sh for the probe, cl /W4 /WX,
+overload. The 69 left are not examined. The 111 row untouched. No accepted lines, no wave-expected rows.
