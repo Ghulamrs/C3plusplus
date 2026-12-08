@@ -3512,8 +3512,8 @@ namespace {
 // 4d: a trial fold's leaf under the binding - `sizeof` a complete type, a class's static constant - its class made as the replay makes it.
 class TrialLeaf : public Templates::FoldLeaf {
 public:
-    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target)
-        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target) {}
+    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target, const Lookup *lookup)
+        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target), lookup_(lookup) {}
     bool leaf(const DepExpr *e, long long *out) const {
         const bool size = e->op == DepExpr::SizeofType;
         const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::At{ pos_ });
@@ -3524,8 +3524,10 @@ public:
         else if (!size && !u->isStructOrUnion()) why = "a static member of a type no class";
         if (u == nullptr || why != nullptr) return false;
         const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
-        if (!size && (m == nullptr || !m->folded)) { why = "a static member no constant"; return false; }
-        *out = size ? u->size(*target_) : m->value;
+        const bool folded = m != nullptr && m->folded;     // R5: else an enumerator of the class, `enum { value = ... }` (std::function's)
+        const auto *c = size || folded ? nullptr : lookup_->enumInClass(u, e->name);
+        if (!size && !folded && (c == nullptr || c->valueDependent)) { why = "a static member no constant"; return false; }
+        *out = size ? u->size(*target_) : folded ? m->value : c->value;
         return true;
     }
     mutable const char *why;
@@ -3534,6 +3536,7 @@ private:
     const Templates::Substituted *s_;
     std::size_t pos_;
     const Target *target_;
+    const Lookup *lookup_;
 };
 }
 
@@ -3567,7 +3570,7 @@ const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, cons
         made = Parser::paramTypeIn(p, binding), *value = p.defValue;
         if (p.defExpr != nullptr && !foldArg(p.defExpr, s.values, value)) why = "a value over the parameters before it the fold does not carry";
     } else if (why == nullptr) {
-        const TrialLeaf leaf(this, &s, p.defBegin, &p_.target_);     // R5: `enable_if<X<T>::value>::type`, its value folded as a trial's
+        const TrialLeaf leaf(this, &s, p.defBegin, &p_.target_, &p_.lookup_);     // R5: `enable_if<X<T>::value>::type`, its value folded as a trial's
         s.leaf = &leaf;
         const Substitution r = substitute(s, p.defPattern, At{ p.defBegin });
         made = r.type, why = r.why;
@@ -3827,7 +3830,7 @@ void Templates::valueTrial(const TemplateDecl &decl, const std::vector<const Typ
     const char *why = trialSubstituted(decl, binding, values, packs, &s);
     std::vector<const Type *> ids;
     if (why == nullptr) patternHolds(decl.pattern, 0, &ids);
-    const TrialLeaf leaf(this, &s, pos, &p_.target_);
+    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);
     try {
         for (std::size_t i = 0; why == nullptr && i < ids.size(); i++) {
             std::string name;
