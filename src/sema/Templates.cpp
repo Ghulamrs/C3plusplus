@@ -2028,7 +2028,8 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
-    if (v->unqualified() == to->unqualified())
+    // m8r5e48: `(long)(to - from)` with ptrdiff_t long - a prvalue the replay keeps as its operand, the lowering converts to itself.
+    if (v->unqualified() == to->unqualified() && !(st.node(o).kind == syntax::Kind::Binary && !v->isPointer()))
         return "a cast to its operand's own type, which the replay records as its operand";
     return std::string();
 }
