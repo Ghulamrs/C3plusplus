@@ -15457,3 +15457,23 @@ the dependent read laid no pads (ownedUnpadded). **Gates on 8c243aee (+ e782b6ad
 sites 0 / 0, lowering 554/95 0 / 0; comments 0 over; memory-gate, ast-residue, replay-residue (tokens 15) rc 0; ide up to date.
 **Owed (the hour):** run.sh plain (stopped mid-run), typed.sh both, subst.sh (the probe's lines), identical four targets both
 ways; Windows: cl, names.sh, overload.sh; clang's .expected. No accepted lines, no wave-expected rows.
+
+## R5-e: a destructible class local the read laid no pads for (m8r5e8, 2026-12-08)
+
+Base eedddd6a (m8-r5e7, = **REF**), Linux only (g++); log `boxkit/m8r5e8-handover.md`, scripts `boxkit/m8r5e8-{ship,chain,gate}.sh`
+(m8r5e7's). The row (1,150 at REF, `ownedUnpadded`): `T x(...)` of a dependent T whose bound class has a destructor - the read laid
+no pads, and the replay's frame holds two slots the read's lacks. **Made (25ff7e6a, 611b5ce2, 3001c942, 43f36751):** the parser
+logs two marks wherever a frame log reads - 'K' at a non-void `return` where nothing is alive (the replay's value slot kept across
+the destructors) and 'W' at a block's end with no cleanup (wrapCleanups' exception pointer), carrying the local serial at the
+block's entry; `layFrame` tracks, frame by frame, the `d` locals of a dependent class the binding gives a destructor ('f' gives
+them back) and lays 'K' as an 'a' of the return type where one is live, 'W' as a void * where the block declared one (Itanium
+only; none where its guard's 'H' just laid the slot); the replay's own marks are passed over. Such a local sets `ownedPads_`, and
+`madeFromRead` gives the function pads (with its decltype, array and dependent-callee refusals). `ownedUnpadded` and its two doors
+are gone. **Probe** `template-subst-padlocal` (early returns, a nested scope, a member; K with a destructor, ledger 0; .expected
+g++'s, no clang on the box): NEW = .expected -O0/1/2 plain and `-templates=subst`; `-check` 2 free + 1 member covered, frame and
+made equal. **Interim (25ff7e6a, the 'K' alone): without `-check` falling back 10,084 -> 8,928** (members 7,024 -> 5,876,
+functions 967 -> 965, sfinae 242 -> 239, member-templates 376 -> 373), but with `-check` frame differ 12 (a member's read logged no
+'K'); 3001c942 had frame differ 1,141 (push_back's 'H' and 'W' both laid). **43f36751: see the handover's last lines** for its
+`-check` census and the measure.
+**Not run (the hour):** FULL self-compile, run.sh both, typed.sh both, subst.sh, identical four targets both ways, static gates;
+Windows (owed, named): cl /W4 /WX, names.sh, overload.sh, the Microsoft frame (no 'W' slot there); clang's .expected.
