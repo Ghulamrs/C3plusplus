@@ -1503,19 +1503,6 @@ static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId cal
     return out;
 }
 
-// A class's name without its scope or template arguments: `std::function<bool (int)>` is `function`.
-static std::string injectedName(const std::string &tag) {
-    std::string::size_type end = tag.size();
-    for (int depth = 0; end != 0 && tag[tag.size() - 1] == '>'; ) {
-        end--;
-        depth += tag[end] == '>' ? 1 : tag[end] == '<' ? -1 : 0;
-        if (depth == 0) break;
-    }
-    const std::string name = tag.substr(0, end);
-    const std::string::size_type cut = name.rfind("::");
-    return cut == std::string::npos ? name : name.substr(cut + 2);
-}
-
 // R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null; R5-d
 // step 7: or a type-dependent callee the read resolved to nothing, its arguments not dependent (`iterator(&head_, &head_)`).
 const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
@@ -1523,13 +1510,10 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
     if (!named || st.node(callee).kind != syntax::Kind::Name ||
-        st.text(callee).find_first_of(":<") != std::string::npos || s.to.empty() || s.to.back() == nullptr)
+        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
         return nullptr;
     const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
-    if (!own->unqualified()->isStructOrUnion()) return nullptr;
-    // R5 (m8r5e13): the injected-class-name, `function(o)` in a member of function<R(Args...)> ([temp.local]/1): the class itself.
-    if (st.text(callee) == injectedName(own->unqualified()->tag())) return own->unqualified();
-    return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    return own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
 }
 
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
