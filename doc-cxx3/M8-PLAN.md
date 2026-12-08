@@ -15693,3 +15693,17 @@ flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-w
 10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
 subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
 no wave-expected rows.
+
+### R5: a 'conditional' of an array or function arm and an arm of another type (m8r5e10), 2026-12-08
+
+The largest x86_64-linux members row not held after w80 (REF f3bf4a24, -check census: 714 and 370 held, 247 m8r5e11's) was 306
+"a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant". Split by arm
+kinds (ca6aa8d7: void and value; an array or function arm; a pointer and a scalar; the rest), Lookup, Typing and A64Select held it as
+an array arm beside a pointer arm (3 each) and a pointer beside a literal 0 (2, 1). 7b853c2d: arms of two types where one is an array
+or a function decay both ([expr.cond]/6) in conditionalShape, conditionalArgument and the Typer's Conditional. **THE MEASURE
+(x86_64-linux, no -check, 102 rc 0): falling back 6,997 -> 6,694 (-303), members 4,490 -> 4,187; every other part equal.** -check:
+0 replayed (81,713 made), frame differ 0 (62,318 -> 62,621 equal), made differ 0; covered members 58,138 -> 58,441. Probe
+template-subst-conddecay: g++ = .expected; NEW right -O0/1/2 plain and under the flag. **Owed (the hour):** the probe's inline
+form's census, run.sh both, typed.sh both, subst.sh, identical four targets both ways, full self-compile and static gates (started,
+see boxkit/m8r5e10-handover.md); to Windows: cl /W4 /WX, names, overload, the Microsoft census. The pointer-and-literal-0 sub-shape
+stays a named refusal. No accepted lines, no wave-expected rows.
