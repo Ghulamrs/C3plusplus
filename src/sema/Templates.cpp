@@ -1230,12 +1230,16 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             if (!m.carried() || m.type == nullptr || p_.dependentType(m.type)) return "a call a function template may answer over a 'new' of a type the binding does not carry";
             t = p_.types_.pointerTo(m.type);
         } else {
-            // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
+            // No request's argument holds another but as itself (the case above, ordered by its node), nor any call - but a built-in
+            // binary prvalue over calls the body or the read chose (`p() + pos`, R5 m8r5k26), which the typed tree types below.
+            const bool overChosen = calls != nullptr && st.node(a).kind == syntax::Kind::Binary && argumentCategory(st, a) == 0;
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();
-                if (st.node(id).kind == syntax::Kind::Call) return "a call a function template may answer over an argument that holds a call";
-                for (std::uint32_t k = 0; k < st.node(id).count; k++) work.push_back(st.child(id, k));
+                const Type *ct = nullptr;
+                if (st.node(id).kind == syntax::Kind::Call && (!overChosen || !chosenReturn(id, calls, &ct).empty()))
+                    return "a call a function template may answer over an argument that holds a call";
+                for (std::uint32_t k = 0; st.node(id).kind != syntax::Kind::Call && k < st.node(id).count; k++) work.push_back(st.child(id, k));
             }
             int lvalue = argumentCategory(st, a);
             Bound under;
