@@ -15431,3 +15431,19 @@ the flag: x86_64-windows + x86_64-linux 10,089 compared, arm64-darwin + tms6747 
 the .expected; NEW right -O0/1/2 plain and flag; its census falls back 3 (members 1, constexpr-ahead 2 - which member not read).
 Kept. **Owed:** the subst ceiling re-recorded (SUBST_RECORD=1); the probe's clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
 wave-expected rows.
+
+## R5: a dependent-name member call over a subscript (m8r5k5, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl); log `boxkit/m8r5k5-handover.md`, scripts `boxkit/m8r5k5-{wb,ws,wr}.sh`
+(m8r5k3's). **The DIAG census of REF (x86_64-windows, `-check`, 102 rc 0):** falling back 105,950, members 62,431, classes 81,666 /
+0 replayed, frame and made differ 0. **The row: 491, one sub-shape**, all at vector:289 - copyFrom's `push_back(o.items_[i])`: "a
+dependent-name call of a member: ... an argument whose value category the read does not decide here: a subscript". objectCategory
+decided `m[i]` only over a name, so the element of a member access had no category. d849b25b: it takes `o.m[i]` and `p->m[i]` an
+lvalue ([expr.sub]/1) where the binding types the access a pointer or an array; rankedBest and bindsAsItIs then choose as before.
+**THE MEASURE (x86_64-windows, `-templates=subst`, no -check, over NEW's 102 sources, rc 0): falling back REF 11,414 -> NEW 10,923
+(-491), members 8,345 -> 7,854; every other part = REF** (defaults 807, constexpr-ahead 671, functions 972, member-templates 377,
+sfinae-trials 242). Probe template-subst-elemarg (an array member and a pointer member, push(const T &) beside push(T &&); .expected
+= the box's clang `4 28 / 2 6.0`): NEW 12 of 12 plain and flag -O0/1/2 gnu+masm, -check 10 covered, frame and made 10 equal, .s
+under the flag = plain all six; REF has 4 bodies on the row. **Gates (Windows, NEW):** cl /W4 /WX 0 warnings; exclusions 5 stale
+after +2 lines -> re-pointed (d6fd9645), --check 0 uncited, 0 stale (131 sites, lowering 554/95, arm64 4); ast-residue below its
+baseline; run.sh under the flag 1,467 passed, 0 failed.
