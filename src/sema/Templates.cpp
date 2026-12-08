@@ -2576,7 +2576,8 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     if (obj == nullptr || cls == nullptr || !cls->isStructOrUnion()) return "-";
     if (obj->unqualified() != cls) return "by value, from another class, a base or what the read does not name";
     if (!cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase()) return "by value, of a class incomplete, polymorphic or with a virtual base";
-    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
+    const bool diagr = std::getenv("CXX1_DIAGR") != nullptr;
+    if (!diagr && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
         return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
     // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
     // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.
@@ -2587,7 +2588,7 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
         if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param;
     if (what != Parser::Resolved::Local && what != Parser::Resolved::This) return "by value, of what is no local, parameter or `this`";
-    if (!param) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
+    if (!param && !diagr) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
     if (!cls->nonTrivialCopy()) return cls->hasDestructor() ? "by value, a class with a destructor copied by its bytes" : std::string();
     const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
     const Signature *mv = p_.classes_.moveConstructorOf(cls), *use = xvalue && mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
