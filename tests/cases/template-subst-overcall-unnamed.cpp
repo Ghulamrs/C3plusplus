@@ -13,7 +13,10 @@ template <class C> struct Seq {
 template <class C> Seq<C>::Seq(C a, C b) : n(2) { d[0] = a; d[1] = b; }
 
 namespace {
-template <class C> int lastOf(const Seq<C> &a) { return a.at(a.size() - 1); }
+template <class C> int lastOf(const Seq<C> &a) {
+    const int n = a.size();
+    return a.at(n - 1);
+}
 }
 template <class C> bool before(const Seq<C> &a, const Seq<C> &b) { return a.compare(b) < 0; }
 
