@@ -15712,3 +15712,23 @@ enable_if<...>> function(F)`. **4ffa7df7** refused the unused destructor by name
 the shape:** the bound class's destructor requested when its injected-class-name's temporary is made, and constructorFor's choice
 asked without a trial that the read counts under defaults. Owed: k0 census (not run - slots held by a gate), clang's .expected,
 names.sh for the probe on Windows, the probe on REF's tree.
+
+### R5: a call no function template deduces for (m8r5e15), 2026-12-08 - measured, reverted
+
+Base m8-r5e13 237370fa (src = REF 1730d327), Linux only, g++ -Werror builds; log `boxkit/m8r5e15-handover.md`, scripts
+`boxkit/m8r5e15-*.sh`. REF k0 census (x86_64-linux, no -check, 102 rc 0): **falling back 6,997, members 4,490, defaults 806**,
+sfinae-trials 239, classes 81,704 / 0 replayed; its -check census over 0ef7cffa's sources: falling back 106,032, members 62,504,
+frame differ 0 (62,318), made differ 0 (124,636). **Step 1 (3011718b):** memberTypeCalled answers the injected-class-name with the
+bound class (27c770f5 again); memberTypeTemporary takes, for it over one const lvalue of the class, the written `C(const C &)` with
+no template's trial (constCopy: its identity binding no template betters, a tie goes to the non-template - [over.ics.rank]/3.2.6,
+[over.match.best]/1.6), and requests the temporary's destructor (noteUsed) as the replay's temporary uses it. k0: **every part =
+REF's (6,997; defaults 806 = 806)** - m8r5e13's trials gone. Probe -check: operator= stops at "a member call on a call's class
+temporary over a class reference, whose slot the replay lays apart" (`.swap(*this)`, step 28's refusal). **Step 2 (0ef7cffa):** that
+refusal skips an object that is the injected name's functional-cast temporary. k0: **falling back 6,997 -> 6,507 (members 4,490 ->
+4,245, defaults 806 -> 561)**, classes made 81,704 -> 80,962 (the replay's trials over `function(F)` gone); probe g++ = .expected, NEW
+-O0/1/2 plain and under the flag right; **but the probe's -check: frame differ 2, "a slot no local names: typed apart"** (both
+operator= bodies, template-subst-injected.cpp:11) - step 28's frame fault, the cast's temporary laid apart from the replay's.
+**Both reverted (d4747747, dd71f489; src = REF).** **Next for the shape:** the frame - where the replay places the functional cast's
+temporary that is a member call's object, and the made frame placing it there; then step 2 is worth 490. Not run: the -check
+census of step 2 (stopped for time), self-compile, run.sh, typed.sh, subst.sh, identical, static gates (moot: src = REF). Owed:
+clang's .expected and names.sh for template-subst-injected on Windows.
