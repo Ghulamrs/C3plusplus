@@ -15446,4 +15446,7 @@ sfinae-trials 242). Probe template-subst-elemarg (an array member and a pointer 
 = the box's clang `4 28 / 2 6.0`): NEW 12 of 12 plain and flag -O0/1/2 gnu+masm, -check 10 covered, frame and made 10 equal, .s
 under the flag = plain all six; REF has 4 bodies on the row. **Gates (Windows, NEW):** cl /W4 /WX 0 warnings; exclusions 5 stale
 after +2 lines -> re-pointed (d6fd9645), --check 0 uncited, 0 stale (131 sites, lowering 554/95, arm64 4); ast-residue below its
-baseline; run.sh under the flag 1,467 passed, 0 failed.
+baseline; run.sh 1,467 passed, 0 failed plain and under the flag. **Owed to Linux:** the probe's subst.sh lines and the subst
+ceiling re-recorded (SUBST_RECORD=1), g++ build, the full self-compile, run.sh and typed.sh, the identical-.s comparison over the
+four targets; on Windows, what the hour left: names.sh, and overload.sh and typed.sh both ways unless the handover records them.
+No accepted lines, no wave-expected rows.
