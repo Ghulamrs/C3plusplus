@@ -15440,6 +15440,8 @@ Base main fd58f2b3 (= **REF**), Windows only (cl); log `boxkit/m8r5k5-handover.m
 dependent-name call of a member: ... an argument whose value category the read does not decide here: a subscript". objectCategory
 decided `m[i]` only over a name, so the element of a member access had no category. d849b25b: it takes `o.m[i]` and `p->m[i]` an
 lvalue ([expr.sub]/1) where the binding types the access a pointer or an array; rankedBest and bindsAsItIs then choose as before.
+**With -check, NEW over its sources: falling back 105,950 = REF, classes 81,666 / 0 replayed, frame differ 0, made differ 0; the row
+is gone from the member door.**
 **THE MEASURE (x86_64-windows, `-templates=subst`, no -check, over NEW's 102 sources, rc 0): falling back REF 11,414 -> NEW 10,923
 (-491), members 8,345 -> 7,854; every other part = REF** (defaults 807, constexpr-ahead 671, functions 972, member-templates 377,
 sfinae-trials 242). Probe template-subst-elemarg (an array member and a pointer member, push(const T &) beside push(T &&); .expected
