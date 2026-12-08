@@ -48,9 +48,9 @@ bool Parser::readTypedef(std::size_t k) const {
     return d != nullptr && dependentType(d) && readMemberAhead(k - 2);
 }
 
-// A layout read's `X<...>::name` at `k` tokens ahead, X a class template and name no template, scope or call.
-bool Parser::readMemberAhead(std::size_t k) const {
-    if (peekAt(k).kind != TokenKind::Ident || !peekAt(k + 1).is("<") || findTemplate(peekAt(k).text) == tmpl_.templates_.end()) return false;
+// A layout read's `X<...>::name` at `k` tokens ahead, X a class template (`named`: the caller found it) and name no template, scope or call.
+bool Parser::readMemberAhead(std::size_t k, bool named) const {
+    if (peekAt(k).kind != TokenKind::Ident || !peekAt(k + 1).is("<") || (!named && findTemplate(peekAt(k).text) == tmpl_.templates_.end())) return false;
     std::size_t j = k + 2;
     for (std::size_t depth = 1; depth > 0 && peekAt(j).kind != TokenKind::End; j++) {
         if (peekAt(j).is("<")) depth++;
@@ -469,10 +469,13 @@ const DepExpr *Parser::depPrimary(bool angle) {
             return depNode(n);
         }
     }
-    if (readLayout_ && patternOnly_ && readMemberAhead(0)) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
+    std::size_t q = 0;     // R5: or vector's `std::is_integral<It>::value`, the class template named with its namespace
+    std::string qn = tok.text;
+    for (; tok.kind == TokenKind::Ident && peekAt(q + 1).is("::") && peekAt(q + 2).kind == TokenKind::Ident; q += 2) qn += "::" + peekAt(q + 2).text;
+    if (readLayout_ && patternOnly_ && (q == 0 ? readMemberAhead(0) : isClassTemplate(qn) && readMemberAhead(q, true))) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
         const std::size_t from = at_;
-        at_++;
-        const Type *cls = tmpl_.instantiateClass(findTemplate(tok.text)->second, pos);
+        at_ += q + 1;
+        const Type *cls = tmpl_.instantiateClass(findTemplate(qn)->second, pos);
         if (cls != nullptr && cls->isStructOrUnion() && dependentType(cls) && peek().is("::")) {
             n.op = DepExpr::QualifiedParamName;
             n.type = cls;
