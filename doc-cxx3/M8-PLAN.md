@@ -15917,3 +15917,22 @@ make comments 2 over (d27's two groups, mended in ce45b5b5, comments only); **ex
 lines moved (TrialLeaf moved up), not re-pointed: owed.** **Not run (owed):** the census WITHOUT -check by part (see the handover
 for whether it finished), FULL self-compile, run.sh both, typed.sh both, subst.sh both, identical four targets; clang's .expected;
 to Windows: names.sh for the probe, cl, overload.sh. Slot waits of 7-15 min a job (m6dw83p's pre-gate on the box) took the hour.
+
+## R5: the `::type` defaults row (m8r5e26, 2026-12-08)
+
+Branch m8-r5e26 = m8-r5e24 37807b1b (REF = main c3f0612d), Linux only (g++); log `boxkit/m8r5e26-handover.md`, scripts
+`boxkit/m8r5e26-{ship,chain,gate}.sh`. **e5a4035c: EXCLUSIONS' 36 citations re-pointed** by the diff's hunks (Templates.cpp 5,
+ParserTemplate.cpp 5, ParserTemplate +18 past old 1672, ParserType.cpp 26, +1 past old 148). **Census WITHOUT -check over the same
+sources, NEW 37807b1b vs REF: falling back 5,324 both, every part equal** (members 2,838, defaults 810, functions 963,
+member-templates 376, sfinae-trials 239, constexpr-ahead 98; classes 82,077 made, 0 replayed). d27 moved the defaults' reason, not
+their count: REF's 810 are all "read inside a class or a pattern"; NEW's are 405 "the declaration's read refused it", 385 "a member
+type whose class the binding does not carry" (the `::type` row), 20 "read inside a class". The 385 are mostly std::function's
+converting constructor, `enable_if<__fn_callable<F, function<R(Args...)> >::value>::type` (35 a unit in Builder, BuilderCopy,
+CompleteObject, Lowering, MsShapes, Wrappers; Driver 115). **Tried and taken back (41915fae, reverted 4e059046):** TrialLeaf
+folding a class's enumerator (`__fn_callable::value` is an enum) - census unchanged, 385 still; a std::function probe still gives
+10 "a member type whose class the binding does not carry", so the leaf is not where it stops. Next, by name: where `enable_if<...>`
+in At (Made) mode is not carried for a closure F and `function<R(Args...)>` - the pack's class layer, or the closure type.
+Static gates at 41915fae: exclusions 131 sites 0/0, comments 0, memory-gate lower, ast-residue rc 0 (ExprPtr 2012),
+replay-residue 15, ide up to date. **Not run (owed):** FULL self-compile, run.sh both, typed.sh both, subst.sh both, identical
+four targets (src/ equals m8-r5e24's, which m8r5e24 measured under -check only); Windows: names.sh/cl/overload.sh for
+m8r5e24's probe template-subst-durationconv.
