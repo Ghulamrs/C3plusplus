@@ -15857,3 +15857,62 @@ ExprPtr 2012, replay-residue 15, ide); FULL self-compile 102 of 102; run.sh 1,50
 **Owed:** those gates re-run on eaeb347e; subst.sh both; identical four targets plain and flag; clang's .expected; to Windows:
 names.sh for the probe, cl /W4 /WX, overload. Next: a made body's returned call of a class (returnBuilt_). No accepted lines, no
 wave-expected rows.
+### R5: a call no function template deduces for (m8r5e13), 2026-12-08 - measured, reverted
+
+**The row is one shape.** REF 1730d327's -check census (x86_64-linux, 102 units): 246 "a call no function template it reaches deduces
+for ...; its callee a dependent name" = 35 in each of Builder, BuilderCopy, CompleteObject, Driver, Lowering, Mangle, MsShapes,
+Wrappers (+1): include/functional:71, `function &operator=(const function &o) { function(o).swap(*this); ... }` - the
+injected-class-name called over `const function<Sig> &`. A diagnostic build showed reached=0 for every one: no function template is
+named `function`; the callee is a dependent name whose found set holds the constructor template, so dependentCall sends it to
+templateCandidates. **Tried (27c770f5):** memberTypeCalled answers the injected-class-name with the bound class, and
+memberTypeTemporary makes `function(o)` a temporary of it. -check: 0 replayed, frame and made differ 0, the 246 gone, nothing made
+(covered 58,138 = REF): 179 went to "a class temporary of a member type whose destructor is not public or not used yet" (`~function()`
+is not used when operator= is made), and **defaults 989 -> 1,234** - constructorFor's trials over `template <class F, class =
+enable_if<...>> function(F)`. **4ffa7df7** refused the unused destructor by name before constructorFor: 175 named, defaults still
+**989 -> 1,059**, sfinae-trials 35,305 -> 35,310, falling back (-check) 106,024 -> 106,099. A part above REF's: **both reverted
+(44497ef0, aa4b463e).** Probe template-subst-injected kept (Box<T>::operator= by `Box(o).swap(*this)`, ledger; g++ = .expected;
+4ffa7df7 right -O0/1/2 plain and under the flag; its next door there: "a member call on a call's class temporary ..."). **Next for
+the shape:** the bound class's destructor requested when its injected-class-name's temporary is made, and constructorFor's choice
+asked without a trial that the read counts under defaults. Owed: k0 census (not run - slots held by a gate), clang's .expected,
+names.sh for the probe on Windows, the probe on REF's tree.
+
+### R5: a call no function template deduces for (m8r5e15), 2026-12-08 - measured, reverted
+
+Base m8-r5e13 237370fa (src = REF 1730d327), Linux only, g++ -Werror builds; log `boxkit/m8r5e15-handover.md`, scripts
+`boxkit/m8r5e15-*.sh`. REF k0 census (x86_64-linux, no -check, 102 rc 0): **falling back 6,997, members 4,490, defaults 806**,
+sfinae-trials 239, classes 81,704 / 0 replayed; its -check census over 0ef7cffa's sources: falling back 106,032, members 62,504,
+frame differ 0 (62,318), made differ 0 (124,636). **Step 1 (3011718b):** memberTypeCalled answers the injected-class-name with the
+bound class (27c770f5 again); memberTypeTemporary takes, for it over one const lvalue of the class, the written `C(const C &)` with
+no template's trial (constCopy: its identity binding no template betters, a tie goes to the non-template - [over.ics.rank]/3.2.6,
+[over.match.best]/1.6), and requests the temporary's destructor (noteUsed) as the replay's temporary uses it. k0: **every part =
+REF's (6,997; defaults 806 = 806)** - m8r5e13's trials gone. Probe -check: operator= stops at "a member call on a call's class
+temporary over a class reference, whose slot the replay lays apart" (`.swap(*this)`, step 28's refusal). **Step 2 (0ef7cffa):** that
+refusal skips an object that is the injected name's functional-cast temporary. k0: **falling back 6,997 -> 6,507 (members 4,490 ->
+4,245, defaults 806 -> 561)**, classes made 81,704 -> 80,962 (the replay's trials over `function(F)` gone); probe g++ = .expected, NEW
+-O0/1/2 plain and under the flag right; **but the probe's -check: frame differ 2, "a slot no local names: typed apart"** (both
+operator= bodies, template-subst-injected.cpp:11) - step 28's frame fault, the cast's temporary laid apart from the replay's.
+**Both reverted (d4747747, dd71f489; src = REF).** **Next for the shape:** the frame - where the replay places the functional cast's
+temporary that is a member call's object, and the made frame placing it there; then step 2 is worth 490. Not run: the -check
+census of step 2 (stopped for time), self-compile, run.sh, typed.sh, subst.sh, identical, static gates (moot: src = REF). Owed:
+clang's .expected and names.sh for template-subst-injected on Windows.
+
+**R5: a call no function template deduces for (m8r5e17), 2026-12-08.** Over m8r5e15: its steps 1 and 2 re-applied (97165eb2,
+4f4981c2). The probe's frame fault was two faults and is now one: **4ee98b28** - layFrame's 'T' (a dependent-name call's class
+temporary) lays constructTemporary's guard flag (int) after its slot where the class has a destructor, as the replay does;
+**486a778b** - the read's own slot for the injected name's cast (the 'a' right after its 'T', `Box(o)`) is the 'T''s slot. Probe
+-check on 486a778b: the two operator= frames now agree to the frame's end, where the replay lays one more void * (the
+temporary's pad slot, Itanium wrapCleanups' exception pointer; the read's 'W' lays one only for a dependent-class local) - **next:
+lay that slot for a 'T' temporary with a destructor**, then frame differ 0 and step 2 is worth 490 (6,997 -> 6,507). Not run (time):
+censuses, self-compile, run.sh, typed.sh, subst.sh, identical, static gates. Not for merge until they are. Owed to Windows: clang's
+.expected and names.sh for template-subst-injected.
+
+**R5: the 246 row (m8r5e19), 2026-12-08.** Over m8r5e17 (branch m8-r5e19 = main 9254b804 + m8-r5e17). **96c7987e**: layFrame's
+'T' with a destructor owes its block's 'W' the pad slot (Itanium wrapCleanups' exception pointer for the temporary, by frame) and
+sets ownedPads_; **a977d5f1** re-points five Templates.cpp citations. Probe -check: operator= x2 frame equal, made equal. **x86_64-linux
+census, 102 units, over NEW's sources: falling back REF 6,030 -> NEW 5,540 (-490: members 3,539 -> 3,294, defaults 810 -> 565),
+no part above REF's**; with -check: frame differ 0 (equal 63,257 -> 63,502), made differ 0, 0 replayed, both. Gates on NEW
+(Linux, g++): self-compile stage 0 102/102; run.sh plain and flag 1507 passed 0 failed; typed.sh both 1132/0; subst.sh 0 failed,
+its probe line re-recorded where more is read (door class-members bodies/read 14434/14433 -> 14439/14438); identical plain and
+subst vs REF 0 differ on four targets (10,269 + 6,846 each); static gates all pass (exclusions 0/0, ast-residue ExprPtr 2012 =
+baseline). Probe template-subst-injected: g++ = .expected, ledger 0, -O0/1/2 plain and flag right. Owed to Windows: clang's
+.expected and names.sh for template-subst-injected.

@@ -1505,6 +1505,19 @@ static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId cal
     return out;
 }
 
+// A class's name without its scope or template arguments: `std::function<bool (int)>` is `function`.
+static std::string injectedName(const std::string &tag) {
+    std::string::size_type end = tag.size();
+    for (int depth = 0; end != 0 && tag[tag.size() - 1] == '>'; ) {
+        end--;
+        depth += tag[end] == '>' ? 1 : tag[end] == '<' ? -1 : 0;
+        if (depth == 0) break;
+    }
+    const std::string name = tag.substr(0, end);
+    const std::string::size_type cut = name.rfind("::");
+    return cut == std::string::npos ? name : name.substr(cut + 2);
+}
+
 // R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null; R5-d
 // step 7: or a type-dependent callee the read resolved to nothing, its arguments not dependent (`iterator(&head_, &head_)`).
 const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
@@ -1512,10 +1525,13 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
     if (!named || st.node(callee).kind != syntax::Kind::Name ||
-        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
+        st.text(callee).find_first_of(":<") != std::string::npos || s.to.empty() || s.to.back() == nullptr)
         return nullptr;
     const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
-    return own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    if (!own->unqualified()->isStructOrUnion()) return nullptr;
+    // R5 (m8r5e15): the injected-class-name, `function(o)` in a member of function<R(Args...)> ([temp.local]/1): the class itself.
+    if (st.text(callee) == injectedName(own->unqualified()->tag())) return own->unqualified();
+    return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
 }
 
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
@@ -1530,12 +1546,16 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     std::vector<const Type *> argTypes;
     const std::vector<bool> zeros = zeroLiterals(st, call, 1);
     const Signature *f = nullptr;
+    const bool injected = st.text(st.child(call, 0)) == injectedName(cls->tag());
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
+    if (injected && d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes
+        p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
         *why = "a class temporary of a member type whose destructor is not public or not used yet";
     if (why->empty()) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
@@ -3416,8 +3436,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
         if (full == nullptr && temporary)     // the lowering's staticThrough takes an lvalue or a pointer, never a prvalue
             return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
+        const syntax::NodeId on = resultOf(callee);     // R5 (m8r5e15): `C(o).swap(*this)`, a functional cast's temporary, no call's result
+        const bool cast = on.valid() && p_.syntaxTree_.node(on).count != 0 && p_.syntaxTree_.text(p_.syntaxTree_.child(on, 0)) == injectedName(obj->unqualified()->tag());
         bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
-        for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
+        for (std::size_t k = 0; temporary && !cast && k < p_.lookup_.functions_[chosen].params.size(); k++)
             classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
         if (classRef) return std::string("a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
@@ -4289,14 +4311,18 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     guardLaid_ = false;
     ownedPads_ = false;
     std::vector<std::set<int> > owned(1);     // by frame: the live locals of a dependent class the binding gives a destructor
+    std::vector<char> tempOwed(1, 0);     // by frame: a 'T' temporary with a destructor laid, its block's pad slot not yet
     std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
-    std::size_t k = 0, j = 0;
+    std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
+    const Type *castOf = nullptr;     // the class a 'T' just laid, whose cast the read laid a slot for as well
     for (; k < read.size() && (!held || j < replay.size()); k++) {
         FrameEvent r = read[k];
+        bool flagged = false;
+        if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
             if (p_.dependentType(u)) return "the return type: a type the binding does not carry";
@@ -4325,6 +4351,13 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 u = b->members.at(callee.v) != nullptr && b->members.at(callee.v)->isFunction() ? b->members.at(callee.v)->returns() : nullptr;
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+            flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
+            if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
+            castOf = r.type, castAt = k;
+        }
+        if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
+            laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
+            continue;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
             if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
@@ -4351,6 +4384,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'W') {     // R5-e: a block's end where it declared such a local: wrapCleanups' exception pointer (Itanium's)
             bool mine = false;
             for (const int o : owned.back()) mine = mine || o > r.serial;
+            mine = mine || tempOwed.back(), tempOwed.back() = false;     // or a class temporary with a destructor in it
             if (!mine || p_.target_.microsoftNames() || guardSlotAt + 1 == k) continue;     // one slot: the 'H' just laid it
             r.kind = 'a', r.serial = 0;
         }
@@ -4365,7 +4399,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
-        if (held && t != y.type) return step + ": typed apart";
+        if (held && t != y.type) {
+            apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
+                       (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
+            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            apartAt_ += "; the read's:";
+            for (std::size_t q = 0; q < read.size(); q++) apartAt_ += std::string(" ") + read[q].kind + "@" + std::to_string(read[q].offset);
+            return step + ": typed apart";
+        }
         if (t != nullptr && p_.dependentType(t)) return step + ": a type the binding does not carry";
         const Type *stored = t != nullptr && t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         int at = 0;
@@ -4392,7 +4433,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (at > 0) now.free.push_back(Parser::FreeSlot{ stored, at, objectAlign(stored, p_.target_) });
         } else if (r.kind == 'z' || r.kind == 'p' || r.kind == 'o') {
             at = r.kind == 'o' ? now.size : 0;
-            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>());
+            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>()), tempOwed.push_back(0);
             now.size = 0;
             now.free.clear();
             // The parser resets frameAlign_ for a nested function alone; any other frame starts where the last one left it.
@@ -4406,7 +4447,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (r.kind == 'q') nested--;
             else now.align = align;
             saved.pop_back();
-            if (owned.size() > 1) owned.pop_back();
+            if (owned.size() > 1) owned.pop_back(), tempOwed.pop_back();
             at = now.size;
         } else if (r.kind == 'S') {
             at = now.size = alignTo(now.size + 8, 8);
@@ -4423,6 +4464,13 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
+        if (!flagged) continue;
+        const Type *flag = p_.types_.intType();
+        now.size = alignTo(now.size + flag->size(p_.target_), objectAlign(flag, p_.target_));
+        while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
+        if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != flag || replay[j].offset != now.size))
+            return "a temporary's guard flag: apart from the replay's";
+        if (held) j++;
     }
     while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
     if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
@@ -5115,6 +5163,19 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
         return "a class member's mem-initialiser from an xvalue by a constructor not public, with defaults, or other than its move or copy";
     *chosen = &f;
     return std::string();
+}
+
+// `C(c)` for a const lvalue `c` of C: C's written `C(const C &)`, whose identity binding no template betters and a tie leaves
+// to it ([over.ics.rank]/3.2.6, [over.match.best]/1.6) - chosen with no template's trial. Null where there is none such.
+const Parser::Signature *Templates::constCopy(const Type *cls, const std::vector<const Type *> &argTypes) const {
+    const Type *a = argTypes.size() == 1 ? argTypes[0] : nullptr;
+    if (a == nullptr || !a->isReference() || a->isRValueReference() || !a->referent()->isConst() || a->referent()->unqualified() != cls) return nullptr;
+    const Signature *cc = p_.classes_.copyConstructorOf(cls);
+    const Type *p = cc != nullptr && cc->params.size() == 1 ? cc->params[0] : nullptr;
+    if (p == nullptr || !p->isReference() || p->isRValueReference() || !p->referent()->isConst() || p->referent()->unqualified() != cls ||
+        cc->access != Access::Public || cc->deleted || cc->fromTemplate || cc->variadic)
+        return nullptr;
+    return cc;
 }
 
 // A constructor template of `key` that deduces from the arguments is the replay's candidate, which the read does not rank yet.
