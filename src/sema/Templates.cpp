@@ -1177,8 +1177,9 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()))
         x = p_.decayedType(x), y = p_.decayedType(y), lx = ly = false;     // as conditionalShape took them
     if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
+    const Type *null = Typer::pointerBesideNull(st, a, x, y);
     *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
-       : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
+       : null != nullptr ? null : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
     return std::string();
 }
 
@@ -1495,13 +1496,7 @@ std::string Templates::scopedCall(syntax::NodeId call, const Substituted &s, con
 // Which of a call's arguments from `first` is a literal 0 - the one null pointer constant isNullConstant takes from an integer.
 static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId call, std::uint32_t first) {
     std::vector<bool> out;
-    for (std::uint32_t c = first; c < st.node(call).count; c++) {
-        const syntax::NodeId a = st.child(call, c);
-        std::string x = st.node(a).kind == syntax::Kind::IntLit ? st.text(a) : std::string();
-        while (!x.empty() && std::string("uUlL").find(x.back()) != std::string::npos) x.pop_back();
-        if (x.size() > 2 && x[0] == '0' && std::string("xXbB").find(x[1]) != std::string::npos) x.erase(0, 2);
-        out.push_back(!x.empty() && x.find_first_not_of('0') == std::string::npos);
-    }
+    for (std::uint32_t c = first; c < st.node(call).count; c++) out.push_back(Typer::zeroLiteral(st, st.child(call, c)));
     return out;
 }
 
@@ -2948,7 +2943,8 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
            : (x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified() ? "scalar arms of one type"
            : x->isArithmetic() && y->isArithmetic() ? "arithmetic arms by the usual conversions"
            : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type"
-           : x->isPointer() && y->isPointer() && p_.compositePointer(x, y) != nullptr ? "pointer arms at their composite pointer type" : "";
+           : x->isPointer() && y->isPointer() && p_.compositePointer(x, y) != nullptr ? "pointer arms at their composite pointer type"
+           : Typer::pointerBesideNull(st, id, x, y) != nullptr ? "a pointer arm and a null pointer constant" : "";
     if (!shape->empty()) return std::string();
     if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types with no composite pointer type ([expr.cond]/6)";
     if (x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified())
@@ -2959,7 +2955,7 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     if (x->isVoid() || y->isVoid()) return "a 'conditional' of a void and a value";
     if (x->isArray() || y->isArray() || x->isFunction() || y->isFunction())
         return "a 'conditional' of an array or function arm and another type, which [expr.cond]/6 decays";
-    if (x->isPointer() || y->isPointer()) return "a 'conditional' of a pointer and a scalar or null constant";
+    if (x->isPointer() || y->isPointer()) return "a 'conditional' of a pointer and a scalar that is no null pointer constant";
     return "a 'conditional' of an enumeration and another type, or a scalar beside a member pointer or nullptr_t";
 }
 
