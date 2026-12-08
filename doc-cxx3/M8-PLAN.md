@@ -15509,6 +15509,9 @@ x86_64-windows + x86_64-linux, -O0/1/2: 10,170 compared, 12 differ** - every one
 flag `.s` apart from plain; m8r5k3 measured NEW's flag `.s` = plain on Windows); **x86_64-linux 0 differ**. Probes against g++:
 template-subst-returnclass g++ = .expected, NEW -O0/1/2 plain and flag right, falling back 10; template-subst-placed-grow **g++
 cannot build it on the box** (glibc declares `atexit` noexcept, lifetime.h does not) - its Linux answer is owed by hand against the
-clang .expected. **Identical plain, the same pair of targets: 10,170 compared, 0 differ.** **Owed (the hour), on 010ac1d0's build:** identical plain B and subst B, run.sh both ways, typed.sh both
-ways, subst.sh, the placed-grow output; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines, no
+clang .expected. **Identical plain, the same pair of targets: 10,170 compared, 0 differ.** run.sh 1,496 passed, 0 failed plain and under the flag; typed.sh 1,121 / 0 both ways; subst.sh run
+and typed -O0/-O2 0 failed, self 102 of 102, **but 4 FAIL lines, all template-subst-bound's** (replay (6), made (6) equal, its
+"a bound class returned by value" subst refusal): R5-f makes that shape now, so the lines are stale - to be re-recorded from a
+`-check` run of the case, and the ceiling (2 counts below the record). **Owed (the hour), on 010ac1d0's build:** that re-record,
+identical plain B and subst B, the placed-grow output; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines, no
 wave-expected rows.
