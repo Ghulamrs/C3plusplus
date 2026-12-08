@@ -4120,6 +4120,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     guardLaid_ = false;
     ownedPads_ = false;
     std::vector<std::set<int> > owned(1);     // by frame: the live locals of a dependent class the binding gives a destructor
+    std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::vector<int> laid(read.size(), 0);
@@ -4167,7 +4168,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         }
         if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound
             if (guardedBlocks.count(r.serial) == 0) continue;
-            r.kind = 'a', r.serial = 0;
+            r.kind = 'a', r.serial = 0, guardSlotAt = k;
         }
         if (r.kind == 'K') {     // R5-e: a return's value slot, kept across the destructors of such a local live here (alive_)
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
@@ -4177,7 +4178,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'W') {     // R5-e: a block's end where it declared such a local: wrapCleanups' exception pointer (Itanium's)
             bool mine = false;
             for (const int o : owned.back()) mine = mine || o > r.serial;
-            if (!mine || p_.target_.microsoftNames()) continue;
+            if (!mine || p_.target_.microsoftNames() || guardSlotAt + 1 == k) continue;     // one slot: the 'H' just laid it
             r.kind = 'a', r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
