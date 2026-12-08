@@ -1176,10 +1176,16 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
     if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()))
         x = p_.decayedType(x), y = p_.decayedType(y), lx = ly = false;     // as conditionalShape took them
-    if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
+    if (lx && ly && x->unqualified() == y->unqualified() && (x->isScalar() || x->isEnumeration())) {
+        *t = p_.types_.referenceTo(x->isConst() ? x : y);     // [expr.cond]/4: the other arm binds to a reference to the const one
+        return std::string();
+    }
+    if (x->isVoid()) return "a call a function template may answer over a 'conditional' of two void arms";
+    // Lvalue arms of two types bind no reference to each other ([expr.cond]/4): they meet as prvalues, as /6 converts them.
     const Type *null = pointerBesideNull(st, a, x, y);
     *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
        : null != nullptr ? null : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
+    if (*t == nullptr) return "a call a function template may answer over a 'conditional' of two lvalue arms of types /6 does not meet";
     return std::string();
 }
 
@@ -2921,6 +2927,14 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
     const Type *a = n.count > 0 && n.kind != SK::Call ? armUnder(st.child(arm, 0), s, calls, members, &la) : nullptr;
     const Type *b = n.count > 1 && n.kind != SK::Call ? armUnder(st.child(arm, 1), s, calls, members, &lb) : nullptr;
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && n.kind != SK::Call) return nullptr;     // a class's operator
+    if (n.kind == SK::Conditional) {     // a nested `?:` (string's compare): scalar arms of one type, or arithmetic by the usual conversions
+        bool lc = false;
+        const Type *c = n.count == 3 ? armUnder(st.child(arm, 2), s, calls, members, &lc) : nullptr;
+        if (b == nullptr || c == nullptr || !(b->isArithmetic() || b->isEnumeration() || b->isPointer()) ||
+            !(c->isArithmetic() || c->isEnumeration() || c->isPointer())) return nullptr;
+        if (b->unqualified() == c->unqualified()) return lb && lc && b == c ? (*lvalue = true, b) : b->unqualified();
+        return b->isArithmetic() && c->isArithmetic() ? p_.usualArithmetic(b, c) : nullptr;
+    }
     if (a != nullptr && a->isArray()) a = p_.types_.pointerTo(a->pointee());
     if (b != nullptr && b->isArray()) b = p_.types_.pointerTo(b->pointee());
     switch (n.kind) {
@@ -2986,8 +3000,14 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     bool lx = false, ly = false;
     const Type *x = st.node(id).count == 3 ? armUnder(st.child(id, 1), s, calls, members, &lx) : nullptr;
     const Type *y = st.node(id).count == 3 ? armUnder(st.child(id, 2), s, calls, members, &ly) : nullptr;
-    if (x == nullptr || y == nullptr || p_.dependentType(x) || p_.dependentType(y))
-        return "a 'conditional' with an arm no name, member, call, literal or built-in operator types under the binding";
+    if (x == nullptr || y == nullptr || p_.dependentType(x) || p_.dependentType(y)) {
+        const bool first = x == nullptr || (y != nullptr && p_.dependentType(x));     // the census's split: the arm, by its kind
+        const syntax::NodeId arm = st.child(id, first ? 1 : 2);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(arm.v);
+        return std::string("a 'conditional' with an arm no name, member, call, literal or built-in operator types under the binding; a '") +
+               syntax::kindName(st.node(arm).kind) + "' arm" + ((first ? x : y) != nullptr ? " of a dependent type" :
+               r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && st.node(arm).kind != syntax::Kind::Call ? " (a class's operator)" : "");
+    }
     if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction())) {
         x = p_.decayedType(x), y = p_.decayedType(y);     // [expr.cond]/6: arms of two types meet as prvalues, decayed
         lx = ly = false;

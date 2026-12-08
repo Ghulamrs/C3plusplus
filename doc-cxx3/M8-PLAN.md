@@ -16043,3 +16043,44 @@ x86_64-windows + x86_64-linux 10,296 compared, 0 differ plain and flag; arm64-da
 flag; static gates on 67c5af74 all rc 0.
 Results of the last box jobs are in the handover. **Owed:** clang's .expected (no clang++ on the Linux box); to Windows: names.sh
 for the joined probe, cl /W4 /WX, overload.sh, the Microsoft census. No accepted lines, no wave-expected rows.
+
+## R5: the 'conditional' arm no name types (m8r5e31)
+
+m8-r5e31 at m8r5e29's 55eb1721 (REF = c3f0612d, w82; g++ builds; log `boxkit/m8r5e31-handover.md`, scripts
+`boxkit/m8r5e31-{ship,chain,gate}.sh`). m8r5e29's "Templates.cpp rc 1, reentered at include/algorithm:68" was not a re-entry: every
+unit prints dozens of `reentered at` lines (a report only). The failure was cxx3 compiling 55eb1721's own line,
+`return *t = p_.types_.referenceTo(x), std::string();` - "outside the SSA lowering: a class copied on return from what is not an
+object" (a std::string out of a comma). e6efa4bf writes it as two statements; afab7239 re-points five Templates.cpp citations (+18).
+**THE MEASURE (x86_64-linux, NEW's 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,254 (-68): members
+2,838 -> 2,770**; functions 963, defaults 809, member-templates 375, sfinae 239, constexpr-ahead 98 equal; classes 82,073 / 0.
+**With -check: 0 replayed (82,082 made), frame differ 0 (64,142), made differ 0 (128,284)**; falling back 106,193 both; the row 138
+-> 69 "a call a function template may answer over a 'conditional' of two void or two lvalue arms" + 1 "a 'new' arm" (shared_ptr),
+68 to covered (59,893 -> 59,961). Probe template-subst-condnest: g++ = .expected, NEW -O0/1/2 plain and flag right.
+Gates on e6efa4bf: FULL self-compile 102 of 102; run.sh 1,510 / 0 plain and flag; typed.sh 1,135 / 0 both; identical 0 differ
+plain four targets (10,296 + 6,864) and flag four targets (10,296 + 6,864); static gates (comments, memory-gate lower, ast-residue
+ExprPtr 2012, replay-residue 15, ide) rc 0, exclusions 0 uncited / 0 stale after afab7239; subst.sh 0 failed, the ceiling
+re-recorded for the probe's bodies alone (class-members 14,452 -> 14,456, functions 4,260 -> 4,261; unread unchanged).
+**Owed:** to Windows: names.sh for the probe, cl /W4 /WX,
+overload. The 69 left are not examined. The 111 row untouched. No accepted lines, no wave-expected rows.
+
+## R5: the 'conditional' of two void or two lvalue arms (m8r5e35)
+
+m8-r5e35 at m8r5e31's fd3ec3dc (REF = fd3ec3dc; g++ builds; log `boxkit/m8r5e35-handover.md`, scripts
+`boxkit/m8r5e35-{ship,chain,gate}.sh`). The row at REF (-check, NEW's sources): 69 "a call a function template may answer over a
+'conditional' of two void or two lvalue arms". Split by a temporary print at the refusal (never committed): **one sub-shape,
+69 of 69** - `len_ < n ? len_ : n` at include/string:407 (basic_string::compareUnits, passed to `__cxx1_compare_n`), arms a
+`const unsigned long` lvalue (a member in a const function) and an `unsigned long` lvalue. cd779f95: conditionalArgument types
+lvalue arms of one scalar or enumeration type differing in const as [expr.cond]/4 does - an lvalue of the const one, the other
+binding to a reference to it; lvalue arms of two types as prvalues by /6 (the prvalue path's types); two void arms keep a refusal
+by name ("... of two void arms"), and a /6 type that does not exist another. The 1 "'new' arm" row (shared_ptr) stays refused.
+**THE MEASURE (x86_64-linux, 102 sources rc 0), without -check: falling back 5,254 -> 5,185 (-69), members 2,770 -> 2,701**;
+functions 963, defaults 809, member-templates 375, sfinae 239, constexpr-ahead 98, classes 82,073 / 0 replayed equal.
+**With -check: 0 replayed (82,082), frame differ 0 (equal 64,142 -> 64,211), made differ 0 (128,284 -> 128,422)**; the row 69 -> 0,
+all to covered (59,961 -> 60,030). Probe template-subst-condcv (compareUnits' shape, an lvalue result seen by overloading on
+`const U &`, int/short and pointer arms of two types): g++ = .expected (hand-written), NEW -O0/1/2 plain and flag right.
+Gates on cd779f95: FULL self-compile 102 of 102; run.sh 1,511 / 0 plain and flag; typed.sh 1,136 / 0 both; identical x86_64
+(windows + linux, -O0/1/2) 10,305 and arm64-darwin + tms6747 6,870 compared, 0 differ plain and flag; static gates rc 0
+(exclusions 0/0, comments, memory-gate lower, ast-residue ExprPtr 2012, replay-residue 15, ide); subst.sh 0 failed, 2 counts
+moved (the new probe's bodies) - the SUBST_RECORD=1 run was stopped at the lane's hour, so the ceiling re-record is owed. Five EXCLUSIONS citations of Templates.cpp re-pointed (+2).
+**Owed:** subst.sh's ceiling re-recorded (SUBST_RECORD=1) for the probe; clang's .expected for the probe; to Windows: names.sh for the probe, cl /W4 /WX, overload. No accepted lines, no
+wave-expected rows.
