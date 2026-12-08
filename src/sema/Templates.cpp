@@ -8709,9 +8709,15 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
-    for (std::size_t k = 0; k < steps.size(); k++)     // a pointer or reference local waits for the walk's made classes
-        if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()))
-            return "replayed: a local of a class the read named over its parameter";
+    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
+    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
+    Needing *const outerNeeding = needing_;
+    needing_ = &needing;
+    for (std::size_t k = 0; k < steps.size(); k++)     // a by-value local's class made where it is declared (m8r5e49: `lock_guard<mutex> h`)
+        if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()) &&
+            !need(s, steps[k].type).carried())
+            return needing_ = outerNeeding, "replayed: a local of a class the read named over its parameter";
+    needing_ = outerNeeding;
     const Type *ret = p_.lookup_.functions_[body.which].returns;     // m8r5e14: `return substr(pos, npos);` - the lowering's returnBuilt_ has no record
     if (!made->statics.empty() && ret != nullptr && ret->unqualified()->isStructOrUnion())
         return "replayed: a static member of its own class in a body returning a class by value";
@@ -8726,9 +8732,6 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     returnsHeld_ = &made->returns, returnFrames_ = &steps;
-    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
-    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
-    Needing *const outerNeeding = needing_;
     needing_ = &needing;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding;
