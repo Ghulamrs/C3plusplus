@@ -446,6 +446,8 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
             // [expr.cond]/4: scalar arms one type but for const meet at the const one, as an lvalue conditional of them does.
             if (x != y && x->unqualified() == y->unqualified() && (x->isArithmetic() || x->isPointer())) return x->isConst() ? x : y;
             if (x->unqualified() == y->unqualified()) return x->unqualified();     // [expr.cond]/6: one type
+            if (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()) x = p_.decayedType(x), y = p_.decayedType(y);
+            if (x->unqualified() == y->unqualified()) return x->unqualified();
             if (x->isArithmetic() && y->isArithmetic()) return p_.usualArithmetic(x, y);
             // [expr.cond]/3: an arm the parser converted to the other arm's class meets it there.
             for (std::uint32_t arm = 1; arm <= 2; arm++)

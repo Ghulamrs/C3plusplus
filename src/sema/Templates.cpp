@@ -1174,6 +1174,8 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     if (!why.empty()) return "a call a function template may answer over " + why;
     bool lx = false, ly = false;
     const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
+    if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()))
+        x = p_.decayedType(x), y = p_.decayedType(y), lx = ly = false;     // as conditionalShape took them
     if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
     *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
        : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
@@ -2911,6 +2913,10 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     const Type *y = st.node(id).count == 3 ? armUnder(st.child(id, 2), s, calls, members, &ly) : nullptr;
     if (x == nullptr || y == nullptr || p_.dependentType(x) || p_.dependentType(y))
         return "a 'conditional' with an arm no name, member, call, literal or built-in operator types under the binding";
+    if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction())) {
+        x = p_.decayedType(x), y = p_.decayedType(y);     // [expr.cond]/6: arms of two types meet as prvalues, decayed
+        lx = ly = false;
+    }
     for (std::vector<syntax::NodeId> work(1, id); !work.empty(); ) {
         const syntax::NodeId e = work.back();
         work.pop_back();
@@ -2933,7 +2939,11 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
                         : "a 'conditional' of a class prvalue arm, which the replay builds in a slot of its own";
     if (x->unqualified()->isStructOrUnion() || y->unqualified()->isStructOrUnion())
         return "a 'conditional' of class arms of two types or a class and a scalar, which [expr.cond]/3 converts";
-    return "a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant";
+    if (x->isVoid() || y->isVoid()) return "a 'conditional' of a void and a value";
+    if (x->isArray() || y->isArray() || x->isFunction() || y->isFunction())
+        return "a 'conditional' of an array or function arm and another type, which [expr.cond]/6 decays";
+    if (x->isPointer() || y->isPointer()) return "a 'conditional' of a pointer and a scalar or null constant";
+    return "a 'conditional' of an enumeration and another type, or a scalar beside a member pointer or nullptr_t";
 }
 
 // R5-l's census: a refused `sizeof`, word or string literal by its form - the split its slice's counts are read by.
