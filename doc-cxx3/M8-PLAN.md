@@ -15777,3 +15777,28 @@ plain and under the flag; typed.sh 1,125 / 0 both ways; exclusions 131 sites 0 /
 memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue (tokens 15), ide up to date. **Not run (the hour):** subst.sh
 (the probe's lines), identical four targets both ways; owed to Windows: cl /W4 /WX, names.sh, overload.sh, the Microsoft census; clang's .expected. No accepted lines, no
 wave-expected rows.
+
+## R5: a 'conditional' whose condition builds a class temporary (m8r5k19, 2026-12-08)
+
+Base main 9254b804 (= **REF**), Windows only (cl); log `boxkit/m8r5k19-handover.md`, scripts `boxkit/m8r5k19-{wb,ws,wr}.sh` (m8r5k3's).
+**REF's member door (`-check`, REF's 102 sources, rc 0; falling back 106,108, 0 replayed, frame/made differ 0), not held:** 139 "a
+'conditional' whose arm builds a class temporary" (map:79 87, set:58 31, unordered_map:64 19) - the rows above it are m8r5k18's (370,
+202), w82's (332 string's `+=`, 301, 256) and std::function's (247, 246, 245). All three are `count`: `tree_.findLink(k) !=
+tree_.end().link() ? 1 : 0` - the temporary (`end()`'s iterator) is the **condition's**, built whichever arm is taken, but
+conditionalShape walked all three children. **Made (e5548e94, 762047b4):** the walk keeps the arm rule; in the condition a call's class
+result whose member is read by `.` is made as anywhere; one handed to an operator (`t.find(k) == t.end() ? 0 : 1`, unordered_map:64),
+by `->`, or a `T()` temporary is refused by name ("a 'conditional' whose condition hands a class temporary on other than by `.m`, which
+the made path does not type") - made, the first gave "a 'binary' the typer did not type" in the lowering. **THE MEASURE
+(x86_64-windows, no `-check`, NEW d6263155's 102 sources, rc 0): falling back REF 6,278 -> NEW 6,142 (-136): members 3,783 -> 3,656,
+constexpr-ahead 105 -> 96**; member-templates 376, sfinae-trials 239, functions 965, defaults 810 equal - no part above REF's; classes
+81,680 / 0 replayed both. **With `-check` (NEW): 106,126, classes 81,689 / 0 replayed, frame differ 0, made differ 0; the 139 row gone.**
+Probe `template-subst-condtemp` (`count` by `.link()`, `has` by `==`; Set<int>, Set<char>; .expected = the box's clang 19.1.5): 12/12
+= clang plain and flag O0-2 gnu+masm, `-check` 12 covered, frame/shell/made 12 equal, `has` x2 refused by the new name, .s flag = plain
+all six. Gates on d6263155: cl /W4 /WX 0 warnings; exclusions --check 131 sites 0 / 0 (five Templates.cpp citations +12), lowering
+554/95 0 / 0 = baseline, arm64 4; ast-residue lower than baseline.
+run.sh plain rc 0 and under the flag rc 0 (no FAIL); names.sh on the probe: x86_64-windows 21 and arm64-darwin 23 agree, x86_64-linux
+the inline C1 form of Iter's constructor (the known difference) - `.nonames` written; overload.sh 46/0 plain and flag; typed.sh
+1,113 / 0 plain and flag (46 untyped both).
+**Owed to Linux:** the x86_64-linux censuses, the FULL self-compile (Templates.cpp changed), g++ -Werror, run.sh/typed.sh both ways,
+subst.sh with the ceiling, identical four targets both ways, static gates; the probe against g++. No accepted lines, no wave-expected
+rows.
