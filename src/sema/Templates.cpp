@@ -3402,10 +3402,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
         if (full == nullptr && temporary)     // the lowering's staticThrough takes an lvalue or a pointer, never a prvalue
             return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
-        const syntax::NodeId on = resultOf(callee);     // R5 (m8r5e15): `C(o).swap(*this)`, a functional cast's temporary, no call's result
-        const bool cast = on.valid() && p_.syntaxTree_.node(on).count != 0 && p_.syntaxTree_.text(p_.syntaxTree_.child(on, 0)) == injectedName(obj->unqualified()->tag());
         bool classRef = false;     // `substr(pos, n).compare(o)`: the made frame lays the temporary apart from the replay's (step 28)
-        for (std::size_t k = 0; temporary && !cast && k < p_.lookup_.functions_[chosen].params.size(); k++)
+        for (std::size_t k = 0; temporary && k < p_.lookup_.functions_[chosen].params.size(); k++)
             classRef = classRef || !p_.lookup_.functions_[chosen].params[k]->isScalar();
         if (classRef) return std::string("a member call on a call's class temporary over a class reference, whose slot the replay lays apart; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
