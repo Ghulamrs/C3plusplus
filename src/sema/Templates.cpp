@@ -3389,7 +3389,7 @@ const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, cons
     const std::string kind = p.isTemplate ? "a template" : p.type == nullptr ? "a type" : "a value";
     const bool read = p.type != nullptr && !p.isTemplate ? p.defExpr != nullptr || p.defValued : p.defPattern != nullptr;
     const char *why = !read ? (p.defUnread != nullptr ? p.defUnread : "not read at its declaration") : nullptr;
-    if (why == nullptr && decl.isMember) why = "a member template's, its class's parameters numbered apart";
+    if (why == nullptr && decl.isMember && decl.layered) why = "a member template's, its class's parameters numbered apart";
     Substituted s;     // 4c: a value before it by its index, a template by its name, a type mapped
     for (std::size_t k = 0; why == nullptr && k < i; k++) {
         const TemplateParam &q = decl.params[k];
@@ -7742,7 +7742,8 @@ const char *Templates::templateUnder(const TemplateDecl &mt, const std::string &
     for (const TemplateParam &p : mt.params) {     // a value's type and a default as the replay reads them inside the class
         if (p.isTemplate) return "a template template parameter of its own";
         if (p.type != nullptr && (p.typeOf >= 0 || p_.dependentType(p.type))) return "a value parameter whose type names a parameter";
-        if (p.defBegin != 0 && (p.defPattern != nullptr || p.defExpr != nullptr || p.defValued)) return "a default the class read read";
+        if (p.defBegin != 0 && (p.defExpr != nullptr || p.defValued || (p.defPattern != nullptr && p.type != nullptr)))
+            return "a default the class read read";
     }
     Substituted both = s;
     for (std::size_t k = 0; k < params.size(); k++)     // a value's literal type, as bindTemplateParameters gives it (paramType)
@@ -7757,6 +7758,12 @@ const char *Templates::templateUnder(const TemplateDecl &mt, const std::string &
     if (!r.carried()) return r.why;     // the census counts the substitution's own reason
     *out = mt;
     out->pattern = r.type;
+    for (TemplateParam &p : out->params)     // R5: a type default memberDefaultsRead read, its class layer substituted as the pattern's
+        if (p.defPattern != nullptr && p.type == nullptr && !p.isTemplate) {
+            const Substitution d = substitute(both, p.defPattern, Pattern);
+            p.defPattern = d.carried() ? d.type : nullptr;
+            if (!d.carried()) p.defUnread = d.why != nullptr ? d.why : "a member template's default whose class layer does not substitute";
+        }
     out->layered = false;
     out->ownerTag = tag;
     if (mt.isConstructor) out->name = Parser::localOf(tag);
