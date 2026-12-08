@@ -1,0 +1,2 @@
+x86_64-linux  a difference about emission, not names: the [except.spec]/9 wrap around a noexcept member's call that may throw keeps a landing pad whose cleanup resumes, so cxx1 names _Unwind_Resume where clang's terminate-only pad names none. Every other name agrees; the termination itself is checked by run.sh.
+arm64-darwin  the same landing pad, so cxx1 names __Unwind_Resume and clang does not; every other name agrees.
