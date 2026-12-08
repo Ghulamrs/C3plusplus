@@ -4349,7 +4349,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
-        if (held && t != y.type) return step + ": typed apart";
+        if (held && t != y.type) {
+            apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
+                       (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
+            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            return step + ": typed apart";
+        }
         if (t != nullptr && p_.dependentType(t)) return step + ": a type the binding does not carry";
         const Type *stored = t != nullptr && t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         int at = 0;
