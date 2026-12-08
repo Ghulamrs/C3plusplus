@@ -15826,3 +15826,14 @@ temporary's pad slot, Itanium wrapCleanups' exception pointer; the read's 'W' la
 lay that slot for a 'T' temporary with a destructor**, then frame differ 0 and step 2 is worth 490 (6,997 -> 6,507). Not run (time):
 censuses, self-compile, run.sh, typed.sh, subst.sh, identical, static gates. Not for merge until they are. Owed to Windows: clang's
 .expected and names.sh for template-subst-injected.
+
+**R5: the 246 row (m8r5e19), 2026-12-08.** Over m8r5e17 (branch m8-r5e19 = main 9254b804 + m8-r5e17). **96c7987e**: layFrame's
+'T' with a destructor owes its block's 'W' the pad slot (Itanium wrapCleanups' exception pointer for the temporary, by frame) and
+sets ownedPads_; **a977d5f1** re-points five Templates.cpp citations. Probe -check: operator= x2 frame equal, made equal. **x86_64-linux
+census, 102 units, over NEW's sources: falling back REF 6,030 -> NEW 5,540 (-490: members 3,539 -> 3,294, defaults 810 -> 565),
+no part above REF's**; with -check: frame differ 0 (equal 63,257 -> 63,502), made differ 0, 0 replayed, both. Gates on NEW
+(Linux, g++): self-compile stage 0 102/102; run.sh plain and flag 1507 passed 0 failed; typed.sh both 1132/0; subst.sh 0 failed,
+its probe line re-recorded where more is read (door class-members bodies/read 14434/14433 -> 14439/14438); identical plain and
+subst vs REF 0 differ on four targets (10,269 + 6,846 each); static gates all pass (exclusions 0/0, ast-residue ExprPtr 2012 =
+baseline). Probe template-subst-injected: g++ = .expected, ledger 0, -O0/1/2 plain and flag right. Owed to Windows: clang's
+.expected and names.sh for template-subst-injected.
