@@ -15732,3 +15732,13 @@ operator= bodies, template-subst-injected.cpp:11) - step 28's frame fault, the c
 temporary that is a member call's object, and the made frame placing it there; then step 2 is worth 490. Not run: the -check
 census of step 2 (stopped for time), self-compile, run.sh, typed.sh, subst.sh, identical, static gates (moot: src = REF). Owed:
 clang's .expected and names.sh for template-subst-injected on Windows.
+
+**R5: a call no function template deduces for (m8r5e17), 2026-12-08.** Over m8r5e15: its steps 1 and 2 re-applied (97165eb2,
+4f4981c2). The probe's frame fault was two faults and is now one: **4ee98b28** - layFrame's 'T' (a dependent-name call's class
+temporary) lays constructTemporary's guard flag (int) after its slot where the class has a destructor, as the replay does;
+**486a778b** - the read's own slot for the injected name's cast (the 'a' right after its 'T', `Box(o)`) is the 'T''s slot. Probe
+-check on 486a778b: the two operator= frames now agree to the frame's end, where the replay lays one more void * (the
+temporary's pad slot, Itanium wrapCleanups' exception pointer; the read's 'W' lays one only for a dependent-class local) - **next:
+lay that slot for a 'T' temporary with a destructor**, then frame differ 0 and step 2 is worth 490 (6,997 -> 6,507). Not run (time):
+censuses, self-compile, run.sh, typed.sh, subst.sh, identical, static gates. Not for merge until they are. Owed to Windows: clang's
+.expected and names.sh for template-subst-injected.
