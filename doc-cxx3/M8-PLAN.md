@@ -15452,6 +15452,8 @@ NEW right -O0/1/2 plain and `-templates=subst`; `-check` 5 covered, frame and ma
 sources). The row now: 72 "an xvalue a constructor template deduces for", 53 "an xvalue of a class with no constructor of its own"
 (movedConstructor's text says "a class member's mem-initialiser" - to be worded for a local), 42 + 1 class prvalue, 1, 1; and
 **"a destructible class local the read laid no pads for" 343 -> 1,150** - the next row: the moved local with a destructor where
-the dependent read laid no pads (ownedUnpadded). **Owed (the hour):** FULL self-compile, static gates, run.sh both, typed.sh both,
-subst.sh, identical four targets both ways; Windows: cl, names.sh, overload.sh; clang's .expected. No accepted lines, no
-wave-expected rows.
+the dependent read laid no pads (ownedUnpadded). **Gates on 8c243aee (+ e782b6ad's EXCLUSIONS):** FULL self-compile stage 0 102 of
+102 (174 s); run.sh under `-templates=subst` 1,495 passed, 0 failed; exclusions 5 stale (+19) -> re-pointed (e782b6ad), --check 131
+sites 0 / 0, lowering 554/95 0 / 0; comments 0 over; memory-gate, ast-residue, replay-residue (tokens 15) rc 0; ide up to date.
+**Owed (the hour):** run.sh plain (stopped mid-run), typed.sh both, subst.sh (the probe's lines), identical four targets both
+ways; Windows: cl, names.sh, overload.sh; clang's .expected. No accepted lines, no wave-expected rows.
