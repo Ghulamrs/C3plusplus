@@ -16401,6 +16401,7 @@ replayed, frame differ 0 (65,093 -> 65,166 equal), made differ 0 (130,186 -> 130
 hand-written .expected = g++'s; no ledger - no lifetime): g++ = .expected, NEW right -O0/1/2 plain and -templates=subst; -check 6
 members covered, frame/made equal; the 2 `static_cast<T &&>(v)` forms stay refused by the cast-argument row. Gates (NEW): FULL
 self-compile stage 0 102 of 102 (194 s); comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0,
-ide up to date; exclusions: five Templates.cpp citations re-pointed (+5) - see the handover for the re-check, run.sh, typed.sh and
-subst.sh. **Not run (the hour):** identical four targets plain and under the flag; REF's suites. Owed to Windows: names.sh for
+ide up to date; exclusions 131 sites 0 uncited / 0 stale after five Templates.cpp citations re-pointed (+5), lowering 554/95 =
+baseline; run.sh 1,525 / 0 plain and -templates=subst; typed.sh 1,150 / 0 plain and under the flag; subst.sh 0 failed (ceiling 26 of
+26; "4 counts are below the record" in bodies self, as m8r5e42's, not re-recorded). **Not run (the hour):** identical four targets plain and under the flag; REF's suites. Owed to Windows: names.sh for
 template-subst-movetrivial, cl /W4 /WX, overload; clang's .expected. No accepted lines, no wave-expected rows.
