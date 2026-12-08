@@ -3278,7 +3278,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::IntLit: case Kind::FloatLit: case Kind::CharLit: case Kind::Name: case Kind::Unary: case Kind::Postfix:
-            case Kind::Binary: case Kind::Conditional: case Kind::Comma: case Kind::Paren: case Kind::Subscript: case Kind::This:
+            case Kind::Subscript: {     // R5 (m8r5e40): `a[i]` of a class the read named over its parameter: operator[], unchosen
+                syntax::NodeId o = n.count == 2 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
+                const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
+                const Type *rt = r != p_.resolutions_.end() && p_.syntaxTree_.node(o).kind == Kind::Name ? r->second.type : nullptr;
+                const Type *e = rt != nullptr && rt->isReference() ? rt->referent()->unqualified() : rt != nullptr ? rt->unqualified() : nullptr;
+                if (e != nullptr && p_.dependentType(rt) && e->isStructOrUnion() && e->tag().find('<') != std::string::npos)
+                    return "a subscript of a class the read named over its parameter, whose operator[] the replay chooses";
+                continue;
+            }
+            case Kind::Binary: case Kind::Conditional: case Kind::Comma: case Kind::Paren: case Kind::This:
             case Kind::Block: case Kind::ExprStmt: case Kind::DeclStmt: case Kind::Return: case Kind::If: case Kind::While:
             case Kind::Do: case Kind::For: case Kind::Break: case Kind::Continue: case Kind::Null: case Kind::Var: case Kind::Function:
                 continue;
