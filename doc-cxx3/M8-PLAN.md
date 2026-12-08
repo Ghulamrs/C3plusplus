@@ -15487,6 +15487,6 @@ typed copy=0. `template-subst-classnew` 12/12 both, typed copy 6 -> 0.
 0, frame 0, made 0): the 'new' row 378 gone, "a member of a class the read named over its parameter" 402 -> 42 (the 360 covered),
 "a dependent-name call of a member returning a class or a reference" 335 -> 713 (__hash_table's insertNew, the next row).
 Gates on 86d9fd95 (+ c9fef8eb's .expected, dd81cc5e's citations): cl /W4 /WX 0 warnings; typed.sh plain 1102/0, flag 1102/0;
-exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; GATES-OVERLOAD.
+exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; **overload.sh not run** (a wave gate's GATE-WINDOWS-BUSY.txt from 08:16 to the lane's end; owed).
 **Owed:** the 713 row (a dependent member call returning a class: the made frame's slot for the returned class); Linux (Itanium's
 'H', the full self-compile). No accepted lines, no wave-expected rows.
