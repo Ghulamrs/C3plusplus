@@ -5930,3 +5930,18 @@ they refused - and the ceiling re-recorded. Judges a2232c5e: .nonames for templa
 -privcall (x86_64-linux C1/D1 forms) and -valueinit-class (lifetime.h's lfWatch and atexit). Next: m8-r5k3 (x86_64-windows
 -1,108, placement new from an xvalue on the Microsoft ABI) and m8-r5f3 joined and gated on Linux (lane m8r5j1); R5-e's
 class-local row (lane m8r5e7).
+
+**m6d-w79's wave landed, 2026-12-08 (gate m6dw79g at 66da2d9b, judges f77bb3c4, against main fd58f2b3: 40 passed, 0 failed
+after one -k; 0 rows) - the seventeenth batch, five branches.** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **10,304 -> 8,435 (-1,869)**; members 7,241 -> 5,385, functions 970 -> 963, sfinae-trials 242 -> 239,
+member-templates 376 -> 373, no part above main's; classes 81,703 made, 0 replayed. m8-r5j1 10611b7c (m8-r5k3's step 31c -
+a placement new from an xvalue on the Microsoft ABI, x86_64-windows -1,108 - with m8-r5f3's R5-f, a bound class returned
+by value, self/from refused by name; joined and gated on Linux by m8r5j1), m8-r5e7 eedddd6a (R5-e: a class local built from
+an xvalue of its own class, movedConstructor, -220), m8-r5e8 dde87c54 (R5-e: a destructible class local the read laid no
+pads for - the read's K and W steps laid as the replay's return-value and cleanup slots, ownedUnpadded deleted, -1,156),
+m8-r5k5 26d922a3 (R5: a dependent-name member call over a subscript, `o.m[i]` an lvalue, x86_64-windows -491). Merge: one
+Templates.cpp conflict (the 'H' step keeps 31c's Microsoft skip beside R5-e's K/W slots); citations re-pointed by text.
+Pre-gate fixes 66da2d9b: template-subst-bound's lines (7), three ParserStmt.cpp citations. Judges f77bb3c4: .nonames for
+template-subst-elemarg, -ownedcall, -returnclass (x86_64-linux C1/D1 forms). Next: w80 = m8-r5k8 (constexpr-ahead,
+x86_64-windows 672 -> 127) and m8-r5k6 (`new Node<V>` and __tree insertUnique, x86_64-windows -360), joined on Linux by
+m8r5j2; the `::type` defaults (m8r5d27).
