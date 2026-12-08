@@ -13,8 +13,6 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
-#include <cstdio>
-#include <cstdlib>
 
 namespace sema {
 
@@ -75,7 +73,7 @@ bool Constexpr::enterConstexprCall(const Call &c, const ConstexprFn **out,
     if (it == constexprFns_.end() && instantiateForConstant(c.symbol(), false)) it = constexprFns_.find(c.symbol());
     if (it == constexprFns_.end()) return false;
     const ConstexprFn &fn = it->second;
-    if (fn.value == nullptr || c.args().size() != fn.slots.size())
+    if ((fn.value == nullptr && !fn.made) || c.args().size() != fn.slots.size())
         return false;
 
     // A recursion that does not end is a compiler that does not either.
@@ -168,7 +166,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, pos)) return false;
         long long result = 0;
-        const bool ok = fold(*fn->value, &result, pos);
+        const bool ok = fn->made ? (result = fn->madeValue, true) : fold(*fn->value, &result, pos);
         constexprFrames_.pop_back();
         if (!ok) return false;
         *out = result;
@@ -611,32 +609,8 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             const std::size_t resume = p_.at_;
             std::vector<FrameEvent> *const wasLog = p_.frameLog_;     // its frame is its own: the caller's log takes none of it
             self.frameLog_ = nullptr;
-            if (std::getenv("CXX1_DIAGM") != nullptr) {     // DIAG (m8r5k8): the read return's shape, reverted
-                const syntax::Tree &st = p_.syntaxTree_;
-                const std::map<std::size_t, syntax::NodeId>::const_iterator rb = p_.tmpl_.readBody_.find(body.start);
-                std::string shape = constructor ? "a constructor" : "no read body";
-                std::size_t loc = 0;
-                if (!constructor && rb != p_.tmpl_.readBody_.end()) {
-                    const syntax::NodeId fn = rb->second;
-                    loc = st.node(fn).loc;
-                    std::uint32_t n = st.node(fn).count;
-                    while (n > 0 && st.node(st.child(fn, n - 1)).kind != syntax::Kind::Block) n--;
-                    shape = "no block";
-                    for (std::uint32_t q = 0; n > 0 && q < st.node(st.child(fn, n - 1)).count; q++) {
-                        const syntax::NodeId r = st.child(st.child(fn, n - 1), q);
-                        if (st.node(r).kind != syntax::Kind::Return) continue;
-                        shape = "return none";
-                        if (st.node(r).count == 0) break;
-                        const syntax::NodeId v = st.child(r, 0);
-                        shape = std::string("return ") + syntax::kindName(st.node(v).kind) + "/" + std::to_string(st.node(v).count) +
-                                (st.node(v).count > 0 ? std::string(" ") + syntax::kindName(st.node(st.child(v, 0)).kind) : std::string()) +
-                                " '" + st.text(v).substr(0, 30) + "'";
-                    }
-                }
-                std::fprintf(stderr, "DIAGM %s @ %s\n", shape.c_str(), loc != 0 ? p_.src_.where(loc).c_str() : symbol.c_str());
-            }
-            self.tmpl_.countAhead(body.tag, constructor);
             self.replayInlineBodies(std::vector<Parser::PendingBody>(1, body));
+            if (p_.tmpl_.unreplayed_.count(complete) == 0) self.tmpl_.countAhead(body.tag, constructor);     // made: no fall back
             self.frameLog_ = wasLog;
             self.at_ = resume;
             self.replayingInline_ = wasInline;
@@ -664,7 +638,7 @@ bool Constexpr::foldObject(const Expr &e, ConstObject *out, std::size_t pos) con
     if (const Call *c = dynamic_cast<const Call *>(&e)) {
         const ConstexprFn *fn = nullptr;
         if (enterConstexprCall(*c, &fn, pos)) {
-            ok = foldObject(*fn->value, out, pos);
+            ok = !fn->made && foldObject(*fn->value, out, pos);
             constexprFrames_.pop_back();
         }
     } else if (const Cast *c = dynamic_cast<const Cast *>(&e)) {
@@ -1029,7 +1003,8 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, it == constexprFns_.end() ? 0 : it->second.pos))
             return false;
-        const bool ok = foldDouble(*fn->value, target, out, past53, x87Rounded);
+        const bool ok = fn->made ? (*out = static_cast<long double>(fn->madeValue), true)
+                                 : foldDouble(*fn->value, target, out, past53, x87Rounded);
         constexprFrames_.pop_back();
         if (ok && !e.type()->isFloating())
             *out = static_cast<long double>(static_cast<long long>(*out));
