@@ -15960,3 +15960,21 @@ vs REF, x86_64-windows and x86_64-linux -O0/1/2: plain 10,314 compared 0 differ,
 (owed):** identical arm64-darwin and tms6747 both ways, clang's .expected for template-subst-enableifmember; Windows:
 names.sh/cl/overload.sh for template-subst-enableifmember and template-subst-durationconv. Next: split the 405 "the
 declaration's read refused it".
+
+## R5: the defaults read's refusals (m8r5e32, 2026-12-08)
+
+Branch m8-r5e32 = m8-r5e30 03d7541b (REF r = 03d7541b, = c3f0612d under -check), Linux only (g++); log
+`boxkit/m8r5e32-handover.md`, scripts `boxkit/m8r5e32-{ship,chain,gate}.sh`. **The 405 split** (a stderr line in a diagnostic
+build, not committed): (a) a namespace-qualified class template's member as a value, `std::is_integral<It>::value` in vector's
+three `enable_if<!...>` defaults (include/vector:93, 167, 266; 97 reads each) - all but a handful of the uses; (b) a nested chain
+`ratio_divide<Period2, Period>::type::den` (include/chrono:55), one read. Cause of (a): depPrimary's 3R-f layout-read branch took
+`X<...>::v` alone; `std::X<...>::v` fell to atTypeName -> specifiers -> refuseUntypedMember's "write 'typename ...'". **The
+change (2cc8a49a):** the branch takes the class template named with its namespace (isClassTemplate of the qualified name;
+readMemberAhead(k, named)). Probe template-subst-enableifqualified (.expected g++'s, no clang on the box). **Census WITHOUT
+-check, x86_64-linux: falling back 4,939 -> 4,438; defaults 425 -> 74** (50 "a static member no constant", now refused at the
+use by name; 20 read inside a class; 4 the declaration's read refused it - (b) among them); member-templates 376 -> 326, sfinae
+239 -> 139; members 2,838, functions 963, constexpr-ahead 98 unchanged; no part above REF's. **-check census:** 102 rc 0,
+frame differ 0 (64,077 equal = REF), made differ 0 (128,154 = REF), classes 82,086 / 0 replayed; falling back 106,192 (sfinae
+35,325, one above REF's 35,324; every other part = REF). Gates: FULL self-compile 102/102 (190 s); typed.sh plain and subst
+1138/0 (the probe the +1). **Not run in the hour (owed):** run.sh both, subst.sh, static gates, identical four targets both
+ways, the -check sfinae +1's cause, clang's .expected and Windows names.sh/cl/overload.sh for template-subst-enableifqualified.
