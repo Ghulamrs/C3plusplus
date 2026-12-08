@@ -2151,7 +2151,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
     // Steps 31a/31b: the read's 'G', bound where the constructor may throw - from an xvalue or not (vector:241's `T(*p)`)
-    d.guarded = !p_.target_.microsoftNames() && c != nullptr && !c->isNoexcept;
+    d.guarded = c != nullptr && !c->isNoexcept;
     if (c != nullptr) {
         std::vector<const Type *> full(1, p_.types_.pointerTo(u));
         full.insert(full.end(), c->params.begin(), c->params.end());
@@ -2164,14 +2164,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
 std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
-        // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' and 'H' lay the replay's two slots on
-        // Itanium (step 31a); wrapMsCleanups lays its own, which the read does not mark (vector's insert).
-        const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(syntax::NodeId(d->first), 1).v);
-        const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
-        const Type *u = xr != nullptr && xr->isRValueReference() ? xr->referent()->unqualified() : nullptr;
-        if (p_.target_.microsoftNames() && d->second.made == nullptr && u != nullptr && u->isStructOrUnion() &&
-            (p_.classes_.copyConstructorOf(u) != nullptr || p_.classes_.moveConstructorOf(u) != nullptr))
-            return "a placement 'new' of a class built from an xvalue by its constructor, whose slots the read never laid";
+        // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' lays the replay's guard on both ABIs (step 31a).
         if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
             return "a 'new' in the body; " + newShape(syntax::NodeId(d->first), s);
     }
@@ -4156,8 +4149,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             guardLaid_ = true;
             r.kind = 'a', r.serial = 0, r.block = 0;
         }
-        if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound
-            if (guardedBlocks.count(r.serial) == 0) continue;
+        if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound (wrapMsCleanups lays none)
+            if (guardedBlocks.count(r.serial) == 0 || p_.target_.microsoftNames()) continue;
             r.kind = 'a', r.serial = 0;
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
