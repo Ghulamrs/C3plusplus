@@ -4646,8 +4646,9 @@ bool Templates::madeMember(const PendingBody &body) {
     std::vector<std::string> guards;
     bool cx = p_.constant_.constexprCtorSymbols_.count(sp.symbol) != 0;     // slice 3y: a constexpr member replays by name
     for (std::size_t t = body.start; t < p_.tokens_.size() && !p_.tokens_[t].is("(") && !cx; t++) cx = p_.tokens_[t].is("constexpr");
-    why = cx ? "a constexpr member, whose constant the definition's path keeps"
-        : wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
+    long long folded = 0;     // R5 (m8r5k8): a constexpr member's constant, folded on the typed tree under the binding
+    why = cx ? constexprMade(body, sp.symbol, &folded) : std::string();
+    if (why.empty()) why = wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
         p_.noteChosen(built[q].second.first);
@@ -4655,10 +4656,100 @@ bool Templates::madeMember(const PendingBody &body) {
     }
     if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
         replayCensus_["member: substituted with no replay"]++;
+        if (!cx) return true;
+        ConstexprFn fn;     // what the definition's path keeps (ParserTopLevel's constexprBody), its value the fold's
+        fn.made = true;
+        fn.madeValue = folded;
+        fn.pos = p_.current_->functions.back().pos();
+        for (const Param &q : p_.current_->functions.back().params()) fn.slots.push_back(q.offset);
+        p_.constant_.constexprFns_[sp.symbol] = fn;
         return true;
     }
     replayCensus_["member: replayed: " + why]++;
     return false;
+}
+
+// R5 (m8r5k8): a body a constant asks for ahead of its batch, typed as the batch's member door types it (memberShape), so
+// madeMember may make it from its read; under -check=templates it replays, as the batch's do.
+void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
+    const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(sp.key);
+    if (!substitute_ || checkBodies_ || c == coveredClass_.end() || body.which >= p_.lookup_.functions_.size()) return;
+    Bound made;
+    freshFunctor_ = false;
+    if (memberShape(sp, body, c->second, &made).compare(0, 8, "covered:") != 0) return;
+    bound_[p_.lookup_.functions_[body.which].symbol] = made;
+    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, c->second);
+}
+
+// R5 (m8r5k8): foldUnder's operators over constantOf's leaves and int literals, each value in int; a `sizeof` leaf is unsigned,
+// so a value below 0 beside one refuses rather than fold as int would.
+bool Templates::madeConstant(const Bound &b, syntax::NodeId id, int depth, bool *sized, long long *out) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::Node n = st.node(id);
+    const std::string op = st.text(id);
+    bool has = false;
+    long long a = 0, c = 0;
+    if (depth > 64) return false;
+    *out = constantOf(&b, id, &has);
+    if (n.kind == syntax::Kind::Sizeof) *sized = true;
+    if (has) {
+    } else if (n.kind == syntax::Kind::IntLit) {
+        const std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator lit = p_.literalTokens_.find(id.v);
+        if (lit == p_.literalTokens_.end()) return false;
+        const Token &t = lit->second.token;
+        if (t.kind != TokenKind::Num || t.isFloat || t.isChar || t.suffixU || t.suffixL || t.suffixLL || t.value < 0) return false;
+        *out = t.value;
+    } else if ((n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary) && n.count == 1) {
+        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a)) return false;
+        if (n.kind == syntax::Kind::Paren || op == "+") *out = a;
+        else if (op == "-") *out = -a;
+        else if (op == "!") *out = !a;
+        else return false;
+    } else if (n.kind == syntax::Kind::Binary && n.count == 2) {
+        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a) || !madeConstant(b, st.child(id, 1), depth + 1, sized, &c)) return false;
+        if ((op == "/" || op == "%") && (c == 0 || (a == INT_MIN && c == -1))) return false;
+        if (op == "+") *out = a + c; else if (op == "-") *out = a - c; else if (op == "*") *out = a * c;
+        else if (op == "/") *out = a / c; else if (op == "%") *out = a % c;
+        else if (op == "&") *out = a & c; else if (op == "|") *out = a | c; else if (op == "^") *out = a ^ c;
+        else if (op == "<") *out = a < c; else if (op == ">") *out = a > c; else if (op == "<=") *out = a <= c;
+        else if (op == ">=") *out = a >= c; else if (op == "==") *out = a == c; else if (op == "!=") *out = a != c;
+        else if (op == "&&") *out = a && c; else if (op == "||") *out = a || c;
+        else return false;
+        if (*sized && (a < 0 || c < 0)) return false;
+    } else {
+        return false;
+    }
+    return *out >= (*sized ? 0 : INT_MIN) && *out <= INT_MAX;
+}
+
+// R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding (constantOf), made from
+// its read; what folds to no constant, a constructor's steps, and a value no integer return holds replay, by name.
+std::string Templates::constexprMade(const PendingBody &body, const std::string &symbol, long long *out) const {
+    const std::string no = "a constexpr member, whose constant the definition's path keeps: ";
+    if (p_.constant_.constexprCtorSymbols_.count(symbol) != 0) return no + "a constructor's steps";
+    const Type *r = body.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[body.which].returns : nullptr;
+    if (r == nullptr || p_.dependentType(r) || !r->unqualified()->isInteger()) return no + "a return type other than an integer";
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(body.start);
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    if (fn == readBody_.end() || b == bound_.end()) return no + "no bound read";
+    std::uint32_t n = st.node(fn->second).count;
+    while (n > 0 && st.node(st.child(fn->second, n - 1)).kind != syntax::Kind::Block) n--;
+    const syntax::NodeId block = n > 0 ? st.child(fn->second, n - 1) : syntax::NodeId();
+    if (!block.valid() || st.node(block).count != 1 || st.node(st.child(block, 0)).kind != syntax::Kind::Return ||
+        st.node(st.child(block, 0)).count != 1) return no + "a body other than one return of a value";
+    bool sized = false;
+    long long v = 0;
+    if (!madeConstant(b->second, st.child(st.child(block, 0), 0), 0, &sized, &v)) return no + "a return the typed tree folds to no constant";
+    const Type *t = r->unqualified();
+    const int size = t->size(p_.target_);
+    if (t->isBool()) return *out = v != 0 ? 1 : 0, std::string();
+    if (size >= 8) return !t->isSigned(p_.target_) && v < 0 ? no + "an unsigned value past long long's" : (*out = v, std::string());
+    const unsigned long long mask = (1ULL << (size * 8)) - 1;
+    unsigned long long u = static_cast<unsigned long long>(v) & mask;
+    if (t->isSigned(p_.target_) && (u >> (size * 8 - 1)) != 0) u |= ~mask;
+    *out = static_cast<long long>(u);
+    return std::string();
 }
 
 // The replay folds a const arithmetic local's initialiser, and a call there to a body still held makes that body at once

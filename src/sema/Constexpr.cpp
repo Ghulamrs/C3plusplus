@@ -73,7 +73,7 @@ bool Constexpr::enterConstexprCall(const Call &c, const ConstexprFn **out,
     if (it == constexprFns_.end() && instantiateForConstant(c.symbol(), false)) it = constexprFns_.find(c.symbol());
     if (it == constexprFns_.end()) return false;
     const ConstexprFn &fn = it->second;
-    if (fn.value == nullptr || c.args().size() != fn.slots.size())
+    if ((fn.value == nullptr && !fn.made) || c.args().size() != fn.slots.size())
         return false;
 
     // A recursion that does not end is a compiler that does not either.
@@ -166,7 +166,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, pos)) return false;
         long long result = 0;
-        const bool ok = fold(*fn->value, &result, pos);
+        const bool ok = fn->made ? (result = fn->madeValue, true) : fold(*fn->value, &result, pos);
         constexprFrames_.pop_back();
         if (!ok) return false;
         *out = result;
@@ -596,6 +596,7 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             bodies.erase(bodies.begin() + static_cast<std::ptrdiff_t>(b));
             self.lookup_.functions_[body.which].used = true;
             const Parser::Specialization sp = p_.tmpl_.specializations_[i];
+            self.tmpl_.aheadShaped(sp, body);     // R5 (m8r5k8): typed as its batch would, so madeMember may make it
             std::vector<Shadow> undo;
             const Templates::DoorAt ahead(&self.tmpl_, "constexpr-ahead");
             self.tmpl_.bindTemplateParameters(sp.params, sp.binding, sp.values, sp.packs, &undo);
@@ -609,8 +610,8 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             const std::size_t resume = p_.at_;
             std::vector<FrameEvent> *const wasLog = p_.frameLog_;     // its frame is its own: the caller's log takes none of it
             self.frameLog_ = nullptr;
-            self.tmpl_.countAhead(body.tag, constructor);
             self.replayInlineBodies(std::vector<Parser::PendingBody>(1, body));
+            if (p_.tmpl_.unreplayed_.count(complete) == 0) self.tmpl_.countAhead(body.tag, constructor);     // made: no fall back
             self.frameLog_ = wasLog;
             self.at_ = resume;
             self.replayingInline_ = wasInline;
@@ -638,7 +639,7 @@ bool Constexpr::foldObject(const Expr &e, ConstObject *out, std::size_t pos) con
     if (const Call *c = dynamic_cast<const Call *>(&e)) {
         const ConstexprFn *fn = nullptr;
         if (enterConstexprCall(*c, &fn, pos)) {
-            ok = foldObject(*fn->value, out, pos);
+            ok = !fn->made && foldObject(*fn->value, out, pos);
             constexprFrames_.pop_back();
         }
     } else if (const Cast *c = dynamic_cast<const Cast *>(&e)) {
@@ -1003,7 +1004,8 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, it == constexprFns_.end() ? 0 : it->second.pos))
             return false;
-        const bool ok = foldDouble(*fn->value, target, out, past53, x87Rounded);
+        const bool ok = fn->made ? (*out = static_cast<long double>(fn->madeValue), true)
+                                 : foldDouble(*fn->value, target, out, past53, x87Rounded);
         constexprFrames_.pop_back();
         if (ok && !e.type()->isFloating())
             *out = static_cast<long double>(static_cast<long long>(*out));
