@@ -1176,13 +1176,15 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
     if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()))
         x = p_.decayedType(x), y = p_.decayedType(y), lx = ly = false;     // as conditionalShape took them
-    if (lx && ly && x == y && x->isScalar()) {     // [expr.cond]/4: an lvalue of their type
-        *t = p_.types_.referenceTo(x);
+    if (lx && ly && x->unqualified() == y->unqualified() && (x->isScalar() || x->isEnumeration())) {
+        *t = p_.types_.referenceTo(x->isConst() ? x : y);     // [expr.cond]/4: the other arm binds to a reference to the const one
         return std::string();
     }
-    if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
+    if (x->isVoid()) return "a call a function template may answer over a 'conditional' of two void arms";
+    // Lvalue arms of two types bind no reference to each other ([expr.cond]/4): they meet as prvalues, as /6 converts them.
     *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
        : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one
+    if (*t == nullptr) return "a call a function template may answer over a 'conditional' of two lvalue arms of types /6 does not meet";
     return std::string();
 }
 
