@@ -16245,3 +16245,25 @@ plain and -templates=subst 1139 passed, 0 failed. identical vs c3f0612d -O0/1/2 
 subst 6,888 0 differ; x86_64-windows + x86_64-linux plain 10,332 0 differ, subst 10,332 0 differ. FULL self-compile stage 0
 102 of 102. run.sh plain and -templates=subst 1514 passed, 0 failed. **Owed:** subst.sh and the static gates if the handover
 does not show them; clang's .expected and Windows names.sh/cl/overload.sh for the probe.
+
+## R5: the functions part's largest row, `return r;` under a return type over the parameters (m8r5k23, 2026-12-09)
+
+Branch m8-r5k23 at w84 8210da43 (REF), Windows only (cl); log `boxkit/m8r5k23-handover.md`, scripts `boxkit/m8r5k23-{wb,ws,wr}.sh`.
+**The census (x86_64-windows, no -check, REF + a stderr DIAG, reverted):** falling back 3,850 - functions 965, members 2,308,
+member-templates 327, sfinae 139, constexpr-ahead 87, defaults 24; classes 81,296 / 0. Functions by first reason: **243** "a
+return with a return type the binding does not carry" (basic_string's three operator+, string:521/526/531, `return r;`); 235
+std::forward's explicit argument (held, m8r5e33); 170 + 68 a member call on a parameter of `basic_string<C>` unresolved by the
+read (string:501/508/516); 55 a pack bound by name (Owned.h); 42 a C-style cast to a scalar (memory:53); 30 + 16 deduced calls
+(algorithm); 19 no data member by name (utility:64); 16 a member call over an argument the read does not type (algorithm:137).
+**The change (src/sema/Templates.cpp, +1 line):** the function door's `bodyReturns_` - `substitute` leaves a return type over
+the parameters (`basic_string<C>`) dependent - is made with `need` (the id made at first need), so the `return` is asked under
+the binding. **Measure: falling back 3,850 -> 3,850, functions 965 -> 965; nothing made.** The 243 move whole to the reason
+that holds them: returnCopy's "a return by value, a class the read named over its parameters, whose read lays locals the
+replay does not" - `Str<C> r(a); ... return r;`, a local over the parameters returned by NRVO, R5-e's ownedLocal and R5-f's
+returned local together; that is the next step, not made in the hour. **-check (NEW over its sources):** 106,225, frame differ
+0, made differ 0, classes 82,047 / 0, 102 rc 0. Probe template-subst-retlocal (operator+'s shape over Str<char> and Str<int>;
+no ledger - a returned local's copies are elision-dependent): .expected = the box's clang; NEW 12 of 12 plain and
+-templates=subst, .s subst = plain at -O0/1/2 gnu+masm, its 3 functions on the new reason; names.sh 1 passed (.nonames: the
+inline C1/D1 forms, x86_64-linux). EXCLUSIONS: five Templates.cpp citations +1. **Owed:** REF's -check over the same sources;
+run.sh plain, typed.sh and overload.sh both ways, cl /W4 /WX on the final tree (f's log was cut by the build cap); to Linux the
+FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, the static gates.
