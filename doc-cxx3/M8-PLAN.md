@@ -15447,4 +15447,11 @@ class by `movedConstructor` (the mem-initialiser's moved member, [over.ics.rank]
 NEW 10,084 (-220): members 7,241 -> 7,024, functions 970 -> 967**; sfinae-trials 242, member-templates 376, defaults 805,
 constexpr-ahead 670 equal - no part above REF's; classes 81,696 / 0 replayed both. Probe `template-subst-ownedcall` (`Holder<T>
 h(twice(a))` with a destructor, `Plain<T> p(twice(a), less(b, a))`, `Moved<T> n(mv(m))`): g++ prints the hand-written .expected;
-NEW right -O0/1/2 plain and `-templates=subst`; `-check` 5 covered, frame and made equal. g++ -Werror build rc 0.
+NEW right -O0/1/2 plain and `-templates=subst`; `-check` 5 covered, frame and made equal. g++ -Werror build rc 0. **With `-check` (NEW, 102 rc 0):** 0 replayed, **frame differ 0**
+(60,256 equal), **made differ 0** (120,512 equal), covered members 55,865 -> 56,082; falling back 105,892 (REF 105,890 over its own
+sources). The row now: 72 "an xvalue a constructor template deduces for", 53 "an xvalue of a class with no constructor of its own"
+(movedConstructor's text says "a class member's mem-initialiser" - to be worded for a local), 42 + 1 class prvalue, 1, 1; and
+**"a destructible class local the read laid no pads for" 343 -> 1,150** - the next row: the moved local with a destructor where
+the dependent read laid no pads (ownedUnpadded). **Owed (the hour):** FULL self-compile, static gates, run.sh both, typed.sh both,
+subst.sh, identical four targets both ways; Windows: cl, names.sh, overload.sh; clang's .expected. No accepted lines, no
+wave-expected rows.
