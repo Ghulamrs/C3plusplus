@@ -8221,8 +8221,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
-    for (std::size_t k = 0; k < steps.size(); k++)
-        if (steps[k].kind == 'd' && overRead(s, steps[k].type)) return "replayed: a local of a class the read named over its parameter";
+    for (std::size_t k = 0; k < steps.size(); k++)     // a pointer or reference local waits for the walk's made classes
+        if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()))
+            return "replayed: a local of a class the read named over its parameter";
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
@@ -8241,19 +8242,22 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding;
     if (!shape.empty()) return "replayed: " + shape;
-    for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {     // what the walk left over-read names it
+    const auto unmade = [&](const Type *t) -> bool {     // a class the read named over the parameter the walk did not make
+        bool held = !overRead(s, t);
+        while (!held && (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray()))
+            t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+        for (std::size_t k = 0; !held && k < needing.made.size(); k++) held = t == needing.made[k].first;
+        return !held;
+    };
+    for (std::size_t k = 0; k < steps.size(); k++)
+        if (steps[k].kind == 'd' && unmade(steps[k].type)) return "replayed: a local of a class the read named over its parameter";
+    for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
         const syntax::NodeId id = work.back();
         work.pop_back();
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (r == p_.resolutions_.end()) continue;
-        for (const Type *t : { r->second.owner, r->second.type }) {
-            bool held = !overRead(s, t);
-            while (!held && (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray()))
-                t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
-            for (std::size_t k = 0; !held && k < needing.made.size(); k++) held = t == needing.made[k].first;
-            if (!held) return "replayed: a member of a class the read named over its parameter, which the walk did not make";
-        }
+        if (r != p_.resolutions_.end() && (unmade(r->second.owner) || unmade(r->second.type)))
+            return "replayed: a member of a class the read named over its parameter, which the walk did not make";
     }
     if (!made->returns.empty())     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
         return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";

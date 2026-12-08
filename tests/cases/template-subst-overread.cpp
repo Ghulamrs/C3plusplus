@@ -7,6 +7,15 @@ template <typename T> struct Cell {
     T get() const { return value; }
 };
 
+template <typename T> struct Util {
+    static T twice(T v) { return v + v; }
+};
+
+template <typename T> struct Link {
+    T value;
+    Link *next;
+};
+
 template <typename T> struct Chain {
     Cell<T> *head;
     void push(Cell<T> *c, T v) { c->value = v; c->next = head; head = c; }
@@ -16,6 +25,12 @@ template <typename T> struct Chain {
         return s;
     }
     T first() const { return head->get(); }
+    T twice() const { return Util<T>::twice(head->value); }
+    T last() const {
+        const Link<T> *l = reinterpret_cast<const Link<T> *>(head);
+        while (l->next != 0) l = l->next;
+        return l->value;
+    }
     int count() const {
         int n = 0;
         for (Cell<T> *c = head; c != 0; c = c->next) n++;
@@ -32,7 +47,7 @@ int main() {
         a.push(&x[i], i + 2);
         b.push(&y[i], i + 2.0);
     }
-    printf("%d %d %d\n", a.sum(), a.first(), a.count());
-    printf("%.1f %.1f %d\n", b.sum(), b.first(), b.count());
+    printf("%d %d %d %d %d\n", a.sum(), a.first(), a.count(), a.twice(), a.last());
+    printf("%.1f %.1f %d %.1f %.1f\n", b.sum(), b.first(), b.count(), b.twice(), b.last());
     return 0;
 }
