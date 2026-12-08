@@ -5319,6 +5319,11 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
     // ([over.match.best]/1.6), or a binding ranked below it ([over.ics.rank]/3.2.3, 3.2.6).
     const Signature *mv = p_.classes_.moveConstructorOf(mc);
     const bool moves = mv != nullptr && !mv->fromTemplate && mv->params[0]->referent() == mc->unqualified();
+    // R5 (m8r5e44): a trivial implicit move ([class.copy]/9 - nothing user-declared) is that `C(C &&)` too: bytes, as pair<int, int>'s.
+    const Parser::Defaulted df = p_.defaultedFor(mc->tag());
+    const bool trivialMove = mv == nullptr && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.copyAssignOf(mc) == nullptr &&
+                             p_.destructorOf(mc) == nullptr && !df.copyCtor.is && !df.moveCtor.is && !df.copyAssign.is && !df.moveAssign.is && !df.dtor.is;
+    if (trivialMove) { *chosen = nullptr; return std::string(); }
     if (!moves && templateDeduces(key, argTypes)) return "a class member's mem-initialiser from an xvalue a constructor template deduces for";
     *chosen = nullptr;     // the compiler's trivial copy, as memberConstructor's bytes from a reference to the class
     if (p_.classes_.copyConstructorOf(mc) == nullptr && mv == nullptr) return std::string();
