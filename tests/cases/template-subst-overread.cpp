@@ -4,40 +4,34 @@
 template <typename T> struct Cell {
     T value;
     Cell *next;
-    T get() const;
+    T get() const { return value; }
 };
-template <typename T> T Cell<T>::get() const { return value; }
 
 template <typename T> struct Chain {
-    Cell<T> cells[3];
     Cell<T> *head;
-    Chain();
-    T sum() const;
-    T first() const;
-    int count() const;
-};
-template <typename T> Chain<T>::Chain() : head(0) {
-    for (int i = 0; i < 3; i++) {
-        cells[i].value = T(i + 2);
-        cells[i].next = head;
-        head = &cells[i];
+    void push(Cell<T> *c, T v) { c->value = v; c->next = head; head = c; }
+    T sum() const {
+        T s = 0;
+        for (const Cell<T> *c = head; c != 0; c = c->next) s += c->value;
+        return s;
     }
-}
-template <typename T> T Chain<T>::sum() const {
-    T s = T();
-    for (const Cell<T> *c = head; c != 0; c = c->next) s += c->value;
-    return s;
-}
-template <typename T> T Chain<T>::first() const { return head->get(); }
-template <typename T> int Chain<T>::count() const {
-    int n = 0;
-    for (Cell<T> *c = head; c != 0; c = c->next) n++;
-    return n;
-}
+    T first() const { return head->get(); }
+    int count() const {
+        int n = 0;
+        for (Cell<T> *c = head; c != 0; c = c->next) n++;
+        return n;
+    }
+};
 
 int main() {
-    Chain<int> a;
-    Chain<double> b;
+    Cell<int> x[3];
+    Cell<double> y[3];
+    Chain<int> a = { 0 };
+    Chain<double> b = { 0 };
+    for (int i = 0; i < 3; i++) {
+        a.push(&x[i], i + 2);
+        b.push(&y[i], i + 2.0);
+    }
     printf("%d %d %d\n", a.sum(), a.first(), a.count());
     printf("%.1f %.1f %d\n", b.sum(), b.first(), b.count());
     return 0;
