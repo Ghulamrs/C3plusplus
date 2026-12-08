@@ -5971,3 +5971,15 @@ made it); EXCLUSIONS kept at main's and re-pointed by text, five citations corre
 .nonames for template-subst-classnew-iter (x86_64-linux C1/D1) and -noexcept-throws (the wrap's landing pad names
 _Unwind_Resume, two Itanium targets). Next: w82 = m8-r5e12 (the held unchosen call, -213), m8-r5k14 (string's `+=`
 reference return, x86_64-windows -332), m8-r5e14 (a static member of its own class, -78).
+
+**m6d-w82's wave landed, 2026-12-08 (gate m6dw82g at 37c08e08, judges fab072c8, against main 9254b804: 40 passed, 0 failed
+after one -k; 0 rows) - the twentieth batch, three branches.** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **6,029 -> 5,322 (-707)**; members 3,539 -> 2,838, constexpr-ahead 104 -> 98, no part above main's; identical
+plain and subst 0 differ over all four targets (10,287 + 6,858). m8-r5e12 507c057b (a dependent-name call over a
+function template's call held until it is chosen - `take(twice(v_))`, heldUnchosen, -213), m8-r5k14 827a5402 (m8r5k13's
+lvalue-reference return - <string>'s `+=` - x86_64-windows -332), m8-r5e14 b646b4d8 (a static member of its own class,
+staticUnder; substr's returned call and deque's folded block size refused by name, -78). Merge: two Templates.cpp
+conflicts (castsAfter's members map inside w81's needing_ bracket; staticUnder's block beside w81's local rule);
+EXCLUSIONS re-pointed by text, 0/0 at the first check. Judges fab072c8: .nonames for template-subst-heldcall and
+-staticown (x86_64-linux C1 forms). Next: w83 = m8-r5e19 (std::function's operator=, the 'T' temporary's Itanium pad
+slot, -490) and m8-r5e20 (its copy constructor, pointerBesideNull and pointerCall one fact, -248).
