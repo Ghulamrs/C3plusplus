@@ -1285,12 +1285,12 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 }
 
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
-// with `temporaries`, a `const T &` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.2.2).
+// with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
 static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false) {
     for (std::size_t k = 0; k < f.params.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
-        if (temporaries && !argTypes[k]->isReference() && given->isScalar() && f.params[k]->isReference() && !f.params[k]->isRValueReference() &&
-            f.params[k]->referent()->isConst() && f.params[k]->referent()->unqualified() == given)
+        if (temporaries && !argTypes[k]->isReference() && given->isScalar() && f.params[k]->isReference() &&
+            (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
             continue;
         if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
                                              (!given->isScalar() && f.params[k]->isRValueReference())
