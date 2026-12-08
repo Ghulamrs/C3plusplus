@@ -863,8 +863,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_;
+    convertsHeld_ = &made.converts;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
+    convertsHeld_ = outerConverts;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
@@ -2006,10 +2009,26 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
         return std::string();
     }
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
+    if (v != nullptr && v->isStructOrUnion() && convertsHeld_ != nullptr) return classCast(v, to, st.child(id, 0));
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
     if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
+    return std::string();
+}
+
+// m8r5k29: `(bool)a` over a class lvalue, made by the conversion function the parser's convertNode chooses ([class.conv.fct]),
+// declared in a's own class, public, non-virtual and giving `to` itself - what the lowering's convertedCast calls.
+std::string Templates::classCast(const Type *v, const Type *to, syntax::NodeId operand) {
+    if (p_.syntaxTree_.node(operand).kind != syntax::Kind::Name || to->isVoid())
+        return "a cast over a class operand other than a name, or to void, which the replay converts";
+    const Signature *f = p_.conversionFunction(v, to, true);
+    if (f == nullptr || f->owner != v->unqualified()->tag() || f->access != Access::Public || f->isVirtual || f->deleted ||
+        f->refThis != RefQual::None || f->returns->isReference() || f->returns->unqualified() != to->unqualified() || (v->isConst() && !f->constThis))
+        return "a cast over a class operand whose conversion function is other than its own class's public one giving the type, which the replay converts";
+    const Type *owner = v->unqualified();
+    const std::vector<const Type *> self(1, p_.types_.pointerTo(f->constThis ? p_.types_.withConst(owner) : owner));
+    (*convertsHeld_)[operand.v] = std::make_pair(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), p_.types_.functionType(f->returns, self, false));
     return std::string();
 }
 
@@ -4924,6 +4943,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     p_.frameAlign_ = std::max(startAlign, raised);
     unreplayed_.insert(sp.symbol);
     callsUsed(bound_.at(sp.symbol).read, bound_.at(sp.symbol).calls);
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : bound_.at(sp.symbol).converts) p_.noteUsed(c.second.first);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = bound_.at(sp.symbol).assigns.begin();
          a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
