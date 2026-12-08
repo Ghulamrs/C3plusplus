@@ -8,6 +8,7 @@ template <class T> struct Box {
     int n_;
     Box();
     void push(const T &v) { items_[n_] = v; n_++; }
+    void push(T &&v) { items_[n_] = v + v; n_++; }
     void copyFrom(const Box &o) { for (int i = 0; i < o.n_; i++) push(o.items_[i]); }
     void addFrom(const Box *p) { for (int i = 0; i < p->n_; i++) push(p->at_[i]); }
     T sum() const { T s = items_[0]; for (int i = 1; i < n_; i++) s += items_[i]; return s; }
