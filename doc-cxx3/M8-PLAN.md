@@ -16245,3 +16245,19 @@ plain and -templates=subst 1139 passed, 0 failed. identical vs c3f0612d -O0/1/2 
 subst 6,888 0 differ; x86_64-windows + x86_64-linux plain 10,332 0 differ, subst 10,332 0 differ. FULL self-compile stage 0
 102 of 102. run.sh plain and -templates=subst 1514 passed, 0 failed. **Owed:** subst.sh and the static gates if the handover
 does not show them; clang's .expected and Windows names.sh/cl/overload.sh for the probe.
+
+## R5: a call through a member of a name, unresolved - the member call on a class the read named over its parameter (m8r5e43, 2026-12-09)
+
+Branch m8-r5e43 from m8r5e41's 0ea98390 (m8r5e40's made member call, `a.base()` and `a[i]` refused, held const-fold bodies
+made first), REF c75efdee (src/ = 8210da43), Linux only (g++); log `boxkit/m8r5e43-handover.md`. m8r5e41's two -check faults:
+**frame differ 68** (string:516 operator< `a.compare(b) < 0`, a slot no local names) - a member call over a read class whose
+callee takes a class refused by name ("...taking a class, whose argument's slot the replay lays"); **made differ 2 "its
+linkage"** were SsaLoops.cpp's `place<>` in an unnamed namespace: the read's function internal, the replay's definition laid
+outside the namespace - refused by name where the spec is judged ("a function read internal..."), and the made shell internal
+where the replay's definition is (never changes a shell that agreed). DIAG reverted; five EXCLUSIONS citations +50.
+**Without -check (x86_64-linux, at 4848e6c7): falling back 3,601 -> 3,453, functions 963 -> 815 (-148)**, every other part =
+REF; made: string:501 __cxx1_equal and string:508 operator== (`a.size()`, `a.data()`). **-check: frame differ 0 (65,013), made
+differ 0 (130,026), 0 replayed, 102 rc 0.** Probe template-subst-overcall-unnamed: g++ = .expected, NEW -O0/1/2 plain and
+subst ok (at 482e7ffa), -check made differ 0. Static gates (9eb8b0d7 + citations): exclusions 0/0, comments 0, memory-gate
+lower, ast-residue down, replay-residue tokens 15. **Owed (not run in the hour):** FULL self-compile, run.sh both, subst.sh,
+typed.sh both, identical four targets; Windows names.sh/cl/overload.sh for the probe and clang's .expected (hand-written, g++).
