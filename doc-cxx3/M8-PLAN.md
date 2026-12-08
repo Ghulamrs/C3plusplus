@@ -15857,3 +15857,21 @@ ExprPtr 2012, replay-residue 15, ide); FULL self-compile 102 of 102; run.sh 1,50
 **Owed:** those gates re-run on eaeb347e; subst.sh both; identical four targets plain and flag; clang's .expected; to Windows:
 names.sh for the probe, cl /W4 /WX, overload. Next: a made body's returned call of a class (returnBuilt_). No accepted lines, no
 wave-expected rows.
+
+## R5: the 'conditional' arm no name types (m8r5e31)
+
+m8-r5e31 at m8r5e29's 55eb1721 (REF = c3f0612d, w82; g++ builds; log `boxkit/m8r5e31-handover.md`, scripts
+`boxkit/m8r5e31-{ship,chain,gate}.sh`). m8r5e29's "Templates.cpp rc 1, reentered at include/algorithm:68" was not a re-entry: every
+unit prints dozens of `reentered at` lines (a report only). The failure was cxx3 compiling 55eb1721's own line,
+`return *t = p_.types_.referenceTo(x), std::string();` - "outside the SSA lowering: a class copied on return from what is not an
+object" (a std::string out of a comma). e6efa4bf writes it as two statements; afab7239 re-points five Templates.cpp citations (+18).
+**THE MEASURE (x86_64-linux, NEW's 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,254 (-68): members
+2,838 -> 2,770**; functions 963, defaults 809, member-templates 375, sfinae 239, constexpr-ahead 98 equal; classes 82,073 / 0.
+**With -check: 0 replayed (82,082 made), frame differ 0 (64,142), made differ 0 (128,284)**; falling back 106,193 both; the row 138
+-> 69 "a call a function template may answer over a 'conditional' of two void or two lvalue arms" + 1 "a 'new' arm" (shared_ptr),
+68 to covered (59,893 -> 59,961). Probe template-subst-condnest: g++ = .expected, NEW -O0/1/2 plain and flag right.
+Gates on e6efa4bf: FULL self-compile 102 of 102; run.sh 1,510 / 0 plain and flag; typed.sh 1,135 / 0 both; identical 0 differ
+plain four targets (10,296 + 6,864) and flag x86 (10,296); static gates (comments, memory-gate lower, ast-residue ExprPtr 2012,
+replay-residue 15, ide) rc 0, exclusions re-pointed at afab7239.
+**Owed:** to Windows: names.sh for the probe, cl /W4 /WX, overload. The 69 left: a `?:` of lvalue arms of different cv (`len_ < n ?
+len_ : n`, string:407), passed to a template. The 111 row untouched. No accepted lines, no wave-expected rows.
