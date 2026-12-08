@@ -15450,3 +15450,17 @@ refuses an argument holding a call; a `new` passed could be typed as its `T *`. 
 `template-subst-classnew` kept (Node<V> under a Link base, copy and move forms, D/C/P; .expected = the box's clang 19.1.5, LEDGER 4/4
 0; REF 12 of 12 plain and flag, .s flag = plain, its 6 bodies on this row). **Owed:** the row, from (1)-(4) with the Bound's map
 carrying need's class and the read's slot at the replay's step. No accepted lines, no wave-expected rows.
+## R5: `new Node<V>(args)` of a bound class no pattern made yet (m8r5k7, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl), log `boxkit/m8r5k7-handover.md`, scripts `boxkit/m8r5k7-{wb,ws,wr}.sh`. m8r5k6's four
+causes, mended: **boundClassNew** (m8r5k6's, back) makes `new T(v)` of a class the read named over its parameters; the read of an
+incomplete `Node<$T0>` records the facts, lays the `.new` slot and now logs a **'G'** after it (newExpression's [expr.new]/20 guardFlag,
+bound where the chosen constructor may throw; no 'H' on Microsoft, whose wrapMsCleanups lays no exception pointer for it) - the frame's
+late step; the **Typer** types such a `new` (and its resolution's `Node<$T0>`) as the class need made, from the Bound's deletes - the
+"Node<P> * against Node<$T0> *"; **xvalueConstructor** chooses T(V &&) for an xvalue of V and T(const V &) for an lvalue (no lvalue
+binds V &&), refused where another one-parameter constructor or a template could choose. **Probe `template-subst-classnew`:** 12/12 =
+clang plain and `-templates=subst`, .s flag = plain O0-2 gnu and masm; its 19 members covered (frame, made equal); no-check falling
+back 9 -> 4. **Census (x86_64-windows, -check, REF's sources): NEW = REF 105,950** (members 62,431, classes 81,666 / 0, frame 0, made
+0, 102 rc 0). The row's bodies move past the `new` to the call after it: "a dependent-name call of a member returning a class or a
+reference" 335 -> 713, "... a call whose function the body and the read have not chosen; its callee a dependent name" 301 -> 661 -
+the next rows (__tree's and __hash_table's insert after the node is made).
