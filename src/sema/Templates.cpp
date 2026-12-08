@@ -1114,6 +1114,7 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
     const std::string &op = st.text(a);
     if (k == syntax::Kind::Paren && st.node(a).count == 1) return argumentCategory(st, st.child(a, 0));
     if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit) return 0;
+    if (k == syntax::Kind::Cast && st.node(a).count == 0) return 0;     // `T()`, no operand: a prvalue ([expr.type.conv]/2)
     if (k == syntax::Kind::Unary && st.node(a).count == 1) return op == "*" ? 1 : op == "&" || op == "-" || op == "+" || op == "!" || op == "~" ? 0 : -1;
     if (k == syntax::Kind::Member && st.node(a).count == 1)      // `p->m` names an object; `o.m` one where `o` is a name
         return op.compare(0, 2, "->") == 0 || (op.compare(0, 1, ".") == 0 && st.node(st.child(a, 0)).kind == syntax::Kind::Name) ? 1 : -1;
