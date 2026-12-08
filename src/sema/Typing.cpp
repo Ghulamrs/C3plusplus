@@ -135,6 +135,11 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
          ? Resolution::Call : Resolution::Callee;
 }
 
+bool Typer::pointerCall(syntax::NodeId id) const {
+    return !binding_.empty() && p_.syntaxTree_.node(id).kind == syntax::Kind::Call &&
+           p_.tmpl_.pointerMemberCallee(id, p_.tmpl_.bound_.at(binding_).s) != nullptr;
+}
+
 Resolution Typer::boundCall(syntax::NodeId id) const {
     Resolution out;
     if (binding_.empty()) return out;
@@ -179,6 +184,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     }
     const Resolution chosen = boundCall(id);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (pointerCall(id)) r = p_.resolutions_.end();     // `o.fp(x)`: through the pointer, by the rule (Templates::pointerMemberCallee)
     if (chosen.what != Resolution::None) {
         tree_.setResolution(t, chosen);
     } else if (r == p_.resolutions_.end() && boundMembers_.count(id.v) != 0) {
@@ -289,6 +295,7 @@ const Type *Typer::resolvedType(syntax::NodeId id, syntax::Kind kind) const {
     const Resolution chosen = boundCall(id);
     const Parser::Resolved made = Parser::resolvedAs(chosen.what, p_.types_.type(chosen.type), chosen.symbol);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (chosen.what == Resolution::None && pointerCall(id)) return nullptr;
     if (chosen.what == Resolution::None && (r == p_.resolutions_.end() || r->second.type == nullptr)) return nullptr;
     const Parser::Resolved &res = chosen.what != Resolution::None ? made : r->second;
     const Type *t = res.type;

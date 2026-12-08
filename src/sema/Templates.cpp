@@ -2884,7 +2884,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(arm.v);
         const Type *f = m != members.end() ? m->second : r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call ? need(s, read).type : nullptr;
         const Type *t = m == members.end() && k != calls.end() ? p_.lookup_.functions_[k->second].returns : f != nullptr && f->isFunction() ? f->returns() : nullptr;
-        if (t == nullptr && pointerMemberCallee(arm, s) != nullptr) t = pointerMemberCallee(arm, s)->returns();
+        if (pointerMemberCallee(arm, s) != nullptr) t = pointerMemberCallee(arm, s)->returns();     // the read's record is no record
         return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
     }
     case SK::Unary:
@@ -2996,6 +2996,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     };
     std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
     std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
+    std::vector<std::uint32_t> pointerCalls;     // `o.fp(x)`: pointerMemberCallee's, whose read record is no record
     std::vector<std::uint32_t> heldMembers;     // R5: `place(K::get(v), &p)`, dependentMemberCall's once the same are asked
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
@@ -3211,7 +3212,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
                     continue;
                 }
-                if (pointerMemberCallee(id, s) != nullptr) continue;     // its callee a scalar data member, the Member case's
+                if (pointerMemberCallee(id, s) != nullptr) { pointerCalls.push_back(id.v); continue; }     // its callee the Member case's
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && boundObjectClass(callee, s) != nullptr) {
                     const Type *full = nullptr;
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
@@ -3329,6 +3330,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                           p_.syntaxTree_.child((*requests)[q], 0).v == id.v);
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
+        asked = asked || std::find(pointerCalls.begin(), pointerCalls.end(), id.v) != pointerCalls.end();
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end() ||
                 std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
