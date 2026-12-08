@@ -5,25 +5,17 @@
 template <class T> struct Seq {
     T v[4];
     int n;
-    int compare(const Seq &o) const;
-    T pick(int i, int j) const;
-    double mix(bool a, bool b) const;
+    int compare(const Seq &o) const {
+        int r = 0;
+        for (int i = 0; r == 0 && i < n && i < o.n; i++) r = v[i] < o.v[i] ? -1 : v[i] > o.v[i] ? 1 : 0;
+        return r != 0 ? r : n < o.n ? -1 : n == o.n ? 0 : 1;
+    }
+    T pick(int i, int j) const {
+        const T &a = v[i], &b = v[j];
+        return i < 0 ? v[0] : i < j ? a : b;
+    }
+    double mix(bool a, bool b) const { return a ? v[0] : b ? 2.5 : n; }
 };
-
-template <class T> int Seq<T>::compare(const Seq &o) const {
-    int r = 0;
-    for (int i = 0; r == 0 && i < n && i < o.n; i++) r = v[i] < o.v[i] ? -1 : v[i] > o.v[i] ? 1 : 0;
-    return r != 0 ? r : n < o.n ? -1 : n == o.n ? 0 : 1;
-}
-
-template <class T> T Seq<T>::pick(int i, int j) const {
-    const T &a = v[i], &b = v[j];
-    return i < 0 ? v[0] : i < j ? a : b;
-}
-
-template <class T> double Seq<T>::mix(bool a, bool b) const {
-    return a ? v[0] : b ? 2.5 : n;
-}
 
 int main() {
     Seq<int> s, t;
