@@ -2189,8 +2189,15 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     std::vector<const Type *> argTypes;
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 0);
     const Signature *c = nullptr;
-    if (!callArgTypes(id, s, &calls, &argTypes, 0).empty() || !constructorFor(u, argTypes, "a 'new'", &c, &zeros).empty() || c == nullptr)
-        return false;
+    // `new T(std::move(v))`: an xvalue of a class, ranked as its type, cv kept ([over.ics.rank]/3.2.3: `V &&` over `const V &`)
+    const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(id, 0).v);
+    const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
+    const bool xvalue = xr != nullptr && xr->isRValueReference() && xr->referent()->unqualified()->isStructOrUnion();
+    if (xvalue) argTypes.push_back(xr->referent());
+    const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0);
+    const std::string ctor = args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, &zeros, true) : args;
+    if (std::getenv("CXX1_DIAGM") != nullptr) std::fprintf(stderr, "DIAGM-C %s\n", ctor.c_str());
+    if (!ctor.empty() || c == nullptr) return false;
     Deleted d;
     d.made = u;
     std::vector<const Type *> full(1, p_.types_.pointerTo(u));
@@ -4777,8 +4784,9 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls) {
+                                      const std::vector<bool> *nulls, bool ranked) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
+    if (ranked && one != mc) one = nullptr;     // `ranked`: another class's object goes to the constructors (boundClassNew's)
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
         *chosen = nullptr;
         if (one == mc && argTypes[0]->isReference()) return std::string();
