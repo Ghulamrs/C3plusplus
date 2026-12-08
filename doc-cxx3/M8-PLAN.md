@@ -15693,3 +15693,23 @@ flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-w
 10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
 subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
 no wave-expected rows.
+
+## R5: a static member of its own class (m8r5e14)
+
+m8-r5e14 at 1730d327 (= **REF**, w80; g++ builds; log `boxkit/m8r5e14-handover.md`, scripts `boxkit/m8r5e14-{ship,chain,gate}.sh`).
+REF's row (-check, x86_64-linux): 218 "a static member of its own class" - memberShape refused any StaticMember record in a held body.
+**eaeb347e: Templates::staticUnder** finds the read owner's static by its symbol, then by name the static the class `s` makes of the
+owner declares (folded alike, typed as the read's under `s`, not thread_local, not a base's, not over-read) into Bound::statics; the
+typer (and -check=typed's field test) takes its symbol, fold and value; a covered body marks a non-folded one used ([temp.inst]/3).
+Refused by name: 41 "in a body returning a class by value" (`basic_string::substr(pos)` = `return substr(pos, npos);` - the
+lowering's returnBuilt_ has no record for a made body's returned call: 2e7b2872 without this refusal failed 39 units), 20 "folded
+to another value under the binding" (deque's block size: made differ 5 without it). Probe `template-subst-staticown` (.expected
+hand-written, = g++): NEW -O0/1/2 right plain and flag; -check 8 covered, frame/made equal.
+**THE MEASURE (x86_64-linux, NEW's 102 sources, rc 0 each), without -check: falling back REF 7,003 -> NEW 6,925 (-78): members
+4,496 -> 4,424, constexpr-ahead 126 -> 120**; functions 963, defaults 806, member-templates 373, sfinae 239 equal; classes 82,065 / 0.
+**With -check: 0 replayed (82,074 made), frame differ 0 (62,505), made differ 0 (125,010)**; the row 218 -> 61 (the two refusals).
+Gates on 2e7b2872 (eaeb347e only refuses more): static gates rc 0 (exclusions 0/0, comments 0 over, memory-gate lower, ast-residue
+ExprPtr 2012, replay-residue 15, ide); FULL self-compile 102 of 102; run.sh 1,503 / 0 plain and flag; typed.sh 1,128 / 0 both.
+**Owed:** those gates re-run on eaeb347e; subst.sh both; identical four targets plain and flag; clang's .expected; to Windows:
+names.sh for the probe, cl /W4 /WX, overload. Next: a made body's returned call of a class (returnBuilt_). No accepted lines, no
+wave-expected rows.
