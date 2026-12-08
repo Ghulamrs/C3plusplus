@@ -866,7 +866,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
     if (!placed.empty()) return *why = "replayed: " + placed, false;
     needing_ = &needing;     // a held temporary's arguments need their classes as the walk's did
-    const std::string cast = castsAfter(made.s, &made.calls, casts);
+    const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
     needing_ = outerNeeding;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
@@ -2245,7 +2245,16 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
 
 // The casts valueCast held for their operand's call, and the member types' temporaries and class locals substShape held for an
 // argument's call (in the walk's order, an inner one first), asked once the walk and requestAll chose it; else the census's reason.
-std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls, const std::vector<std::uint32_t> &held) {
+// A dependent-name call refused only for an argument's call the walk has not chosen (NotChosen), held for castsAfter.
+bool Templates::heldUnchosen(syntax::NodeId call, const std::string &why) {
+    const std::string tail = NotChosen;
+    if (castsHeld_ == nullptr || why.size() < tail.size() || why.compare(why.size() - tail.size(), tail.size(), tail) != 0) return false;
+    castsHeld_->push_back(call.v);
+    return true;
+}
+
+std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
+                                  std::map<std::uint32_t, const Type *> *members, const std::vector<std::uint32_t> &held) {
     for (std::size_t q = 0; q < held.size(); q++) {
         const syntax::NodeId id(held[q]);
         std::size_t chosen = 0;
@@ -2257,9 +2266,15 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
             continue;
         }
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Call) continue;
-        if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) return "a class temporary of a member type the walk held, which names none now";
+        const syntax::NodeId callee = p_.syntaxTree_.child(id, 0);
+        const Type *full = nullptr;
+        // R5 (m8r5e12): a dependent-name call over a call the walk had not chosen, asked as the walk would (heldUnchosen).
+        const bool member = p_.syntaxTree_.node(callee).kind == syntax::Kind::Name && (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee);
+        if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
+        if (why == DeducedCall) why = "a call a function template answers over a call the walk held, which its requests have passed";
         if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
-        (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
+        (*calls)[id.v] = (*calls)[callee.v] = chosen;
+        if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
     }
     for (std::size_t q = 0; q < held.size(); q++) {
         const syntax::Kind k = p_.syntaxTree_.node(syntax::NodeId(held[q])).kind;
@@ -3181,6 +3196,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (overScopedCall(id)) { heldMembers.push_back(id.v); continue; }
                     const Type *full = nullptr;
                     const std::string why = dependentMemberCall(id, s, *calls, &chosen, &full);
+                    if (heldUnchosen(id, why)) continue;
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     (*members)[id.v] = (*members)[callee.v] = full;
@@ -3219,6 +3235,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 why = dependentCall(id, s, *calls, &chosen);
                 if (why == DeducedCall) { requests->push_back(id); continue; }
+                if (heldUnchosen(id, why)) continue;
                 if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                 (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
                 continue;
@@ -8434,7 +8451,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
-    const std::string cast = castsAfter(s, &made->calls, casts);
+    const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
     if (!cast.empty()) return "replayed: " + cast;
     return "covered: typed under the class's binding beside the replay";
 }
