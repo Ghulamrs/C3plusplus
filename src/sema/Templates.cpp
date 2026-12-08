@@ -1400,7 +1400,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
                 continue;
             if (given[q]->unqualified()->isStructOrUnion())
                 return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
-            if (memberTemplates_.count(Parser::constructorKey(c->tag())) != 0)
+            if (!noOneArgumentTemplate(c))
                 return what + " beside a candidate over a class that takes a temporary of a scalar, whose constructor templates the read does not ask";
         }
         std::vector<Rank> rank;
@@ -1423,7 +1423,20 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     return std::string();
 }
 
-// Parser::convertingConstructor for a scalar argument, its constructor templates none: the non-explicit constructor, not the
+// No constructor template of `c` takes one argument: each has two parameters or more, no default, no pack (patternPlain), so the
+// replay's instantiateConstructorTemplates for one argument makes none of them.
+bool Templates::noOneArgumentTemplate(const Type *c) const {
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator it = memberTemplates_.find(Parser::constructorKey(c->tag()));
+    for (std::size_t t = 0; it != memberTemplates_.end() && t < it->second.size(); t++) {
+        const TemplateDecl &mt = it->second[t];
+        bool pack = false;
+        for (std::size_t k = 0; k < mt.params.size(); k++) pack = pack || mt.params[k].isPack;
+        if (pack || mt.pattern == nullptr || !mt.patternPlain || mt.pattern->isVariadicFn() || mt.pattern->params().size() < 2) return false;
+    }
+    return true;
+}
+
+// Parser::convertingConstructor for a scalar argument, its constructor templates none that takes one: the non-explicit constructor, not the
 // copy, that takes one argument and ranks it best ([over.ics.user]); none or two alike answer no.
 bool Templates::readConstructs(const Type *plain, const RankedArgument &a) {
     plain = plain->unqualified();

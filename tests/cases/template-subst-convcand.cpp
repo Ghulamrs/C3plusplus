@@ -11,6 +11,7 @@ struct Str {
     Str();
     Str(const C *s);
     Str(const Str &o);
+    template <class It> Str(It first, It last) : len_(0) { for (; first != last && len_ < 7; ++first) buf_[len_++] = *first; buf_[len_] = 0; lfBuilt(this, "Str"); }
     ~Str();
     const C *p() const { return buf_; }
     int find(C c, int from) const {
@@ -60,7 +61,7 @@ int main() {
         const int arr[] = { 3, 4, 5, 0 };
         const int pat[] = { 4, 5, 0 };
         Str<int> c(arr);
-        Str<int> d(pat);
+        Str<int> d(pat, pat + 2);
         printf("%d %d %d %d %d\n", c.find(5), c.find(9), c.find(pat), c.find(d), c.has(pat));
     }
     return 0;
