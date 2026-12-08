@@ -145,6 +145,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     for (std::size_t i = 0; i < pendingDefaults_.size(); i++) mt.patternPlain = mt.patternPlain && pendingDefaults_[i] == 0;
     for (std::size_t i = mt.afterParams; mt.patternPlain && !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
         mt.patternPlain = !tokens_[i].is("constexpr") && !tokens_[i].is("static");
+    memberDefaultsRead(mt, self);
     tmpl_.memberTemplates_[tag + "::" + mname].push_back(mt);
 }
 

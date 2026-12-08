@@ -16084,3 +16084,164 @@ Gates on cd779f95: FULL self-compile 102 of 102; run.sh 1,511 / 0 plain and flag
 moved (the new probe's bodies) - the SUBST_RECORD=1 run was stopped at the lane's hour, so the ceiling re-record is owed. Five EXCLUSIONS citations of Templates.cpp re-pointed (+2).
 **Owed:** subst.sh's ceiling re-recorded (SUBST_RECORD=1) for the probe; clang's .expected for the probe; to Windows: names.sh for the probe, cl /W4 /WX, overload. No accepted lines, no
 wave-expected rows.
+## R5: the defaults row - a member template's type default (m8r5d26, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Linux only (g++); log `boxkit/m8r5d26-handover.md`, scripts `boxkit/m8r5d26-{ship,chain,gate}.sh`.
+**The census of REF (`-check`):** defaults 975, ONE first reason - "replayed: a type: read inside a class or a pattern, its
+parameters numbered apart" (all "a type, deduced"): `typeDefaultRead` refused every default read in a class, `defaultMade` every
+member template's. **What changed:** `Parser::memberDefaultsRead` reads a member template's type default once in its class, its own
+parameters standing as the pattern read's `self` (after the class's in a class read; from 0 where the class binding holds no
+stand-in); `templateUnder` substitutes the class layer, else keeps the substitution's reason; `defaultMade` refuses a layered decl
+alone. **A default holding `::` is refused by name** ("a member template's default naming a member, read inside its class"): its read
+inside class `duration` left `duration` unread after it (include/chrono:61, Driver.cpp rc 1) - the leak not found in the hour.
+**THE MEASURE (x86_64-linux, no -check, 102 rc 0): NEW falling back 10,306, defaults 806 - every one the `::` shape** (the library's
+`class = typename enable_if<..>::type`); **REF over the same sources 10,306, every part equal** (members 7,241, functions 970,
+member-templates 377, sfinae-trials 242, constexpr-ahead 670, defaults 806; classes 81,700 / 0 both). So the self-host row is the enable_if shape
+whole, and this change makes none of it; the probe `template-subst-memberdefault` (`class R = T`, `class P = U *`, a plain
+class's two) makes 7 defaults, replays 2 (its enable_if ones); g++ prints the hand-written .expected, NEW right -O0/1/2 plain and
+under the flag. **Next, by name:** the leak a member default's read leaves in its class (chrono), then the enable_if default's
+class layer under `substitute` (the probe's two said "does not substitute" before the refusal). Owed: clang's .expected (no clang++
+on the box), cl, names.sh, overload.sh (Windows).
+
+## R5: the defaults row - the `::` member defaults read in their class (m8r5d27, 2026-12-08)
+
+Base 66da2d9b + m8-r5d26 (REF = 66da2d9b), Linux only (g++); log `boxkit/m8r5d27-handover.md`, scripts `boxkit/m8r5d27-{ship,chain,gate,x}.sh`.
+**The leak, found:** a member default's read that refuses (SubstitutionFailure) left a NULL class in `classStack_`'s slot - `Trial`
+restores the stack's size, not its contents - so `duration` on the next line (include/chrono:61) found no class scope (gdb; the
+lookup tables were equal before and after). `defaultReadAs` now restores `classStack_` whole; `memberDefaultsRead`'s refusal by name
+of a `::` default goes. **Why most such reads still refuse** ("the declaration's read refused it"): `refuseUntypedMember` -
+`!is_integral<It>::value` (string:89, vector:93 in a concrete class; the `std::`-qualified one in a class read too) and
+`(ratio_divide<Period2, Period>::type::den` (chrono:55) reach the type path inside the default and say "write 'typename ...'".
+**Why the class reads' ones are not made** ("a member type whose class the binding does not carry"): templateUnder's Pattern
+substitution of `enable_if<!X<U, T>::value>::type`; 5762f170 lets exprPattern carry a QualifiedParamName by Pattern, and the probe's
+two are still that reason - the step after it not found. defaultMade folds a value argument through TrialLeaf (moved above it).
+**THE MEASURE (x86_64-linux, no -check, 102 rc 0): f0eb8e45 falling back 8,437 = REF 8,437, every part equal** (defaults 806 =
+421 "the declaration's read refused it" + 385 "a member type whose class the binding does not carry", REF's 806 all "read inside a
+class"; members 5,385, functions 963, member-templates 374, sfinae 239, constexpr-ahead 670; classes 81,707 / 0 both). None made in
+the self-host. 5762f170's census WITHOUT -check is void (the lane's slip: its exe made non-executable for 30 s mid-run, 86 units).
+Probe `template-subst-memberdefault`: g++ = .expected, NEW right -O0/1/2 plain and flag, made 7, replayed 2, at both commits.
+**5762f170 WITH -check: Driver.cpp rc 1** - "no function called 'duration<double,ratio<1,1000>>::duration<..>' takes these 1
+argument(s)" (Driver.cpp:1722; m8r5d26's r:k had 102 rc 0): a converting constructor template whose `::` default's read refused is
+no longer a candidate under the check - a regression, so this lane is NOT keepable as is; 101 units frame differ 0 (59,986), made
+differ 0, defaults 838 = 568 refused + 270 "read inside a class".
+**Next, by name:** the 385 (templateUnder's enable_if default after exprPattern), then the 421 (`refuseUntypedMember` on an
+expression operand inside a default's read). **Not run (owed):** run.sh both, typed.sh both, subst.sh, identical four targets,
+static gates, REF's -check census; clang's .expected, cl, names.sh, overload.sh (Windows).
+
+## R5: the `::type` defaults row - d27's -check regression mended (m8r5e24, 2026-12-08)
+
+Branch m8-r5e24 = main c3f0612d + m8-r5d27 (REF = c3f0612d), Linux only (g++); log `boxkit/m8r5e24-handover.md`, scripts
+`boxkit/m8r5e24-{ship,chain,gate}.sh`. **Why the candidate dropped:** memberDefaultsRead also read a member template's defaults
+in a concrete class - under -check duration<double,milli> is replayed beside its read, and that replay's read (pattern mode)
+left duration's converting constructor template no candidate (Driver.cpp:1722; probe: only `duration()` and `duration(const
+double &)` listed). 7994295a reads a layered member template's defaults alone; a concrete class's are left to the replay. (A first
+theory - readClassBody restoring its enclosing state only on its normal way out - built and did not mend it; taken back.)
+**-check census, NEW 7994295a vs REF over the same sources: 102 rc 0 both, frame differ 0 (64,077 equal), made differ 0
+(128,154), falling back 106,191 both, defaults 995 both (all "read inside a class or a pattern"), every part equal.** Probe
+`template-subst-durationconv` (a converting ctor template whose `::` default sits under `||`, and chrono's own): g++ = the
+hand-written .expected, NEW right -O0/1/2 plain and flag. Static at 7994295a: memory-gate, ast-residue, replay-residue, ide 0;
+make comments 2 over (d27's two groups, mended in ce45b5b5, comments only); **exclusions 36 uncited / 36 stale - d27's Templates.cpp
+lines moved (TrialLeaf moved up), not re-pointed: owed.** **Not run (owed):** the census WITHOUT -check by part (see the handover
+for whether it finished), FULL self-compile, run.sh both, typed.sh both, subst.sh both, identical four targets; clang's .expected;
+to Windows: names.sh for the probe, cl, overload.sh. Slot waits of 7-15 min a job (m6dw83p's pre-gate on the box) took the hour.
+
+## R5: the `::type` defaults row (m8r5e26, 2026-12-08)
+
+Branch m8-r5e26 = m8-r5e24 37807b1b (REF = main c3f0612d), Linux only (g++); log `boxkit/m8r5e26-handover.md`, scripts
+`boxkit/m8r5e26-{ship,chain,gate}.sh`. **e5a4035c: EXCLUSIONS' 36 citations re-pointed** by the diff's hunks (Templates.cpp 5,
+ParserTemplate.cpp 5, ParserTemplate +18 past old 1672, ParserType.cpp 26, +1 past old 148). **Census WITHOUT -check over the same
+sources, NEW 37807b1b vs REF: falling back 5,324 both, every part equal** (members 2,838, defaults 810, functions 963,
+member-templates 376, sfinae-trials 239, constexpr-ahead 98; classes 82,077 made, 0 replayed). d27 moved the defaults' reason, not
+their count: REF's 810 are all "read inside a class or a pattern"; NEW's are 405 "the declaration's read refused it", 385 "a member
+type whose class the binding does not carry" (the `::type` row), 20 "read inside a class". The 385 are mostly std::function's
+converting constructor, `enable_if<__fn_callable<F, function<R(Args...)> >::value>::type` (35 a unit in Builder, BuilderCopy,
+CompleteObject, Lowering, MsShapes, Wrappers; Driver 115). **Tried and taken back (41915fae, reverted 4e059046):** TrialLeaf
+folding a class's enumerator (`__fn_callable::value` is an enum) - census unchanged, 385 still; a std::function probe still gives
+10 "a member type whose class the binding does not carry", so the leaf is not where it stops. Next, by name: where `enable_if<...>`
+in At (Made) mode is not carried for a closure F and `function<R(Args...)>` - the pack's class layer, or the closure type.
+Static gates at 41915fae: exclusions 131 sites 0/0, comments 0, memory-gate lower, ast-residue rc 0 (ExprPtr 2012),
+replay-residue 15, ide up to date. **Not run (owed):** FULL self-compile, run.sh both, typed.sh both, subst.sh both, identical
+four targets (src/ equals m8-r5e24's, which m8r5e24 measured under -check only); Windows: names.sh/cl/overload.sh for
+m8r5e24's probe template-subst-durationconv.
+
+## R5: the `::type` defaults row (m8r5e28, m8r5e30, 2026-12-08)
+
+Branch m8-r5e30 = m8-r5e28 7e2db689 (REF = main c3f0612d), Linux only (g++); logs `boxkit/m8r5e28-handover.md`,
+`boxkit/m8r5e30-handover.md`, scripts `boxkit/m8r5e30-{ship,chain,gate}.sh`. **The stop (m8r5e28, 7e2db689):** a member template's
+`enable_if<C<F, X<T> >::value>::type` default lost its pattern at the class layer - templateUnder's DependentMember sent the id
+down Declared, which cannot fold a value over the member's own F; at Pattern such an id is laid at Pattern and stays a
+`dependentMember`; the trial leaf takes a class's enumerator (m8r5e26's 41915fae, reached now). Probe
+template-subst-enableifmember (.expected g++'s - no clang on the box). **Census WITHOUT -check, x86_64-linux, falling back
+5,324 -> 4,939; defaults 810 -> 425** (405 "the declaration's read refused it", 20 "read inside a class"; the `::type` row's 385
+gone: 139 made, 246 a failed substitution); members 2,838, functions 963, member-templates 376, sfinae 239, constexpr-ahead 98
+= REF's; classes 82,077 / 0 replayed. **Under -check (m8r5e30, dceb4df1):** the read's member template now carried the default
+the concrete class's replay leaves to its use, and templateSame held 5,360 member bodies replayed ("its parameter's default";
+frame equal 64,077 -> 59,770). templateSame agrees when the replay's default is null with a reason; **-check census NEW = REF
+exactly**: 102 rc 0 (Driver.cpp included), frame differ 0 (64,077 equal), made differ 0 (128,154), falling back 106,191 by
+every part, member and default reason files identical. Gates: static at dceb4df1 (exclusions 131 sites 0/0 - five Templates.cpp
+citations re-pointed, comments 0, memory-gate lower, ast-residue rc 0 ExprPtr 2012, replay-residue 15, ide up to date); at
+9f65999d (src/ = dceb4df1's but templateSame, a check-only function): FULL self-compile 102/102, run.sh plain and subst 1512/0,
+typed.sh both 1137/0. subst.sh: the probe's bodies (+19 functions, +22 class-members, +10 member-templates, +1 partial-members;
+one more functions shape at a location already recorded) - the cases ceiling re-recorded, then 0 failed. Identical at dceb4df1
+vs REF, x86_64-windows and x86_64-linux -O0/1/2: plain 10,314 compared 0 differ, -templates=subst 10,314 0 differ. **Not run
+(owed):** identical arm64-darwin and tms6747 both ways, clang's .expected for template-subst-enableifmember; Windows:
+names.sh/cl/overload.sh for template-subst-enableifmember and template-subst-durationconv. Next: split the 405 "the
+declaration's read refused it".
+
+## R5: the defaults read's refusals (m8r5e32, 2026-12-08)
+
+Branch m8-r5e32 = m8-r5e30 03d7541b (REF r = 03d7541b, = c3f0612d under -check), Linux only (g++); log
+`boxkit/m8r5e32-handover.md`, scripts `boxkit/m8r5e32-{ship,chain,gate}.sh`. **The 405 split** (a stderr line in a diagnostic
+build, not committed): (a) a namespace-qualified class template's member as a value, `std::is_integral<It>::value` in vector's
+three `enable_if<!...>` defaults (include/vector:93, 167, 266; 97 reads each) - all but a handful of the uses; (b) a nested chain
+`ratio_divide<Period2, Period>::type::den` (include/chrono:55), one read. Cause of (a): depPrimary's 3R-f layout-read branch took
+`X<...>::v` alone; `std::X<...>::v` fell to atTypeName -> specifiers -> refuseUntypedMember's "write 'typename ...'". **The
+change (2cc8a49a):** the branch takes the class template named with its namespace (isClassTemplate of the qualified name;
+readMemberAhead(k, named)). Probe template-subst-enableifqualified (.expected g++'s, no clang on the box). **Census WITHOUT
+-check, x86_64-linux: falling back 4,939 -> 4,438; defaults 425 -> 74** (50 "a static member no constant", now refused at the
+use by name; 20 read inside a class; 4 the declaration's read refused it - (b) among them); member-templates 376 -> 326, sfinae
+239 -> 139; members 2,838, functions 963, constexpr-ahead 98 unchanged; no part above REF's. **-check census:** 102 rc 0,
+frame differ 0 (64,077 equal = REF), made differ 0 (128,154 = REF), classes 82,086 / 0 replayed; falling back 106,192 (sfinae
+35,325, one above REF's 35,324; every other part = REF). Gates: FULL self-compile 102/102 (190 s); typed.sh plain and subst
+1138/0 (the probe the +1); run.sh plain and subst rc 0; subst.sh 0 failed (2 counts below the record, not re-recorded); static
+(exclusions 0/0, comments 0, memory-gate lower, ast-residue rc 0 ExprPtr 2012, replay-residue 15, ide up to date); identical vs
+REF x86_64-windows and x86_64-linux -O0/1/2: plain 10,323 compared 0 differ, -templates=subst 10,323 0 differ. **Owed:**
+identical arm64-darwin and tms6747 both ways, the -check sfinae +1's cause, clang's .expected and Windows
+names.sh/cl/overload.sh for template-subst-enableifqualified.
+
+## R5: a static member no constant (m8r5e34, 2026-12-08)
+
+Branch m8-r5e34 = m8-r5e32 7e071f79 (REF r = c3f0612d), Linux only (g++), no src/ change; log `boxkit/m8r5e34-handover.md`,
+scripts `boxkit/m8r5e34-{ship,chain,gate}.sh`. **The 50 split** (a stderr line in a diagnostic build off the branch): one
+sub-shape, 50 of 50 - `std::is_integral<It>::value` in vector's iterator-range constructor default (include/vector:93), It =
+int under vector<int>, 2 reads in each of the 25 units that include src/optimizer/OptCore.h (dominators():
+`std::vector<int> order, postIndex(n, -1);`, `next(n, 0)`). **Cause:** the class the binding carries, `is_integral<int>`, is
+named but not yet instantiated at that read (complete=0, no bases), so TrialLeaf finds no static `value` and no enumerator;
+the replay instantiates it. A probe of OptCore's shape alone lands in the 20 "read inside a class" instead, so the shape needs
+the unit's order; not kept. Next: TrialLeaf instantiates an incomplete specialization as the replay does, then the gates.
+**The -check sfinae +1 of m8r5e32 is not there against c3f0612d:** over the same sources, NEW and c3f0612d both falling back
+106,200 (sfinae 35,333, defaults 995), frame differ 0 (64,077), made differ 0 (128,154), 102 rc 0, and no unit differs in any
+falling-back line; the +1 was against m8r5e32's REF 03d7541b. Census WITHOUT -check unchanged: falling back 4,438, defaults 74
+(50 + 20 + 4). Probe template-subst-enableifqualified's P leg: g++ prints "3 300 308" = .expected; NEW -O0/1/2 plain and
+-templates=subst all equal g++'s. **m8r5e30's and m8r5e32's owed identical, paid:** 7e071f79 (a build carrying the inert
+diagnostic) vs c3f0612d, arm64-darwin and tms6747 -O0/1/2: plain 6,882 compared 0 differ, -templates=subst 6,882 0 differ.
+**Owed:** clang's .expected and Windows names.sh/cl/overload.sh for template-subst-enableifqualified; the 50's change.
+
+## R5: a static member no constant, made (m8r5e36, 2026-12-08)
+
+Branch m8-r5e36 = m8-r5e34 64d9a0bd + 884eb38d (REF r = c3f0612d), Linux only (g++); log `boxkit/m8r5e36-handover.md`, scripts
+`boxkit/m8r5e36-{ship,chain,gate}.sh`. **The change** (src/sema/Templates.cpp, +13 lines): TrialLeaf, reading a static member
+of a class the read holds incomplete (`held_`, is_integral<int> at include/vector:93's default), wants it (`want`, as
+refuseHeldClass does) and refuses by name ("a static member of a class the read holds"); the outermost read makes it
+(makeWanted) and is made again, its default counts (defaultReport_, deducedDefaults_, fallbackCensus_'s "default: " keys)
+restored first, so a default the read tried is counted once. **Census over n's sources, x86_64-linux, WITHOUT -check:**
+c3f0612d 5,330 (defaults 810, members 2,844, functions 963, sfinae-trials 239, member-templates 376, constexpr-ahead 98) ->
+NEW **4,394 (defaults 24** = 20 "read inside a class or a pattern" + 4 "the declaration's read refused it"; members 2,844,
+functions 963, sfinae-trials 139, member-templates 326, constexpr-ahead 98); no part above REF's; m8r5e34's base 4,438 /
+defaults 74 over its own sources. **With -check:** frame differ 0 (64,089 equal = REF), made differ 0 (128,178 = REF), 102 rc
+0; falling back 106,210 -> 106,110, defaults 995 -> 895, every other part = REF. Probe template-subst-defaultheld (FlowOf's
+shape): g++ "42 6" = .expected; NEW -O0/1/2 plain and -templates=subst ok; its census 13 -> 2 (defaults 8 -> 0). typed.sh
+plain and -templates=subst 1139 passed, 0 failed. identical vs c3f0612d -O0/1/2 arm64-darwin + tms6747: plain 6,888 0 differ,
+subst 6,888 0 differ; x86_64-windows + x86_64-linux plain 10,332 0 differ, subst 10,332 0 differ. FULL self-compile stage 0
+102 of 102. run.sh plain and -templates=subst 1514 passed, 0 failed. **Owed:** subst.sh and the static gates if the handover
+does not show them; clang's .expected and Windows names.sh/cl/overload.sh for the probe.
