@@ -10,7 +10,6 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
-#include <cstdio>
 #include <algorithm>
 
 namespace sema {
@@ -2766,12 +2765,8 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
     // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T').
     const Type *rt = f.returns->unqualified();
-    if (!(f.returns->isVoid() || f.returns->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->kind() == Kind::Union)) {
-        if (std::getenv("CXX1_DIAGK") != nullptr)
-            std::fprintf(stderr, "DIAGK %s %s @ %s\n", f.returns->isReference() ? (f.returns->referent()->unqualified()->isStructOrUnion() ? "refclass" : "refscalar")
-                         : !rt->isStructOrUnion() ? "other" : rt->kind() == Kind::Union ? "union" : "incomplete", name.c_str(), p_.src_.where(st.node(call).loc).c_str());
+    if (!(f.returns->isVoid() || f.returns->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->kind() == Kind::Union))
         return "a dependent-name call of a member returning a reference, a union or a class the binding does not complete";
-    }
     if (rt->isStructOrUnion() && p_.destructorOf(rt) != nullptr) return "a dependent-name call of a member returning a class with a destructor";
     for (std::size_t q = 0; q < f.params.size(); q++)
         if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
