@@ -2918,17 +2918,27 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
         x = p_.decayedType(x), y = p_.decayedType(y);     // [expr.cond]/6: arms of two types meet as prvalues, decayed
         lx = ly = false;
     }
-    std::vector<syntax::NodeId> work(1, id);     // the arms alone: a condition's temporary is built whichever arm is taken
-    if (st.node(id).count == 3) work.assign(1, st.child(id, 1)), work.push_back(st.child(id, 2));
+    // A condition's temporary is built whichever arm is taken: one call's class result whose member `.f` is read is made as anywhere.
+    struct Walk { syntax::NodeId e, up; bool condition; };
+    std::vector<Walk> work;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
+    if (self != p_.resolutions_.end() && self->second.what == Parser::Resolved::Temporary)
+        return "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken";
+    for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(Walk{ st.child(id, c), id, c == 0 && st.node(id).count == 3 });
     while (!work.empty()) {
-        const syntax::NodeId e = work.back();
+        const Walk w = work.back();
+        const syntax::NodeId e = w.e, up = w.up;
         work.pop_back();
-        for (std::uint32_t c = 0; c < st.node(e).count; c++) work.push_back(st.child(e, c));
+        for (std::uint32_t c = 0; c < st.node(e).count; c++) work.push_back(Walk{ st.child(e, c), e, w.condition });
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(e.v);
         bool lv = false;
         const Type *t = st.node(e).kind == syntax::Kind::Call ? armUnder(e, s, calls, members, &lv) : nullptr;
-        if ((r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary) || (t != nullptr && !lv && t->unqualified()->isStructOrUnion()))
+        const bool temporary = r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary;
+        if (!temporary && (t == nullptr || lv || !t->unqualified()->isStructOrUnion())) continue;
+        if (!w.condition)
             return "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken";
+        if (temporary || st.node(up).kind != syntax::Kind::Member || st.text(up).compare(0, 2, "->") == 0)
+            return "a 'conditional' whose condition hands a class temporary on other than by `.m`, which the made path does not type";
     }
     *shape = x->isVoid() && y->isVoid() ? "two void arms"
            : (x->isArithmetic() || x->isEnumeration()) && x->unqualified() == y->unqualified() ? "scalar arms of one type"

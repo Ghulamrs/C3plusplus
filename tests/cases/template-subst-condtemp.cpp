@@ -13,9 +13,8 @@ struct Iter {
 
 template <class K>
 struct Tree {
-    Link items[4];
+    Link *items;
     int n;
-    Tree() : n(0) {}
     void add(K k) { items[n].key = (int)k; n++; }
     Link *findLink(const K &k) { for (int i = 0; i < n; i++) if (items[i].key == (int)k) return &items[i]; return items + 4; }
     Iter<K> end() { return Iter<K>(items + 4); }
@@ -31,10 +30,13 @@ struct Set {
 };
 
 int main() {
+    Link la[4], lb[4];
     Set<int> a;
+    a.t.items = la; a.t.n = 0;
     a.put(3); a.put(7);
     std::printf("%d %d %d %d\n", a.count(3), a.count(4), a.has(7), a.has(8));
     Set<char> b;
+    b.t.items = lb; b.t.n = 0;
     b.put('x');
     std::printf("%d %d %d %d\n", b.count('x'), b.count('y'), b.has('x'), b.has('z'));
     return 0;
