@@ -1200,6 +1200,9 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
                 if (ctor.params[q]->isReference() && !ctor.params[q]->referent()->unqualified()->isScalar() &&     // m8r5e42: a scalar's laid
                     argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
                     return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
+            const Signature *dt = p_.destructorOf(boundTemporary(made->second));     // m8r5e42: map:97's frame apart at its block's end
+            if (dt != nullptr && dt->implicit && !prvaluesBound(a, made->second).empty())
+                return "a class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays apart";
             argTypes->push_back(boundTemporary(made->second));
             continue;
         } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
