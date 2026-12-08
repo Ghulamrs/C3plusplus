@@ -3361,6 +3361,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *full = nullptr;
                     const std::string why = memberCallOn(id, s, *calls, over, p_.syntaxTree_.text(callee).substr(1), &chosen, &full);
                     if (!why.empty()) return why + "; its callee a member of a class the read named over its parameter";
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a.base() != b.base()`: a class's operators, unchosen
+                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
+                        return "a member call on a class the read named over its parameter, returning a class, whose operators the replay chooses";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
