@@ -8,7 +8,11 @@ template <class C> struct Str {
     C buf_[32];
     unsigned len_;
     Str(const C *s, unsigned n);
-    template <class It> Str(It first, It last);
+    template <class It> Str(It first, It last) : len_(0) {
+        for (; first != last; ++first) buf_[len_++] = *first;
+        buf_[len_] = 0;
+        lfBuilt(this, "Str");
+    }
     Str(const Str &o);
     ~Str();
     const C *p() const { return buf_; }
@@ -22,11 +26,6 @@ template <class C> struct Str {
 template <class C> Str<C>::Str(const C *s, unsigned n) : len_(n) {
     std::memcpy(buf_, s, n * sizeof(C));
     buf_[n] = 0;
-    lfBuilt(this, "Str");
-}
-template <class C> template <class It> Str<C>::Str(It first, It last) : len_(0) {
-    for (; first != last; ++first) buf_[len_++] = *first;
-    buf_[len_] = 0;
     lfBuilt(this, "Str");
 }
 template <class C> Str<C>::Str(const Str &o) : len_(o.len_) {
