@@ -368,6 +368,9 @@ public:
     bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
     bool boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                      std::map<std::uint32_t, Deleted> *deletes);     // `new (p) T(v)` of a bound class
+    bool boundClassNew(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                       std::map<std::uint32_t, Deleted> *deletes);     // `new T(v)` of a class the read named over its parameters
+    std::string xvalueConstructor(const Type *u, const Type *xr, const Signature **chosen);     // its `T(V &&)` from an xvalue of V
     std::string placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             std::map<std::uint32_t, Deleted> *deletes);     // those held for their argument's call
     const Type *addressUnder(syntax::NodeId id, const Substituted &s) const;     // a placement `new`'s address under the binding
@@ -387,6 +390,7 @@ public:
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
+    bool overScopedCall(syntax::NodeId call) const;     // an argument is a scoped call, asked after the walk
     std::string dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     std::size_t *chosen, const Type **full);     // why such a `f(t)` replays, or empty (R5-c step 12)
     int bodyThis_ = -1;     // the made member body's `this`: 1 const, 0 not, -1 no member body (R5-c step 12)
@@ -600,7 +604,7 @@ public:
     std::size_t guardsOwed(const PendingBody &body, const Substituted &s) const;     // every such pad of a constructor, none stopping
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                               const std::vector<bool> *nulls = nullptr);     // `nulls`: which arguments are a literal 0
+                               const std::vector<bool> *nulls = nullptr, bool converting = false);     // `nulls`: which arguments are a literal 0
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null

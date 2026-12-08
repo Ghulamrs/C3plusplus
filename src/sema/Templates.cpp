@@ -1204,6 +1204,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
+        } else if (st.node(a).kind == syntax::Kind::New && p_.newFacts_.count(a.v) != 0 && p_.newFacts_.at(a.v).made != nullptr &&
+                   !p_.newFacts_.at(a.v).array) {
+            const Substitution m = need(s, p_.newFacts_.at(a.v).made);     // `new T(f(v))`: a prvalue `T *`, whatever it calls
+            if (!m.carried() || m.type == nullptr || p_.dependentType(m.type)) return "a call a function template may answer over a 'new' of a type the binding does not carry";
+            t = p_.types_.pointerTo(m.type);
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
@@ -2165,12 +2170,75 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     return true;
 }
 
+// R5: `new T(v)` of a class the read named over its parameters (`new __tree_node<V>(v)`) - the global allocation function the
+// read recorded, T made at need (as boundDelete's) and built by the constructor constructorFor chooses from v under the binding.
+bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                              std::map<std::uint32_t, Deleted> *deletes) {
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    const syntax::Node n = p_.syntaxTree_.node(id);
+    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 1) return false;
+    const Parser::NewFacts &f = i->second;
+    if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
+        f.ctorZero || f.ctorDefaulted || !f.vectorLoop.empty() || !f.made->isStructOrUnion() || f.made->tag().find('<') == std::string::npos)
+        return false;
+    const Substitution m = need(s, f.made);
+    const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
+    if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
+        return false;
+    std::vector<const Type *> argTypes;
+    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 0);
+    const Signature *c = nullptr;
+    // `new T(std::move(v))`: an xvalue of a class, ranked as its type, cv kept ([over.ics.rank]/3.2.3: `V &&` over `const V &`)
+    const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(id, 0).v);
+    const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
+    const bool xvalue = xr != nullptr && xr->isRValueReference() && xr->referent()->unqualified()->isStructOrUnion();
+    if (xvalue) argTypes.push_back(xr->referent());
+    const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0);
+    const bool lvalue = !xvalue && args.empty() && argTypes.size() == 1 && argTypes[0]->isReference() && !argTypes[0]->isRValueReference() &&
+                        argTypes[0]->referent()->unqualified()->isStructOrUnion() && argTypes[0]->referent()->unqualified() != u;
+    const std::string ctor = xvalue ? xvalueConstructor(u, xr, &c) : lvalue ? xvalueConstructor(u, argTypes[0], &c)
+                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, &zeros, true) : args;
+    if (!ctor.empty() || c == nullptr) return false;
+    Deleted d;
+    d.made = u, d.guarded = !c->isNoexcept;     // newExpression's [expr.new]/20 guard, the read's 'G'
+    std::vector<const Type *> full(1, p_.types_.pointerTo(u));
+    full.insert(full.end(), c->params.begin(), c->params.end());
+    d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
+    (*deletes)[id.v] = d;
+    return true;
+}
+
+// `new T(f(v))`, f returning `V &&`: T's `T(V &&)`, else its `T(const V &)` ([over.ics.rank]/3.2.3); refused where another
+// one-parameter constructor, a template or an access could change the choice.
+std::string Templates::xvalueConstructor(const Type *u, const Type *xr, const Signature **chosen) {
+    const std::string key = Parser::constructorKey(u->tag());
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    const Type *v = xr->referent()->unqualified();
+    if (set == nullptr || templateDeduces(key, std::vector<const Type *>(1, xr->referent()))) return "a 'new' from an xvalue: a constructor template";
+    const Signature *moves = nullptr, *copies = nullptr;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &g = p_.lookup_.functions_[(*set)[k]];
+        if (p_.overload_.leastArguments(g) > 1 || g.params.empty()) continue;
+        const Type *q = g.params[0];
+        const Type *c = (q->isReference() ? q->referent() : q)->unqualified();
+        if (c == u) continue;     // T's own copy or move: no conversion of a V reaches it
+        if (c != v || !q->isReference() || g.params.size() != 1) return "a 'new' from an xvalue: a constructor over another type";
+        if (q->isRValueReference() && xr->isRValueReference() && !xr->referent()->isConst()) moves = &g;     // no lvalue binds `V &&`
+        else if (!q->isRValueReference() && (q->referent()->isConst() || (!xr->isRValueReference() && !xr->referent()->isConst()))) copies = &g;
+    }
+    *chosen = moves != nullptr ? moves : copies;
+    if (*chosen == nullptr || (*chosen)->access != Access::Public || (*chosen)->deleted) return "a 'new' from an xvalue: no constructor binds it";
+    return std::string();
+}
+
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
 std::string Templates::placedAfter(const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::map<std::uint32_t, Deleted> *deletes) {
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
         // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' lays the replay's guard on both ABIs (step 31a).
-        if (d->second.made == nullptr && !boundPlaced(syntax::NodeId(d->first), s, calls, deletes))
-            return "a 'new' in the body; " + newShape(syntax::NodeId(d->first), s);
+        const syntax::NodeId at(d->first);
+        const bool plain = p_.syntaxTree_.node(at).count == 1;     // `new T(f(v))`, boundClassNew's
+        if (d->second.made == nullptr && !(plain ? boundClassNew(at, s, calls, deletes) : boundPlaced(at, s, calls, deletes)))
+            return "a 'new' in the body; " + newShape(at, s);
     }
     return std::string();
 }
@@ -2700,6 +2768,16 @@ bool Templates::foundMembers(syntax::NodeId callee) const {
     return (p_.syntaxTree_.node(callee).marks & syntax::FoundMember) != 0;
 }
 
+// A call passed a scoped call (`G::get(x)`), which substShape asks only once its walk ends (scopedCall).
+bool Templates::overScopedCall(syntax::NodeId call) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        if (st.node(a).kind == syntax::Kind::Call && st.node(a).count != 0 && p_.scopedCallees_.count(st.child(a, 0).v) != 0) return true;
+    }
+    return false;
+}
+
 // R5-c step 12: `f(t)` by a dependent name whose definition's lookup found members: no ADL ([basic.lookup.argdep]/3); the bound
 // class's set (or a zero-offset base's) ranked over the bound argument types, the body's `this` the implied object.
 std::string Templates::dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -2901,6 +2979,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     };
     std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
     std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
+    std::vector<std::uint32_t> heldMembers;     // R5: `place(K::get(v), &p)`, dependentMemberCall's once the same are asked
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
     std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
@@ -3080,13 +3159,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (nondependentCall(id).empty()) continue;
                 if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
                 if (functorCallee(callee, s)) {
-                    bool overScoped = false;
-                    for (std::uint32_t c = 1; c < n.count; c++) {
-                        const syntax::NodeId a = p_.syntaxTree_.child(id, c);
-                        overScoped = overScoped || (p_.syntaxTree_.node(a).kind == Kind::Call && p_.syntaxTree_.node(a).count != 0 &&
-                                                    p_.scopedCallees_.count(p_.syntaxTree_.child(a, 0).v) != 0);
-                    }
-                    if (overScoped) { functors.push_back(id.v); continue; }
+                    if (overScopedCall(id)) { functors.push_back(id.v); continue; }
                     const Type *full = nullptr;
                     const std::string why = functorCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
@@ -3105,6 +3178,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (implicit && dependent && (viaThis || (p_.syntaxTree_.node(callee).marks & (syntax::TypeDependent | syntax::DependentName)) != 0)) implicit = false;
                 if (!implicit && callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Name &&
                     (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee)) {
+                    if (overScopedCall(id)) { heldMembers.push_back(id.v); continue; }
                     const Type *full = nullptr;
                     const std::string why = dependentMemberCall(id, s, *calls, &chosen, &full);
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
@@ -3220,9 +3294,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::New: case Kind::Delete:
-                if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes)) continue;
-                if (n.kind == Kind::New && n.count == 2 && p_.syntaxTree_.node(p_.syntaxTree_.child(id, 1)).kind == Kind::Call) {
-                    (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`: asked again once the requests chose f (placedAfter)
+                if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes) ||
+                    boundClassNew(id, s, *calls, deletes)) continue;
+                if (n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call) {
+                    (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`, `new T(f(v))`: asked again once the requests chose f (placedAfter)
                     continue;
                 }
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
@@ -3281,6 +3356,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(functors[q]), s);
         (*calls)[functors[q]] = chosen, (*members)[functors[q]] = full;
+    }
+    std::sort(heldMembers.begin(), heldMembers.end());
+    for (std::size_t q = 0; q < heldMembers.size(); q++) {
+        std::size_t chosen = 0;
+        const Type *full = nullptr;
+        const syntax::NodeId call(heldMembers[q]), callee = p_.syntaxTree_.child(call, 0);
+        const std::string why = dependentMemberCall(call, s, *calls, &chosen, &full);
+        if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        (*calls)[call.v] = (*calls)[callee.v] = chosen;
+        (*members)[call.v] = (*members)[callee.v] = full;
     }
     std::sort(results.begin(), results.end());     // `f().g().h()`: the inner call on a result before the outer
     for (std::size_t q = 0; q < results.size(); q++) {
@@ -4905,8 +4990,9 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls) {
+                                      const std::vector<bool> *nulls, bool converting) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
+    if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
         *chosen = nullptr;
         if (one == mc && argTypes[0]->isReference()) return std::string();
@@ -8309,7 +8395,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) return "replayed: a static member of its own class";
-        if (r != p_.resolutions_.end() && (overRead(s, r->second.owner) || overRead(s, r->second.type))) return "replayed: a member of a class the read named over its parameter";
+        if (r != p_.resolutions_.end() && n.kind != syntax::Kind::New && (overRead(s, r->second.owner) || overRead(s, r->second.type)))
+            return "replayed: a member of a class the read named over its parameter";     // a `new`'s: boundClassNew's
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
