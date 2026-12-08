@@ -8434,13 +8434,12 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) return "replayed: a static member of its own class";
-        if (r != p_.resolutions_.end() && n.kind != syntax::Kind::New && (overRead(s, r->second.owner) || overRead(s, r->second.type)))
-            return "replayed: a member of a class the read named over its parameter";     // a `new`'s: boundClassNew's
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
-    for (std::size_t k = 0; k < steps.size(); k++)
-        if (steps[k].kind == 'd' && overRead(s, steps[k].type)) return "replayed: a local of a class the read named over its parameter";
+    for (std::size_t k = 0; k < steps.size(); k++)     // a pointer or reference local waits for the walk's made classes
+        if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()))
+            return "replayed: a local of a class the read named over its parameter";
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
@@ -8452,9 +8451,30 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     returnsHeld_ = &made->returns, returnFrames_ = &steps;
+    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
+    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
+    Needing *const outerNeeding = needing_;
+    needing_ = &needing;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
-    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames;
+    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding;
     if (!shape.empty()) return "replayed: " + shape;
+    const auto unmade = [&](const Type *t) -> bool {     // a class the read named over the parameter the walk did not make
+        bool held = !overRead(s, t);
+        while (!held && (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray()))
+            t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+        for (std::size_t k = 0; !held && k < needing.made.size(); k++) held = t == needing.made[k].first;
+        return !held;
+    };
+    for (std::size_t k = 0; k < steps.size(); k++)
+        if (steps[k].kind == 'd' && unmade(steps[k].type)) return "replayed: a local of a class the read named over its parameter";
+    for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        if (r != p_.resolutions_.end() && (unmade(r->second.owner) || unmade(r->second.type)))
+            return "replayed: a member of a class the read named over its parameter, which the walk did not make";
+    }
     if (!made->returns.empty())     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
         return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
@@ -8462,7 +8482,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (std::size_t q = 0; q < requests.size(); q++)
         if (own == nullptr || !own->isStructOrUnion() || classDeclares(own, p_.syntaxTree_.text(p_.syntaxTree_.child(requests[q], 0))))
             return "replayed: a function template's call its class's member of the name may hide";
-    const std::string asked = requestAll(cls, &requests, s, &made->calls, nullptr);
+    const std::string asked = requestAll(cls, &requests, s, &made->calls, &needing);
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
     // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap, which madeWithoutReplay lays (Itanium).
     for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
@@ -8472,8 +8492,11 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         }
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
+    needing_ = &needing;
     const std::string cast = castsAfter(s, &made->calls, casts);
+    needing_ = outerNeeding;
     if (!cast.empty()) return "replayed: " + cast;
+    made->s.needed.insert(made->s.needed.end(), needing.made.begin(), needing.made.end());     // the made classes the body is typed and checked by, as the function door's
     return "covered: typed under the class's binding beside the replay";
 }
 

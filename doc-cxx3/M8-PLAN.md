@@ -15753,3 +15753,27 @@ template-subst-conddecay: g++ = .expected; NEW right -O0/1/2 plain and under the
 form's census, run.sh both, typed.sh both, subst.sh, identical four targets both ways, full self-compile and static gates (started,
 see boxkit/m8r5e10-handover.md); to Windows: cl /W4 /WX, names, overload, the Microsoft census. The pointer-and-literal-0 sub-shape
 stays a named refusal. No accepted lines, no wave-expected rows.
+## R5: a member of a class the read named over its parameter (m8r5e9, 2026-12-08)
+
+Base 35ada8c8 (w79, = **REF**), Linux only (g++); log `boxkit/m8r5e9-handover.md`, scripts `boxkit/m8r5e9-{ship,chain,gate}.sh`
+(m8r5d25's; the y leg hands typed.sh the flag through a wrapper, since typed.sh quotes "$CXX1"). **REF's member door (`-check`, 102
+rc 0; falling back 105,935, 0 replayed, frame/made differ 0), top rows:** 402 "a member of a class the read named over its parameter"
+(Templates.cpp 61, ParserTopLevel 25, ParserClass 24 - the census keeps units, not lines), 378 `new` of a class no pattern made (held),
+369 `T()` with a destructor (held), 336 dependent-name member call returning a class or reference, 306 'conditional' of mixed
+arms, 302 dependent-name call over an unchosen call, 247 noexcept member's call that may throw, 246 a call no template deduces for.
+**Made (3a5c05f8, 3e0be437):** memberShape no longer refuses such a resolution up front; it sets `needing_` around substShape and
+castsAfter and hands requestAll the Needing, as the function door does, so the class is made at first need and `made->s.needed`
+carries it; what the walk left unmade is refused by name ("..., which the walk did not make"), a pointer or reference local of such
+a class likewise. **With `-check` (NEW, 102 rc 0): 0 replayed, frame differ 0 (61,936 equal), made differ 0 (123,872 equal); the 402
+row gone - 360 to "a 'new' in the body; of a class no pattern had made" (378 -> 738: they are the held `new Node<V>` row's,
+m8-r5k6/m8r5k10's), 39 to "a static member of its own class" (218 -> 257), 5 made.** **THE MEASURE (x86_64-linux, `-templates=subst`,
+no `-check`, over NEW's 102 sources, rc 0): falling back REF 8,440 -> NEW 8,439 (members 5,385 -> 5,384)**; functions 963,
+defaults 808, constexpr-ahead 670, member-templates 375, sfinae-trials 239 equal - no part above REF's; classes 81,711 / 0 replayed
+both. Probe `template-subst-overread` (`Util<T>::twice`, a `reinterpret_cast` to `const Link<T> *`; .expected hand-written = g++'s):
+NEW right -O0/-O2 plain and flag; `-check` 14 covered, frame/made equal; `last()` x2 next refused at "a member that is no data
+member of a bound class reached by name" (the member lookup asks the map, not the walk's made classes - the next step). g++
+-Werror build rc 0. **Gates on 3e0be437 (Linux):** FULL self-compile stage 0 102 of 102 (171 s); run.sh 1,500 passed, 0 failed
+plain and under the flag; typed.sh 1,125 / 0 both ways; exclusions 131 sites 0 / 0 (lowering 554/95, arm64 4), comments 0 over,
+memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue (tokens 15), ide up to date. **Not run (the hour):** subst.sh
+(the probe's lines), identical four targets both ways; owed to Windows: cl /W4 /WX, names.sh, overload.sh, the Microsoft census; clang's .expected. No accepted lines, no
+wave-expected rows.
