@@ -22,6 +22,8 @@ namespace syntax { class Tree; }
 
 namespace sema {
 
+struct RankedArgument;
+
 class Templates {
 public:
     explicit Templates(Parser &p) : p_(p) {}
@@ -433,6 +435,7 @@ public:
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
                            std::size_t *chosen, const std::vector<bool> *nulls = nullptr);     // Overload::bestViable, or why not
+    bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
                            std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order

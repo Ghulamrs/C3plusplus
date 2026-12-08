@@ -1390,14 +1390,19 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
+    std::vector<bool> built;     // a viable candidate one of whose arguments a converting constructor makes
     for (std::size_t k = 0; k < set.size(); k++) {
         const Signature &f = p_.lookup_.functions_[set[k]];
         if (f.params.size() != given.size() || f.variadic) continue;
         for (std::size_t q = 0; q < f.params.size(); q++) {
             const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
-            if (c->isStructOrUnion() && c != given[q]->unqualified() &&
-                (!f.params[q]->isReference() || f.params[q]->isRValueReference() || f.params[q]->referent()->isConst()))
+            if (!c->isStructOrUnion() || c == given[q]->unqualified() ||
+                (f.params[q]->isReference() && !f.params[q]->isRValueReference() && !f.params[q]->referent()->isConst()))
+                continue;
+            if (given[q]->unqualified()->isStructOrUnion())
                 return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
+            if (memberTemplates_.count(Parser::constructorKey(c->tag())) != 0)
+                return what + " beside a candidate over a class that takes a temporary of a scalar, whose constructor templates the read does not ask";
         }
         std::vector<Rank> rank;
         bool constructs = false;
@@ -1406,16 +1411,41 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             a.type = given[q]->id();
             a.lvalue = argTypes[q]->isReference();
             a.nullConstant = nulls != nullptr && (*nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
-            a.constructs = [&constructs](const Type *) { return !(constructs = true); };
+            const RankedArgument bare = a;
+            a.constructs = [this, bare, &constructs](const Type *to) { const bool r = readConstructs(to, bare); constructs = constructs || r; return r; };
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
-        if (constructs) return what + " whose ranking asks a converting constructor, which the read does not ask";
-        if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank);
+        if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank), built.push_back(constructs);
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
+    if (built[static_cast<std::size_t>(best)]) return what + " whose best candidate asks a converting constructor, which the read does not make";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
+}
+
+// Parser::convertingConstructor for a scalar argument, its constructor templates none: the non-explicit constructor, not the
+// copy, that takes one argument and ranks it best ([over.ics.user]); none or two alike answer no.
+bool Templates::readConstructs(const Type *plain, const RankedArgument &a) {
+    plain = plain->unqualified();
+    const std::vector<std::size_t> *set = plain->isStructOrUnion() ? p_.lookup_.overloadsOf(Parser::constructorKey(plain->tag())) : nullptr;
+    if (set == nullptr) return false;
+    const Signature *found = nullptr;
+    Rank foundRank = Rank::None;
+    bool ambiguous = false;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &c = p_.lookup_.functions_[(*set)[k]];
+        if (c.isExplicit || c.params.empty() || p_.overload_.leastArguments(c) > 1) continue;
+        const Type *bare = (c.params[0]->isReference() ? c.params[0]->referent() : c.params[0])->unqualified();
+        if (bare == plain) continue;
+        const Rank r = p_.overload_.rankArgument(a, c.params[0]);
+        if (r == Rank::None) continue;
+        if (found == nullptr) { found = &c; foundRank = r; continue; }
+        const std::vector<Rank> x(1, r), y(1, foundRank);
+        if (p_.overload_.betterCandidate(x, y, c, *found, false, false)) found = &c, foundRank = r, ambiguous = false;
+        else if (!p_.overload_.betterCandidate(y, x, *found, c, false, false)) ambiguous = true;
+    }
+    return found != nullptr && !ambiguous;
 }
 
 // [temp.dep.candidate] for a qualified callee: the ordinary functions its lookup found at the definition, no ADL added, ranked over
