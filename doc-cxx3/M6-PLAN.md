@@ -5956,3 +5956,18 @@ and gated on Linux by m8r5j2 (merge fixes eeb3c82a). No merge conflicts. Judges 
 template-subst-classnew, -classnew-link (x86_64-linux C1/D1 forms) and -constexprahead (the ledger's unused internal
 functions, three targets). Next: w81 = m8-r5k10 (linkNew's class return, x86_64-windows -378) and m8-r5e9 (a member of a
 class the read named over its parameter, named); m8-r5k13 (string's `+=` reference return) once measured.
+
+**m6d-w81's wave landed, 2026-12-08 (gate m6dw81g at be1924e2, judges f1fd780b, against main 1730d327: 40 passed, 0 failed
+after one -k; 0 rows) - the nineteenth batch, four branches.** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **6,997 -> 6,029 (-968)**; members 4,490 -> 3,539, constexpr-ahead 126 -> 104, functions 963, sfinae-trials
+239; member-templates 373 -> 375 and defaults 806 -> 809 rose by 2 and 3 in the join (no branch alone raised them: more
+members made reach more of those bodies - named, owed to the next lane on either part); identical plain and subst 0
+differ over all four targets (10,260 + 6,840). m8-r5k10 6c7c81af (linkNew's class return, layFrame's 'T' step from the
+bound member, x86_64-windows -378), m8-r5e11 1e6f0416 (a noexcept member's deduced call that may throw, the
+[except.spec]/9 wrap laid by madeWithoutReplay on Itanium, -247), m8-r5e10 67b42622 (a conditional's array or function
+arm decays beside a pointer arm, -303), m8-r5e9 908ecb54 (a member of a class the read named over its parameter, made at
+first need or refused by name). Merge: one Templates.cpp conflict (memberShape's over-parameter refusal goes, as m8-r5e9
+made it); EXCLUSIONS kept at main's and re-pointed by text, five citations corrected after (be1924e2). Judges f1fd780b:
+.nonames for template-subst-classnew-iter (x86_64-linux C1/D1) and -noexcept-throws (the wrap's landing pad names
+_Unwind_Resume, two Itanium targets). Next: w82 = m8-r5e12 (the held unchosen call, -213), m8-r5k14 (string's `+=`
+reference return, x86_64-windows -332), m8-r5e14 (a static member of its own class, -78).
