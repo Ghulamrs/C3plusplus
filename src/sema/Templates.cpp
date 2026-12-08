@@ -2929,7 +2929,11 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
                         : "a 'conditional' of a class prvalue arm, which the replay builds in a slot of its own";
     if (x->unqualified()->isStructOrUnion() || y->unqualified()->isStructOrUnion())
         return "a 'conditional' of class arms of two types or a class and a scalar, which [expr.cond]/3 converts";
-    return "a 'conditional' of a void and a value, an enumeration and another type, or a scalar and a pointer or null constant";
+    if (x->isVoid() || y->isVoid()) return "a 'conditional' of a void and a value";
+    if (x->isArray() || y->isArray() || x->isFunction() || y->isFunction())
+        return "a 'conditional' of an array or function arm and another type, which [expr.cond]/6 decays";
+    if (x->isPointer() || y->isPointer()) return "a 'conditional' of a pointer and a scalar or null constant";
+    return "a 'conditional' of an enumeration and another type, or a scalar beside a member pointer or nullptr_t";
 }
 
 // R5-l's census: a refused `sizeof`, word or string literal by its form - the split its slice's counts are read by.
