@@ -15865,12 +15865,13 @@ The row: 140 "a 'conditional' whose arm builds a class temporary" - include/unor
 m8r5e23's conditionalShape (walk the arms alone; cherry-picked) made them under -check, but 6 units failed without it: the made `==`
 of two iterator prvalues was untyped. **5be3d53e: boundOperator takes two classPrvalue operands of one class (prvaluePair)**, each
 made const, the left no lvalue to chooseOperator; one no operator answers is refused by name. Probe template-subst-condtemp gains
-`Map<T>::count` (.expected hand-written; g++ check owed).
+`Map<T>::count` (g++ = .expected; NEW right -O0/1/2 plain and flag, ledger 0).
 **THE MEASURE (x86_64-linux, 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,160 (-162): members 2,838 ->
 2,687, constexpr-ahead 98 -> 87**; classes 82,073 / 0 replayed both. **With -check: covered 59,893 -> 60,033 (+140), frame differ 0
 (64,214), made differ 0 (128,428)**; the row 140 -> 0.
 Gates on 4f8c71f9: run.sh flag 1,510 / 0; typed.sh 1,135 / 0 both; subst.sh 1 FAIL - "door class-members shape 14, above the record
-of 12" (two more reads differ in shape from their replay; not re-recorded - which bodies is owed). **Owed:** that FAIL named; the
-probe on g++; FULL self-compile; run.sh plain; static gates; identical four targets plain and flag (the box's slots were held). To
+of 12" (two more reads differ in shape from their replay; not re-recorded - which bodies is owed); identical 0 differ on four
+targets plain and flag (10,296 + 6,864 each). **Owed:** that FAIL named; FULL self-compile (stopped at the hour); run.sh plain;
+static gates (the box's second slot was held 26 min). To
 Windows: names.sh for the probe, cl /W4 /WX, overload. **Overlap: m8-r5k19 (762047b4) rewrites the same conditionalShape loop and
 refuses this `==` by name; at merge take this branch's loop** (it makes what that refuses); the probe file is shared by both.
