@@ -16245,3 +16245,26 @@ plain and -templates=subst 1139 passed, 0 failed. identical vs c3f0612d -O0/1/2 
 subst 6,888 0 differ; x86_64-windows + x86_64-linux plain 10,332 0 differ, subst 10,332 0 differ. FULL self-compile stage 0
 102 of 102. run.sh plain and -templates=subst 1514 passed, 0 failed. **Owed:** subst.sh and the static gates if the handover
 does not show them; clang's .expected and Windows names.sh/cl/overload.sh for the probe.
+
+## R5: a member call beside a candidate over a class that takes a temporary (m8r5k22, 2026-12-08)
+
+Branch m8-r5k22 at w84 8210da43 (= **REF**), Windows only (cl); log `boxkit/m8r5k22-handover.md`, scripts `boxkit/m8r5k22-{wb,ws,wr}.sh`
+(m8r5k3's, run beside gate m6dw84g by the user's word). **REF's member door (-check, REF's 102 sources, rc 0; falling back 106,225,
+members 62,652, 0 replayed, frame/made 0), not held:** 83 "a dependent-name call of a member beside a candidate over a class that
+takes a temporary, whose converting constructors the read does not ask" (string:205 35, :195 33, :204 10) + 65 the same on a member
+call (string:394) - rankedBest's one refusal; rows above it held (operator[]'s 371 and 202, std::function's 247 and 111).
+**The change (src/sema/Templates.cpp):** rankedBest asks the class's converting constructors for a scalar argument as
+Parser::convertingConstructor does (readConstructs) and drops a candidate none reaches (`find(c, 0)` beside `find(const basic_string &,
+size_type)`). Refused by name: a class argument (the old reason); a class with a constructor template that may take one argument
+(noOneArgumentTemplate - basic_string's `(It, It)` does not); **a candidate a converting constructor makes viable** - taken first, it
+gave -check frame differ 66 (65 string:394 `substr(pos, n1).compare(s)` "a slot no local names: typed apart", 1 string:305).
+**-check census, NEW 0b9a6480 over its own 102 sources, rc 0: frame differ 0, made differ 0, classes 82,047 / 0 replayed; falling
+back 106,230, members 62,656** (REF over REF's sources 106,225 / 62,652 - not the same sources; REF over NEW's not run). The 83 row
+leaves the top 12; the 65 carry the new name. Probe `template-subst-convcand` (.expected = the box's clang 19.1.5, LEDGER 0), on
+11512682: NEW 12/12 plain and flag O0-2 gnu+masm, -check 15 covered (REF 8), frame/shell/made equal; no -check falling back 18 -> 11;
+.s flag vs plain differs alike on REF and NEW (string-literal order, the constructor template's member-template fallback).
+Gates: cl /W4 /WX 0 warnings (three builds); exclusions --check 131 sites 0 / 0 at cca50deb (five Templates.cpp citations, +44 at
+0b9a6480 by the same lines), lowering 554/95 = baseline; ast-residue lower than baseline.
+**Not run (the hour): THE MEASURE - the census WITHOUT -check, NEW vs REF by part; run.sh, typed.sh and overload.sh both ways;
+names.sh for the probe (no .nonames written); the probe on 0b9a6480.** Owed to Linux: the x86_64-linux censuses, the FULL
+self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
