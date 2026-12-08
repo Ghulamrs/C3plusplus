@@ -1667,7 +1667,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             if (frameLog_ != nullptr) {     // guardFlag's int where the bound constructor may throw (layFrame's 'G', its block's 'H')
                 pendingNew_.guardMark = static_cast<int>(frameLog_->size());
                 logFrame('G', types_.intType(), 0, frameSize_, 0, nullptr, false, placedGroup_);
-                placedHere_ = true;
+                if (!target_.microsoftNames()) placedHere_ = true;     // wrapMsCleanups lays no exception pointer for it
             }
         }
         return zeroOf(types_.pointerTo(made));

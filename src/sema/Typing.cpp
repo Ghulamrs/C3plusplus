@@ -186,6 +186,12 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
+        if (!binding_.empty() && out.type.valid() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && p_.newFacts_.count(id.v) != 0 &&
+            p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr) {     // boundClassNew's: the read's Node<$T0> is need's class
+            const Type *was = p_.newFacts_.at(id.v).made, *now = p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made, *rt = p_.types_.type(out.type);
+            if (rt == was) out.type = TypeTable::id(now);
+            else if (rt == p_.types_.pointerTo(was)) out.type = TypeTable::id(p_.types_.pointerTo(now));
+        }
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
         if (!binding_.empty() && r->second.what == Parser::Resolved::Member)       // the offset the program's class lays it at

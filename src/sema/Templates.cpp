@@ -10,6 +10,7 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
+#include <cstdio>
 #include <algorithm>
 
 namespace sema {
@@ -2176,11 +2177,11 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const Parser::NewFacts &f = i->second;
     if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
         f.ctorZero || f.ctorDefaulted || !f.vectorLoop.empty() || !f.made->isStructOrUnion() || f.made->tag().find('<') == std::string::npos)
-        return false;
+        { if (std::getenv("CXX1_DIAGM")) std::fprintf(stderr, "DIAGM bcn facts %s init=%d why=%s bc=%d cz=%d cd=%d\n", f.made->describe().c_str(), f.init, f.why.c_str(), f.bytesCopied, f.ctorZero, f.ctorDefaulted); return false; }
     const Substitution m = need(s, f.made);
     const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
     if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
-        return false;
+        { if (std::getenv("CXX1_DIAGM")) std::fprintf(stderr, "DIAGM bcn need %s -> %s\n", f.made->describe().c_str(), u ? u->describe().c_str() : "null"); return false; }
     std::vector<const Type *> argTypes;
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 0);
     const Signature *c = nullptr;
@@ -2190,8 +2191,8 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const bool xvalue = xr != nullptr && xr->isRValueReference() && xr->referent()->unqualified()->isStructOrUnion();
     if (xvalue) argTypes.push_back(xr->referent());
     const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0);
-    const std::string ctor = args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, &zeros, true) : args;
-    if (!ctor.empty() || c == nullptr) return false;
+    const std::string ctor = xvalue ? xvalueConstructor(u, xr, &c) : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, &zeros, true) : args;
+    if (!ctor.empty() || c == nullptr) { if (std::getenv("CXX1_DIAGM")) std::fprintf(stderr, "DIAGM bcn ctor %s xv=%d: %s\n", u->describe().c_str(), xvalue, ctor.c_str()); return false; }
     Deleted d;
     d.made = u, d.guarded = !c->isNoexcept;     // newExpression's [expr.new]/20 guard, the read's 'G'
     std::vector<const Type *> full(1, p_.types_.pointerTo(u));
@@ -2199,6 +2200,29 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
     (*deletes)[id.v] = d;
     return true;
+}
+
+// `new T(f(v))`, f returning `V &&`: T's `T(V &&)`, else its `T(const V &)` ([over.ics.rank]/3.2.3); refused where another
+// one-parameter constructor, a template or an access could change the choice.
+std::string Templates::xvalueConstructor(const Type *u, const Type *xr, const Signature **chosen) {
+    const std::string key = Parser::constructorKey(u->tag());
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    const Type *v = xr->referent()->unqualified();
+    if (set == nullptr || templateDeduces(key, std::vector<const Type *>(1, xr->referent()))) return "a 'new' from an xvalue: a constructor template";
+    const Signature *moves = nullptr, *copies = nullptr;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &g = p_.lookup_.functions_[(*set)[k]];
+        if (p_.overload_.leastArguments(g) > 1 || g.params.empty()) continue;
+        const Type *q = g.params[0];
+        const Type *c = (q->isReference() ? q->referent() : q)->unqualified();
+        if (c == u) continue;     // T's own copy or move: no conversion of a V reaches it
+        if (c != v || !q->isReference() || g.params.size() != 1) return "a 'new' from an xvalue: a constructor over another type";
+        if (q->isRValueReference() && !xr->referent()->isConst()) moves = &g;
+        else if (!q->isRValueReference() && q->referent()->isConst()) copies = &g;
+    }
+    *chosen = moves != nullptr ? moves : copies;
+    if (*chosen == nullptr || (*chosen)->access != Access::Public || (*chosen)->deleted) return "a 'new' from an xvalue: no constructor binds it";
+    return std::string();
 }
 
 // The placement `new`s substShape held for their argument's call, asked once requestAll chose it; else the census's reason.
