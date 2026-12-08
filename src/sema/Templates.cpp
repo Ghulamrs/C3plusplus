@@ -1187,13 +1187,17 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                                    std::vector<const Type *> *argTypes, std::uint32_t first) {
+                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries) {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::uint32_t c = first; c < st.node(call).count; c++) {
         const syntax::NodeId a = st.child(call, c);
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
+        const std::map<std::uint32_t, std::size_t>::const_iterator made = calls != nullptr ? calls->find(a.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
         const Type *t = nullptr;
-        if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
+        if (temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && made != calls->end() && boundTemporary(made->second) != nullptr) {
+            argTypes->push_back(boundTemporary(made->second));     // R5 (m8r5e39): memberTypeTemporary's class prvalue, as it is
+            continue;
+        } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
             t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
         } else if (st.node(a).kind == syntax::Kind::Call || ((st.node(a).kind == syntax::Kind::Unary || st.node(a).kind == syntax::Kind::Postfix) &&
@@ -1289,6 +1293,10 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false) {
     for (std::size_t k = 0; k < f.params.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+        // R5 (m8r5e39): a class prvalue (callArgTypes' temporaries) bound by the temporary it is, [dcl.init.ref]/5.2.1.1
+        if (!argTypes[k]->isReference() && given->isStructOrUnion() && f.params[k]->isReference() &&
+            (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
+            continue;
         if (temporaries && !argTypes[k]->isReference() && given->isScalar() && f.params[k]->isReference() &&
             (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
             continue;
@@ -1568,7 +1576,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
-    if (injected && d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes
+    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
         p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
         *why = "a class temporary of a member type whose destructor is not public or not used yet";
@@ -2697,7 +2705,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (moved) return "a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for";
     }
     std::vector<const Type *> argTypes, given;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
     bool fresh = name == "operator()";     // step 28d: an operator() not used yet, over a class or a reference, as the body replayed before
@@ -2717,7 +2725,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         bool scalars = !f.variadic && !f.deleted && f.owner == owner->tag() && p_.overload_.leastArguments(f) == f.params.size() &&
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
-            scalars = f.params[q]->isScalar() || (f.params[q]->isReference() && !f.params[q]->isRValueReference());
+            const Type *to = f.params[q]->isReference() ? f.params[q]->referent()->unqualified() : nullptr;     // `C &&`: m8r5e39's
+            scalars = f.params[q]->isScalar() || (to != nullptr && (!f.params[q]->isRValueReference() || to->isStructOrUnion()));
             freshFunctor_ = freshFunctor_ || (fresh && !f.params[q]->isScalar());
             refs = refs || !f.params[q]->isScalar();
         }
