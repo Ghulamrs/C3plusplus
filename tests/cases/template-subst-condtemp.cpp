@@ -3,29 +3,29 @@
 #define LF_BALANCE_ONLY
 #include "lifetime.h"
 
-struct L { int v; L(); L(int n); L(const L &o); ~L(); int get() const; };
+struct L { int v; L(); L(int n); L(const L &o); ~L(); };
 L::L() : v(0) { lfBuilt(this, "L"); }
 L::L(int n) : v(n) { lfBuilt(this, "L"); }
 L::L(const L &o) : v(o.v) { lfBuilt(this, "L"); }
 L::~L() { lfGone(this, "L"); }
-int L::get() const { return v; }
+
+static bool two(const L &l) { return l.v == 2; }
+static L mk(int n) { return L(n); }
 
 template <class T> struct Box {
     T a_;
     int b_, c_;
-    T make(int n) const;
-    int pick() const { return make(1).get() > 0 ? b_ : c_; }
-    int fresh(int n) const { return T(n).get() == 2 ? b_ : c_; }
-    int arm(bool c) const { return c ? a_.get() : T(5).get(); }
+    int byArg(int n) const { return two(T(n)) ? b_ : c_; }
+    int byCall(int n) const { return mk(n).v == 2 ? b_ : c_; }
+    int arm(bool c) const { return c ? a_.v : T(5).v; }
 };
-template <class T> T Box<T>::make(int n) const { return T(n); }
 
 int main() {
     lfWatch();
     {
         Box<L> bx;
         bx.a_.v = 3; bx.b_ = 10; bx.c_ = 20;
-        printf("%d %d %d\n", bx.pick(), bx.fresh(2), bx.fresh(3));
+        printf("%d %d %d %d\n", bx.byArg(2), bx.byArg(3), bx.byCall(2), bx.byCall(4));
         printf("%d %d\n", bx.arm(true), bx.arm(false));
     }
     return 0;
