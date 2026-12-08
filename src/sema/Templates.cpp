@@ -2016,6 +2016,22 @@ const Type *Templates::boundObjectClass(syntax::NodeId member, const Substituted
     return nullptr;
 }
 
+// R5 (m8r5e40): `a.f` - `a` a parameter or local whose read type names a class over the parameters (`const basic_string<C> &`),
+// that class made at first need as boundObjectType makes it, cv kept; else null.
+const Type *Templates::overReadObject(syntax::NodeId member, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(member).count != 1 || st.text(member).compare(0, 1, ".") != 0) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    if (st.node(o).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
+        r->second.type == nullptr || !p_.dependentType(r->second.type) || !overRead(r->second.type))
+        return nullptr;
+    const Type *t = need(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && !p_.dependentType(t) && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && !t->isVolatile() ? t : nullptr;
+}
+
 // R5-b: `o.b.m`, `o.p->m` or `o.v[i].m` - its object `inner` a data member of a bound class reached as substShape's Member
 // case reaches one, of a class, a pointer to one or an array of one: that class as the object has it ([expr.ref]/4's cv).
 const Type *Templates::memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const {
@@ -3328,6 +3344,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
+                    continue;
+                }
+                const Type *over = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && needing_ != nullptr ? overReadObject(callee, s) : nullptr;
+                if (over != nullptr) {     // R5 (m8r5e40): `a.size()`, `a` of a class the read named over its parameter
+                    const Type *full = nullptr;
+                    const std::string why = memberCallOn(id, s, *calls, over, p_.syntaxTree_.text(callee).substr(1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee a member of a class the read named over its parameter";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
