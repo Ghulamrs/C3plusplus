@@ -15490,3 +15490,23 @@ Gates on 86d9fd95 (+ c9fef8eb's .expected, dd81cc5e's citations): cl /W4 /WX 0 w
 exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; **overload.sh not run** (a wave gate's GATE-WINDOWS-BUSY.txt from 08:16 to the lane's end; owed).
 **Owed:** the 713 row (a dependent member call returning a class: the made frame's slot for the returned class); Linux (Itanium's
 'H', the full self-compile). No accepted lines, no wave-expected rows.
+
+## R5: the 713 row - __hash_table's insertNew calling linkNew, a class returned (m8r5k10, 2026-12-08)
+
+Base m8-r5k6 9309ac1b (= **REF**), Windows only (cl), log `boxkit/m8r5k10-handover.md`, scripts `boxkit/m8r5k10-{wb,ws,wr}.sh`.
+m8r5k9's frame differ 3 was the read's 'T' step: the read logs 'T' at a dependent-name call, and layFrame laid it only where
+memberTypeCalled named a member type, so the replay's slot for the class `linkNew` returns had no read step. **layFrame's 'T'**
+now also lays it from the bound member's function (`b->members` at the callee, a DependentName callee whose lookup found
+members - dependentMemberCall's), as 'M' does for `o.f()`. **dependentMemberCall** takes a complete non-union class returned
+(R5-f's rule) with no destructor; a reference, a union, an incomplete class and a class with a destructor stay refused by name.
+**Probe `template-subst-classnew-iter`** (`Iter i = linkNew(new Node<V>(v), h)`, `linkNew(...).at` on the temporary, and a
+three-word `Pos` returned indirectly; D and int; .expected = the box's clang 19.1.5, LEDGER 4/4 0): 12/12 = clang plain and flag,
+.s flag = plain O0-2 gnu and masm, frame 9 / shell 9 / made 9 equal, typed copy=0.
+**Census (x86_64-windows, REF's 102 sources), NEW c7d51b6d: without -check falling back 11,062 -> 10,684 (-378, members 7,992 ->
+7,614)**, every other part = REF; frame 0, made 0, 102 rc 0. With -check NEW = REF 105,977 (members 62,444, classes 81,666 / 0,
+frame 0, made 0): the 713 row gone; 381 made, 332 at "a dependent-name call of a member returning a reference, a union or a class
+the binding does not complete" (the next row).
+Gates on c7d51b6d (+ b59aed97's citations, c0d0193c's case): cl /W4 /WX 0 warnings; typed.sh plain 1103/0, flag 1103/0;
+exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; overload.sh plain 46/0, flag 46/0.
+REF overload.sh (m8r5k9's owed) plain 46/0, flag 46/0.
+**Owed:** the 332 row; Linux (Itanium's 'T' under -check, the full self-compile). No accepted lines, no wave-expected rows.
