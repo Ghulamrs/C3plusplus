@@ -15900,3 +15900,25 @@ the inline C1 form of Iter's constructor (the known difference) - `.nonames` wri
 **Owed to Linux:** the x86_64-linux censuses, the FULL self-compile (Templates.cpp changed), g++ -Werror, run.sh/typed.sh both ways,
 subst.sh with the ceiling, identical four targets both ways, static gates; the probe against g++. No accepted lines, no wave-expected
 rows.
+
+## R5: the count() condition temporary - m8-r5e25 and m8-r5k19 joined (m8r5e27, 2026-12-08)
+
+Branch m8-r5e27 at m8-r5e25 771e1fab, REF main c3f0612d; Linux only (g++); log `boxkit/m8r5e27-handover.md`, scripts
+`boxkit/m8r5e27-{ship,chain,gate}.sh` (m8r5e25's, with legs b and S). **54ff33ba merges m8-r5k19 a4dcc4b7:** conditionalShape's loop
+is m8-r5e25's (k19's src/ change was that loop alone; its condition refusal is the `==` prvaluePair makes); probe
+template-subst-condtemp joined by hand (Box/Map on the ledger, Set's `.link()` and `==` counts; g++ = .expected), k19's .nonames.
+**67c5af74:** substShape's `pair` asks prvaluePair alone (`Kind::Binary && prvaluePair(` counted as a node-ref: ast-residue 299 ->
+298); five Templates.cpp citations +15 (m8-r5e25 had not re-pointed them). **5d825c3b:** subst.sh's FAIL "door class-members shape
+14, above the record of 12" named - the probe's Box<L>::byArg `two(T(n))` and Box<L>::arm `T(5).v` (a functional cast to a bound
+class; written `mk(...)` the door's shape is 0) - and the ceiling's shape raised to 14 by hand.
+**THE MEASURE (x86_64-linux, 102 sources, rc 0 each), without -check: falling back REF 5,322 -> NEW 5,160 (-162): members 2,838 ->
+2,687, constexpr-ahead 98 -> 87**; member-templates 375, sfinae-trials 239, functions 963, defaults 809 equal; classes 82,073 / 0
+replayed both. **With -check: covered REF 59,893 -> NEW 60,033 (+140), frame differ 0 both (64,074 / 64,214 equal), made differ 0
+both (128,148 / 128,428), classes 82,082 / 0 replayed both.**
+Gates: g++ -Werror build rc 0 (54ff33ba and 5d825c3b); FULL self-compile 102 of 102 (167 s); subst.sh on 54ff33ba: run -O0/-O2
+1,510 / 0, typed -O0/-O2 1,135 / 0, self 102 of 102, the one FAIL above - on 5d825c3b `subst.sh bodies self` 0 failed and run.sh
+plain 1,510 passed / 0 failed; identical
+NEW vs REF x86_64-windows + x86_64-linux -O0/1/2 10,296 compared, 0 differ plain and flag; probe P: NEW -O0/1/2 = g++ plain and
+flag; static gates on 67c5af74 all rc 0.
+Results of the last box jobs are in the handover. **Owed:** clang's .expected (no clang++ on the Linux box); to Windows: names.sh
+for the joined probe, cl /W4 /WX, overload.sh, the Microsoft census. No accepted lines, no wave-expected rows.
