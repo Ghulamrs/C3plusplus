@@ -10,7 +10,6 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
-#include <cstdio>
 #include <algorithm>
 
 namespace sema {
@@ -2176,14 +2175,10 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 1) return false;
     const Parser::NewFacts &f = i->second;
     if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
-        !f.vectorLoop.empty() || !f.made->isStructOrUnion() || f.made->tag().find('<') == std::string::npos)
+        f.ctorZero || f.ctorDefaulted || !f.vectorLoop.empty() || !f.made->isStructOrUnion() || f.made->tag().find('<') == std::string::npos)
         return false;
     const Substitution m = need(s, f.made);
     const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
-    if (std::getenv("CXX1_DIAGM") != nullptr)
-        std::fprintf(stderr, "DIAGM-N %s readId=%d dep=%d inIds=%d -> %s complete=%d carried=%d\n", f.made->tag().c_str(), readId(f.made, nullptr, nullptr) ? 1 : 0,
-                     p_.dependentType(f.made) ? 1 : 0, readIds_.count(f.made) != 0 ? 1 : 0, m.type != nullptr ? m.type->tag().c_str() : "null",
-                     u != nullptr && u->isComplete() ? 1 : 0, m.carried() ? 1 : 0);
     if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
         return false;
     std::vector<const Type *> argTypes;
@@ -2196,7 +2191,6 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     if (xvalue) argTypes.push_back(xr->referent());
     const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0);
     const std::string ctor = args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, &zeros, true) : args;
-    if (std::getenv("CXX1_DIAGM") != nullptr) std::fprintf(stderr, "DIAGM-C %s\n", ctor.c_str());
     if (!ctor.empty() || c == nullptr) return false;
     Deleted d;
     d.made = u;
