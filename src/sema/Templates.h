@@ -467,7 +467,9 @@ public:
     struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
-                   std::map<std::uint32_t, std::pair<std::string, const Type *> > returns; };     // R5-f: returnsHeld_'s
+                   std::map<std::uint32_t, std::pair<std::string, const Type *> > returns;     // R5-f: returnsHeld_'s
+                   std::map<std::uint32_t, Type::StaticMember> statics; };     // m8r5e14: a static member of its own class, the made class's
+    std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
