@@ -4291,6 +4291,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     guardLaid_ = false;
     ownedPads_ = false;
     std::vector<std::set<int> > owned(1);     // by frame: the live locals of a dependent class the binding gives a destructor
+    std::vector<char> tempOwed(1, 0);     // by frame: a 'T' temporary with a destructor laid, its block's pad slot not yet
     std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
@@ -4331,6 +4332,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
             r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
             flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
+            if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
             castOf = r.type, castAt = k;
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
@@ -4362,6 +4364,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'W') {     // R5-e: a block's end where it declared such a local: wrapCleanups' exception pointer (Itanium's)
             bool mine = false;
             for (const int o : owned.back()) mine = mine || o > r.serial;
+            mine = mine || tempOwed.back(), tempOwed.back() = false;     // or a class temporary with a destructor in it
             if (!mine || p_.target_.microsoftNames() || guardSlotAt + 1 == k) continue;     // one slot: the 'H' just laid it
             r.kind = 'a', r.serial = 0;
         }
@@ -4410,7 +4413,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (at > 0) now.free.push_back(Parser::FreeSlot{ stored, at, objectAlign(stored, p_.target_) });
         } else if (r.kind == 'z' || r.kind == 'p' || r.kind == 'o') {
             at = r.kind == 'o' ? now.size : 0;
-            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>());
+            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>()), tempOwed.push_back(0);
             now.size = 0;
             now.free.clear();
             // The parser resets frameAlign_ for a nested function alone; any other frame starts where the last one left it.
@@ -4424,7 +4427,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (r.kind == 'q') nested--;
             else now.align = align;
             saved.pop_back();
-            if (owned.size() > 1) owned.pop_back();
+            if (owned.size() > 1) owned.pop_back(), tempOwed.pop_back();
             at = now.size;
         } else if (r.kind == 'S') {
             at = now.size = alignTo(now.size + 8, 8);
