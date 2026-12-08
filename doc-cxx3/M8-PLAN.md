@@ -15602,6 +15602,8 @@ defaults 808, constexpr-ahead 670, member-templates 375, sfinae-trials 239 equal
 both. Probe `template-subst-overread` (`Util<T>::twice`, a `reinterpret_cast` to `const Link<T> *`; .expected hand-written = g++'s):
 NEW right -O0/-O2 plain and flag; `-check` 14 covered, frame/made equal; `last()` x2 next refused at "a member that is no data
 member of a bound class reached by name" (the member lookup asks the map, not the walk's made classes - the next step). g++
--Werror build rc 0. **Not run (the hour):** run.sh both, typed.sh both, subst.sh (the probe's lines), identical four targets both
-ways; owed to Windows: cl /W4 /WX, names.sh, overload.sh, the Microsoft census; clang's .expected. No accepted lines, no
+-Werror build rc 0. **Gates on 3e0be437 (Linux):** FULL self-compile stage 0 102 of 102 (171 s); run.sh 1,500 passed, 0 failed
+plain and under the flag; typed.sh 1,125 / 0 both ways; exclusions 131 sites 0 / 0 (lowering 554/95, arm64 4), comments 0 over,
+memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue (tokens 15), ide up to date. **Not run (the hour):** subst.sh
+(the probe's lines), identical four targets both ways; owed to Windows: cl /W4 /WX, names.sh, overload.sh, the Microsoft census; clang's .expected. No accepted lines, no
 wave-expected rows.
