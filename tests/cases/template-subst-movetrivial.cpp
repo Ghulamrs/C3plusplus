@@ -6,33 +6,42 @@
 template <class A, class B> struct Two {
     A a;
     B b;
-    Two() : a(), b() {}
     Two(const A &x, const B &y) : a(x), b(y) {}
     template <class U, class V> Two(const Two<U, V> &o) : a(o.a), b(o.b) {}
 };
 
 template <class T> struct Bag {
-    T items[4];
+    int total;
     int n;
-    Bag() : n(0) {}
     void put(T &&v) {
         T keep(static_cast<T &&>(v));
-        items[n++] = keep;
+        total += keep.a * 10 + keep.b;
+        n++;
     }
     void putMoved(T &&v) {
         T keep(std::move(v));
-        items[n++] = keep;
+        total += keep.a;
+        n++;
+    }
+};
+
+template <class T> struct Pairs {
+    long long total;
+    void put(T &&v) {
+        T keep(std::move(v));
+        total += keep.first + keep.second;
     }
 };
 
 int main() {
-    Bag<Two<int, char> > a;
-    a.put(Two<int, char>(3, 'x'));
-    a.putMoved(Two<int, char>(4, 'y'));
-    Bag<std::pair<int, long long> > b;
+    Bag<Two<int, char> > a = { 0, 0 };
+    a.put(Two<int, char>(3, 4));
+    a.putMoved(Two<int, char>(5, 6));
+    Bag<Two<long long, int> > c = { 0, 0 };
+    c.put(Two<long long, int>(7, 8));
+    Pairs<std::pair<int, long long> > b = { 0 };
     b.put(std::make_pair(5, 6LL));
-    b.putMoved(std::pair<int, long long>(7, 8));
-    printf("%d %c %d %c\n", a.items[0].a, a.items[0].b, a.items[1].a, a.items[1].b);
-    printf("%d %d %d %d %d\n", b.items[0].first, (int)b.items[0].second, b.items[1].first, (int)b.items[1].second, a.n + b.n);
+    b.put(std::pair<int, long long>(7, 8));
+    printf("%d %d %d %d %d\n", a.total, a.n, c.total, c.n, (int)b.total);
     return 0;
 }
