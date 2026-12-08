@@ -4175,6 +4175,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             r.kind = 'a';
         }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
+        while (held && j < replay.size() && replay[j].kind == 'K') j++;     // a replay's 'K' marks nothing: its slot, if any, is laid
         if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
@@ -4243,7 +4244,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
     }
+    while (held && j < replay.size() && replay[j].kind == 'K') j++;
     if (held && k == read.size()) j = pastNested(replay, j, now.size, &passed);
+    while (held && j < replay.size() && replay[j].kind == 'K') j++;
     if (held && (k != read.size() || j != replay.size())) return "the read's " + std::to_string(read.size()) + " steps against the replay's " + std::to_string(replay.size());
     if (passed > 0) frameCensus_["passed over: a replay's nested frame, closed, the outer frame put back at its size"] += passed;
     *laidOut = laid;

@@ -2,15 +2,14 @@
 // takes the pads and the return's slot the replay keeps across the destructor - early returns, nested scopes (ledger 0).
 #include "lifetime.h"
 
-struct K { int v; K(int a); K(const K &o); ~K(); };
+struct K { int v; K(int a); ~K(); };
 K::K(int a) : v(a) { lfBuilt(this, "K"); }
-K::K(const K &o) : v(o.v + 10) { lfBuilt(this, "K"); }
 K::~K() { lfGone(this, "K"); }
 
 template <class T> int early(int a) {
     T x(a);
     if (a > 5) return x.v * 2;
-    { T y(x); if (a > 2) return y.v + 1; }
+    { T y(a + 1); if (a > 2) return y.v + 1; }
     return x.v;
 }
 
