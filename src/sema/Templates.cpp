@@ -10,7 +10,6 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
-#include <cstdio>
 #include <algorithm>
 
 namespace sema {
@@ -5488,8 +5487,6 @@ void Templates::instantiatePending() {
                 b.values = specializations_[i].values;
                 if (instantiate(i, b, &why)) { count(BySubstitution); continue; }
                 substCensus_[why]++;
-                if (why.compare(0, 8, "covered:") != 0 && std::getenv("CXX1_DIAGM") != nullptr)
-                    std::fprintf(stderr, "DIAGM %s @ %s\n", why.c_str(), p_.src_.where(p_.tokens_[specializations_[i].start].pos).c_str());
                 if (why.compare(0, 8, "covered:") != 0) {
                     if (readBody_.count(specializations_[i].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(specializations_[i].start), "function", why);
                     else bodyKinds["unread|function"]++;
@@ -5588,8 +5585,6 @@ void Templates::instantiatePending() {
                     p_.frameLog_ = logBack.was;
                 } else {
                     if (bound != bound_.end()) replayCensus_[checkBodies_ ? skip : "replayed: " + skip]++;
-                    if (bound != bound_.end() && !checkBodies_ && std::getenv("CXX1_DIAGM") != nullptr)
-                        std::fprintf(stderr, "DIAGM covered, replayed: %s @ %s\n", skip.c_str(), p_.src_.where(p_.tokens_[sp.start].pos).c_str());
                     reentered("jump: a function body");
                     p_.topLevel(*p_.current_);
                     p_.frameLog_ = logBack.was;
