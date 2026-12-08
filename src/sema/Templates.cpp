@@ -8398,7 +8398,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) {
-            const std::string why = staticUnder(s, r->second, id, made);
+            const std::string why = staticUnder(s, r->second.owner, r->second.symbol, r->second.serial == 1, r->second.isThreadLocal, id, made);
             if (!why.empty()) return "replayed: " + why;
         }
         if (r != p_.resolutions_.end() && n.kind != syntax::Kind::New && (overRead(s, r->second.owner) || overRead(s, r->second.type)))
@@ -8445,18 +8445,19 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
 }
 
 // m8r5e14: a static data member a held body names, as the class `s` makes of its owner declares it, found by the read's name for it.
-std::string Templates::staticUnder(const Substituted &s, const Parser::Resolved &r, syntax::NodeId id, Bound *made) {
-    const Type *owner = r.owner != nullptr ? r.owner->unqualified() : nullptr;
+std::string Templates::staticUnder(const Substituted &s, const Type *read, const std::string &symbol, bool folded, bool tls, syntax::NodeId id,
+                                   Bound *made) {
+    const Type *owner = read != nullptr ? read->unqualified() : nullptr;
     if (owner == nullptr || !owner->isStructOrUnion()) return "a static member of no class recorded";
-    if (r.isThreadLocal) return "a static member of its own class, thread_local";
+    if (tls) return "a static member of its own class, thread_local";
     const Type::StaticMember *mine = nullptr;
-    for (const Type::StaticMember &m : owner->staticMembers()) if (m.symbol == r.symbol) mine = &m;
+    for (const Type::StaticMember &m : owner->staticMembers()) if (m.symbol == symbol) mine = &m;
     if (mine == nullptr) return "a static member of its own class, declared in a base";
     const Type *to = substitute(s, owner).type;
     to = to != nullptr ? to->unqualified() : nullptr;
     const Type::StaticMember *theirs = to != nullptr && to->isStructOrUnion() ? to->findStaticMember(mine->name) : nullptr;
     if (theirs == nullptr || (to == owner && overRead(s, owner))) return "a static member of a class the binding does not make";
-    if (theirs->folded != (r.serial == 1) || theirs->isThreadLocal || theirs->type != substitute(s, mine->type).type)
+    if (theirs->folded != folded || theirs->isThreadLocal || theirs->type != substitute(s, mine->type).type)
         return "a static member of its own class, folded or typed apart from the read's";
     made->statics[id.v] = *theirs;
     return std::string();
