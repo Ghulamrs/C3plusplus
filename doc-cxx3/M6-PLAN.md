@@ -5993,3 +5993,16 @@ and Typer::pointerCall one fact for record and check, -248). EXCLUSIONS re-point
 x86_64-linux) and -injected (x86_64-linux C1/D1 forms). Next: w84 = m8-r5e27 (x86_64-linux -162, m8-r5k19's
 x86_64-windows -136 inside), m8-r5e31 (the nested 'conditional' arm, -68), m8-r5e34 (m8-r5e30's `::type` defaults -385
 and m8-r5e32's qualified `ns::X<..>::v` -501).
+
+**m6d-w84's wave landed, 2026-12-09 (gate m6dw84g at 8210da43, judges 181077c6, against main 98871874: 40 passed, 0 failed
+after one -k; 0 rows) - the twenty-second batch, three branches (seven lanes).** Self-host falling back (x86_64-linux, the
+census rule kept 2026-12-03) **4,585 -> 3,601 (-984)**; members 2,062, functions 963, member-templates 326, sfinae 139,
+defaults 24, constexpr-ahead 87, no part above main's; identical plain and subst 0 differ over all four targets (10,386 +
+6,924). m8-r5e27 (x86_64-linux -162, m8-r5k19's x86_64-windows -136 inside), m8-r5e35 (m8r5e31's nested 'conditional' arm
+and m8r5e35's lvalue arms of one type, [expr.cond]/4 - basic_string::compare, -137), m8-r5e36 (m8r5e30's `::type`
+defaults -385, m8r5e32's qualified `ns::X<..>::v` -501, m8r5e36's is_integral<int> made before the default's trial -50).
+Merge: one Templates.cpp conflict (e35's /4 lvalue arm beside main's pointerBesideNull in /6); EXCLUSIONS re-pointed by
+text, two volatile rows by hand. Judges 181077c6: .nonames for template-subst-defaultheld (three targets),
+-enableifmember (two), -durationconv and -enableifqualified (x86_64-linux): emission only. wselfc's first run failed on
+C: at 71%; 14 stale November gate trees removed by name. From w85 every pre-gate runs names and winstruct's names on
+Windows (the user, 2026-12-08). Next: w85 from m8-r5e38/e39 (map operator[]'s V()), m8r5k22, m8r5k23, m8r5e40.
