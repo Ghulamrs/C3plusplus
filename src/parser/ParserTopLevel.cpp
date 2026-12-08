@@ -2616,15 +2616,21 @@ Parser::Effect Parser::delegatingCall(const Declared &d, const Type *cls, std::v
 // block's `}` names it. Anything less certain - another spelling of a declaration, a lambda's - names nothing.
 std::string Parser::nrvoCandidate() const {
     if (sretSlot_ == 0 || returnType_ == nullptr || !returnType_->isStructOrUnion() ||
-        !returnType_->unqualified()->nonTrivialCopy() || !tokens_[at_].is("{"))
+        !returnType_->unqualified()->nonTrivialCopy())
         return std::string();
-    std::size_t end = at_;
+    return nrvoNamed(at_);
+}
+
+// nrvoCandidate's choice off the tokens of the body opened at `open`, its return type not asked.
+std::string Parser::nrvoNamed(std::size_t open) const {
+    if (open >= tokens_.size() || !tokens_[open].is("{")) return std::string();
+    std::size_t end = open;
     for (int depth = 0; end < tokens_.size(); end++) {
         if (tokens_[end].is("{")) depth++;
         else if (tokens_[end].is("}") && --depth == 0) break;
     }
     std::vector<std::size_t> returns;
-    for (std::size_t i = at_; i < end; i++)
+    for (std::size_t i = open; i < end; i++)
         if (tokens_[i].is("return")) returns.push_back(i);
     std::string found;
     for (std::size_t r = 0; r < returns.size(); r++) {
@@ -2634,7 +2640,7 @@ std::string Parser::nrvoCandidate() const {
         if (name == found) continue;
         int maybeDeclared = 0, afterType = 0;
         std::size_t declaredAt = 0;
-        for (std::size_t i = at_ + 1; i < end; i++) {
+        for (std::size_t i = open + 1; i < end; i++) {
             if (tokens_[i].kind != TokenKind::Ident || tokens_[i].text != name) continue;
             const Token &prev = tokens_[i - 1];
             if (prev.is("return")) continue;

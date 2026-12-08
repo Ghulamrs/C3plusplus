@@ -847,8 +847,16 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
     if (bodyReturns_ != nullptr && p_.dependentType(bodyReturns_)) bodyReturns_ = need(made.s, readReturns_).type;     // `basic_string<C>`
     bodyThis_ = -1;
+    int depth = 0;
+    bool trailing = false;
+    std::size_t bodyAt = sp.start;     // the body's `{`, where the replay's nrvoNamed reads from
+    for (; bodyAt < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[bodyAt].is("{") || p_.tokens_[bodyAt].is(";"))); bodyAt++) {
+        depth += p_.tokens_[bodyAt].is("(") ? 1 : p_.tokens_[bodyAt].is(")") ? -1 : 0;
+        trailing = trailing || (depth == 0 && p_.tokens_[bodyAt].is("->"));
+    }
     const std::string copies = classByValue ? returnsCopied(read->second, made.s) : std::string();
     if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
+    bodyOpen_ = bodyAt;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
@@ -856,19 +864,13 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
-    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames;
+    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
     if (!value.empty()) return *why = "replayed: " + value, false;
     // A trailing decltype's operand the read keeps no syntax for leaves the function other parts than the replay's.
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator ret = p_.declaredReturns_.find(read->second.v);
-    int depth = 0;
-    bool trailing = false;
-    for (std::size_t t = sp.start; t < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[t].is("{") || p_.tokens_[t].is(";"))); t++) {
-        depth += p_.tokens_[t].is("(") ? 1 : p_.tokens_[t].is(")") ? -1 : 0;
-        trailing = trailing || (depth == 0 && p_.tokens_[t].is("->"));
-    }
     if (trailing && ret != p_.declaredReturns_.end() && ret->second != nullptr && unnotedOperand(ret->second->unqualified()->dependentExpr()))
         return *why = "replayed: a trailing 'decltype' over a sizeof, cast or qualified name, which the read notes in other parts", false;
     const Specialization outer = sp;     // `sp` may move
@@ -2570,25 +2572,28 @@ std::string Templates::boundReturn(syntax::NodeId operand, const Substituted &s,
 }
 
 // R5-f (m8r5f4): `return e;` by value, e a parameter, `*this`, `*p` or `p[i]` of the returned class: its bytes, or buildReturned's
-// form 4 - the move constructor for a parameter by value, else the copy - on returnsHeld_; a local (NRVO) is refused. "-": not this.
+// form 4 - the move constructor for a parameter by value, else the copy - on returnsHeld_; a local the replay may build in place (NRVO) is refused. "-": not this.
 std::string Templates::returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret) {
     const Type *cls = bodyReturns_ != nullptr ? bodyReturns_->unqualified() : nullptr;
     if (obj == nullptr || cls == nullptr || !cls->isStructOrUnion()) return "-";
     if (obj->unqualified() != cls) return "by value, from another class, a base or what the read does not name";
     if (!cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase()) return "by value, of a class incomplete, polymorphic or with a virtual base";
-    const bool diagr = std::getenv("CXX1_DIAGR") != nullptr;
-    if (!diagr && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
+    bool param = deref;     // `*p`, `p[i]`, `*this`: an lvalue copied, never the named return value
+    std::string name;
+    for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
+        if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param, name = (*returnFrames_)[k].name;
+    // R5 (m8r5k25): the function door's local `Str<C> r(a); return r;` the replay's nrvoNamed does not choose - copied as a parameter is.
+    const bool copiedLocal = bodyOpen_ != static_cast<std::size_t>(-1) && what == Parser::Resolved::Local && !param && !name.empty() &&
+                             p_.nrvoNamed(bodyOpen_) != name;
+    if (!copiedLocal && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
         return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
     // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
     // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.
     if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && readReturns_->unqualified() != cls &&
         (deref || declared == nullptr || declared->isReference()))
         return "by value, the read's own class copied from `*this` or a reference, whose read lays a local the replay does not";
-    bool param = deref;     // `*p`, `p[i]`, `*this`: an lvalue copied, never the named return value
-    for (std::size_t k = 0; !deref && returnFrames_ != nullptr && k < returnFrames_->size(); k++)
-        if ((*returnFrames_)[k].kind == 'd' && (*returnFrames_)[k].serial == serial) param = (*returnFrames_)[k].param;
     if (what != Parser::Resolved::Local && what != Parser::Resolved::This) return "by value, of what is no local, parameter or `this`";
-    if (!param && !diagr) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
+    if (!param && !copiedLocal) return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
     if (!cls->nonTrivialCopy()) return cls->hasDestructor() ? "by value, a class with a destructor copied by its bytes" : std::string();
     const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
     const Signature *mv = p_.classes_.moveConstructorOf(cls), *use = xvalue && mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
