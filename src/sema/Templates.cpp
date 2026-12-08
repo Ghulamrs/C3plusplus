@@ -862,8 +862,6 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string cast = castsAfter(made.s, &made.calls, casts);
     needing_ = outerNeeding;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
-    const std::string unpadded = ownedUnpadded(outer.start, made.calls);
-    if (!unpadded.empty()) return *why = "replayed: " + unpadded, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
@@ -1565,17 +1563,6 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (f->isExplicit && form != p_.varForms_.end()) return "an explicit constructor, where `= e` and `(e)` read alike";
     *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
-    return std::string();
-}
-
-// R5-e step 3: a class local over the parameters with a destructor where the read laid no pads (its dependent T has none): the
-// replay's frame keeps a slot the read's lacks, so the body is refused at its door, before any frame is laid or compared.
-std::string Templates::ownedUnpadded(std::size_t start, const std::map<std::uint32_t, std::size_t> &calls) const {
-    const std::map<std::size_t, std::size_t>::const_iterator at = readFnAt_.find(start);
-    if (at == readFnAt_.end() || readFns_[at->second].hasLandingPads()) return std::string();
-    for (const std::pair<const std::uint32_t, std::size_t> &c : calls)
-        if (boundTemporary(c.second) != nullptr && p_.destructorOf(boundTemporary(c.second)) != nullptr &&
-            p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var) return "a destructible class local the read laid no pads for";
     return std::string();
 }
 
@@ -4102,6 +4089,7 @@ static const char *frameStepName(char kind) {
     case 'o': return "a synthesised frame"; case 'c': return "the frame it closed into"; case 'd': return "a local";
     case 'a': return "a slot no local names"; case 'f': return "a slot given back"; case 'S': case 'R': return "the sret slot";
     case 'V': return "the variadic save area"; case 'e': return "the frame's size"; case 'b': return "a block";
+    case 'K': return "a return's slot";
     }
     return "a step the check does not know";
 }
@@ -4130,6 +4118,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     *raised = 0;
     apartAt_.clear();
     guardLaid_ = false;
+    ownedPads_ = false;
+    std::vector<std::set<int> > owned(1);     // by frame: the live locals of a dependent class the binding gives a destructor
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::vector<int> laid(read.size(), 0);
@@ -4179,6 +4169,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (guardedBlocks.count(r.serial) == 0) continue;
             r.kind = 'a', r.serial = 0;
         }
+        if (r.kind == 'K') {     // R5-e: a return's value slot, kept across the destructors of such a local live here (alive_)
+            const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
+            if (owned.back().empty() || u == nullptr || u->isVoid()) continue;
+            r.kind = 'a';
+        }
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         if (held && j >= replay.size()) break;
         const FrameEvent &y = held ? replay[j++] : r;
@@ -4216,7 +4211,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (at > 0) now.free.push_back(Parser::FreeSlot{ stored, at, objectAlign(stored, p_.target_) });
         } else if (r.kind == 'z' || r.kind == 'p' || r.kind == 'o') {
             at = r.kind == 'o' ? now.size : 0;
-            if (r.kind != 'z') saved.push_back(now);
+            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>());
             now.size = 0;
             now.free.clear();
             // The parser resets frameAlign_ for a nested function alone; any other frame starts where the last one left it.
@@ -4230,6 +4225,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (r.kind == 'q') nested--;
             else now.align = align;
             saved.pop_back();
+            if (owned.size() > 1) owned.pop_back();
             at = now.size;
         } else if (r.kind == 'S') {
             at = now.size = alignTo(now.size + 8, 8);
@@ -4241,6 +4237,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (held && r.block != y.block) return step + ": the block it opens in";     // its offset is where it opens
             at = r.offset;
         } else return step;
+        if (r.kind == 'd' && !r.param && t != nullptr && t->isStructOrUnion() && p_.dependentType(r.type) &&
+            p_.destructorOf(t->unqualified()) != nullptr) owned.back().insert(r.serial), ownedPads_ = ownedPads_ || saved.empty();
+        if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
     }
@@ -4369,7 +4368,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
     if (!f->exceptionSpec().empty() || specRead_.count(sp.start) != 0) return "a dynamic exception specification, whose wrap the replay lays";
-    if (f->isNoexcept() || f->hasLandingPads()) {
+    const bool pads = f->hasLandingPads() || ownedPads_;     // R5-e: the read's T laid none; the bound class's destructor does
+    if (f->isNoexcept() || pads) {
         for (const Param &q : f->params()) {
             const Type *t = returnLeaf(q.type);
             if (t != nullptr && t->dependentExpr() != nullptr) return "landing pads beside a decltype parameter, which the replay works out";
@@ -4379,7 +4379,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         for (const ::Local &l : locals)
             if (l.type->isArray()) return "landing pads beside an array, whose vector helper the replay emits";
     }
-    g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(f->hasLandingPads());
+    g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(pads);
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
     g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
@@ -8189,8 +8189,6 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!placed.empty()) return "replayed: " + placed;
     const std::string cast = castsAfter(s, &made->calls, casts);
     if (!cast.empty()) return "replayed: " + cast;
-    const std::string unpadded = ownedUnpadded(body.start, made->calls);
-    if (!unpadded.empty()) return "replayed: " + unpadded;
     return "covered: typed under the class's binding beside the replay";
 }
 

@@ -2421,6 +2421,8 @@ Kept Parser::statementBody() {
             if (const Var *v = dynamic_cast<const Var *>(value.get()))
                 if (v->isLocal()) elided = v->offset();
 
+        // R5-e: a read's return where a local of a dependent class may be destructible under the binding - the slot below, if so
+        if (alive_.empty() && handlerDepth_ == 0 && patternBody_ && !returnType_->isVoid()) logFrame('K', returnType_, 0, frameSize_);
         if (!alive_.empty() || handlerDepth_ > 0) {
             std::vector<Kept> unwind;
             for (std::size_t i = 0; i < before.size(); i++)
