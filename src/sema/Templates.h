@@ -344,6 +344,7 @@ public:
     std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
                                bool rightPrvalue = false);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
+    const Type *pointerMemberCallee(syntax::NodeId call, const Substituted &s) const;     // `o.fp(x)`'s function type (R5, m8r5e16)
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
     const Type *castObjectClass(syntax::NodeId member, const Substituted &s);     // `static_cast<N<V> *>(p)->m`'s, made at need (R5-b)
