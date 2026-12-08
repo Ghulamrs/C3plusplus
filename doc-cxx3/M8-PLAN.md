@@ -15815,6 +15815,9 @@ made differ 0 (126,506 -> 127,002); covered 59,073 -> 59,321 - the 245 row and R
 falling back 106,051 and sfinae-trials 35,316 equal REF** (m8r5e16's +2 sfinae-trials under -check, measured against 1730d327, is
 not there over 9254b804 - nothing to fix at this base). Static gates on the final tree: exclusions 0 uncited / 0 stale (five
 Templates.cpp citations +30), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to
-date; g++ -Werror build rc 0. **Owed (the hour):** run.sh and typed.sh both ways, subst.sh (probe line), identical four targets both
-ways; clang's .expected; Windows: names.sh for the probe (.nonames if needed), cl /W4 /WX, overload. No accepted lines, no
+date; g++ -Werror build rc 0; FULL self-compile 102 of 102; run.sh 1508/0 plain and under the flag; typed.sh plain 1133/0.
+**Not kept-clean: typed.sh under -templates=subst (and subst.sh's typed legs) 5 failed, "the census or a copied record":
+closure-temporary-lifetime, std-function-ledger, std-function, template-subst-condnull, template-subst-fnmember** - not compared
+with REF or m8-r5e16's head in the hour; not mergeable until explained. **Owed:** those 5; the subst ceiling (one count below the
+record); identical four targets both ways; clang's .expected; Windows: names.sh for the probe (.nonames if needed), cl /W4 /WX, overload. No accepted lines, no
 wave-expected rows.
