@@ -12,6 +12,18 @@ L::~L() { lfGone(this, "L"); }
 static bool two(const L &l) { return l.v == 2; }
 static L mk(int n) { return L(n); }
 
+// `t_.find(k) == t_.end()`: two class prvalues compared by the iterator's member operator== (include/unordered_map's count).
+struct It { const int *p; bool operator==(const It &o) const { return p == o.p; } };
+struct Tab {
+    int x[3];
+    It find(int k) const { It i; i.p = x + 3; for (int q = 0; q < 3; q++) if (x[q] == k) { i.p = x + q; break; } return i; }
+    It end() const { It i; i.p = x + 3; return i; }
+};
+template <class T> struct Map {
+    T t_;
+    int count(int k) const { return t_.find(k) == t_.end() ? 0 : 1; }
+};
+
 template <class T> struct Box {
     T a_;
     int b_, c_;
@@ -28,5 +40,8 @@ int main() {
         printf("%d %d %d %d\n", bx.byArg(2), bx.byArg(3), bx.byCall(2), bx.byCall(4));
         printf("%d %d\n", bx.arm(true), bx.arm(false));
     }
+    Map<Tab> m;
+    m.t_.x[0] = 4; m.t_.x[1] = 5; m.t_.x[2] = 6;
+    printf("%d %d %d\n", m.count(5), m.count(7), m.count(4));
     return 0;
 }
