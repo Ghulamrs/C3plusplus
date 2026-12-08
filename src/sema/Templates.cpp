@@ -3364,6 +3364,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a.base() != b.base()`: a class's operators, unchosen
                     if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
                         return "a member call on a class the read named over its parameter, returning a class, whose operators the replay chooses";
+                    const std::vector<const Type *> &ps = p_.lookup_.functions_[chosen].params;     // `a.compare(b)`: b's slot as the replay lays it
+                    for (std::size_t i = 0; i < ps.size(); i++)
+                        if ((ps[i]->isReference() ? ps[i]->referent() : ps[i])->unqualified()->isStructOrUnion())
+                            return "a member call on a class the read named over its parameter, taking a class, whose argument's slot the replay lays";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
