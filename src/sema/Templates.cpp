@@ -1418,7 +1418,8 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
-    if (built[static_cast<std::size_t>(best)]) return what + " whose best candidate asks a converting constructor, which the read does not make";
+    for (std::size_t k = 0; k < built.size(); k++)     // string:394's `substr(p, n).compare(s)`: frame differ, typed apart
+        if (built[k]) return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
