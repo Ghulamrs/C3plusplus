@@ -1618,13 +1618,13 @@ bool Parser::expandPackValues(TemplateArg &a) {
 
 // R2, slice 4b: type default `p`, just skipped, read once as a pattern - in its template's scope, the earlier parameters (4c:
 // values and templates too) standing for themselves, in a layer of its own; null with `p.defUnread` the reason where it is not.
-static const char *const insideClass = "read inside a class or a pattern, its parameters numbered apart";
+static const char *const defaultInClass ="read inside a class or a pattern, its parameters numbered apart";
 
 const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool makesNothing) {
     for (std::size_t k = 0; k < earlier.size() && p.defUnread == nullptr; k++)
         if (earlier[k].isPack) p.defUnread = "a pack before it";
     if (!makesNothing) p.defUnread = "a template-id naming no parameter before it, made where the replay makes it";
-    if (p.defUnread == nullptr && (!classStack_.empty() || patternOnly_)) p.defUnread = insideClass;     // memberDefaultsRead's
+    if (p.defUnread == nullptr && (!classStack_.empty() || patternOnly_)) p.defUnread = defaultInClass;     // memberDefaultsRead's
     if (p.defUnread != nullptr) return nullptr;
     return defaultReadAs(earlier, p, false, nullptr);
 }
@@ -1638,7 +1638,7 @@ void Parser::memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *
     if (!tmpl_.substitute_ || !(mt.layered || concrete)) return;
     for (std::size_t i = 0; i < mt.params.size(); i++) {
         TemplateParam &p = mt.params[i];
-        if (p.defUnread != insideClass || p.type != nullptr || p.isTemplate || p.isPack) continue;
+        if (p.defUnread != defaultInClass || p.type != nullptr || p.isTemplate || p.isPack) continue;
         p.defUnread = nullptr;
         const std::vector<TemplateParam> earlier(mt.params.begin(), mt.params.begin() + static_cast<std::ptrdiff_t>(i));
         p.defPattern = defaultReadAs(earlier, p, false, nullptr, &self);
@@ -1697,7 +1697,7 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
 void Parser::otherDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, bool folds, const std::string &spelled) {
     for (std::size_t k = 0; k < earlier.size() && p.defUnread == nullptr; k++)
         if (earlier[k].isPack) p.defUnread = "a pack before it";
-    if (!classStack_.empty() || patternOnly_) p.defUnread = "read inside a class or a pattern, its parameters numbered apart";
+    if (!classStack_.empty() || patternOnly_) p.defUnread = defaultInClass;
     if (p.isTemplate) {
         std::map<std::string, TemplateDecl>::const_iterator it = tmpl_.templates_.end();
         if (!names && !spelled.empty() && spelled[0] != '<') it = findTemplate(spelled);
