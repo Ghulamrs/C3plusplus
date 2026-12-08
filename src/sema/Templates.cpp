@@ -1176,6 +1176,7 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     const Type *x = armUnder(st.child(a, 1), s, calls, noMembers, &lx), *y = armUnder(st.child(a, 2), s, calls, noMembers, &ly);
     if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction()))
         x = p_.decayedType(x), y = p_.decayedType(y), lx = ly = false;     // as conditionalShape took them
+    if (lx && ly && x == y && x->isScalar()) return *t = p_.types_.referenceTo(x), std::string();     // [expr.cond]/4: an lvalue of their type
     if (x->isVoid() || (lx && ly)) return "a call a function template may answer over a 'conditional' of two void or two lvalue arms";
     *t = x->unqualified() == y->unqualified() ? x->unqualified() : x->isArithmetic() && y->isArithmetic() ? p_.usualArithmetic(x, y)
        : p_.compositePointer(x, y);     // [expr.cond]/6: conditionalShape took two pointers only where they have one

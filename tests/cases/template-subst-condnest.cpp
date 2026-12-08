@@ -2,6 +2,12 @@
 // arithmetic arms by the usual conversions, and two lvalue arms of one type (an lvalue the outer arm reads).
 #include <stdio.h>
 
+template <class C> int cmpn(const C *a, const C *b, int n) {
+    for (int i = 0; i < n; i++)
+        if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+    return n;
+}
+
 template <class T> struct Seq {
     T v[4];
     int n;
@@ -15,6 +21,7 @@ template <class T> struct Seq {
         return i < 0 ? v[0] : i < j ? a : b;
     }
     double mix(bool a, bool b) const { return a ? v[0] : b ? 2.5 : n; }
+    int head(const Seq &o) const { return cmpn(v, o.v, n < o.n ? n : o.n); }
 };
 
 int main() {
@@ -24,5 +31,7 @@ int main() {
     printf("%d %d %d\n", s.compare(t), t.compare(s), s.compare(s));
     printf("%d %d %d\n", s.pick(-1, 2), s.pick(1, 2), s.pick(2, 1));
     printf("%g %g %g\n", s.mix(true, false), s.mix(false, true), s.mix(false, false));
+    t.v[1] = 7;
+    printf("%d %d %d\n", s.head(s), s.head(t), t.head(s));
     return 0;
 }
