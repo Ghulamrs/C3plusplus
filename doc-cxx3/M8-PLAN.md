@@ -15821,3 +15821,22 @@ closure-temporary-lifetime, std-function-ledger, std-function, template-subst-co
 with REF or m8-r5e16's head in the hour; not mergeable until explained. **Owed:** those 5; the subst ceiling (one count below the
 record); identical four targets both ways; clang's .expected; Windows: names.sh for the probe (.nonames if needed), cl /W4 /WX, overload. No accepted lines, no
 wave-expected rows.
+
+## R5: the typed.sh failures of m8r5e18 under -templates=subst (m8r5e20)
+
+m8-r5e20 at 01ee29ef (m8-r5e18) over REF main 9254b804; Linux only, g++; log `boxkit/m8r5e20-handover.md`, scripts
+`boxkit/m8r5e20-{ship,chain,gate}.sh` (m8r5e18's, a tree e and a per-case -check=typed leg). **Whose:** -check=typed on the five,
+under the flag: REF all clean; m8-r5e16's merge 7350b1f3 fails template-subst-fnmember alone (copy=2, "call '': the record on the
+typed tree is not the parser's", `o.call_(a, b)` and `o->manage_(...)`) - the std::function three are clean there only because
+their copy constructor was not made until m8r5e18's conditional. **Cause:** m8-r5e16's Typer::record drops the read's record for
+`o.fp(x)` (pointerCall), but recordDiffers still held the parser's record against the typed tree. **Fix (92f39643):**
+Typer::pointerCall is static (parser, binding, node) - one fact, asked by record, resolvedType and now recordDiffers, which drops
+the parser's record for it as record does. No code generation changes. **NEW 92f39643: the five copy=0 both ways; typed.sh plain
+1133/0 and under the flag 1133/0; subst.sh 0 failed, ceiling re-recorded (c26c0097: class-members 14434 -> 14444 bodies read, unread
+1 = before).** **THE MEASURE (without -check, x86_64-linux, 102 rc 0 over NEW's sources): REF 6,029 -> NEW 5,781 (-248, m8r5e18's
+kept); members 3,539 -> 3,291; every other part equal (functions 963, defaults 809, member-templates 375, sfinae 239,
+constexpr-ahead 104; classes 81,712 / 0).** Static gates: exclusions 0 uncited / 0 stale, comments 0 over, memory-gate lower,
+ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date; g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102 (170 s). **Owed (the hour ran out; the slots
+were held by others 18 min at the start):** identical four targets plain and under the flag vs REF, run.sh both ways (m8r5e18's
+1508/0 stand for code generation: this change touches only -check=typed's comparison), -check census NEW vs REF; clang's
+.expected; Windows: names.sh for template-subst-condnull and -fnmember, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
