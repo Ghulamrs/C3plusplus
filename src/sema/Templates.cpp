@@ -4731,7 +4731,9 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     std::string name = f != nullptr ? f->name() : std::string();
     const bool cls = !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back()->isStructOrUnion();
     if (cls && (name == s.from.back()->tag() || name == "~" + s.from.back()->tag())) name = (name[0] == '~' ? "~" : "") + s.to.back()->tag();
-    out->push_back(Function(name, returns, params, p_.oneStatement({}), size, f != nullptr && f->isStatic(), sret,
+    // R5 (m8r5e43): internal as the replay's definition has it here - an unnamed namespace the read was not inside (SsaLoops' place)
+    const bool internal = f != nullptr && (f->isStatic() || p_.inUnnamedNamespace_);
+    out->push_back(Function(name, returns, params, p_.oneStatement({}), size, internal, sret,
                             f != nullptr && f->isVariadic(), save, f != nullptr ? f->pos() : 0, locals));
     Function &g = out->back();
     g.setBlocks(blocks, opens);
@@ -4757,7 +4759,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(pads);
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
-    g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
+    g.setInline(!internal);       // an instantiation replays inline: vague linkage unless internal
     return std::string();
 }
 
