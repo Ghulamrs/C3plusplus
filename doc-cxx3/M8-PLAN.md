@@ -15515,3 +15515,28 @@ and typed -O0/-O2 0 failed, self 102 of 102, **but 4 FAIL lines, all template-su
 `-check` run of the case, and the ceiling (2 counts below the record). **Owed (the hour), on 010ac1d0's build:** that re-record,
 identical plain B and subst B, the placed-grow output; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines, no
 wave-expected rows.
+## R5-e: a class local built from an xvalue of its own class, `T x(std::move(v))` (m8r5e7, 2026-12-08)
+
+Base a2232c5e (w78, = **REF**), Linux only (g++); log `boxkit/m8r5e7-handover.md`, scripts `boxkit/m8r5e7-{ship,chain,gate}.sh`
+(m8r5e6's). **The row at REF (`-check`, 102 rc 0; falling back 105,890, frame/made differ 0):** "a local or a parameter of a class by
+value, which its constructor builds" = 1,149 NotChosen ("a call ... whose function the body and the read have not chosen") + 8 under
+subst, 42 + 1 "an array or a class prvalue", 1 "beside a candidate over a class that takes a temporary", 1 "a class with no
+constructor of its own" (343 "a destructible class local the read laid no pads for" beside it); the census names units, not lines.
+**f1b98fc7:** the owned loop holds a NotChosen local in `castsHeld_` and `castsAfter` asks `ownedLocal` again once requestAll chose
+the call (m8r5c63's hold, for locals) - which showed what the 1,149 are: every one then "a call returning an rvalue reference or
+nothing", `T x(std::move(v))` / `forward`. **8c243aee:** `ownedLocal` takes a lone argument call returning `C &&` of the local's own
+class by `movedConstructor` (the mem-initialiser's moved member, [over.ics.rank]/3.2.3); everything else as before, refused by name.
+**THE MEASURE (x86_64-linux, `-templates=subst`, over 8c243aee's 102 sources, rc 0 each): without `-check` falling back REF 10,304 ->
+NEW 10,084 (-220): members 7,241 -> 7,024, functions 970 -> 967**; sfinae-trials 242, member-templates 376, defaults 805,
+constexpr-ahead 670 equal - no part above REF's; classes 81,696 / 0 replayed both. Probe `template-subst-ownedcall` (`Holder<T>
+h(twice(a))` with a destructor, `Plain<T> p(twice(a), less(b, a))`, `Moved<T> n(mv(m))`): g++ prints the hand-written .expected;
+NEW right -O0/1/2 plain and `-templates=subst`; `-check` 5 covered, frame and made equal. g++ -Werror build rc 0. **With `-check` (NEW, 102 rc 0):** 0 replayed, **frame differ 0**
+(60,256 equal), **made differ 0** (120,512 equal), covered members 55,865 -> 56,082; falling back 105,892 (REF 105,890 over its own
+sources). The row now: 72 "an xvalue a constructor template deduces for", 53 "an xvalue of a class with no constructor of its own"
+(movedConstructor's text says "a class member's mem-initialiser" - to be worded for a local), 42 + 1 class prvalue, 1, 1; and
+**"a destructible class local the read laid no pads for" 343 -> 1,150** - the next row: the moved local with a destructor where
+the dependent read laid no pads (ownedUnpadded). **Gates on 8c243aee (+ e782b6ad's EXCLUSIONS):** FULL self-compile stage 0 102 of
+102 (174 s); run.sh under `-templates=subst` 1,495 passed, 0 failed; exclusions 5 stale (+19) -> re-pointed (e782b6ad), --check 131
+sites 0 / 0, lowering 554/95 0 / 0; comments 0 over; memory-gate, ast-residue, replay-residue (tokens 15) rc 0; ide up to date.
+**Owed (the hour):** run.sh plain (stopped mid-run), typed.sh both, subst.sh (the probe's lines), identical four targets both
+ways; Windows: cl, names.sh, overload.sh; clang's .expected. No accepted lines, no wave-expected rows.
