@@ -3,17 +3,14 @@
 
 template <class T> struct Buf {
     T own[4];
-    const T *pick(bool mine, const T *other) const;
-    int len(bool mine, const T *other) const;
+    const T *pick(bool mine, const T *other) const { return mine ? own : other; }
+    int len(bool mine, const T *other) const {
+        const T *p = mine ? own : other;
+        int n = 0;
+        while (p[n] != 0) n++;
+        return n;
+    }
 };
-
-template <class T> const T *Buf<T>::pick(bool mine, const T *other) const { return mine ? own : other; }
-template <class T> int Buf<T>::len(bool mine, const T *other) const {
-    const T *p = mine ? own : other;
-    int n = 0;
-    while (p[n] != 0) n++;
-    return n;
-}
 
 int main() {
     Buf<char> b;
