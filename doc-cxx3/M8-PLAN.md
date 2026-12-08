@@ -15469,3 +15469,24 @@ census or a copied record"**; excl 7/7 moved lines (re-pointed b57f778b, not re-
 below REF and the measure unmoved.** **Owed:** typed.sh's flag failure on the probe (the made `new`'s typed record against the
 replay's), then ea885b94..b57f778b again with the next row (the call after the `new`); Linux (Itanium's 'H'). No accepted lines, no
 wave-expected rows.
+## R5: `new Node<V>(args)` and the call after it - __tree's insertUnique (m8r5k9, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl), log `boxkit/m8r5k9-handover.md`, scripts `boxkit/m8r5k9-{wb,ws,wr,rows}.sh`. m8r5k7's
+work restored (e84f8f66 reverts a5957431), then: (1) typed.sh's flag failure on `template-subst-classnew` was -check=typed's
+"the record's fields" on the made `new` - the Typer rewrote the read's `Node<$T0>` to need's class, recordDiffers compared it with
+the bare substitution; **Typer::classNewType** is that rewrite once, asked by record and recordDiffers (typed flag 1100/1 -> 1102/0).
+(2) __tree's `place(KeyOf::get(v), &parent, &goLeft)`: a member call by a dependent name passed a scoped call was asked before the
+scoped call was chosen (NotChosen); it is held (**heldMembers**) and asked after the scoped calls, as functors are (**overScopedCall**,
+one test for both). A class returned by such a call (__hash_table's `linkNew` -> iterator) was tried with memberThisCall's R5-f rule
+and gave **frame differ 3** on the probe (the read gives back the slot the replay lays for the returned class): refused again, owed.
+**Probe `template-subst-classnew-link`** (a __tree insert: `place(K::get(v), &seen)`, `link(new Node<V>(v|mv(v)), seen)`; D and int;
+.expected = the box's clang 19.1.5, LEDGER 4/4 0): 12/12 = clang plain and flag, .s flag = plain O0-2 gnu and masm, frame/made equal,
+typed copy=0. `template-subst-classnew` 12/12 both, typed copy 6 -> 0.
+**Census (x86_64-windows, REF's 102 sources), NEW 86d9fd95: without -check falling back 11,414 -> 11,054 (-360, members 8,345 ->
+7,985)** - __tree's two insertUnique made; frame 0, made 0, 102 rc 0. With -check NEW = REF 105,950 (members 62,431, classes 81,666 /
+0, frame 0, made 0): the 'new' row 378 gone, "a member of a class the read named over its parameter" 402 -> 42 (the 360 covered),
+"a dependent-name call of a member returning a class or a reference" 335 -> 713 (__hash_table's insertNew, the next row).
+Gates on 86d9fd95 (+ c9fef8eb's .expected, dd81cc5e's citations): cl /W4 /WX 0 warnings; typed.sh plain 1102/0, flag 1102/0;
+exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; GATES-OVERLOAD.
+**Owed:** the 713 row (a dependent member call returning a class: the made frame's slot for the returned class); Linux (Itanium's
+'H', the full self-compile). No accepted lines, no wave-expected rows.
