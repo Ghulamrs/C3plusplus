@@ -10,6 +10,7 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
+#include <cstdio>
 #include <algorithm>
 
 namespace sema {
@@ -5582,6 +5583,8 @@ void Templates::instantiatePending() {
                     freshFunctor_ = false;
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
+                    if (why.compare(0, 8, "covered:") != 0 && std::getenv("CXX1_DIAGM") != nullptr)
+                        std::fprintf(stderr, "DIAGM %s @ %s\n", why.c_str(), p_.src_.where(p_.tokens_[now[b].start].pos).c_str());
                     if (why.compare(0, 8, "covered:") != 0) {
                         if (readBody_.count(now[b].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(now[b].start), "member", why);
                         else bodyKinds["unread|member"]++;
