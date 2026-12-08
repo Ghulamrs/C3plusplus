@@ -16018,3 +16018,26 @@ typed.sh 1,139 / 0 and run.sh 1,514 / 0, plain and flag; subst.sh 0 failed; comm
 (ExprPtr 2012), replay-residue rc 0, ide up to date; five Templates.cpp citations re-pointed (+13), not re-checked. Not run (the hour):
 subst.sh REF, identical four targets, exclusions --check after the re-point. Owed to Windows: names.sh for template-subst-memberprvalue,
 cl /W4 /WX, overload; clang's .expected. No accepted lines, no wave-expected rows.
+
+### R5: the 202 row - the read lays a class temporary's bound scalar prvalue (m8r5e42), 2026-12-09
+
+On m8r5e39's 75ff6f87 (REF main 98871874). layFrame's 'T' (a member-type class temporary) now lays, past its guard flag, one slot for
+each scalar prvalue argument its constructor binds by reference (Templates::prvaluesBound; the referent's type, in parameter order, as
+completeCall's bindReference lays it inside constructTemporary), and callArgTypes keeps m8r5e39's refusal for a class referent alone.
+The probe template-subst-memberprvalue's add() is now made: 8 members covered, frame 8 equal, made 8 equal (were 6, the 2 refused).
+The census then showed 62 frames apart, all include/map:97 - map<string,int/long/unsigned long>, map<Term,..>, map<pair<..>,int>: a
+pair<const K, V> whose destructor is implicit and non-trivial; the read's step 10 of 14 lays a slot no local names where the replay's
+10 of 13 gives one back ("f@17 f@96 e@96": the replay lays no block's cleanup slot there) - so that sub-shape is **refused by name**: "a
+class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays
+apart" (102). Of the 202, 26 are made; 102 the new name; the rest reach "a member that is no data member of a bound class reached by
+name; its object a local or parameter of no class" (86 in all). Next: why the replay lays no cleanup slot for map:97 with an implicit
+destructor where it does for Item's written one (the 102).
+-check census (over NEW's sources) REF: 102 rc 0, falling back 106,236, members 62,642, classes 82,082 / 0 replayed, frame differ 0
+(64,575), made differ 0 (129,150); NEW: the same falling back and members, frame differ 0 (64,601), made differ 0 (129,202), covered
+60,394 -> 60,420. **Without -check: REF 4,585 -> NEW 4,559, members 2,345 -> 2,319** (functions 963, defaults 565, member-templates
+375, sfinae 239, constexpr-ahead 98, each equal). Gates (Linux, g++ -Werror, NEW a0b24543 + the re-point): FULL self-compile stage 0
+102 of 102 (182 s); probe g++ = .expected, NEW right -O0/1/2 plain and flag (ledger 0); exclusions 0 uncited / 0 stale (five
+Templates.cpp citations re-pointed, +11), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0,
+ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 under the flag at -O0 and -O2; "4 counts are below
+the record" in bodies self, not re-recorded). Not run (the hour): REF subst.sh, run.sh/typed.sh plain on REF, identical four targets.
+Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
