@@ -16013,5 +16013,8 @@ m8r5e38's 105 + 97 are one row of 202 under the new name (map:99 insertUnique, u
 read's slot for a scalar prvalue's reference temporary inside a class temporary passed as an argument, as the replay does.
 -check census NEW = REF (over NEW's sources): 102 rc 0, falling back 106,233, members 62,640, classes 82,082 / 0 replayed, frame
 differ 0 (64,573), made differ 0 (129,146). Without -check: REF 4,585 (members 2,345, functions 963, defaults 565, member-templates
-375, sfinae 239, constexpr-ahead 98); NEW: see the gates line. Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX,
-overload; clang's .expected. No accepted lines, no wave-expected rows.
+375, sfinae 239, constexpr-ahead 98); NEW the same, every part. Gates (Linux, g++ -Werror, NEW): FULL self-compile stage 0 102 of 102;
+typed.sh 1,139 / 0 and run.sh 1,514 / 0, plain and flag; subst.sh 0 failed; comments 0 over, memory-gate lower, ast-residue rc 0
+(ExprPtr 2012), replay-residue rc 0, ide up to date; five Templates.cpp citations re-pointed (+13), not re-checked. Not run (the hour):
+subst.sh REF, identical four targets, exclusions --check after the re-point. Owed to Windows: names.sh for template-subst-memberprvalue,
+cl /W4 /WX, overload; clang's .expected. No accepted lines, no wave-expected rows.
