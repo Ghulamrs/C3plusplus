@@ -47,8 +47,8 @@ template <class K>
 struct Tree {
     Link *items;
     int n;
-    void add(K k) { items[n].key = k; n++; }
-    Link *findLink(const K &k) { for (int i = 0; i < n; i++) if (items[i].key == k) return &items[i]; return items + 4; }
+    void add(K k) { items[n].key = (int)k; n++; }
+    Link *findLink(const K &k) { for (int i = 0; i < n; i++) if (items[i].key == (int)k) return &items[i]; return items + 4; }
     Iter<K> end() { return Iter<K>(items + 4); }
     Iter<K> find(const K &k) { return Iter<K>(findLink(k)); }
 };
