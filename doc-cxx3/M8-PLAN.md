@@ -15431,3 +15431,28 @@ the flag: x86_64-windows + x86_64-linux 10,089 compared, arm64-darwin + tms6747 
 the .expected; NEW right -O0/1/2 plain and flag; its census falls back 3 (members 1, constexpr-ahead 2 - which member not read).
 Kept. **Owed:** the subst ceiling re-recorded (SUBST_RECORD=1); the probe's clang .expected; cl, names.sh, overload.sh (Windows). No accepted lines, no
 wave-expected rows.
+## R5: the constexpr-ahead row (m8r5k8, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Windows only (cl); log `boxkit/m8r5k8-handover.md`, scripts `boxkit/m8r5k8-{wb,ws,wr}.sh` (m8r5k3's).
+**DIAG -check census of REF (x86_64-windows, over one tree's 102 sources):** falling back 105,984, **constexpr-ahead 672**; classes
+81,667 / 0 replayed, frame and made differ 0. By the read return: 347 `n != 0 ? n->height : 0` (__tree:230), 141 `size_` (vector:154),
+50 + 25 calls (string:486, :224), 39 `==` (vector:155, string:133), 22 OptCore.h:246, 19 `!=`, 15 `npos`, 8 `len_`. **None is a
+constexpr function:** each is an inline member a const integer local's initialiser calls (`const int l = height(n->left)`), which the
+fold asks ahead (instantiateForConstant) and which can never fold - REF replayed it only for the attempt, because an ahead body never
+reached the member door's typing (memberShape runs in instantiatePending's batch alone). Made: `aheadShaped` types the ahead body as
+its batch would (memberShape, `bound_`, `memberMade_`; not under -check, which replays as the batch does), so madeMember makes it from
+its read; `countAhead` counts only a body replayed. A constexpr member function is made too where its one `return` folds on the
+typed tree (`madeConstant`: foldUnder's operators over constantOf's leaves and int literals, a `sizeof` unsigned), kept as a
+ConstexprFn with `made`/`madeValue` - no Ast node; else refused by name ("a constexpr member, whose constant the definition's path
+keeps: " a constructor's steps / a return type other than an integer / no bound read / a body other than one return of a value / a
+return the typed tree folds to no constant / an unsigned value past long long's). **THE MEASURE (x86_64-windows, NEW 89388264,
+without -check, the same sources, 102 units): constexpr-ahead 672 -> 127 (-545); falling back 10,329** (REF's 672 is its -check
+census's; every earlier entry has the door equal with and without -check) (members 7,804, functions
+972, defaults 807, member-templates 377, sfinae 242); classes 81,667 / 0 replayed, frame and made differ 0. Templates.cpp rc 1 on
+REF's DIAG and NEW alike. **REF without -check and NEW with -check are owed** (another lane's census held the box 07:20-07:36).
+Probe template-subst-constexprahead (array bounds, an enumerator, a case label from a class template's constexpr members; .expected
+= the box's clang, LEDGER 0): 12 of 12 = clang on REF and NEW, plain and `-templates=subst`, -O0/1/2 GNU and MASM; .s under the flag
+= plain; its constexpr-ahead 7 -> 5, members 3 -> 1. **Gates (Windows, NEW):** cl /W4 /WX 0 warnings; run.sh rc 0, no FAIL, plain and
+under the flag; exclusions --check 0 uncited, 0 stale (Templates.cpp citations +91, Constexpr.cpp +1); ast-residue below its
+baseline. **Owed:** overload.sh and typed.sh both ways, names.sh; to Linux: identical four targets both ways, the x86_64-linux
+censuses, the FULL self-compile, g++ -Werror, subst.sh with the ceiling, comments, static gates. No accepted lines, no wave-expected rows.
