@@ -15693,3 +15693,22 @@ flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-w
 10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
 subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
 no wave-expected rows.
+
+## R5: a member call on a bound class that names no member function of it (m8r5e16)
+
+m8-r5e16 at main 1730d327 (= **REF**, w80 landed; g++ builds), Linux only; log `boxkit/m8r5e16-handover.md`, scripts
+`boxkit/m8r5e16-{ship,chain,gate}.sh` (m8r5e9's). **REF -check census (x86_64-linux, 102 rc 0): falling back 106,023, members 62,504;
+classes 81,713 / 0, frame and made differ 0.** Members by first reason: 714, 370, 306, 302, 247, 246 held; **245 "a member call on a
+bound class that names no member function of it"** (35 each in Builder, BuilderCopy, CompleteObject - the units under Lowering.h's
+35 `std::function` signatures): `function(const function &o)`'s `o.manage_(__fn_clone, o.target_)` (functional:65), a call through
+a data member that points to a function. Made: **pointerMemberCallee** (a scalar-only, non-variadic pointer-to-function data member
+of a bound class) - the walk leaves the callee to the Member case and holds the call asked (the read's dependent record is no record),
+armUnder types it by the pointer's return, the Typer types it through the pointer (**Typer::pointerCall** drops the read's record).
+Probe `template-subst-fnmember` (`o.call_(a, b)`, `o->manage_(...)`, and the copy constructor's conditional; .expected = g++'s, LEDGER
+0): NEW right -O0/1/2 plain and under the flag; -check 3 covered, frame and made 3 equal; falling back 3 -> 1. **THE MEASURE (without
+-check, NEW 57bdee9f's 102 sources): REF 6,997 = NEW 6,997 (members 4,490 both; every part equal, classes 81,704 / 0)** - the 245
+copy constructors move to the held conditional row (`o.manage_ ? o.manage_(...) : 0`, a pointer and a null constant: w81's).
+**With -check (NEW): classes 81,713 / 0 replayed, frame differ 0 (62,318 equal), made differ 0 (124,636 equal); the 245 row gone,
+the conditional 306 -> 551; falling back 106,023 -> 106,025 (sfinae-trials 35,304 -> 35,306 under -check only, unexplained, owed).**
+**Owed (the hour):** FULL self-compile, run.sh and typed.sh both ways, subst.sh, identical four
+targets, static gates; clang's .expected; Windows (names.sh for the probe, cl). No accepted lines, no wave-expected rows.
