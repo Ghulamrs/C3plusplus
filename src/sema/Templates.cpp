@@ -3078,7 +3078,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool named = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
-            const bool pair = !named && n.kind == Kind::Binary && prvaluePair(id, s) != nullptr, binary = named || pair;
+            const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair;     // prvaluePair asks Binary itself
             const std::string &spelt = p_.syntaxTree_.text(id);
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
