@@ -28,6 +28,8 @@ template <class V> struct Pair2 {
         return got + spanOf(x).lo;
     }
     int peek(const V &x) const { return valueOf(larger(x)) + 1; }
+    Pair2 &grow(const V &x) { b = x; hits_ += 10; return *this; }
+    Pair2 &operator+=(const V &x) { return grow(x); }     // <string>'s `+=` over appendUnits: the bound class itself returned
 };
 
 int main() {
@@ -37,11 +39,15 @@ int main() {
         Pair2<D> pd(d1, d2);
         int p = pd.pick(d5);
         int q = pd.peek(d5);
-        printf("%d %d %d %d %d\n", p, q, pd.span_.lo, pd.span_.hi, pd.hits_);
+        printf("%d %d %d %d %d", p, q, pd.span_.lo, pd.span_.hi, pd.hits_);
+        (pd += d5) += d1;
+        printf(" %d %d\n", pd.b.v, pd.hits_);
     }
     Pair2<int> pi(3, 8);
     int r = pi.pick(6);
     int t = pi.peek(2);
-    printf("%d %d %d %d %d\n", r, t, pi.span_.lo, pi.span_.hi, pi.hits_);
+    printf("%d %d %d %d %d", r, t, pi.span_.lo, pi.span_.hi, pi.hits_);
+    (pi += 4) += 7;
+    printf(" %d %d\n", pi.b, pi.hits_);
     return 0;
 }
