@@ -16263,6 +16263,12 @@ O0-2 gnu+masm; -check find's shape covered, frame/made equal; substr/tail on the
 class template is refused ("'template' is implemented, but not where a type was wanted") - met by the probe, not this row.
 names.sh: x86_64-linux C1/D1 beside C2/D2 (.nonames); Windows 27 and arm64 22 names agree. overload.sh plain and flag 46
 agreed, 0 differed; typed.sh plain and flag 1127 passed, 0 failed, 46 untyped; exclusions 5 Templates.cpp citations +20.
-**Not measured (the hour; other lanes' censuses held the box 02:08-02:25, my census's wait refused at 40 polls, then GATE-WINDOWS-BUSY.txt):** the census NEW vs REF with and without
--check, run.sh both ways. **Owed:** those on Windows; Linux's censuses, FULL self-compile, g++ -Werror, subst.sh, identical
-four targets, the static gates.
+**Not measured by m8r5k26 (other lanes' censuses, then GATE-WINDOWS-BUSY.txt); measured by m8r5k28 (2026-12-09, branch
+m8-r5k28 at 37733bd8, log `boxkit/m8r5k28-handover.md`):** x86_64-windows census, both over NEW's 102 sources, REF c75efdee
+and NEW 37733bd8 built with cl /W4 /WX, 0 warnings. **Without -check: falling back REF 3,850 -> NEW 3,773 (-77): members
+2,308 -> 2,233 (-75), constexpr-ahead 87 -> 85; functions 965, member-templates 327, sfinae-trials 139, defaults 24 equal;
+classes 81,296 made, 0 replayed, both.** With -check, NEW = REF: 106,225 (members 62,652), classes 82,047 / 0 replayed, frame
+differ 0, made differ 0; the 73 row (string:197/217) is covered and gone, the 75 (string:182) now by its new name. Probe on
+NEW: 12/12 = clang, ledger 0, -check frame/made (2) equal, falling back 7 -> 6. exclusions 131 sites 0/0, lowering 554/95
+0/0, ast-residue lower than the baseline. run.sh -templates=subst on NEW rc 0 (no FAIL). **Owed:** Linux's censuses, FULL
+self-compile, g++ -Werror, subst.sh, identical four targets, the static gates.
