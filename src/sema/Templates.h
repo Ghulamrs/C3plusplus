@@ -18,6 +18,7 @@
 #include <vector>
 
 class Parser;
+namespace syntax { class Tree; }
 
 namespace sema {
 
