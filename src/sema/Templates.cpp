@@ -6446,7 +6446,8 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     p_.instantiatingParams_ = useParams;
     p_.instantiatingBinding_ = useBinding;
     p_.instantiatingValues_ = useValues;
-    p_.heldForSpecialization_.clear();
+    std::vector<Parser::PendingBody> outerHeld;
+    outerHeld.swap(p_.heldForSpecialization_);
     const bool wasDeferring = p_.deferSpecializationBodies_;
     p_.deferSpecializationBodies_ = true;
     Parser::StorageClass sc;
@@ -6457,24 +6458,34 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     const std::vector<std::string> outerStack = p_.namespaceStack_;
     if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     p_.readLayout_ = kept != nullptr;      // a read's class is laid out over its dependent members and bases
-    const Type *made = partial
-        ? p_.structOrUnionSpecifier(Kind::Struct, false)
-        : p_.specifiers(&sc, &quals);
-    p_.readLayout_ = false, lastReadEnd_ = p_.at_ - 1;     // the class's `}`
-    p_.namespaceStack_ = outerStack;
-    p_.angleSplit_ = outerAngle;
-    p_.classInstantiationTag_.clear();
-    p_.classInstantiationOf_.clear();
-    p_.instantiatingArgs_ = outerArgs;
-    p_.instantiatingNamespace_ = outerNamespace;
-    p_.instantiatingParams_ = outerParams;
-    p_.instantiatingBinding_ = outerBinding;
-    p_.instantiatingValues_ = outerValues;
-    hidden.reset();
-    p_.classStack_.swap(outerClasses);
-    p_.currentClass_ = outerCurrent;
-    p_.inlineOwner_ = outerInline;
-    p_.deferSpecializationBodies_ = wasDeferring;
+    const auto back = [&]() {     // the class around this one gets its state back on both ways out (R5: a refused trial's throw, chrono:55)
+        p_.readLayout_ = false;
+        p_.namespaceStack_ = outerStack;
+        p_.angleSplit_ = outerAngle;
+        p_.classInstantiationTag_.clear();
+        p_.classInstantiationOf_.clear();
+        p_.instantiatingArgs_ = outerArgs;
+        p_.instantiatingNamespace_ = outerNamespace;
+        p_.instantiatingParams_ = outerParams;
+        p_.instantiatingBinding_ = outerBinding;
+        p_.instantiatingValues_ = outerValues;
+        hidden.reset();
+        p_.classStack_.swap(outerClasses);
+        p_.currentClass_ = outerCurrent;
+        p_.inlineOwner_ = outerInline;
+        p_.deferSpecializationBodies_ = wasDeferring;
+    };
+    const Type *made = nullptr;
+    try {
+        made = partial ? p_.structOrUnionSpecifier(Kind::Struct, false) : p_.specifiers(&sc, &quals);
+    } catch (...) {
+        back();
+        p_.heldForSpecialization_.swap(outerHeld);
+        if (kept == nullptr) unbindTemplateParameters(undo);
+        throw;
+    }
+    lastReadEnd_ = p_.at_ - 1;     // the class's `}`
+    back();
     bodies->swap(p_.heldForSpecialization_);
 
     if (kept == nullptr) unbindTemplateParameters(undo);
