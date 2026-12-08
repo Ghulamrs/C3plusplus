@@ -15796,3 +15796,25 @@ copy constructors move to the held conditional row (`o.manage_ ? o.manage_(...) 
 the conditional 306 -> 551; falling back 106,023 -> 106,025 (sfinae-trials 35,304 -> 35,306 under -check only, unexplained, owed).**
 **Owed (the hour):** FULL self-compile, run.sh and typed.sh both ways, subst.sh, identical four
 targets, static gates; clang's .expected; Windows (names.sh for the probe, cl). No accepted lines, no wave-expected rows.
+
+## R5: a 'conditional' of a pointer and a null pointer constant (m8r5e18)
+
+m8-r5e18 at 7350b1f3 = main 9254b804 (**REF**, w81 landed) + m8-r5e16; Linux only, g++; log `boxkit/m8r5e18-handover.md`,
+scripts `boxkit/m8r5e18-{ship,chain,gate}.sh` (m8r5e16's). m8-r5e16 made `o.manage_(__fn_clone, o.target_)` (functional:65); its
+245 copy constructors then stood on `o.manage_ ? ... : 0`, the pointer-and-literal-0 part m8r5e10 left refused by name. Made:
+**Templates::pointerBesideNull** ([expr.cond]/7: a pointer arm beside a literal 0 or a nullptr_t is the pointer's type) in the
+Typer's Conditional, conditionalShape (shape "a pointer arm and a null pointer constant") and conditionalArgument;
+**Templates::zeroLiteral** is the one reading of a literal 0 (zeroLiterals asks it); the lowering's conditional already took the
+null constant (isNullConstant). The refusal left is "a pointer and a scalar that is no null pointer constant". Probe
+`template-subst-condnull` (0 on either side, nullptr, a const pointee, a local initialised by one; .expected = g++'s, LEDGER 0):
+NEW right -O0/1/2 plain and under the flag; -check 5 covered, frame and made equal, 1 refused by name (the nullptr arm armUnder does
+not type); `template-subst-fnmember` now 4 of 4 covered. **THE MEASURE (without -check, x86_64-linux, 102 rc 0 over NEW's sources):
+REF 6,029 -> NEW 5,781 (-248); members 3,539 -> 3,291; every other part equal (functions 963, defaults 809, member-templates 375,
+sfinae 239, constexpr-ahead 104; classes 81,712 / 0).** **With -check: 0 replayed (81,721), frame differ 0 (63,253 -> 63,501 equal),
+made differ 0 (126,506 -> 127,002); covered 59,073 -> 59,321 - the 245 row and REF's 3-row pointer-and-null gone, no row added;
+falling back 106,051 and sfinae-trials 35,316 equal REF** (m8r5e16's +2 sfinae-trials under -check, measured against 1730d327, is
+not there over 9254b804 - nothing to fix at this base). Static gates on the final tree: exclusions 0 uncited / 0 stale (five
+Templates.cpp citations +30), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to
+date; g++ -Werror build rc 0. **Owed (the hour):** run.sh and typed.sh both ways, subst.sh (probe line), identical four targets both
+ways; clang's .expected; Windows: names.sh for the probe (.nonames if needed), cl /W4 /WX, overload. No accepted lines, no
+wave-expected rows.
