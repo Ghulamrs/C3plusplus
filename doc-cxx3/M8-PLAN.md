@@ -15936,3 +15936,26 @@ Static gates at 41915fae: exclusions 131 sites 0/0, comments 0, memory-gate lowe
 replay-residue 15, ide up to date. **Not run (owed):** FULL self-compile, run.sh both, typed.sh both, subst.sh both, identical
 four targets (src/ equals m8-r5e24's, which m8r5e24 measured under -check only); Windows: names.sh/cl/overload.sh for
 m8r5e24's probe template-subst-durationconv.
+
+## R5: the `::type` defaults row (m8r5e28, m8r5e30, 2026-12-08)
+
+Branch m8-r5e30 = m8-r5e28 7e2db689 (REF = main c3f0612d), Linux only (g++); logs `boxkit/m8r5e28-handover.md`,
+`boxkit/m8r5e30-handover.md`, scripts `boxkit/m8r5e30-{ship,chain,gate}.sh`. **The stop (m8r5e28, 7e2db689):** a member template's
+`enable_if<C<F, X<T> >::value>::type` default lost its pattern at the class layer - templateUnder's DependentMember sent the id
+down Declared, which cannot fold a value over the member's own F; at Pattern such an id is laid at Pattern and stays a
+`dependentMember`; the trial leaf takes a class's enumerator (m8r5e26's 41915fae, reached now). Probe
+template-subst-enableifmember (.expected g++'s - no clang on the box). **Census WITHOUT -check, x86_64-linux, falling back
+5,324 -> 4,939; defaults 810 -> 425** (405 "the declaration's read refused it", 20 "read inside a class"; the `::type` row's 385
+gone: 139 made, 246 a failed substitution); members 2,838, functions 963, member-templates 376, sfinae 239, constexpr-ahead 98
+= REF's; classes 82,077 / 0 replayed. **Under -check (m8r5e30, dceb4df1):** the read's member template now carried the default
+the concrete class's replay leaves to its use, and templateSame held 5,360 member bodies replayed ("its parameter's default";
+frame equal 64,077 -> 59,770). templateSame agrees when the replay's default is null with a reason; **-check census NEW = REF
+exactly**: 102 rc 0 (Driver.cpp included), frame differ 0 (64,077 equal), made differ 0 (128,154), falling back 106,191 by
+every part, member and default reason files identical. Gates: static at dceb4df1 (exclusions 131 sites 0/0 - five Templates.cpp
+citations re-pointed, comments 0, memory-gate lower, ast-residue rc 0 ExprPtr 2012, replay-residue 15, ide up to date); at
+9f65999d (src/ = dceb4df1's but templateSame, a check-only function): FULL self-compile 102/102, run.sh plain and subst 1512/0,
+typed.sh both 1137/0. subst.sh: the probe's bodies (+19 functions, +22 class-members, +10 member-templates, +1 partial-members;
+one more functions shape at a location already recorded) - the cases ceiling re-recorded. **Not run (owed):** identical
+plain/subst four targets (stopped for the -check fix), clang's .expected for template-subst-enableifmember; Windows:
+names.sh/cl/overload.sh for template-subst-enableifmember and template-subst-durationconv. Next: split the 405 "the
+declaration's read refused it".
