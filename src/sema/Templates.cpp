@@ -2029,7 +2029,7 @@ const Type *Templates::overReadObject(syntax::NodeId member, const Substituted &
         return nullptr;
     const Type *t = need(s, r->second.type).type;
     if (t != nullptr && t->isReference()) t = t->referent();
-    return t != nullptr && !p_.dependentType(t) && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && !t->isVolatile() ? t : nullptr;
+    return t != nullptr && !p_.dependentType(t) && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() ? t : nullptr;
 }
 
 // R5-b: `o.b.m`, `o.p->m` or `o.v[i].m` - its object `inner` a data member of a bound class reached as substShape's Member
