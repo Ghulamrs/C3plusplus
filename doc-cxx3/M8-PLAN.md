@@ -16343,3 +16343,31 @@ plain, overload.sh both ways, names.sh for the probe, REF -check over these sour
 106,230 / 0 replayed, frame 0, made 0).
 Owed to Linux: the FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror, static gates,
 the x86_64-linux censuses.
+**m8r5k27's owed Windows checks (lane m8r5k29, on 33ac1c9d):** overload.sh plain and -templates=subst 46 agreed, 0 differed;
+names.sh retlocal and convcand 1 passed each; convlocal failed on all three targets (cxx1 emits Str's copy constructor, which
+clang's NRVO never calls - m8r5k25's nrvoNamed rule) and has its `.nonames` (5fac6f8e), 1 passed after. run.sh plain: see below.
+
+## R5: memory:53's `(bool)a`, a cast over a class lvalue by its conversion function (m8r5k29, 2026-12-09)
+
+Branch m8-r5k29 at m8-r5k27 33ac1c9d; REF = main c75efdee (w84), Windows only (cl); log `boxkit/m8r5k29-handover.md`, scripts
+`boxkit/m8r5k29-{wb,ws,wr}.sh`. **The row (functions at REF, not held):** the 55 "a pack bound by name" are make_owned (src/Owned.h),
+whose body is `std::forward<A>(args)...` - the parked explicit-argument row - so the next, **42 "a cast over an operand the typed
+tree does not type a scalar; C-style to a scalar"**, include/memory:53's `operator!=(const unique_ptr<T> &, nullptr_t)` returning
+`(bool)a`. **The change (src/sema/Templates.cpp, .h, Typing.cpp):** the function door's valueCast asks Templates::classCast for a
+class operand: a name, made by the conversion function Parser::conversionFunction chooses for a cast (explicit taken), declared in
+the operand's own class, public, non-virtual, unqualified, not deleted, giving the cast's type by value, const where the operand
+is - held in Bound::converts (the function type with `this` first) and answered by Typer::conversionCall to the lowering's
+convertedCast, as the parser's conversionCalls_ answers a plain body; the made body marks it used. Anything else keeps a named
+refusal. **Probe template-subst-classcast** (Box<T>'s explicit `operator bool`, Cnt<T>'s `operator int`; .expected = the box's
+clang 19.1.5): 12 of 12 plain and -templates=subst O0-2 gnu+masm; -check 4 functions covered, frame 4 equal, made 4 equal; .s
+subst = plain at all six; no -check falling back 12 -> 8 (functions 4 -> 0). names.sh: x86_64-windows 13 and arm64-darwin 17
+names agree; x86_64-linux the inline C1 forms (`.nonames`). cl /W4 /WX 0 warnings. EXCLUSIONS: five Templates.cpp citations +20.
+**THE MEASURE (x86_64-windows census WITHOUT -check over REF c75efdee's 102 sources, rc 0 each): falling back REF 3,850 -> NEW
+3,526 (-324); functions 965 -> 680 (m8r5k27's tree 722: -42, this row); members 2,272, member-templates 327, sfinae 139,
+constexpr-ahead 84, defaults 24 as m8r5k27's - no part above REF's** (REF's census is m8r5k27's of 02:07, the same REF binary
+over the same sources; this lane's re-run was stopped for time). **WITH -check, NEW over the same sources:** 106,225 (members 62,652,
+functions 5,143 - m8r5k27's totals), classes 82,047 / 0 replayed, frame differ 0, made differ 0, frame/made equal 4,463 / 4,463
+(m8r5k27's 4,421: +42); the 42 leave the function door's rows. exclusions --check 131 sites 0 uncited / 0 stale, lowering 554/95 =
+baseline; ast-residue lower than baseline. **Not run (the hour):** run.sh -templates=subst, typed.sh both ways and REF -check over
+these sources on Windows; run.sh plain as the handover records. Owed to Linux: the FULL self-compile (Sema's typing changed),
+run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror, static gates, the x86_64-linux censuses.
