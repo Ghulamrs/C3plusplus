@@ -1545,11 +1545,19 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
 std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
     std::vector<const Type *> argTypes;
-    std::string why = callArgTypes(var, s, &calls, &argTypes, 0);
-    if (!why.empty()) return why;
-    const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
+    const syntax::NodeId a = p_.syntaxTree_.node(var).count == 1 ? p_.syntaxTree_.child(var, 0) : syntax::NodeId();
+    const std::map<std::uint32_t, std::size_t>::const_iterator k = a.valid() ? calls.find(a.v) : calls.end();
+    const Type *r = k != calls.end() ? p_.lookup_.functions_[k->second].returns : nullptr;
     const Signature *f = nullptr;
-    if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros)).empty()) return why;
+    std::string why;
+    // `T x(std::move(v))`: an xvalue of its own class, built as memberConstructor's moved member ([over.ics.rank]/3.2.3)
+    if (r != nullptr && r->isRValueReference() && r->referent()->unqualified() == cls) {
+        if (!(why = movedConstructor(cls, &f)).empty()) return why;
+    } else {
+        if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
+        const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
+        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros)).empty()) return why;
+    }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
         return "a class local over the parameters copied as bytes, with a destructor or the read's own constructor";
