@@ -15473,7 +15473,9 @@ are gone. **Probe** `template-subst-padlocal` (early returns, a nested scope, a 
 g++'s, no clang on the box): NEW = .expected -O0/1/2 plain and `-templates=subst`; `-check` 2 free + 1 member covered, frame and
 made equal. **Interim (25ff7e6a, the 'K' alone): without `-check` falling back 10,084 -> 8,928** (members 7,024 -> 5,876,
 functions 967 -> 965, sfinae 242 -> 239, member-templates 376 -> 373), but with `-check` frame differ 12 (a member's read logged no
-'K'); 3001c942 had frame differ 1,141 (push_back's 'H' and 'W' both laid). **43f36751: see the handover's last lines** for its
-`-check` census and the measure.
+'K'); 3001c942 had frame differ 1,141 (push_back's 'H' and 'W' both laid). **THE MEASURE (43f36751, x86_64-linux, over its 102
+sources, rc 0): without `-check` falling back REF 10,084 -> NEW 8,928 (-1,156): members 7,024 -> 5,876, functions 967 -> 965,
+sfinae-trials 242 -> 239, member-templates 376 -> 373**; defaults 805, constexpr-ahead 670 equal - no part above REF's; classes
+81,703 made / 0 replayed. With `-check`: **frame differ 0** (61,427 equal), **made differ 0** (122,854 equal), 0 replayed; the row gone.
 **Not run (the hour):** FULL self-compile, run.sh both, typed.sh both, subst.sh, identical four targets both ways, static gates;
 Windows (owed, named): cl /W4 /WX, names.sh, overload.sh, the Microsoft frame (no 'W' slot there); clang's .expected.
