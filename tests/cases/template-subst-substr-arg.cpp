@@ -1,8 +1,11 @@
 // R5 (m8r5k26): <string>'s substr - `return Str(p() + pos, n > have ? have : n);`, a class temporary of a member type whose
 // first argument is a built-in `+` over a call the body chose, beside a constructor template over two iterators that deduction
-// drops; the second a conditional. Made from the typed tree; the ledger balances.
+// drops (refused by name: its landing pads); find's `lib::same(p() + i, s, n)` across a using-declaration, made. Ledger 0.
 #include "lifetime.h"
 #include <cstring>
+
+namespace raw { inline int same(const void *a, const void *b, unsigned n) { return std::memcmp(a, b, n); } }
+namespace lib { using raw::same; }
 
 template <class C> struct Str {
     C buf_[32];
@@ -22,6 +25,11 @@ template <class C> struct Str {
         return Str(p() + pos, n > have ? have : n);
     }
     Str tail(unsigned pos) const { return Str(p() + pos, len_ - pos); }
+    int findAt(const C *s, unsigned n) const {
+        for (unsigned i = 0; i + n <= len_; i++)
+            if (lib::same(p() + i, s, n * sizeof(C)) == 0) return (int)i;
+        return -1;
+    }
 };
 template <class C> Str<C>::Str(const C *s, unsigned n) : len_(n) {
     std::memcpy(buf_, s, n * sizeof(C));
@@ -43,7 +51,7 @@ int main() {
         const char w[] = "xyz";
         Str<char> r(w, w + 3);
         Str<char> q = r.substr(1, 1);
-        printf("%s %s\n", r.buf_, q.buf_);
+        printf("%s %s %d %d %d\n", r.buf_, q.buf_, s.findAt("def", 3), s.findAt("h", 1), r.findAt("q", 1));
     }
     return 0;
 }
