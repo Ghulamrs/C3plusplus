@@ -20,19 +20,22 @@ struct Pos { Link *at; Link *before; int bucket; };
 template <class V> struct Table {
     Link head_;
     unsigned size_;
+    Link *last_;
     Iter linkNew(Link *made, int h) { made->hash = h; made->next = head_.next; head_.next = made; size_++; Iter i; i.at = made; return i; }
     Pos placeNew(Link *made, int h) { Pos p; p.before = head_.next; linkNew(made, h); p.at = made; p.bucket = h % 7; return p; }
-    Iter insertNew(const V &v, int h) {
+    int insertNew(const V &v, int h) {
         Iter i = linkNew(new Node<V>(v), h);
         int seen = i.at->hash;
         size_ += seen > 100 ? 1 : 0;
-        return i;
+        last_ = i.at;
+        return seen + 1;
     }
+    int insertTmp(const V &v, int h) { return linkNew(new Node<V>(v), h).at->hash * 2; }
     int insertAt(const V &v, int h) {
         Pos p = placeNew(new Node<V>(v), h);
         return p.bucket + (p.before == 0 ? 10 : 20);
     }
-    V &value(Iter i) { return static_cast<Node<V> *>(i.at)->value; }
+    V &value() { return static_cast<Node<V> *>(last_)->value; }
     void clear() {
         while (head_.next != 0) { Link *l = head_.next; head_.next = l->next; delete static_cast<Node<V> *>(l); }
         size_ = 0;
@@ -45,17 +48,22 @@ int main() {
         Table<D> td;
         td.size_ = 0;
         D d1(1);
-        Iter i = td.insertNew(d1, 41);
-        printf("%d %u", td.value(i).v, td.size_);
+        int s = td.insertNew(d1, 41);
+        printf("%d %d %u", s, td.value().v, td.size_);
         int b = td.insertAt(d1, 30);
-        printf(" %d %u\n", b, td.size_);
+        printf(" %d %u", b, td.size_);
+        int t = td.insertTmp(d1, 3);
+        printf(" %d %u\n", t, td.size_);
         td.clear();
     }
     Table<int> ti;
     ti.size_ = 0;
-    Iter j = ti.insertNew(5, 200);
-    printf("%d %u", ti.value(j), ti.size_);
-    printf(" %d %u\n", ti.insertAt(6, 9), ti.size_);
+    int r = ti.insertNew(5, 200);
+    printf("%d %d %u", r, ti.value(), ti.size_);
+    int c = ti.insertAt(6, 9);
+    printf(" %d %u", c, ti.size_);
+    int u = ti.insertTmp(7, 4);
+    printf(" %d %u\n", u, ti.size_);
     ti.clear();
     return 0;
 }
