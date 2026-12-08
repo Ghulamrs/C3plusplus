@@ -2178,20 +2178,27 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
     return std::string();
 }
 
-// The casts valueCast held for their operand's call, and the member types' temporaries substShape held for an argument's call
-// (in the walk's order, an inner one first), asked once the walk and requestAll chose it; else the census's reason.
+// The casts valueCast held for their operand's call, and the member types' temporaries and class locals substShape held for an
+// argument's call (in the walk's order, an inner one first), asked once the walk and requestAll chose it; else the census's reason.
 std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls, const std::vector<std::uint32_t> &held) {
     for (std::size_t q = 0; q < held.size(); q++) {
         const syntax::NodeId id(held[q]);
         std::size_t chosen = 0;
         std::string why;
+        if (p_.syntaxTree_.node(id).kind == syntax::Kind::Var) {     // R5-e: a class local substShape held for its argument's call
+            why = ownedLocal(id, s, *calls, &chosen);
+            if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
+            if (chosen != static_cast<std::size_t>(-1)) (*calls)[id.v] = chosen;
+            continue;
+        }
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Call) continue;
         if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) return "a class temporary of a member type the walk held, which names none now";
         if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
         (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
     }
     for (std::size_t q = 0; q < held.size(); q++) {
-        if (p_.syntaxTree_.node(syntax::NodeId(held[q])).kind == syntax::Kind::Call) continue;
+        const syntax::Kind k = p_.syntaxTree_.node(syntax::NodeId(held[q])).kind;
+        if (k == syntax::Kind::Call || k == syntax::Kind::Var) continue;
         const std::string why = valueCast(syntax::NodeId(held[q]), s, calls);
         if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
     }
@@ -3273,6 +3280,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     for (std::size_t q = 0; q < owned.size(); q++) {     // R5-e: keyed by its `var` node (Typer::boundCall, localBuilt)
         std::size_t chosen = 0;
         const std::string why = ownedLocal(syntax::NodeId(owned[q]), s, *calls, &chosen);
+        if (why == NotChosen && castsHeld_ != nullptr) {     // `T x(f(a))`: f is chosen after the walk (requestAll), x then (castsAfter)
+            castsHeld_->push_back(owned[q]);
+            continue;
+        }
         if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
         if (chosen != static_cast<std::size_t>(-1)) (*calls)[owned[q]] = chosen;
     }
