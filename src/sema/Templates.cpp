@@ -2181,7 +2181,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const Substitution m = need(s, f.made);
     const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
     if (std::getenv("CXX1_DIAGM") != nullptr)
-        std::fprintf(stderr, "DIAGN %s readId=%d dep=%d inIds=%d -> %s complete=%d carried=%d\n", f.made->tag().c_str(), readId(f.made, nullptr, nullptr) ? 1 : 0,
+        std::fprintf(stderr, "DIAGM-N %s readId=%d dep=%d inIds=%d -> %s complete=%d carried=%d\n", f.made->tag().c_str(), readId(f.made, nullptr, nullptr) ? 1 : 0,
                      p_.dependentType(f.made) ? 1 : 0, readIds_.count(f.made) != 0 ? 1 : 0, m.type != nullptr ? m.type->tag().c_str() : "null",
                      u != nullptr && u->isComplete() ? 1 : 0, m.carried() ? 1 : 0);
     if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
