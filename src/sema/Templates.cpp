@@ -1543,9 +1543,11 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     const Type *cls = t->unqualified();
     std::vector<const Type *> argTypes;
     const std::vector<bool> zeros = zeroLiterals(st, call, 1);
-    const Signature *f = nullptr;
+    const Signature *f = nullptr, *own = cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
+    else if (own != nullptr && !own->used && st.text(st.child(call, 0)) == injectedName(cls->tag()))     // before its constructor's trials
+        *why = "a temporary of the injected-class-name whose destructor is not used yet, which the replay asks for";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
