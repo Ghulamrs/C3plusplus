@@ -15978,3 +15978,23 @@ ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date; g++ -Werro
 were held by others 18 min at the start):** identical four targets plain and under the flag vs REF, run.sh both ways (m8r5e18's
 1508/0 stand for code generation: this change touches only -check=typed's comparison), -check census NEW vs REF; clang's
 .expected; Windows: names.sh for template-subst-condnull and -fnmember, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
+
+## R5: a class temporary of a member type binding a scalar prvalue - map's `value_type(k, V())` (m8r5e38), 2026-12-09
+
+On m8r5e37's 32cd67d4 (`T()` a prvalue). constructorFor asks bindsAsItIs with `temporaries`: a `const T &` or `T &&` parameter
+binds a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5) - pair's best for `value_type(k, V())` is
+`(const T1 &, T2 &&)`. **x86_64-linux, falling back 4,585 -> 4,585 (members 2,345 -> 2,345; -check census = REF 98871874 in every
+part: 106,232, members 62,639, classes 82,082 / 0 replayed, frame differ 0 (64,572), made differ 0 (129,144)).** The 202 row passed
+the constructor and split in two at the next doors, both the same expression `insertUnique(value_type(k, V()), &made)` (map:99) /
+`insertNew(value_type(k, V()))` (unordered_map:69): 105 "a member call on a bound class over an argument the read does not type
+here (... returning an rvalue reference or nothing)" - a class temporary passed to a member call (Templates 9, C6xPipe 6, Classes 5);
+97 "a class temporary of a member type whose destructor is not public or not used yet" (4 -> 101; Templates 9, C6xPipe 4, Parser 4) -
+pair<const string, V>'s destructor not used there. Neither makes a body alone; next: a class prvalue as a member call's argument.
+Probe template-subst-mapindex (map and unordered_map operator[], and Table<K,V>'s `value_type(k, V())`; hand-written .expected =
+g++'s; NEW right -O0/1/2 plain and flag). **Found, not mended: a member body `value_type made(value_type(k, V()));` - a local
+direct-initialised from a member-type temporary - is unread under the flag ("expected ''", a class-members unread in subst.sh; REF not
+asked); the probe writes `const value_type made = value_type(k, V());`.**
+Gates (Linux, g++ -Werror): run.sh 1,513 / 0 plain and flag; typed.sh 1,138 / 0 both; FULL self-compile stage 0 102 of 102 (178 s);
+exclusions 0 uncited / 0 stale (five citations re-pointed), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012),
+replay-residue rc 0, ide up to date; subst.sh REF 0 failed. Owed to Windows: names.sh for template-subst-mapindex, cl /W4 /WX,
+overload; clang's .expected. No accepted lines, no wave-expected rows.
