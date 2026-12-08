@@ -5615,6 +5615,10 @@ void Templates::instantiatePending() {
                 const int startAlign = p_.frameAlign_;
                 const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
                 const int alignHad = had != p_.frameAligns_.end() ? had->second : 0;
+                std::vector<std::string> held;     // R5 (m8r5e41): a held body its const fold calls, made first, as madeMember makes it
+                if (bound != bound_.end() && !astTarget()) foldsHeld(sp.symbol, &held);
+                for (std::size_t h = 0; h < held.size(); h++)
+                    if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["a held callee the fold makes ahead, made before its caller"]++;
                 // What the replay does to the unit beyond its function, which a body made from the read must do alike.
                 const std::size_t fnsHad = p_.current_->functions.size(), declsHad = p_.lookup_.functions_.size();
                 const std::size_t specsHad = specializations_.size(), rootsHad = p_.definedBodies_.size();
