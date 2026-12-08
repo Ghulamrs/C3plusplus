@@ -15668,3 +15668,28 @@ Gates on 86d9fd95 (+ c9fef8eb's .expected, dd81cc5e's citations): cl /W4 /WX 0 w
 exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; **overload.sh not run** (a wave gate's GATE-WINDOWS-BUSY.txt from 08:16 to the lane's end; owed).
 **Owed:** the 713 row (a dependent member call returning a class: the made frame's slot for the returned class); Linux (Itanium's
 'H', the full self-compile). No accepted lines, no wave-expected rows.
+
+## R5: m8-r5k8 and m8-r5k6 joined over w79, gated on Linux (m8r5j2)
+
+m8-r5j2 at w79 66da2d9b (= **REF**, a g++ build): m8-r5k8 23925035 merged (0fc060e6), then m8-r5k6 9309ac1b (23420efd); conflicts in
+this file (both sides' entries kept), EXCLUSIONS (Templates.cpp's five citations re-pointed by text, ec1261c2) and placedAfter (w79's
+step-31c form, no Microsoft refusal, with m8-r5k6's `plain` road to boundClassNew). Log `boxkit/m8r5j2-handover.md`, scripts
+`boxkit/m8r5j2-{ship,chain,gate}.sh` (m8r5d25's; typed.sh under the flag through a wrapper, its `"$CXX1"` being one word).
+**The join's first gates found two faults, mended in eeb3c82a:** the FULL self-compile refused Templates.cpp (101 of 102) - m8-r5k8's
+constexprMade returned `*out = v, std::string()` ("a class copied on return from what is not an object"), now statements; memory-gate
+raw-pointers 89 -> 90 - m8-r5k6's classNewType named `const Type *was`, now `const auto &`; three citations (Constexpr.cpp:947,
+ParserExprNew.cpp 1726/1696) were the branches' own, lost to the merge.
+**THE MEASURE (x86_64-linux, `-templates=subst` over NEW eeb3c82a's 102 sources, rc 0 each), without `-check`: falling back REF
+8,448 -> NEW 6,997 (-1,451): constexpr-ahead 671 -> 126 (-545, m8-r5k8's), members 5,396 -> 4,490 (-906, both branches)**;
+functions 963, defaults 806, member-templates 373, sfinae-trials 239 equal - no part above REF's; classes 81,704 / 0 replayed both.
+**With `-check` (NEW): 106,023 (constexpr-ahead 671, as the door replays under -check), classes 81,713 / 0 replayed, frame differ 0
+(62,318 equal), made differ 0 (124,636 equal).** **Gates on eeb3c82a (Linux, g++):** -Werror build rc 0, no warning; FULL
+self-compile stage 0 102 of 102 (205 s); exclusions 131 sites 0 / 0 (lowering 554/95 0 / 0, arm64 4), comments 0 over, memory-gate
+lower than its baseline, ast-residue (ExprPtr 2012, node-refs 298), replay-residue (tokens 15), ide up to date; run.sh 1,502 passed,
+0 failed plain and under the flag; typed.sh 1,127 / 0 plain and under the flag (through a wrapper); subst.sh 0 FAIL (run and typed
+-O0/-O2 0 failed, self 102 of 102) - **2 counts below the record: the ceiling's re-record (SUBST_RECORD=1) owed**. Probes against g++
+(each g++ -O0/1/2 = its .expected): template-subst-constexprahead, -classnew, -classnew-link - NEW right -O0/1/2 plain and under the
+flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-windows + x86_64-linux -O0/1/2: under the flag
+10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
+subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
+no wave-expected rows.
