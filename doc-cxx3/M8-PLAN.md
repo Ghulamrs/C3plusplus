@@ -15712,3 +15712,30 @@ Gates on c7d51b6d (+ b59aed97's citations, c0d0193c's case): cl /W4 /WX 0 warnin
 exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; overload.sh plain 46/0, flag 46/0.
 REF overload.sh (m8r5k9's owed) plain 46/0, flag 46/0.
 **Owed:** the 332 row; Linux (Itanium's 'T' under -check, the full self-compile). No accepted lines, no wave-expected rows.
+
+## R5: a noexcept member's deduced call that may throw (m8r5e11, 2026-12-08)
+
+Base f3bf4a24 (w80, = **REF**), Linux only (g++); log `boxkit/m8r5e11-handover.md`, scripts `boxkit/m8r5e11-{ship,chain,gate}.sh`
+(m8r5e9's). **REF's row (`-check`, 102 rc 0; falling back 106,025, 0 replayed, frame/made differ 0): 247 = one shape in seven
+units, 35 each (Builder, BuilderCopy, CompleteObject, Driver, Lowering, MsShapes, Wrappers - a shared header's), + Overload 1,
+Templates 1.** Each is a noexcept member whose call a function template answers, its callee not noexcept: the read counted no
+call that may throw, so it laid no [except.spec]/9 wrap; the replay's wrapUp does. **Made (a00c8cd4):** memberShape sets
+`Bound::throws` in place of the refusal; madeWithoutReplay lays the frame, and where it laid no pads (no guard, no `G`, no owned
+destructor, the read none) - `throwsWrapped` - lays it again with wrapUp's pointer slot (`guardedFrame(frame, 1)`), and marks the
+made function as wrapUp does: hasLandingPads (step 33's `mayThrow_` with it), `typeIndexFor("")`, `noexceptWraps_` and
+`wrappedBodies_`, which the SSA lowering reads as `facts.noexceptWrap`. memberFrame (`-check`) asks the same and holds the frame and
+shell so made against the replay's. Microsoft keeps the refusal by name (wrapUp lays no wrap there; the frame there is owed).
+**With `-check` (NEW, 102 rc 0): the row gone, 247 more covered (58,139 -> 58,386); 0 replayed; frame differ 0 (62,319 -> 62,566
+equal), made differ 0 (124,638 -> 125,132 equal).** **THE MEASURE (x86_64-linux, `-templates=subst`, no `-check`, NEW's 102
+sources, rc 0): falling back REF 6,997 -> NEW 6,750 (members 4,490 -> 4,243)**; functions 963, defaults 806, constexpr-ahead 126,
+member-templates 373, sfinae-trials 239 equal - no part above REF's. Probe `template-subst-noexcept-throws` (Cell<int>, Cell<double>:
+three wrapped members, one beside a destructible local, one with a try; .expected = g++'s output, ledger 0): NEW right -O0/1/2 plain
+and flag; `-check` 6 members covered, frame/made equal, the try's 2 replayed; no `-check` members 0. **Gates (Linux, 76710e49):**
+g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102 (196 s); run.sh 1,503 passed, 0 failed plain and under the flag;
+typed.sh 1,128 / 0 plain and under the flag; subst.sh 0 failed, its 2 counts below the record the probe's, re-recorded
+(SUBST_RECORD=1): `door class-members bodies` 14,411 -> 14,416 (read 14,415), `door functions bodies` 4,255 -> 4,258 (read
+4,245); exclusions 131 sites 0 / 0 (five Templates.cpp citations re-pointed), comments 0 over, memory-gate lower, ast-residue rc 0
+(ExprPtr 2012), replay-residue (tokens 15), ide up to date. **Identical NEW vs REF -O0/1/2: x86_64-windows + x86_64-linux 10,233
+compared, 0 differ, under the flag and plain; arm64-darwin + tms6747 6,822, 0 differ, both ways.** **Owed to Windows:** cl /W4
+/WX, names.sh, overload.sh, the Microsoft census (the row refused there by name); clang's .expected. No accepted lines, no
+wave-expected rows.
