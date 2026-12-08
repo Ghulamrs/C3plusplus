@@ -4731,7 +4731,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     std::string name = f != nullptr ? f->name() : std::string();
     const bool cls = !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back()->isStructOrUnion();
     if (cls && (name == s.from.back()->tag() || name == "~" + s.from.back()->tag())) name = (name[0] == '~' ? "~" : "") + s.to.back()->tag();
-    // R5 (m8r5e43): internal as the replay's definition has it here - an unnamed namespace the read was not inside (SsaLoops' place)
+    // R5 (m8r5e43): internal as the replay's definition has it here, in an unnamed namespace the read was not inside
     const bool internal = f != nullptr && (f->isStatic() || p_.inUnnamedNamespace_);
     out->push_back(Function(name, returns, params, p_.oneStatement({}), size, internal, sret,
                             f != nullptr && f->isVariadic(), save, f != nullptr ? f->pos() : 0, locals));
@@ -4739,6 +4739,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     g.setBlocks(blocks, opens);
     g.setSymbol(sp.symbol);
     if (f == nullptr) return "no function read";
+    if (f->isStatic() && !p_.inUnnamedNamespace_)     // R5 (m8r5e43): SsaLoops.cpp's place<>, made outside its namespace
+        return "a function read internal (an unnamed namespace's) whose replay is defined outside it, with the linkage it has there";
     const Type *r = returnLeaf(f->returns());
     if (r != nullptr && r->dependentExpr() != nullptr) return "a decltype return, which the replay works out";
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
