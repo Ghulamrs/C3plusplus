@@ -13,6 +13,8 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
+#include <cstdlib>
 
 namespace sema {
 
@@ -609,6 +611,30 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             const std::size_t resume = p_.at_;
             std::vector<FrameEvent> *const wasLog = p_.frameLog_;     // its frame is its own: the caller's log takes none of it
             self.frameLog_ = nullptr;
+            if (std::getenv("CXX1_DIAGM") != nullptr) {     // DIAG (m8r5k8): the read return's shape, reverted
+                const syntax::Tree &st = p_.syntaxTree_;
+                const std::map<std::size_t, syntax::NodeId>::const_iterator rb = p_.tmpl_.readBody_.find(body.start);
+                std::string shape = constructor ? "a constructor" : "no read body";
+                std::size_t loc = 0;
+                if (!constructor && rb != p_.tmpl_.readBody_.end()) {
+                    const syntax::NodeId fn = rb->second;
+                    loc = st.node(fn).loc;
+                    std::uint32_t n = st.node(fn).count;
+                    while (n > 0 && st.node(st.child(fn, n - 1)).kind != syntax::Kind::Block) n--;
+                    shape = "no block";
+                    for (std::uint32_t q = 0; n > 0 && q < st.node(st.child(fn, n - 1)).count; q++) {
+                        const syntax::NodeId r = st.child(st.child(fn, n - 1), q);
+                        if (st.node(r).kind != syntax::Kind::Return) continue;
+                        shape = "return none";
+                        if (st.node(r).count == 0) break;
+                        const syntax::NodeId v = st.child(r, 0);
+                        shape = std::string("return ") + syntax::kindName(st.node(v).kind) + "/" + std::to_string(st.node(v).count) +
+                                (st.node(v).count > 0 ? std::string(" ") + syntax::kindName(st.node(st.child(v, 0)).kind) : std::string()) +
+                                " '" + st.text(v).substr(0, 30) + "'";
+                    }
+                }
+                std::fprintf(stderr, "DIAGM %s @ %s\n", shape.c_str(), loc != 0 ? p_.src_.where(loc).c_str() : symbol.c_str());
+            }
             self.tmpl_.countAhead(body.tag, constructor);
             self.replayInlineBodies(std::vector<Parser::PendingBody>(1, body));
             self.frameLog_ = wasLog;
