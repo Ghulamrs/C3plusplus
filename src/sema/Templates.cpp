@@ -1503,6 +1503,19 @@ static std::vector<bool> zeroLiterals(const syntax::Tree &st, syntax::NodeId cal
     return out;
 }
 
+// A class's name without its scope or template arguments: `std::function<bool (int)>` is `function`.
+static std::string injectedName(const std::string &tag) {
+    std::string::size_type end = tag.size();
+    for (int depth = 0; end != 0 && tag[tag.size() - 1] == '>'; ) {
+        end--;
+        depth += tag[end] == '>' ? 1 : tag[end] == '<' ? -1 : 0;
+        if (depth == 0) break;
+    }
+    const std::string name = tag.substr(0, end);
+    const std::string::size_type cut = name.rfind("::");
+    return cut == std::string::npos ? name : name.substr(cut + 2);
+}
+
 // R5-e: the type the bound class names `callee` by, a dependent-name callee the definition found nothing for, or null; R5-d
 // step 7: or a type-dependent callee the read resolved to nothing, its arguments not dependent (`iterator(&head_, &head_)`).
 const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
@@ -1510,10 +1523,13 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
     if (!named || st.node(callee).kind != syntax::Kind::Name ||
-        st.text(callee).find_first_of(":<") != std::string::npos || !st.foundSymbols(callee).empty() || s.to.empty() || s.to.back() == nullptr)
+        st.text(callee).find_first_of(":<") != std::string::npos || s.to.empty() || s.to.back() == nullptr)
         return nullptr;
     const Type *own = s.to.back()->isReference() ? s.to.back()->referent() : s.to.back();     // a member door's own class (readStands)
-    return own->unqualified()->isStructOrUnion() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    if (!own->unqualified()->isStructOrUnion()) return nullptr;
+    // R5 (m8r5e15): the injected-class-name, `function(o)` in a member of function<R(Args...)> ([temp.local]/1): the class itself.
+    if (st.text(callee) == injectedName(own->unqualified()->tag())) return own->unqualified();
+    return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
 }
 
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
@@ -1528,12 +1544,16 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     std::vector<const Type *> argTypes;
     const std::vector<bool> zeros = zeroLiterals(st, call, 1);
     const Signature *f = nullptr;
+    const bool injected = st.text(st.child(call, 0)) == injectedName(cls->tag());
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
+    if (injected && d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes
+        p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
         *why = "a class temporary of a member type whose destructor is not public or not used yet";
     if (why->empty()) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
@@ -5059,6 +5079,19 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
         return "a class member's mem-initialiser from an xvalue by a constructor not public, with defaults, or other than its move or copy";
     *chosen = &f;
     return std::string();
+}
+
+// `C(c)` for a const lvalue `c` of C: C's written `C(const C &)`, whose identity binding no template betters and a tie leaves
+// to it ([over.ics.rank]/3.2.6, [over.match.best]/1.6) - chosen with no template's trial. Null where there is none such.
+const Parser::Signature *Templates::constCopy(const Type *cls, const std::vector<const Type *> &argTypes) const {
+    const Type *a = argTypes.size() == 1 ? argTypes[0] : nullptr;
+    if (a == nullptr || !a->isReference() || a->isRValueReference() || !a->referent()->isConst() || a->referent()->unqualified() != cls) return nullptr;
+    const Signature *cc = p_.classes_.copyConstructorOf(cls);
+    const Type *p = cc != nullptr && cc->params.size() == 1 ? cc->params[0] : nullptr;
+    if (p == nullptr || !p->isReference() || p->isRValueReference() || !p->referent()->isConst() || p->referent()->unqualified() != cls ||
+        cc->access != Access::Public || cc->deleted || cc->fromTemplate || cc->variadic)
+        return nullptr;
+    return cc;
 }
 
 // A constructor template of `key` that deduces from the arguments is the replay's candidate, which the read does not rank yet.
