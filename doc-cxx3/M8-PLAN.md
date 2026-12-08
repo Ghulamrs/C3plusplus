@@ -15955,7 +15955,8 @@ every part, member and default reason files identical. Gates: static at dceb4df1
 citations re-pointed, comments 0, memory-gate lower, ast-residue rc 0 ExprPtr 2012, replay-residue 15, ide up to date); at
 9f65999d (src/ = dceb4df1's but templateSame, a check-only function): FULL self-compile 102/102, run.sh plain and subst 1512/0,
 typed.sh both 1137/0. subst.sh: the probe's bodies (+19 functions, +22 class-members, +10 member-templates, +1 partial-members;
-one more functions shape at a location already recorded) - the cases ceiling re-recorded. **Not run (owed):** identical
-plain/subst four targets (stopped for the -check fix), clang's .expected for template-subst-enableifmember; Windows:
+one more functions shape at a location already recorded) - the cases ceiling re-recorded, then 0 failed. Identical at dceb4df1
+vs REF, x86_64-windows and x86_64-linux -O0/1/2: plain 10,314 compared 0 differ, -templates=subst 10,314 0 differ. **Not run
+(owed):** identical arm64-darwin and tms6747 both ways, clang's .expected for template-subst-enableifmember; Windows:
 names.sh/cl/overload.sh for template-subst-enableifmember and template-subst-durationconv. Next: split the 405 "the
 declaration's read refused it".
