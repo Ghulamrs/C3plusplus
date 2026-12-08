@@ -7683,7 +7683,7 @@ const char *Templates::templateUnder(const TemplateDecl &mt, const std::string &
         if (p.defPattern != nullptr && p.type == nullptr && !p.isTemplate) {
             const Substitution d = substitute(both, p.defPattern, Pattern);
             p.defPattern = d.carried() ? d.type : nullptr;
-            if (!d.carried()) p.defUnread = "a member template's default whose class layer does not substitute";
+            if (!d.carried()) p.defUnread = d.why != nullptr ? d.why : "a member template's default whose class layer does not substitute";
         }
     out->layered = false;
     out->ownerTag = tag;

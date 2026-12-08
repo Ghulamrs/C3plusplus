@@ -1639,7 +1639,10 @@ void Parser::memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *
     for (std::size_t i = 0; i < mt.params.size(); i++) {
         TemplateParam &p = mt.params[i];
         if (p.defUnread != defaultInClass || p.type != nullptr || p.isTemplate || p.isPack) continue;
-        p.defUnread = nullptr;
+        bool member = false;     // a read reaching `X<..>::type` inside the class left the class's own name unread after it (chrono)
+        for (std::size_t t = p.defBegin; t < p.defEnd; t++) member = member || tokens_[t].is("::");
+        p.defUnread = member ? "a member template's default naming a member, read inside its class" : nullptr;
+        if (member) continue;
         const std::vector<TemplateParam> earlier(mt.params.begin(), mt.params.begin() + static_cast<std::ptrdiff_t>(i));
         p.defPattern = defaultReadAs(earlier, p, false, nullptr, &self);
     }
