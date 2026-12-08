@@ -15510,3 +15510,20 @@ Gates on c7d51b6d (+ b59aed97's citations, c0d0193c's case): cl /W4 /WX 0 warnin
 exclusions --check 131 sites 0 uncited 0 stale, outside 554 = baseline; ast-residue below baseline; run.sh plain rc 0 and flag rc 0; overload.sh plain 46/0, flag 46/0.
 REF overload.sh (m8r5k9's owed) plain 46/0, flag 46/0.
 **Owed:** the 332 row; Linux (Itanium's 'T' under -check, the full self-compile). No accepted lines, no wave-expected rows.
+
+## R5: the 332 row - a dependent-name call of a member returning a reference (m8r5k13, 2026-12-08)
+
+Base m8-r5k10 6c7c81af (= **REF**), Windows only (cl), log `boxkit/m8r5k13-handover.md`, scripts `boxkit/m8r5k13-{wb,ws,wr}.sh`.
+**The row split (a DIAG build, 34404843, reverted by 8c480209; its -check census over REF's 102 sources = REF's: 105,977, members
+62,444, classes 81,666 / 0, frame 0, made 0):** all 332 are one sub-shape - an lvalue reference to a class returned, `<string>`'s
+appendUnits (string:117 202, :113 86, :162 35, :145 4, :164 2) and replaceUnits/append (:361, :343, :345 one each), the
+`basic_string &` that `+=` returns. No union, no incomplete class reached it.
+**dependentMemberCall** (691ee050) takes an lvalue reference returned - its referent's lvalue ([expr.call]/11), no slot laid, as
+memberCallWith's R5-b rule; its referent a scalar or a complete non-union class. An rvalue reference is refused by name; the row's
+text is now "returning a union or a class the binding does not complete". Five Templates.cpp citations +3, each line read.
+**Probe `template-subst-depref-member`** (9a8e10eb: `V &smaller(x)` bound to int and to a class with a destructor, `Span &`, a
+const `const V &` from a const body, and `+=` returning `grow(x)` - the bound class by reference, string's shape).
+**Not measured: the wave gate m6dw80g held GATE-WINDOWS-BUSY.txt from 10:30 past this lane's hour**, so the probe, the census
+NEW against REF (with and without -check), run.sh, typed.sh, overload.sh and excl on 9a8e10eb never ran; f 90899151 built with
+cl /W4 /WX 0 warnings. **Owed:** the probe's .expected (the box's clang) and every gate above on Windows, then Linux (Itanium,
+the full self-compile). No accepted lines, no wave-expected rows.
