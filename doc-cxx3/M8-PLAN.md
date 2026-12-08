@@ -15917,8 +15917,8 @@ replayed both. **With -check: covered REF 59,893 -> NEW 60,033 (+140), frame dif
 both (128,148 / 128,428), classes 82,082 / 0 replayed both.**
 Gates: g++ -Werror build rc 0 (54ff33ba and 5d825c3b); FULL self-compile 102 of 102 (167 s); subst.sh on 54ff33ba: run -O0/-O2
 1,510 / 0, typed -O0/-O2 1,135 / 0, self 102 of 102, the one FAIL above - on 5d825c3b `subst.sh bodies self` 0 failed and run.sh
-plain 1,510 passed / 0 failed; identical
-NEW vs REF x86_64-windows + x86_64-linux -O0/1/2 10,296 compared, 0 differ plain and flag; probe P: NEW -O0/1/2 = g++ plain and
+plain 1,510 passed / 0 failed, under the flag 1,510 / 0, typed.sh 1,135 / 0 plain and flag; identical NEW vs REF -O0/1/2:
+x86_64-windows + x86_64-linux 10,296 compared, 0 differ plain and flag; arm64-darwin + tms6747 6,864 compared, 0 differ plain and flag; probe P: NEW -O0/1/2 = g++ plain and
 flag; static gates on 67c5af74 all rc 0.
 Results of the last box jobs are in the handover. **Owed:** clang's .expected (no clang++ on the Linux box); to Windows: names.sh
 for the joined probe, cl /W4 /WX, overload.sh, the Microsoft census. No accepted lines, no wave-expected rows.
