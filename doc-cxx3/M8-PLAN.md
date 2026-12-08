@@ -16267,3 +16267,24 @@ no ledger - a returned local's copies are elision-dependent): .expected = the bo
 inline C1/D1 forms, x86_64-linux). EXCLUSIONS: five Templates.cpp citations +1. **Owed:** REF's -check over the same sources;
 run.sh plain, typed.sh and overload.sh both ways, cl /W4 /WX on the final tree (f's log was cut by the build cap); to Linux the
 FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, the static gates.
+
+## R5: basic_string's operator+, a returned local over the parameters (m8r5k25, 2026-12-09)
+
+Branch m8-r5k25 at m8r5k23's b727e757 (REF = main c75efdee, src/ = 8210da43), Windows only (cl); log
+`boxkit/m8r5k25-handover.md`, scripts `boxkit/m8r5k25-{wb,ws,wr}.sh`. `Str<C> r(a); r += b; return r;` (include/string:521/526/531)
+is made from the typed tree in three parts. **The return (Templates::returnCopy):** a function door's local the replay's
+`Parser::nrvoNamed` (nrvoCandidate's token rule, split out; `basic_string<C> r` follows a `>`, so the replay never builds it in
+the caller's object) does not choose is copied as a parameter is (buildReturned's form 4, move before copy); the overRead
+refusal is lifted for it alone, and a local nrvoNamed chooses stays refused (NRVO). **`r += b`:** a compound assignment over
+a class lvalue is boundOperator's binary operator; operatorChosen's `selfRef` takes a member returning its own class by
+lvalue reference; Typer::boundWhat gives an Assign's record as a call (the lowering's operatorCalls already lowers it) and
+callsUsed notes the chosen operator used - without that the made body linked to an `operator+=` nobody instantiated, which
+frame/made equal did not see and the probe's link did. A compound assignment boundOperator refuses is refused by its own
+reason. **Probe template-subst-retlocal (f 106bea8d):** 12 of 12 = clang; -check 3 functions covered, frame 3 equal, made 3
+equal; .s subst = plain at -O0/1/2 gnu+masm; no -check falling back 13 -> 10 (functions 3 -> 0). cl /W4 /WX 0 warnings (five
+builds). run.sh -templates=subst 1493 passed, 0 failed. EXCLUSIONS: five Templates.cpp citations +9; excl and ast-residue as
+the handover records. **THE MEASURE (x86_64-windows census over REF's 102 sources): see the handover** - waited on another
+lane's census past the hour if absent. **Owed:** the census by part (REF and NEW, no -check) and -check NEW vs REF if the
+handover lacks them; run.sh plain, typed.sh and overload.sh both ways where the handover lacks them; names.sh for the probe
+(its .nonames stands); to Linux the FULL self-compile (the parser and Sema's typing changed), run.sh both, subst.sh with the
+ceiling, identical four targets, g++ -Werror, the static gates.
