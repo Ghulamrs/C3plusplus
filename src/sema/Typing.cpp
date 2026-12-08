@@ -531,15 +531,17 @@ void Typer::expectBraces(syntax::NodeId list, TypeId t, std::uint32_t first) {
     }
 }
 
-// **The copy held against its source** (M3b.0): the record, cast type, folded value and literal token the Typer put on
-// typed node `t` against the parser's maps for its syntax node - what is missing, or copied differently, by name.
 TypeId Typer::classNewType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t) {
     if (binding.empty() || !t.valid() || p.newFacts_.count(id) == 0 || p.tmpl_.bound_.at(binding).deletes.count(id) == 0) return t;
-    const Type *was = p.newFacts_.at(id).made, *now = p.tmpl_.bound_.at(binding).deletes.at(id).made, *rt = p.types_.type(t);
+    const auto &was = p.newFacts_.at(id).made;
+    const auto &now = p.tmpl_.bound_.at(binding).deletes.at(id).made;
     if (now == nullptr || was == nullptr) return t;
-    return rt == was ? TypeTable::id(now) : rt == p.types_.pointerTo(was) ? TypeTable::id(p.types_.pointerTo(now)) : t;
+    if (p.types_.type(t) == was) return TypeTable::id(now);
+    return p.types_.type(t) == p.types_.pointerTo(was) ? TypeTable::id(p.types_.pointerTo(now)) : t;
 }
 
+// **The copy held against its source** (M3b.0): the record, cast type, folded value and literal token the Typer put on
+// typed node `t` against the parser's maps for its syntax node - what is missing, or copied differently, by name.
 std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId t, const std::string &binding) {
     const TypedNode &n = tree.node(t);
     const std::uint32_t id = n.syntax.v;

@@ -4828,8 +4828,11 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
     if (!madeConstant(b->second, st.child(st.child(block, 0), 0), 0, &sized, &v)) return no + "a return the typed tree folds to no constant";
     const Type *t = r->unqualified();
     const int size = t->size(p_.target_);
-    if (t->isBool()) return *out = v != 0 ? 1 : 0, std::string();
-    if (size >= 8) return !t->isSigned(p_.target_) && v < 0 ? no + "an unsigned value past long long's" : (*out = v, std::string());
+    if (size >= 8 && !t->isBool() && !t->isSigned(p_.target_) && v < 0) return no + "an unsigned value past long long's";
+    if (t->isBool() || size >= 8) {
+        *out = t->isBool() ? (v != 0 ? 1 : 0) : v;
+        return std::string();
+    }
     const unsigned long long mask = (1ULL << (size * 8)) - 1;
     unsigned long long u = static_cast<unsigned long long>(v) & mask;
     if (t->isSigned(p_.target_) && (u >> (size * 8 - 1)) != 0) u |= ~mask;
