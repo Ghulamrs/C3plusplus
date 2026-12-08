@@ -2763,9 +2763,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
-    const Type *rt = f.returns;     // a class returned is the call's temporary, as memberThisCall's (R5-f)
-    if (!(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
-        return "a dependent-name call of a member returning a reference, an incomplete class or a union";
+    if (!(f.returns->isVoid() || f.returns->isScalar())) return "a dependent-name call of a member returning a class or a reference";
     for (std::size_t q = 0; q < f.params.size(); q++)
         if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
     if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
