@@ -4590,6 +4590,18 @@ bool Templates::madeMember(const PendingBody &body) {
     return false;
 }
 
+// R5 (m8r5k8): a body a constant asks for ahead of its batch, typed as the batch's member door types it (memberShape), so
+// madeMember may make it from its read; under -check=templates it replays, as the batch's do.
+void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
+    const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(sp.key);
+    if (!substitute_ || checkBodies_ || c == coveredClass_.end() || body.which >= p_.lookup_.functions_.size()) return;
+    Bound made;
+    freshFunctor_ = false;
+    if (memberShape(sp, body, c->second, &made).compare(0, 8, "covered:") != 0) return;
+    bound_[p_.lookup_.functions_[body.which].symbol] = made;
+    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, c->second);
+}
+
 // R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding (constantOf), made from
 // its read; what folds to no constant, a constructor's steps, and a value no integer return holds replay, by name.
 std::string Templates::constexprMade(const PendingBody &body, const std::string &symbol, long long *out) const {

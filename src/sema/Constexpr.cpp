@@ -596,6 +596,7 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             bodies.erase(bodies.begin() + static_cast<std::ptrdiff_t>(b));
             self.lookup_.functions_[body.which].used = true;
             const Parser::Specialization sp = p_.tmpl_.specializations_[i];
+            self.tmpl_.aheadShaped(sp, body);     // R5 (m8r5k8): typed as its batch would, so madeMember may make it
             std::vector<Shadow> undo;
             const Templates::DoorAt ahead(&self.tmpl_, "constexpr-ahead");
             self.tmpl_.bindTemplateParameters(sp.params, sp.binding, sp.values, sp.packs, &undo);
