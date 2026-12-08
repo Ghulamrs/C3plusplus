@@ -348,7 +348,9 @@ private:
     bool defaultTemplateArgument(const TemplateDecl &decl, std::size_t i,
                                  std::vector<const Type *> *binding, std::vector<long long> *values, bool deduced = false);
     const Type *typeDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool makesNothing);     // R2, 4b
-    const Type *defaultReadAs(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, long long *value);
+    const Type *defaultReadAs(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, long long *value,
+                              const std::vector<const Type *> *stand = nullptr);
+    void memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *> &self);     // R5: a member template's type defaults
     void otherDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, bool folds, const std::string &spelled);
     // Reads the initialiser to learn its type, puts the tokens back, and
     // answers the declared type with `auto` replaced.

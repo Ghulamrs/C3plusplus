@@ -15857,3 +15857,46 @@ ExprPtr 2012, replay-residue 15, ide); FULL self-compile 102 of 102; run.sh 1,50
 **Owed:** those gates re-run on eaeb347e; subst.sh both; identical four targets plain and flag; clang's .expected; to Windows:
 names.sh for the probe, cl /W4 /WX, overload. Next: a made body's returned call of a class (returnBuilt_). No accepted lines, no
 wave-expected rows.
+## R5: the defaults row - a member template's type default (m8r5d26, 2026-12-08)
+
+Base main fd58f2b3 (= **REF**), Linux only (g++); log `boxkit/m8r5d26-handover.md`, scripts `boxkit/m8r5d26-{ship,chain,gate}.sh`.
+**The census of REF (`-check`):** defaults 975, ONE first reason - "replayed: a type: read inside a class or a pattern, its
+parameters numbered apart" (all "a type, deduced"): `typeDefaultRead` refused every default read in a class, `defaultMade` every
+member template's. **What changed:** `Parser::memberDefaultsRead` reads a member template's type default once in its class, its own
+parameters standing as the pattern read's `self` (after the class's in a class read; from 0 where the class binding holds no
+stand-in); `templateUnder` substitutes the class layer, else keeps the substitution's reason; `defaultMade` refuses a layered decl
+alone. **A default holding `::` is refused by name** ("a member template's default naming a member, read inside its class"): its read
+inside class `duration` left `duration` unread after it (include/chrono:61, Driver.cpp rc 1) - the leak not found in the hour.
+**THE MEASURE (x86_64-linux, no -check, 102 rc 0): NEW falling back 10,306, defaults 806 - every one the `::` shape** (the library's
+`class = typename enable_if<..>::type`); **REF over the same sources 10,306, every part equal** (members 7,241, functions 970,
+member-templates 377, sfinae-trials 242, constexpr-ahead 670, defaults 806; classes 81,700 / 0 both). So the self-host row is the enable_if shape
+whole, and this change makes none of it; the probe `template-subst-memberdefault` (`class R = T`, `class P = U *`, a plain
+class's two) makes 7 defaults, replays 2 (its enable_if ones); g++ prints the hand-written .expected, NEW right -O0/1/2 plain and
+under the flag. **Next, by name:** the leak a member default's read leaves in its class (chrono), then the enable_if default's
+class layer under `substitute` (the probe's two said "does not substitute" before the refusal). Owed: clang's .expected (no clang++
+on the box), cl, names.sh, overload.sh (Windows).
+
+## R5: the defaults row - the `::` member defaults read in their class (m8r5d27, 2026-12-08)
+
+Base 66da2d9b + m8-r5d26 (REF = 66da2d9b), Linux only (g++); log `boxkit/m8r5d27-handover.md`, scripts `boxkit/m8r5d27-{ship,chain,gate,x}.sh`.
+**The leak, found:** a member default's read that refuses (SubstitutionFailure) left a NULL class in `classStack_`'s slot - `Trial`
+restores the stack's size, not its contents - so `duration` on the next line (include/chrono:61) found no class scope (gdb; the
+lookup tables were equal before and after). `defaultReadAs` now restores `classStack_` whole; `memberDefaultsRead`'s refusal by name
+of a `::` default goes. **Why most such reads still refuse** ("the declaration's read refused it"): `refuseUntypedMember` -
+`!is_integral<It>::value` (string:89, vector:93 in a concrete class; the `std::`-qualified one in a class read too) and
+`(ratio_divide<Period2, Period>::type::den` (chrono:55) reach the type path inside the default and say "write 'typename ...'".
+**Why the class reads' ones are not made** ("a member type whose class the binding does not carry"): templateUnder's Pattern
+substitution of `enable_if<!X<U, T>::value>::type`; 5762f170 lets exprPattern carry a QualifiedParamName by Pattern, and the probe's
+two are still that reason - the step after it not found. defaultMade folds a value argument through TrialLeaf (moved above it).
+**THE MEASURE (x86_64-linux, no -check, 102 rc 0): f0eb8e45 falling back 8,437 = REF 8,437, every part equal** (defaults 806 =
+421 "the declaration's read refused it" + 385 "a member type whose class the binding does not carry", REF's 806 all "read inside a
+class"; members 5,385, functions 963, member-templates 374, sfinae 239, constexpr-ahead 670; classes 81,707 / 0 both). None made in
+the self-host. 5762f170's census WITHOUT -check is void (the lane's slip: its exe made non-executable for 30 s mid-run, 86 units).
+Probe `template-subst-memberdefault`: g++ = .expected, NEW right -O0/1/2 plain and flag, made 7, replayed 2, at both commits.
+**5762f170 WITH -check: Driver.cpp rc 1** - "no function called 'duration<double,ratio<1,1000>>::duration<..>' takes these 1
+argument(s)" (Driver.cpp:1722; m8r5d26's r:k had 102 rc 0): a converting constructor template whose `::` default's read refused is
+no longer a candidate under the check - a regression, so this lane is NOT keepable as is; 101 units frame differ 0 (59,986), made
+differ 0, defaults 838 = 568 refused + 270 "read inside a class".
+**Next, by name:** the 385 (templateUnder's enable_if default after exprPattern), then the 421 (`refuseUntypedMember` on an
+expression operand inside a default's read). **Not run (owed):** run.sh both, typed.sh both, subst.sh, identical four targets,
+static gates, REF's -check census; clang's .expected, cl, names.sh, overload.sh (Windows).

@@ -513,6 +513,12 @@ const DepExpr *Templates::exprPattern(const Substituted &s, const DepExpr *e, st
         else return nullptr;
         return p_.types_.intern(n);
     }
+    if (e->op == DepExpr::QualifiedParamName) {     // R5: `Same<U, T>::value` in a member default's id, its class by Pattern
+        const Substitution r = substituteIn(s, e->type, Pattern, nullptr, pos);
+        if (!r.carried() || r.type == nullptr) return nullptr;
+        n.type = r.type;
+        return p_.types_.intern(n);
+    }
     if (e->op != DepExpr::Literal && e->op != DepExpr::Operator && e->op != DepExpr::SizeofType) return nullptr;
     if (e->op == DepExpr::SizeofType) {     // one over no parameter left is the size it has, as the replay's read spells it
         const Substitution r = substituteIn(s, e->type, Pattern, nullptr, pos);
@@ -3502,13 +3508,42 @@ void Templates::countDefault(const TemplateParam &p, bool deduced) const {
                     (deduced ? ", deduced" : ", the class door's list")]++;
 }
 
+namespace {
+// 4d: a trial fold's leaf under the binding - `sizeof` a complete type, a class's static constant - its class made as the replay makes it.
+class TrialLeaf : public Templates::FoldLeaf {
+public:
+    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target)
+        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target) {}
+    bool leaf(const DepExpr *e, long long *out) const {
+        const bool size = e->op == DepExpr::SizeofType;
+        const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::At{ pos_ });
+        const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
+        if (u != nullptr && u->isReference()) u = u->referent()->unqualified();
+        if (u == nullptr) why = size ? "a size of a type the binding does not carry" : "a static member of a class the binding does not carry";
+        else if (size && !u->isScalar() && !(u->isStructOrUnion() && u->isComplete())) why = "a size of a type neither scalar nor a complete class";
+        else if (!size && !u->isStructOrUnion()) why = "a static member of a type no class";
+        if (u == nullptr || why != nullptr) return false;
+        const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
+        if (!size && (m == nullptr || !m->folded)) { why = "a static member no constant"; return false; }
+        *out = size ? u->size(*target_) : m->value;
+        return true;
+    }
+    mutable const char *why;
+private:
+    Templates *t_;
+    const Templates::Substituted *s_;
+    std::size_t pos_;
+    const Target *target_;
+};
+}
+
 const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, const std::vector<const Type *> &binding,
                                    const std::vector<long long> &values, long long *value) {
     const TemplateParam &p = decl.params[i];
     const std::string kind = p.isTemplate ? "a template" : p.type == nullptr ? "a type" : "a value";
     const bool read = p.type != nullptr && !p.isTemplate ? p.defExpr != nullptr || p.defValued : p.defPattern != nullptr;
     const char *why = !read ? (p.defUnread != nullptr ? p.defUnread : "not read at its declaration") : nullptr;
-    if (why == nullptr && decl.isMember) why = "a member template's, its class's parameters numbered apart";
+    if (why == nullptr && decl.isMember && decl.layered) why = "a member template's, its class's parameters numbered apart";
     Substituted s;     // 4c: a value before it by its index, a template by its name, a type mapped
     for (std::size_t k = 0; why == nullptr && k < i; k++) {
         const TemplateParam &q = decl.params[k];
@@ -3532,6 +3567,8 @@ const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, cons
         made = Parser::paramTypeIn(p, binding), *value = p.defValue;
         if (p.defExpr != nullptr && !foldArg(p.defExpr, s.values, value)) why = "a value over the parameters before it the fold does not carry";
     } else if (why == nullptr) {
+        const TrialLeaf leaf(this, &s, p.defBegin, &p_.target_);     // R5: `enable_if<X<T>::value>::type`, its value folded as a trial's
+        s.leaf = &leaf;
         const Substitution r = substitute(s, p.defPattern, At{ p.defBegin });
         made = r.type, why = r.why;
         // [temp.deduct]/7: a class the binding carries that lacks the member type named is a failed substitution, said as the replay says it.
@@ -3597,33 +3634,6 @@ std::string Templates::trialShape(const TemplateDecl &decl, bool defaulted) cons
 }
 
 namespace {
-// 4d: a trial fold's leaf under the binding - `sizeof` a complete type, a class's static constant - its class made as the replay makes it.
-class TrialLeaf : public Templates::FoldLeaf {
-public:
-    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target)
-        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target) {}
-    bool leaf(const DepExpr *e, long long *out) const {
-        const bool size = e->op == DepExpr::SizeofType;
-        const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::At{ pos_ });
-        const Type *u = r.carried() && r.type != nullptr ? r.type->unqualified() : nullptr;
-        if (u != nullptr && u->isReference()) u = u->referent()->unqualified();
-        if (u == nullptr) why = size ? "a size of a type the binding does not carry" : "a static member of a class the binding does not carry";
-        else if (size && !u->isScalar() && !(u->isStructOrUnion() && u->isComplete())) why = "a size of a type neither scalar nor a complete class";
-        else if (!size && !u->isStructOrUnion()) why = "a static member of a type no class";
-        if (u == nullptr || why != nullptr) return false;
-        const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
-        if (!size && (m == nullptr || !m->folded)) { why = "a static member no constant"; return false; }
-        *out = size ? u->size(*target_) : m->value;
-        return true;
-    }
-    mutable const char *why;
-private:
-    Templates *t_;
-    const Templates::Substituted *s_;
-    std::size_t pos_;
-    const Target *target_;
-};
-
 // 3R-f: a typedef record's leaf - `T::n` a static constant of the class `s` binds T to: declared, or made at `pos` as the replay
 class RecordLeaf : public Templates::FoldLeaf {     // makes it there (`IsPtr<U>::value`, U the read class's own typedef)
 public:
@@ -7978,7 +7988,8 @@ const char *Templates::templateUnder(const TemplateDecl &mt, const std::string &
     for (const TemplateParam &p : mt.params) {     // a value's type and a default as the replay reads them inside the class
         if (p.isTemplate) return "a template template parameter of its own";
         if (p.type != nullptr && (p.typeOf >= 0 || p_.dependentType(p.type))) return "a value parameter whose type names a parameter";
-        if (p.defBegin != 0 && (p.defPattern != nullptr || p.defExpr != nullptr || p.defValued)) return "a default the class read read";
+        if (p.defBegin != 0 && (p.defExpr != nullptr || p.defValued || (p.defPattern != nullptr && p.type != nullptr)))
+            return "a default the class read read";
     }
     Substituted both = s;
     for (std::size_t k = 0; k < params.size(); k++)     // a value's literal type, as bindTemplateParameters gives it (paramType)
@@ -7993,6 +8004,12 @@ const char *Templates::templateUnder(const TemplateDecl &mt, const std::string &
     if (!r.carried()) return r.why;     // the census counts the substitution's own reason
     *out = mt;
     out->pattern = r.type;
+    for (TemplateParam &p : out->params)     // R5: a type default memberDefaultsRead read, its class layer substituted as the pattern's
+        if (p.defPattern != nullptr && p.type == nullptr && !p.isTemplate) {
+            const Substitution d = substitute(both, p.defPattern, Pattern);
+            p.defPattern = d.carried() ? d.type : nullptr;
+            if (!d.carried()) p.defUnread = d.why != nullptr ? d.why : "a member template's default whose class layer does not substitute";
+        }
     out->layered = false;
     out->ownerTag = tag;
     if (mt.isConstructor) out->name = Parser::localOf(tag);
