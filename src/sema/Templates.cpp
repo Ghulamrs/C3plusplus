@@ -4778,9 +4778,9 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls, bool ranked) {
+                                      const std::vector<bool> *nulls, bool converting) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
-    if (ranked && one != mc) one = nullptr;     // `ranked`: another class's object goes to the constructors (boundClassNew's)
+    if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
         *chosen = nullptr;
         if (one == mc && argTypes[0]->isReference()) return std::string();
