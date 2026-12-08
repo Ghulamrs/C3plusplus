@@ -15916,3 +15916,65 @@ its probe line re-recorded where more is read (door class-members bodies/read 14
 subst vs REF 0 differ on four targets (10,269 + 6,846 each); static gates all pass (exclusions 0/0, ast-residue ExprPtr 2012 =
 baseline). Probe template-subst-injected: g++ = .expected, ledger 0, -O0/1/2 plain and flag right. Owed to Windows: clang's
 .expected and names.sh for template-subst-injected.
+## R5: a member call on a bound class that names no member function of it (m8r5e16)
+
+m8-r5e16 at main 1730d327 (= **REF**, w80 landed; g++ builds), Linux only; log `boxkit/m8r5e16-handover.md`, scripts
+`boxkit/m8r5e16-{ship,chain,gate}.sh` (m8r5e9's). **REF -check census (x86_64-linux, 102 rc 0): falling back 106,023, members 62,504;
+classes 81,713 / 0, frame and made differ 0.** Members by first reason: 714, 370, 306, 302, 247, 246 held; **245 "a member call on a
+bound class that names no member function of it"** (35 each in Builder, BuilderCopy, CompleteObject - the units under Lowering.h's
+35 `std::function` signatures): `function(const function &o)`'s `o.manage_(__fn_clone, o.target_)` (functional:65), a call through
+a data member that points to a function. Made: **pointerMemberCallee** (a scalar-only, non-variadic pointer-to-function data member
+of a bound class) - the walk leaves the callee to the Member case and holds the call asked (the read's dependent record is no record),
+armUnder types it by the pointer's return, the Typer types it through the pointer (**Typer::pointerCall** drops the read's record).
+Probe `template-subst-fnmember` (`o.call_(a, b)`, `o->manage_(...)`, and the copy constructor's conditional; .expected = g++'s, LEDGER
+0): NEW right -O0/1/2 plain and under the flag; -check 3 covered, frame and made 3 equal; falling back 3 -> 1. **THE MEASURE (without
+-check, NEW 57bdee9f's 102 sources): REF 6,997 = NEW 6,997 (members 4,490 both; every part equal, classes 81,704 / 0)** - the 245
+copy constructors move to the held conditional row (`o.manage_ ? o.manage_(...) : 0`, a pointer and a null constant: w81's).
+**With -check (NEW): classes 81,713 / 0 replayed, frame differ 0 (62,318 equal), made differ 0 (124,636 equal); the 245 row gone,
+the conditional 306 -> 551; falling back 106,023 -> 106,025 (sfinae-trials 35,304 -> 35,306 under -check only, unexplained, owed).**
+**Owed (the hour):** FULL self-compile, run.sh and typed.sh both ways, subst.sh, identical four
+targets, static gates; clang's .expected; Windows (names.sh for the probe, cl). No accepted lines, no wave-expected rows.
+
+## R5: a 'conditional' of a pointer and a null pointer constant (m8r5e18)
+
+m8-r5e18 at 7350b1f3 = main 9254b804 (**REF**, w81 landed) + m8-r5e16; Linux only, g++; log `boxkit/m8r5e18-handover.md`,
+scripts `boxkit/m8r5e18-{ship,chain,gate}.sh` (m8r5e16's). m8-r5e16 made `o.manage_(__fn_clone, o.target_)` (functional:65); its
+245 copy constructors then stood on `o.manage_ ? ... : 0`, the pointer-and-literal-0 part m8r5e10 left refused by name. Made:
+**Templates::pointerBesideNull** ([expr.cond]/7: a pointer arm beside a literal 0 or a nullptr_t is the pointer's type) in the
+Typer's Conditional, conditionalShape (shape "a pointer arm and a null pointer constant") and conditionalArgument;
+**Templates::zeroLiteral** is the one reading of a literal 0 (zeroLiterals asks it); the lowering's conditional already took the
+null constant (isNullConstant). The refusal left is "a pointer and a scalar that is no null pointer constant". Probe
+`template-subst-condnull` (0 on either side, nullptr, a const pointee, a local initialised by one; .expected = g++'s, LEDGER 0):
+NEW right -O0/1/2 plain and under the flag; -check 5 covered, frame and made equal, 1 refused by name (the nullptr arm armUnder does
+not type); `template-subst-fnmember` now 4 of 4 covered. **THE MEASURE (without -check, x86_64-linux, 102 rc 0 over NEW's sources):
+REF 6,029 -> NEW 5,781 (-248); members 3,539 -> 3,291; every other part equal (functions 963, defaults 809, member-templates 375,
+sfinae 239, constexpr-ahead 104; classes 81,712 / 0).** **With -check: 0 replayed (81,721), frame differ 0 (63,253 -> 63,501 equal),
+made differ 0 (126,506 -> 127,002); covered 59,073 -> 59,321 - the 245 row and REF's 3-row pointer-and-null gone, no row added;
+falling back 106,051 and sfinae-trials 35,316 equal REF** (m8r5e16's +2 sfinae-trials under -check, measured against 1730d327, is
+not there over 9254b804 - nothing to fix at this base). Static gates on the final tree: exclusions 0 uncited / 0 stale (five
+Templates.cpp citations +30), comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to
+date; g++ -Werror build rc 0; FULL self-compile 102 of 102; run.sh 1508/0 plain and under the flag; typed.sh plain 1133/0.
+**Not kept-clean: typed.sh under -templates=subst (and subst.sh's typed legs) 5 failed, "the census or a copied record":
+closure-temporary-lifetime, std-function-ledger, std-function, template-subst-condnull, template-subst-fnmember** - not compared
+with REF or m8-r5e16's head in the hour; not mergeable until explained. **Owed:** those 5; the subst ceiling (one count below the
+record); identical four targets both ways; clang's .expected; Windows: names.sh for the probe (.nonames if needed), cl /W4 /WX, overload. No accepted lines, no
+wave-expected rows.
+
+## R5: the typed.sh failures of m8r5e18 under -templates=subst (m8r5e20)
+
+m8-r5e20 at 01ee29ef (m8-r5e18) over REF main 9254b804; Linux only, g++; log `boxkit/m8r5e20-handover.md`, scripts
+`boxkit/m8r5e20-{ship,chain,gate}.sh` (m8r5e18's, a tree e and a per-case -check=typed leg). **Whose:** -check=typed on the five,
+under the flag: REF all clean; m8-r5e16's merge 7350b1f3 fails template-subst-fnmember alone (copy=2, "call '': the record on the
+typed tree is not the parser's", `o.call_(a, b)` and `o->manage_(...)`) - the std::function three are clean there only because
+their copy constructor was not made until m8r5e18's conditional. **Cause:** m8-r5e16's Typer::record drops the read's record for
+`o.fp(x)` (pointerCall), but recordDiffers still held the parser's record against the typed tree. **Fix (92f39643):**
+Typer::pointerCall is static (parser, binding, node) - one fact, asked by record, resolvedType and now recordDiffers, which drops
+the parser's record for it as record does. No code generation changes. **NEW 92f39643: the five copy=0 both ways; typed.sh plain
+1133/0 and under the flag 1133/0; subst.sh 0 failed, ceiling re-recorded (c26c0097: class-members 14434 -> 14444 bodies read, unread
+1 = before).** **THE MEASURE (without -check, x86_64-linux, 102 rc 0 over NEW's sources): REF 6,029 -> NEW 5,781 (-248, m8r5e18's
+kept); members 3,539 -> 3,291; every other part equal (functions 963, defaults 809, member-templates 375, sfinae 239,
+constexpr-ahead 104; classes 81,712 / 0).** Static gates: exclusions 0 uncited / 0 stale, comments 0 over, memory-gate lower,
+ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date; g++ -Werror build rc 0; FULL self-compile stage 0 102 of 102 (170 s). **Owed (the hour ran out; the slots
+were held by others 18 min at the start):** identical four targets plain and under the flag vs REF, run.sh both ways (m8r5e18's
+1508/0 stand for code generation: this change touches only -check=typed's comparison), -check census NEW vs REF; clang's
+.expected; Windows: names.sh for template-subst-condnull and -fnmember, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
