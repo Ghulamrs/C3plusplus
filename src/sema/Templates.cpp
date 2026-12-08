@@ -846,6 +846,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     needing_ = &needing;
     readReturns_ = fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
     bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
+    if (bodyReturns_ != nullptr && p_.dependentType(bodyReturns_)) bodyReturns_ = need(made.s, readReturns_).type;     // `basic_string<C>`
     bodyThis_ = -1;
     const std::string copies = classByValue ? returnsCopied(read->second, made.s) : std::string();
     if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
