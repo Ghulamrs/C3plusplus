@@ -15693,3 +15693,22 @@ flag; falling back 6 (constexpr-ahead 5), 4, 6. **Identical NEW vs REF, x86_64-w
 10,224 compared, 0 differ; plain 10,224, 0 differ.** **Owed (the hour):** identical arm64-darwin + tms6747 both ways (stopped), the
 subst ceiling; to Windows: run.sh plain, overload, typed, names on the joined head. No accepted lines,
 no wave-expected rows.
+
+### R5: a call no function template deduces for (m8r5e13), 2026-12-08 - measured, reverted
+
+**The row is one shape.** REF 1730d327's -check census (x86_64-linux, 102 units): 246 "a call no function template it reaches deduces
+for ...; its callee a dependent name" = 35 in each of Builder, BuilderCopy, CompleteObject, Driver, Lowering, Mangle, MsShapes,
+Wrappers (+1): include/functional:71, `function &operator=(const function &o) { function(o).swap(*this); ... }` - the
+injected-class-name called over `const function<Sig> &`. A diagnostic build showed reached=0 for every one: no function template is
+named `function`; the callee is a dependent name whose found set holds the constructor template, so dependentCall sends it to
+templateCandidates. **Tried (27c770f5):** memberTypeCalled answers the injected-class-name with the bound class, and
+memberTypeTemporary makes `function(o)` a temporary of it. -check: 0 replayed, frame and made differ 0, the 246 gone, nothing made
+(covered 58,138 = REF): 179 went to "a class temporary of a member type whose destructor is not public or not used yet" (`~function()`
+is not used when operator= is made), and **defaults 989 -> 1,234** - constructorFor's trials over `template <class F, class =
+enable_if<...>> function(F)`. **4ffa7df7** refused the unused destructor by name before constructorFor: 175 named, defaults still
+**989 -> 1,059**, sfinae-trials 35,305 -> 35,310, falling back (-check) 106,024 -> 106,099. A part above REF's: **both reverted
+(44497ef0, aa4b463e).** Probe template-subst-injected kept (Box<T>::operator= by `Box(o).swap(*this)`, ledger; g++ = .expected;
+4ffa7df7 right -O0/1/2 plain and under the flag; its next door there: "a member call on a call's class temporary ..."). **Next for
+the shape:** the bound class's destructor requested when its injected-class-name's temporary is made, and constructorFor's choice
+asked without a trial that the read counts under defaults. Owed: k0 census (not run - slots held by a gate), clang's .expected,
+names.sh for the probe on Windows, the probe on REF's tree.
