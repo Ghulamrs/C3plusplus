@@ -1648,7 +1648,7 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's, a Unary's or a Postfix's: boundOperator's or boundUnary's
         if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
-             k == syntax::Kind::Cast) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
+             k == syntax::Kind::Cast || k == syntax::Kind::Assign) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
             p_.noteUsed(chosen->second);
             continue;
         }
