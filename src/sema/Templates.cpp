@@ -2929,8 +2929,14 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
     bool lx = false, ly = false;
     const Type *x = st.node(id).count == 3 ? armUnder(st.child(id, 1), s, calls, members, &lx) : nullptr;
     const Type *y = st.node(id).count == 3 ? armUnder(st.child(id, 2), s, calls, members, &ly) : nullptr;
-    if (x == nullptr || y == nullptr || p_.dependentType(x) || p_.dependentType(y))
-        return "a 'conditional' with an arm no name, member, call, literal or built-in operator types under the binding";
+    if (x == nullptr || y == nullptr || p_.dependentType(x) || p_.dependentType(y)) {
+        const bool first = x == nullptr || (y != nullptr && p_.dependentType(x));     // the census's split: the arm, by its kind
+        const syntax::NodeId arm = st.child(id, first ? 1 : 2);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(arm.v);
+        return std::string("a 'conditional' with an arm no name, member, call, literal or built-in operator types under the binding; a '") +
+               syntax::kindName(st.node(arm).kind) + "' arm" + ((first ? x : y) != nullptr ? " of a dependent type" :
+               r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && st.node(arm).kind != syntax::Kind::Call ? " (a class's operator)" : "");
+    }
     if (x->unqualified() != y->unqualified() && (x->isArray() || x->isFunction() || y->isArray() || y->isFunction())) {
         x = p_.decayedType(x), y = p_.decayedType(y);     // [expr.cond]/6: arms of two types meet as prvalues, decayed
         lx = ly = false;
