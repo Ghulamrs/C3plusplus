@@ -3016,7 +3016,15 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     ownLosers_.erase(st.child(call, 0).v);
     if (ownLoserClass_ != nullptr && f.returns->isStructOrUnion())
         return "a dependent-name call of a member returning a class beside an own-class loser, both slots laid in an order the read does not know";
-    if (ownLoserClass_ != nullptr) ownLosers_[st.child(call, 0).v] = ownLoserClass_;
+    bool temporary = false;     // the loser's slot follows an argument that makes a class temporary (string:305), none else (:204)
+    for (std::vector<syntax::NodeId> work(st.node(call).count > 1 ? 1 : 0, call); ownLoserClass_ != nullptr && !work.empty() && !temporary; ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const std::map<std::uint32_t, std::size_t>::const_iterator m = id.v != call.v ? calls.find(id.v) : calls.end();
+        temporary = st.node(id).kind == syntax::Kind::Call && m != calls.end() && boundTemporary(m->second) != nullptr;
+        for (std::uint32_t k = id.v != call.v ? 0 : 1; k < st.node(id).count; k++) work.push_back(st.child(id, k));
+    }
+    if (temporary) ownLosers_[st.child(call, 0).v] = ownLoserClass_;
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
     // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T');
     // an lvalue reference returned is its referent's lvalue ([expr.call]/11) and lays nothing, as memberCallWith's (R5-b).
