@@ -16856,7 +16856,8 @@ Linux): g++ = .expected, NEW right -O0/1/2 plain and -templates=subst; -check 9 
 equal), 0 replayed.** **THE MEASURE, x86_64-linux census WITHOUT -check over NEW's sources (a4126448, 102 rc 0): falling back
 REF 2,675 -> NEW 2,660 (-15); functions 468 -> 453; members 1,636, member-templates 326, sfinae 139, constexpr-ahead 82, defaults
 24 equal - no part above REF's; classes 81,696 / 0 both.** At a4126448: probe right six ways, exclusions 0/0, comments 0,
-ast-residue rc 0. Gates (Linux, at 7297d09e, before the class-element refusal, which only narrows): FULL self-compile 102/102; run.sh 1,541 / 0 plain and -templates=subst; comments 0; ast-residue rc 0;
+ast-residue rc 0; -check covered 4,678 -> 4,693, 1 refused by the new name, frame differ 0 (65,967), made differ 0 (131,934),
+0 replayed. Gates (Linux, at 7297d09e, before the class-element refusal, which only narrows): FULL self-compile 102/102; run.sh 1,541 / 0 plain and -templates=subst; comments 0; ast-residue rc 0;
 replay-residue rc 0; ide up to date; memory-gate 89 -> 90 as the m8r5e60 entry says (not this change's files); exclusions five
 Templates.cpp citations re-pointed (+14). **Not run (the hour):** typed.sh, subst.sh, identical four targets. Owed to Windows:
 names.sh for template-subst-subscript-class, clang's .expected.
