@@ -3261,7 +3261,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             while (by != nullptr && by->isArray()) by = by->pointee();
             // R5 step 32: a class the read named itself (`std::string s;` under T = a class): its constructor and destructor are the read's.
             // R5-e: one over the parameters (`T x(a)`, `Vec<T> out;`) is built by the constructor the binding chooses (ownedLocal, below).
-            if (by != nullptr && by->unqualified()->isStructOrUnion() && overRead(v->second)) {
+            if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second))) {
                 const auto dl = p_.declaredLocals_.find(id.v);
                 const bool param = dl != p_.declaredLocals_.end() && dl->second.isParameter;
                 const std::string why = dl == p_.declaredLocals_.end() ? std::string("a declarator the read recorded no local for")
