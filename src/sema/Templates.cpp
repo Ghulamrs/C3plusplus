@@ -1791,7 +1791,8 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     if (cls->kind() == Kind::Union || p_.dependentType(cls) || !cls->isComplete()) return "a union, or a class the binding leaves incomplete";
     const Signature *d = p_.destructorOf(cls);
     if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
-    if (param) return d != nullptr ? "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys" : std::string();
+    if (param && d != nullptr && Abi::calleeDestroys(*cls, p_.target_)) return "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys";
+    if (param) return std::string();     // R5 (m8r5e80): Itanium's caller destroys it; the body holds its address (paramHeld)
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
@@ -4841,6 +4842,12 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
     return j;
 }
 
+// R5 (m8r5e80): the parser's `held` (ParserTopLevel.cpp's parameter list) - a class whose copy is a call arrives by address.
+const Type *Templates::paramHeld(const FrameEvent &r, const Type *t) const {
+    if (r.kind != 'd' || !r.param || t == nullptr || t->isReference() || p_.dependentType(t) || !t->unqualified()->isStructOrUnion()) return t;
+    return Abi::passedByAddress(*t, p_.target_) ? p_.types_.referenceTo(t) : t;
+}
+
 // **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
 // replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
 // the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
@@ -4966,6 +4973,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
         if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameClass(r, s) != nullptr) t = autos[r.serial] = autoFrameClass(r, s);     // m8r5k47
         if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
+        t = paramHeld(r, t);
         if (held && t != y.type) {
             apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
                        (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
@@ -5143,6 +5151,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         if (r.kind != 'd') continue;
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
         if (p_.dependentType(t) && autoFrameClass(r, s) != nullptr) t = autoFrameClass(r, s);     // m8r5k47: layFrame's
+        t = paramHeld(r, t);
         const Type *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         // A member's `this` is declared after its parameters and is its first (definition's paramSlots).
         if (r.param) params.insert(r.name == "this" ? params.begin() : params.end(), Param{ stored, laid[k] });
