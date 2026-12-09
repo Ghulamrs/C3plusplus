@@ -16525,3 +16525,67 @@ ide up to date; exclusions 131 sites 0 uncited / 0 stale after five Templates.cp
 baseline; run.sh 1,525 / 0 plain and -templates=subst; typed.sh 1,150 / 0 plain and under the flag; subst.sh 0 failed (ceiling 26 of
 26; "4 counts are below the record" in bodies self, as m8r5e42's, not re-recorded). **Not run (the hour):** identical four targets plain and under the flag; REF's suites. Owed to Windows: names.sh for
 template-subst-movetrivial, cl /W4 /WX, overload; clang's .expected. No accepted lines, no wave-expected rows.
+
+### R5: the largest x86_64-windows members row left at w85 - split, nothing made (m8r5k30), 2026-12-09
+
+On w85's 28ac9523 (REF). DIAG -check census (x86_64-windows, cl-built, over REF's 102 sources, rc 0): falling back 106,238, members
+62,659, classes 82,047 / 0 replayed, frame differ 0, made differ 0. The members part by first reason (not covered), with its sites:
+371 `T()` with a destructor (unordered_map:66 228, map:97 143 - held); 247 a noexcept member's deduced call (functional:77 - held,
+std::function); 111 explicit-argument call, qualified (functional:32 58, :83 53 - held, forward); 102 the class prvalue of an
+implicit destructor (map:97 62, unordered_map:66 40 - held); 86 no data member reached by name (unordered_map:66 74, :71 11 - held
+with map's); 75 and 73 string:182/197/217 (substr/memcmp - held); 72 and 53 vector:135 (held); 71 atomic:27/28's lock_guard (held,
+m8r5e49); 65 string:394 `substr(pos, n1).compare(s)` beside a converting constructor (the compare/substr family - held); **57 "a
+'meminit' in the body; a base by its constructor" - atomic:60 56, atomic:53 1: `__atomic_integral(T v) noexcept :
+__atomic_base<T>(v) {}` - the largest free, picked**; 57 functional:33 `new` (held, std::function).
+Not made in the hour (the census waited 9 minutes behind another lane's). What it needs: memberShape's MemInit case to let an entry
+naming a base through (memInitShape's "a base by its constructor"; a class with no virtual base), and basesBuilt to take that entry
+as membersBuilt takes a member's - memberConstructor(entry, base, s, b, &c) choosing the base's constructor from the typed
+arguments, recorded under `symbol|^B|0` as baseConstructorSymbol(*c, base) with the chosen parameters in its signature (as
+delegatingCall's MemberBuilt records them) - and a check that the lowering's memberInits passes the entry's arguments to a `^B`
+key from a made body as it does from the parser's - it does (buildBase, its entry's children), but memberInits finds the entry by Lowering::baseNamed, tag or localName alone, and a read entry is spelled `__atomic_base<T>` against the made base `__atomic_base<int>`: baseNamed must match a specialization by its template name, as memInitShape does, or the entry falls to outside(). Probe owed: template-subst-baseinit. No code changed (the DIAG dc2ca9bd
+reverted, ce3e3694). No accepted lines, no wave-expected rows.
+
+### R5: a 'meminit' in the body; a base by its constructor (m8r5k31), 2026-12-09
+
+On m8r5k30's 0530e153 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. Made as m8r5k30's
+design says: memberShape's MemInit case lets `: B<T>(args)` through (memInitShape's "a base by its constructor", a class with no
+virtual base, one argument or more); basesBuilt takes the entry by the base's tag, own name or template name (an entry naming two
+bases of one template refused by name) and chooses the base's constructor by memberConstructor, recording `^B` with the chosen
+parameters; a base with no constructor of its own, one handed a VTT, or one copied as its bytes is refused by name. Lowering::
+baseNamed matches the one specialization of a template named so; Typer::typedApart holds a MemInit spelled `B<T>` against the
+replay's `B<int>` by its template's name (else -check's built census replays the three). Probe template-subst-baseinit (Base<T>
+with a Lock member, Counter<T>/Plain<T> over it; .expected the box's clang `43 12 1 98`, ledger 4/4 0): plain and subst at
+-O0/1/2 gnu+masm 12 of 12; -check 11 members covered, frame 11 equal, made 11 equal, built 11 substituted; without -check falling
+back 2 (`this->v_` and a scalar static_cast, not this row). names.sh: x86_64-windows 41 names agree; .nonames for Itanium's inline
+C1/D1 forms (x86_64-linux, arm64-darwin), as template-subst-memberctor's.
+**THE MEASURE (no -check): falling back REF 3,625 -> NEW 3,625, members 2,246 -> 2,246 - nothing made of the row.** atomic:60/53's
+57 move to the next refusal, named: "a class with a base or a vptr: a base's entry: a class member's mem-initialiser beside a
+candidate a converting constructor makes viable, whose slot the replay lays apart" - `__atomic_base(const __atomic_base &) =
+delete` is viable for an `int` through `__atomic_base(T)`, and rankedBest refuses any such candidate (string:394's family); the
+row is that family now. -check NEW: 106,272, members 62,665, classes 82,047 / 0 replayed, frame differ 0, made differ 0, rc 0.
+Gates (Windows, NEW): cl /W4 /WX 0 warnings; run.sh plain rc 0, no FAIL; names.sh for the probe 1 passed; exclusions 131 sites
+0/0 after five Templates.cpp citations +30, lowering 554/95 0/0; ast-residue lower than its baseline. Not run (the hour): run.sh
+under the flag, typed.sh and overload.sh both ways, REF -check over NEW's sources. Owed to Linux: run.sh, typed.sh, overload.sh,
+the full self-compile (Typing.cpp, Templates.cpp and Lowering.cpp changed). Next for the row: rankedBest's converting candidate
+(the slot the replay lays for it). No accepted lines, no wave-expected rows.
+
+### R5: atomic:60's deleted copy constructor beside the exact base constructor (m8r5k33), 2026-12-09
+
+On m8r5k31's 2ce23670 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. rankedBest refused
+any viable candidate a converting constructor makes; now a candidate that copies or moves its own class (copiesOwnClass: one
+reference parameter to a class whose constructor set holds it), viable for a scalar only through that class's converting
+constructor, stands beside a winner that is not itself built - it loses ([over.match.best]: the exact `__atomic_base(T)` beats a
+user-defined sequence), so no temporary is made for it. string:394's compare family (the winner built) is still refused.
+Probe template-subst-basecopy (Base<T> with a deleted copy and a Lock member, Kept<T> with a copy and a move; .expected the box's
+clang `44 9 3 97`, ledger 2/2 0): plain and subst -O0/1/2 gnu+masm 12 of 12; -check 9 covered, frame 9 equal, made 9 equal.
+**THE MEASURE (no -check): falling back REF 3,625 -> NEW 3,485 (-140): members 2,246 -> 2,189 (-57, atomic:60/53), functions
+805 -> 722 (-83); others equal.** -check NEW: 106,273, members 62,665, classes 82,047 / 0 replayed, frame differ 0, made differ 0,
+rc 0; the 65 string:394 rows unchanged. Gates (Windows, NEW): cl /W4 /WX 0 warnings; run.sh under the flag rc 0, no FAIL; typed.sh plain and flag 1132 passed, 0
+failed, 46 untyped each; overload.sh plain and flag 46 agreed, 0 differed;
+names.sh for the probe 1 passed (.nonames: Itanium's inline C1/D1, x86_64-linux and arm64-darwin); exclusions 131 sites 0/0
+after five Templates.cpp citations +12, lowering 554/95 0/0; ast-residue lower than its baseline. Beside m8r5e52's 1077e5ae
+(noConversion, a class argument): the two agree - its arm drops a candidate a class argument cannot reach, before ranking; this
+one lets a losing own-class copy stand for a scalar argument, after it - but both add a line after noOneArgumentTemplate in
+Templates.h and re-point the same citations (+28 and +12: +40 merged). Not run (the hour): run.sh plain, REF -check. Owed to
+Linux: run.sh, typed.sh, overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no
+wave-expected rows.

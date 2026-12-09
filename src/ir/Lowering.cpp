@@ -285,13 +285,16 @@ void Lowering::destroyMembers(const Type &cls) {
     }
 }
 
-// Which of the class's bases a mem-initialiser's name is - its tag or its own name - or -1.
+// Which of the class's bases a mem-initialiser's name is - its tag or its own name, else the one specialization of a template
+// named so (a made body's `__atomic_base<T>` for `__atomic_base<int>`) - or -1.
 int Lowering::baseNamed(const Type &cls, const std::string &name) const {
+    int byTemplate = -1, matches = 0;
     for (std::size_t b = 0; b < cls.bases().size(); b++) {
         const Type &bt = *cls.bases()[b].type->unqualified();
         if (bt.tag() == name || bt.localName() == name) return static_cast<int>(b);
+        if (bt.isSpecialization() && bt.templateName() == name.substr(0, name.find('<'))) byTemplate = static_cast<int>(b), matches++;
     }
-    return -1;
+    return matches == 1 ? byTemplate : -1;
 }
 
 // The address of a non-virtual base: this, moved to where the layout put it.
