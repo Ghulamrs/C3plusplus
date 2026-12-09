@@ -5825,6 +5825,7 @@ void Templates::instantiatePending() {
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
+                        if (checkBodies_) splitCensus_["member: " + why + " @ " + p_.src_.where(now[b].start)]++;     // m8r5e62: by site
                         if (readBody_.count(now[b].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(now[b].start), "member", why);
                         else bodyKinds["unread|member"]++;
                         continue;
