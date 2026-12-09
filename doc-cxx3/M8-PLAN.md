@@ -17164,3 +17164,24 @@ equal 4,703 / 4,703. Exclusions at 96e88d04: 5 uncited / 5 stale (Templates.cpp'
 one line so they stay put - **not built: C: stood at 69.98-69.99% and the build refused**. Not run (the hour, the disk): the
 largest functions row (the brief's fallback), run.sh, typed.sh, overload.sh. Owed: 52caa8a5 built (cl /W4 /WX), probe and
 exclusions 0/0 on it; Linux: FULL self-compile, run.sh both, subst.sh, g++ -Werror, x86_64-linux names (.nonames kept).
+
+## R5: a class template-id's functional cast, a class prvalue its constructor builds (m8r5e74, 2026-12-09)
+
+Branch m8-r5e74 at m6d-w88 c42543a2 (= REF; w88 with k48's unbuilt 52caa8a5 builds with g++ -Werror, exclusions 0/0 on it),
+Linux only; log `boxkit/m8r5e74-handover.md`. The row m8r5e73 named: REF -check 237 + 12 functions, 47 members. **Made:** the read
+records a class template-id callee's class (`pair<T1, T2>(a, b)`, a zero of a dependent class: Parser::templateIdCallees_) and logs
+its 'T'; Templates::memberTypeCalled answers it under the binding, so memberTypeTemporary chooses its constructor as for `T(args)`;
+the function-template made path asks inPlaceReturns (as the member path does), so the return is built in the caller's object
+(m8r5k48's form 3). Probe template-subst-classid (makeTwo, tagged; ledger balanced): g++ = .expected; -O0/1/2 plain and subst
+ok; -check frame 3 / made 3 equal. **x86_64-linux WITHOUT -check (102 rc 0): falling back REF 2,429 -> NEW 2,321 - functions
+423 -> 315; members 1,443, member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24 unchanged.** -check NEW: 106,621
+(REF 106,620: sfinae-trials +1 over the changed sources), 0 replayed, frame differ 0 (equal 66,294 -> 66,402), made differ 0
+(132,588 -> 132,804); covered functions 4,724 -> 4,832. The 237 split: 108 made, 128 now "a parameter of a class with a
+destructor, which the Microsoft ABI's callee destroys" (make_pair's by-value class parameters - the next row), 12 "a class
+temporary of a member type of a class with no constructor of its own" (qualified). Also: w88's memory-gate stood at 91 over 89
+(Typing.cpp's `declared` and `ac`, m8r5k47/k46): held as a TypeId and a bool, back to 89. Censuses ran at b5ecf033; 29fca897
+only swaps the read's `dynamic_cast` for the callee's closing `>` (ast-residue node-casts back to 141) and re-points 11 citations.
+Gates at 29fca897: g++ -Werror build rc 0; exclusions 0/0, comments 0, memory-gate lower, ast-residue rc 0 (ExprPtr 2012,
+node-casts 141), replay-residue rc 0, ide rc 0; FULL self-compile stage 0 102 of 102 (207 s); run.sh plain 1,549 passed, 0
+failed. **Not run (the box's slots queued 13 min behind the gates; the hour): run.sh -templates=subst (stopped mid-run), typed.sh
+both, subst.sh, identical four targets, -check census at 29fca897** - owed before the merge. Owed to Windows: names.sh for template-subst-classid (no .nonames written), clang's .expected (g++'s now).
