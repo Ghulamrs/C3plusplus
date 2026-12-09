@@ -4601,7 +4601,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) {
             apartAt_ = "read step " + std::to_string(k) + "/" + std::to_string(read.size()) + ", replay " + std::to_string(j - 1) + "/" + std::to_string(replay.size()) + " on:";
-            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            for (std::size_t q = 0; q < replay.size(); q++)
+                apartAt_ += std::string(q + 1 == j ? " |" : " ") + replay[q].kind + "@" + std::to_string(replay[q].offset) + (replay[q].type != nullptr ? ":" + replay[q].type->describe() : "");
+            apartAt_ += "; the read's:";
+            for (std::size_t q = 0; q < read.size(); q++) apartAt_ += std::string(q == k ? " |" : " ") + read[q].kind + "@" + std::to_string(read[q].offset);
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
