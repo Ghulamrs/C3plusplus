@@ -16509,3 +16509,9 @@ call holds a call whose record constructs a class (boundTemporary) - string:305'
 (-210; members 2,246 -> 2,128, functions 805 -> 722, constexpr-ahead 84 -> 75; this change's members share 2,189 -> 2,128 as
 m8r5k39 measured it). -check NEW: 106,341, members 62,719 (REF 62,720) / 0 replayed, frame differ 0, made differ 0 (REF 0, 0).**
 Mangle -check equal; probe template-subst-ownloser 12 of 12, -check 5 equal.
+Gates at 528432ec (Windows): cl /W4 /WX 0; run.sh plain 1500 passed, 0 failed; typed.sh both 1134 passed, 0 failed, untyped 46;
+overload.sh both 46 agreed, 0 differed; names.sh ownloser 1 passed (template-subst-ownloser.nonames: x86_64-linux's inline C1/D1,
+as template-subst-thismember's); exclusions 0 uncited, 0 stale (five Templates.cpp citations +32); ast-residue at or below its
+baseline. Not run (the hour): run.sh -templates=subst (stopped by PID at 10:00, run.sh plain having taken 14 min); REF's typed
+and run counts beside NEW's. Owed to Linux: run.sh, names (x86_64-linux names asked on Windows only), the full self-compile.
+No accepted lines, no wave-expected rows.
