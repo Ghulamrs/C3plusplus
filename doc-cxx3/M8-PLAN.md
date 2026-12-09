@@ -17249,6 +17249,8 @@ Measure (x86_64-linux, REF 364b2ae8, NEW 7715f6e2, both over NEW's 102 sources):
 members 1,443 -> 1,405; functions 187, member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24 equal. -check: frame differ
 0 (66,537 -> 66,575 equal), made differ 0 (133,074 -> 133,150), 82,463 classes / 0 replayed; the row ("a call through
 `const_cast<C *>(this)` whose class result the return converts ...") 38 -> 0; sfinae-trials 35,532 -> 35,570 under -check only
-(the constructor template's trials; equal without it). Gates on NEW: FULL self-compile 102/102; run.sh plain 1551/0; static
+(the constructor template's trials; equal without it). Gates on NEW: FULL self-compile 102/102; run.sh plain and -templates=subst 1551/0; typed.sh both 1176/0; subst.sh 0 failed
+(3 counts below the record, not re-recorded); identical vs REF x86_64-windows/-linux -O0/1/2 plain and subst 10,665 / 0 differ
+each (arm64-darwin and tms6747 not run: the hour); static
 (exclusions 0/0, comments 0, memory-gate lower, ast-residue and replay-residue rc 0). Owed to Windows: names.sh for
 template-subst-constfind (m8r5e78's probe).
