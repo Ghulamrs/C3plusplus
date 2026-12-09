@@ -16640,3 +16640,75 @@ NEW over the same sources: covered 4,343 -> 4,373, frame differ 0 (65,125), made
 equal, made 4 equal (m8r5e51's frame differ 2 gone).
 Gates: see the handover's last lines. Owed to Windows: names.sh for template-subst-copyless (and its .nonames if any), cl /W4 /WX,
 overload, the Microsoft census; clang's .expected. No accepted lines, no wave-expected rows.
+## R5: a call through a member of a name, unresolved - the member call on a class the read named over its parameter (m8r5e43, 2026-12-09)
+
+Branch m8-r5e43 from m8r5e41's 0ea98390 (m8r5e40's made member call, `a.base()` and `a[i]` refused, held const-fold bodies
+made first), REF c75efdee (src/ = 8210da43), Linux only (g++); log `boxkit/m8r5e43-handover.md`. m8r5e41's two -check faults:
+**frame differ 68** (string:516 operator< `a.compare(b) < 0`, a slot no local names) - a member call over a read class whose
+callee takes a class refused by name ("...taking a class, whose argument's slot the replay lays"); **made differ 2 "its
+linkage"** were SsaLoops.cpp's `place<>` in an unnamed namespace: the read's function internal, the replay's definition laid
+outside the namespace - refused by name where the spec is judged ("a function read internal..."), and the made shell internal
+where the replay's definition is (never changes a shell that agreed). DIAG reverted; five EXCLUSIONS citations +50.
+**Without -check (x86_64-linux, at 4848e6c7): falling back 3,601 -> 3,453, functions 963 -> 815 (-148)**, every other part =
+REF; made: string:501 __cxx1_equal and string:508 operator== (`a.size()`, `a.data()`). **-check: frame differ 0 (65,013), made
+differ 0 (130,026), 0 replayed, 102 rc 0.** Probe template-subst-overcall-unnamed: g++ = .expected, NEW -O0/1/2 plain and
+subst ok (at 482e7ffa), -check made differ 0. Static gates (9eb8b0d7 + citations): exclusions 0/0, comments 0, memory-gate
+lower, ast-residue down, replay-residue tokens 15. **Owed (not run in the hour):** FULL self-compile, run.sh both, subst.sh,
+typed.sh both, identical four targets; Windows names.sh/cl/overload.sh for the probe and clang's .expected (hand-written, g++).
+
+## R5: a function read internal, by a written `static` - the unnamed namespace alone refused (m8r5e45, 2026-12-09)
+
+Branch m8-r5e45 from m8r5e43's 4a33ab2b, REF c75efdee (src/ = 8210da43), Linux only (g++); log `boxkit/m8r5e45-handover.md`.
+m8r5e43's internal-read refusal asked `isStatic()`, which a written `static` function template answers too, though its replay
+is static wherever it is made: it now asks `unnamedRead_`, kept at the read (Overload.cpp:573 argumentTypes, ParserInit.cpp:564
+roundTrips<F> made; SsaLoops.cpp:14 place<>, in an unnamed namespace, still refused by name: its replay is laid outside it).
+**Without -check (x86_64-linux, at a8f37858): falling back 3,601 -> 3,451, functions 963 -> 813 (-150; 4a33ab2b 815)**, every
+other part = REF (members 2,062, member-templates 326, sfinae 139, defaults 24, constexpr-ahead 87), 102 rc 0. **-check: NEW
+frame differ 0 (65,015 equal), made differ 0 (130,030), 0 replayed, 102 rc 0; REF over the same sources 0/0 (64,865,
+129,730).** The internal-read row 5 -> 2. Probe template-subst-static-fn (.expected by hand). **Owed (not run in the hour,
+the slots held 16 min by the other lane):** FULL self-compile, run.sh both, subst.sh, typed.sh both, static gates, identical
+four targets, the probes' P/D legs; Windows: clang's .expected and names.sh/cl/overload.sh for both probes.
+
+## R5: an unnamed namespace's function template keeps internal linkage in its replay (m8r5e50, 2026-12-09)
+
+Branch m8-r5e50 from m8r5e45's de3ac315, REF c75efdee (src/ = 8210da43), Linux only (g++); log `boxkit/m8r5e50-handover.md`.
+m8r5e47 found m8r5e43's internal-read refusal sent an unnamed namespace's function template (template-subst-static-fn's
+`twice<>`) to the replay, which, laid at its point of use outside the namespace, took external weak COMDAT linkage where clang
+and REF's made body give internal. `Parser::unnamedHere()` asks the namespace stack too (a replay reads in its declaration's
+`decl.ns`, `_GLOBAL__N_1` among them): internalLinkage, the member branches of the definition path and madeFromRead's shell ask
+it, so made and replay agree; the refusal and `unnamedRead_` are gone. **Without -check (x86_64-linux, at 20b7ddd9): falling
+back 3,601 -> 3,449, functions 963 -> 811 (-152; de3ac315 813)**, every other part = REF, 102 rc 0. **-check: frame differ 0
+(65,055 equal), made differ 0 (130,110), 0 replayed, 102 rc 0**; the probe makes all six bodies, frame and made equal.
+FULL self-compile 102/102; run.sh plain and subst 1523/0; typed.sh both 1148/0; subst.sh 0 failed, re-recorded (20aefe16);
+static gates clean (exclusions 0/0 after 347adfb2's -5). **Identical plain A: 18 differ, subst A: 9 differ, all in the two
+probes and all linkage directives - but not all right: besides `twice<>`/`lastOf<>` (internal now, as clang), overcall-unnamed's
+`Seq<int>::size` and `Seq<short>::size` (a class at global scope) went internal too.** A replay whose `decl.ns` is empty keeps
+the caller's namespace stack (`if (!decl.ns.empty())` at each replay site), so a member replayed from inside lastOf's replay
+sees `_GLOBAL__N_1`. **Not to be kept as is**: the fix owed is to ask the declaration's namespace, not the stack (set the stack
+from `decl.ns` even when empty, or carry an `unnamed` bit on the decl), then identical again. Plain/subst B not run (killed).
+
+## R5: the unnamed-namespace row - linkage from the declaration's own namespace (m8r5e53, 2026-12-09)
+
+Branch m8-r5e53 (m8r5e50's), REF c75efdee, Linux only (g++); log `boxkit/m8r5e53-handover.md`. **d5cbd0cd**: Templates.cpp's six
+replay sites set the stack from `decl.ns` even when empty. On it: **falling back 3,601 -> 3,449 (functions 963 -> 811, -152)**,
+every other part = REF; -check frame differ 0 (65,055), made differ 0 (130,110), 0 replayed; FULL self-compile 102/102; run.sh
+both 1523/0; typed.sh both 1148/0; subst.sh 0 failed; static gates rc 0. **But identical plain A still showed `Seq<int>::size`
+internal**: the stack was not the cause - the member is MADE, and madeFromRead asked `unnamedHere()` where it is made (inside
+lastOf<>'s replay). **932377ca**: madeFromRead's internal = written static, or `templates_[sp.name].ns` holding `_GLOBAL__N_1`.
+On it (REF-vs-NEW .s, x86 three spellings O0-2): overcall-unnamed differs only in `lastOf<int>`/`lastOf<short>` turning
+internal (as clang), `Seq<>::size` = REF; **static-fn = REF (0 differ) - `twice<>` is external again, as REF; not explained in
+the hour** (its declaration's ns or its sp.name does not reach the rule). **Owed on 932377ca: the census both ways, identical
+four targets both ways, self-compile, run.sh, typed.sh, subst.sh, static gates; the -152 by sub-shape (REF k0 not run); Windows
+names.sh/cl/overload.sh and clang's .expected for both probes.**
+
+## R5: the unnamed-namespace row - twice<> was never external at 932377ca (m8r5e56, 2026-12-09)
+
+Branch m8-r5e56 (m8r5e53's, 1841d141), REF c75efdee, Linux only; log `boxkit/m8r5e56-handover.md`. No src/ change. A stderr
+trace (uncommitted) on 1841d141 over template-subst-static-fn: twice<int>/<double>'s read is internal (`static=1`, stack
+`_GLOBAL__N_1`), and madeFromRead finds `templates_["twice"].ns = _GLOBAL__N_1::` and makes both internal. Their .s on NEW
+(x86_64-linux -O1, plain and -templates=subst) carry no `.globl`/comdat for twice<>; REF -templates=subst's .s is the same
+(S leg: 0 differ, three x86 spellings O0-2) - **REF at -templates=subst already had twice<> internal**; m8r5e53's "external
+again" read REF's equality as REF's plain answer. overcall-unnamed again: only lastOf<int>/<short> turn internal (as clang),
+Seq<>::size = REF. **932377ca stands as the fix.** Slot waits (REF built 45 min after queueing) left every gate owed on 932377ca:
+census both ways, identical four targets both ways, FULL self-compile, run.sh, typed.sh, subst.sh, static gates, the -152 by
+sub-shape; Windows names.sh/cl/overload.sh and clang's .expected for both probes.

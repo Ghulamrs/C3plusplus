@@ -1084,7 +1084,7 @@ void Parser::topLevel(Program &program) {
     // uniqueStaticSymbol and guardOnce name it as the ABI does and the backends put it in a COMDAT - an inline,
     // in-class or template function's, not internal linkage (1.28, 2026-10-22, review of 1.25, item 14).
     currentFunctionInline_ = (replayingInline_ || inlineFunction) &&
-                             !(memberOf != nullptr ? inUnnamedNamespace_ : internalLinkage(sc));
+                             !(memberOf != nullptr ? unnamedHere() : internalLinkage(sc));
     tssSeq_ = 0;
     // A local class's held bodies replay inside its function and name it and its neighbours as written (1.27).
     if (!replayingInline_) localTypes_.clear();
@@ -1987,7 +1987,7 @@ void Parser::topLevel(Program &program) {
     currentFunctionInline_ = false;
     localTypes_.clear();
     // **`static` on a member says which member, not which linkage.**
-    const bool internal = memberOf != nullptr ? inUnnamedNamespace_
+    const bool internal = memberOf != nullptr ? unnamedHere()
                                               : internalLinkage(sc);
     const syntax::NodeId fnSyntax = noteParts(syntax::Kind::Function, d.name, d.pos, declMark, declLo);   // as syntax
     // A name not local to it is found through a class, a namespace or a template's bindings: typing's subset stops there.

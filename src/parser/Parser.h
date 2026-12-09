@@ -2252,7 +2252,13 @@ private:
     // Whether a declaration here has internal linkage: written `static`, or
     // inside an unnamed namespace, which says the same thing about a name.
     bool internalLinkage(StorageClass sc) const {
-        return sc == StorageStatic || inUnnamedNamespace_;
+        return sc == StorageStatic || unnamedHere();
+    }
+    // R5 (m8r5e50): a replay reads in its declaration's namespaces (decl.ns), an unnamed one among them, wherever it is made.
+    bool unnamedHere() const {
+        bool in = inUnnamedNamespace_;
+        for (const std::string &n : namespaceStack_) in = in || n == "_GLOBAL__N_1";
+        return in;
     }
     std::string namespacePrefix() const {
         std::string out;

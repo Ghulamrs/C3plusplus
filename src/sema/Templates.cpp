@@ -2166,6 +2166,22 @@ const Type *Templates::boundObjectClass(syntax::NodeId member, const Substituted
     return nullptr;
 }
 
+// R5 (m8r5e40): `a.f` - `a` a parameter or local whose read type names a class over the parameters (`const basic_string<C> &`),
+// that class made at first need as boundObjectType makes it, cv kept; else null.
+const Type *Templates::overReadObject(syntax::NodeId member, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(member).count != 1 || st.text(member).compare(0, 1, ".") != 0) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    if (st.node(o).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
+        r->second.type == nullptr || !p_.dependentType(r->second.type) || !overRead(r->second.type))
+        return nullptr;
+    const Type *t = need(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && !p_.dependentType(t) && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() ? t : nullptr;
+}
+
 // R5-b: `o.b.m`, `o.p->m` or `o.v[i].m` - its object `inner` a data member of a bound class reached as substShape's Member
 // case reaches one, of a class, a pointer to one or an array of one: that class as the object has it ([expr.ref]/4's cv).
 const Type *Templates::memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const {
@@ -3419,7 +3435,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::IntLit: case Kind::FloatLit: case Kind::CharLit: case Kind::Name: case Kind::Unary: case Kind::Postfix:
-            case Kind::Binary: case Kind::Conditional: case Kind::Comma: case Kind::Paren: case Kind::Subscript: case Kind::This:
+            case Kind::Subscript: {     // R5 (m8r5e40): `a[i]` of a class the read named over its parameter: operator[], unchosen
+                syntax::NodeId o = n.count == 2 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
+                const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
+                const Type *rt = r != p_.resolutions_.end() && p_.syntaxTree_.node(o).kind == Kind::Name ? r->second.type : nullptr;
+                const Type *e = rt != nullptr && rt->isReference() ? rt->referent()->unqualified() : rt != nullptr ? rt->unqualified() : nullptr;
+                if (e != nullptr && p_.dependentType(rt) && e->isStructOrUnion() && e->tag().find('<') != std::string::npos)
+                    return "a subscript of a class the read named over its parameter, whose operator[] the replay chooses";
+                continue;
+            }
+            case Kind::Binary: case Kind::Conditional: case Kind::Comma: case Kind::Paren: case Kind::This:
             case Kind::Block: case Kind::ExprStmt: case Kind::DeclStmt: case Kind::Return: case Kind::If: case Kind::While:
             case Kind::Do: case Kind::For: case Kind::Break: case Kind::Continue: case Kind::Null: case Kind::Var: case Kind::Function:
                 continue;
@@ -3485,6 +3511,22 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
+                    continue;
+                }
+                const Type *over = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && needing_ != nullptr ? overReadObject(callee, s) : nullptr;
+                if (over != nullptr) {     // R5 (m8r5e40): `a.size()`, `a` of a class the read named over its parameter
+                    const Type *full = nullptr;
+                    const std::string why = memberCallOn(id, s, *calls, over, p_.syntaxTree_.text(callee).substr(1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee a member of a class the read named over its parameter";
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a.base() != b.base()`: a class's operators, unchosen
+                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
+                        return "a member call on a class the read named over its parameter, returning a class, whose operators the replay chooses";
+                    const std::vector<const Type *> &ps = p_.lookup_.functions_[chosen].params;     // `a.compare(b)`: b's slot as the replay lays it
+                    for (std::size_t i = 0; i < ps.size(); i++)
+                        if ((ps[i]->isReference() ? ps[i]->referent() : ps[i])->unqualified()->isStructOrUnion())
+                            return "a member call on a class the read named over its parameter, taking a class, whose argument's slot the replay lays";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
@@ -4246,7 +4288,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
             const std::vector<long long> values(binding.size(), 0);
             if (door == ReadFunction || door == ReadAlias || door == ReadMember) bindTemplateParameters(params, binding, values, Packs(), &undo);
             p_.patternOnly_ = p_.patternBody_ = p_.patternUses_ = true;
-            if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+            p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
             p_.current_ = &pattern;
             if (door == ReadFunction) {
                 p_.at_ = decl.afterParams;
@@ -4868,7 +4910,10 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     std::string name = f != nullptr ? f->name() : std::string();
     const bool cls = !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back()->isStructOrUnion();
     if (cls && (name == s.from.back()->tag() || name == "~" + s.from.back()->tag())) name = (name[0] == '~' ? "~" : "") + s.to.back()->tag();
-    out->push_back(Function(name, returns, params, p_.oneStatement({}), size, f != nullptr && f->isStatic(), sret,
+    // R5 (m8r5e43, m8r5e50, m8r5e53): internal as its declaration's own namespace says - not the stack where it is made
+    const std::map<std::string, TemplateDecl>::const_iterator own = templates_.find(sp.name);
+    const bool internal = f != nullptr && (f->isStatic() || (own != templates_.end() && own->second.ns.find("_GLOBAL__N_1") != std::string::npos));
+    out->push_back(Function(name, returns, params, p_.oneStatement({}), size, internal, sret,
                             f != nullptr && f->isVariadic(), save, f != nullptr ? f->pos() : 0, locals));
     Function &g = out->back();
     g.setBlocks(blocks, opens);
@@ -4894,7 +4939,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     g.setNoexcept(f->isNoexcept()); g.setExceptionSpec(f->exceptionSpec()); g.setHasLandingPads(pads);
     if (!sp.display.empty() && f->name() == sp.name) g.setDisplayName(Type::displaySpelling(sp.display));
     g.setHasThis(f->hasThis());
-    g.setInline(!f->isStatic());       // an instantiation replays inline: vague linkage unless internal
+    g.setInline(!internal);       // an instantiation replays inline: vague linkage unless internal
     return std::string();
 }
 
@@ -5754,9 +5799,9 @@ void Templates::instantiatePending() {
             // linker folds the copies rather than rejecting them.
             const bool wasReplayingInline = p_.replayingInline_;
             p_.replayingInline_ = true;
-            // Its bodies read names in the namespace it was declared in, wherever it is used from.
+            // Its bodies read names in the namespace it was declared in, wherever it is used from (m8r5e53: the global one too).
             const std::vector<std::string> wasStack = p_.namespaceStack_;
-            if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+            p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
             const std::size_t bodiesFrom = p_.syntaxTree_.size();
             if (sp.isClass) {
                 count(MemberBody, now.size() + outsideNow.size());
@@ -5786,6 +5831,10 @@ void Templates::instantiatePending() {
                 const int startAlign = p_.frameAlign_;
                 const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
                 const int alignHad = had != p_.frameAligns_.end() ? had->second : 0;
+                std::vector<std::string> held;     // R5 (m8r5e41): a held body its const fold calls, made first, as madeMember makes it
+                if (bound != bound_.end() && !astTarget()) foldsHeld(sp.symbol, &held);
+                for (std::size_t h = 0; h < held.size(); h++)
+                    if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["a held callee the fold makes ahead, made before its caller"]++;
                 // What the replay does to the unit beyond its function, which a body made from the read must do alike.
                 const std::size_t fnsHad = p_.current_->functions.size(), declsHad = p_.lookup_.functions_.size();
                 const std::size_t specsHad = specializations_.size(), rootsHad = p_.definedBodies_.size();
@@ -6813,7 +6862,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     std::unique_ptr<Parser::LocalsHidden> hidden(new Parser::LocalsHidden(&p_));
     // And its body names things in its own namespace, as a function template's does, wherever it is used from.
     const std::vector<std::string> outerStack = p_.namespaceStack_;
-    if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+    p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     p_.readLayout_ = kept != nullptr;      // a read's class is laid out over its dependent members and bases
     const Type *made = partial
         ? p_.structOrUnionSpecifier(Kind::Struct, false)
@@ -7795,7 +7844,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     p_.deferSpecializationBodies_ = true;
     p_.heldForSpecialization_.clear();
     const std::vector<std::string> outerStack = p_.namespaceStack_;
-    if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+    p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     p_.classStack_.push_back(type);     // the body's scope, as its member templates are declared in it
     templatesFromRead(start, tag, decl, params, binding, values, args, own);
     p_.classStack_.pop_back();
@@ -8112,7 +8161,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
     const Type *outerCurrent = p_.currentClass_;
     p_.currentClass_ = nullptr;
     const std::vector<std::string> outerStack = p_.namespaceStack_;
-    if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+    p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     for (const std::pair<std::size_t, std::size_t> &o : order) {
         if (o.second == statics.size() + 2) {     // R3 3R-g: `struct N { ... };` made from its records under the class's binding,
             std::vector<Parser::PendingBody> outerPending;     // its bodies held with the class's
