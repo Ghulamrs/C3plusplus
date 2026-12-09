@@ -1542,8 +1542,8 @@ static bool derivesFromClass(const Type *cls, const Type *want);
 bool Templates::noConversion(const Type *g, const Type *c) const {
     g = g->unqualified(), c = c->unqualified();
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(Parser::constructorKey(c->tag()));
-    if (set == nullptr || derivesFromClass(g, c) || !noOneArgumentTemplate(c)) return false;
-    for (std::size_t k = 0; k < set->size(); k++) {
+    if ((set == nullptr && !c->isComplete()) || derivesFromClass(g, c) || !noOneArgumentTemplate(c)) return false;
+    for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {     // none declared: its implicit copy and move alone
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         if (f.isExplicit || f.params.empty() || p_.overload_.leastArguments(f) > 1) continue;
         if ((f.params[0]->isReference() ? f.params[0]->referent() : f.params[0])->unqualified() != c) return false;
@@ -1555,8 +1555,17 @@ bool Templates::noConversion(const Type *g, const Type *c) const {
         tags.insert(t->tag());
         for (std::size_t i = 0; i < t->bases().size(); i++) work.push_back(t->bases()[i].type);
     }
-    for (std::size_t k = 0; k < p_.lookup_.functions_.size(); k++)
-        if (Parser::isConversionName(p_.lookup_.functions_[k].name) && tags.count(p_.lookup_.functions_[k].owner) != 0) return false;
+    // A conversion function counts only if it gives c or a class derived from it (a lambda's to a function pointer gives neither).
+    for (std::size_t k = 0; k < p_.lookup_.functions_.size(); k++) {
+        const Signature &f = p_.lookup_.functions_[k];
+        if (!Parser::isConversionName(f.name) || tags.count(f.owner) == 0) continue;
+        const Type *r = (f.returns->isReference() ? f.returns->referent() : f.returns)->unqualified();
+        if (r->isStructOrUnion() && (r == c || derivesFromClass(r, c))) return false;
+    }
+    for (std::map<std::string, std::vector<TemplateDecl> >::const_iterator it = memberTemplates_.begin(); it != memberTemplates_.end(); ++it) {
+        const std::string::size_type at = it->first.rfind("::");
+        if (at != std::string::npos && tags.count(it->first.substr(0, at)) != 0 && Parser::isConversionName(it->first.substr(at + 2))) return false;
+    }
     return true;
 }
 
