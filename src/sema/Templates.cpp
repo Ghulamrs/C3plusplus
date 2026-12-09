@@ -1798,7 +1798,8 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     if (cls->kind() == Kind::Union || p_.dependentType(cls) || !cls->isComplete()) return "a union, or a class the binding leaves incomplete";
     const Signature *d = p_.destructorOf(cls);
     if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
-    if (param) return d != nullptr ? "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys" : std::string();
+    if (param && d != nullptr && Abi::calleeDestroys(*cls, p_.target_)) return "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys";
+    if (param) return std::string();     // R5 (m8r5e80): Itanium's caller destroys it; the body holds its address (paramHeld)
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
@@ -2426,6 +2427,16 @@ const Type *Templates::castObjectClass(syntax::NodeId member, const Substituted 
     if (c == nullptr || p_.dependentType(c) || !(arrow ? c->isPointer() : c->isReference())) return nullptr;
     c = arrow ? c->pointee() : c->referent();
     return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
+}
+
+// R5 (m8r5e78): `const_cast<C *>(this)->m`, the cast's text read from its keyword, `this` its one operand.
+bool Templates::constThisCast(syntax::NodeId member) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!member.valid() || st.node(member).kind != syntax::Kind::Member || st.node(member).count != 1 || st.text(member).compare(0, 2, "->") != 0) return false;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    return st.node(o).kind == syntax::Kind::Cast && st.node(o).count == 1 && st.text(o).compare(0, 11, "const_cast<") == 0 &&
+           st.node(st.child(o, 0)).kind == syntax::Kind::This;
 }
 
 // R5 (m8r5k35): `a.second` of `const pair<T1, T2> &a` - a name whose class is an id over the parameters, made at need as
@@ -3775,6 +3786,20 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
+                const Type *unconst = constThisCast(callee) ? castObjectClass(callee, s) : nullptr;
+                if (unconst != nullptr) {     // R5 (m8r5e78): `const_cast<C *>(this)->find(k)`, the bound class's own set, non-const
+                    const Type *full = nullptr;
+                    const std::string &t = p_.syntaxTree_.text(callee);
+                    const std::string why = memberCallOn(id, s, *calls, unconst, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee its own class's member through `const_cast<C *>(this)`";
+                    const Type *got = p_.lookup_.functions_[chosen].returns->unqualified();     // __hash_table:84: iterator -> const_iterator
+                    if (up.count(id.v) != 0 && p_.syntaxTree_.node(up.at(id.v)).kind == Kind::Return && got->isStructOrUnion() &&
+                        (bodyReturns_ == nullptr || bodyReturns_->unqualified() != got))
+                        return "a call through `const_cast<C *>(this)` whose class result the return converts to another class, which the lowering does not build";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
+                    continue;
+                }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
                     results.push_back(id.v), resultCallees.insert(callee.v);
                     continue;
@@ -4850,6 +4875,12 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
     return j;
 }
 
+// R5 (m8r5e80): the parser's `held` (ParserTopLevel.cpp's parameter list) - a class whose copy is a call arrives by address.
+const Type *Templates::paramHeld(const FrameEvent &r, const Type *t) const {
+    if (r.kind != 'd' || !r.param || t == nullptr || t->isReference() || p_.dependentType(t) || !t->unqualified()->isStructOrUnion()) return t;
+    return Abi::passedByAddress(*t, p_.target_) ? p_.types_.referenceTo(t) : t;
+}
+
 // **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
 // replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
 // the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
@@ -4975,6 +5006,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
         if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameClass(r, s) != nullptr) t = autos[r.serial] = autoFrameClass(r, s);     // m8r5k47
         if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
+        t = paramHeld(r, t);
         if (held && t != y.type) {
             apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
                        (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
@@ -5152,6 +5184,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         if (r.kind != 'd') continue;
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
         if (p_.dependentType(t) && autoFrameClass(r, s) != nullptr) t = autoFrameClass(r, s);     // m8r5k47: layFrame's
+        t = paramHeld(r, t);
         const Type *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         // A member's `this` is declared after its parameters and is its first (definition's paramSlots).
         if (r.param) params.insert(r.name == "this" ? params.begin() : params.end(), Param{ stored, laid[k] });
