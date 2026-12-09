@@ -17263,3 +17263,19 @@ typed.sh both 1178/0; subst.sh 1 failed (door class-members shape 19 > 14, funct
 recorded - REF's run not ended at hand-back); static: memory lower, ast-residue/replay-residue/ide rc 0, comments fixed (d9179acb,
 the base's 1286), exclusions re-pointed (8b4beaac, the base's five). Not run: identical. Owed to Windows: names.sh and clang's
 .expected for template-subst-valueinit-rref.
+
+**R5: map:97's `value_type(k, V())` under an implicit destructor - a declaration's temporaries owe no block pad (m8r5e85),
+2026-12-09.** Over m8r5e83's 0b0ceba8 (= REF), Linux only. The root of m8r5e42's "f@17 f@96 e@96": map:97 is `__tree_link *n =
+tree_.insertUnique(value_type(k, V()), &made);`, a declaration, whose temporaries temporaryEffects flushes - never statementTemps_ -
+so the replay's block opens no wrapCleanups and lays no slot; the read's 'T' owed its block's 'W' slot whatever the statement.
+a891109f: the read logs 'Y' (endFullExpression: the block's pad) and 'X' (temporaryEffects: none); layFrame's 'T' with a
+destructor owes the 'W' slot and ownedPads_ only past a 'Y' (a 'T' no mark ends is owed as before); callArgTypes' refusal "a class
+prvalue of an implicit destructor whose constructor binds a value-initialised class `V()` / a scalar prvalue ..." is gone (both).
+**x86_64-linux WITHOUT -check (102 rc 0): falling back 2,193 -> 2,131 - members 1,443 -> 1,381; functions 187, member-templates
+327, sfinae 139, constexpr-ahead 73, defaults 24 unchanged.** -check NEW: 106,623, 0 replayed, frame differ 0 (equal 66,530 ->
+66,592), made differ 0 (133,060 -> 133,184). The 62 made are m8r5e42's scalar map:97 bodies (map<string, int/long/...>); the 34
+class-`V` bodies pass to the next wall, map:97's 45 "a data member of a call's result other than a scalar" (`.second` of class V,
+the 11's). Probe template-subst-valueinit-dtor (map<string, Pt/Raw>, a Two<Key, V> with a written Key destructor; ledger 0): g++ =
+.expected; -check frame/made equal. subst.sh's one failure (class-members shape 19 > 14, functions 61 > 60, valueinit-arg.cpp:24:30)
+is REF's too (REF 0b0ceba8 subst.sh, same three lines) - the base's, not re-recorded. EXCLUSIONS ParserExprCall.cpp 703 -> 705.
+Owed to Windows: names.sh and clang's .expected for template-subst-valueinit-dtor.
