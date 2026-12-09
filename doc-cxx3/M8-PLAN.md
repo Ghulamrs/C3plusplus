@@ -16445,3 +16445,21 @@ one lets a losing own-class copy stand for a scalar argument, after it - but bot
 Templates.h and re-point the same citations (+28 and +12: +40 merged). Not run (the hour): run.sh plain, REF -check. Owed to
 Linux: run.sh, typed.sh, overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no
 wave-expected rows.
+
+### R5: a dependent-name call of a member beside a losing converting candidate (m8r5k36), 2026-12-09 - measured, reverted
+
+On m8r5k33's 6bcd756b (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. -check NEW at
+6bcd756b: the members rows not held were 51 `T()` "but a return's or a declarator's" and **51 "a dependent-name call of a member
+beside a candidate a converting constructor makes viable"** (rankedBest, 1-2 a unit) - picked. Tried: a losing candidate a
+converting constructor reaches stands beside a winner built without one, whatever its class (m8r5k33's copiesOwnClass widened).
+fc90763c (every call): frame differ 66, all at string:394. 46f50de6 (every call but boundMemberCall's): probe
+template-subst-loserbuilt (Box<T>::put(T) beside put(const Tag &); clang `2 6 0 / 2 8 0 / 2 103 11`) plain and subst -O0/1/2
+gnu+masm 12 of 12, -check 6 covered, frame/made 6 equal; **without -check falling back REF 3,625 -> 3,415 (-210; members
+2,246 -> 2,128, functions 805 -> 722, constexpr-ahead 84 -> 75 - of it m8r5k33's -140, this one -70)**; but -check 106,273,
+members 62,664, made differ 0, **frame differ 1: string:305 `insert(C *at, C c)`'s `insert(pos, basic_string(1, c).c_str())`**
+(Mangle) - "the read's a slot given back where the replay has a slot no local names": the replay lays a slot for the losing
+`insert(size_type, const basic_string &)`. So rankedBest went back to 6bcd756b's (930e8c28); the probe stays (.nonames: Itanium's
+inline C1, x86_64-linux; names.sh x86_64-windows 12 agree). Next: refuse the loser whose parameter class is the called member's
+own class (string:394's and :305's), let any other stand, and measure again. Gates at 46f50de6: cl /W4 /WX 0; exclusions 5
+uncited/5 stale (citations not re-pointed, moot after the revert); ast-residue lower than its baseline. Not run: run.sh, typed.sh,
+overload.sh. No accepted lines, no wave-expected rows.
