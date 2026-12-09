@@ -17248,3 +17248,18 @@ Static gates at 502eb1f0: comments 0, memory-gate lower, ast-residue rc 0 (ExprP
 ide rc 0; exclusions: Templates.cpp's five citations moved +24, re-pointed by hand (6955, 8770, 8466, 6249, 6197; the check not
 re-run). Not run (the hour; the slots queued behind two other lanes' builds): run.sh, typed.sh, subst.sh, identical, FULL self-compile,
 NEW without -check. Owed to Windows: names.sh for template-subst-constfind, clang's .expected (written by hand, held to g++).
+
+**R5: the class-V `value_type(k, V())` bodies past `pair(const T1 &, T2 &&)` (m8r5e83), 2026-12-09.** Over 506f6366 (m8r5e81's
+0cb58590 + m6d-w89; it and REF build with g++ -Werror - no merge fault), Linux only. 3bb34c15: valueInitBound takes a `V &&` as
+well as a `const V &`. **-check (102 rc 0) NEW = REF: falling back 106,622, members 62,953, functions 5,147; frame differ 0
+(66,530), made differ 0 (133,060), 0 replayed (82,463). WITHOUT -check NEW = REF 2,193 by part** (members 1,443, functions 187,
+member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24). The 52 (map:97 45, unordered_map:66 7) all pass their wall,
+0 made: 34 (map:97; Lowering, Typing, ParserTopLevel) meet "a class prvalue of an implicit destructor whose constructor binds a
+value-initialised class `V()`"; 11 (map:97; Templates, Lowering, C6xPipe) "a data member of a call's result other than a scalar"
+(`tree_.nodeValue(n).second`); 7 (unordered_map:66; Typing, ParserStmt, ParserExpr) "a member that is no data member of a bound
+class reached by name" (`at->second`). The 102 scalar row untouched. Probe template-subst-valueinit-rref (ledger 0): g++ =
+.expected, NEW -O0/1/2 plain and subst right, -check frame/made equal. FULL self-compile 102/102; run.sh plain and subst 1553/0;
+typed.sh both 1178/0; subst.sh 1 failed (door class-members shape 19 > 14, functions 61 > 60, valueinit-arg.cpp:24:30 not
+recorded - REF's run not ended at hand-back); static: memory lower, ast-residue/replay-residue/ide rc 0, comments fixed (d9179acb,
+the base's 1286), exclusions re-pointed (8b4beaac, the base's five). Not run: identical. Owed to Windows: names.sh and clang's
+.expected for template-subst-valueinit-rref.
