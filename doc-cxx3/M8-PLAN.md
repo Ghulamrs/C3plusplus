@@ -16400,3 +16400,9 @@ functions 5,144 both, frame differ 0 (65,093), made differ 0 (130,186), classes 
 template-subst-castself (span/half over int * and const char *, twice<T> over int and long; hand-written .expected = g++'s): 6 functions
 covered, frame 6 equal, made 6 equal; NEW right -O0/1/2 plain and flag; no -check falling back 0. Next: the 30 - std::sort's deduced
 calls over a comparator class by value.
+Gates (Linux, g++ -Werror, NEW d8dbc79c's src/): FULL self-compile stage 0 102 of 102 (161 s); run.sh 1,525 / 0 plain and flag; typed.sh
+1,150 / 0 plain and flag; subst.sh 0 failed (ceilings 18/18 cases, 26/26 self; "1 counts are below the record" in bodies, not
+re-recorded; no probe line changed); identical vs REF -O0/1/2, plain and under the flag, 0 differ (x86 pair 10,431, arm64 + tms6747
+6,954 each way); exclusions 0 uncited / 0 stale (five Templates.cpp citations +1), comments 0 over, memory-gate lower, ast-residue
+rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date. Owed to Windows: names.sh for template-subst-castself, cl /W4 /WX, overload
+(on Windows ptrdiff_t is long long, so the cast is a real conversion there); clang's .expected. No accepted lines, no wave-expected rows.
