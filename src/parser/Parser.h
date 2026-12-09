@@ -777,6 +777,7 @@ private:
     // **A declarator's initialiser form** (M3b.2), what its `var` node's parts cannot say: `S a;` and `S a = {};` hold
     // nothing either way. 0 none, 1 `= e` or `(e)`, 2 a braced list, 3 empty braces - value-initialisation.
     std::unordered_map<std::uint32_t, int> varForms_;
+    std::unordered_set<std::uint32_t> varParens_;   // a form-1 `var` node written `(e)`, direct-initialisation, not `= e`
     std::unordered_map<std::uint32_t, int> varBounds_;  // an array declarator's written bounds: its `var` node's first parts (M3b.2)
     std::unordered_map<std::uint32_t, int> forParts_;   // a `for`'s parts present: 1 init, 2 condition, 4 step (M3b.2)
     int hoistedForParts_ = 0;   // a `for` whose init has a destructor, its init hoisted in front: its parts, for statement()
@@ -845,10 +846,11 @@ private:
         bool function = false;      // a function's declaration with no definition: its node is over its parameters
         bool isVolatile = false;    // its specifiers wrote `volatile`: the local it declared is marked so
         int form = 0;              // its initialiser's form, Parser::InitForm, read before the initialiser is
-        std::size_t values = 0;     // the first node the initialiser made: the parts before it are the bounds
+        bool paren = false;         // form 1 written `(e)`
+        std::size_t values = 0;    // the first node the initialiser made: the parts before it are the bounds
         std::size_t inits;          // dynInits_ when it was made: one pushed since is this declarator's, its `var` this node
         VarNote(Parser &parser, std::size_t m, std::size_t l) : p(parser), mark(m), lo(l), inits(parser.dynInits_.size()) {}
-        void ahead() { form = p.initFormAhead(); values = p.syntaxTree_.size(); }
+        void ahead() { form = p.initFormAhead(); paren = form == 1 && p.peek().is("("); values = p.syntaxTree_.size(); }
         // The type and the name; an unnamed parameter's `$unnamed<n>` is the parser's, and no source spells it - but a
         // lambda's `__invoke` names its `$a<n>` in its body.
         std::string varText() const {
@@ -863,6 +865,7 @@ private:
                 : p.noteParts(syntax::Kind::Var, varText(), d->pos, mark, lo, p.localDefaults(d->name));
             if (!function && d->type != nullptr) p.declaredTypes_[id.v] = d->type;
             if (!function && form != 0) p.varForms_[id.v] = form;
+            if (!function && paren) p.varParens_.insert(id.v);
             std::uint32_t bounds = 0;
             while (!function && bounds < p.syntaxTree_.node(id).count && p.syntaxTree_.child(id, bounds).v <= values) bounds++;
             if (bounds != 0) p.varBounds_[id.v] = static_cast<int>(bounds);

@@ -1689,8 +1689,8 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
         return "a class local over the parameters copied as bytes, with a destructor or the read's own constructor";
     if (f == nullptr) return std::string();
-    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
-    if (f->isExplicit && form != p_.varForms_.end()) return "an explicit constructor, where `= e` and `(e)` read alike";
+    if (f->isExplicit && p_.varForms_.count(var.v) != 0 && p_.varParens_.count(var.v) == 0)
+        return "an explicit constructor from `= e`, which copy-initialisation does not consider";
     *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
     return std::string();
 }
