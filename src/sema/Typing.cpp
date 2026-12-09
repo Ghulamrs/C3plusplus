@@ -132,7 +132,7 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
     if (p.tmpl_.boundTemporary(c) != nullptr)     // R5-e; R5-b's `T()`, a Cast of no operand
         return k == syntax::Kind::Call || (k == syntax::Kind::Cast && p.syntaxTree_.node(id).count == 0) ? Resolution::Temporary : Resolution::TypeName;
     return k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
-                   k == syntax::Kind::Assign || dtor     // an Assign's: boundOperator's compound `r += b`
+                   k == syntax::Kind::Assign || k == syntax::Kind::Subscript || dtor     // an Assign's: boundOperator's `r += b`; m8r5e64's `a[i]`
          ? Resolution::Call : Resolution::Callee;
 }
 

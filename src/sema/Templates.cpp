@@ -1806,7 +1806,7 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         const std::map<std::uint32_t, std::size_t>::const_iterator chosen = calls.find(id.v);
         const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Binary's, a Unary's or a Postfix's: boundOperator's or boundUnary's
         if ((k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
-             k == syntax::Kind::Cast || k == syntax::Kind::Assign) && chosen != calls.end()) {     // a Cast's: R5-b's `T()` constructor
+             k == syntax::Kind::Cast || k == syntax::Kind::Assign || k == syntax::Kind::Subscript) && chosen != calls.end()) {     // a Cast's: R5-b's `T()`
             p_.noteUsed(chosen->second);
             continue;
         }
@@ -2206,10 +2206,11 @@ const Type *Templates::boundObjectClass(syntax::NodeId member, const Substituted
 }
 
 // R5 (m8r5e40): `a.f` - `a` a parameter or local whose read type names a class over the parameters (`const basic_string<C> &`),
-// that class made at first need as boundObjectType makes it, cv kept; else null.
+// that class made at first need as boundObjectType makes it, cv kept; else null. `a[i]`'s `a` alike (m8r5e64).
 const Type *Templates::overReadObject(syntax::NodeId member, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
-    if (st.node(member).count != 1 || st.text(member).compare(0, 1, ".") != 0) return nullptr;
+    const bool element = st.node(member).kind == syntax::Kind::Subscript && st.node(member).count == 2;
+    if (!element && (st.node(member).count != 1 || st.text(member).compare(0, 1, ".") != 0)) return nullptr;
     syntax::NodeId o = st.child(member, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
@@ -3495,7 +3496,20 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::IntLit: case Kind::FloatLit: case Kind::CharLit: case Kind::Name: case Kind::Unary: case Kind::Postfix:
-            case Kind::Subscript: {     // R5 (m8r5e40): `a[i]` of a class the read named over its parameter: operator[], unchosen
+            case Kind::Subscript: {     // R5 (m8r5e40): `a[i]` of a class the read named over its parameter: operator[], chosen (m8r5e64)
+                const Type *over = n.kind == Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
+                if (over != nullptr) {     // [over.sub]: `a.operator[](i)`, as memberCallOn ranks `a.size()`
+                    const Type *full = nullptr;
+                    std::size_t chosen = 0;
+                    const std::string why = memberCallOn(id, s, *calls, over, "operator[]", &chosen, &full);
+                    if (!why.empty()) return why + "; its callee operator[] of a class the read named over its parameter";
+                    if (full == nullptr) return "a subscript of a class the read named over its parameter, whose operator[] is static";
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a[i] == b[i]` of strings: the element's operators, unchosen
+                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())
+                        return "a subscript of a class the read named over its parameter, its element a class, whose operators the replay chooses";
+                    (*calls)[id.v] = chosen, (*members)[id.v] = full;
+                    continue;
+                }
                 syntax::NodeId o = n.count == 2 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
                 while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = o.valid() ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
