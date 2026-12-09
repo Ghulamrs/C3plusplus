@@ -3800,9 +3800,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                         if (f.isExplicit || f.access != Access::Public || f.deleted || f.params.size() != 1 || !f.params[0]->isReference() ||
                             !f.params[0]->referent()->isConst() || f.params[0]->referent()->unqualified() != got)
                             return what + ", by a constructor other than a public `C(const D &)`";
-                        std::vector<const Type *> full(1, p_.types_.pointerTo(rc));
-                        full.push_back(f.params[0]);
-                        (*returnsConverted_)[id.v] = std::make_pair(best, p_.types_.functionType(p_.types_.get(::Kind::Void), full, false));
+                        (*returnsConverted_)[id.v] = std::make_pair(best, temporarySignature(best));
                     }
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
