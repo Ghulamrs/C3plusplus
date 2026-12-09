@@ -16762,3 +16762,17 @@ passed, 0 failed, 46 untyped. **Not run (the hour - the box loaded by the gate, 
 -check census (its wait was stopped), run.sh plain (owed since m8r5k35) and -templates=subst, typed.sh plain, names.sh for the probe
 on Windows. Owed to Linux: the FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror,
 static gates (make comments), the x86_64-linux censuses.
+
+## R5: vector:327/335's `a[i]`, a subscript of a class named over the parameter - found, not made (m8r5k40, 2026-12-09)
+
+Branch m8-r5k40 at m6d-w87 cd66b0d8; REF = main c75efdee, Windows only (cl); log `boxkit/m8r5k40-handover.md`. **m8r5k37's owed
+Windows checks, on cd66b0d8 (cl /W4 /WX 0 warnings - no merge fault):** the -check census over REF's 102 sources, rc 0 x102:
+falling back 106,225 (functions 5,143, members 62,652), classes 82,047 / 0 replayed, frame differ 0, made differ 0, frame/made
+equal 4,669 / 4,669; run.sh plain 1509 passed, 0 failed; typed.sh plain 1143 passed, 0 failed, 46 untyped; names.sh
+template-subst-notclass 1 passed after its .nonames (x86_64-linux's inline C1 forms). **The row (functions, not held):** past 236
+forward (parked), 68 string (held), 55 pack by name (parked): **16 "a subscript of a class the read named over its parameter, whose
+operator[] the replay chooses"** (Templates.cpp:3477) - include/vector:327/335/336's `a[i]`, `b[i]` of `const vector<T> &` in
+operator== and operator< (Templates 7, C6xPipe 2, Type 1). Not made: the hour went to the owed checks (a 9-minute wait on the box's
+cl, the gate beside). The way: the operand's class made at need (namedObjectClass's need(s, rt)), operator[] chosen as boundUnary
+does, the Typer typing `a[i]` by it; `a[i] == b[i]` then boundOperator's when T is a class. No measure: src/ unchanged. Not run:
+run.sh -templates=subst on Windows (m8r5k37's tree).
