@@ -16896,3 +16896,18 @@ ast-residue rc 0; -check covered 4,678 -> 4,693, 1 refused by the new name, fram
 replay-residue rc 0; ide up to date; memory-gate 89 -> 90 as the m8r5e60 entry says (not this change's files); exclusions five
 Templates.cpp citations re-pointed (+14). **Not run (the hour):** typed.sh, subst.sh, identical four targets. Owed to Windows:
 names.sh for template-subst-subscript-class, clang's .expected.
+## R5: std::sort's comparator beside a candidate over another comparator class (m8r5k42, 2026-12-09)
+
+Branch m8-r5k42 at m6d-w87 19b1e9df; REF = main c75efdee, Windows only (cl); log `boxkit/m8r5k42-handover.md`. **The row:**
+m8r5e61's 14 - include/algorithm:127, :170, :232, :245, each deduced call's set holding the specializations over the unit's other
+comparators (`__sort_less<T>` of another T, lambdas), refused by rankedBest's "beside a candidate over a class that takes a
+temporary". noConversion answered "may convert" for a class with no declared constructor and for any conversion function of g (a
+lambda's, to a function pointer). Now: a complete class with no declared constructor converts by its implicit copy and move alone;
+g's conversion function counts only if it gives c or a class derived from c; a conversion template of g still refuses. Probe
+`template-subst-sortcmp` (the box's clang cannot build it over MSVC's `<algorithm>`; outputs = .expected, 12/12 both ways, .s
+subst = plain at all six; falling back 20 -> 8). **x86_64-windows over c75efdee's 102 sources: falling back 3,850 -> 2,904,
+functions 965 -> 456 (members 2,308 -> 1,876, constexpr-ahead 87 -> 82; no part above REF's) - the whole of m6d-w87 against main,
+not this row alone; -check: 0 replayed, frame differ 0, made differ 0, frame/made equal 4,687 / 4,687 (m8r5k40's cd66b0d8 4,669),
+the 14 row gone.** excl 131 sites 0 / 0, lowering 554/95 0/0; ast-residue lower than baseline; cl /W4 /WX 0. Not run (the hour,
+two waits of 11 minutes on another lane's census): typed.sh, overload.sh, run.sh plain; run.sh -templates=subst as the handover says.
+Owed to Linux: FULL self-compile, run.sh both, subst.sh, identical, g++ -Werror, the x86_64-linux censuses, names.sh for the probe.
