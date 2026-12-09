@@ -16424,3 +16424,24 @@ Gates (Windows, NEW): cl /W4 /WX 0 warnings; run.sh plain rc 0, no FAIL; names.s
 under the flag, typed.sh and overload.sh both ways, REF -check over NEW's sources. Owed to Linux: run.sh, typed.sh, overload.sh,
 the full self-compile (Typing.cpp, Templates.cpp and Lowering.cpp changed). Next for the row: rankedBest's converting candidate
 (the slot the replay lays for it). No accepted lines, no wave-expected rows.
+
+### R5: atomic:60's deleted copy constructor beside the exact base constructor (m8r5k33), 2026-12-09
+
+On m8r5k31's 2ce23670 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. rankedBest refused
+any viable candidate a converting constructor makes; now a candidate that copies or moves its own class (copiesOwnClass: one
+reference parameter to a class whose constructor set holds it), viable for a scalar only through that class's converting
+constructor, stands beside a winner that is not itself built - it loses ([over.match.best]: the exact `__atomic_base(T)` beats a
+user-defined sequence), so no temporary is made for it. string:394's compare family (the winner built) is still refused.
+Probe template-subst-basecopy (Base<T> with a deleted copy and a Lock member, Kept<T> with a copy and a move; .expected the box's
+clang `44 9 3 97`, ledger 2/2 0): plain and subst -O0/1/2 gnu+masm 12 of 12; -check 9 covered, frame 9 equal, made 9 equal.
+**THE MEASURE (no -check): falling back REF 3,625 -> NEW 3,485 (-140): members 2,246 -> 2,189 (-57, atomic:60/53), functions
+805 -> 722 (-83); others equal.** -check NEW: 106,273, members 62,665, classes 82,047 / 0 replayed, frame differ 0, made differ 0,
+rc 0; the 65 string:394 rows unchanged. Gates (Windows, NEW): cl /W4 /WX 0 warnings; run.sh under the flag rc 0, no FAIL; typed.sh plain and flag 1132 passed, 0
+failed, 46 untyped each; overload.sh plain and flag 46 agreed, 0 differed;
+names.sh for the probe 1 passed (.nonames: Itanium's inline C1/D1, x86_64-linux and arm64-darwin); exclusions 131 sites 0/0
+after five Templates.cpp citations +12, lowering 554/95 0/0; ast-residue lower than its baseline. Beside m8r5e52's 1077e5ae
+(noConversion, a class argument): the two agree - its arm drops a candidate a class argument cannot reach, before ranking; this
+one lets a losing own-class copy stand for a scalar argument, after it - but both add a line after noOneArgumentTemplate in
+Templates.h and re-point the same citations (+28 and +12: +40 merged). Not run (the hour): run.sh plain, REF -check. Owed to
+Linux: run.sh, typed.sh, overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no
+wave-expected rows.
