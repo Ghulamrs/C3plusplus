@@ -4842,15 +4842,15 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
     return j;
 }
 
-// **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
-// replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
-// the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
 // R5 (m8r5e80): the parser's `held` (ParserTopLevel.cpp's parameter list) - a class whose copy is a call arrives by address.
 const Type *Templates::paramHeld(const FrameEvent &r, const Type *t) const {
     if (r.kind != 'd' || !r.param || t == nullptr || t->isReference() || p_.dependentType(t) || !t->unqualified()->isStructOrUnion()) return t;
     return Abi::passedByAddress(*t, p_.target_) ? p_.types_.referenceTo(t) : t;
 }
 
+// **Slice 2c**: the frame the read's steps lay under `s` from `start`, the parser's frameAlign_ before it - held against the
+// replay's step by step: kind, type (at Made, the kernel's answer a door got) and offset - and in `raised` the widest slot past
+// the alignment it started at, outside a nested function: what allocateFrameSlot records. Only the check reads the replay's.
 std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laidOut,
                                 const Bound *b) {
     struct Frame { int size, align; std::vector<Parser::FreeSlot> free; };
