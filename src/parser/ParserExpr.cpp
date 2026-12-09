@@ -1149,9 +1149,9 @@ ExprPtr Parser::primary(Program *program) {
         // A member type's slot, if bound to one - a dependent-name callee's, or a dependent type's the read resolved nothing to.
         const bool typeOnly = argGen_ != gen && name.find_first_of(":<") == std::string::npos && resolutions_.count(call[0].v) == 0 &&
                               r && r->type() != nullptr && dependentOperand(r->type());
-        if ((unqualified || typeOnly) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
-        if (patternBody_ && argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos)
-            noteQualifiedLookup(call[0], name);
+        const bool qualified = argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos;
+        if ((unqualified || typeOnly || qualified) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
+        if (patternBody_ && qualified) noteQualifiedLookup(call[0], name);     // m8r5e54: its 'T' too, `std::f(a, less)`'s copies
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
         if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
