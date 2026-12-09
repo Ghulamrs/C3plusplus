@@ -16995,3 +16995,16 @@ loserbuilt, copyless, basecopy 12/12 = clang; sortcmp 12/12 = .expected (the box
 excl 131 sites 0/0 (five Templates.cpp citations +41, then +9), lowering 554/95 0/0; ast-residue below baseline; typed.sh 1150/0
 both ways (untyped 46); overload.sh 46/0 both ways; run.sh plain 1,516 passed, 0 failed. Not run (the hour): run.sh -templates=subst.
 Owed to Linux: FULL self-compile, run.sh both, names.sh, g++ -Werror. No accepted lines, no wave-expected rows.
+## R5: m6d-w87's owed Windows checks, and `*p = x` of a class not bound, found (m8r5k44, 2026-12-09)
+
+Branch m8-r5k44 at m6d-w87 5d9e1245, Windows only (cl /W4 /WX 0 warnings); log `boxkit/m8r5k44-handover.md`. **-check census over
+5d9e1245's own 102 sources: 102 rc 0, falling back 106,523 (functions 5,145, members 62,835), classes 82,408 / 0 replayed, frame
+differ 0, made differ 0, frame/made equal 4,703 / 4,703.** overload.sh 46 / 0 plain and -templates=subst; typed.sh 1,148 / 0 both
+(46 untyped); run.sh plain 1,514 passed, 0 failed. names.sh: template-subst-sortcmp failed on x86_64-linux (std::move<int &>/<double &>
+inline, no row in its .nonames) and template-subst-subscript-class on all three (cxx1-only names: inline C1/D1 and std::move; on
+Windows the box's clang reads MSVC's `<vector>`, so cxx1's vector::at brings its own exception classes and string) - rows written
+(89b69499), both 1 passed after. **The functions row picked, not made:** after the held and parked rows (237 forward, 68 k43's, 55
+pack, 16 comparator calls, 13 forward, 12 e66's), the largest is 10 "assign `=` left, its operand *p of a class not bound"
+(operatorShape, Templates.cpp:2770; units Templates 2, SsaSelect 2, Driver 2) - `*p = x` where T is a pointer or iterator and the
+pointee a class: it wants the class's operator= chosen at the made body and lowered as boundOperator's. Not taken: one box job at a
+time and the hour's builds and censuses would not fit. No measure (src/ unchanged). Not run: run.sh -templates=subst (see the log).
