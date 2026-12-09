@@ -9101,9 +9101,6 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             !need(s, steps[k].type).carried())
             return needing_ = outerNeeding, "replayed: a local of a class the read named over its parameter";
     needing_ = outerNeeding;
-    const Type *ret = p_.lookup_.functions_[body.which].returns;     // m8r5e14: `return substr(pos, npos);` - the lowering's returnBuilt_ has no record
-    if (!made->statics.empty() && ret != nullptr && ret->unqualified()->isStructOrUnion())
-        return "replayed: a static member of its own class in a body returning a class by value";
     made->read = read->second;
     made->s = s;
     std::vector<syntax::NodeId> requests;
@@ -9119,6 +9116,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding;
     if (!shape.empty()) return "replayed: " + shape;
+    const std::string inPlace = inPlaceReturns(read->second, s, made);
+    if (!inPlace.empty()) return "replayed: " + inPlace;
     const auto unmade = [&](const Type *t) -> bool {     // a class the read named over the parameter the walk did not make
         bool held = !overRead(s, t);
         while (!held && (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray()))
@@ -9161,6 +9160,32 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (const std::pair<const std::uint32_t, Type::StaticMember> &m : made->statics)     // [temp.inst]/3: defined where it is named
         if (!m.second.folded) p_.usedStaticMembers_.insert(m.second.symbol);
     return "covered: typed under the class's binding beside the replay";
+}
+
+// m8r5k46: `return substr(pos, npos);` - a return of a class with a copy of its own the read left unrecorded (Lowering::returnCopied):
+// a call made to give the class by value builds it in the caller's object (buildReturned's form 2, Typer::returnBuilt), else it replays.
+std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Type *rt = bodyReturns_;
+    if (rt == nullptr || rt->isReference() || !rt->unqualified()->isStructOrUnion() || !rt->unqualified()->isComplete() ||
+        !rt->unqualified()->nonTrivialCopy())
+        return std::string();
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(st.child(id, c));
+        if (st.node(id).kind != syntax::Kind::Return) continue;
+        const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator b = p_.returnBuilt_.find(id.v);
+        if ((b != p_.returnBuilt_.end() && b->second.form != 0) || made->returns.count(id.v) != 0) continue;
+        syntax::NodeId o = st.node(id).count == 1 ? st.child(id, 0) : syntax::NodeId();
+        while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        bool temporary = false;
+        const Type *t = o.valid() && st.node(o).kind == syntax::Kind::Call ? resultClass(o, o, s, made->calls, made->members, &temporary) : nullptr;
+        if (t == nullptr || !temporary || t->unqualified() != rt->unqualified())
+            return "a return of a class with a copy of its own the read recorded no form for, not by a call giving it";
+        made->inPlace.insert(id.v);
+    }
+    return std::string();
 }
 
 // m8r5e14: a static data member a held body names, as the class `s` makes of its owner declares it, found by the read's name for it.

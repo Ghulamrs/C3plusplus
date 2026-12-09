@@ -915,6 +915,7 @@ bool Typer::returnBuilt(syntax::NodeId ret, int &form, std::string &symbol, Type
         const auto &r = p_.tmpl_.bound_.at(under).returns.at(ret.v);
         return form = 4, symbol = r.first, signature = TypeTable::id(r.second), true;
     }
+    if (!under.empty() && p_.tmpl_.bound_.at(under).inPlace.count(ret.v) != 0) return form = 2, true;     // m8r5k46: Templates::inPlaceReturns
     const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator i = p_.returnBuilt_.find(ret.v);
     if (i == p_.returnBuilt_.end() || i->second.form == 0) return false;
     form = i->second.form;
