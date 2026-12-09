@@ -1283,8 +1283,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             if (t == nullptr || t->isReference()) return "a call a function template may answer over an argument the typed tree does not type";
             t = lvalue == 1 ? p_.types_.referenceTo(t) : t->unqualified();
         }
-        // Every argument's namespaces are searched as the replay's (requestCall: Overload::candidateSet); a class lvalue is ranked
-        // there with its converting constructors unasked, and a class prvalue - the temporary it materialises - replays.
+        // Every argument's namespaces searched as the replay's (Overload::candidateSet); a class prvalue's temporary replays.
         const Type *u = (t->isReference() ? t->referent() : t)->unqualified();
         // R5 (m8r5e79): `V()` of a class with no destructor, a prvalue the lowering materialises (map:97's `value_type(k, V())`)
         const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion() && !u->hasDestructor();
