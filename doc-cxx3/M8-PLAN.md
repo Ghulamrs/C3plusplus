@@ -17008,3 +17008,18 @@ pack, 16 comparator calls, 13 forward, 12 e66's), the largest is 10 "assign `=` 
 (operatorShape, Templates.cpp:2770; units Templates 2, SsaSelect 2, Driver 2) - `*p = x` where T is a pointer or iterator and the
 pointee a class: it wants the class's operator= chosen at the made body and lowered as boundOperator's. Not taken: one box job at a
 time and the hour's builds and censuses would not fit. No measure (src/ unchanged). Not run: run.sh -templates=subst (see the log).
+
+## R5: `*p = std::move(held)` of a class not bound - std::__sort_swap's `auto held`, made up to the Typer and named (m8r5k45, 2026-12-09)
+
+Branch m8-r5k45 at m6d-w87 e337b969, Windows only (cl /W4 /WX 0 warnings); log `boxkit/m8r5k45-handover.md`. The 10 row m8r5k44
+found ("assign `=` left, its operand *p of a class not bound") is std::__sort_swap's `auto held = std::move(*a); *a = std::move(*b);
+*b = std::move(held);` with It a pointer to a class: the walk meets the last statement first, and `held`'s read type is a dependent
+expression the binding does not carry. autoLocalClass (Templates.cpp) gives such an `auto` local the class of its initialiser (`*p`,
+`p[i]` or std::move of one) at its `var`; boundAssign and callArgTypes ask it, and the name itself is then refused by name - the
+Typer types no `auto` local whose type is the binding's (its Var, its copy or move, its destructor): **owed**. **-check census over
+e337b969's 102 sources: NEW falling back 106,591 (functions 5,145, members 62,889) = REF 106,591 (5,145, 62,889); 0 replayed classes;
+frame differ 0, made differ 0, 4,703 / 4,703 equal, both.** The family is 18, not 10: REF's 10 and 8 of the 16 comparator-call row,
+now one row "an `auto` local of a class by its initialiser `*p` (std::__sort_swap's `held`), which the Typer does not type" (Templates
+4, Driver 4, SsaSelect 3); comparator row 16 -> 8. Probe template-subst-assign-deref-auto (its own std::move: the box's clang reads
+MSVC's <utility>, not C++11): clang = cxx1 at O0-O2, gnu and masm, plain and subst; ledger 0; .nonames for std::move<Pt &>/<Tag &>.
+overload 46 / 0 both; typed 1,151 / 0 both (46 untyped); excl 5 citations moved +32 lines. src/ +34 -1.
