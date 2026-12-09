@@ -16292,3 +16292,17 @@ probes and all linkage directives - but not all right: besides `twice<>`/`lastOf
 the caller's namespace stack (`if (!decl.ns.empty())` at each replay site), so a member replayed from inside lastOf's replay
 sees `_GLOBAL__N_1`. **Not to be kept as is**: the fix owed is to ask the declaration's namespace, not the stack (set the stack
 from `decl.ns` even when empty, or carry an `unnamed` bit on the decl), then identical again. Plain/subst B not run (killed).
+
+## R5: the unnamed-namespace row - linkage from the declaration's own namespace (m8r5e53, 2026-12-09)
+
+Branch m8-r5e53 (m8r5e50's), REF c75efdee, Linux only (g++); log `boxkit/m8r5e53-handover.md`. **d5cbd0cd**: Templates.cpp's six
+replay sites set the stack from `decl.ns` even when empty. On it: **falling back 3,601 -> 3,449 (functions 963 -> 811, -152)**,
+every other part = REF; -check frame differ 0 (65,055), made differ 0 (130,110), 0 replayed; FULL self-compile 102/102; run.sh
+both 1523/0; typed.sh both 1148/0; subst.sh 0 failed; static gates rc 0. **But identical plain A still showed `Seq<int>::size`
+internal**: the stack was not the cause - the member is MADE, and madeFromRead asked `unnamedHere()` where it is made (inside
+lastOf<>'s replay). **932377ca**: madeFromRead's internal = written static, or `templates_[sp.name].ns` holding `_GLOBAL__N_1`.
+On it (REF-vs-NEW .s, x86 three spellings O0-2): overcall-unnamed differs only in `lastOf<int>`/`lastOf<short>` turning
+internal (as clang), `Seq<>::size` = REF; **static-fn = REF (0 differ) - `twice<>` is external again, as REF; not explained in
+the hour** (its declaration's ns or its sp.name does not reach the rule). **Owed on 932377ca: the census both ways, identical
+four targets both ways, self-compile, run.sh, typed.sh, subst.sh, static gates; the -152 by sub-shape (REF k0 not run); Windows
+names.sh/cl/overload.sh and clang's .expected for both probes.**
