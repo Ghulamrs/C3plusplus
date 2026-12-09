@@ -16589,3 +16589,54 @@ one lets a losing own-class copy stand for a scalar argument, after it - but bot
 Templates.h and re-point the same citations (+28 and +12: +40 merged). Not run (the hour): run.sh plain, REF -check. Owed to
 Linux: run.sh, typed.sh, overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no
 wave-expected rows.
+
+## R5: a C-style cast to its operand's own type - algorithm's `(long)(to - from)` (m8r5e48), 2026-12-09
+
+Branch m8-r5e48 at w85 28ac9523 (REF), Linux only (g++); log `boxkit/m8r5e48-handover.md`, scripts `boxkit/m8r5e48-{ship,chain,chain2,gate}.sh`.
+**REF's functions rows (-check, x86_64-linux, units):** 235 std::forward's explicit argument (parked); 170 + 68 a member call on a name
+the read did not resolve (string:501/508/516, held); 83 a class local over the parameters beside a converting constructor (string:531's
+`basic_string<C> r(a)`, held); 55 a pack or template parameter bound by name (make_owned, make_shared, function's `==`: each body waits
+on the parked forward row); **44 a cast to its operand's own type, C-style to a scalar** (Templates 8, C6xPipe 6, C6xSelect 4 -
+include/algorithm:126/138/141/166/213/238 `(long)(to - from)`: ptrdiff_t is long on Itanium); 42 a cast over an operand not typed a
+scalar (`(bool)a` of unique_ptr, shared_ptr, function - memory:53/54/107/108, functional:92/93). **The change (valueCast, +1 line):** a
+scalar cast to its operand's own type whose operand is a binary (a prvalue) is made - the lowering converts it to itself; a pointer cast
+and a cast of an lvalue keep the refusal. **Measure: x86_64-linux falling back 3,374 -> 3,374, functions 801 -> 801; nothing made in
+the self-host** - the 44 bodies move whole to their next door, the calls over a comparator class: 30 "a deduced call of a function over
+a class, a default, or a reference that binds no local as it is" (a new row) and 14 "a deduced call beside a candidate over a class
+that takes a temporary, whose converting constructors the read does not ask". -check NEW vs REF over the same sources: 106,178 both,
+functions 5,144 both, frame differ 0 (65,093), made differ 0 (130,186), classes 82,086 / 0 replayed, 102 rc 0. Probe
+template-subst-castself (span/half over int * and const char *, twice<T> over int and long; hand-written .expected = g++'s): 6 functions
+covered, frame 6 equal, made 6 equal; NEW right -O0/1/2 plain and flag; no -check falling back 0. Next: the 30 - std::sort's deduced
+calls over a comparator class by value.
+Gates (Linux, g++ -Werror, NEW d8dbc79c's src/): FULL self-compile stage 0 102 of 102 (161 s); run.sh 1,525 / 0 plain and flag; typed.sh
+1,150 / 0 plain and flag; subst.sh 0 failed (ceilings 18/18 cases, 26/26 self; "1 counts are below the record" in bodies, not
+re-recorded; no probe line changed); identical vs REF -O0/1/2, plain and under the flag, 0 differ (x86 pair 10,431, arm64 + tms6747
+6,954 each way); exclusions 0 uncited / 0 stale (five Templates.cpp citations +1), comments 0 over, memory-gate lower, ast-residue
+rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date. Owed to Windows: names.sh for template-subst-castself, cl /W4 /WX, overload
+(on Windows ptrdiff_t is long long, so the cast is a real conversion there); clang's .expected. No accepted lines, no wave-expected rows.
+
+## R5: a deduced call of a function over a class - algorithm's comparator `Less less` passed on (m8r5e51), 2026-12-09
+
+Branch m8-r5e51 at m8r5e48's eb58ea9e, Linux only; log `boxkit/m8r5e51-handover.md`. **Tried and reverted (0065f105, b391df52):**
+requestCall's bindsAsItIs taking a class lvalue by value of its own class copied by its bytes (complete, no vptr, virtual base,
+destructor or non-trivial copy). Its probe (template-subst-copyless: best/order/first over int * with an empty `Less` and a one-int
+`Away`) made 4 functions but **frame differ 2** - order<Less> and first<Less>, "the read's a local where the replay has a slot no local
+names" (read step 7/14 vs replay 6/14; 7/8 vs 4/8): the replay lays the by-value copy's slot where the read does not. So the row needs
+the read to lay that copy as the replay does before it is made. No self-host measure: the box's slots were held 20 min by gate
+m6dw85g and lanes e49/e50, and the census was stopped at the hour. The 30's split by sub-shape is still owed.
+
+## R5: a deduced call of a function over a class - the comparator copied by value, laid as the replay lays it (m8r5e54), 2026-12-09
+
+Branch m8-r5e54 at m8r5e51's 9869b0e5, Linux only; log `boxkit/m8r5e54-handover.md`. 0065f105 re-applied (b554c4a3), and the read
+now lays the copy's slot: layFrame's 'T' (a read's dependent call) lays completeCall's 'a' for each class parameter the bound call
+(Bound::calls) takes by value, the first at the step and the rest after it (2b368b22); and a qualified dependent call logs its 'T'
+as an unqualified one does (1c6338f8: `std::__sort_intro(from, to, depth, less)`, `std::stable_sort(from, mid, less)`,
+`std::__stable_merge`, which at 2b368b22 alone left frame differ 30). Under -check, `-check=templates split (N): <shape> @ <where>`
+names what each deduced call requestCall still refuses fails (6a6a19a1) - **none of the 30 is left to split: all 30 are made**.
+**x86_64-linux self-host falling back 3,374 -> 3,344, functions 801 -> 771** (no -check; members 2,000, member-templates 326,
+sfinae 139, constexpr-ahead 84, defaults 24, classes 81,335 / 0 - each = REF 28ac9523, m8r5e48's measure at that commit). -check
+NEW over the same sources: covered 4,343 -> 4,373, frame differ 0 (65,125), made differ 0 (130,250), classes 82,086 / 0 replayed,
+102 rc 0 (falling back under -check 106,196 against REF's 106,178). Probe template-subst-copyless: 4 functions covered, frame 4
+equal, made 4 equal (m8r5e51's frame differ 2 gone).
+Gates: see the handover's last lines. Owed to Windows: names.sh for template-subst-copyless (and its .nonames if any), cl /W4 /WX,
+overload, the Microsoft census; clang's .expected. No accepted lines, no wave-expected rows.
