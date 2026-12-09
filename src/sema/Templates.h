@@ -444,11 +444,8 @@ public:
                            bool losersBuilt = false);     // a converting constructor may make a candidate the best outranks viable
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
-<<<<<<< HEAD
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
-=======
     bool noConversion(const Type *g, const Type *c) const;     // true: no user-defined conversion makes a class c of a class g
->>>>>>> m8-r5e58
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
                            std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order
