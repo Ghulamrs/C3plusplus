@@ -356,6 +356,7 @@ public:
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
     const Type *castObjectClass(syntax::NodeId member, const Substituted &s);     // `static_cast<N<V> *>(p)->m`'s, made at need (R5-b)
+    const Type *namedObjectClass(syntax::NodeId member, const Substituted &s);    // `a.m` of `const pair<T1, T2> &a`, made at need
     int objectCategory(syntax::NodeId a);     // `m` or `m[i]` an lvalue, as the binding types it (R5), else -1
     const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census
     const char *accessShape(const Member &m, const Type *c, const Type *madeClass) const;     // a refused non-public `o.m`, by where it is named

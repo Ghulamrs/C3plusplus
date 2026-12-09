@@ -16712,3 +16712,30 @@ again" read REF's equality as REF's plain answer. overcall-unnamed again: only l
 Seq<>::size = REF. **932377ca stands as the fix.** Slot waits (REF built 45 min after queueing) left every gate owed on 932377ca:
 census both ways, identical four targets both ways, FULL self-compile, run.sh, typed.sh, subst.sh, static gates, the -152 by
 sub-shape; Windows names.sh/cl/overload.sh and clang's .expected for both probes.
+
+## R5: utility:65's `a.second`, a member of a name whose class is an id over the parameters (m8r5k35, 2026-12-09)
+
+Branch m8-r5k35 at m8-r5k34 29c6be2f; REF = main c75efdee (w84), Windows only (cl); log `boxkit/m8r5k35-handover.md`, scripts
+`boxkit/m8r5k35-{wb,ws,wr}.sh`. **The row (functions at REF, not held):** 235 and 55 wait on the parked forward row, 170 and 68 are
+string:501-516's (held), 30 and 16 and 16 the comparator calls (m8r5e48/e51's); **19 "a member that is no data member of a bound class
+reached by name; its object a local or parameter of a class, no data member of that name"** - a DIAG put it at include/utility:65
+(18) and :60 (1), `a.first`/`b.second` in pair's operator< and == over `const pair<T1, T2> &`: boundObjectClass answers only a class
+bound to a parameter, and the name's read type substituted stays `pair<$T0,$T1>`, incomplete. **The change (src/sema/Templates.cpp,
+.h):** Templates::namedObjectClass - the object a name whose read type is dependent, its class made at need (need(), as
+castObjectClass makes a cast's), complete, cv kept; the member door's checks then run as for a bound class, and Typer::boundMember
+types it. **Probe template-subst-pairless** (pairs of int, of unsigned and long long, of a pointer, `pair<const int, double>`;
+.expected hand-written - the box's clang cannot build `<utility>`, MSVC's, C++14 `auto`): 12 of 12 = .expected plain and
+-templates=subst O0-2 gnu+masm; -check 7 functions covered, frame 7 equal, made equal; no -check falling back 4 -> 0 (REF 4, this
+row's reason); .s subst = plain at all six. cl /W4 /WX 0 warnings. EXCLUSIONS: five Templates.cpp citations +19.
+**THE MEASURE (x86_64-windows census WITHOUT -check over REF c75efdee's 102 sources, rc 0 each): falling back REF 3,850 -> NEW
+3,515 (-335); functions 965 -> 669 (m8r5k29's tree 680: -11, this row); members 2,272, member-templates 327, sfinae 139,
+constexpr-ahead 84, defaults 24 as m8r5k29's - no part above REF's** (REF's census is m8r5k27's, the same REF binary over the same
+sources). **WITH -check, NEW over the same sources:** 106,225 (functions 5,143, members 62,652 - REF's totals), classes 82,047 / 0
+replayed, frame differ 0, made differ 0, frame/made equal 4,474 / 4,474 (m8r5k29's 4,463: +11; REF 4,178); the 19 leave the
+function door's rows, 8 of them now at "a bound class's member other than a scalar", a pair's class member under an operator.
+exclusions --check 131 sites 0 uncited / 0 stale on the re-pointed file, lowering 554/95 = baseline; ast-residue lower than
+baseline. x86_64-windows run.sh -templates=subst 1497 passed, 0 failed (1119 printed, 374 refused as recorded); typed.sh plain
+and -templates=subst 1131 passed, 0 failed, 46 untyped each; overload.sh plain and -templates=subst 46 agreed, 0 differed; names.sh
+template-subst-pairless: x86_64-windows 12 and arm64-darwin 16 names agree, x86_64-linux the inline C1 forms (`.nonames`), 1
+passed after. **Not run (the hour):** run.sh plain on Windows. Owed to Linux: the FULL self-compile, run.sh both, subst.sh with
+the ceiling, identical four targets, g++ -Werror, static gates, the x86_64-linux censuses, the probe's .expected against g++.
