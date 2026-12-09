@@ -1339,6 +1339,22 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
     return true;
 }
 
+// m8r5e54: the first parameter of `f` bindsAsItIs refuses, by its shape - the census's split of requestCall's row.
+static std::string unboundShape(const Signature &f, const std::vector<const Type *> &argTypes) {
+    for (std::size_t k = 0; k < f.params.size(); k++) {
+        Signature one = f;
+        one.params.assign(1, f.params[k]);
+        if (bindsAsItIs(one, std::vector<const Type *>(1, argTypes[k]), false, true)) continue;
+        const Type *p = f.params[k], *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+        const std::string of = given->isStructOrUnion() ? "class" : given->isScalar() ? "scalar" : "other";
+        const std::string arg = (argTypes[k]->isReference() ? "an lvalue " : "a prvalue ") + of;
+        if (!p->isReference()) return arg + " by value" + (given->isStructOrUnion() && argTypes[k]->isReference() ? " (not trivially copied)" : "");
+        if (p->referent()->unqualified() != given) return arg + " bound by a reference to another type";
+        return arg + (p->isRValueReference() ? " bound by `&&`" : p->referent()->isConst() ? " bound by `const &`" : " bound by `&`");
+    }
+    return "no parameter";
+}
+
 // The specialization a deduced call asks for, requested where and as the replay's call door does (instantiateViableTemplates
 // in the instantiation's context), then ranked with the other candidates of the door's index (Overload::bestViable).
 std::string Templates::requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
@@ -1404,7 +1420,14 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
                        f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
                    (f.returns->isVoid() || ret->isScalar() || moved);
-    if (!scalars || !bindsAsItIs(f, argTypes, false, true)) return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
+    if (!scalars || !bindsAsItIs(f, argTypes, false, true)) {
+        if (checkBodies_)
+            splitCensus_[(!f.owner.empty() ? std::string("a member") : f.deleted ? std::string("deleted")
+                          : p_.overload_.leastArguments(f) != f.params.size() ? std::string("a default")
+                          : !(f.returns->isVoid() || ret->isScalar() || moved) ? std::string("returns a class") : unboundShape(f, argTypes)) +
+                         " @ " + p_.src_.where(st.node(call).loc)]++;
+        return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
+    }
     *chosen = best;
     return std::string();
 }
@@ -4448,6 +4471,8 @@ std::string Templates::bodiesReport() const {
         out += "-check=templates made (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, int>::const_iterator i = conditionalCensus_.begin(); i != conditionalCensus_.end(); ++i)
         out += "-check=templates conditional (" + std::to_string(i->second) + "): " + i->first + "\n";
+    for (std::map<std::string, int>::const_iterator i = splitCensus_.begin(); i != splitCensus_.end(); ++i)
+        out += "-check=templates split (" + std::to_string(i->second) + "): " + i->first + "\n";
     return out;
 }
 

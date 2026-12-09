@@ -569,6 +569,7 @@ public:
     std::string classWhy(const std::string &tag) const;
     std::map<std::string, int> memberCensus_;
     std::map<std::string, int> conditionalCensus_;     // R5-g: each `?:` of a body substShape passed, by its shape
+    std::map<std::string, int> splitCensus_;     // m8r5e54: each deduced call requestCall refuses, by what it fails and where
     std::string memberShape(const Specialization cls, const PendingBody &body, const Substituted &s, Bound *made);     // a covered body: typed beside its replay
     bool classDeclares(const Type *c, const std::string &written) const;
     const Type *chosenType(const std::string &binding, std::uint32_t id) const;     // the function a bound call's node records
