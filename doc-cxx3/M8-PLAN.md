@@ -16306,3 +16306,15 @@ internal (as clang), `Seq<>::size` = REF; **static-fn = REF (0 differ) - `twice<
 the hour** (its declaration's ns or its sp.name does not reach the rule). **Owed on 932377ca: the census both ways, identical
 four targets both ways, self-compile, run.sh, typed.sh, subst.sh, static gates; the -152 by sub-shape (REF k0 not run); Windows
 names.sh/cl/overload.sh and clang's .expected for both probes.**
+
+## R5: the unnamed-namespace row - twice<> was never external at 932377ca (m8r5e56, 2026-12-09)
+
+Branch m8-r5e56 (m8r5e53's, 1841d141), REF c75efdee, Linux only; log `boxkit/m8r5e56-handover.md`. No src/ change. A stderr
+trace (uncommitted) on 1841d141 over template-subst-static-fn: twice<int>/<double>'s read is internal (`static=1`, stack
+`_GLOBAL__N_1`), and madeFromRead finds `templates_["twice"].ns = _GLOBAL__N_1::` and makes both internal. Their .s on NEW
+(x86_64-linux -O1, plain and -templates=subst) carry no `.globl`/comdat for twice<>; REF -templates=subst's .s is the same
+(S leg: 0 differ, three x86 spellings O0-2) - **REF at -templates=subst already had twice<> internal**; m8r5e53's "external
+again" read REF's equality as REF's plain answer. overcall-unnamed again: only lastOf<int>/<short> turn internal (as clang),
+Seq<>::size = REF. **932377ca stands as the fix.** Slot waits (REF built 45 min after queueing) left every gate owed on 932377ca:
+census both ways, identical four targets both ways, FULL self-compile, run.sh, typed.sh, subst.sh, static gates, the -152 by
+sub-shape; Windows names.sh/cl/overload.sh and clang's .expected for both probes.
