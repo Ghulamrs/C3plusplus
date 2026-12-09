@@ -16816,3 +16816,25 @@ the two new probes (made where REF replays); run.sh plain and -templates=subst 1
 cases above), and "2 counts below the record". At 0c825be8: typed.sh plain and subst 1151/0; static gates rc 0 as above. Owed: subst.sh at
 0c825be8 and SUBST_RECORD for the two counts below the record; identical plain arm64/tms6747; the probe's one "its name" made differ.
 Owed to Windows: names.sh for template-subst-atomic-guard and template-subst-overread-guard.
+
+### R5: the `T()` row under a call's argument - map/unordered_map operator[], split, nothing made (m8r5e62), 2026-12-09
+
+Branch m8-r5e62 at w87's merged tree a339c7ae (= REF), Linux only (g++); log `boxkit/m8r5e62-handover.md`. REF builds (g++ -Werror):
+w87's hand-fixed Templates.h merge holds. **REF without -check (x86_64-linux, 102 rc 0): falling back 2,730 - members 1,689,
+functions 470, member-templates 326, sfinae 139, constexpr-ahead 82, defaults 24; classes 81,696 / 0.** Under -check the census now
+names each member body the door refuses by site (`split (N): member: <why> @ <file:line>`, the read body's node; a59a51ce, 225262d8),
+so a members row splits without a DIAG. **-check NEW (102 rc 0): members 62,840 (covered 61,221), functions 5,146, 0 replayed, frame
+differ 0 (65,897), made differ 0 (131,794).** Rows by site: 371 `T()` with a destructor (held); 111 explicit-argument (parked); 102
+"over an argument the read does not type here" = include/map:97 62 + unordered_map:66 40 (held, map:97's); 87 "no data member ...
+of no class" = unordered_map:66 74, :71 11, :76 2 (held); 75 substr, 65 string:394, 57 new (held); 53 (m8r5e60's). **The largest
+left, 52 "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for"** - one
+sub-shape (dfcaf42b names where the `T()` stands: "under a call's argument", 52 of 52): include/map:97 45 and unordered_map:66 7, the
+`V()` of `value_type(k, V())` in operator[] where V is a class (units Lowering 5, Templates 5, ParserExpr 3). It is the held map:97
+family's other half (the 102 is the same two bodies with a scalar V), so it is left with that row, not made. Next free rows by site:
+46 `__tree:285` (a call a function template may answer over a class prvalue; Templates 15, ParserTopLevel 5, C6xPipe 4); 45 placement
+new value-initialised at vector:77 28 / vector:212 17; 42 static member in a body returning a class, string:187 41; 51 string:204-208
+(string's, held?). **The measure: nothing made - without -check NEW = REF by construction** (the change is -check output and one
+reason's text). Gates on dfcaf42b/ed8be3b8: FULL self-compile stage 0 102 of 102 (207 s); run.sh plain 1539 passed, 0 failed;
+EXCLUSIONS five Templates.cpp citations re-pointed (+3); comments 0 over; ast-residue rc 0 (ExprPtr 2012); replay-residue rc 0 (tokens
+15); ide up to date; **memory-gate raw-pointers 89 -> 90 at a59a51ce - Templates.cpp is outside its scope, so the rise is a339c7ae's
+(w87's merge), not this branch's** (see the handover for REF's own static gates). No probe (nothing made). Owed to Windows: nothing.
