@@ -181,6 +181,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form
         if (!d.ctor.empty()) f.ctor = d.ctor, f.ctorSig = TypeTable::id(d.ctorSig);
         f.bytesCopied = f.bytesCopied || d.bytes;
+        f.ctorZero = f.ctorZero || d.zero;
         boundNew_[t.v] = f;
     }
     const Resolution chosen = boundCall(id);
