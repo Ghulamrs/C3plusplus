@@ -71,14 +71,14 @@ TypedId Typer::node(syntax::NodeId id) {
     const bool scoped = opensScope(n.kind);
     if (scoped) scopes_.push_back(std::unordered_map<std::string, Declared>());
     const auto dv = n.kind == syntax::Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
-    const Type *declared = dv != p_.declaredTypes_.end() ? p_.types_.type(bound(TypeTable::id(dv->second))) : nullptr;
-    if (declared != nullptr && p_.dependentType(declared) && autoClass(p_, binding_, id) != nullptr) declared = autoClass(p_, binding_, id);
+    TypeId declared = dv != p_.declaredTypes_.end() ? bound(TypeTable::id(dv->second)) : TypeId();
+    if (declared.valid() && p_.dependentType(p_.types_.type(declared)) && autoClass(p_, binding_, id) != nullptr) declared = TypeTable::id(autoClass(p_, binding_, id));
     // A variable is in scope from its declarator on, its own initialiser included - [basic.scope.pdecl]/1.
     if (n.kind == syntax::Kind::Var && !scopes_.empty()) {
         const std::string &text = st.text(id);
         const std::string::size_type space = text.rfind(' ');
-        if (declared != nullptr && space != std::string::npos) {
-            const Declared d = { declared, id };
+        if (declared.valid() && space != std::string::npos) {
+            const Declared d = { p_.types_.type(declared), id };
             scopes_.back()[text.substr(space + 1)] = d;
         }
     }
@@ -116,7 +116,7 @@ TypedId Typer::node(syntax::NodeId id) {
         p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
         type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
-    if (declared != nullptr) type = declared;
+    if (declared.valid()) type = p_.types_.type(declared);
     if (scoped) scopes_.pop_back();
     const TypedId made = tree_.add(id, type, kids, decl);
     record(id, made);
@@ -602,8 +602,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const bool value = pr->second.what == Parser::Resolved::Value;
         const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
                                                                                     : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
-        const Type *ac = pr->second.what == Parser::Resolved::Local && p.dependentType(p.types_.type(want)) ? autoClass(p, binding, n.syntax) : nullptr;
-        const TypeId wanted = ac != nullptr ? TypeTable::id(ac) : want;     // m8r5k47: the record's auto local
+        const bool ac = pr->second.what == Parser::Resolved::Local && p.dependentType(p.types_.type(want)) && autoClass(p, binding, n.syntax) != nullptr;
+        const TypeId wanted = ac ? TypeTable::id(autoClass(p, binding, n.syntax)) : want;     // m8r5k47: the record's auto local
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;
         const bool st = !binding.empty() && p.tmpl_.bound_.at(binding).statics.count(id) != 0;     // m8r5e14: the made class's static
         const Type::StaticMember sm = st ? p.tmpl_.bound_.at(binding).statics.at(id) : Type::StaticMember();
