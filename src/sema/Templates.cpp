@@ -1317,9 +1317,14 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
 // with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
-static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false) {
+static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false, bool copies = false) {
     for (std::size_t k = 0; k < f.params.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+        // R5 (m8r5e51): with `copies`, a class lvalue by value copied by its bytes - algorithm's `Less less` passed on
+        if (copies && argTypes[k]->isReference() && !f.params[k]->isReference() && f.params[k]->unqualified() == given &&
+            given->isStructOrUnion() && given->isComplete() && !given->polymorphic() && !given->hasVirtualBase() &&
+            !given->hasDestructor() && !given->nonTrivialCopy())
+            continue;
         // R5 (m8r5e39): a class prvalue (callArgTypes' temporaries) bound by the temporary it is, [dcl.init.ref]/5.2.1.1
         if (!argTypes[k]->isReference() && given->isStructOrUnion() && f.params[k]->isReference() &&
             (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
@@ -1399,7 +1404,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
                        f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
                    (f.returns->isVoid() || ret->isScalar() || moved);
-    if (!scalars || !bindsAsItIs(f, argTypes)) return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
+    if (!scalars || !bindsAsItIs(f, argTypes, false, true)) return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
     *chosen = best;
     return std::string();
 }
