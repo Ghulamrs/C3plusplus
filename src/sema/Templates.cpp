@@ -1417,16 +1417,19 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     for (std::size_t k = 0; k < set.size(); k++) {
         const Signature &f = p_.lookup_.functions_[set[k]];
         if (f.params.size() != given.size() || f.variadic) continue;
+        bool unviable = false;
         for (std::size_t q = 0; q < f.params.size(); q++) {
             const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
             if (!c->isStructOrUnion() || c == given[q]->unqualified() ||
                 (f.params[q]->isReference() && !f.params[q]->isRValueReference() && !f.params[q]->referent()->isConst()))
                 continue;
+            if (given[q]->unqualified()->isStructOrUnion() && noConversion(given[q], c)) { unviable = true; break; }
             if (given[q]->unqualified()->isStructOrUnion())
                 return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
             if (!noOneArgumentTemplate(c))
                 return what + " beside a candidate over a class that takes a temporary of a scalar, whose constructor templates the read does not ask";
         }
+        if (unviable) continue;     // lock_guard's deleted copy over a mutex: no conversion sequence ([over.match.viable]/3)
         std::vector<Rank> rank;
         bool constructs = false;
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
@@ -1458,6 +1461,31 @@ bool Templates::noOneArgumentTemplate(const Type *c) const {
         for (std::size_t k = 0; k < mt.params.size(); k++) pack = pack || mt.params[k].isPack;
         if (pack || mt.pattern == nullptr || !mt.patternPlain || mt.pattern->isVariadicFn() || mt.pattern->params().size() < 2) return false;
     }
+    return true;
+}
+
+static bool derivesFromClass(const Type *cls, const Type *want);
+
+// [over.best.ics]: g is no class derived from c, c has no constructor template of one argument and no non-explicit constructor of one
+// argument but its copy or move, and neither g nor a base of g has a conversion function - so no sequence reaches a `c` from a `g`.
+bool Templates::noConversion(const Type *g, const Type *c) const {
+    g = g->unqualified(), c = c->unqualified();
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(Parser::constructorKey(c->tag()));
+    if (set == nullptr || derivesFromClass(g, c) || !noOneArgumentTemplate(c)) return false;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+        if (f.isExplicit || f.params.empty() || p_.overload_.leastArguments(f) > 1) continue;
+        if ((f.params[0]->isReference() ? f.params[0]->referent() : f.params[0])->unqualified() != c) return false;
+    }
+    std::set<std::string> tags;
+    for (std::vector<const Type *> work(1, g); !work.empty(); ) {
+        const Type *t = work.back()->unqualified();
+        work.pop_back();
+        tags.insert(t->tag());
+        for (std::size_t i = 0; i < t->bases().size(); i++) work.push_back(t->bases()[i].type);
+    }
+    for (std::size_t k = 0; k < p_.lookup_.functions_.size(); k++)
+        if (Parser::isConversionName(p_.lookup_.functions_[k].name) && tags.count(p_.lookup_.functions_[k].owner) != 0) return false;
     return true;
 }
 

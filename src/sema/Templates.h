@@ -438,6 +438,7 @@ public:
                            std::size_t *chosen, const std::vector<bool> *nulls = nullptr);     // Overload::bestViable, or why not
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
+    bool noConversion(const Type *g, const Type *c) const;     // true: no user-defined conversion makes a class c of a class g
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
                            std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order
