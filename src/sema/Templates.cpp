@@ -3292,7 +3292,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (c == nullptr) c = castObjectClass(id, s);
                 if (c == nullptr && resultOf(id).valid()) { resultMembers.push_back(id.v); continue; }
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr) {
-                    if (std::getenv("CXX1_DIAGK") != nullptr) std::fprintf(stderr, "DIAGK %s %s @ %s\n", memberObjectShape(id, s), t.c_str(), p_.src_.where(p_.syntaxTree_.node(id).loc).c_str());
+                    if (std::getenv("CXX1_DIAGK") != nullptr) {
+                        const auto r = p_.resolutions_.find(p_.syntaxTree_.child(id, 0).v);
+                        const Type *x = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+                        if (x != nullptr && x->isReference()) x = x->referent();
+                        std::fprintf(stderr, "DIAGK %s %s @ %s c=%d x=%s complete=%d members=%d\n", memberObjectShape(id, s), t.c_str(), p_.src_.where(p_.syntaxTree_.node(id).loc).c_str(),
+                                     c != nullptr, x == nullptr ? "null" : x->describe().c_str(), x != nullptr && x->unqualified()->isComplete(),
+                                     x == nullptr || !x->unqualified()->isStructOrUnion() ? -1 : (int)x->unqualified()->members().size());
+                    }
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
                 }
                 const Member &m = *c->unqualified()->findMember(name);
