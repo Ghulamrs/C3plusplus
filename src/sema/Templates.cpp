@@ -2421,6 +2421,16 @@ const Type *Templates::castObjectClass(syntax::NodeId member, const Substituted 
     return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
+// R5 (m8r5e78): `const_cast<C *>(this)->m`, the cast's text read from its keyword, `this` its one operand.
+bool Templates::constThisCast(syntax::NodeId member) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!member.valid() || st.node(member).kind != syntax::Kind::Member || st.node(member).count != 1 || st.text(member).compare(0, 2, "->") != 0) return false;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    return st.node(o).kind == syntax::Kind::Cast && st.node(o).count == 1 && st.text(o).compare(0, 11, "const_cast<") == 0 &&
+           st.node(st.child(o, 0)).kind == syntax::Kind::This;
+}
+
 // R5 (m8r5k35): `a.second` of `const pair<T1, T2> &a` - a name whose class is an id over the parameters, made at need as
 // castObjectClass's, cv kept, when complete; else null. utility:65's operator<.
 const Type *Templates::namedObjectClass(syntax::NodeId member, const Substituted &s) {
@@ -3764,6 +3774,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     for (std::size_t i = 0; i < ps.size(); i++)
                         if ((ps[i]->isReference() ? ps[i]->referent() : ps[i])->unqualified()->isStructOrUnion())
                             return "a member call on a class the read named over its parameter, taking a class, whose argument's slot the replay lays";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
+                    continue;
+                }
+                const Type *unconst = constThisCast(callee) ? castObjectClass(callee, s) : nullptr;
+                if (unconst != nullptr) {     // R5 (m8r5e78): `const_cast<C *>(this)->find(k)`, the bound class's own set, non-const
+                    const Type *full = nullptr;
+                    const std::string &t = p_.syntaxTree_.text(callee);
+                    const std::string why = memberCallOn(id, s, *calls, unconst, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee its own class's member through `const_cast<C *>(this)`";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
