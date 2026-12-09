@@ -6015,3 +6015,16 @@ re-pointed, five citations by hand (repoint's base must be the first merge's EXC
 pre-gate names step (the user, 2026-12-08): .nonames for template-subst-mapindex (three targets) and -memberprvalue
 (x86_64-linux), emission only; the step is now `-B wfixed0=linux,wfixed2=linux` with -w, names and winstruct alone. Next:
 w86 from m8-r5e44, m8-r5k28, m8-r5k29 (k24, k25, k27 inside) and m8-r5k33.
+
+**m6d-w86's wave landed, 2026-12-09 (gate m6dw86g at 0a152012, judge 13c7fe5a, against main 291a2d08: 40 passed, 0 failed
+after one -k; 0 rows) - the twenty-fourth batch, four branches (nine lanes).** Self-host falling back (x86_64-linux, the
+census rule kept 2026-12-03) **3,374 -> 3,038 (-336)**; members 1,791, functions 676, no part above main's; identical plain
+and subst 0 differ over all four targets (10,476 + 6,984). m8-r5k34 (m8-r5k29's x86_64-windows 3,850 -> 3,526 with k24,
+k25, k27 inside: memory:53's `(bool)a`), m8-r5k28 (string's memcmp row, x86_64-windows -77), m8-r5e44 (`T keep(std::move(v))`
+trivially moved, -81), m8-r5k33 (atomic's base constructor beside a deleted copy, x86_64-windows -140). Merge: one
+Templates.cpp conflict (rankedBest: main's losersBuilt skip beside k33's copiesOwnClass skip, both kept); five citations by
+hand; ast-residue's node-refs pattern read `Kind::Binary &&` as a held node (parenthesised, 96e494ae). Names step:
+.nonames for template-subst-movetrivial (emission only). Judge 13c7fe5a: m8r5k29's `const Type *full` local in
+Typer::conversionCall was a raw-pointer declarator (memory-gate 89 -> 90; the pre-gate's static leg had run memory-gate
+without --check, fixed for later waves); the expression is read in place. Next: w87 = m6d-w87 (m8-r5e54, e56, e58, e60,
+e62, e64, k35, k37, k40, k42, and m8-r5k41 by lane m8r5k43).
