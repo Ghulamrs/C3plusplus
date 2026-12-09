@@ -17023,3 +17023,11 @@ now one row "an `auto` local of a class by its initialiser `*p` (std::__sort_swa
 4, Driver 4, SsaSelect 3); comparator row 16 -> 8. Probe template-subst-assign-deref-auto (its own std::move: the box's clang reads
 MSVC's <utility>, not C++11): clang = cxx1 at O0-O2, gnu and masm, plain and subst; ledger 0; .nonames for std::move<Pt &>/<Tag &>.
 overload 46 / 0 both; typed 1,151 / 0 both (46 untyped); excl 5 citations moved +32 lines. src/ +34 -1.
+
+**R5: an `auto` local of a class by its initialiser `*p` (m8r5k47), 2026-12-09.** The Typer types k45's 18: Templates::autoVarClass (the
+class `*p`/`p[i]`/std::move of one names, at the `var`), autoFrameClass (layFrame's and madeFromRead's 'd'/'f' of it), Typer::autoClass
+(the `var`, its name, both records, recordDiffers); ownedLocal builds it by the move constructor and its scope's end destroys it.
+**x86_64-windows over e337b969's 102 sources, without -check: falling back 2,826 -> 2,808, functions 442 -> 424; others equal.** With
+-check: 106,591 = k45's REF, frame/made differ 0, equal 4,703 -> 4,721; the row 18 -> 0. Probe assign-deref-auto 12/12 = clang, ledger 0,
+.s subst = plain O0-2. excl 0/0 (5 citations +28). Not run (the hour): run.sh, typed.sh, overload.sh, names. Owed to Linux: FULL
+self-compile, run.sh both, subst.sh, g++ -Werror, censuses.
