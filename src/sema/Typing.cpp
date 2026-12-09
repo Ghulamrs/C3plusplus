@@ -950,11 +950,10 @@ bool Typer::arrowCalls(syntax::NodeId operand, std::vector<Resolution> &out) con
 bool Typer::conversionCall(syntax::NodeId operand, Resolution &out) const {
     const std::map<std::string, Templates::Bound>::const_iterator b = lowered_.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(lowered_);
     if (b != p_.tmpl_.bound_.end() && b->second.converts.count(operand.v) != 0) {     // m8r5k29: a made body's `(bool)a` (Templates::classCast)
-        const Type *full = b->second.converts.at(operand.v).second;
         out = Resolution();
-        out.what = Resolution::Call, out.hasThis = true, out.type = TypeTable::id(full);
+        out.what = Resolution::Call, out.hasThis = true, out.type = TypeTable::id(b->second.converts.at(operand.v).second);
         out.symbol = p_.lookup_.functions_[b->second.converts.at(operand.v).first].symbol;
-        out.owner = TypeTable::id(full->params()[0]->pointee()->unqualified());
+        out.owner = TypeTable::id(b->second.converts.at(operand.v).second->params()[0]->pointee()->unqualified());
         return true;
     }
     const std::unordered_map<std::uint32_t, std::uint32_t>::const_iterator i = p_.conversionCalls_.find(operand.v);
