@@ -1948,6 +1948,20 @@ const Type *Templates::autoVarClass(syntax::NodeId var, const Substituted &s, bo
     return c != nullptr ? c->unqualified() : nullptr;
 }
 
+// m8r5k47: a read frame's 'd' of such a local - every `var` of its serial, name and read type, which must agree; else null.
+const Type *Templates::autoFrameClass(const FrameEvent &d, const Substituted &s) {
+    const Type *out = nullptr;
+    for (const auto &dl : p_.declaredLocals_) {
+        if (dl.second.serial != d.serial || dl.second.name != d.name) continue;
+        const auto dt = p_.declaredTypes_.find(dl.first);
+        if (dt == p_.declaredTypes_.end() || dt->second != d.type) continue;
+        const Type *c = autoVarClass(syntax::NodeId(dl.first), s, false);
+        if (c == nullptr || (out != nullptr && out != c)) return nullptr;
+        out = c;
+    }
+    return out;
+}
+
 // A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
 const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -4775,6 +4789,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
+    std::map<int, const Type *> autos;     // m8r5k47: an `auto` local's class by its serial (autoFrameClass), for its 'f'
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
@@ -4880,6 +4895,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
+        if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameClass(r, s) != nullptr) t = autos[r.serial] = autoFrameClass(r, s);     // m8r5k47
+        if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
         if (held && t != y.type) {
             apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
                        (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
