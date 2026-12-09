@@ -1773,6 +1773,9 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     // `T x(std::move(v))`: an xvalue of its own class, built as memberConstructor's moved member ([over.ics.rank]/3.2.3)
     if (r != nullptr && r->isRValueReference() && r->referent()->unqualified() == cls) {
         if (!(why = movedConstructor(cls, &f)).empty()) return why;
+    } else if (r != nullptr && !r->isReference() && r->unqualified() == cls && !cls->hasDestructor() && !cls->nonTrivialCopy() &&
+               !cls->polymorphic() && !cls->hasVirtualBase()) {
+        // R5 (m8r5e65): `T x = f()`, a prvalue of its own trivially copied class - x is that object ([class.copy]/31), no constructor
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
