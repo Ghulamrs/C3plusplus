@@ -1229,7 +1229,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const std::vector<const Type *> laid = prvaluesBound(a, made->second);
             bool ofClass = false;
             for (const Type *b : laid) ofClass = ofClass || b->isStructOrUnion();
-            if (dt != nullptr && dt->implicit && !laid.empty())
+            if (dt != nullptr && dt->implicit && !laid.empty() && !ofClass)
                 return ofClass ? "a class prvalue of an implicit destructor whose constructor binds a value-initialised class `V()` by its own temporary, a block's slot the replay lays apart"
                                : "a class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays apart";
             argTypes->push_back(boundTemporary(made->second));
