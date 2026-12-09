@@ -1222,11 +1222,16 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
             for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
                 if (ctor.params[q]->isReference() && !ctor.params[q]->referent()->unqualified()->isScalar() &&     // m8r5e42: a scalar's laid
-                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
+                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0 &&
+                    !valueInitBound(st.child(a, static_cast<std::uint32_t>(q + 1)), ctor.params[q]))     // m8r5e81: `V()`'s laid
                     return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
             const Signature *dt = p_.destructorOf(boundTemporary(made->second));     // m8r5e42: map:97's frame apart at its block's end
-            if (dt != nullptr && dt->implicit && !prvaluesBound(a, made->second).empty())
-                return "a class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays apart";
+            const std::vector<const Type *> laid = prvaluesBound(a, made->second);
+            bool ofClass = false;
+            for (const Type *b : laid) ofClass = ofClass || b->isStructOrUnion();
+            if (dt != nullptr && dt->implicit && !laid.empty())
+                return ofClass ? "a class prvalue of an implicit destructor whose constructor binds a value-initialised class `V()` by its own temporary, a block's slot the replay lays apart"
+                               : "a class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays apart";
             argTypes->push_back(boundTemporary(made->second));
             continue;
         } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
@@ -9864,15 +9869,26 @@ const Type *Templates::boundTemporary(std::size_t f) const {
     return p_.lookup_.findTypedef(s.owner);
 }
 
-// R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot.
+// R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot;
+// m8r5e81: and a value-initialised class `V()` of no destructor (valueInitBound), map:97's `value_type(k, V())`.
 std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::size_t f) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const Signature &ctor = p_.lookup_.functions_[f];
     std::vector<const Type *> out;
-    for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++)
-        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() &&
-            argumentCategory(st, st.child(call, static_cast<std::uint32_t>(q + 1))) == 0) out.push_back(ctor.params[q]->referent()->unqualified());
+    for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++) {
+        const syntax::NodeId a = st.child(call, static_cast<std::uint32_t>(q + 1));
+        if (ctor.params[q]->isReference() && ((ctor.params[q]->referent()->unqualified()->isScalar() && argumentCategory(st, a) == 0) ||
+                                              valueInitBound(a, ctor.params[q]))) out.push_back(ctor.params[q]->referent()->unqualified());
+    }
     return out;
+}
+
+// m8r5e81: `V()` of no operand bound by a `const V &` of a class with no destructor - its temporary the lowering's own slot.
+bool Templates::valueInitBound(syntax::NodeId a, const Type *param) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!param->isReference() || param->isRValueReference() || !param->referent()->isConst()) return false;
+    const Type *v = param->referent()->unqualified();
+    return st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && v->isStructOrUnion() && !v->hasDestructor();
 }
 
 const Type *Templates::temporarySignature(std::size_t f) const {
