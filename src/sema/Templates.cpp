@@ -4730,8 +4730,9 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     std::string name = f != nullptr ? f->name() : std::string();
     const bool cls = !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back()->isStructOrUnion();
     if (cls && (name == s.from.back()->tag() || name == "~" + s.from.back()->tag())) name = (name[0] == '~' ? "~" : "") + s.to.back()->tag();
-    // R5 (m8r5e43, m8r5e50, m8r5e53): internal as the read has it, read where it was declared - not where it is made
-    const bool internal = f != nullptr && f->isStatic();
+    // R5 (m8r5e43, m8r5e50, m8r5e53): internal as its declaration's own namespace says - not the stack where it is made
+    const std::map<std::string, TemplateDecl>::const_iterator own = templates_.find(sp.name);
+    const bool internal = f != nullptr && (f->isStatic() || (own != templates_.end() && own->second.ns.find("_GLOBAL__N_1") != std::string::npos));
     out->push_back(Function(name, returns, params, p_.oneStatement({}), size, internal, sret,
                             f != nullptr && f->isVariadic(), save, f != nullptr ? f->pos() : 0, locals));
     Function &g = out->back();
