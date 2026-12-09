@@ -4527,15 +4527,24 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (u == nullptr && b != nullptr && b->members.count(callee.v) != 0 && foundMembers(callee) &&     // R5: dependentMemberCall's
                 (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0)
                 u = b->members.at(callee.v) != nullptr && b->members.at(callee.v)->isFunction() ? b->members.at(callee.v)->returns() : nullptr;
-            if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
-            r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
-            flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
-            if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
-            castOf = r.type, castAt = k;
-            if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
-                for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
-                    if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
-                        boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
+            const std::map<std::uint32_t, std::size_t>::const_iterator by = b != nullptr ? b->calls.find(callee.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
+            if (b != nullptr && by != b->calls.end() && (u == nullptr || !u->unqualified()->isStructOrUnion()))     // R5 (m8r5e54): completeCall's
+                for (const Type *q : p_.lookup_.functions_[by->second].params)     // slot for each class copied by value, in order
+                    if (q->isStructOrUnion()) bound.push_back(q);
+            if (bound.empty() && (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u))) continue;
+            if (!bound.empty()) {     // the first copy's slot here, the rest after it (`bound`)
+                r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
+                bound.erase(bound.begin());
+            } else {
+                r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+                flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
+                if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
+                castOf = r.type, castAt = k;
+                if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
+                    for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
+                        if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
+                            boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
+            }
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
             laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
