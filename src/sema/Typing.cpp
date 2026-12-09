@@ -914,7 +914,14 @@ bool Typer::returnBuilt(syntax::NodeId ret, int &form, std::string &symbol, Type
         const auto &r = p_.tmpl_.bound_.at(under).returns.at(ret.v);
         return form = 4, symbol = r.first, signature = TypeTable::id(r.second), true;
     }
-    if (!under.empty() && p_.tmpl_.bound_.at(under).inPlace.count(ret.v) != 0) return form = 2, true;     // m8r5k46: Templates::inPlaceReturns
+    if (!under.empty() && p_.tmpl_.bound_.at(under).inPlace.count(ret.v) != 0) {     // m8r5k46: Templates::inPlaceReturns
+        const syntax::Tree &st = p_.syntaxTree_;     // m8r5k48: `return T(...);` a constructor builds there, form 3, else a call's, form 2
+        syntax::NodeId v = st.node(ret).count == 1 ? st.child(ret, 0) : syntax::NodeId();
+        while (v.valid() && st.node(v).kind == syntax::Kind::Paren && st.node(v).count == 1) v = st.child(v, 0);
+        const auto &calls = p_.tmpl_.bound_.at(under).calls;
+        const bool built = v.valid() && calls.count(v.v) != 0 && p_.tmpl_.boundTemporary(calls.at(v.v)) != nullptr;
+        return form = built ? 3 : 2, true;
+    }
     const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator i = p_.returnBuilt_.find(ret.v);
     if (i == p_.returnBuilt_.end() || i->second.form == 0) return false;
     form = i->second.form;
