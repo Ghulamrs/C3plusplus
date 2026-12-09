@@ -16885,3 +16885,16 @@ ownedLocal takes `T x = f()`, f returning T trivially copied by value, as x itse
 refused: `std::__tree_equal<map<Term,long>>` (__tree:322) "a 'unary' the typer did not type"** - the replay of the local declares something
 (the class's implicit copy, or a member it marks) a later body's replay needs; the made body does not. Reverted (f3edad63..05a0af0b); owed:
 declare what the replay's copy-initialisation declares, then re-measure. Gates not run (moot). Owed to Windows: nothing.
+
+**R5: the `__tree:285` row (m8r5e67), 2026-12-09 - made, and the fault behind m8r5e65's revert found.** Branch m8-r5e67 = m8r5e65's
+(src 63f717a8) with its reverts reverted (aa456a0b, 3bf3bfa9, 59b7bcdb). REF 63f717a8 (m8r5e65's numbers). **The fault: the change made
+`std::__tree_equal`'s body from the read too** (`typename C::const_iterator i = a.begin()` at __tree:321 is the same sub-shape), and its
+`!(*i == *j)` has operands `*i` that boundObject does not answer (an overloaded `*` on a class iterator), so pass 1 let the Binary through
+unasked: the replay requests `std::operator==<const Key,long>` (pair's, a function template) and the made body never did - -check's made
+differ 1 ("declared _ZSteqIKN3c6x...TermElE..."), and without -check the typer could not type the `==`. Not an implicit copy. **Fix
+(faf41adb): derefDeduced - a Binary over an overloaded `*`'s class lvalue that a function template of its name deduces for replays, named.**
+Probe template-subst-local-prvalue (0ba76eed) now copies and compares a map<Key,long> (C6xPipe's Form): g++ = .expected, NEW -O0/1/2 plain
+and -templates=subst equal; -check made differ 0. **x86_64-linux without -check: falling back 2,675 -> 2,629, members 1,636 -> 1,590 (-46,
+the __tree:285 row), functions 468 -> 468**, member-templates 326, sfinae 139, constexpr-ahead 82, defaults 24 (each = REF); 102 units rc 0.
+With -check: frame differ 0 (65,999), made differ 0 (131,998), classes 82,447 / 0 replayed; falling back 106,468 (REF 106,460; -check
+counts the made beside the replay).
