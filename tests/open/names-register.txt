@@ -21,9 +21,13 @@ a difference not recorded, and prints every open one on every run; `grep -l 'OPE
    writes St7__fn_op. ssa-lambda-locals   x86_64-linux, arm64-darwin
    < _ZNSt10__fn_modelIZL4giveRKSt6vectorISbIcEEE3$_1vJiEE6manageENSt7__fn_opEPv
    > _ZNSt10__fn_modelIZL4giveRKSt6vectorISbIcEEE3$_0vJiEE6manageESt7__fn_opPv   (the closures' $_N differ beside it)
+   template-subst-atomic-guard   x86_64-linux, arm64-darwin   < ...ENSt12memory_orderE   > ...ESt12memory_order (8 names, m6dw87n)
 3. win-structure's unwind check: dispUnwindHelp 0 in a function whose try body cannot throw (8 faults):
    nested-parse-state -O2 ?tryHoldsALambda@@YAHXZ; ssa-ms-try -O0/-O2 ?nothingThrows@@YAHH@Z;
    ssa-try-catch -O0 ?quiet@@YAHH@Z - both spellings; tools/win-unwind-check: "not an 8-byte slot inside the frame".
+6. A local static of main read through a template (`static const short three[]`) is emitted under a local name:
+   template-subst-overcall   x86_64-linux, arm64-darwin   < main.three   > _ZZ4mainE5three
+                             x86_64-windows               > ?three@?1??main@@9@4QBFB (no name from cxx1)
 
 Emission, not names (counted, not registered as defects): unused inline special members cxx1 defines
 (C1/D1 on ELF, C2: ssa-handler-exits, ssa-virtual-base-parts, ssa-ctor-delegate, ssa-class-prvalue; 46 rows);

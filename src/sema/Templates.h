@@ -442,11 +442,14 @@ public:
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
                            std::size_t *chosen, const std::vector<bool> *nulls = nullptr,     // Overload::bestViable, or why not
-                           bool losersBuilt = false);     // a converting constructor may make a candidate the best outranks viable
+                           bool losersBuilt = false, bool ownLoser = false);     // a converting constructor may make a loser viable
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
     bool noConversion(const Type *g, const Type *c) const;     // true: no user-defined conversion makes a class c of a class g
+    int takesOwnClass(std::size_t fn, const std::vector<const Type *> &given, const Type **own = nullptr) const;     // own-class params
+    const Type *ownLoserClass_ = nullptr;     // rankedBest's last: the class of the own-class loser it let stand (ownLoser)
+    std::map<std::uint32_t, const Type *> ownLosers_;     // by callee: that class, whose slot the replay lays (layFrame's 'T')
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
                            std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order

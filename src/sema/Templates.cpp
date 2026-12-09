@@ -1443,7 +1443,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen, const std::vector<bool> *nulls, bool losersBuilt) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls, bool losersBuilt, bool ownLoser) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1480,10 +1480,18 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
-    // string:394's `substr(p, n).compare(s)`: frame differ, typed apart; a local's constructor (losersBuilt) converts only for the best.
+    // A loser a converting constructor reaches, beside a winner that needs none, makes no temporary, nor beside a local's constructor
+    // (losersBuilt); but a member over its own class (string:394's `compare(s)`, :305's `insert(n, s)`) is laid a slot: ownLoserClass_.
+    ownLoserClass_ = nullptr;
     for (std::size_t k = 0; k < built.size(); k++) {
-        const bool loser = static_cast<int>(k) != best;
-        if (!built[k] || (loser && losersBuilt) || (loser && !built[static_cast<std::size_t>(best)] && copiesOwnClass(viable[k]))) continue;
+        const bool loser = static_cast<int>(k) != best, loses = loser && !built[static_cast<std::size_t>(best)];
+        if (!built[k] || (loser && losersBuilt) || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
+        const Type *own = nullptr;
+        if (loses && ownLoser && ownLoserClass_ == nullptr && takesOwnClass(viable[k], given, &own) == 1) {
+            // the slot the replay lays while its converting constructor's templates are tried (string's `(It, It)`); none, none
+            if (memberTemplates_.count(Parser::constructorKey(own->tag())) != 0) ownLoserClass_ = own;
+            continue;
+        }
         return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     }
     *chosen = viable[static_cast<std::size_t>(best)];
@@ -1498,6 +1506,20 @@ bool Templates::copiesOwnClass(std::size_t fn) const {
     const Type *c = f.params[0]->referent()->unqualified();
     const std::vector<std::size_t> *own = c->isStructOrUnion() ? p_.lookup_.overloadsOf(Parser::constructorKey(c->tag())) : nullptr;
     return own != nullptr && std::find(own->begin(), own->end(), fn) != own->end();
+}
+
+// How many parameters of a member are its own class (by value or reference) where the argument is not of that class; `own` that class.
+int Templates::takesOwnClass(std::size_t fn, const std::vector<const Type *> &given, const Type **own) const {
+    const Signature &f = p_.lookup_.functions_[fn];
+    int n = 0;
+    for (std::size_t q = 0; !f.owner.empty() && q < f.params.size() && q < given.size(); q++) {
+        const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
+        if (c->isStructOrUnion() && c->tag() == f.owner && c != given[q]->unqualified()) {
+            n++;
+            if (own != nullptr) *own = c;
+        }
+    }
+    return n;
 }
 
 // No constructor template of `c` takes one argument: each has two parameters or more, no default, no pack (patternPlain), so the
@@ -3164,9 +3186,21 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a dependent-name call of a member: " + why;
     std::size_t best = 0;
-    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best);
+    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best, nullptr, false, true);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
+    ownLosers_.erase(st.child(call, 0).v);
+    if (ownLoserClass_ != nullptr && f.returns->isStructOrUnion())
+        return "a dependent-name call of a member returning a class beside an own-class loser, both slots laid in an order the read does not know";
+    bool temporary = false;     // the loser's slot follows an argument that makes a class temporary (string:305), none else (:204)
+    for (std::vector<syntax::NodeId> work(st.node(call).count > 1 ? 1 : 0, call); ownLoserClass_ != nullptr && !work.empty() && !temporary; ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const std::map<std::uint32_t, std::size_t>::const_iterator m = id.v != call.v ? calls.find(id.v) : calls.end();
+        temporary = st.node(id).kind == syntax::Kind::Call && m != calls.end() && boundTemporary(m->second) != nullptr;
+        for (std::uint32_t k = id.v != call.v ? 0 : 1; k < st.node(id).count; k++) work.push_back(st.child(id, k));
+    }
+    if (temporary) ownLosers_[st.child(call, 0).v] = ownLoserClass_;
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
     // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T');
     // an lvalue reference returned is its referent's lvalue ([expr.call]/11) and lays nothing, as memberCallWith's (R5-b).
@@ -4764,8 +4798,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (b != nullptr && by != b->calls.end() && (u == nullptr || !u->unqualified()->isStructOrUnion()))     // R5 (m8r5e54): completeCall's
                 for (const Type *q : p_.lookup_.functions_[by->second].params)     // slot for each class copied by value, in order
                     if (q->isStructOrUnion()) bound.push_back(q);
-            if (bound.empty() && (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u))) continue;
-            if (!bound.empty()) {     // the first copy's slot here, the rest after it (`bound`)
+            const std::map<std::uint32_t, const Type *>::const_iterator own = ownLosers_.find(callee.v);
+            if (own != ownLosers_.end() && b != nullptr && b->members.count(callee.v) != 0) {     // the own-class loser's slot, laid while
+                r.kind = 'a', r.type = own->second, r.serial = 0, castOf = nullptr;     // the call is ranked: before its copies (`bound`)
+            } else if (bound.empty() && (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u))) {
+                continue;
+            } else if (!bound.empty()) {     // the first copy's slot here, the rest after it (`bound`)
                 r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
                 bound.erase(bound.begin());
             } else {
@@ -4819,7 +4857,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) {
             apartAt_ = "read step " + std::to_string(k) + "/" + std::to_string(read.size()) + ", replay " + std::to_string(j - 1) + "/" + std::to_string(replay.size()) + " on:";
-            for (std::size_t q = j - 1; q < replay.size(); q++) apartAt_ += std::string(" ") + replay[q].kind + "@" + std::to_string(replay[q].offset);
+            for (std::size_t q = 0; q < replay.size(); q++)
+                apartAt_ += std::string(q + 1 == j ? " |" : " ") + replay[q].kind + "@" + std::to_string(replay[q].offset) + (replay[q].type != nullptr ? ":" + replay[q].type->describe() : "");
+            apartAt_ += "; the read's:";
+            for (std::size_t q = 0; q < read.size(); q++) apartAt_ += std::string(q == k ? " |" : " ") + read[q].kind + "@" + std::to_string(read[q].offset);
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
