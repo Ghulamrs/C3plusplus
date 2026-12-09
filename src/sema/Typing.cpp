@@ -391,6 +391,13 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
     const Type *b = parts.size() > 1 ? parts[1] : nullptr;
     // [class.conv.fct]: an operator's class operand as the conversion function the parser called on it made it.
     for (std::size_t i = 0; (kind == syntax::Kind::Unary || kind == syntax::Kind::Binary) && i < parts.size() && i < 2; i++) {
+        Resolution held;     // m8r5k37: a made body's `!a`, its conversion Templates::notConverted's (Bound::converts)
+        if (parts[i] != nullptr && isClass(parts[i]) && !lowered_.empty() && p_.tmpl_.bound_.count(lowered_) != 0 &&
+            p_.tmpl_.bound_.at(lowered_).converts.count(st.child(id, i).v) != 0 && conversionCall(st.child(id, i), held)) {
+            const Type &r = *types.type(held.type)->returns();
+            (i == 0 ? a : b) = r.isReference() ? r.referent() : &r;
+            continue;
+        }
         const std::unordered_map<std::uint32_t, std::uint32_t>::const_iterator c = p_.conversionCalls_.find(st.child(id, i).v);
         if (parts[i] == nullptr || !isClass(parts[i]) || c == p_.conversionCalls_.end() || p_.resolvedTable_[c->second].type == nullptr ||
             !p_.resolvedTable_[c->second].type->isFunction())
