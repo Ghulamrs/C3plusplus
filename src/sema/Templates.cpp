@@ -1043,7 +1043,7 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
 std::string Templates::dependentArgumentCause(syntax::NodeId call) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string &written = st.text(st.child(call, 0));
-    if (written.find('<') != std::string::npos) return " - the callee with explicit template arguments";
+    if (written.find('<') != std::string::npos) return p_.isClassTemplate(written.substr(0, written.find('<'))) ? " - a class template-id's functional cast, a class prvalue its constructor builds" : " - the callee with explicit template arguments";
     if (written.find("::") != std::string::npos) return " - the callee qualified, its lookup not recorded";
     if ((st.node(st.child(call, 0)).marks & syntax::DependentName) != 0) return " - the callee a dependent name";
     for (std::uint32_t c = 1; c < st.node(call).count; c++) {
