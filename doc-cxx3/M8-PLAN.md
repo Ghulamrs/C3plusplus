@@ -16982,3 +16982,16 @@ not this row alone; -check: 0 replayed, frame differ 0, made differ 0, frame/mad
 the 14 row gone.** excl 131 sites 0 / 0, lowering 554/95 0/0; ast-residue lower than baseline; cl /W4 /WX 0. Not run (the hour,
 two waits of 11 minutes on another lane's census): typed.sh, overload.sh, run.sh plain; run.sh -templates=subst as the handover says.
 Owed to Linux: FULL self-compile, run.sh both, subst.sh, identical, g++ -Werror, the x86_64-linux censuses, names.sh for the probe.
+
+## R5: m8-r5k41 merged into m6d-w87, and m8-r5k42 after it (m8r5k43, 2026-12-09)
+
+Branch m8-r5k43 at m6d-w87 9c45c718 (REF), Windows only (cl); log `boxkit/m8r5k43-handover.md`. **The resolution:** rankedBest takes
+both `losersBuilt` (main's skip of any loser beside a local's constructor) and `ownLoser` (m8r5k41's own-class loser, ownLoserClass_)
+in one loop; layFrame's 'T' collects m8r5e54's by-value copies (`bound`) and lays the own-class loser's slot first (the replay lays it
+while the call is ranked), the copies after. **-check over the 102: 0 replayed, frame differ 0, made differ 0** at a3e8068f (k41) and
+again at f3a23feb (k42 too; members 62,887 -> 62,889). **x86_64-windows, no -check, over a3e8068f's 102 sources: REF 9c45c718 2,912 ->
+NEW 2,842 (-70): members 1,882 -> 1,821, constexpr-ahead 82 -> 73, functions 458 = 458, no part above REF's.** Probes ownloser,
+loserbuilt, copyless, basecopy 12/12 = clang; sortcmp 12/12 = .expected (the box's clang cannot build it). At 80a8f5de: cl /W4 /WX 0;
+excl 131 sites 0/0 (five Templates.cpp citations +41, then +9), lowering 554/95 0/0; ast-residue below baseline; typed.sh 1150/0
+both ways (untyped 46); overload.sh 46/0 both ways; run.sh plain 1,516 passed, 0 failed. Not run (the hour): run.sh -templates=subst.
+Owed to Linux: FULL self-compile, run.sh both, names.sh, g++ -Werror. No accepted lines, no wave-expected rows.
