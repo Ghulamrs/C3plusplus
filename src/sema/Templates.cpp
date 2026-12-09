@@ -2036,9 +2036,9 @@ std::string Templates::classCast(const Type *v, const Type *to, syntax::NodeId o
 std::string Templates::notConverted(syntax::NodeId id, const Substituted &s) {
     const syntax::NodeId o = p_.syntaxTree_.child(id, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
-    const Type *v = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+    const Type *v = r != p_.resolutions_.end() && r->second.type != nullptr ? need(s, r->second.type).type : nullptr;     // made at need
     if (v != nullptr && v->isReference()) v = v->referent();
-    if (v == nullptr || !v->unqualified()->isStructOrUnion() || !v->unqualified()->isComplete() || convertsHeld_ == nullptr)
+    if (v == nullptr || p_.dependentType(v) || !v->unqualified()->isStructOrUnion() || !v->unqualified()->isComplete() || convertsHeld_ == nullptr)
         return "a `!` over a class operand the binding does not type complete, which the replay converts";
     return classCast(v, p_.types_.get(Kind::Bool), o);
 }
