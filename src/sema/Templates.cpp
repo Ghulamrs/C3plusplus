@@ -1450,7 +1450,8 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
         if (!built[k] || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
         const Type *own = nullptr;
         if (loses && ownLoser && ownLoserClass_ == nullptr && takesOwnClass(viable[k], given, &own) == 1) {
-            ownLoserClass_ = own;
+            // the slot the replay lays while its converting constructor's templates are tried (string's `(It, It)`); none, none
+            if (memberTemplates_.count(Parser::constructorKey(own->tag())) != 0) ownLoserClass_ = own;
             continue;
         }
         return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
