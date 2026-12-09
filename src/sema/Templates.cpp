@@ -1797,6 +1797,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
 // R5-e: the constructor that builds such a local from its declarator's values typed under the binding, as constructorFor chooses.
 std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
+    if (p_.dependentType(cls) && autoVarClass(var, s, false) != nullptr) cls = autoVarClass(var, s, false);     // m8r5k47: `auto held = std::move(*a)`
     std::vector<const Type *> argTypes;
     const syntax::NodeId a = p_.syntaxTree_.node(var).count == 1 ? p_.syntaxTree_.child(var, 0) : syntax::NodeId();
     const std::map<std::uint32_t, std::size_t>::const_iterator k = a.valid() ? calls.find(a.v) : calls.end();
@@ -1925,19 +1926,26 @@ const Type *Templates::autoLocalClass(syntax::NodeId name, const Substituted &s,
     for (std::uint32_t k = name.v; k-- > 1; ) {
         const auto dl = p_.declaredLocals_.find(k);
         if (dl == p_.declaredLocals_.end() || dl->second.serial != r->second.serial || dl->second.name != st.text(name)) continue;
-        const syntax::NodeId var(k);
         const auto dt = p_.declaredTypes_.find(k);
-        if (st.node(var).kind != syntax::Kind::Var || st.node(var).count != 1 || dt == p_.declaredTypes_.end() || dt->second != r->second.type) return nullptr;
-        syntax::NodeId e = st.child(var, 0);
-        while (st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
-        if (st.node(e).kind == syntax::Kind::Call && st.node(e).count == 2 && st.text(st.child(e, 0)) == "std::move") e = st.child(e, 1);
-        const syntax::Kind ek = st.node(e).kind;
-        if (!((ek == syntax::Kind::Unary && st.text(e) == "*") || ek == syntax::Kind::Subscript)) return nullptr;     // `*p` or `p[i]` alone
-        bool unnamed = false;
-        const Type *c = boundObjectType(e, s, classBound, &unnamed);
-        return c != nullptr ? c->unqualified() : nullptr;
+        return dt != p_.declaredTypes_.end() && dt->second == r->second.type ? autoVarClass(syntax::NodeId(k), s, classBound) : nullptr;
     }
     return nullptr;
+}
+
+const Type *Templates::autoVarClass(syntax::NodeId var, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const auto dt = p_.declaredTypes_.find(var.v);
+    if (st.node(var).kind != syntax::Kind::Var || st.node(var).count != 1 || dt == p_.declaredTypes_.end() || p_.declaredLocals_.count(var.v) == 0 ||
+        !p_.dependentType(dt->second) || dt->second->isConst() || dt->second->isReference())
+        return nullptr;
+    syntax::NodeId e = st.child(var, 0);
+    while (st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
+    if (st.node(e).kind == syntax::Kind::Call && st.node(e).count == 2 && st.text(st.child(e, 0)) == "std::move") e = st.child(e, 1);
+    const syntax::Kind ek = st.node(e).kind;
+    if (!((ek == syntax::Kind::Unary && st.text(e) == "*") || ek == syntax::Kind::Subscript)) return nullptr;     // `*p` or `p[i]` alone
+    bool unnamed = false;
+    const Type *c = boundObjectType(e, s, classBound, &unnamed);
+    return c != nullptr ? c->unqualified() : nullptr;
 }
 
 // A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
@@ -3483,6 +3491,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
+            if (by != nullptr && p_.dependentType(by) && autoVarClass(id, s, false) != nullptr) by = autoVarClass(id, s, false);     // m8r5k47
             // `const B &r = t`, B a base of the bound class at a nonzero offset: the replay's conversion lays a `.bp` slot the read does not.
             const Type *at = by != nullptr && (by->isReference() || by->isPointer()) ? (by->isReference() ? by->referent() : by->pointee())->unqualified() : nullptr;
             for (std::size_t q = 0; at != nullptr && at->isStructOrUnion() && q < s.to.size(); q++)
@@ -3809,16 +3818,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             conditionals.push_back(shape);
             continue;
         }
-        if (r != p_.resolutions_.end() && r->second.type != nullptr && p_.dependentType(need(s, r->second.type).type))
-            return n.kind == Kind::Name && autoLocalClass(id, s, false) != nullptr     // m8r5k45: owed - its type, its copy and its destructor
-                       ? "an `auto` local of a class by its initialiser `*p` (std::__sort_swap's `held`), which the Typer does not type"
-                       : std::string("a '") + syntax::kindName(n.kind) + "' the read resolved to a type the binding does not carry";
+        if (r != p_.resolutions_.end() && r->second.type != nullptr && p_.dependentType(need(s, r->second.type).type)) {
+            if (n.kind == Kind::Name && autoLocalClass(id, s, false) != nullptr) continue;     // m8r5k47: the Typer's autoClass types it
+            return std::string("a '") + syntax::kindName(n.kind) + "' the read resolved to a type the binding does not carry";
+        }
         if (n.kind == Kind::Unary && p_.syntaxTree_.text(id) == "+" && n.count == 1 &&
             (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & syntax::TypeDependent) != 0)
             return "a unary '+' over a dependent name, which the replay records as its operand";     // unaryNode hands `v` on
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(id.v);
         const Type *declared = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
-        if (n.kind == Kind::Var && declared != nullptr && (p_.dependentType(declared) ||     // a member pointer `substituted` keeps as written
+        if (n.kind == Kind::Var && declared != nullptr && ((p_.dependentType(declared) && autoVarClass(id, s, false) == nullptr) ||     // a member pointer `substituted` keeps as written
             (declared->unqualified()->isMemberPointer() && p_.dependentType(declared->unqualified()->pointee()))))
             return "a 'var' declared with a type the binding does not carry";
         // The read's own local enumeration (`$read$f::E`) is no instance's: the replay declares its own ([basic.scope.block]).

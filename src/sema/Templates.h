@@ -336,6 +336,7 @@ public:
     const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed);     // boundObject's class
     const Type *memberElement(syntax::NodeId member, const Substituted &s) const;     // `o.p[i]`'s class, of a bound object's member
     const Type *autoLocalClass(syntax::NodeId name, const Substituted &s, bool classBound);     // an `auto` local's, by its initialiser
+    const Type *autoVarClass(syntax::NodeId var, const Substituted &s, bool classBound);     // the same at its `var` (m8r5k47)
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,

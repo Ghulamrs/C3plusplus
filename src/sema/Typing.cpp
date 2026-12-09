@@ -70,13 +70,15 @@ TypedId Typer::node(syntax::NodeId id) {
     const syntax::Node &n = st.node(id);
     const bool scoped = opensScope(n.kind);
     if (scoped) scopes_.push_back(std::unordered_map<std::string, Declared>());
+    const auto dv = n.kind == syntax::Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
+    const Type *declared = dv != p_.declaredTypes_.end() ? p_.types_.type(bound(TypeTable::id(dv->second))) : nullptr;
+    if (declared != nullptr && p_.dependentType(declared) && autoClass(p_, binding_, id) != nullptr) declared = autoClass(p_, binding_, id);
     // A variable is in scope from its declarator on, its own initialiser included - [basic.scope.pdecl]/1.
     if (n.kind == syntax::Kind::Var && !scopes_.empty()) {
-        std::unordered_map<std::uint32_t, const Type *>::const_iterator t = p_.declaredTypes_.find(id.v);
         const std::string &text = st.text(id);
         const std::string::size_type space = text.rfind(' ');
-        if (t != p_.declaredTypes_.end() && space != std::string::npos) {
-            const Declared d = { p_.types_.type(bound(TypeTable::id(t->second))), id };
+        if (declared != nullptr && space != std::string::npos) {
+            const Declared d = { declared, id };
             scopes_.back()[text.substr(space + 1)] = d;
         }
     }
@@ -114,7 +116,7 @@ TypedId Typer::node(syntax::NodeId id) {
         p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
         type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
-    if (n.kind == syntax::Kind::Var && p_.declaredTypes_.count(id.v) != 0) type = p_.types_.type(bound(TypeTable::id(p_.declaredTypes_.at(id.v))));
+    if (declared != nullptr) type = declared;
     if (scoped) scopes_.pop_back();
     const TypedId made = tree_.add(id, type, kids, decl);
     record(id, made);
@@ -169,6 +171,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         out.symbol = p_.declaredLocals_.at(id.v).staticName;
         out.serial = p_.declaredLocals_.at(id.v).serial;
         out.type = bound(TypeTable::id(p_.declaredLocals_.at(id.v).type));
+        if (p_.dependentType(p_.types_.type(out.type)) && autoClass(p_, binding_, id) != nullptr) out.type = TypeTable::id(autoClass(p_, binding_, id));
         out.isVolatile = p_.declaredLocals_.at(id.v).isVolatile;
         tree_.setResolution(t, out);
     }
@@ -193,6 +196,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
+        if (out.type.valid() && r->second.what == Parser::Resolved::Local && p_.dependentType(p_.types_.type(out.type)) && autoClass(p_, binding_, id) != nullptr)
+            out.type = TypeTable::id(autoClass(p_, binding_, id));     // m8r5k47
         out.type = classNewType(p_, binding_, id.v, out.type);
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
@@ -596,10 +601,12 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const bool value = pr->second.what == Parser::Resolved::Value;
         const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
                                                                                     : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
+        const Type *ac = pr->second.what == Parser::Resolved::Local && p.dependentType(p.types_.type(want)) ? autoClass(p, binding, n.syntax) : nullptr;
+        const TypeId wanted = ac != nullptr ? TypeTable::id(ac) : want;     // m8r5k47: the record's auto local
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;
         const bool st = !binding.empty() && p.tmpl_.bound_.at(binding).statics.count(id) != 0;     // m8r5e14: the made class's static
         const Type::StaticMember sm = st ? p.tmpl_.bound_.at(binding).statics.at(id) : Type::StaticMember();
-        if (r.what != pr->second.what || p.types_.type(r.type) != p.types_.type(want) ||
+        if (r.what != pr->second.what || p.types_.type(r.type) != p.types_.type(wanted) ||
             p.types_.type(r.owner) != (binding.empty() ? pr->second.owner : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.owner).type) ||
             r.symbol != (st ? sm.symbol : binding.empty() ? pr->second.symbol : p.tmpl_.symbolUnder(pr->second.symbol)) ||
             r.serial != (st ? (sm.folded ? 1 : -1) : binding.empty() || pr->second.what != Parser::Resolved::Member ? pr->second.serial
@@ -1152,6 +1159,15 @@ TypeId Typer::boundValue(TypeId t) const {
 
 TypeId Typer::bound(TypeId t) const {
     return binding_.empty() ? t : TypeTable::id(p_.tmpl_.substitute(p_.tmpl_.bound_.at(binding_).s, p_.types_.type(t), Templates::Keyed).type);
+}
+
+// m8r5k47: a `var` or name of an `auto` local the binding leaves dependent, typed as the class its initialiser `*p` names
+// (Templates::autoVarClass, which substShape asked); else null.
+const Type *Typer::autoClass(const Parser &p, const std::string &binding, syntax::NodeId id) {
+    if (binding.empty() || p.tmpl_.bound_.count(binding) == 0) return nullptr;
+    Templates &t = const_cast<Templates &>(p.tmpl_);     // the binding's ids, made at need, are the Typer's to make too
+    const Templates::Substituted &s = p.tmpl_.bound_.at(binding).s;
+    return p.syntaxTree_.node(id).kind == syntax::Kind::Var ? t.autoVarClass(id, s, false) : t.autoLocalClass(id, s, false);
 }
 
 // Every fact of a typed node the lowering reads, but its syntax and declaration ids: the two bodies' own nodes.
