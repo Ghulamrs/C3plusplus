@@ -17008,3 +17008,18 @@ pack, 16 comparator calls, 13 forward, 12 e66's), the largest is 10 "assign `=` 
 (operatorShape, Templates.cpp:2770; units Templates 2, SsaSelect 2, Driver 2) - `*p = x` where T is a pointer or iterator and the
 pointee a class: it wants the class's operator= chosen at the made body and lowered as boundOperator's. Not taken: one box job at a
 time and the hour's builds and censuses would not fit. No measure (src/ unchanged). Not run: run.sh -templates=subst (see the log).
+
+### R5: the w87 pre-gate's fixes - Seq<int>::size external again (m8r5e72), 2026-12-09
+
+Branch m8-r5e72 at m6d-w87 db7808f8, Linux only (g++ -Werror); log `boxkit/m8r5e72-handover.md`. **Seq<int>::size is external
+again:** template-subst-overcall-unnamed's `const int n = a.size()` inside the unnamed namespace's lastOf<> asks size's body ahead
+(Constexpr::instantiateForConstant, constexpr-ahead), which replayed with the caller's namespace stack (_GLOBAL__N_1); m8r5e50's
+unnamedHere (d00d6088) reads internal linkage from that stack, and m8r5e53's d5cbd0cd had reset it at every other door but this one.
+The ahead replay now reads in its class template's namespace (src/sema/Constexpr.cpp +5). identical plain vs main 55c4e75d: A
+10,602 / 18 differ, B 7,068 / 12 differ - exactly static-fn and overcall-unnamed, four targets, -O0/1/2, each only lastOf<> or
+twice<> made internal as clang; the 24 rows are tests/wave-expected.txt's. subst.sh: template-subst-classarg's byVal<> bodies are
+made now (m8r5e51's class lvalue by value) - replay/made (20), the replayed line dropped. -check census 102 rc 0: frame differ 0
+(66,100 equal), made differ 0 (132,200), classes 82,447 / 0 replayed; without -check falling back 2,576 (members 1,575, functions
+439) = the pre-gate's. subst.sh SUBST_RECORD=1 0 failed (run 1,544 / 0 at -O0 and -O2, typed 1,169 / 0), the ceiling re-recorded
+(the merged probes' bodies; 18 unread under 18, self 26 under 26); static gates rc 0 after one citation re-pointed
+(Constexpr.cpp:947 -> 952). Owed to Windows: names.sh, winstruct and cl /W4 /WX on Constexpr.cpp (no new probe).
