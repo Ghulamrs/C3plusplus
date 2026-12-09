@@ -1,0 +1,1 @@
+x86_64-linux  clang emits only the C2 variant of Box<int>'s and Box<long long>'s inline default constructors, class template members of vague linkage, where cxx1 emits C1 and C2 - the difference template-subst-memberctor.nonames records. x86_64-windows agrees on all 12 names, arm64-darwin on its 17.

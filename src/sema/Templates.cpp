@@ -1408,7 +1408,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen, const std::vector<bool> *nulls, bool anyLoser) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1442,11 +1442,8 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
-    // A loser a converting constructor reaches, beside a winner that needs none, makes no temporary ([over.match.best]); on a
-    // bound class's member call only its own class's copy does (string:394's `substr(p, n).compare(s)`: frame differ, typed apart).
-    for (std::size_t k = 0; k < built.size(); k++) {
-        if (!built[k] || (static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)] && (anyLoser || copiesOwnClass(viable[k]))))
-            continue;
+    for (std::size_t k = 0; k < built.size(); k++) {     // string:394's `substr(p, n).compare(s)`: frame differ, typed apart
+        if (!built[k] || (static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)] && copiesOwnClass(viable[k]))) continue;
         return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     }
     *chosen = viable[static_cast<std::size_t>(best)];
@@ -2853,7 +2850,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(cands[k]), ranks.push_back(rank);
     }
     std::size_t picked = 0;
-    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked, nullptr, false) : std::string();
+    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked) : std::string();
     if (!ranked.empty()) return ranked;
     if (refs) viable.assign(1, picked);     // [over.ics.ref]: an lvalue of the class bound as it is - identity, no temporary
     const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
