@@ -45,7 +45,8 @@ int main() {
     std::printf("%d %d %d %d %d\n", m["a"].x, m["a"].y, q.x, q.y, static_cast<int>(m.size()));
     std::map<std::string, Raw> r;
     r["c"].a += 2;
-    std::printf("%d %.1f %d\n", r["c"].a, r["d"].b, static_cast<int>(r.size()));
+    double rb = r["d"].b;
+    std::printf("%d %.1f %d\n", r["c"].a, rb, static_cast<int>(r.size()));
     Shelf<Key, Pt> s;
     s.at(Key(4)).x += 3;
     Shelf<Key, Raw> w;
