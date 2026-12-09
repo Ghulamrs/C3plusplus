@@ -16816,3 +16816,27 @@ the two new probes (made where REF replays); run.sh plain and -templates=subst 1
 cases above), and "2 counts below the record". At 0c825be8: typed.sh plain and subst 1151/0; static gates rc 0 as above. Owed: subst.sh at
 0c825be8 and SUBST_RECORD for the two counts below the record; identical plain arm64/tms6747; the probe's one "its name" made differ.
 Owed to Windows: names.sh for template-subst-atomic-guard and template-subst-overread-guard.
+## R5: a class member's mem-initialiser from an xvalue of a class with no constructor of its own - vector:135 over a plain struct (m8r5e60)
+
+Branch m8-r5e60 at w86 c8eb2fcc (= **REF**), Linux only (g++ -Werror); log `boxkit/m8r5e60-handover.md`, scripts
+`boxkit/m8r5e60-{ship,chain2,gate}.sh`. **REF's member rows (-check, x86_64-linux, 102 rc 0: falling back 106,339, members 62,789,
+classes 82,447 / 0 replayed, frame 0, made 0), not covered:** 371 `T()` with a destructor, 111 explicit-argument forward, 102 map:97,
+86 no data member by name, 75 substr, 71 "a local of a class the read named over its parameter" (m8-r5e9's), 65 string:394, 57
+`new T(args)` (functional:33) - all held - then **53 "a local or a parameter of a class by value, which its constructor builds: a
+class member's mem-initialiser from an xvalue of a class with no constructor of its own"** (Classes 5, ParserType 4, Templates 4
+units): vector:135's `T keep(std::move(v))` where T is a struct with no constructor - one sub-shape, nothing to refuse apart.
+**The change (Templates::movedConstructor, +5/-2):** m8r5e44's trivial-move test is asked before the constructor set; a class with no
+constructor of its own whose move is trivial and which has no base, no vptr and only scalar members (or arrays of them) is moved as
+its bytes ([class.copy]/12), as the replay copies it; any other such class keeps the refusal by name. **Probe
+template-subst-movepod** (vector<Pod>, vector<Pair> push_back(std::move(p)); hand-written .expected = g++'s; no lifetime): g++ =
+.expected, NEW right -O0/1/2 plain and -templates=subst; -check 40 members and 2 functions covered, frame/made equal; without -check
+falling back 0. **-check NEW over NEW's sources: the 53 row gone, covered 61,072 -> 61,125, frame differ 0 (65,597 equal), made differ
+0 (131,194 equal), classes 82,447 / 0 replayed.** **THE MEASURE, x86_64-linux census WITHOUT -check over NEW's sources: falling
+back REF 3,038 -> NEW 2,983 (-55); members 1,791 -> 1,738 (-53), functions 676 -> 674 (-2); member-templates 326, sfinae 139,
+constexpr-ahead 82, defaults 24 equal - no part above REF's; classes 81,696 / 0 both.** Gates (NEW, Linux): FULL self-compile
+stage 0 102 of 102 (163 s); run.sh 1,531 / 0 plain and -templates=subst; typed.sh 1,156 / 0 plain and under the flag; comments 0
+over; ast-residue rc 0 (ExprPtr 2012); replay-residue rc 0; ide up to date; exclusions five Templates.cpp citations re-pointed (+3),
+each read by its text (5818, 5870, 6576, 8087, 8391; not re-run after); memory-gate says raw-pointers 89 -> 90, which this change
+cannot move (Templates.cpp is outside its files: w86's tree's, not re-measured on REF). **Not run (the hour):** subst.sh, identical
+four targets plain and under the flag. Owed to Windows: names.sh for template-subst-movepod, cl /W4 /WX, overload; clang's
+.expected. No accepted lines, no wave-expected rows.
