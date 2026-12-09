@@ -16274,3 +16274,21 @@ frame differ 0 (65,015 equal), made differ 0 (130,030), 0 replayed, 102 rc 0; RE
 129,730).** The internal-read row 5 -> 2. Probe template-subst-static-fn (.expected by hand). **Owed (not run in the hour,
 the slots held 16 min by the other lane):** FULL self-compile, run.sh both, subst.sh, typed.sh both, static gates, identical
 four targets, the probes' P/D legs; Windows: clang's .expected and names.sh/cl/overload.sh for both probes.
+
+## R5: an unnamed namespace's function template keeps internal linkage in its replay (m8r5e50, 2026-12-09)
+
+Branch m8-r5e50 from m8r5e45's de3ac315, REF c75efdee (src/ = 8210da43), Linux only (g++); log `boxkit/m8r5e50-handover.md`.
+m8r5e47 found m8r5e43's internal-read refusal sent an unnamed namespace's function template (template-subst-static-fn's
+`twice<>`) to the replay, which, laid at its point of use outside the namespace, took external weak COMDAT linkage where clang
+and REF's made body give internal. `Parser::unnamedHere()` asks the namespace stack too (a replay reads in its declaration's
+`decl.ns`, `_GLOBAL__N_1` among them): internalLinkage, the member branches of the definition path and madeFromRead's shell ask
+it, so made and replay agree; the refusal and `unnamedRead_` are gone. **Without -check (x86_64-linux, at 20b7ddd9): falling
+back 3,601 -> 3,449, functions 963 -> 811 (-152; de3ac315 813)**, every other part = REF, 102 rc 0. **-check: frame differ 0
+(65,055 equal), made differ 0 (130,110), 0 replayed, 102 rc 0**; the probe makes all six bodies, frame and made equal.
+FULL self-compile 102/102; run.sh plain and subst 1523/0; typed.sh both 1148/0; subst.sh 0 failed, re-recorded (20aefe16);
+static gates clean (exclusions 0/0 after 347adfb2's -5). **Identical plain A: 18 differ, subst A: 9 differ, all in the two
+probes and all linkage directives - but not all right: besides `twice<>`/`lastOf<>` (internal now, as clang), overcall-unnamed's
+`Seq<int>::size` and `Seq<short>::size` (a class at global scope) went internal too.** A replay whose `decl.ns` is empty keeps
+the caller's namespace stack (`if (!decl.ns.empty())` at each replay site), so a member replayed from inside lastOf's replay
+sees `_GLOBAL__N_1`. **Not to be kept as is**: the fix owed is to ask the declaration's namespace, not the stack (set the stack
+from `decl.ns` even when empty, or carry an `unnamed` bit on the decl), then identical again. Plain/subst B not run (killed).
