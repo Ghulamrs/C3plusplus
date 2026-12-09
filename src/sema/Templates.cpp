@@ -5392,10 +5392,22 @@ bool Templates::movedMember(syntax::NodeId init, const Type *mc, const Substitut
     return under.second && under.first != nullptr && under.first->unqualified() == mc;
 }
 
+// A class with no base, vptr, destructor or defaulted member whose data members are scalars or arrays of them: its move is trivial.
+bool Templates::scalarsOnly(const Type *mc) const {
+    const Parser::Defaulted df = p_.defaultedFor(mc->tag());
+    if (!mc->isStructOrUnion() || !mc->bases().empty() || mc->hasVptr() || p_.destructorOf(mc) != nullptr || df.copyCtor.is ||
+        df.moveCtor.is || df.copyAssign.is || df.moveAssign.is || df.dtor.is || p_.classes_.copyAssignOf(mc) != nullptr)
+        return false;
+    for (const Member &m : mc->members())
+        if (m.type == nullptr || !m.type->innermostElement()->isScalar()) return false;
+    return true;
+}
+
 // The constructor an xvalue of `mc` builds it by, ranked as an rvalue of its class ([over.ics.rank]/3.2.3: `C &&` over `const C &`).
 std::string Templates::movedConstructor(const Type *mc, const Signature **chosen) {
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    if (set == nullptr && scalarsOnly(mc)) { *chosen = nullptr; return std::string(); }     // m8r5e60: [class.copy]/12, bytes
     if (set == nullptr) return "a class member's mem-initialiser from an xvalue of a class with no constructor of its own";
     const std::vector<const Type *> argTypes(1, mc);     // an xvalue travels to deduction as its type, a prvalue's spelling
     // A deduced template's parameter is then `C &&` at best, which ties with a written `C(C &&)` that wins as no template
