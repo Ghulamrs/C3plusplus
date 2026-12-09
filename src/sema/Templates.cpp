@@ -1452,16 +1452,19 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     for (std::size_t k = 0; k < set.size(); k++) {
         const Signature &f = p_.lookup_.functions_[set[k]];
         if (f.params.size() != given.size() || f.variadic) continue;
+        bool unviable = false;
         for (std::size_t q = 0; q < f.params.size(); q++) {
             const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
             if (!c->isStructOrUnion() || c == given[q]->unqualified() ||
                 (f.params[q]->isReference() && !f.params[q]->isRValueReference() && !f.params[q]->referent()->isConst()))
                 continue;
+            if (given[q]->unqualified()->isStructOrUnion() && noConversion(given[q], c)) { unviable = true; break; }
             if (given[q]->unqualified()->isStructOrUnion())
                 return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
             if (!noOneArgumentTemplate(c))
                 return what + " beside a candidate over a class that takes a temporary of a scalar, whose constructor templates the read does not ask";
         }
+        if (unviable) continue;     // lock_guard's deleted copy over a mutex: no conversion sequence ([over.match.viable]/3)
         std::vector<Rank> rank;
         bool constructs = false;
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
@@ -1507,6 +1510,31 @@ bool Templates::noOneArgumentTemplate(const Type *c) const {
         for (std::size_t k = 0; k < mt.params.size(); k++) pack = pack || mt.params[k].isPack;
         if (pack || mt.pattern == nullptr || !mt.patternPlain || mt.pattern->isVariadicFn() || mt.pattern->params().size() < 2) return false;
     }
+    return true;
+}
+
+static bool derivesFromClass(const Type *cls, const Type *want);
+
+// [over.best.ics]: g is no class derived from c, c has no constructor template of one argument and no non-explicit constructor of one
+// argument but its copy or move, and neither g nor a base of g has a conversion function - so no sequence reaches a `c` from a `g`.
+bool Templates::noConversion(const Type *g, const Type *c) const {
+    g = g->unqualified(), c = c->unqualified();
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(Parser::constructorKey(c->tag()));
+    if (set == nullptr || derivesFromClass(g, c) || !noOneArgumentTemplate(c)) return false;
+    for (std::size_t k = 0; k < set->size(); k++) {
+        const Signature &f = p_.lookup_.functions_[(*set)[k]];
+        if (f.isExplicit || f.params.empty() || p_.overload_.leastArguments(f) > 1) continue;
+        if ((f.params[0]->isReference() ? f.params[0]->referent() : f.params[0])->unqualified() != c) return false;
+    }
+    std::set<std::string> tags;
+    for (std::vector<const Type *> work(1, g); !work.empty(); ) {
+        const Type *t = work.back()->unqualified();
+        work.pop_back();
+        tags.insert(t->tag());
+        for (std::size_t i = 0; i < t->bases().size(); i++) work.push_back(t->bases()[i].type);
+    }
+    for (std::size_t k = 0; k < p_.lookup_.functions_.size(); k++)
+        if (Parser::isConversionName(p_.lookup_.functions_[k].name) && tags.count(p_.lookup_.functions_[k].owner) != 0) return false;
     return true;
 }
 
@@ -1754,8 +1782,8 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
         return "a class local over the parameters copied as bytes, with a destructor or the read's own constructor";
     if (f == nullptr) return std::string();
-    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
-    if (f->isExplicit && form != p_.varForms_.end()) return "an explicit constructor, where `= e` and `(e)` read alike";
+    if (f->isExplicit && p_.varForms_.count(var.v) != 0 && p_.varParens_.count(var.v) == 0)
+        return "an explicit constructor from `= e`, which copy-initialisation does not consider";
     *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
     return std::string();
 }
@@ -3390,7 +3418,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             while (by != nullptr && by->isArray()) by = by->pointee();
             // R5 step 32: a class the read named itself (`std::string s;` under T = a class): its constructor and destructor are the read's.
             // R5-e: one over the parameters (`T x(a)`, `Vec<T> out;`) is built by the constructor the binding chooses (ownedLocal, below).
-            if (by != nullptr && by->unqualified()->isStructOrUnion() && overRead(v->second)) {
+            if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second))) {
                 const auto dl = p_.declaredLocals_.find(id.v);
                 const bool param = dl != p_.declaredLocals_.end() && dl->second.isParameter;
                 const std::string why = dl == p_.declaredLocals_.end() ? std::string("a declarator the read recorded no local for")
@@ -5441,6 +5469,12 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
     return std::string();
 }
 
+// Whether class `d` has `b` among its bases, at any depth.
+static bool basedOn(const Type *d, const Type *b) {
+    for (const Type::BaseSpec &k : d->bases()) if (k.type->unqualified() == b || basedOn(k.type->unqualified(), b)) return true;
+    return false;
+}
+
 // A base or class member of class `built` guards what follows it with a pad of the replay's assemble (wrapCleanups's slot); the
 // read laid that slot itself where its own `asRead` (null if none) had a destructor.
 bool Templates::guardOwed(const Type *built, const Type *asRead) const {
@@ -5479,7 +5513,9 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
                                       const std::vector<bool> *nulls, bool converting, bool losersBuilt) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
-    if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
+    // m8r5e49: a class no copy of `mc` can take (`lock_guard<mutex> h(m_)`) goes to the constructors
+    if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr &&
+        (one == mc || basedOn(one, mc))) {
         *chosen = nullptr;
         if (one == mc && argTypes[0]->isReference()) return std::string();
         return what + " of a class copied as bytes, from another class";
@@ -8919,9 +8955,15 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
     const std::vector<FrameEvent> &steps = readFrames_[body.start];
-    for (std::size_t k = 0; k < steps.size(); k++)     // a pointer or reference local waits for the walk's made classes
-        if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()))
-            return "replayed: a local of a class the read named over its parameter";
+    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
+    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
+    Needing *const outerNeeding = needing_;
+    needing_ = &needing;
+    for (std::size_t k = 0; k < steps.size(); k++)     // a by-value local's class made where it is declared (m8r5e49: `lock_guard<mutex> h`)
+        if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()) &&
+            !need(s, steps[k].type).carried())
+            return needing_ = outerNeeding, "replayed: a local of a class the read named over its parameter";
+    needing_ = outerNeeding;
     const Type *ret = p_.lookup_.functions_[body.which].returns;     // m8r5e14: `return substr(pos, npos);` - the lowering's returnBuilt_ has no record
     if (!made->statics.empty() && ret != nullptr && ret->unqualified()->isStructOrUnion())
         return "replayed: a static member of its own class in a body returning a class by value";
@@ -8936,9 +8978,6 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     returnsHeld_ = &made->returns, returnFrames_ = &steps;
-    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
-    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
-    Needing *const outerNeeding = needing_;
     needing_ = &needing;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding;

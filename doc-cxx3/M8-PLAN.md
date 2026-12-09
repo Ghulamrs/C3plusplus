@@ -16762,3 +16762,57 @@ passed, 0 failed, 46 untyped. **Not run (the hour - the box loaded by the gate, 
 -check census (its wait was stopped), run.sh plain (owed since m8r5k35) and -templates=subst, typed.sh plain, names.sh for the probe
 on Windows. Owed to Linux: the FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror,
 static gates (make comments), the x86_64-linux censuses.
+
+### R5: a local of a class the read named over its parameter (m8r5e49), 2026-12-09
+
+The 71 row at w85 28ac9523 (53 of it `lock_guard<mutex> h(m_);` in `__atomic_base<T>::store`/`load`, include/atomic:27/28): a class
+that does not depend on T, of which the class's read made its own copy. Three steps, each a commit: memberShape makes a by-value
+local's class by need() where the local is declared (needing set before the locals check), refusing by the old name only where
+need fails; substShape's owned-local test takes overRead(s, t) too, so ownedLocal chooses the program's constructor and callsUsed
+marks it and the destructor (without it the probe linked with `Guard<Lock>::Guard`/`~Guard` undefined); constructorFor's
+one-class-argument shortcut ("copied as bytes, from another class") holds only for the class itself or one based on it.
+**Measure: nothing made yet** - -check census NEW 106,178, members 62,666 = REF (m8r5e46's 04:19 line, the same commit and script);
+frame differ 0 (65,093), made differ 0 (130,186), 102 rc 0; without -check 3,374, members 2,000, functions 801 = REF's (the
+brief's). The row is gone (0 lines): its 53 now reach "a class member's
+mem-initialiser from an xvalue of a class with no constructor of its own" (ownedLocal's movedConstructor path, Builder, BuilderCopy,
+C6xPipe first); the probe's bodies reach "an explicit constructor, where `= e` and `(e)` read alike" (varForms_ is 1 for both;
+lock_guard's constructor is explicit). Next: the parser notes `(e)` apart from `= e` (a set beside varForms_, in ~VarNote), and
+why the lock_guard local takes the moved path. Probe template-subst-overread-guard (Guard<Lock> h(m_) in Cell<T>, ledger 0): g++ =
+.expected, NEW right -O0/1/2 plain and flag. Gates (Linux, g++ -Werror): FULL self-compile stage 0 102 of 102 (166 s); EXCLUSIONS
+five Templates.cpp citations re-pointed (+8), 0 uncited / 0 stale; comments 0 over; memory-gate lower; ast-residue rc 0 (ExprPtr 2012);
+replay-residue rc 0; ide up to date. Not run (the hour; REF's build waited 21 min for a slot and was stopped): REF's
+census on the box, run.sh, typed.sh, subst.sh, identical four targets. Owed to Windows: names.sh for template-subst-overread-guard.
+
+### R5: `(e)` told from `= e`, and lock_guard's deleted copy no candidate (m8r5e52), 2026-12-09
+
+The 71 row's `lock_guard<mutex> h(m_);` (include/atomic:27/28...), after m8r5e49. Two steps: the parser notes a declarator written
+`(e)` apart from `= e` (Parser::varParens_, set in ~VarNote from VarNote::paren, read in ahead()), so ownedLocal refuses an explicit
+constructor only for copy-initialisation (2e747294); rankedBest skips a candidate over another class that no user-defined conversion
+reaches from a class argument (Templates::noConversion: the argument's class no derived of it, no one-argument constructor template,
+no non-explicit one-argument constructor but its copy or move, no conversion function on the argument's class or a base -
+[over.best.ics], [over.match.viable]/3), so lock_guard's deleted `lock_guard(const lock_guard &)` over a mutex is no candidate
+(1077e5ae). **Measure at 2e747294: nothing made** - -check census NEW = REF 28ac9523 over the same sources: falling back 106,185,
+members 62,676, frame differ 0 (65,101), made differ 0 (130,202), 102 rc 0; the 71 row became 66 of "beside a candidate over a class
+that takes a temporary, whose converting constructors the read does not ask" (the deleted copy). 1077e5ae: not measured (its build
+waited past the hour in the slot queue). Probes: template-subst-overread-guard at 2e747294 covered 4, frame/made equal 4, right
+-O0/1/2 both ways, ledger 0; template-subst-atomic-guard (<atomic> itself) added, not yet run. Not run: every gate at 1077e5ae (build,
+census both ways, FULL self-compile, run.sh, typed.sh, subst.sh, identical four targets, static gates). Owed to Windows: names.sh for
+template-subst-atomic-guard and template-subst-overread-guard.
+
+### R5: lock_guard's deleted copy no candidate, measured (m8r5e55), 2026-12-09
+
+m8r5e52's 1077e5ae (Templates::noConversion, rankedBest) built and measured against REF 28ac9523 over the same sources (x86_64-linux).
+**THE MEASURE without -check: falling back 3,376 -> 3,271 (-105); members 2,002 -> 1,897 (-105); functions 801 = 801**; every other
+part equal (member-templates 326, sfinae-trials 139, defaults 24, constexpr-ahead 84). With -check: 106,185 both, members 62,676 both;
+frame differ 0 (equal 65,101 -> 65,202), made differ 0 (130,202 -> 130,404), 102 rc 0; REF's 71 "a local of a class the read named over
+its parameter" gone, placement new of a class with a destructor 49 -> 14, covered 60,758 -> 60,859. typed.sh under -templates=subst
+then failed thread-pool and both probes: recordDiffers held the local's ownedLocal constructor record as a Callee, where boundCall
+writes a Var's as Call with the chosen symbol and the local's serial - 0c825be8 holds it as written. Probes: template-subst-overread-guard
+covered 4, frame/made equal 4; template-subst-atomic-guard covered 59 (REF 44), frame equal 59, made equal 58 and 1 "its name" differ
+that REF has too (not this change's; owed); both right -O0/1/2 both ways, g++ = .expected, ledger 0. Gates at 1077e5ae: FULL
+self-compile 102/102 (198 s); static gates rc 0 (exclusions 0/0, comments 0, memory-gate lower, ast-residue ExprPtr 2012, replay-residue,
+ide); typed.sh plain 1151/0; identical plain x86 0 differ (10,440); identical subst x86 18 differ and arm64/tms6747 6 differ, every one
+the two new probes (made where REF replays); run.sh plain and -templates=subst 1526/0; subst.sh 2 failed, both its typed legs (the three
+cases above), and "2 counts below the record". At 0c825be8: typed.sh plain and subst 1151/0; static gates rc 0 as above. Owed: subst.sh at
+0c825be8 and SUBST_RECORD for the two counts below the record; identical plain arm64/tms6747; the probe's one "its name" made differ.
+Owed to Windows: names.sh for template-subst-atomic-guard and template-subst-overread-guard.
