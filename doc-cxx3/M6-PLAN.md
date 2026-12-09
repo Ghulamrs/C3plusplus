@@ -6006,3 +6006,12 @@ text, two volatile rows by hand. Judges 181077c6: .nonames for template-subst-de
 -enableifmember (two), -durationconv and -enableifqualified (x86_64-linux): emission only. wselfc's first run failed on
 C: at 71%; 14 stale November gate trees removed by name. From w85 every pre-gate runs names and winstruct's names on
 Windows (the user, 2026-12-08). Next: w85 from m8-r5e38/e39 (map operator[]'s V()), m8r5k22, m8r5k23, m8r5e40.
+
+**m6d-w85's wave landed, 2026-12-09 (gate m6dw85g at 28ac9523 against main c75efdee: 40 passed, 0 failed, 0 rows, no -k) -
+the twenty-third batch, three branches (three lanes).** Self-host falling back (x86_64-linux, the census rule kept
+2026-12-03) **3,601 -> 3,374 (-227)**; members 2,000, functions 801, no part above main's; identical plain and subst 0
+differ over all four targets. m8-r5k24 and m8-r5k25 (x86_64-windows -39 and -160), m8-r5e42. Merge: EXCLUSIONS
+re-pointed, five citations by hand (repoint's base must be the first merge's EXCLUSIONS when it auto-resolves). The first
+pre-gate names step (the user, 2026-12-08): .nonames for template-subst-mapindex (three targets) and -memberprvalue
+(x86_64-linux), emission only; the step is now `-B wfixed0=linux,wfixed2=linux` with -w, names and winstruct alone. Next:
+w86 from m8-r5e44, m8-r5k28, m8-r5k29 (k24, k25, k27 inside) and m8-r5k33.
