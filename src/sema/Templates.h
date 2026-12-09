@@ -439,6 +439,7 @@ public:
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
+    bool takesOwnClass(std::size_t fn, const std::vector<const Type *> &given) const;     // a member over its own class, not given
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
                            std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order
