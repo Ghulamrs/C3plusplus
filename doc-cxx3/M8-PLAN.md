@@ -17186,6 +17186,34 @@ node-casts 141), replay-residue rc 0, ide rc 0; FULL self-compile stage 0 102 of
 failed. **Not run (the box's slots queued 13 min behind the gates; the hour): run.sh -templates=subst (stopped mid-run), typed.sh
 both, subst.sh, identical four targets, -check census at 29fca897** - owed before the merge. Owed to Windows: names.sh for template-subst-classid (no .nonames written), clang's .expected (g++'s now).
 
+### R5: the `T()` row under a call's argument (m8r5e79), 2026-12-09 - two walls lifted, the 52 at the held map:97 family's third
+
+Branch m8-r5e79 at m6d-w88 51398fa8 (= REF; g++ -Werror builds it, no merge fault). Log `boxkit/m8r5e79-handover.md`. **REF
+-check (x86_64-linux, 102 rc 0): falling back 106,621, members 62,953, functions 5,147, 0 replayed, frame differ 0 (66,402), made
+differ 0 (132,804); the largest free row 52 "a value-initialised class `T()` but a return's or a declarator's ... under a call's
+argument" = map:97 29 + unordered_map:66 5 site lines, the class V of operator[]'s `value_type(k, V())`.** Two steps, each
+measured: fdeedd4e - the `T()` as a call's argument (not the callee) passes as a return's or a declarator's; the 52 then stopped at
+callArgTypes ("a call a function template may answer over ... a class prvalue", pair's constructor). a4d83732 - callArgTypes takes
+`V()` of a class with no destructor as a class prvalue. **NEW a4d83732 -check: totals = REF, frame differ 0, made differ 0, 0
+replayed; the 52 now stand at "a member call on a bound class over an argument the read does not type here (a class prvalue whose
+constructor binds a prvalue by its own temporary, a slot the replay lays apart)"** - `tree_.insertUnique(value_type(k, V()), &made)`,
+the class-V twin of the held 102 row (scalar V, map:97's lane): nothing made, so the measure without -check is REF's by
+construction (REF 2,321: members 1,443, functions 315, member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24). Probe
+template-subst-valueinit-arg (map, unordered_map and a function template's own `f(k, T())` over a class with a constructor and
+one without): g++ = .expected, NEW -O0/1/2 plain and -templates=subst right. EXCLUSIONS five Templates.cpp citations +4.
+Owed: the third wall is the map:97 lane's; clang's .expected (g++'s now) and names.sh for the probe on Windows.
+
+**R5: the class-V `value_type(k, V())` wall (m8r5e81), 2026-12-09.** Over m8r5e79's 1acd03ae, Linux only. 62824f16 -
+prvaluesBound lays a slot for a constructor's `const V &` bound to `V()` of a class with no destructor (valueInitBound), and
+callArgTypes' refusal passes it; the implicit-destructor refusal splits its text (class `V()` / scalar). **NEW 62824f16 -check
+(102 rc 0): totals = REF (falling back 106,621; members 62,953; functions 5,147), frame differ 0 (66,402), made differ 0
+(132,804), 0 replayed; the 52 stay at their text** - nothing made, so without -check is REF's 2,321 by construction (k0 not
+run: the hour). Why: the pair constructor overload resolution chooses for `V()` is `pair(const T1 &, T2 &&)` (include/utility
+27, 51), an rvalue reference, which valueInitBound (const lvalue only) does not take - the next step is valueInitBound over
+`V &&`, then the frame check of that slot; the 102 (scalar V, implicit destructor) untouched. FULL self-compile stage 0 102/102.
+The probe template-subst-valueinit-bound was withdrawn (b8ff60f5): its `slot()` of an array of a class meets the refusal
+"would run ... constructor once per element". Not run: run.sh, typed.sh, subst.sh, identical, static gates (EXCLUSIONS five
+Templates.cpp citations +5, 8025bcb9, each read at its fail line). Owed to Windows: nothing new.
 **R5: make_pair's by-value class parameters with a destructor (m8r5e80), 2026-12-09 - the 128 made on Itanium.** m8r5e77 found the
 shape (a revert on m8-r5e77, f680d448): the replay holds a parameter Abi::passedByAddress as `T &` (ParserTopLevel.cpp's `held`), the
 read's dependent `T a` was laid as the object. Templates::paramHeld gives layFrame's and madeFromRead's 'd' of a parameter the
@@ -17254,3 +17282,34 @@ members 1,443 -> 1,405; functions 187, member-templates 327, sfinae 139, constex
 each (arm64-darwin and tms6747 not run: the hour); static
 (exclusions 0/0, comments 0, memory-gate lower, ast-residue and replay-residue rc 0). Owed to Windows: names.sh for
 template-subst-constfind (m8r5e78's probe).
+
+**R5: the class-V `value_type(k, V())` bodies past `pair(const T1 &, T2 &&)` (m8r5e83), 2026-12-09.** Over 506f6366 (m8r5e81's
+0cb58590 + m6d-w89; it and REF build with g++ -Werror - no merge fault), Linux only. 3bb34c15: valueInitBound takes a `V &&` as
+well as a `const V &`. **-check (102 rc 0) NEW = REF: falling back 106,622, members 62,953, functions 5,147; frame differ 0
+(66,530), made differ 0 (133,060), 0 replayed (82,463). WITHOUT -check NEW = REF 2,193 by part** (members 1,443, functions 187,
+member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24). The 52 (map:97 45, unordered_map:66 7) all pass their wall,
+0 made: 34 (map:97; Lowering, Typing, ParserTopLevel) meet "a class prvalue of an implicit destructor whose constructor binds a
+value-initialised class `V()`"; 11 (map:97; Templates, Lowering, C6xPipe) "a data member of a call's result other than a scalar"
+(`tree_.nodeValue(n).second`); 7 (unordered_map:66; Typing, ParserStmt, ParserExpr) "a member that is no data member of a bound
+class reached by name" (`at->second`). The 102 scalar row untouched. Probe template-subst-valueinit-rref (ledger 0): g++ =
+.expected, NEW -O0/1/2 plain and subst right, -check frame/made equal. FULL self-compile 102/102; run.sh plain and subst 1553/0;
+typed.sh both 1178/0; subst.sh 1 failed (door class-members shape 19 > 14, functions 61 > 60, valueinit-arg.cpp:24:30 not
+recorded - REF's run not ended at hand-back); static: memory lower, ast-residue/replay-residue/ide rc 0, comments fixed (d9179acb,
+the base's 1286), exclusions re-pointed (8b4beaac, the base's five). Not run: identical. Owed to Windows: names.sh and clang's
+.expected for template-subst-valueinit-rref.
+
+**R5: map:97's `value_type(k, V())` under an implicit destructor - a declaration's temporaries owe no block pad (m8r5e85),
+2026-12-09.** Over m8r5e83's 0b0ceba8 (= REF), Linux only. The root of m8r5e42's "f@17 f@96 e@96": map:97 is `__tree_link *n =
+tree_.insertUnique(value_type(k, V()), &made);`, a declaration, whose temporaries temporaryEffects flushes - never statementTemps_ -
+so the replay's block opens no wrapCleanups and lays no slot; the read's 'T' owed its block's 'W' slot whatever the statement.
+a891109f: the read logs 'Y' (endFullExpression: the block's pad) and 'X' (temporaryEffects: none); layFrame's 'T' with a
+destructor owes the 'W' slot and ownedPads_ only past a 'Y' (a 'T' no mark ends is owed as before); callArgTypes' refusal "a class
+prvalue of an implicit destructor whose constructor binds a value-initialised class `V()` / a scalar prvalue ..." is gone (both).
+**x86_64-linux WITHOUT -check (102 rc 0): falling back 2,193 -> 2,131 - members 1,443 -> 1,381; functions 187, member-templates
+327, sfinae 139, constexpr-ahead 73, defaults 24 unchanged.** -check NEW: 106,623, 0 replayed, frame differ 0 (equal 66,530 ->
+66,592), made differ 0 (133,060 -> 133,184). The 62 made are m8r5e42's scalar map:97 bodies (map<string, int/long/...>); the 34
+class-`V` bodies pass to the next wall, map:97's 45 "a data member of a call's result other than a scalar" (`.second` of class V,
+the 11's). Probe template-subst-valueinit-dtor (map<string, Pt/Raw>, a Two<Key, V> with a written Key destructor; ledger 0): g++ =
+.expected; -check frame/made equal. subst.sh's one failure (class-members shape 19 > 14, functions 61 > 60, valueinit-arg.cpp:24:30)
+is REF's too (REF 0b0ceba8 subst.sh, same three lines) - the base's, not re-recorded. EXCLUSIONS ParserExprCall.cpp 703 -> 705.
+Owed to Windows: names.sh and clang's .expected for template-subst-valueinit-dtor.

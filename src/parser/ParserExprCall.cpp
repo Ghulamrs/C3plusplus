@@ -304,6 +304,7 @@ void Parser::appendEffects(std::vector<Effect> &made, std::vector<Kept> &into) {
 }
 
 void Parser::temporaryEffects(std::vector<Effect> &into) {
+    if (patternBody_) logFrame('X', nullptr, 0, frameSize_);     // m8r5e85: a read's temporaries flushed here, owing no block's pad
     if (pendingTemps_.empty()) return;
     std::vector<Temporary> mine;
     mine.swap(pendingTemps_);
@@ -449,6 +450,7 @@ bool Parser::extendTemporary(const Expr &addr, const std::string &name) {
 }
 
 ExprPtr Parser::endFullExpression(ExprPtr e) {
+    if (patternBody_) logFrame('Y', nullptr, 0, frameSize_);     // m8r5e85: a read's temporaries to statementTemps_, its block's pad
     if (pendingTemps_.empty()) return e;
     std::vector<Temporary> mine;
     mine.swap(pendingTemps_);

@@ -1222,12 +1222,10 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
             for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
                 if (ctor.params[q]->isReference() && !ctor.params[q]->referent()->unqualified()->isScalar() &&     // m8r5e42: a scalar's laid
-                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0)
+                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0 &&
+                    !valueInitBound(st.child(a, static_cast<std::uint32_t>(q + 1)), ctor.params[q]))     // m8r5e81: `V()`'s laid
                     return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
-            const Signature *dt = p_.destructorOf(boundTemporary(made->second));     // m8r5e42: map:97's frame apart at its block's end
-            if (dt != nullptr && dt->implicit && !prvaluesBound(a, made->second).empty())
-                return "a class prvalue of an implicit destructor whose constructor binds a scalar prvalue by its own temporary, a block's slot the replay lays apart";
-            argTypes->push_back(boundTemporary(made->second));
+            argTypes->push_back(boundTemporary(made->second));     // m8r5e85: map:97's block slot, a declaration's flush (layFrame's 'X')
             continue;
         } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
@@ -1278,10 +1276,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             if (t == nullptr || t->isReference()) return "a call a function template may answer over an argument the typed tree does not type";
             t = lvalue == 1 ? p_.types_.referenceTo(t) : t->unqualified();
         }
-        // Every argument's namespaces are searched as the replay's (requestCall: Overload::candidateSet); a class lvalue is ranked
-        // there with its converting constructors unasked, and a class prvalue - the temporary it materialises - replays.
+        // Every argument's namespaces searched as the replay's (Overload::candidateSet); a class prvalue's temporary replays.
         const Type *u = (t->isReference() ? t->referent() : t)->unqualified();
-        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()))
+        // R5 (m8r5e79): `V()` of a class with no destructor, a prvalue the lowering materialises (map:97's `value_type(k, V())`)
+        const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion() && !u->hasDestructor();
+        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit)
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
     }
@@ -3838,9 +3837,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
                     if (!classWhy.empty()) return classWhy + castShape(id, s);
                     const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;     // the replay's elided temporaries
-                    if (at != Kind::Return && at != Kind::Var)     // m8r5e62: split by where it stands
+                    // R5 (m8r5e79): or a call's argument, `value_type(k, V())`, its temporary the lowering's own (map:97)
+                    const bool argument = at == Kind::Call && p_.syntaxTree_.child(up.at(id.v), 0).v != id.v;
+                    if (at != Kind::Return && at != Kind::Var && !argument)     // m8r5e62: split by where it stands
                         return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for, under " +
-                               std::string(at == Kind::Call && p_.syntaxTree_.child(up.at(id.v), 0).v != id.v ? "a call's argument" : syntax::kindName(at)) + castShape(id, s);
+                               std::string(syntax::kindName(at)) + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
                     continue;
                 }
@@ -4899,6 +4900,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     ownedPads_ = false;
     std::vector<std::set<int> > owned(1);     // by frame: the live locals of a dependent class the binding gives a destructor
     std::vector<char> tempOwed(1, 0);     // by frame: a 'T' temporary with a destructor laid, its block's pad slot not yet
+    std::vector<char> tempPending(1, 0);     // m8r5e85: such a 'T' whose full expression has not ended: 'Y' owes its pad, 'X' none
     std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
@@ -4953,7 +4955,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             } else {
                 r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
                 flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
-                if (flagged && !inPlaceCallee(b, callee.v)) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
+                if (flagged && !inPlaceCallee(b, callee.v)) tempPending.back() = true;     // its full expression's 'Y' owes its block's pad
                 castOf = r.type, castAt = k;
                 if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
                     for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
@@ -4986,6 +4988,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (guardedBlocks.count(r.serial) == 0 || p_.target_.microsoftNames()) continue;
             r.kind = 'a', r.serial = 0, guardSlotAt = k;
         }
+        if (r.kind == 'X' || r.kind == 'Y') {     // m8r5e85: a declaration's flush destroys its temporaries with no pad (the replay's)
+            if (r.kind == 'Y' && tempPending.back()) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();
+            tempPending.back() = false;
+            continue;
+        }
         if (r.kind == 'K') {     // R5-e: a return's value slot, kept across the destructors of such a local live here (alive_)
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
             if (owned.back().empty() || u == nullptr || u->isVoid()) continue;
@@ -4994,7 +5001,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'W') {     // R5-e: a block's end where it declared such a local: wrapCleanups' exception pointer (Itanium's)
             bool mine = false;
             for (const int o : owned.back()) mine = mine || o > r.serial;
-            mine = mine || tempOwed.back(), tempOwed.back() = false;     // or a class temporary with a destructor in it
+            if (tempPending.back()) ownedPads_ = ownedPads_ || saved.empty();     // a 'T' no mark ended: owed, as before
+            mine = mine || tempOwed.back() || tempPending.back(), tempOwed.back() = tempPending.back() = false;     // or a class temporary with a destructor in it
             if (!mine || p_.target_.microsoftNames() || guardSlotAt + 1 == k) continue;     // one slot: the 'H' just laid it
             r.kind = 'a', r.serial = 0;
         }
@@ -5049,7 +5057,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (at > 0) now.free.push_back(Parser::FreeSlot{ stored, at, objectAlign(stored, p_.target_) });
         } else if (r.kind == 'z' || r.kind == 'p' || r.kind == 'o') {
             at = r.kind == 'o' ? now.size : 0;
-            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>()), tempOwed.push_back(0);
+            if (r.kind != 'z') saved.push_back(now), owned.push_back(std::set<int>()), tempOwed.push_back(0), tempPending.push_back(0);
             now.size = 0;
             now.free.clear();
             // The parser resets frameAlign_ for a nested function alone; any other frame starts where the last one left it.
@@ -5063,7 +5071,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (r.kind == 'q') nested--;
             else now.align = align;
             saved.pop_back();
-            if (owned.size() > 1) owned.pop_back(), tempOwed.pop_back();
+            if (owned.size() > 1) owned.pop_back(), tempOwed.pop_back(), tempPending.pop_back();
             at = now.size;
         } else if (r.kind == 'S') {
             at = now.size = alignTo(now.size + 8, 8);
@@ -9912,15 +9920,27 @@ const Type *Templates::boundTemporary(std::size_t f) const {
     return p_.lookup_.findTypedef(s.owner);
 }
 
-// R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot.
+// R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot;
+// m8r5e81: and a value-initialised class `V()` of no destructor (valueInitBound), map:97's `value_type(k, V())`.
 std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::size_t f) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const Signature &ctor = p_.lookup_.functions_[f];
     std::vector<const Type *> out;
-    for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++)
-        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() &&
-            argumentCategory(st, st.child(call, static_cast<std::uint32_t>(q + 1))) == 0) out.push_back(ctor.params[q]->referent()->unqualified());
+    for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++) {
+        const syntax::NodeId a = st.child(call, static_cast<std::uint32_t>(q + 1));
+        if (ctor.params[q]->isReference() && ((ctor.params[q]->referent()->unqualified()->isScalar() && argumentCategory(st, a) == 0) ||
+                                              valueInitBound(a, ctor.params[q]))) out.push_back(ctor.params[q]->referent()->unqualified());
+    }
     return out;
+}
+
+// m8r5e81: `V()` of no operand bound by a `const V &` or (m8r5e83) a `V &&` (pair's `T2 &&`, utility:27) of a class with no
+// destructor - its temporary the lowering's own slot.
+bool Templates::valueInitBound(syntax::NodeId a, const Type *param) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!param->isReference() || (!param->isRValueReference() && !param->referent()->isConst())) return false;
+    const Type *v = param->referent()->unqualified();
+    return st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && v->isStructOrUnion() && !v->hasDestructor();
 }
 
 const Type *Templates::temporarySignature(std::size_t f) const {
