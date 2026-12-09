@@ -1151,7 +1151,7 @@ ExprPtr Parser::primary(Program *program) {
                               r && r->type() != nullptr && dependentOperand(r->type());
         const bool qualified = argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos;
         // R5 (m8r5e74): `pair<T1, T2>(a, b)`, a class template-id's temporary over the parameters - its class, for the binding.
-        const bool classId = patternBody_ && argGen_ != gen && name.find('<') != std::string::npos && dynamic_cast<const Num *>(r.get()) != nullptr &&
+        const bool classId = patternBody_ && argGen_ != gen && name.find('<') != std::string::npos && name[name.size() - 1] == '>' && r &&
                              r->type() != nullptr && r->type()->isStructOrUnion() && dependentType(r->type()) && isClassTemplate(name.substr(0, name.find('<')));
         if (classId) templateIdCallees_[call[0].v] = r->type();
         if ((unqualified || typeOnly || qualified || classId) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
