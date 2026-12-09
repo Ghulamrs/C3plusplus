@@ -16499,3 +16499,13 @@ arguments are lvalues or a pointer member call; :305's is the prvalue `basic_str
 argument (a class prvalue's member call), not the class's constructor template - lay it on that shape alone, refuse the rest.
 Gates at 46c72440: cl /W4 /WX 0. Not run (the hour): run.sh, typed.sh, overload.sh, names.sh, exclusions (moot after the revert).
 Owed to Linux: nothing new in src. No accepted lines, no wave-expected rows.
+
+### R5: the own-class loser's slot, keyed on an argument that makes a class temporary (m8r5k41), 2026-12-09
+
+m8r5k39's guess, tested on m8-r5k41 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. 3019211c
+reverts the revert (46c72440 back); 8f04388d: dependentMemberCall lays the own-class loser's slot only where an argument of the
+call holds a call whose record constructs a class (boundTemporary) - string:305's `basic_string(1, c).c_str()` - and none beside
+:204/205/208's `find(s, 0)`, `find(s.p(), ...)`; the loser stands either way. **THE MEASURE without -check: REF 3,625 -> NEW 3,415
+(-210; members 2,246 -> 2,128, functions 805 -> 722, constexpr-ahead 84 -> 75; this change's members share 2,189 -> 2,128 as
+m8r5k39 measured it). -check NEW: 106,341, members 62,719 (REF 62,720) / 0 replayed, frame differ 0, made differ 0 (REF 0, 0).**
+Mangle -check equal; probe template-subst-ownloser 12 of 12, -check 5 equal.
