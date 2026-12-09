@@ -4966,6 +4966,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             continue;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
+            const std::map<std::uint32_t, std::pair<std::size_t, const Type *> >::const_iterator cv =
+                b != nullptr ? b->converts.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, std::pair<std::size_t, const Type *> >::const_iterator();
+            if (b != nullptr && cv != b->converts.end() && cv->second.second->params().size() == 2)     // m8r5e84: the return's converted
+                bound.push_back(boundTemporary(cv->second.first));     // temporary (returnsConverted_'s), laid after the call's slot
             if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
             const Type *fn = b->members.at(static_cast<std::uint32_t>(r.serial));
             if (fn == nullptr || !fn->isFunction() || !fn->returns()->isStructOrUnion()) continue;
