@@ -5072,7 +5072,9 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         else if (r.kind == 'V') save = laid[k];
         else if (r.kind == 'e') size = laid[k];
         if (r.kind != 'd') continue;
-        const Type *t = substitute(s, r.type, At{ p_.at_ }).type, *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
+        const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
+        if (p_.dependentType(t) && autoFrameClass(r, s) != nullptr) t = autoFrameClass(r, s);     // m8r5k47: layFrame's
+        const Type *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         // A member's `this` is declared after its parameters and is its first (definition's paramSlots).
         if (r.param) params.insert(r.name == "this" ? params.begin() : params.end(), Param{ stored, laid[k] });
         locals.push_back(::Local(r.name, stored, laid[k], r.param, std::string(), r.block));
