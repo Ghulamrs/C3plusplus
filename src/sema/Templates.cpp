@@ -4784,9 +4784,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             } else {
                 r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
                 flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
-                bool caller = false;     // m8r5k48: an in-place return's `T(...)` is the caller's object (form 3) - no pad, as the replay's
-                for (const std::uint32_t q : b != nullptr ? b->inPlace : std::set<std::uint32_t>()) caller = caller || returnedCallee(syntax::NodeId(q)) == callee.v;
-                if (flagged && !caller) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
+                if (flagged && !inPlaceCallee(b, callee.v)) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
                 castOf = r.type, castAt = k;
                 if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
                     for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
@@ -9123,11 +9121,15 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
     return std::string();
 }
 
-std::uint32_t Templates::returnedCallee(syntax::NodeId ret) const {
+// m8r5k48: an in-place return's `T(...)` is the caller's object (form 3): layFrame lays it no pad, as the replay's.
+bool Templates::inPlaceCallee(const Bound *b, std::uint32_t callee) const {
     const syntax::Tree &st = p_.syntaxTree_;
-    syntax::NodeId o = st.node(ret).count == 1 ? st.child(ret, 0) : syntax::NodeId();
-    while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
-    return o.valid() && st.node(o).kind == syntax::Kind::Call && st.node(o).count != 0 ? st.child(o, 0).v : 0;
+    for (const std::uint32_t q : b != nullptr ? b->inPlace : std::set<std::uint32_t>()) {
+        syntax::NodeId o = st.node(syntax::NodeId(q)).count == 1 ? st.child(syntax::NodeId(q), 0) : syntax::NodeId();
+        while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        if (o.valid() && st.node(o).kind == syntax::Kind::Call && st.node(o).count != 0 && st.child(o, 0).v == callee) return true;
+    }
+    return false;
 }
 
 // m8r5e14: a static data member a held body names, as the class `s` makes of its owner declares it, found by the read's name for it.

@@ -494,7 +494,7 @@ public:
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts;     // m8r5k29: a cast's class operand's conversion
                    std::set<std::uint32_t> inPlace; };     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
-    std::uint32_t returnedCallee(syntax::NodeId ret) const;     // m8r5k48: a return's call's head, through parentheses; 0 if none
+    bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
