@@ -610,7 +610,12 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             const std::size_t resume = p_.at_;
             std::vector<FrameEvent> *const wasLog = p_.frameLog_;     // its frame is its own: the caller's log takes none of it
             self.frameLog_ = nullptr;
+            // R5 (m8r5e72): read in its class template's namespace, as instantiatePending does (m8r5e53) - not an unnamed caller's
+            const std::vector<std::string> wasStack = p_.namespaceStack_;
+            const std::map<std::string, TemplateDecl>::const_iterator own = p_.tmpl_.templates_.find(sp.name);
+            self.namespaceStack_ = Parser::namespacePathStack(own != p_.tmpl_.templates_.end() ? own->second.ns : std::string());
             self.replayInlineBodies(std::vector<Parser::PendingBody>(1, body));
+            self.namespaceStack_ = wasStack;
             if (p_.tmpl_.unreplayed_.count(complete) == 0) self.tmpl_.countAhead(body.tag, constructor);     // made: no fall back
             self.frameLog_ = wasLog;
             self.at_ = resume;
