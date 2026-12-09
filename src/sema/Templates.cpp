@@ -1725,6 +1725,8 @@ static std::string injectedName(const std::string &tag) {
 // step 7: or a type-dependent callee the read resolved to nothing, its arguments not dependent (`iterator(&head_, &head_)`).
 const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
+    const auto held = callee.valid() ? p_.templateIdCallees_.find(callee.v) : p_.templateIdCallees_.end();
+    if (held != p_.templateIdCallees_.end()) return need(s, held->second).type;     // R5 (m8r5e74): `pair<T1, T2>(a, b)`'s class
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
     if (!named || st.node(callee).kind != syntax::Kind::Name ||

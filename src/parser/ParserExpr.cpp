@@ -1150,7 +1150,11 @@ ExprPtr Parser::primary(Program *program) {
         const bool typeOnly = argGen_ != gen && name.find_first_of(":<") == std::string::npos && resolutions_.count(call[0].v) == 0 &&
                               r && r->type() != nullptr && dependentOperand(r->type());
         const bool qualified = argGen_ != gen && argsDependent_ && name.find("::") != std::string::npos && name.find('<') == std::string::npos;
-        if ((unqualified || typeOnly || qualified) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
+        // R5 (m8r5e74): `pair<T1, T2>(a, b)`, a class template-id's temporary over the parameters - its class, for the binding.
+        const bool classId = patternBody_ && argGen_ != gen && name.find('<') != std::string::npos && dynamic_cast<const Num *>(r.get()) != nullptr &&
+                             r->type() != nullptr && r->type()->isStructOrUnion() && dependentType(r->type()) && isClassTemplate(name.substr(0, name.find('<')));
+        if (classId) templateIdCallees_[call[0].v] = r->type();
+        if ((unqualified || typeOnly || qualified || classId) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
         if (patternBody_ && qualified) noteQualifiedLookup(call[0], name);     // m8r5e54: its 'T' too, `std::f(a, less)`'s copies
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
         if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
