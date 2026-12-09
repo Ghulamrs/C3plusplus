@@ -17185,3 +17185,15 @@ Gates at 29fca897: g++ -Werror build rc 0; exclusions 0/0, comments 0, memory-ga
 node-casts 141), replay-residue rc 0, ide rc 0; FULL self-compile stage 0 102 of 102 (207 s); run.sh plain 1,549 passed, 0
 failed. **Not run (the box's slots queued 13 min behind the gates; the hour): run.sh -templates=subst (stopped mid-run), typed.sh
 both, subst.sh, identical four targets, -check census at 29fca897** - owed before the merge. Owed to Windows: names.sh for template-subst-classid (no .nonames written), clang's .expected (g++'s now).
+
+**R5: make_pair's by-value class parameters with a destructor (m8r5e80), 2026-12-09 - the 128 made on Itanium.** m8r5e77 found the
+shape (a revert on m8-r5e77, f680d448): the replay holds a parameter Abi::passedByAddress as `T &` (ParserTopLevel.cpp's `held`), the
+read's dependent `T a` was laid as the object. Templates::paramHeld gives layFrame's and madeFromRead's 'd' of a parameter the
+parser's rule: a class passed by address is its reference (stored a pointer, declared `T &`); ownedShape refuses the destructor
+parameter only where Abi::calleeDestroys (Microsoft, guardParameter), by name as before. The Typer needs nothing: the lowering takes
+a class parameter's address from its incoming value whatever its typed `var` says. Probe template-subst-byvaldtor (m8r5e77's;
+g++ = .expected; -O0/1/2 plain and -templates=subst ok, ledger 0; -check frame 3 equal, made 3 equal). REF e38dc6b3 (w88).
+**x86_64-linux WITHOUT -check (102 rc 0): falling back 2,321 -> 2,193 - functions 315 -> 187; members 1,443, member-templates 327,
+sfinae 139, constexpr-ahead 73, defaults 24 unchanged.** -check NEW: 106,621 (= REF), 0 replayed, frame differ 0 (equal 66,402 ->
+66,530), made differ 0 (132,804 -> 133,060), covered functions 4,832 -> 4,960: the row is gone, no sub-shape of it left on
+x86_64-linux. Owed to Windows: names.sh for template-subst-byvaldtor, clang's .expected (g++'s now); the row stays refused there.
