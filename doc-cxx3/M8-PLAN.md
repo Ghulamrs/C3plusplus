@@ -17000,6 +17000,23 @@ split sites 1,566 -> 1,521; the 11 (with constructors) left at vector:77/212.** 
 is owed (NEW without -check by part, FULL self-compile (stopped at the hour), run.sh both, typed.sh both, subst.sh,
 identical four targets, static gates with the EXCLUSIONS re-point Templates.cpp's +21 lines may need; the probe against g++ and
 clang; names.sh for it on Windows). Not to merge until those are run.
+
+### R5: `new (p) T()` at include/vector:79 and :215, finished (m8r5e71), 2026-12-09
+
+m8-r5e68 with m6d-w87 merged in (0703e748), Linux only, g++ -Werror; REF = m6d-w87 e337b969; log `boxkit/m8r5e71-handover.md`. Both
+build (the w87 merge builds). EXCLUSIONS re-pointed: Templates.cpp +25 (not +21), five citations; then 131 sites 0 uncited / 0 stale.
+The probe's hand .expected was wrong (`7 7 7 3`: make() does not count `size_`); g++ -pedantic-errors says `7 7 7 2`, now the
+.expected, and NEW agrees at -O0/1/2 plain and -templates=subst (6/6), the probe falling back 0. **x86_64-linux without -check over
+NEW's 102: REF 2,576 -> NEW 2,531 (members 1,575 -> 1,530; functions 439 = 439, member-templates 326, sfinae 139, constexpr-ahead
+73, defaults 24 all equal) - no part above REF's. NEW -check: 0 replayed, frame differ 0 (equal 66,134), made differ 0 (equal
+132,268).** Left: 12 value-initialised sites (vector:212 8 + 1 with constructors, vector:77 3). Static gates at 0703e748: comments 0
+over, memory-gate below baseline, ast-residue below start (ExprPtr 2012), replay-residue, ide. FULL self-compile 102 / 102; run.sh
+1,545 / 0 plain and -templates=subst; typed.sh 1,170 / 0 both ways; identical against REF 0 differ: plain x86_64-windows/-linux
+(10,611) and arm64-darwin/tms6747 (7,074), -templates=subst x86_64 (10,611); arm64/tms6747 under the flag stopped at the hour.
+subst.sh: 4 FAIL, all template-subst-classarg's lines (replay/made (18), subst (2)) - REF prints the same as NEW for it (made (20)
+equal): w87's branches make the two it refused; its lines and the ceiling ("5 counts below the record") are w87's re-record.
+Owed: identical -templates=subst arm64-darwin/tms6747; REF -check at e337b969. Owed to Windows: names.sh for
+template-subst-placement-value, and clang's word on its .expected.
 ## R5: m8-r5k41 merged into m6d-w87, and m8-r5k42 after it (m8r5k43, 2026-12-09)
 
 Branch m8-r5k43 at m6d-w87 9c45c718 (REF), Windows only (cl); log `boxkit/m8r5k43-handover.md`. **The resolution:** rankedBest takes
