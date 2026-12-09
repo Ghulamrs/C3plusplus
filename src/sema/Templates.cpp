@@ -1804,6 +1804,9 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     // `T x(std::move(v))`: an xvalue of its own class, built as memberConstructor's moved member ([over.ics.rank]/3.2.3)
     if (r != nullptr && r->isRValueReference() && r->referent()->unqualified() == cls) {
         if (!(why = movedConstructor(cls, &f)).empty()) return why;
+    } else if (r != nullptr && !r->isReference() && r->unqualified() == cls && !cls->hasDestructor() && !cls->nonTrivialCopy() &&
+               !cls->polymorphic() && !cls->hasVirtualBase()) {
+        // R5 (m8r5e65): `T x = f()`, a prvalue of its own trivially copied class - x is that object ([class.copy]/31), no constructor
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
@@ -2041,6 +2044,40 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());     // a postfix's int, which the lowering passes as 0
     (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
+    return std::string();
+}
+
+// R5 (m8r5e67): a Binary with an operand boundUnary picks a class lvalue for (`*i == *j`, __tree_equal's pair) and a function
+// template of its name that deduces for the operands: the replay requests that specialization, which nothing here asks; else empty.
+std::string Templates::derefDeduced(syntax::NodeId id, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find("operator" + st.text(id));
+    if (st.node(id).count != 2 || t == fnTemplates_.end()) return std::string();
+    std::vector<const Type *> argTypes;
+    bool deref = false;
+    for (std::uint32_t c = 0; c < 2; c++) {
+        const syntax::NodeId o = st.child(id, c);
+        bool unnamed = false;
+        const Type *u = boundObjectType(o, s, classBound, &unnamed);
+        std::map<std::uint32_t, std::size_t> calls;
+        std::map<std::uint32_t, const Type *> members;
+        if (u == nullptr && st.node(o).kind == syntax::Kind::Unary && st.text(o) == "*" && st.node(o).count == 1 &&
+            boundObject(st.child(o, 0), s, classBound) && boundUnary(o, s, classBound, &calls, &members).empty() && calls.count(o.v) != 0) {
+            const Type *r = p_.lookup_.functions_[calls[o.v]].returns;
+            u = r->isReference() && !r->isRValueReference() && r->referent()->unqualified()->isStructOrUnion() ? r->referent() : nullptr;
+            deref = u != nullptr;
+        }
+        if (u == nullptr || !u->unqualified()->isComplete()) return std::string();
+        argTypes.push_back(p_.types_.referenceTo(u));
+    }
+    for (std::size_t k = 0; deref && k < t->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
+            return "a binary operator over an overloaded `*`'s class lvalue a function template of that name deduces for, which the replay instantiates";
+    }
     return std::string();
 }
 
@@ -3442,6 +3479,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : deref ? boundUnary(id, s, classBound, calls, members)
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
+            if (!binary && n.kind == Kind::Binary && !(why = derefDeduced(id, s, classBound)).empty())
+                return "an operator, an assignment or a return over a class's object; " + why;
+            if (!binary && n.kind == Kind::Binary) why = "-";
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
@@ -6016,6 +6056,8 @@ void Templates::instantiatePending() {
                             if (side.empty() && (p_.definedBodies_.size() != rootsHad + 1 || p_.syntaxFunctions_.find(p_.definedBodies_.back().v) == p_.syntaxFunctions_.end() ||
                                                p_.syntaxFunctions_.find(p_.definedBodies_.back().v)->second != sp.symbol)) side = "its body's root";
                             madeCensus_[side.empty() ? "equal" : "differ: " + side]++;
+                            if (!side.empty() && p_.lookup_.functions_.size() != declsHad)     // m8r5e65: which body, and what it declared
+                                madeCensus_[bodyNamed(sp.start, sp.symbol) + " declared " + p_.lookup_.functions_.back().symbol]++;
                         }
                     }
                 }

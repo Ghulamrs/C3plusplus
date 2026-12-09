@@ -341,6 +341,7 @@ public:
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
     std::string boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members);     // why `*a` replays (R5-d step 13)
+    std::string derefDeduced(syntax::NodeId id, const Substituted &s, bool classBound);     // why `*i == *j` replays (m8r5e67)
     std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes,
                                  bool *prvalue = nullptr, bool *leftPrvalue = nullptr);
     const Type *classPrvalue(syntax::NodeId id, const Substituted &s);     // `c.end()`'s class by value (R5-d step 16)

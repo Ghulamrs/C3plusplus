@@ -128,6 +128,7 @@ census)
     probe template-subst-adl check "-check=templates made (11): equal"
     probe template-subst-nest check "-check=templates made (9): equal"
     probe template-subst-classarg check "-check=templates made (20): equal"
+    probe template-subst-classarg check "-check=templates frame (20): equal"
     probe template-subst-nontype check "-check=templates made (6): equal"
     probe template-subst-bound check "-check=templates made (7): equal"
     probe template-subst-fwd check "-check=templates made (11): equal"

@@ -16876,6 +16876,28 @@ EXCLUSIONS five Templates.cpp citations re-pointed (+3); comments 0 over; ast-re
 15); ide up to date; **memory-gate raw-pointers 89 -> 90 at a59a51ce - Templates.cpp is outside its scope, so the rise is a339c7ae's
 (w87's merge), not this branch's** (see the handover for REF's own static gates). No probe (nothing made). Owed to Windows: nothing.
 
+**R5: the `__tree:285` row (m8r5e65), 2026-12-09 - split, tried, reverted.** REF 63f717a8 (w87 with m8-r5k40 and m8-r5e62; g++ -Werror
+builds). REF -check: members 62,840 (covered 61,274), frame differ 0, made differ 0; without -check falling back 2,675 (members 1,636,
+functions 468). **The 46 row is one sub-shape, 46 of 46 at include/__tree:285 (insertAll): `const_iterator i = o.begin()`** - ownedLocal
+asks callArgTypes, which refuses a class prvalue argument (units Templates 15, ParserTopLevel 5, C6xPipe 4, ParserClass 4). Tried (1d378c71):
+ownedLocal takes `T x = f()`, f returning T trivially copied by value, as x itself. -check: covered +46, frame differ 0, **made differ 1
+(C6xPipe: "a declaration or specialization it made")**; without -check falling back 2,627 (members 1,590, functions 466) **but C6xPipe
+refused: `std::__tree_equal<map<Term,long>>` (__tree:322) "a 'unary' the typer did not type"** - the replay of the local declares something
+(the class's implicit copy, or a member it marks) a later body's replay needs; the made body does not. Reverted (f3edad63..05a0af0b); owed:
+declare what the replay's copy-initialisation declares, then re-measure. Gates not run (moot). Owed to Windows: nothing.
+
+**R5: the `__tree:285` row (m8r5e67), 2026-12-09 - made, and the fault behind m8r5e65's revert found.** Branch m8-r5e67 = m8r5e65's
+(src 63f717a8) with its reverts reverted (aa456a0b, 3bf3bfa9, 59b7bcdb). REF 63f717a8 (m8r5e65's numbers). **The fault: the change made
+`std::__tree_equal`'s body from the read too** (`typename C::const_iterator i = a.begin()` at __tree:321 is the same sub-shape), and its
+`!(*i == *j)` has operands `*i` that boundObject does not answer (an overloaded `*` on a class iterator), so pass 1 let the Binary through
+unasked: the replay requests `std::operator==<const Key,long>` (pair's, a function template) and the made body never did - -check's made
+differ 1 ("declared _ZSteqIKN3c6x...TermElE..."), and without -check the typer could not type the `==`. Not an implicit copy. **Fix
+(faf41adb): derefDeduced - a Binary over an overloaded `*`'s class lvalue that a function template of its name deduces for replays, named.**
+Probe template-subst-local-prvalue (0ba76eed) now copies and compares a map<Key,long> (C6xPipe's Form): g++ = .expected, NEW -O0/1/2 plain
+and -templates=subst equal; -check made differ 0. **x86_64-linux without -check: falling back 2,675 -> 2,629, members 1,636 -> 1,590 (-46,
+the __tree:285 row), functions 468 -> 468**, member-templates 326, sfinae 139, constexpr-ahead 82, defaults 24 (each = REF); 102 units rc 0.
+With -check: frame differ 0 (65,999), made differ 0 (131,998), classes 82,447 / 0 replayed; falling back 106,468 (REF 106,460; -check
+counts the made beside the replay).
 ### R5: a subscript of a class the read named over its parameter, whose operator[] the replay chooses (m8r5e64), 2026-12-09
 
 **The row (m8r5e61's, at m6d-w87 b65bbc40):** 16 functions, one sub-shape - `a[i]` of `const vector<T> &` at include/vector:327
@@ -17023,3 +17045,16 @@ made now (m8r5e51's class lvalue by value) - replay/made (20), the replayed line
 439) = the pre-gate's. subst.sh SUBST_RECORD=1 0 failed (run 1,544 / 0 at -O0 and -O2, typed 1,169 / 0), the ceiling re-recorded
 (the merged probes' bodies; 18 unread under 18, self 26 under 26); static gates rc 0 after one citation re-pointed
 (Constexpr.cpp:947 -> 952). Owed to Windows: names.sh, winstruct and cl /W4 /WX on Constexpr.cpp (no new probe).
+
+## R5: the __tree:285 members row on m6d-w87 (m8r5e70, 2026-12-09)
+
+Branch m8-r5e70 = m8-r5e67 (ee069870) merged with m6d-w87 b055e7c5 (REF) at e2aa8c57, Linux only; log
+`boxkit/m8r5e70-handover.md`. The merge built with g++ -Werror (no fault); five Templates.cpp citations re-pointed (w87's +42,
+9c5bdbf7). **x86_64-linux, no -check, over the 102: REF 2,576 -> NEW 2,530 (-46): members 1,575 -> 1,529, functions 439 = 439,
+member-templates 326, sfinae 139, constexpr-ahead 73, defaults 24 (= REF); no part above REF's.** template-subst-classarg makes
+its 20 bodies with no replay (useByVal's two, replayed at REF, now made; frame 20 equal, made 20 equal): subst.sh's probe lines
+18 -> 20 (42e7b931). **-check over the 102 (rc 0): 0 replayed (82,447 classes), frame differ 0 (66,135), made differ 0
+(132,270).** Static at 42e7b931: exclusions 0/0, comments 0, memory-gate and ast-residue and replay-residue rc 0, ide
+up to date. Owed (the hour, under a full slot queue): the FULL self-compile, subst.sh whole and its SUBST_RECORD=1 if the ceilings
+fall, identical B (arm64-darwin, tms6747), run.sh and typed.sh on the merged tree. Owed to Windows: names.sh for
+template-subst-local-prvalue (m8r5e67's probe). No accepted lines, no wave-expected rows.
