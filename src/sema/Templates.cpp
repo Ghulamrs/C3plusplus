@@ -1408,7 +1408,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen, const std::vector<bool> *nulls) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls, bool ownLoser) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1446,7 +1446,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     // member over its own class (string:394's `compare(s)`, :305's `insert(n, s)`) is laid a slot by the replay: frame differ.
     for (std::size_t k = 0; k < built.size(); k++) {
         if (!built[k] || (static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)] &&
-                          (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given))))
+                          (ownLoser || copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given))))
             continue;
         return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     }
@@ -3000,7 +3000,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a dependent-name call of a member: " + why;
     std::size_t best = 0;
-    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best);
+    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best, nullptr, true);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
