@@ -1153,7 +1153,9 @@ std::string Typer::typedApart(TypedId a, TypedId b, std::map<int, int> &serials,
     const auto uc = p_.castTypes_.find(x.syntax.v), wc = p_.castTypes_.find(y.syntax.v);
     const bool cast = k == syntax::Kind::Cast && uc != p_.castTypes_.end() && wc != p_.castTypes_.end() &&
                       u == uc->second->describe() && w == wc->second->describe();
-    const bool spelled = k == syntax::Kind::Function || named || cast;
+    // A base's entry is spelled `B<T>` in the read and `B<int>` in the replay: its template's name is what both name (m8r5k31).
+    const bool base = k == syntax::Kind::MemInit && u.find('<') != std::string::npos && u.substr(0, u.find('<')) == w.substr(0, w.find('<'));
+    const bool spelled = k == syntax::Kind::Function || named || cast || base;
     if (k != st.node(y.syntax).kind || (!spelled && u != w)) return at + "read apart from its replay: its spelling";
     if (st.node(x.syntax).loc != st.node(y.syntax).loc) return at + "read apart from its replay: its place";
     if (x.count != y.count) return at + "read apart from its replay: its parts";
