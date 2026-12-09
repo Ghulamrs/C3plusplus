@@ -3784,6 +3784,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const std::string &t = p_.syntaxTree_.text(callee);
                     const std::string why = memberCallOn(id, s, *calls, unconst, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
                     if (!why.empty()) return why + "; its callee its own class's member through `const_cast<C *>(this)`";
+                    const Type *got = p_.lookup_.functions_[chosen].returns->unqualified();     // __hash_table:84: iterator -> const_iterator
+                    if (up.count(id.v) != 0 && p_.syntaxTree_.node(up.at(id.v)).kind == Kind::Return && got->isStructOrUnion() &&
+                        (bodyReturns_ == nullptr || bodyReturns_->unqualified() != got))
+                        return "a call through `const_cast<C *>(this)` whose class result the return converts to another class, which the lowering does not build";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
