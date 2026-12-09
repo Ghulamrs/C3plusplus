@@ -16896,6 +16896,77 @@ ast-residue rc 0; -check covered 4,678 -> 4,693, 1 refused by the new name, fram
 replay-residue rc 0; ide up to date; memory-gate 89 -> 90 as the m8r5e60 entry says (not this change's files); exclusions five
 Templates.cpp citations re-pointed (+14). **Not run (the hour):** typed.sh, subst.sh, identical four targets. Owed to Windows:
 names.sh for template-subst-subscript-class, clang's .expected.
+
+### R5: a dependent-name call of a member beside a losing converting candidate (m8r5k36), 2026-12-09 - measured, reverted
+
+On m8r5k33's 6bcd756b (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. -check NEW at
+6bcd756b: the members rows not held were 51 `T()` "but a return's or a declarator's" and **51 "a dependent-name call of a member
+beside a candidate a converting constructor makes viable"** (rankedBest, 1-2 a unit) - picked. Tried: a losing candidate a
+converting constructor reaches stands beside a winner built without one, whatever its class (m8r5k33's copiesOwnClass widened).
+fc90763c (every call): frame differ 66, all at string:394. 46f50de6 (every call but boundMemberCall's): probe
+template-subst-loserbuilt (Box<T>::put(T) beside put(const Tag &); clang `2 6 0 / 2 8 0 / 2 103 11`) plain and subst -O0/1/2
+gnu+masm 12 of 12, -check 6 covered, frame/made 6 equal; **without -check falling back REF 3,625 -> 3,415 (-210; members
+2,246 -> 2,128, functions 805 -> 722, constexpr-ahead 84 -> 75 - of it m8r5k33's -140, this one -70)**; but -check 106,273,
+members 62,664, made differ 0, **frame differ 1: string:305 `insert(C *at, C c)`'s `insert(pos, basic_string(1, c).c_str())`**
+(Mangle) - "the read's a slot given back where the replay has a slot no local names": the replay lays a slot for the losing
+`insert(size_type, const basic_string &)`. So rankedBest went back to 6bcd756b's (930e8c28); the probe stays (.nonames: Itanium's
+inline C1, x86_64-linux; names.sh x86_64-windows 12 agree). Next: refuse the loser whose parameter class is the called member's
+own class (string:394's and :305's), let any other stand, and measure again. Gates at 46f50de6: cl /W4 /WX 0; exclusions 5
+uncited/5 stale (citations not re-pointed, moot after the revert); ast-residue lower than its baseline. Not run: run.sh, typed.sh,
+overload.sh. No accepted lines, no wave-expected rows.
+
+### R5: a dependent-name call of a member beside a losing converting candidate, own class refused (m8r5k38), 2026-12-09
+
+m8r5k36's next step, on 6d6df1d5 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources.
+bec3a7e8: rankedBest lets a losing candidate a converting constructor reaches stand beside a winner built without one, unless it
+is a member one of whose parameters is its own class not given (takesOwnClass; copiesOwnClass's own-class copy still stands).
+Probe template-subst-ownloser (Str<T>::put(int, const Str &) beside put(int, const T *); clang `4 18 1 / 1 23 12`): plain and
+subst -O0/1/2 gnu+masm 12 of 12, -check 4 covered, frame/made 4 equal, the own-class loser refused by name. **-check NEW: 106,276,
+members 62,665, classes 82,047 / 0 replayed, frame differ 0, made differ 0. Without -check: REF 3,625 -> NEW 3,485 (members
+2,246 -> 2,189, functions 805 -> 722; the rest equal) - m8r5k33's share only: this change moves nothing.** The 51 row "a
+dependent-name call of a member beside a candidate a converting constructor makes viable" stays whole, one a unit in each of 51
+units: every one is an own-class loser - string:305's `insert(pos, basic_string(1, c).c_str())` beside the losing
+`insert(size_type, const basic_string &)`, the frame differ 46f50de6 showed. So the row is the replay's slot for that loser:
+making it needs the typed tree to lay the slot the replay lays (or the replay to lay none), not a wider rankedBest - the next
+step. Gates: cl /W4 /WX 0; exclusions 131 sites 0 uncited/0 stale (five Templates.cpp citations +14, d3e2593c); lowering 554/95
+0/0; ast-residue lower than its baseline. Not finished (the hour): run.sh under -templates=subst on Windows (17 min, stopped, no
+FAIL by then); not run: run.sh plain, typed.sh and overload.sh both ways, names.sh for the probe. Owed to Linux: run.sh, typed.sh,
+overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no wave-expected rows.
+
+### R5: string:305's own-class loser, the replay's slot laid by the read (m8r5k39), 2026-12-09
+
+m8r5k38's next step, on 24029f9b (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. The
+replay's frame of string:305 `insert(C *, C)` (1c147d94's kinds-apart names both frames): `z d d d d a@80:basic_string a@84:int
+|a@128:basic_string K f e` against the read's `z d d d d T M T K W |f e` - a second basic_string slot, no guard flag, at the
+`insert` call, after `.c_str()`. The probe's Str (no constructor template) had the same own-class loser standing with frame
+equal and no such slot, so the slot was taken as the replay's trial of string's `template <It> basic_string(It, It)` for the
+loser's conversion. 46c72440: rankedBest names the own-class loser's class where it has a constructor template, dependentMemberCall
+keeps it by callee, layFrame's 'T' lays that slot alone. **Mangle -check frame/made 0; probe ownloser 12 of 12, -check 5 equal; but
+-check NEW over the 102: 106,341, members 62,719 / 0 replayed, made differ 0, frame differ 50 (REF 0). Without -check: 3,485 ->
+3,415 (members 2,189 -> 2,128, constexpr-ahead 84 -> 75).** Frame differ above REF's: src went back to 24029f9b (48dced68). The 50,
+named: string:204/205/208's `find(s, 0)`, `find(s.p(), from)`, `find(s.p(), 0)` beside the losing `find(const basic_string &,
+size_type)` - "the read's a slot no local names where the replay has the frame's size": there the replay lays no slot. Those
+arguments are lvalues or a pointer member call; :305's is the prvalue `basic_string(1, c).c_str()`. Next: the slot follows the
+argument (a class prvalue's member call), not the class's constructor template - lay it on that shape alone, refuse the rest.
+Gates at 46c72440: cl /W4 /WX 0. Not run (the hour): run.sh, typed.sh, overload.sh, names.sh, exclusions (moot after the revert).
+Owed to Linux: nothing new in src. No accepted lines, no wave-expected rows.
+
+### R5: the own-class loser's slot, keyed on an argument that makes a class temporary (m8r5k41), 2026-12-09
+
+m8r5k39's guess, tested on m8-r5k41 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. 3019211c
+reverts the revert (46c72440 back); 8f04388d: dependentMemberCall lays the own-class loser's slot only where an argument of the
+call holds a call whose record constructs a class (boundTemporary) - string:305's `basic_string(1, c).c_str()` - and none beside
+:204/205/208's `find(s, 0)`, `find(s.p(), ...)`; the loser stands either way. **THE MEASURE without -check: REF 3,625 -> NEW 3,415
+(-210; members 2,246 -> 2,128, functions 805 -> 722, constexpr-ahead 84 -> 75; this change's members share 2,189 -> 2,128 as
+m8r5k39 measured it). -check NEW: 106,341, members 62,719 (REF 62,720) / 0 replayed, frame differ 0, made differ 0 (REF 0, 0).**
+Mangle -check equal; probe template-subst-ownloser 12 of 12, -check 5 equal.
+Gates at 528432ec (Windows): cl /W4 /WX 0; run.sh plain 1500 passed, 0 failed; typed.sh both 1134 passed, 0 failed, untyped 46;
+overload.sh both 46 agreed, 0 differed; names.sh ownloser 1 passed (template-subst-ownloser.nonames: x86_64-linux's inline C1/D1,
+as template-subst-thismember's); exclusions 0 uncited, 0 stale (five Templates.cpp citations +32); ast-residue at or below its
+baseline. Not run (the hour): run.sh -templates=subst (stopped by PID at 10:00, run.sh plain having taken 14 min); REF's typed
+and run counts beside NEW's. Owed to Linux: run.sh, names (x86_64-linux names asked on Windows only), the full self-compile.
+No accepted lines, no wave-expected rows.
+
 ## R5: std::sort's comparator beside a candidate over another comparator class (m8r5k42, 2026-12-09)
 
 Branch m8-r5k42 at m6d-w87 19b1e9df; REF = main c75efdee, Windows only (cl); log `boxkit/m8r5k42-handover.md`. **The row:**
@@ -16911,3 +16982,16 @@ not this row alone; -check: 0 replayed, frame differ 0, made differ 0, frame/mad
 the 14 row gone.** excl 131 sites 0 / 0, lowering 554/95 0/0; ast-residue lower than baseline; cl /W4 /WX 0. Not run (the hour,
 two waits of 11 minutes on another lane's census): typed.sh, overload.sh, run.sh plain; run.sh -templates=subst as the handover says.
 Owed to Linux: FULL self-compile, run.sh both, subst.sh, identical, g++ -Werror, the x86_64-linux censuses, names.sh for the probe.
+
+## R5: m8-r5k41 merged into m6d-w87, and m8-r5k42 after it (m8r5k43, 2026-12-09)
+
+Branch m8-r5k43 at m6d-w87 9c45c718 (REF), Windows only (cl); log `boxkit/m8r5k43-handover.md`. **The resolution:** rankedBest takes
+both `losersBuilt` (main's skip of any loser beside a local's constructor) and `ownLoser` (m8r5k41's own-class loser, ownLoserClass_)
+in one loop; layFrame's 'T' collects m8r5e54's by-value copies (`bound`) and lays the own-class loser's slot first (the replay lays it
+while the call is ranked), the copies after. **-check over the 102: 0 replayed, frame differ 0, made differ 0** at a3e8068f (k41) and
+again at f3a23feb (k42 too; members 62,887 -> 62,889). **x86_64-windows, no -check, over a3e8068f's 102 sources: REF 9c45c718 2,912 ->
+NEW 2,842 (-70): members 1,882 -> 1,821, constexpr-ahead 82 -> 73, functions 458 = 458, no part above REF's.** Probes ownloser,
+loserbuilt, copyless, basecopy 12/12 = clang; sortcmp 12/12 = .expected (the box's clang cannot build it). At 80a8f5de: cl /W4 /WX 0;
+excl 131 sites 0/0 (five Templates.cpp citations +41, then +9), lowering 554/95 0/0; ast-residue below baseline; typed.sh 1150/0
+both ways (untyped 46); overload.sh 46/0 both ways; run.sh plain 1,516 passed, 0 failed. Not run (the hour): run.sh -templates=subst.
+Owed to Linux: FULL self-compile, run.sh both, names.sh, g++ -Werror. No accepted lines, no wave-expected rows.
