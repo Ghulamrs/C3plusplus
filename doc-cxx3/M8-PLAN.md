@@ -16481,3 +16481,18 @@ step. Gates: cl /W4 /WX 0; exclusions 131 sites 0 uncited/0 stale (five Template
 0/0; ast-residue lower than its baseline. Not finished (the hour): run.sh under -templates=subst on Windows (17 min, stopped, no
 FAIL by then); not run: run.sh plain, typed.sh and overload.sh both ways, names.sh for the probe. Owed to Linux: run.sh, typed.sh,
 overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no wave-expected rows.
+
+### R5: string:305's own-class loser, the replay's slot laid by the read (m8r5k39), 2026-12-09
+
+m8r5k38's next step, on 24029f9b (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources. The
+replay's frame of string:305 `insert(C *, C)` (1c147d94's kinds-apart names both frames): `z d d d d a@80:basic_string a@84:int
+|a@128:basic_string K f e` against the read's `z d d d d T M T K W |f e` - a second basic_string slot, no guard flag, at the
+`insert` call, after `.c_str()`. The probe's Str (no constructor template) had the same own-class loser standing with frame
+equal and no such slot, so the slot was taken as the replay's trial of string's `template <It> basic_string(It, It)` for the
+loser's conversion. 46c72440: rankedBest names the own-class loser's class where it has a constructor template, dependentMemberCall
+keeps it by callee, layFrame's 'T' lays that slot alone. **Mangle -check frame/made 0; probe ownloser 12 of 12, -check 5 equal; but
+-check NEW over the 102: 106,341, members 62,719 / 0 replayed, made differ 0, frame differ 50 (REF 0). Without -check: 3,485 ->
+3,415 (members 2,189 -> 2,128, constexpr-ahead 84 -> 75).** Frame differ above REF's: src went back to 24029f9b (48dced68). Next:
+name the 50 (units' frame lines; the slot is not the whole rule - one unit agrees, fifty do not), then lay it as the replay does.
+Gates at 46c72440: cl /W4 /WX 0. Not run (the hour): run.sh, typed.sh, overload.sh, names.sh, exclusions (moot after the revert).
+Owed to Linux: nothing new in src. No accepted lines, no wave-expected rows.
