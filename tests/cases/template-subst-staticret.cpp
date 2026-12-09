@@ -18,6 +18,7 @@ template <class C> struct Text {
     }
     Text part(int pos) const { return part(pos, npos); }
     Text part() const { return part(0, npos); }
+    Text tail(int pos) const { return Text(c_ + pos, len_ - pos); }     // m8r5k48: a temporary built in the caller's object
     int first() const { return len_ > 0 ? c_[0] : 0; }
 };
 template <class C> Text<C>::Text(const C *s, int n) : len_(n) { for (int i = 0; i < n; i++) c_[i] = s[i]; lfBuilt(this, "Text"); }
@@ -32,5 +33,6 @@ int main() {
     printf("%d %c %d %c\n", a.len_, a.first(), b.len_, b.first());
     Text<int> u(&t.len_, 1);
     printf("%d %d\n", u.part(0).first(), u.part().len_);
+    printf("%d %c %d\n", t.tail(3).len_, t.tail(3).first(), u.tail(0).len_);
     return 0;
 }

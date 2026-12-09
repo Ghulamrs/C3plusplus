@@ -17149,3 +17149,18 @@ Gates at 433a55be: FULL self-compile 102 of 102; run.sh 1,547 / 0 plain and -tem
 failed (run and typed -O0/-O2, self 102/102), "4 counts below the record" = REF's own at c75bb839 (w88's merged branches; not re-recorded here); static
 exclusions 0/0, comments 0, memory-gate, ast-residue (ExprPtr 2012), replay-residue, ide rc 0. Not run (the hour): identical
 four targets (a census name changes no output). Owed to Windows: nothing new (no probe).
+
+## R5: a made body's `return T(...);`, a constructor's temporary built in the caller's object (m8r5k48, 2026-12-09)
+
+Branch m8-r5k48 at m8r5k46's bdba286f (REF), Windows only; log `boxkit/m8r5k48-handover.md`. m8r5k46's left row: a covered member
+body returning `Text(...)` was answered form 2 and the lowering refused it ("a class temporary a constructor builds"). **Made:**
+Typer::returnBuilt answers an in-place return whose value is a bound constructor's temporary with form 3 (returnCopied's
+temporaryShape path); layFrame lays such a temporary no pad (Templates::inPlaceCallee), as the replay's form 3 - without it -check
+made said "its landing pads" on it. Probe template-subst-staticret gains `tail`, `return Text(c_ + pos, len_ - pos);` (the box's
+clang = .expected; 12/12 SAME; -check frame 8 / made 8 equal; .s subst = plain at all six; ledger balanced; names.sh 1 passed).
+**x86_64-windows, over REF's 102 sources, rc 0: falling back REF 2,787 -> NEW 2,787 - every part equal (members 1,781, functions
+442): the row is 0 self-host bodies.** -check NEW: 106,611, classes 82,408 / 0 replayed, frame differ 0, made differ 0, frame/made
+equal 4,703 / 4,703. Exclusions at 96e88d04: 5 uncited / 5 stale (Templates.cpp's cites moved 2 lines); 52caa8a5 puts the check in
+one line so they stay put - **not built: C: stood at 69.98-69.99% and the build refused**. Not run (the hour, the disk): the
+largest functions row (the brief's fallback), run.sh, typed.sh, overload.sh. Owed: 52caa8a5 built (cl /W4 /WX), probe and
+exclusions 0/0 on it; Linux: FULL self-compile, run.sh both, subst.sh, g++ -Werror, x86_64-linux names (.nonames kept).
