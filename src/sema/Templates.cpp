@@ -1229,6 +1229,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             continue;
         } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
+            const Type *held = t == nullptr || p_.dependentType(t) ? autoLocalClass(a, s, false) : nullptr;     // m8r5k45: `std::move(held)`
+            if (held != nullptr) t = held;
             t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
         } else if (st.node(a).kind == syntax::Kind::Call || ((st.node(a).kind == syntax::Kind::Unary || st.node(a).kind == syntax::Kind::Postfix) &&
                                                              calls != nullptr && calls->count(a.v) != 0)) {
@@ -1795,6 +1797,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
 // R5-e: the constructor that builds such a local from its declarator's values typed under the binding, as constructorFor chooses.
 std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
+    if (p_.dependentType(cls) && autoVarClass(var, s, false) != nullptr) cls = autoVarClass(var, s, false);     // m8r5k47: `auto held = std::move(*a)`
     std::vector<const Type *> argTypes;
     const syntax::NodeId a = p_.syntaxTree_.node(var).count == 1 ? p_.syntaxTree_.child(var, 0) : syntax::NodeId();
     const std::map<std::uint32_t, std::size_t>::const_iterator k = a.valid() ? calls.find(a.v) : calls.end();
@@ -1914,6 +1917,54 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
 }
 
+// m8r5k45: a local declared plain `auto` whose read type stays dependent (std::__sort_swap's `held`): the class boundObjectType
+// gives its initialiser - `*p`, `p[i]` or `std::move` of one - at the nearest `var` before the name declaring that local; else null.
+const Type *Templates::autoLocalClass(syntax::NodeId name, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(name).kind == syntax::Kind::Paren && st.node(name).count == 1) name = st.child(name, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(name.v);
+    if (st.node(name).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
+        r->second.type == nullptr || !p_.dependentType(r->second.type) || r->second.type->isConst() || r->second.type->isReference())
+        return nullptr;
+    for (std::uint32_t k = name.v; k-- > 1; ) {
+        const auto dl = p_.declaredLocals_.find(k);
+        if (dl == p_.declaredLocals_.end() || dl->second.serial != r->second.serial || dl->second.name != st.text(name)) continue;
+        const auto dt = p_.declaredTypes_.find(k);
+        return dt != p_.declaredTypes_.end() && dt->second == r->second.type ? autoVarClass(syntax::NodeId(k), s, classBound) : nullptr;
+    }
+    return nullptr;
+}
+
+const Type *Templates::autoVarClass(syntax::NodeId var, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const auto dt = p_.declaredTypes_.find(var.v);
+    if (st.node(var).kind != syntax::Kind::Var || st.node(var).count != 1 || dt == p_.declaredTypes_.end() || p_.declaredLocals_.count(var.v) == 0 ||
+        !p_.dependentType(dt->second) || dt->second->isConst() || dt->second->isReference())
+        return nullptr;
+    syntax::NodeId e = st.child(var, 0);
+    while (st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
+    if (st.node(e).kind == syntax::Kind::Call && st.node(e).count == 2 && st.text(st.child(e, 0)) == "std::move") e = st.child(e, 1);
+    const syntax::Kind ek = st.node(e).kind;
+    if (!((ek == syntax::Kind::Unary && st.text(e) == "*") || ek == syntax::Kind::Subscript)) return nullptr;     // `*p` or `p[i]` alone
+    bool unnamed = false;
+    const Type *c = boundObjectType(e, s, classBound, &unnamed);
+    return c != nullptr ? c->unqualified() : nullptr;
+}
+
+// m8r5k47: a read frame's 'd' of such a local - every `var` of its serial, name and read type, which must agree; else null.
+const Type *Templates::autoFrameClass(const FrameEvent &d, const Substituted &s) {
+    const Type *out = nullptr;
+    for (const auto &dl : p_.declaredLocals_) {
+        if (dl.second.serial != d.serial || dl.second.name != d.name) continue;
+        const auto dt = p_.declaredTypes_.find(dl.first);
+        if (dt == p_.declaredTypes_.end() || dt->second != d.type) continue;
+        const Type *c = autoVarClass(syntax::NodeId(dl.first), s, false);
+        if (c == nullptr || (out != nullptr && out != c)) return nullptr;
+        out = c;
+    }
+    return out;
+}
+
 // A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
 const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1937,6 +1988,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     const syntax::NodeId v = st.node(id).count == 2 ? st.child(id, 1) : syntax::NodeId();
     const bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
     if (moved) from = boundObjectType(st.child(v, 1), s, classBound, &unnamed);
+    if (from == nullptr && v.valid()) from = autoLocalClass(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
@@ -3518,6 +3570,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
+            if (by != nullptr && p_.dependentType(by) && autoVarClass(id, s, false) != nullptr) by = autoVarClass(id, s, false);     // m8r5k47
             // `const B &r = t`, B a base of the bound class at a nonzero offset: the replay's conversion lays a `.bp` slot the read does not.
             const Type *at = by != nullptr && (by->isReference() || by->isPointer()) ? (by->isReference() ? by->referent() : by->pointee())->unqualified() : nullptr;
             for (std::size_t q = 0; at != nullptr && at->isStructOrUnion() && q < s.to.size(); q++)
@@ -3844,14 +3897,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             conditionals.push_back(shape);
             continue;
         }
-        if (r != p_.resolutions_.end() && r->second.type != nullptr && p_.dependentType(need(s, r->second.type).type))
+        if (r != p_.resolutions_.end() && r->second.type != nullptr && p_.dependentType(need(s, r->second.type).type)) {
+            if (n.kind == Kind::Name && autoLocalClass(id, s, false) != nullptr) continue;     // m8r5k47: the Typer's autoClass types it
             return std::string("a '") + syntax::kindName(n.kind) + "' the read resolved to a type the binding does not carry";
+        }
         if (n.kind == Kind::Unary && p_.syntaxTree_.text(id) == "+" && n.count == 1 &&
             (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & syntax::TypeDependent) != 0)
             return "a unary '+' over a dependent name, which the replay records as its operand";     // unaryNode hands `v` on
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(id.v);
         const Type *declared = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
-        if (n.kind == Kind::Var && declared != nullptr && (p_.dependentType(declared) ||     // a member pointer `substituted` keeps as written
+        if (n.kind == Kind::Var && declared != nullptr && ((p_.dependentType(declared) && autoVarClass(id, s, false) == nullptr) ||     // a member pointer `substituted` keeps as written
             (declared->unqualified()->isMemberPointer() && p_.dependentType(declared->unqualified()->pointee()))))
             return "a 'var' declared with a type the binding does not carry";
         // The read's own local enumeration (`$read$f::E`) is no instance's: the replay declares its own ([basic.scope.block]).
@@ -4799,6 +4854,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
+    std::map<int, const Type *> autos;     // m8r5k47: an `auto` local's class by its serial (autoFrameClass), for its 'f'
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
@@ -4904,6 +4960,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
+        if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameClass(r, s) != nullptr) t = autos[r.serial] = autoFrameClass(r, s);     // m8r5k47
+        if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
         if (held && t != y.type) {
             apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
                        (y.type != nullptr ? y.type->describe() : std::string("untyped")) + " on:";
@@ -5079,7 +5137,9 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         else if (r.kind == 'V') save = laid[k];
         else if (r.kind == 'e') size = laid[k];
         if (r.kind != 'd') continue;
-        const Type *t = substitute(s, r.type, At{ p_.at_ }).type, *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
+        const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
+        if (p_.dependentType(t) && autoFrameClass(r, s) != nullptr) t = autoFrameClass(r, s);     // m8r5k47: layFrame's
+        const Type *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         // A member's `this` is declared after its parameters and is its first (definition's paramSlots).
         if (r.param) params.insert(r.name == "this" ? params.begin() : params.end(), Param{ stored, laid[k] });
         locals.push_back(::Local(r.name, stored, laid[k], r.param, std::string(), r.block));
