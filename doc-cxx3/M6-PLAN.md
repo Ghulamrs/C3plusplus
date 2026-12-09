@@ -6041,3 +6041,15 @@ Constexpr::instantiateForConstant on the caller's stack, fixed by m8r5e72 (85241
 (20, re-recorded). wave-expected's 24 rows (static-fn, overcall-unnamed: the unnamed namespace's instances internal, as
 clang) emptied at this landing. Next: w88 = m6d-w88 (m8-r5e70, e71, e73, k45, k46, k47, k48, k49; about 2,445 on
 x86_64-linux) beside m8r5e74's 297-body template-id cast row.
+
+**m6d-w88's wave landed, 2026-12-09 (gate m6dw88g at 0520f1d1 against main 495f4800: 40 passed, 0 failed after one -k,
+0 rows) - the twenty-sixth batch, ten branches.** Self-host falling back (x86_64-linux, the census rule kept 2026-12-03)
+**2,576 -> 2,321 (-255)**; members 1,443, functions 315, no part above main's. Branches: m8-r5e70 (__tree:285, -46), m8-r5e71
+(vector's placement new, -45), m8-r5e73 (the template-id cast row named), m8-r5e74 (a class template-id's functional cast
+returned in place: make_pair, -108), m8-r5k45 and m8-r5k47 (std::__sort_swap's `auto held = std::move(*a)`, x86_64-windows
+-18), m8-r5k46 (string:187's `return substr(..)` as return form 2, x86_64-windows -41), m8-r5k48 (`return Text(..)` as
+form 3), m8-r5k49 (.nonames). Pre-gate: identical plain 0 differ on four targets; one emission-only .nonames
+(template-subst-classid); the merged tree had risen memory-gate 89 -> 91 (Typing.cpp, from k46/k47) - put back by
+m8r5e74. The gate's Windows leg failed its build when the Windows box went off the network (rebooted 17:54); the -k
+re-run of that leg passed. Next: w89 = m6d-w89 (m8-r5e78, e80 - make_pair's by-value class parameters, -128 - e84
+__hash_table:84 -38, e85 map:97's value_type(k, V()) -62; about 2,090 on x86_64-linux).
