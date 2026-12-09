@@ -16417,3 +16417,21 @@ waited past the hour in the slot queue). Probes: template-subst-overread-guard a
 -O0/1/2 both ways, ledger 0; template-subst-atomic-guard (<atomic> itself) added, not yet run. Not run: every gate at 1077e5ae (build,
 census both ways, FULL self-compile, run.sh, typed.sh, subst.sh, identical four targets, static gates). Owed to Windows: names.sh for
 template-subst-atomic-guard and template-subst-overread-guard.
+
+### R5: lock_guard's deleted copy no candidate, measured (m8r5e55), 2026-12-09
+
+m8r5e52's 1077e5ae (Templates::noConversion, rankedBest) built and measured against REF 28ac9523 over the same sources (x86_64-linux).
+**THE MEASURE without -check: falling back 3,376 -> 3,271 (-105); members 2,002 -> 1,897 (-105); functions 801 = 801**; every other
+part equal (member-templates 326, sfinae-trials 139, defaults 24, constexpr-ahead 84). With -check: 106,185 both, members 62,676 both;
+frame differ 0 (equal 65,101 -> 65,202), made differ 0 (130,202 -> 130,404), 102 rc 0; REF's 71 "a local of a class the read named over
+its parameter" gone, placement new of a class with a destructor 49 -> 14, covered 60,758 -> 60,859. typed.sh under -templates=subst
+then failed thread-pool and both probes: recordDiffers held the local's ownedLocal constructor record as a Callee, where boundCall
+writes a Var's as Call with the chosen symbol and the local's serial - 0c825be8 holds it as written. Probes: template-subst-overread-guard
+covered 4, frame/made equal 4; template-subst-atomic-guard covered 59 (REF 44), frame equal 59, made equal 58 and 1 "its name" differ
+that REF has too (not this change's; owed); both right -O0/1/2 both ways, g++ = .expected, ledger 0. Gates at 1077e5ae: FULL
+self-compile 102/102 (198 s); static gates rc 0 (exclusions 0/0, comments 0, memory-gate lower, ast-residue ExprPtr 2012, replay-residue,
+ide); typed.sh plain 1151/0; identical plain x86 0 differ (10,440); identical subst x86 18 differ and arm64/tms6747 6 differ, every one
+the two new probes (made where REF replays); run.sh plain and -templates=subst 1526/0; subst.sh 2 failed, both its typed legs (the three
+cases above), and "2 counts below the record". At 0c825be8: typed.sh plain and subst 1151/0; static gates rc 0 as above. Owed: subst.sh at
+0c825be8 and SUBST_RECORD for the two counts below the record; identical plain arm64/tms6747; the probe's one "its name" made differ.
+Owed to Windows: names.sh for template-subst-atomic-guard and template-subst-overread-guard.
