@@ -893,10 +893,6 @@ bool Typer::temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signa
 }
 
 bool Typer::convertedBuilt(syntax::NodeId id, std::string &symbol, TypeId &signature) const {
-    const std::string &under = binding_.empty() ? lowered_ : binding_;     // m8r5e82: a made return's converting constructor
-    const std::map<std::string, Templates::Bound>::const_iterator b = under.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(under);
-    if (b != p_.tmpl_.bound_.end() && b->second.converts.count(id.v) != 0 && b->second.converts.at(id.v).second->params().size() == 2)
-        return symbol = p_.lookup_.functions_[b->second.converts.at(id.v).first].symbol, signature = TypeTable::id(b->second.converts.at(id.v).second), true;
     const std::unordered_map<std::uint32_t, Parser::TemporaryBuilt>::const_iterator i = p_.convertedBuilt_.find(id.v);
     if (i == p_.convertedBuilt_.end() || i->second.symbol.empty() || i->second.signature == nullptr) return false;
     symbol = i->second.symbol;
