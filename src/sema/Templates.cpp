@@ -1250,7 +1250,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call - but a built-in
             // binary prvalue over calls the body or the read chose (`p() + pos`, R5 m8r5k26), which the typed tree types below.
-            const bool overChosen = calls != nullptr && st.node(a).kind == syntax::Kind::Binary && argumentCategory(st, a) == 0;
+            const bool overChosen = calls != nullptr && (st.node(a).kind == syntax::Kind::Binary) && argumentCategory(st, a) == 0;
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();
