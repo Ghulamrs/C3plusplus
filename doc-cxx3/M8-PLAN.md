@@ -17236,3 +17236,19 @@ Measure (x86_64-linux, REF 364b2ae8, 101 of 102 units - the Templates unit read 
 -check falling back 98,777 (members 59,100, functions 4,898), frame differ 0 (62,582), made differ 0 (125,164), 79,747 classes / 0
 replayed; WITHOUT -check 2,004 - members 1,312, functions 174, member-templates 296, sfinae 128, constexpr-ahead 70, defaults 24.
 NEW = REF (the branch's tree is 364b2ae8's). No gate run on NEW (nothing kept). Owed to Windows: nothing new.
+### R5: __hash_table:84's return, the converted temporary's slot in the made frame (m8r5e84), 2026-12-09
+
+m8r5e82's work brought back (71fb3360 = `git revert e49f9e73`) and its frame differ mended (7d462465): the read logs the call
+`const_cast<C *>(this)->find(k)` as an 'M' (keyed by the call node), and layFrame's 'M' now pushes, after the call's slot, the
+return's converted temporary - Bound::converts at that call with a two-parameter constructor signature (returnsConverted_'s) -
+into `bound`, so it is laid and held against the replay's `a@32` as completeCall's other trailing slots are. Probe
+template-subst-constfind: g++ = .expected, -O0/1/2 plain and -templates=subst right, -check frame (16) member: equal, made equal.
+EXCLUSIONS' five Templates.cpp citations +4 (7715f6e2).
+
+Measure (x86_64-linux, REF 364b2ae8, NEW 7715f6e2, both over NEW's 102 sources): WITHOUT -check falling back **2,193 -> 2,155**:
+members 1,443 -> 1,405; functions 187, member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24 equal. -check: frame differ
+0 (66,537 -> 66,575 equal), made differ 0 (133,074 -> 133,150), 82,463 classes / 0 replayed; the row ("a call through
+`const_cast<C *>(this)` whose class result the return converts ...") 38 -> 0; sfinae-trials 35,532 -> 35,570 under -check only
+(the constructor template's trials; equal without it). Gates on NEW: FULL self-compile 102/102; run.sh plain 1551/0; static
+(exclusions 0/0, comments 0, memory-gate lower, ast-residue and replay-residue rc 0). Owed to Windows: names.sh for
+template-subst-constfind (m8r5e78's probe).
