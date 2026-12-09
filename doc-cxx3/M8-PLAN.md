@@ -16391,7 +16391,8 @@ need fails; substShape's owned-local test takes overRead(s, t) too, so ownedLoca
 marks it and the destructor (without it the probe linked with `Guard<Lock>::Guard`/`~Guard` undefined); constructorFor's
 one-class-argument shortcut ("copied as bytes, from another class") holds only for the class itself or one based on it.
 **Measure: nothing made yet** - -check census NEW 106,178, members 62,666 = REF (m8r5e46's 04:19 line, the same commit and script);
-frame differ 0 (65,093), made differ 0 (130,186), 102 rc 0. The row is gone (0 lines): its 53 now reach "a class member's
+frame differ 0 (65,093), made differ 0 (130,186), 102 rc 0; without -check 3,374, members 2,000, functions 801 = REF's (the
+brief's). The row is gone (0 lines): its 53 now reach "a class member's
 mem-initialiser from an xvalue of a class with no constructor of its own" (ownedLocal's movedConstructor path, Builder, BuilderCopy,
 C6xPipe first); the probe's bodies reach "an explicit constructor, where `= e` and `(e)` read alike" (varForms_ is 1 for both;
 lock_guard's constructor is explicit). Next: the parser notes `(e)` apart from `= e` (a set beside varForms_, in ~VarNote), and
