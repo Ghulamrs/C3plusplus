@@ -16463,3 +16463,21 @@ inline C1, x86_64-linux; names.sh x86_64-windows 12 agree). Next: refuse the los
 own class (string:394's and :305's), let any other stand, and measure again. Gates at 46f50de6: cl /W4 /WX 0; exclusions 5
 uncited/5 stale (citations not re-pointed, moot after the revert); ast-residue lower than its baseline. Not run: run.sh, typed.sh,
 overload.sh. No accepted lines, no wave-expected rows.
+
+### R5: a dependent-name call of a member beside a losing converting candidate, own class refused (m8r5k38), 2026-12-09
+
+m8r5k36's next step, on 6d6df1d5 (REF = w85's 28ac9523), x86_64-windows, cl-built, every census over NEW's 102 sources.
+bec3a7e8: rankedBest lets a losing candidate a converting constructor reaches stand beside a winner built without one, unless it
+is a member one of whose parameters is its own class not given (takesOwnClass; copiesOwnClass's own-class copy still stands).
+Probe template-subst-ownloser (Str<T>::put(int, const Str &) beside put(int, const T *); clang `4 18 1 / 1 23 12`): plain and
+subst -O0/1/2 gnu+masm 12 of 12, -check 4 covered, frame/made 4 equal, the own-class loser refused by name. **-check NEW: 106,276,
+members 62,665, classes 82,047 / 0 replayed, frame differ 0, made differ 0. Without -check: REF 3,625 -> NEW 3,485 (members
+2,246 -> 2,189, functions 805 -> 722; the rest equal) - m8r5k33's share only: this change moves nothing.** The 51 row "a
+dependent-name call of a member beside a candidate a converting constructor makes viable" stays whole, one a unit in each of 51
+units: every one is an own-class loser - string:305's `insert(pos, basic_string(1, c).c_str())` beside the losing
+`insert(size_type, const basic_string &)`, the frame differ 46f50de6 showed. So the row is the replay's slot for that loser:
+making it needs the typed tree to lay the slot the replay lays (or the replay to lay none), not a wider rankedBest - the next
+step. Gates: cl /W4 /WX 0; exclusions 131 sites 0 uncited/0 stale (five Templates.cpp citations +14, d3e2593c); lowering 554/95
+0/0; ast-residue lower than its baseline. Not finished (the hour): run.sh under -templates=subst on Windows (17 min, stopped, no
+FAIL by then); not run: run.sh plain, typed.sh and overload.sh both ways, names.sh for the probe. Owed to Linux: run.sh, typed.sh,
+overload.sh, the full self-compile (Templates.cpp changed), make comments. No accepted lines, no wave-expected rows.
