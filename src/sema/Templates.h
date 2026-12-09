@@ -406,6 +406,8 @@ public:
     std::string valueCast(syntax::NodeId id, const Substituted &s,
                           const std::map<std::uint32_t, std::size_t> *calls = nullptr);     // why a cast to no reference replays, or empty
     std::vector<std::uint32_t> *castsHeld_ = nullptr;     // R5-h step 30: `(T *)f(n)` held until f is chosen (R5-e: `T(f(n))` too)
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *convertsHeld_ = nullptr;     // m8r5k29: the function door's Bound::converts
+    std::string classCast(const Type *v, const Type *to, syntax::NodeId operand);     // `(bool)a` by a's conversion function
     std::string castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls, std::map<std::uint32_t, const Type *> *members,
                            const std::vector<std::uint32_t> &held);     // those asked again over the chosen calls
     bool heldUnchosen(syntax::NodeId call, const std::string &why);     // a dependent-name call held for castsAfter (m8r5e12)
@@ -435,7 +437,8 @@ public:
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr);     // Overload::bestViable, or why not
+                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr,     // Overload::bestViable, or why not
+                           bool losersBuilt = false);     // a converting constructor may make a candidate the best outranks viable
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
     struct Needing;
@@ -479,7 +482,8 @@ public:
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > returns;     // R5-f: returnsHeld_'s
-                   std::map<std::uint32_t, Type::StaticMember> statics; };     // m8r5e14: a static member of its own class, the made class's
+                   std::map<std::uint32_t, Type::StaticMember> statics;     // m8r5e14: a static member of its own class, the made class's
+                   std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts; };     // m8r5k29: a cast's class operand's conversion
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
@@ -619,7 +623,8 @@ public:
     std::size_t guardsOwed(const PendingBody &body, const Substituted &s) const;     // every such pad of a constructor, none stopping
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                               const std::vector<bool> *nulls = nullptr, bool converting = false);     // `nulls`: which arguments are a literal 0
+                               const std::vector<bool> *nulls = nullptr, bool converting = false,     // `nulls`: which arguments are a literal 0
+                               bool losersBuilt = false);
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null

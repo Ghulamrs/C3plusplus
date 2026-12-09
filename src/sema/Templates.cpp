@@ -863,8 +863,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_;
+    convertsHeld_ = &made.converts;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
+    convertsHeld_ = outerConverts;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string value = valueShape(read->second, sp, &made.values);
@@ -1408,7 +1411,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen, const std::vector<bool> *nulls) {
+                                  std::size_t *chosen, const std::vector<bool> *nulls, bool losersBuilt) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1442,8 +1445,9 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
-    for (std::size_t k = 0; k < built.size(); k++)     // string:394's `substr(p, n).compare(s)`: frame differ, typed apart
-        if (built[k]) return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
+    // string:394's `substr(p, n).compare(s)`: frame differ, typed apart; a local's constructor (losersBuilt) converts only for the best.
+    for (std::size_t k = 0; k < built.size(); k++)
+        if (built[k] && (!losersBuilt || k == static_cast<std::size_t>(best))) return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
@@ -1683,7 +1687,7 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
-        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros)).empty()) return why;
+        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros, false, true)).empty()) return why;
     }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
@@ -2026,10 +2030,26 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
         return std::string();
     }
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
+    if (v != nullptr && v->isStructOrUnion() && convertsHeld_ != nullptr) return classCast(v, to, st.child(id, 0));
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
     if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
+    return std::string();
+}
+
+// m8r5k29: `(bool)a` over a class lvalue, made by the conversion function the parser's convertNode chooses ([class.conv.fct]),
+// declared in a's own class, public, non-virtual and giving `to` itself - what the lowering's convertedCast calls.
+std::string Templates::classCast(const Type *v, const Type *to, syntax::NodeId operand) {
+    if (p_.syntaxTree_.node(operand).kind != syntax::Kind::Name || to->isVoid())
+        return "a cast over a class operand other than a name, or to void, which the replay converts";
+    const Signature *f = p_.conversionFunction(v, to, true);
+    if (f == nullptr || f->owner != v->unqualified()->tag() || f->access != Access::Public || f->isVirtual || f->deleted ||
+        f->refThis != RefQual::None || f->returns->isReference() || f->returns->unqualified() != to->unqualified() || (v->isConst() && !f->constThis))
+        return "a cast over a class operand whose conversion function is other than its own class's public one giving the type, which the replay converts";
+    const Type *owner = v->unqualified();
+    const std::vector<const Type *> self(1, p_.types_.pointerTo(f->constThis ? p_.types_.withConst(owner) : owner));
+    (*convertsHeld_)[operand.v] = std::make_pair(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), p_.types_.functionType(f->returns, self, false));
     return std::string();
 }
 
@@ -4952,6 +4972,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     p_.frameAlign_ = std::max(startAlign, raised);
     unreplayed_.insert(sp.symbol);
     callsUsed(bound_.at(sp.symbol).read, bound_.at(sp.symbol).calls);
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : bound_.at(sp.symbol).converts) p_.noteUsed(c.second.first);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = bound_.at(sp.symbol).assigns.begin();
          a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
@@ -5275,7 +5296,7 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls, bool converting) {
+                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
@@ -5288,7 +5309,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     if (set == nullptr) return what + " of a class with no constructor of its own";
     if (templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls, losersBuilt);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes, true))

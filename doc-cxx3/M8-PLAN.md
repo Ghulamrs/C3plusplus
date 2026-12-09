@@ -16381,3 +16381,97 @@ ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 u
 the record" in bodies self, not re-recorded); run.sh plain 1,514 / 0. Not run (the hour): typed.sh plain, anything on REF but its
 censuses, identical four targets.
 Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
+## R5: a member call beside a candidate over a class that takes a temporary (m8r5k22, 2026-12-08)
+
+Branch m8-r5k22 at w84 8210da43 (= **REF**), Windows only (cl); log `boxkit/m8r5k22-handover.md`, scripts `boxkit/m8r5k22-{wb,ws,wr}.sh`
+(m8r5k3's, run beside gate m6dw84g by the user's word). **REF's member door (-check, REF's 102 sources, rc 0; falling back 106,225,
+members 62,652, 0 replayed, frame/made 0), not held:** 83 "a dependent-name call of a member beside a candidate over a class that
+takes a temporary, whose converting constructors the read does not ask" (string:205 35, :195 33, :204 10) + 65 the same on a member
+call (string:394) - rankedBest's one refusal; rows above it held (operator[]'s 371 and 202, std::function's 247 and 111).
+**The change (src/sema/Templates.cpp):** rankedBest asks the class's converting constructors for a scalar argument as
+Parser::convertingConstructor does (readConstructs) and drops a candidate none reaches (`find(c, 0)` beside `find(const basic_string &,
+size_type)`). Refused by name: a class argument (the old reason); a class with a constructor template that may take one argument
+(noOneArgumentTemplate - basic_string's `(It, It)` does not); **a candidate a converting constructor makes viable** - taken first, it
+gave -check frame differ 66 (65 string:394 `substr(pos, n1).compare(s)` "a slot no local names: typed apart", 1 string:305).
+**-check census, NEW 0b9a6480 over its own 102 sources, rc 0: frame differ 0, made differ 0, classes 82,047 / 0 replayed; falling
+back 106,230, members 62,656** (REF over REF's sources 106,225 / 62,652 - not the same sources; REF over NEW's not run). The 83 row
+leaves the top 12; the 65 carry the new name. Probe `template-subst-convcand` (.expected = the box's clang 19.1.5, LEDGER 0), on
+11512682: NEW 12/12 plain and flag O0-2 gnu+masm, -check 15 covered (REF 8), frame/shell/made equal; no -check falling back 18 -> 11;
+.s flag vs plain differs alike on REF and NEW (string-literal order, the constructor template's member-template fallback).
+Gates: cl /W4 /WX 0 warnings (three builds); exclusions --check 131 sites 0 / 0 at cca50deb (five Templates.cpp citations, +44 at
+0b9a6480 by the same lines), lowering 554/95 = baseline; ast-residue lower than baseline.
+**The measure (lane m8r5k24, 2026-12-09, REF = main c75efdee built beside NEW 14ca7365, both cl /W4 /WX 0 warnings; log
+`boxkit/m8r5k24-handover.md`): x86_64-windows census WITHOUT -check over one tree's sources (NEW's 102, rc 0 each): falling back
+REF 3,850 -> NEW 3,811 (-39); members 2,308 -> 2,272 (-36), constexpr-ahead 87 -> 84 (-3); functions 965, member-templates 327,
+sfinae 139, defaults 24 equal - no part above REF's.** WITH -check over the same sources: REF 106,230 / members 62,656, classes
+82,047 / 0 replayed, frame 0, made 0 - the same totals as NEW's (m8r5k22's at 0b9a6480, src/ = 14ca7365's). Probe on the final
+tree: 12/12 plain and flag O0-2 gnu+masm, -check 10 covered with frame/shell/made equal (7 carry b735b156's name), no -check
+falling back 16; names.sh 1 passed after `template-subst-convcand.nonames` (x86_64-linux C1/D1 beside C2/D2; Windows' 40 names and
+arm64's 37 agree). run.sh x86_64-windows plain and -templates=subst 1493 passed, 0 failed each; typed.sh plain and -templates=subst
+1127 passed, 0 failed, untyped 46 each; overload.sh plain and -templates=subst 46 agreed with clang, 0 differed; exclusions 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline. **Not run (the
+hour): REF's suites beside (w84's gate: 40 passed).** Owed to Linux: the x86_64-linux censuses, the
+FULL self-compile, g++ -Werror, subst.sh with the ceiling, identical four targets, static gates.
+
+## R5: string:531's r(a) over a const C * (m8r5k27, 2026-12-09)
+
+Branch m8-r5k27 = m8-r5k25 cb52dfe1 with m8-r5k24 merged (3eafcc76); REF = main c75efdee (w84), Windows only (cl); log
+`boxkit/m8r5k27-handover.md`, scripts `boxkit/m8r5k27-{wb,ws,wr,chB}.sh`. **The row:** the functions door's 83 bodies of
+include/string:531 (`basic_string<C> r(a)` over a `const C *`), refused by rankedBest's "beside a candidate a converting
+constructor makes viable": the copy constructor `const basic_string &` is viable only through `basic_string(const C *)`, which
+is itself a candidate and wins Exact. **The change (src/sema/Templates.cpp, .h):** rankedBest's `losersBuilt`, passed by
+ownedLocal's constructorFor alone: a class local's direct-initialisation refuses only when the best candidate needs the
+converting constructor - a loser's conversion is never built ([over.match.ctor]; the replay's userConversion runs on the chosen
+one's arguments). Member and free calls keep the old refusal (string:394's `compare(s)` gave frame differ when lifted, m8r5k22).
+**Probe template-subst-convlocal** (.expected = the box's clang 19.1.5): 12 of 12 plain and -templates=subst O0-2 gnu+masm;
+-check 2 functions covered, frame 2 equal, made 2 equal; .s subst = plain at all six; no -check falling back 10 -> 8 (functions
+2 -> 0). cl /W4 /WX 0 warnings (two builds). EXCLUSIONS: five Templates.cpp citations +45 (m8-r5k25's side taken at the merge);
+exclusions --check 131 sites 0 / 0, lowering 554/95 = baseline; ast-residue lower than baseline.
+**THE MEASURE (x86_64-windows census WITHOUT -check, REF and NEW over REF's 102 sources, rc 0 each): falling back REF 3,850 ->
+NEW 3,568 (-282); functions 965 -> 722 (-243: m8r5k25's 160 and this row's 83), members 2,308 -> 2,272 (-36, m8r5k24's),
+constexpr-ahead 87 -> 84 (-3); member-templates 327, sfinae 139, defaults 24 equal - no part above REF's.** WITH -check, NEW
+over the same sources: 106,225 (members 62,652, functions 5,143), classes 82,047 / 0 replayed, frame differ 0, made differ 0,
+frame/made equal 4,421 / 4,421 (m8r5k25's 4,338: +83). x86_64-windows run.sh -templates=subst 1495 passed, 0 failed; typed.sh plain and -templates=subst
+1129 passed, 0 failed, untyped 46 each. **Not run (a wave gate's GATE-WINDOWS-BUSY.txt from 02:17 past the hour): run.sh
+plain, overload.sh both ways, names.sh for the probe, REF -check over these sources** (m8r5k24's REF -check over f's sources:
+106,230 / 0 replayed, frame 0, made 0).
+Owed to Linux: the FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror, static gates,
+the x86_64-linux censuses.
+**m8r5k27's owed Windows checks (lane m8r5k29, on 33ac1c9d):** overload.sh plain and -templates=subst 46 agreed, 0 differed;
+names.sh retlocal and convcand 1 passed each; convlocal failed on all three targets (cxx1 emits Str's copy constructor, which
+clang's NRVO never calls - m8r5k25's nrvoNamed rule) and has its `.nonames` (5fac6f8e), 1 passed after. run.sh plain: see below.
+
+## R5: memory:53's `(bool)a`, a cast over a class lvalue by its conversion function (m8r5k29, 2026-12-09)
+
+Branch m8-r5k29 at m8-r5k27 33ac1c9d; REF = main c75efdee (w84), Windows only (cl); log `boxkit/m8r5k29-handover.md`, scripts
+`boxkit/m8r5k29-{wb,ws,wr}.sh`. **The row (functions at REF, not held):** the 55 "a pack bound by name" are make_owned (src/Owned.h),
+whose body is `std::forward<A>(args)...` - the parked explicit-argument row - so the next, **42 "a cast over an operand the typed
+tree does not type a scalar; C-style to a scalar"**, include/memory:53's `operator!=(const unique_ptr<T> &, nullptr_t)` returning
+`(bool)a`. **The change (src/sema/Templates.cpp, .h, Typing.cpp):** the function door's valueCast asks Templates::classCast for a
+class operand: a name, made by the conversion function Parser::conversionFunction chooses for a cast (explicit taken), declared in
+the operand's own class, public, non-virtual, unqualified, not deleted, giving the cast's type by value, const where the operand
+is - held in Bound::converts (the function type with `this` first) and answered by Typer::conversionCall to the lowering's
+convertedCast, as the parser's conversionCalls_ answers a plain body; the made body marks it used. Anything else keeps a named
+refusal. **Probe template-subst-classcast** (Box<T>'s explicit `operator bool`, Cnt<T>'s `operator int`; .expected = the box's
+clang 19.1.5): 12 of 12 plain and -templates=subst O0-2 gnu+masm; -check 4 functions covered, frame 4 equal, made 4 equal; .s
+subst = plain at all six; no -check falling back 12 -> 8 (functions 4 -> 0). names.sh: x86_64-windows 13 and arm64-darwin 17
+names agree; x86_64-linux the inline C1 forms (`.nonames`). cl /W4 /WX 0 warnings. EXCLUSIONS: five Templates.cpp citations +20.
+**THE MEASURE (x86_64-windows census WITHOUT -check over REF c75efdee's 102 sources, rc 0 each): falling back REF 3,850 -> NEW
+3,526 (-324); functions 965 -> 680 (m8r5k27's tree 722: -42, this row); members 2,272, member-templates 327, sfinae 139,
+constexpr-ahead 84, defaults 24 as m8r5k27's - no part above REF's** (REF's census is m8r5k27's of 02:07, the same REF binary
+over the same sources; this lane's re-run was stopped for time). **WITH -check, NEW over the same sources:** 106,225 (members 62,652,
+functions 5,143 - m8r5k27's totals), classes 82,047 / 0 replayed, frame differ 0, made differ 0, frame/made equal 4,463 / 4,463
+(m8r5k27's 4,421: +42); the 42 leave the function door's rows. exclusions --check 131 sites 0 uncited / 0 stale, lowering 554/95 =
+baseline; ast-residue lower than baseline. **Not run (the hour):** run.sh -templates=subst, typed.sh both ways and REF -check over
+these sources on Windows; run.sh plain as the handover records. Owed to Linux: the FULL self-compile (Sema's typing changed),
+run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror, static gates, the x86_64-linux censuses.
+**m8r5k29's owed Windows checks (lane m8r5k32, on 8b2fb95d, cl /W4 /WX 0 warnings; log `boxkit/m8r5k32-handover.md`):** run.sh
+plain 1496 passed, 0 failed (1118 printed, 374 refused as recorded); typed.sh plain and -templates=subst 1130 passed, 0 failed,
+46 untyped both; names.sh template-subst-classcast 1 passed (its x86_64-linux `.nonames` is d0ea3233's). **REF c75efdee -check
+over its own 102 sources: 106,225 = NEW's, classes 82,047 / 0 replayed, frame differ 0, made differ 0, frame/made equal 4,178 /
+4,178 (NEW 4,463: +285, m8r5k27's and m8r5k29's rows).** Not run (the hour, the box under gate m6dw85g): run.sh -templates=subst
+(stopped after 1 min for the rest), run.sh plain on m8-r5k28 bee70bac; no new row taken.
+
+**The two still owed (lane m8r5k34, cl /W4 /WX 0 warnings both; log `boxkit/m8r5k34-handover.md`):** run.sh -templates=subst on
+a707fa1c (= 8b2fb95d's src/): rc 0, 1496 passed, 0 failed (1118 printed, 374 refused as recorded), no FAIL line. run.sh plain on
+m8-r5k28 bee70bac in its own folder: rc 0, 1493 passed, 0 failed (1115 printed, 374 refused as recorded), no FAIL line. No new
+functions row taken (the hour went to the two runs, ~18 min each beside gate m6dw85g).
