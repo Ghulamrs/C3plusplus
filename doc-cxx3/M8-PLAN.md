@@ -17202,3 +17202,15 @@ construction (REF 2,321: members 1,443, functions 315, member-templates 327, sfi
 template-subst-valueinit-arg (map, unordered_map and a function template's own `f(k, T())` over a class with a constructor and
 one without): g++ = .expected, NEW -O0/1/2 plain and -templates=subst right. EXCLUSIONS five Templates.cpp citations +4.
 Owed: the third wall is the map:97 lane's; clang's .expected (g++'s now) and names.sh for the probe on Windows.
+
+**R5: the class-V `value_type(k, V())` wall (m8r5e81), 2026-12-09.** Over m8r5e79's 1acd03ae, Linux only. 62824f16 -
+prvaluesBound lays a slot for a constructor's `const V &` bound to `V()` of a class with no destructor (valueInitBound), and
+callArgTypes' refusal passes it; the implicit-destructor refusal splits its text (class `V()` / scalar). **NEW 62824f16 -check
+(102 rc 0): totals = REF (falling back 106,621; members 62,953; functions 5,147), frame differ 0 (66,402), made differ 0
+(132,804), 0 replayed; the 52 stay at their text** - nothing made, so without -check is REF's 2,321 by construction (k0 not
+run: the hour). Why: the pair constructor overload resolution chooses for `V()` is `pair(const T1 &, T2 &&)` (include/utility
+27, 51), an rvalue reference, which valueInitBound (const lvalue only) does not take - the next step is valueInitBound over
+`V &&`, then the frame check of that slot; the 102 (scalar V, implicit destructor) untouched. FULL self-compile stage 0 102/102.
+The probe template-subst-valueinit-bound was withdrawn (b8ff60f5): its `slot()` of an array of a class meets the refusal
+"would run ... constructor once per element". Not run: run.sh, typed.sh, subst.sh, identical, static gates (EXCLUSIONS five
+Templates.cpp citations +5, 8025bcb9, each read at its fail line). Owed to Windows: nothing new.
