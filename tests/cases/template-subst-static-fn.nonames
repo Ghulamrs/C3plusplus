@@ -1,0 +1,1 @@
+x86_64-windows  the Microsoft ABI names an unnamed namespace `?A0x<hash>@` with a hash derived from the translation unit, not from anything in the language (namespace-unnamed.nonames records the same); cxx1 writes `_GLOBAL__N_1`, Itanium's name for it; the rest of the names agree (m6dw87n, 2026-12-09)

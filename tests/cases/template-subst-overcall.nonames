@@ -1,0 +1,3 @@
+x86_64-linux  OPEN, owed: a real difference, tests/open/names-register.txt #6 - main's local static `three` is named main.three (local, not exported) where Itanium writes _ZZ4mainE5three; the other differences are emission only (m6dw87n, 2026-12-09)
+x86_64-windows  OPEN, owed: a real difference, tests/open/names-register.txt #6 - main's local static `three` has no external name where cl and clang write ?three@?1??main@@9@4QBFB (m6dw87n, 2026-12-09)
+arm64-darwin  OPEN, owed: a real difference, tests/open/names-register.txt #6 - main's local static `three` is named main.three (local, not exported) where Itanium writes _ZZ4mainE5three; the other differences are emission only (m6dw87n, 2026-12-09)
