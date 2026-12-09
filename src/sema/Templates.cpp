@@ -3504,6 +3504,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const std::string why = memberCallOn(id, s, *calls, over, "operator[]", &chosen, &full);
                     if (!why.empty()) return why + "; its callee operator[] of a class the read named over its parameter";
                     if (full == nullptr) return "a subscript of a class the read named over its parameter, whose operator[] is static";
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a[i] == b[i]` of strings: the element's operators, unchosen
+                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())
+                        return "a subscript of a class the read named over its parameter, its element a class, whose operators the replay chooses";
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     continue;
                 }
