@@ -16377,3 +16377,8 @@ plain 1496 passed, 0 failed (1118 printed, 374 refused as recorded); typed.sh pl
 over its own 102 sources: 106,225 = NEW's, classes 82,047 / 0 replayed, frame differ 0, made differ 0, frame/made equal 4,178 /
 4,178 (NEW 4,463: +285, m8r5k27's and m8r5k29's rows).** Not run (the hour, the box under gate m6dw85g): run.sh -templates=subst
 (stopped after 1 min for the rest), run.sh plain on m8-r5k28 bee70bac; no new row taken.
+
+**The two still owed (lane m8r5k34, cl /W4 /WX 0 warnings both; log `boxkit/m8r5k34-handover.md`):** run.sh -templates=subst on
+a707fa1c (= 8b2fb95d's src/): rc 0, 1496 passed, 0 failed (1118 printed, 374 refused as recorded), no FAIL line. run.sh plain on
+m8-r5k28 bee70bac in its own folder: rc 0, 1493 passed, 0 failed (1115 printed, 374 refused as recorded), no FAIL line. No new
+functions row taken (the hour went to the two runs, ~18 min each beside gate m6dw85g).
