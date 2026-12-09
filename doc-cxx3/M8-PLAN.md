@@ -16406,3 +16406,13 @@ re-recorded; no probe line changed); identical vs REF -O0/1/2, plain and under t
 6,954 each way); exclusions 0 uncited / 0 stale (five Templates.cpp citations +1), comments 0 over, memory-gate lower, ast-residue
 rc 0 (ExprPtr 2012), replay-residue rc 0, ide up to date. Owed to Windows: names.sh for template-subst-castself, cl /W4 /WX, overload
 (on Windows ptrdiff_t is long long, so the cast is a real conversion there); clang's .expected. No accepted lines, no wave-expected rows.
+
+## R5: a deduced call of a function over a class - algorithm's comparator `Less less` passed on (m8r5e51), 2026-12-09
+
+Branch m8-r5e51 at m8r5e48's eb58ea9e, Linux only; log `boxkit/m8r5e51-handover.md`. **Tried and reverted (0065f105, b391df52):**
+requestCall's bindsAsItIs taking a class lvalue by value of its own class copied by its bytes (complete, no vptr, virtual base,
+destructor or non-trivial copy). Its probe (template-subst-copyless: best/order/first over int * with an empty `Less` and a one-int
+`Away`) made 4 functions but **frame differ 2** - order<Less> and first<Less>, "the read's a local where the replay has a slot no local
+names" (read step 7/14 vs replay 6/14; 7/8 vs 4/8): the replay lays the by-value copy's slot where the read does not. So the row needs
+the read to lay that copy as the replay does before it is made. No self-host measure: the box's slots were held 20 min by gate
+m6dw85g and lanes e49/e50, and the census was stopped at the hour. The 30's split by sub-shape is still owed.
