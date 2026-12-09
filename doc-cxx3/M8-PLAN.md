@@ -17109,3 +17109,21 @@ subst = plain at all six; ledger balanced; names: Windows and arm64 agree, x86_6
 local by name (NRVO). run.sh -templates=subst 1,517 passed, 0 failed; overload.sh 46 / 0 plain and -templates=subst; exclusions
 0/0 (131 sites; lowering 554/95), ast-residue lower than baseline. Not run (the hour): run.sh plain, typed.sh both (Windows). Owed (Linux): FULL
 self-compile, run.sh both, subst.sh with the ceiling, g++ -Werror, the four targets, x86_64-linux censuses.
+## R5: a class template-id's functional cast, `pair<T1, T2>(a, b)` - found, refused by name (m8r5e73, 2026-12-09)
+
+Branch m8-r5e73 at m6d-w88 c75bb839 (= REF; it builds with g++ -Werror, so w88's hand-fixed merge holds), Linux only; log
+`boxkit/m8r5e73-handover.md`. w88's -check census (102 rc 0): falling back 106,578, 0 replayed, frame and made differ 0. Its
+largest free member row, 47 "... - the callee with explicit template arguments; its callee a qualified name" (set:63 26 sites,
+map:104 3), is `return std::pair<iterator, bool>(iterator(n, ...), made);`: a functional cast to a class template-id, a class
+prvalue pair's constructor builds over an iterator temporary. **Refused by name (433a55be, counts only):** dependentArgumentCause
+says " - a class template-id's functional cast, a class prvalue its constructor builds" when the written callee before `<` is a
+class template. The name moved 297 rows, not 47: members 47 + 1 (unordered_map:82's `pair<iterator, bool>(at, false)`) and
+**functions 237 + 12 - the 237 "explicit template arguments; a dependent name" row, called "forward (parked)" since m8r5e59, is
+not std::forward: it is make_pair's `return pair<T1, T2>(a, b);` (utility:78), with chrono's `duration<R, P>(...)` and
+memory:99's `shared_ptr<T>(...)`.** So the largest functions row is free and one shape: choose the class's constructor from the
+typed tree (Typer's class temporary, as `T(args)` of a bound class) and return the prvalue built in place. Not made (the hour).
+x86_64-linux, no -check: REF 2,445 (members 1,443, functions 439) = NEW (a name only); -check NEW = REF (frame 0, made 0).
+Gates at 433a55be: FULL self-compile 102 of 102; run.sh 1,547 / 0 plain and -templates=subst; typed.sh 1,172 / 0 both; subst.sh 0
+failed (run and typed -O0/-O2, self 102/102), "4 counts below the record" = REF's own at c75bb839 (w88's merged branches; not re-recorded here); static
+exclusions 0/0, comments 0, memory-gate, ast-residue (ExprPtr 2012), replay-residue, ide rc 0. Not run (the hour): identical
+four targets (a census name changes no output). Owed to Windows: nothing new (no probe).
