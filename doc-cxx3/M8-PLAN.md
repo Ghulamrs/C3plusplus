@@ -16501,3 +16501,27 @@ differ 0, made differ 0; the 73 row (string:197/217) is covered and gone, the 75
 NEW: 12/12 = clang, ledger 0, -check frame/made (2) equal, falling back 7 -> 6. exclusions 131 sites 0/0, lowering 554/95
 0/0, ast-residue lower than the baseline. run.sh -templates=subst on NEW rc 0 (no FAIL). **Owed:** Linux's censuses, FULL
 self-compile, g++ -Werror, subst.sh, identical four targets, the static gates.
+
+## R5: a local moved from an xvalue a constructor template deduces for - vector's `T keep(std::move(v))` (m8r5e44), 2026-12-09
+
+Branch m8-r5e44 at w85 28ac9523 (= **REF**), Linux only (g++ -Werror); log `boxkit/m8r5e44-handover.md`, scripts
+`boxkit/m8r5e44-{ship,chain,gate}.sh`. **REF's member rows (-check, x86_64-linux, 102 rc 0), not covered:** 371 `T()` with a
+destructor (held), 111 explicit-argument `std::forward<Args>` (functional:32/83, parked), 102 map:97 (held), 86 no data member by
+name, 75 and 73 string:182/197/217 (held), **72 "a local or a parameter of a class by value, which its constructor builds: a class
+member's mem-initialiser from an xvalue a constructor template deduces for"** - the largest free; split by a DIAG (reverted) over the
+first ~60 units: vector:135 `push_back(T &&)` 49, vector:228 `insert(at, T &&)` 1 (C6xSelect, OptHoist, SsaSelect 3 each) - one
+sub-shape, `T keep(std::move(v))` over a pair of scalars. **The change (Templates::movedConstructor, +5 lines):** a class with no copy
+or move constructor function, no copy assignment, no destructor and nothing defaulted has a trivial implicit move ([class.copy]/9);
+its `C(C &&)` ties with any template's deduced parameter and wins as no template ([over.match.best]/1.6), so the local is copied as
+bytes, as the replay copies it - asked before templateDeduces. **THE MEASURE, x86_64-linux census WITHOUT -check over NEW's sources:
+falling back REF 3,374 -> NEW 3,293 (-81); members 2,000 -> 1,920, functions 801 -> 800; member-templates 326, sfinae 139,
+constexpr-ahead 84, defaults 24 equal - no part above REF's.** WITH -check: 102 rc 0, falling back 106,178 = REF, classes 82,086 / 0
+replayed, frame differ 0 (65,093 -> 65,166 equal), made differ 0 (130,186 -> 130,332 equal); the 72 row gone (REF's census over
+28ac9523 + the DIAG's sources). Probe template-subst-movetrivial (Two<A,B> with a converting template; pair<int, long long>;
+hand-written .expected = g++'s; no ledger - no lifetime): g++ = .expected, NEW right -O0/1/2 plain and -templates=subst; -check 6
+members covered, frame/made equal; the 2 `static_cast<T &&>(v)` forms stay refused by the cast-argument row. Gates (NEW): FULL
+self-compile stage 0 102 of 102 (194 s); comments 0 over, memory-gate lower, ast-residue rc 0 (ExprPtr 2012), replay-residue rc 0,
+ide up to date; exclusions 131 sites 0 uncited / 0 stale after five Templates.cpp citations re-pointed (+5), lowering 554/95 =
+baseline; run.sh 1,525 / 0 plain and -templates=subst; typed.sh 1,150 / 0 plain and under the flag; subst.sh 0 failed (ceiling 26 of
+26; "4 counts are below the record" in bodies self, as m8r5e42's, not re-recorded). **Not run (the hour):** identical four targets plain and under the flag; REF's suites. Owed to Windows: names.sh for
+template-subst-movetrivial, cl /W4 /WX, overload; clang's .expected. No accepted lines, no wave-expected rows.
