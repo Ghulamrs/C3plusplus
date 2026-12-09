@@ -16403,4 +16403,9 @@ constexpr-ahead 84, defaults 24 as m8r5k29's - no part above REF's** (REF's cens
 sources). **WITH -check, NEW over the same sources:** 106,225 (functions 5,143, members 62,652 - REF's totals), classes 82,047 / 0
 replayed, frame differ 0, made differ 0, frame/made equal 4,474 / 4,474 (m8r5k29's 4,463: +11; REF 4,178); the 19 leave the
 function door's rows, 8 of them now at "a bound class's member other than a scalar", a pair's class member under an operator.
-exclusions --check on the re-pointed file and ast-residue: see the handover.
+exclusions --check 131 sites 0 uncited / 0 stale on the re-pointed file, lowering 554/95 = baseline; ast-residue lower than
+baseline. x86_64-windows run.sh -templates=subst 1497 passed, 0 failed (1119 printed, 374 refused as recorded); typed.sh plain
+and -templates=subst 1131 passed, 0 failed, 46 untyped each; overload.sh plain and -templates=subst 46 agreed, 0 differed; names.sh
+template-subst-pairless: x86_64-windows 12 and arm64-darwin 16 names agree, x86_64-linux the inline C1 forms (`.nonames`), 1
+passed after. **Not run (the hour):** run.sh plain on Windows. Owed to Linux: the FULL self-compile, run.sh both, subst.sh with
+the ceiling, identical four targets, g++ -Werror, static gates, the x86_64-linux censuses, the probe's .expected against g++.
