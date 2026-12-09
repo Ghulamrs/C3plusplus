@@ -435,13 +435,11 @@ public:
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr, bool ownLoser = false);     // bestViable, or why not
+                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr);     // Overload::bestViable, or why not
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
-    int takesOwnClass(std::size_t fn, const std::vector<const Type *> &given, const Type **own = nullptr) const;     // own-class params
-    const Type *ownLoserClass_ = nullptr;     // rankedBest's last: the class of the own-class loser it let stand (ownLoser)
-    std::map<std::uint32_t, const Type *> ownLosers_;     // by callee: that class, whose slot the replay lays (layFrame's 'T')
+    bool takesOwnClass(std::size_t fn, const std::vector<const Type *> &given) const;     // a member over its own class, not given
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
                            std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order
