@@ -16840,3 +16840,23 @@ each read by its text (5818, 5870, 6576, 8087, 8391; not re-run after); memory-g
 cannot move (Templates.cpp is outside its files: w86's tree's, not re-measured on REF). **Not run (the hour):** subst.sh, identical
 four targets plain and under the flag. Owed to Windows: names.sh for template-subst-movepod, cl /W4 /WX, overload; clang's
 .expected. No accepted lines, no wave-expected rows.
+
+### R5: a subscript of a class the read named over its parameter, whose operator[] the replay chooses (m8r5e64), 2026-12-09
+
+**The row (m8r5e61's, at m6d-w87 b65bbc40):** 16 functions, one sub-shape - `a[i]` of `const vector<T> &` at include/vector:327
+(operator==, 12) and :336 (operator<, 4). **The change (Templates.cpp, Typing.cpp):** overReadObject takes `a[i]`'s `a` as it takes
+`a.size()`'s; substShape's Subscript case chooses `operator[]` through memberCallOn (the const one beside the non-const, [over.sub])
+and records it on the Subscript node (calls, members: `this` first); Typer::boundWhat and callsUsed take a Subscript as a Call, so
+the typed node carries the member call the lowering's operatorCall already makes. An element of class type is refused by name ("its
+element a class, whose operators the replay chooses"): vector<string>'s `a[i] == b[i]` left the element's operator== unchosen and
+the census's Templates.cpp unit failed without -check (a 'unary' the typer did not type) - found by the census, fixed in a4126448.
+**Probe template-subst-subscript-class** (a Seq<T> of its own and vector<int>/<double> == and <; .expected g++'s, no clang on
+Linux): g++ = .expected, NEW right -O0/1/2 plain and -templates=subst; -check 9 functions covered, frame/made equal. **-check NEW
+(fc884912) over NEW's sources: the 16 row gone, covered 4,678 -> 4,694, frame differ 0 (65,968 equal), made differ 0 (131,936
+equal), 0 replayed.** **THE MEASURE, x86_64-linux census WITHOUT -check over NEW's sources (a4126448, 102 rc 0): falling back
+REF 2,675 -> NEW 2,660 (-15); functions 468 -> 453; members 1,636, member-templates 326, sfinae 139, constexpr-ahead 82, defaults
+24 equal - no part above REF's; classes 81,696 / 0 both.** At a4126448: probe right six ways, exclusions 0/0, comments 0,
+ast-residue rc 0. Gates (Linux, at 7297d09e, before the class-element refusal, which only narrows): FULL self-compile 102/102; run.sh 1,541 / 0 plain and -templates=subst; comments 0; ast-residue rc 0;
+replay-residue rc 0; ide up to date; memory-gate 89 -> 90 as the m8r5e60 entry says (not this change's files); exclusions five
+Templates.cpp citations re-pointed (+14). **Not run (the hour):** typed.sh, subst.sh, identical four targets. Owed to Windows:
+names.sh for template-subst-subscript-class, clang's .expected.
