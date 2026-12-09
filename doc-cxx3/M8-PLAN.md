@@ -17185,3 +17185,27 @@ Gates at 29fca897: g++ -Werror build rc 0; exclusions 0/0, comments 0, memory-ga
 node-casts 141), replay-residue rc 0, ide rc 0; FULL self-compile stage 0 102 of 102 (207 s); run.sh plain 1,549 passed, 0
 failed. **Not run (the box's slots queued 13 min behind the gates; the hour): run.sh -templates=subst (stopped mid-run), typed.sh
 both, subst.sh, identical four targets, -check census at 29fca897** - owed before the merge. Owed to Windows: names.sh for template-subst-classid (no .nonames written), clang's .expected (g++'s now).
+
+### R5: __hash_table:84's const find through `const_cast<C *>(this)` (m8r5e78), 2026-12-09
+
+The row m8r5e75 found and did not make: 38 members, one site, include/__hash_table:84:20, `const_iterator find(const Key &k)
+const { return const_cast<__hash_table *>(this)->find(k); }`. Its split line at 51398fa8 is nondependentCall's "a call through a
+value or a member with a type-dependent part" (m8r5e75's name never fired: a Cast node's text is the whole `const_cast<...>`;
+m8r5e76's e20b6526 names it apart in nondependentCall). cf0ee9a7 makes the call: substShape's Call case takes
+`const_cast<C *>(this)->f(k)` (constThisCast) on castObjectClass's class through memberCallOn - the non-const set, the const
+twin dropped for a non-const object. The probe template-subst-constfind then showed the second wall: the return's iterator ->
+const_iterator by the constructor template is not built by the lowering ("outside the SSA lowering: a constructed class returned
+from another type", -templates=subst at -O0/1/2) and the made frame differs (the replay's const_iterator slot). 502eb1f0
+refuses by name where the made call's class result is a return's operand converted to another class: **"a call through
+`const_cast<C *>(this)` whose class result the return converts to another class, which the lowering does not build"** - the 38
+now stand under that name; nothing more is made. The next step is the return's conversion by a constructor template (a
+constructed class returned from another type, in the lowering and in substShape's frame).
+
+Measure (x86_64-linux): REF 51398fa8 -check falling back 106,621 (members 62,953, functions 5,147), frame differ 0 (66,402), made
+differ 0 (132,804), 82,463 classes / 0 replayed; NEW 502eb1f0 the same, but sfinae-trials 35,529 (+1, Templates.cpp's own unit,
+whose source changed). WITHOUT -check, REF 2,321 (members 1,443, functions 315, member-templates 327, sfinae 139, constexpr-ahead
+73, defaults 24). Probe: g++ = .expected; NEW -O0/1/2 plain and -templates=subst all right; -check frame 14 equal, 0 differ.
+Static gates at 502eb1f0: comments 0, memory-gate lower, ast-residue rc 0 (ExprPtr 2012, node-casts 141), replay-residue rc 0,
+ide rc 0; exclusions: Templates.cpp's five citations moved +24, re-pointed by hand (6955, 8770, 8466, 6249, 6197; the check not
+re-run). Not run (the hour; the slots queued behind two other lanes' builds): run.sh, typed.sh, subst.sh, identical, FULL self-compile,
+NEW without -check. Owed to Windows: names.sh for template-subst-constfind, clang's .expected (written by hand, held to g++).
