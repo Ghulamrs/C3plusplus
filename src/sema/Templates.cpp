@@ -3467,13 +3467,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && r != p_.resolutions_.end() &&
                                     p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local && r->second.type != nullptr &&
                                     boundTo(need(s, r->second.type).type) == u;
-                const bool scalar = built || copied || (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
+                // R5 (m8r5k31): a base's `: B<T>(args)`, its constructor chosen as the replay's (basesBuilt)
+                const bool baseEntry = m == nullptr && madeClass != nullptr && !madeClass->hasVirtualBase() && n.count >= 1 &&
+                                       std::string(memInitShape(id, madeClass)) == "a base by its constructor";
+                const bool scalar = built || copied || baseEntry || (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
                     own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
                 // R5-m step 8: a class member's constructor there - membersBuilt records the bases' and the vptrs (basesBuilt)
-                if (scalar && !built && (madeClass->hasVptr() || !madeClass->bases().empty()))
+                if (scalar && !built && !baseEntry && (madeClass->hasVptr() || !madeClass->bases().empty()))
                     return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + ", in a class with a base or a vptr";
+                if (baseEntry && !own) continue;
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
@@ -5177,7 +5181,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
     for (std::uint32_t q = 0; b != bound_.end() && q < st.node(b->second.read).count; q++)
         if (st.node(st.child(b->second.read, q)).kind == syntax::Kind::MemInit) named[st.text(st.child(b->second.read, q))] = st.child(b->second.read, q);
     if (cls->hasVptr() || !cls->bases().empty()) {     // an empty list builds its bases too ([class.base.init]/8), guarded
-        const std::string why = basesBuilt(body.tag, cls, read, symbol, out, guards);
+        const std::string why = basesBuilt(body.tag, cls, read, symbol, out, guards, named, s, b != bound_.end() ? &b->second : nullptr);
         if (!why.empty()) return why;
     }
     for (const Member &m : cls->members()) {
@@ -5215,17 +5219,43 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
 // R5-m step 8, [class.base.init]/13: each base by its default constructor (C2), guarded by its D2, then the vptrs - recorded as
 // the replay's assemble records them (`^B`, `~B`, vptrStores_), so the lowering's memberInits builds them in that order.
 std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,
-                                  std::vector<std::string> *guards) {
+                                  std::vector<std::string> *guards, const std::map<std::string, syntax::NodeId> &named, const Substituted &s,
+                                  const Bound *bound) {
     if (cls->hasVirtualBase()) return "a class with a base or a vptr: a virtual base, which the replay's constructor splits";
+    // R5 (m8r5k31): a base's entry by its tag, its own name or its template's (`__atomic_base<T>` for `__atomic_base<int>`).
+    const auto namesBase = [&](const std::string &e, const Type *bt) {
+        return cls->findMember(e) == nullptr && (bt->tag() == e || bt->localName() == e ||
+               (bt->isSpecialization() && bt->templateName() == e.substr(0, e.find('<'))));
+    };
     for (std::size_t q = 0; q < cls->bases().size(); q++) {
         const Type *base = cls->bases()[q].type;
-        if (p_.lookup_.overloadsOf(Parser::constructorKey(base->tag())) == nullptr) continue;
-        const Signature *dc = p_.classes_.defaultConstructorOf(base);
-        if (dc == nullptr || dc->access == Access::Private || dc->deleted || !dc->params.empty())
-            return "a class with a base or a vptr: a base whose default constructor takes defaults, is private or deleted";
+        syntax::NodeId entry;
+        for (std::map<std::string, syntax::NodeId>::const_iterator e = named.begin(); e != named.end(); ++e) {
+            if (!namesBase(e->first, base->unqualified())) continue;
+            for (std::size_t o = 0; o < cls->bases().size(); o++)
+                if (o != q && namesBase(e->first, cls->bases()[o].type->unqualified())) return "a class with a base or a vptr: an entry naming two bases of one template";
+            entry = e->second;
+        }
+        if (p_.lookup_.overloadsOf(Parser::constructorKey(base->tag())) == nullptr) {
+            if (entry.valid()) return "a class with a base or a vptr: a base's entry, of a base with no constructor of its own";
+            continue;
+        }
+        const Signature *dc = nullptr;
+        if (entry.valid()) {     // `: B(args)`, chosen from the typed arguments as a class member's is (memberConstructor)
+            const std::string why = bound == nullptr || p_.takesVtt(base) ? std::string("one unbound or handed a VTT") : memberConstructor(entry, base, s, *bound, &dc);
+            if (!why.empty()) return "a class with a base or a vptr: a base's entry: " + why;
+            if (dc == nullptr) return "a class with a base or a vptr: a base's entry copying it as its bytes";
+        } else {
+            dc = p_.classes_.defaultConstructorOf(base);
+            if (dc == nullptr || dc->access == Access::Private || dc->deleted || !dc->params.empty())
+                return "a class with a base or a vptr: a base whose default constructor takes defaults, is private or deleted";
+        }
         p_.noteChosen(dc->symbol);     // the replay's markUsed
-        const Type *self = p_.types_.pointerTo(base), *sig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, self), false);
-        out->push_back(std::make_pair(symbol + "|^" + base->tag() + "|0", std::make_pair(p_.linkage_.baseConstructorSymbol(*dc, base), sig)));
+        std::vector<const Type *> ps(1, p_.types_.pointerTo(base));
+        ps.insert(ps.end(), dc->params.begin(), dc->params.end());
+        const Type *self = ps[0], *sig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, self), false);
+        out->push_back(std::make_pair(symbol + "|^" + base->tag() + "|0",
+                                      std::make_pair(p_.linkage_.baseConstructorSymbol(*dc, base), p_.types_.functionType(p_.types_.get(Kind::Void), ps, false))));
         const Signature *d = p_.destructorOf(base);
         if (d == nullptr) continue;
         std::string dtor = d->symbol;
