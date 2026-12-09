@@ -17017,3 +17017,16 @@ loserbuilt, copyless, basecopy 12/12 = clang; sortcmp 12/12 = .expected (the box
 excl 131 sites 0/0 (five Templates.cpp citations +41, then +9), lowering 554/95 0/0; ast-residue below baseline; typed.sh 1150/0
 both ways (untyped 46); overload.sh 46/0 both ways; run.sh plain 1,516 passed, 0 failed. Not run (the hour): run.sh -templates=subst.
 Owed to Linux: FULL self-compile, run.sh both, names.sh, g++ -Werror. No accepted lines, no wave-expected rows.
+
+## R5: the __tree:285 members row on m6d-w87 (m8r5e70, 2026-12-09)
+
+Branch m8-r5e70 = m8-r5e67 (ee069870) merged with m6d-w87 b055e7c5 (REF) at e2aa8c57, Linux only; log
+`boxkit/m8r5e70-handover.md`. The merge built with g++ -Werror (no fault); five Templates.cpp citations re-pointed (w87's +42,
+9c5bdbf7). **x86_64-linux, no -check, over the 102: REF 2,576 -> NEW 2,530 (-46): members 1,575 -> 1,529, functions 439 = 439,
+member-templates 326, sfinae 139, constexpr-ahead 73, defaults 24 (= REF); no part above REF's.** template-subst-classarg makes
+its 20 bodies with no replay (useByVal's two, replayed at REF, now made; frame 20 equal, made 20 equal): subst.sh's probe lines
+18 -> 20 (42e7b931). **-check over the 102 (rc 0): 0 replayed (82,447 classes), frame differ 0 (66,135), made differ 0
+(132,270).** Static at 42e7b931: exclusions 0/0, comments 0, memory-gate and ast-residue and replay-residue rc 0, ide
+up to date. Owed (the hour, under a full slot queue): the FULL self-compile, subst.sh whole and its SUBST_RECORD=1 if the ceilings
+fall, identical B (arm64-darwin, tms6747), run.sh and typed.sh on the merged tree. Owed to Windows: names.sh for
+template-subst-local-prvalue (m8r5e67's probe). No accepted lines, no wave-expected rows.
