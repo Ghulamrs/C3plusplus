@@ -13,7 +13,8 @@ template <class C> struct Text {
     Text part(int pos, int n) const {
         if (pos > len_) pos = len_;
         int have = len_ - pos;
-        return Text(c_ + pos, n < 0 || n > have ? have : n);
+        Text r(c_ + pos, n < 0 || n > have ? have : n);
+        return r;
     }
     Text part(int pos) const { return part(pos, npos); }
     Text part() const { return part(0, npos); }
