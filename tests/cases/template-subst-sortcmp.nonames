@@ -1,0 +1,2 @@
+x86_64-windows  the lambda's closure is named `$_0@?1??main@@9@` by cxx1 and `<lambda_0>@?0??main@@9@` by clang (the closure-name difference, owed), and cxx1 emits std::move<int &>/<double &>, inline, where clang emits none.
+arm64-darwin  cxx1 emits std::move<int &> and std::move<double &>, inline functions clang emits none of here (the inline-emission difference).
