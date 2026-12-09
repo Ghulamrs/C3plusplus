@@ -6028,3 +6028,16 @@ hand; ast-residue's node-refs pattern read `Kind::Binary &&` as a held node (par
 Typer::conversionCall was a raw-pointer declarator (memory-gate 89 -> 90; the pre-gate's static leg had run memory-gate
 without --check, fixed for later waves); the expression is read in place. Next: w87 = m6d-w87 (m8-r5e54, e56, e58, e60,
 e62, e64, k35, k37, k40, k42, and m8-r5k41 by lane m8r5k43).
+
+**m6d-w87's wave landed, 2026-12-09 (gate m6dw87g at b514bfe9 against main 55c4e75d: 40 passed, 0 failed, 0 rows; 72
+minutes) - the twenty-fifth batch, thirteen branches (seventeen lanes).** Self-host falling back (x86_64-linux, the census
+rule kept 2026-12-03) **3,038 -> 2,576 (-462)**; members 1,575, functions 439, no part above main's; x86_64-windows over one
+tree's sources 3,850 (main at c75efdee) -> about 2,840. Branches: m8-r5e54, e56, e58, e60, e62, e64 (vector a[i]), k35, k37,
+k40, k41 (an own-class loser's slot, merged by k43), k42 (noConversion: a class with no declared constructor, a lambda's
+conversion), k44 (.nonames), e72 (pre-gate fixes). Pre-gate: names judged in 6f218a07/db7808f8 (two real name defects
+registered OPEN: #5's std::memory_order `N..E`, a new #6 - a local static named main.three); identical plain showed
+Seq<int>::size made internal beside the unnamed namespace's lastOf<> - m8r5e50's unnamedHere read through
+Constexpr::instantiateForConstant on the caller's stack, fixed by m8r5e72 (8524159f); classarg's 2 by-value bodies made
+(20, re-recorded). wave-expected's 24 rows (static-fn, overcall-unnamed: the unnamed namespace's instances internal, as
+clang) emptied at this landing. Next: w88 = m6d-w88 (m8-r5e70, e71, e73, k45, k46, k47, k48, k49; about 2,445 on
+x86_64-linux) beside m8r5e74's 297-body template-id cast row.
