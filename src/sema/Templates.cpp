@@ -1229,6 +1229,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             continue;
         } else if (st.node(a).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local && r->second.type != nullptr) {
             t = need(s, r->second.type).type;
+            const Type *held = t == nullptr || p_.dependentType(t) ? autoLocalClass(a, s, false) : nullptr;     // m8r5k45: `std::move(held)`
+            if (held != nullptr) t = held;
             t = t->isReference() && !t->isRValueReference() ? t : p_.types_.referenceTo(t->isReference() ? t->referent() : t);     // a named `T &&` an lvalue
         } else if (st.node(a).kind == syntax::Kind::Call || ((st.node(a).kind == syntax::Kind::Unary || st.node(a).kind == syntax::Kind::Postfix) &&
                                                              calls != nullptr && calls->count(a.v) != 0)) {
