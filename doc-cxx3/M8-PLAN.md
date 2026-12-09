@@ -17220,3 +17220,19 @@ Static gates at 502eb1f0: comments 0, memory-gate lower, ast-residue rc 0 (ExprP
 ide rc 0; exclusions: Templates.cpp's five citations moved +24, re-pointed by hand (6955, 8770, 8466, 6249, 6197; the check not
 re-run). Not run (the hour; the slots queued behind two other lanes' builds): run.sh, typed.sh, subst.sh, identical, FULL self-compile,
 NEW without -check. Owed to Windows: names.sh for template-subst-constfind, clang's .expected (written by hand, held to g++).
+### R5: __hash_table:84's return converting the call's iterator to const_iterator (m8r5e82), 2026-12-09
+
+m8r5e78's second wall, 24 members at 364b2ae8 (one site, include/__hash_table:84:20). Tried and reverted (e49f9e73): dfaf0df3,
+0acefeae, 2b6d84f9 instantiate the return class's constructor templates for the call's class (instantiateConstructorTemplates),
+take rankedBest's public `C(const D &)`, and record it in either door's Bound::converts by the call node (returnsConverted_; the
+member door held no convertsHeld_); Typer::convertedBuilt answers it under the binding, so Lowering::returnConstructed's
+convertedTemporary builds it. Probe template-subst-constfind: g++ = .expected, -O0/1/2 plain and -templates=subst right, the 2
+members made (falling back 0) - but **-check frame differs 2: the replay lays the converted temporary's slot (`a@32`, the
+const_iterator, beside the call's `a@24` iterator) that the read's frame (readFrames_) lacks**. The next step: an 'a' FrameEvent of
+the return's class at the return's step where returnsConverted_ records, then the census. Note: cxx3 refuses `::Kind::Void` in an
+expression (the self-compile of Templates.cpp) - temporarySignature spells the constructor's type.
+
+Measure (x86_64-linux, REF 364b2ae8, 101 of 102 units - the Templates unit read 0acefeae's sources and failed on `::Kind`):
+-check falling back 98,777 (members 59,100, functions 4,898), frame differ 0 (62,582), made differ 0 (125,164), 79,747 classes / 0
+replayed; WITHOUT -check 2,004 - members 1,312, functions 174, member-templates 296, sfinae 128, constexpr-ahead 70, defaults 24.
+NEW = REF (the branch's tree is 364b2ae8's). No gate run on NEW (nothing kept). Owed to Windows: nothing new.
