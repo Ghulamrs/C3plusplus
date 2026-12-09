@@ -1442,22 +1442,14 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
-    for (std::size_t k = 0; k < built.size(); k++) {     // string:394's `substr(p, n).compare(s)`: frame differ, typed apart
-        if (!built[k] || (static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)] && copiesOwnClass(viable[k]))) continue;
+    // A loser a converting constructor reaches, beside a winner that needs none, makes no temporary ([over.match.best]);
+    // a built winner is string:394's `substr(p, n).compare(s)`: frame differ, typed apart.
+    for (std::size_t k = 0; k < built.size(); k++) {
+        if (!built[k] || (static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)])) continue;
         return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     }
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
-}
-
-// A copy or move constructor of its own class (one parameter, a reference to that class): a scalar reaches it by a converting
-// constructor alone, so where another candidate wins without one, it loses and no temporary is made for it ([over.match.best]).
-bool Templates::copiesOwnClass(std::size_t fn) const {
-    const Signature &f = p_.lookup_.functions_[fn];
-    if (f.params.size() != 1 || !f.params[0]->isReference()) return false;
-    const Type *c = f.params[0]->referent()->unqualified();
-    const std::vector<std::size_t> *own = c->isStructOrUnion() ? p_.lookup_.overloadsOf(Parser::constructorKey(c->tag())) : nullptr;
-    return own != nullptr && std::find(own->begin(), own->end(), fn) != own->end();
 }
 
 // No constructor template of `c` takes one argument: each has two parameters or more, no default, no pack (patternPlain), so the
