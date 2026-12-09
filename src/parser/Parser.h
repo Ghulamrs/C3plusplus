@@ -661,6 +661,7 @@ private:
     struct LiteralRead { Token token; bool alone; };
     std::unordered_map<std::uint32_t, LiteralRead> literalTokens_;
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
+    std::unordered_map<std::uint32_t, const Type *> templateIdCallees_;     // R5 (m8r5e74): a read's `C<T>(a, b)`, its class by the callee
     const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
     const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none
     // What a sizeof, alignof or noexcept node folded to, and its type: the constant the adapter writes (M2.12).
