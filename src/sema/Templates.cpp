@@ -3787,8 +3787,23 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee its own class's member through `const_cast<C *>(this)`";
                     const Type *got = p_.lookup_.functions_[chosen].returns->unqualified();     // __hash_table:84: iterator -> const_iterator
                     if (up.count(id.v) != 0 && p_.syntaxTree_.node(up.at(id.v)).kind == Kind::Return && got->isStructOrUnion() &&
-                        (bodyReturns_ == nullptr || bodyReturns_->unqualified() != got))
-                        return "a call through `const_cast<C *>(this)` whose class result the return converts to another class, which the lowering does not build";
+                        (bodyReturns_ == nullptr || bodyReturns_->unqualified() != got)) {     // m8r5e82: [stmt.return]/2, [class.conv.ctor]
+                        const Type *rc = bodyReturns_ == nullptr ? nullptr : bodyReturns_->unqualified();
+                        const std::vector<const Type *> one(1, got);
+                        if (rc != nullptr && rc->isStructOrUnion() && convertsHeld_ != nullptr) instantiateConstructorTemplates(rc, one, p_.syntaxTree_.node(id).loc);
+                        const std::vector<std::size_t> *set = rc == nullptr || !rc->isStructOrUnion() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(rc->tag()));
+                        std::size_t best = 0;
+                        const std::string what = "a call through `const_cast<C *>(this)` whose class result the return converts to another class";
+                        const std::string ranked = set == nullptr || convertsHeld_ == nullptr ? what + ", which the lowering does not build" : rankedBest(*set, one, what, &best);
+                        if (!ranked.empty()) return ranked;
+                        const Signature &f = p_.lookup_.functions_[best];
+                        if (f.isExplicit || f.access != Access::Public || f.deleted || f.params.size() != 1 || !f.params[0]->isReference() ||
+                            !f.params[0]->referent()->isConst() || f.params[0]->referent()->unqualified() != got)
+                            return what + ", by a constructor other than a public `C(const D &)`";
+                        std::vector<const Type *> full(1, p_.types_.pointerTo(rc));
+                        full.push_back(f.params[0]);
+                        (*convertsHeld_)[id.v] = std::make_pair(best, p_.types_.functionType(p_.types_.get(::Kind::Void), full, false));
+                    }
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
