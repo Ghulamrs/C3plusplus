@@ -2016,6 +2016,40 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     return std::string();
 }
 
+// R5 (m8r5e67): a Binary with an operand boundUnary picks a class lvalue for (`*i == *j`, __tree_equal's pair) and a function
+// template of its name that deduces for the operands: the replay requests that specialization, which nothing here asks; else empty.
+std::string Templates::derefDeduced(syntax::NodeId id, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find("operator" + st.text(id));
+    if (st.node(id).count != 2 || t == fnTemplates_.end()) return std::string();
+    std::vector<const Type *> argTypes;
+    bool deref = false;
+    for (std::uint32_t c = 0; c < 2; c++) {
+        const syntax::NodeId o = st.child(id, c);
+        bool unnamed = false;
+        const Type *u = boundObjectType(o, s, classBound, &unnamed);
+        std::map<std::uint32_t, std::size_t> calls;
+        std::map<std::uint32_t, const Type *> members;
+        if (u == nullptr && st.node(o).kind == syntax::Kind::Unary && st.text(o) == "*" && st.node(o).count == 1 &&
+            boundObject(st.child(o, 0), s, classBound) && boundUnary(o, s, classBound, &calls, &members).empty() && calls.count(o.v) != 0) {
+            const Type *r = p_.lookup_.functions_[calls[o.v]].returns;
+            u = r->isReference() && !r->isRValueReference() && r->referent()->unqualified()->isStructOrUnion() ? r->referent() : nullptr;
+            deref = u != nullptr;
+        }
+        if (u == nullptr || !u->unqualified()->isComplete()) return std::string();
+        argTypes.push_back(p_.types_.referenceTo(u));
+    }
+    for (std::size_t k = 0; deref && k < t->second.size(); k++) {
+        std::vector<const Type *> binding;
+        std::vector<long long> values;
+        Packs packs;
+        std::string ignored;
+        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
+            return "a binary operator over an overloaded `*`'s class lvalue a function template of that name deduces for, which the replay instantiates";
+    }
+    return std::string();
+}
+
 // A Binary's two operands as references to boundObject's complete classes (the parser's deductionArgType of an lvalue); beside
 // one, a local of a scalar type by name (`a == b`, b a `const C *`), as callArgTypes types a local.
 std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes,
@@ -3401,6 +3435,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : deref ? boundUnary(id, s, classBound, calls, members)
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
+            if (!binary && n.kind == Kind::Binary && !(why = derefDeduced(id, s, classBound)).empty())
+                return "an operator, an assignment or a return over a class's object; " + why;
+            if (!binary && n.kind == Kind::Binary) why = "-";
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
