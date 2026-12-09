@@ -5240,6 +5240,12 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
     return std::string();
 }
 
+// Whether class `d` has `b` among its bases, at any depth.
+static bool basedOn(const Type *d, const Type *b) {
+    for (const Type::BaseSpec &k : d->bases()) if (k.type->unqualified() == b || basedOn(k.type->unqualified(), b)) return true;
+    return false;
+}
+
 // A base or class member of class `built` guards what follows it with a pad of the replay's assemble (wrapCleanups's slot); the
 // read laid that slot itself where its own `asRead` (null if none) had a destructor.
 bool Templates::guardOwed(const Type *built, const Type *asRead) const {
@@ -5278,7 +5284,9 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
                                       const std::vector<bool> *nulls, bool converting) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
-    if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr) {
+    // m8r5e49: a class no copy of `mc` can take (`lock_guard<mutex> h(m_)`) goes to the constructors
+    if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr &&
+        (one == mc || basedOn(one, mc))) {
         *chosen = nullptr;
         if (one == mc && argTypes[0]->isReference()) return std::string();
         return what + " of a class copied as bytes, from another class";
