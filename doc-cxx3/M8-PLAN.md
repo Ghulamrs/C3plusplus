@@ -16398,5 +16398,5 @@ naming a base through (memInitShape's "a base by its constructor"; a class with 
 as membersBuilt takes a member's - memberConstructor(entry, base, s, b, &c) choosing the base's constructor from the typed
 arguments, recorded under `symbol|^B|0` as baseConstructorSymbol(*c, base) with the chosen parameters in its signature (as
 delegatingCall's MemberBuilt records them) - and a check that the lowering's memberInits passes the entry's arguments to a `^B`
-key from a made body as it does from the parser's. Probe owed: template-subst-baseinit. No code changed (the DIAG dc2ca9bd
+key from a made body as it does from the parser's - it does (buildBase, its entry's children), but memberInits finds the entry by Lowering::baseNamed, tag or localName alone, and a read entry is spelled `__atomic_base<T>` against the made base `__atomic_base<int>`: baseNamed must match a specialization by its template name, as memInitShape does, or the entry falls to outside(). Probe owed: template-subst-baseinit. No code changed (the DIAG dc2ca9bd
 reverted, ce3e3694). No accepted lines, no wave-expected rows.
