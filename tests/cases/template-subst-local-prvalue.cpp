@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <string>
 
 struct Cursor { const int *at; int step; };
 
@@ -16,7 +17,21 @@ template <typename T> struct Ring {
     }
 };
 
+struct Key {     // m8r5e67: C6xPipe's Form, a map copied (insertAll) and then compared (__tree_equal)
+    int kind; std::string name;
+    bool operator<(const Key &o) const { return kind != o.kind ? kind < o.kind : name < o.name; }
+    bool operator==(const Key &o) const { return kind == o.kind && name == o.name; }
+};
+typedef std::map<Key, long> Form;
+
 int main() {
+    Form f;
+    Key k1 = { 1, "a" }, k2 = { 2, "b" };
+    f[k1] = 3; f[k2] = 4;
+    Form g = f;
+    std::printf("%d", g == f ? 1 : 0);
+    g[k1] = 5;
+    std::printf(" %d\n", g == f ? 1 : 0);
     std::set<int> a;
     for (int i = 0; i < 7; i++) a.insert((i * 5) % 11);
     std::set<int> b(a);
