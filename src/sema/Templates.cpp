@@ -3621,8 +3621,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
                     if (!classWhy.empty()) return classWhy + castShape(id, s);
                     const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;     // the replay's elided temporaries
-                    if (at != Kind::Return && at != Kind::Var)
-                        return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for" + castShape(id, s);
+                    if (at != Kind::Return && at != Kind::Var)     // m8r5e62: split by where it stands
+                        return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for, under " +
+                               std::string(at == Kind::Call && p_.syntaxTree_.child(up.at(id.v), 0).v != id.v ? "a call's argument" : syntax::kindName(at)) + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
                     continue;
                 }
@@ -5828,6 +5829,8 @@ void Templates::instantiatePending() {
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
+                        if (checkBodies_ && readBody_.count(now[b].start) != 0)     // m8r5e62: by the read body's site
+                            splitCensus_["member: " + why + " @ " + p_.src_.where(p_.syntaxTree_.node(readBody_.at(now[b].start)).loc)]++;
                         if (readBody_.count(now[b].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(now[b].start), "member", why);
                         else bodyKinds["unread|member"]++;
                         continue;
