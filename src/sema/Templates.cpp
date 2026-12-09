@@ -1248,12 +1248,16 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             if (!m.carried() || m.type == nullptr || p_.dependentType(m.type)) return "a call a function template may answer over a 'new' of a type the binding does not carry";
             t = p_.types_.pointerTo(m.type);
         } else {
-            // No request's argument holds another but as itself (the case above, ordered by its node), nor any call.
+            // No request's argument holds another but as itself (the case above, ordered by its node), nor any call - but a built-in
+            // binary prvalue over calls the body or the read chose (`p() + pos`, R5 m8r5k26), which the typed tree types below.
+            const bool overChosen = calls != nullptr && st.node(a).kind == syntax::Kind::Binary && argumentCategory(st, a) == 0;
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();
-                if (st.node(id).kind == syntax::Kind::Call) return "a call a function template may answer over an argument that holds a call";
-                for (std::uint32_t k = 0; k < st.node(id).count; k++) work.push_back(st.child(id, k));
+                const Type *ct = nullptr;
+                if (st.node(id).kind == syntax::Kind::Call && (!overChosen || !chosenReturn(id, calls, &ct).empty()))
+                    return "a call a function template may answer over an argument that holds a call";
+                for (std::uint32_t k = 0; st.node(id).kind != syntax::Kind::Call && k < st.node(id).count; k++) work.push_back(st.child(id, k));
             }
             int lvalue = argumentCategory(st, a);
             Bound under;
@@ -1631,6 +1635,20 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
 }
 
+// R5 (m8r5k26): an argument of `call` a built-in binary operator holding a call, which callArgTypes takes over a chosen call.
+static bool operatorOverCall(const syntax::Tree &st, syntax::NodeId call) {
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
+        if (st.node(st.child(call, c)).kind != syntax::Kind::Binary) continue;
+        for (std::vector<syntax::NodeId> work(1, st.child(call, c)); !work.empty(); ) {
+            const syntax::NodeId id = work.back();
+            work.pop_back();
+            if (st.node(id).kind == syntax::Kind::Call) return true;
+            for (std::uint32_t k = 0; k < st.node(id).count; k++) work.push_back(st.child(id, k));
+        }
+    }
+    return false;
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1647,6 +1665,8 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if (operatorOverCall(st, call))     // substr's `basic_string(p() + pos, n)`: made, its landing pads differ from the replay's
+        *why = "a class temporary of a member type over a built-in operator that holds a call, whose landing pads the made body does not lay";
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
