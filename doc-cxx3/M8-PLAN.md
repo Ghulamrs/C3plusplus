@@ -16371,3 +16371,9 @@ functions 5,143 - m8r5k27's totals), classes 82,047 / 0 replayed, frame differ 0
 baseline; ast-residue lower than baseline. **Not run (the hour):** run.sh -templates=subst, typed.sh both ways and REF -check over
 these sources on Windows; run.sh plain as the handover records. Owed to Linux: the FULL self-compile (Sema's typing changed),
 run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror, static gates, the x86_64-linux censuses.
+**m8r5k29's owed Windows checks (lane m8r5k32, on 8b2fb95d, cl /W4 /WX 0 warnings; log `boxkit/m8r5k32-handover.md`):** run.sh
+plain 1496 passed, 0 failed (1118 printed, 374 refused as recorded); typed.sh plain and -templates=subst 1130 passed, 0 failed,
+46 untyped both; names.sh template-subst-classcast 1 passed (its x86_64-linux `.nonames` is d0ea3233's). **REF c75efdee -check
+over its own 102 sources: 106,225 = NEW's, classes 82,047 / 0 replayed, frame differ 0, made differ 0, frame/made equal 4,178 /
+4,178 (NEW 4,463: +285, m8r5k27's and m8r5k29's rows).** Not run (the hour, the box under gate m6dw85g): run.sh -templates=subst
+(stopped after 1 min for the rest), run.sh plain on m8-r5k28 bee70bac; no new row taken.
