@@ -16492,7 +16492,10 @@ equal and no such slot, so the slot was taken as the replay's trial of string's 
 loser's conversion. 46c72440: rankedBest names the own-class loser's class where it has a constructor template, dependentMemberCall
 keeps it by callee, layFrame's 'T' lays that slot alone. **Mangle -check frame/made 0; probe ownloser 12 of 12, -check 5 equal; but
 -check NEW over the 102: 106,341, members 62,719 / 0 replayed, made differ 0, frame differ 50 (REF 0). Without -check: 3,485 ->
-3,415 (members 2,189 -> 2,128, constexpr-ahead 84 -> 75).** Frame differ above REF's: src went back to 24029f9b (48dced68). Next:
-name the 50 (units' frame lines; the slot is not the whole rule - one unit agrees, fifty do not), then lay it as the replay does.
+3,415 (members 2,189 -> 2,128, constexpr-ahead 84 -> 75).** Frame differ above REF's: src went back to 24029f9b (48dced68). The 50,
+named: string:204/205/208's `find(s, 0)`, `find(s.p(), from)`, `find(s.p(), 0)` beside the losing `find(const basic_string &,
+size_type)` - "the read's a slot no local names where the replay has the frame's size": there the replay lays no slot. Those
+arguments are lvalues or a pointer member call; :305's is the prvalue `basic_string(1, c).c_str()`. Next: the slot follows the
+argument (a class prvalue's member call), not the class's constructor template - lay it on that shape alone, refuse the rest.
 Gates at 46c72440: cl /W4 /WX 0. Not run (the hour): run.sh, typed.sh, overload.sh, names.sh, exclusions (moot after the revert).
 Owed to Linux: nothing new in src. No accepted lines, no wave-expected rows.
