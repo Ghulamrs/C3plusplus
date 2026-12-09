@@ -16875,3 +16875,13 @@ reason's text). Gates on dfcaf42b/ed8be3b8: FULL self-compile stage 0 102 of 102
 EXCLUSIONS five Templates.cpp citations re-pointed (+3); comments 0 over; ast-residue rc 0 (ExprPtr 2012); replay-residue rc 0 (tokens
 15); ide up to date; **memory-gate raw-pointers 89 -> 90 at a59a51ce - Templates.cpp is outside its scope, so the rise is a339c7ae's
 (w87's merge), not this branch's** (see the handover for REF's own static gates). No probe (nothing made). Owed to Windows: nothing.
+
+**R5: the `__tree:285` row (m8r5e65), 2026-12-09 - split, tried, reverted.** REF 63f717a8 (w87 with m8-r5k40 and m8-r5e62; g++ -Werror
+builds). REF -check: members 62,840 (covered 61,274), frame differ 0, made differ 0; without -check falling back 2,675 (members 1,636,
+functions 468). **The 46 row is one sub-shape, 46 of 46 at include/__tree:285 (insertAll): `const_iterator i = o.begin()`** - ownedLocal
+asks callArgTypes, which refuses a class prvalue argument (units Templates 15, ParserTopLevel 5, C6xPipe 4, ParserClass 4). Tried (1d378c71):
+ownedLocal takes `T x = f()`, f returning T trivially copied by value, as x itself. -check: covered +46, frame differ 0, **made differ 1
+(C6xPipe: "a declaration or specialization it made")**; without -check falling back 2,627 (members 1,590, functions 466) **but C6xPipe
+refused: `std::__tree_equal<map<Term,long>>` (__tree:322) "a 'unary' the typer did not type"** - the replay of the local declares something
+(the class's implicit copy, or a member it marks) a later body's replay needs; the made body does not. Reverted (f3edad63..05a0af0b); owed:
+declare what the replay's copy-initialisation declares, then re-measure. Gates not run (moot). Owed to Windows: nothing.
