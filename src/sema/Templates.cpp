@@ -9,6 +9,7 @@
 
 #include <cctype>
 #include <climits>
+#include <cstdio>
 #include <cstdlib>
 #include <algorithm>
 
@@ -3290,8 +3291,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
                 if (c == nullptr) c = castObjectClass(id, s);
                 if (c == nullptr && resultOf(id).valid()) { resultMembers.push_back(id.v); continue; }
-                if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
+                if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr) {
+                    if (std::getenv("CXX1_DIAGK") != nullptr) std::fprintf(stderr, "DIAGK %s %s @ %s\n", memberObjectShape(id, s), t.c_str(), p_.src_.where(p_.syntaxTree_.node(id).loc).c_str());
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
+                }
                 const Member &m = *c->unqualified()->findMember(name);
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
