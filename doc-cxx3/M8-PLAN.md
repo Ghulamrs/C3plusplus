@@ -16923,7 +16923,9 @@ takes the one-part value-initialised form through valuePlaced - the default cons
 or, for a class with no constructor and scalars alone, the zeroing newExpression's init 1 does. Probe
 `template-subst-placement-value` (D by its constructor, Z by its implicit one over filled storage, P zeroed; .expected by hand - no
 clang on the Linux box). **REF -check: falling back 106,469, members 62,843, functions 5,146, 0 replayed, frame differ 0 (65,984),
-made differ 0 (131,968); without -check 2,646 (members 1,636, functions 439). NEW not measured: its build waited 34 minutes for a
-slot and the hour ran out** - every gate is owed (NEW's censuses both ways, FULL self-compile, run.sh both, typed.sh both, subst.sh,
+made differ 0 (131,968); without -check 2,646 (members 1,636, functions 439). NEW 7499b53c -check (102 rc 0, g++ -Werror
+builds it): 0 replayed, frame differ 0 (66,029, +45), made differ 0 (132,058, +90); the 45 row (a class with a destructor) gone,
+split sites 1,566 -> 1,521; the 11 (with constructors) left at vector:77/212.** Its build waited 34 minutes for a slot, so the rest
+is owed (NEW without -check by part, FULL self-compile (stopped at the hour), run.sh both, typed.sh both, subst.sh,
 identical four targets, static gates with the EXCLUSIONS re-point Templates.cpp's +21 lines may need; the probe against g++ and
 clang; names.sh for it on Windows). Not to merge until those are run.
