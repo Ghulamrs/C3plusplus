@@ -1911,6 +1911,33 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
 }
 
+// m8r5k45: a local declared plain `auto` whose read type stays dependent (std::__sort_swap's `held`): the class boundObjectType
+// gives its initialiser - `*p`, `p[i]` or `std::move` of one - at the nearest `var` before the name declaring that local; else null.
+const Type *Templates::autoLocalClass(syntax::NodeId name, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(name).kind == syntax::Kind::Paren && st.node(name).count == 1) name = st.child(name, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(name.v);
+    if (st.node(name).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
+        r->second.type == nullptr || !p_.dependentType(r->second.type) || r->second.type->isConst() || r->second.type->isReference())
+        return nullptr;
+    for (std::uint32_t k = name.v; k-- > 1; ) {
+        const auto dl = p_.declaredLocals_.find(k);
+        if (dl == p_.declaredLocals_.end() || dl->second.serial != r->second.serial || dl->second.name != st.text(name)) continue;
+        const syntax::NodeId var(k);
+        const auto dt = p_.declaredTypes_.find(k);
+        if (st.node(var).kind != syntax::Kind::Var || st.node(var).count != 1 || dt == p_.declaredTypes_.end() || dt->second != r->second.type) return nullptr;
+        syntax::NodeId e = st.child(var, 0);
+        while (st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
+        if (st.node(e).kind == syntax::Kind::Call && st.node(e).count == 2 && st.text(st.child(e, 0)) == "std::move") e = st.child(e, 1);
+        const syntax::Kind ek = st.node(e).kind;
+        if (!((ek == syntax::Kind::Unary && st.text(e) == "*") || ek == syntax::Kind::Subscript)) return nullptr;     // `*p` or `p[i]` alone
+        bool unnamed = false;
+        const Type *c = boundObjectType(e, s, classBound, &unnamed);
+        return c != nullptr ? c->unqualified() : nullptr;
+    }
+    return nullptr;
+}
+
 // A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
 const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1934,6 +1961,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     const syntax::NodeId v = st.node(id).count == 2 ? st.child(id, 1) : syntax::NodeId();
     const bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
     if (moved) from = boundObjectType(st.child(v, 1), s, classBound, &unnamed);
+    if (from == nullptr && v.valid()) from = autoLocalClass(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
