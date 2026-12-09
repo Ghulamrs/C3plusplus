@@ -870,6 +870,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     convertsHeld_ = outerConverts;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
+    const std::string inPlace = inPlaceReturns(read->second, made.s, &made);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
+    if (!inPlace.empty()) return *why = "replayed: " + inPlace, false;
     const std::string value = valueShape(read->second, sp, &made.values);
     if (!value.empty()) return *why = "replayed: " + value, false;
     // A trailing decltype's operand the read keeps no syntax for leaves the function other parts than the replay's.
