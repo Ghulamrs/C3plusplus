@@ -863,11 +863,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
-    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_;
-    convertsHeld_ = &made.converts;
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_, *const outerReturned = returnsConverted_;
+    convertsHeld_ = returnsConverted_ = &made.converts;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
-    convertsHeld_ = outerConverts;
+    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string inPlace = inPlaceReturns(read->second, made.s, &made);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
@@ -3787,8 +3787,21 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee its own class's member through `const_cast<C *>(this)`";
                     const Type *got = p_.lookup_.functions_[chosen].returns->unqualified();     // __hash_table:84: iterator -> const_iterator
                     if (up.count(id.v) != 0 && p_.syntaxTree_.node(up.at(id.v)).kind == Kind::Return && got->isStructOrUnion() &&
-                        (bodyReturns_ == nullptr || bodyReturns_->unqualified() != got))
-                        return "a call through `const_cast<C *>(this)` whose class result the return converts to another class, which the lowering does not build";
+                        (bodyReturns_ == nullptr || bodyReturns_->unqualified() != got)) {     // m8r5e82: [stmt.return]/2, [class.conv.ctor]
+                        const Type *rc = bodyReturns_ == nullptr ? nullptr : bodyReturns_->unqualified();
+                        const std::vector<const Type *> one(1, got);
+                        if (rc != nullptr && rc->isStructOrUnion() && returnsConverted_ != nullptr) instantiateConstructorTemplates(rc, one, p_.syntaxTree_.node(id).loc);
+                        const std::vector<std::size_t> *set = rc == nullptr || !rc->isStructOrUnion() ? nullptr : p_.lookup_.overloadsOf(Parser::constructorKey(rc->tag()));
+                        std::size_t best = 0;
+                        const std::string what = "a call through `const_cast<C *>(this)` whose class result the return converts to another class";
+                        const std::string ranked = set == nullptr || returnsConverted_ == nullptr ? what + ", which the lowering does not build" : rankedBest(*set, one, what, &best);
+                        if (!ranked.empty()) return ranked;
+                        const Signature &f = p_.lookup_.functions_[best];
+                        if (f.isExplicit || f.access != Access::Public || f.deleted || f.params.size() != 1 || !f.params[0]->isReference() ||
+                            !f.params[0]->referent()->isConst() || f.params[0]->referent()->unqualified() != got)
+                            return what + ", by a constructor other than a public `C(const D &)`";
+                        (*returnsConverted_)[id.v] = std::make_pair(best, temporarySignature(best));
+                    }
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
@@ -9210,8 +9223,10 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     returnsHeld_ = &made->returns, returnFrames_ = &steps;
     needing_ = &needing;
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerReturned = returnsConverted_;
+    returnsConverted_ = &made->converts;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
-    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding;
+    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding, returnsConverted_ = outerReturned;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
     if (!inPlace.empty()) return "replayed: " + inPlace;
