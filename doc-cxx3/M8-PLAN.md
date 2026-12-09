@@ -17008,3 +17008,21 @@ pack, 16 comparator calls, 13 forward, 12 e66's), the largest is 10 "assign `=` 
 (operatorShape, Templates.cpp:2770; units Templates 2, SsaSelect 2, Driver 2) - `*p = x` where T is a pointer or iterator and the
 pointee a class: it wants the class's operator= chosen at the made body and lowered as boundOperator's. Not taken: one box job at a
 time and the hour's builds and censuses would not fit. No measure (src/ unchanged). Not run: run.sh -templates=subst (see the log).
+
+## R5: string:187's `return substr(pos, npos);`, a made member body's return built in place (m8r5k46, 2026-12-09)
+
+Branch m8-r5k46 at m6d-w87 db7808f8, Windows only (cl /W4 /WX 0 warnings); log `boxkit/m8r5k46-handover.md`. m8r5e69's row: 42
+bodies "a static member of its own class in a body returning a class by value" (m8r5e14's refusal) - the read records no
+buildReturned form for `return f(...)` (its class over the parameter), so the lowering's returnCopied had "no record of how".
+**Made:** the refusal is gone; Templates::inPlaceReturns, over every covered member body returning a class with a copy of its own,
+takes each `return` the read left unrecorded and Bound::returns does not hold: a call resultClass makes give that class by value is
+buildReturned's form 2 (Bound::inPlace, answered by Typer::returnBuilt), anything else replays by name ("a return of a class with a
+copy of its own the read recorded no form for, not by a call giving it" - the probe's first shape, `return Text(...)`, which REF
+covers and the lowering refuses as "a class temporary a constructor builds"; owed as its own row). Probe template-subst-staticret
+(the box's clang = .expected; 12/12 plain and -templates=subst O0-2 gnu+masm; -check 6 members covered, frame/made 6 equal; .s
+subst = plain at all six; ledger balanced; names: Windows and arm64 agree, x86_64-linux .nonames). **x86_64-windows, over REF's
+102 sources, rc 0: falling back 2,826 -> 2,785 (members 1,821 -> 1,780, every other part equal); -check NEW: 106,591, classes
+82,408 / 0 replayed, frame differ 0, made differ 0, frame/made equal 4,703 / 4,703.** OptCore.h:137 (succBlocks) now replays as a
+local by name (NRVO). run.sh -templates=subst 1,517 passed, 0 failed; overload.sh 46 / 0 plain and -templates=subst; exclusions
+0/0 (131 sites; lowering 554/95), ast-residue lower than baseline. Not run (the hour): run.sh plain, typed.sh both (Windows). Owed (Linux): FULL
+self-compile, run.sh both, subst.sh with the ceiling, g++ -Werror, the four targets, x86_64-linux censuses.
