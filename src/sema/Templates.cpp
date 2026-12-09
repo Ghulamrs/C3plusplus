@@ -4126,7 +4126,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
             const std::vector<long long> values(binding.size(), 0);
             if (door == ReadFunction || door == ReadAlias || door == ReadMember) bindTemplateParameters(params, binding, values, Packs(), &undo);
             p_.patternOnly_ = p_.patternBody_ = p_.patternUses_ = true;
-            if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+            p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
             p_.current_ = &pattern;
             if (door == ReadFunction) {
                 p_.at_ = decl.afterParams;
@@ -5586,9 +5586,9 @@ void Templates::instantiatePending() {
             // linker folds the copies rather than rejecting them.
             const bool wasReplayingInline = p_.replayingInline_;
             p_.replayingInline_ = true;
-            // Its bodies read names in the namespace it was declared in, wherever it is used from.
+            // Its bodies read names in the namespace it was declared in, wherever it is used from (m8r5e53: the global one too).
             const std::vector<std::string> wasStack = p_.namespaceStack_;
-            if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+            p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
             const std::size_t bodiesFrom = p_.syntaxTree_.size();
             if (sp.isClass) {
                 count(MemberBody, now.size() + outsideNow.size());
@@ -6649,7 +6649,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     std::unique_ptr<Parser::LocalsHidden> hidden(new Parser::LocalsHidden(&p_));
     // And its body names things in its own namespace, as a function template's does, wherever it is used from.
     const std::vector<std::string> outerStack = p_.namespaceStack_;
-    if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+    p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     p_.readLayout_ = kept != nullptr;      // a read's class is laid out over its dependent members and bases
     const Type *made = partial
         ? p_.structOrUnionSpecifier(Kind::Struct, false)
@@ -7631,7 +7631,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     p_.deferSpecializationBodies_ = true;
     p_.heldForSpecialization_.clear();
     const std::vector<std::string> outerStack = p_.namespaceStack_;
-    if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+    p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     p_.classStack_.push_back(type);     // the body's scope, as its member templates are declared in it
     templatesFromRead(start, tag, decl, params, binding, values, args, own);
     p_.classStack_.pop_back();
@@ -7948,7 +7948,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
     const Type *outerCurrent = p_.currentClass_;
     p_.currentClass_ = nullptr;
     const std::vector<std::string> outerStack = p_.namespaceStack_;
-    if (!decl.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
+    p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     for (const std::pair<std::size_t, std::size_t> &o : order) {
         if (o.second == statics.size() + 2) {     // R3 3R-g: `struct N { ... };` made from its records under the class's binding,
             std::vector<Parser::PendingBody> outerPending;     // its bodies held with the class's
