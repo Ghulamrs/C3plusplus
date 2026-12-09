@@ -5955,6 +5955,8 @@ void Templates::instantiatePending() {
                             if (side.empty() && (p_.definedBodies_.size() != rootsHad + 1 || p_.syntaxFunctions_.find(p_.definedBodies_.back().v) == p_.syntaxFunctions_.end() ||
                                                p_.syntaxFunctions_.find(p_.definedBodies_.back().v)->second != sp.symbol)) side = "its body's root";
                             madeCensus_[side.empty() ? "equal" : "differ: " + side]++;
+                            if (!side.empty() && p_.lookup_.functions_.size() != declsHad)     // m8r5e65: which body, and what it declared
+                                madeCensus_[bodyNamed(sp.start, sp.symbol) + " declared " + p_.lookup_.functions_.back().symbol]++;
                         }
                     }
                 }
