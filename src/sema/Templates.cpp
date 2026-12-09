@@ -9916,10 +9916,11 @@ std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::siz
     return out;
 }
 
-// m8r5e81: `V()` of no operand bound by a `const V &` of a class with no destructor - its temporary the lowering's own slot.
+// m8r5e81: `V()` of no operand bound by a `const V &` or (m8r5e83) a `V &&` (pair's `T2 &&`, utility:27) of a class with no
+// destructor - its temporary the lowering's own slot.
 bool Templates::valueInitBound(syntax::NodeId a, const Type *param) const {
     const syntax::Tree &st = p_.syntaxTree_;
-    if (!param->isReference() || param->isRValueReference() || !param->referent()->isConst()) return false;
+    if (!param->isReference() || (!param->isRValueReference() && !param->referent()->isConst())) return false;
     const Type *v = param->referent()->unqualified();
     return st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && v->isStructOrUnion() && !v->hasDestructor();
 }
