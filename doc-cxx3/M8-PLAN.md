@@ -16409,3 +16409,26 @@ and -templates=subst 1131 passed, 0 failed, 46 untyped each; overload.sh plain a
 template-subst-pairless: x86_64-windows 12 and arm64-darwin 16 names agree, x86_64-linux the inline C1 forms (`.nonames`), 1
 passed after. **Not run (the hour):** run.sh plain on Windows. Owed to Linux: the FULL self-compile, run.sh both, subst.sh with
 the ceiling, identical four targets, g++ -Werror, static gates, the x86_64-linux censuses, the probe's .expected against g++.
+
+## R5: memory:51/52's `!a`, a class lvalue contextually converted by its own conversion function (m8r5k37, 2026-12-09)
+
+Branch m8-r5k37 at m8-r5k35 2447af7d; REF = main c75efdee (w84), Windows only (cl); log `boxkit/m8r5k37-handover.md`, scripts
+`boxkit/m8r5k37-{wb,ws,wr}.sh`. **The row (functions at REF, not held):** past m8r5k35's held and parked rows and the 13 qualified
+`std::forward<A>` calls (parked), **12 "an operator ... over a class's object; unary `!`, its operand a reference of a class not
+bound"** - `return !a;` over `const unique_ptr<T> &` / `shared_ptr` / `function` in their `== nullptr` (include/memory:51/52,
+105/106, functional:90/91). **The change (src/sema/Templates.cpp, .h, Typing.cpp):** Templates::notConverted - `!a` of a class
+lvalue name, its class made at need, converted to bool by m8r5k29's classCast (the class's own public non-virtual conversion
+function, explicit taken) and held in Bound::converts; Typer::expression types the operand as that conversion's result under the
+binding being typed, and the lowering's convertedNode calls it as it does the read's. **Probe template-subst-notclass** (an explicit
+`operator bool() const` through a const reference, a non-const one through a reference; the box's clang prints the .expected):
+12 of 12 SAME plain and -templates=subst O0-2 gnu+masm; -check 4 functions covered, frame 4 equal, made 4 equal; no -check falling
+back 12 -> 8 (functions 4 -> 0; REF 12, its 4 on this row's reason); .s subst = plain at all six. EXCLUSIONS: five Templates.cpp
+citations +13. **THE MEASURE (x86_64-windows census WITHOUT -check over REF c75efdee's 102 sources, rc 0 each): falling back REF
+3,850 -> NEW 3,503 (-347); functions 965 -> 657 (m8r5k35's tree 669: -12, this row); members 2,272, member-templates 327, sfinae
+139, constexpr-ahead 84, defaults 24 as m8r5k35's - no part above REF's** (REF's census is m8r5k27's, the same REF binary over
+the same sources). exclusions --check 131 sites 0 uncited / 0 stale on the re-pointed file, lowering 554/95 = baseline;
+ast-residue lower than baseline; overload.sh plain and -templates=subst 46 agreed, 0 differed; typed.sh -templates=subst 1132
+passed, 0 failed, 46 untyped. **Not run (the hour - the box loaded by the gate, a build 9 min, two waits on other censuses):** the
+-check census (its wait was stopped), run.sh plain (owed since m8r5k35) and -templates=subst, typed.sh plain, names.sh for the probe
+on Windows. Owed to Linux: the FULL self-compile, run.sh both, subst.sh with the ceiling, identical four targets, g++ -Werror,
+static gates (make comments), the x86_64-linux censuses.
