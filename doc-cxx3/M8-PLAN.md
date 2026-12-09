@@ -16401,3 +16401,19 @@ why the lock_guard local takes the moved path. Probe template-subst-overread-gua
 five Templates.cpp citations re-pointed (+8), 0 uncited / 0 stale; comments 0 over; memory-gate lower; ast-residue rc 0 (ExprPtr 2012);
 replay-residue rc 0; ide up to date. Not run (the hour; REF's build waited 21 min for a slot and was stopped): REF's
 census on the box, run.sh, typed.sh, subst.sh, identical four targets. Owed to Windows: names.sh for template-subst-overread-guard.
+
+### R5: `(e)` told from `= e`, and lock_guard's deleted copy no candidate (m8r5e52), 2026-12-09
+
+The 71 row's `lock_guard<mutex> h(m_);` (include/atomic:27/28...), after m8r5e49. Two steps: the parser notes a declarator written
+`(e)` apart from `= e` (Parser::varParens_, set in ~VarNote from VarNote::paren, read in ahead()), so ownedLocal refuses an explicit
+constructor only for copy-initialisation (2e747294); rankedBest skips a candidate over another class that no user-defined conversion
+reaches from a class argument (Templates::noConversion: the argument's class no derived of it, no one-argument constructor template,
+no non-explicit one-argument constructor but its copy or move, no conversion function on the argument's class or a base -
+[over.best.ics], [over.match.viable]/3), so lock_guard's deleted `lock_guard(const lock_guard &)` over a mutex is no candidate
+(1077e5ae). **Measure at 2e747294: nothing made** - -check census NEW = REF 28ac9523 over the same sources: falling back 106,185,
+members 62,676, frame differ 0 (65,101), made differ 0 (130,202), 102 rc 0; the 71 row became 66 of "beside a candidate over a class
+that takes a temporary, whose converting constructors the read does not ask" (the deleted copy). 1077e5ae: not measured (its build
+waited past the hour in the slot queue). Probes: template-subst-overread-guard at 2e747294 covered 4, frame/made equal 4, right
+-O0/1/2 both ways, ledger 0; template-subst-atomic-guard (<atomic> itself) added, not yet run. Not run: every gate at 1077e5ae (build,
+census both ways, FULL self-compile, run.sh, typed.sh, subst.sh, identical four targets, static gates). Owed to Windows: names.sh for
+template-subst-atomic-guard and template-subst-overread-guard.
