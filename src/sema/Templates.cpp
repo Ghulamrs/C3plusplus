@@ -3810,7 +3810,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             continue;
         }
         if (r != p_.resolutions_.end() && r->second.type != nullptr && p_.dependentType(need(s, r->second.type).type))
-            return std::string("a '") + syntax::kindName(n.kind) + "' the read resolved to a type the binding does not carry";
+            return n.kind == Kind::Name && autoLocalClass(id, s, false) != nullptr     // m8r5k45: owed - its type, its copy and its destructor
+                       ? "an `auto` local of a class by its initialiser `*p` (std::__sort_swap's `held`), which the Typer does not type"
+                       : std::string("a '") + syntax::kindName(n.kind) + "' the read resolved to a type the binding does not carry";
         if (n.kind == Kind::Unary && p_.syntaxTree_.text(id) == "+" && n.count == 1 &&
             (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & syntax::TypeDependent) != 0)
             return "a unary '+' over a dependent name, which the replay records as its operand";     // unaryNode hands `v` on
