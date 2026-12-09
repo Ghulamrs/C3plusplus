@@ -2115,6 +2115,17 @@ std::string Templates::classCast(const Type *v, const Type *to, syntax::NodeId o
     return std::string();
 }
 
+// m8r5k37: `!a` over a class lvalue name, contextually converted to bool ([conv]/4) by classCast's conversion function.
+std::string Templates::notConverted(syntax::NodeId id, const Substituted &s) {
+    const syntax::NodeId o = p_.syntaxTree_.child(id, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    const Type *v = r != p_.resolutions_.end() && r->second.type != nullptr ? need(s, r->second.type).type : nullptr;     // made at need
+    if (v != nullptr && v->isReference()) v = v->referent();
+    if (v == nullptr || p_.dependentType(v) || !v->unqualified()->isStructOrUnion() || !v->unqualified()->isComplete() || convertsHeld_ == nullptr)
+        return "a `!` over a class operand the binding does not type complete, which the replay converts";
+    return classCast(v, p_.types_.get(Kind::Bool), o);
+}
+
 // R5-h: a cast to a pointer from a pointer, neither pointee a class or both one class - the same address, which the
 // lowering's convert makes; and a static_cast from a base to its class, which toBase steps back by the base's offset.
 std::string Templates::pointerCast(const Type *v, const Type *to, bool stat) const {
@@ -3353,15 +3364,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
                                boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+            const bool negated = n.kind == Kind::Unary && n.count == 1 && spelt == "!" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
             std::string why = n.kind == Kind::Assign && !compound ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
                             : deref ? boundUnary(id, s, classBound, calls, members)
+                            : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
             }
-            if ((deref || pair || compound) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
+            if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
