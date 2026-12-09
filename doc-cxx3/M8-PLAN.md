@@ -17185,3 +17185,20 @@ Gates at 29fca897: g++ -Werror build rc 0; exclusions 0/0, comments 0, memory-ga
 node-casts 141), replay-residue rc 0, ide rc 0; FULL self-compile stage 0 102 of 102 (207 s); run.sh plain 1,549 passed, 0
 failed. **Not run (the box's slots queued 13 min behind the gates; the hour): run.sh -templates=subst (stopped mid-run), typed.sh
 both, subst.sh, identical four targets, -check census at 29fca897** - owed before the merge. Owed to Windows: names.sh for template-subst-classid (no .nonames written), clang's .expected (g++'s now).
+
+### R5: the `T()` row under a call's argument (m8r5e79), 2026-12-09 - two walls lifted, the 52 at the held map:97 family's third
+
+Branch m8-r5e79 at m6d-w88 51398fa8 (= REF; g++ -Werror builds it, no merge fault). Log `boxkit/m8r5e79-handover.md`. **REF
+-check (x86_64-linux, 102 rc 0): falling back 106,621, members 62,953, functions 5,147, 0 replayed, frame differ 0 (66,402), made
+differ 0 (132,804); the largest free row 52 "a value-initialised class `T()` but a return's or a declarator's ... under a call's
+argument" = map:97 29 + unordered_map:66 5 site lines, the class V of operator[]'s `value_type(k, V())`.** Two steps, each
+measured: fdeedd4e - the `T()` as a call's argument (not the callee) passes as a return's or a declarator's; the 52 then stopped at
+callArgTypes ("a call a function template may answer over ... a class prvalue", pair's constructor). a4d83732 - callArgTypes takes
+`V()` of a class with no destructor as a class prvalue. **NEW a4d83732 -check: totals = REF, frame differ 0, made differ 0, 0
+replayed; the 52 now stand at "a member call on a bound class over an argument the read does not type here (a class prvalue whose
+constructor binds a prvalue by its own temporary, a slot the replay lays apart)"** - `tree_.insertUnique(value_type(k, V()), &made)`,
+the class-V twin of the held 102 row (scalar V, map:97's lane): nothing made, so the measure without -check is REF's by
+construction (REF 2,321: members 1,443, functions 315, member-templates 327, sfinae 139, constexpr-ahead 73, defaults 24). Probe
+template-subst-valueinit-arg (map, unordered_map and a function template's own `f(k, T())` over a class with a constructor and
+one without): g++ = .expected, NEW -O0/1/2 plain and -templates=subst right. EXCLUSIONS five Templates.cpp citations +4.
+Owed: the third wall is the map:97 lane's; clang's .expected (g++'s now) and names.sh for the probe on Windows.
