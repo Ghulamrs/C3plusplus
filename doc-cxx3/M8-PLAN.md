@@ -16911,3 +16911,19 @@ not this row alone; -check: 0 replayed, frame differ 0, made differ 0, frame/mad
 the 14 row gone.** excl 131 sites 0 / 0, lowering 554/95 0/0; ast-residue lower than baseline; cl /W4 /WX 0. Not run (the hour,
 two waits of 11 minutes on another lane's census): typed.sh, overload.sh, run.sh plain; run.sh -templates=subst as the handover says.
 Owed to Linux: FULL self-compile, run.sh both, subst.sh, identical, g++ -Werror, the x86_64-linux censuses, names.sh for the probe.
+
+### R5: `new (p) T()` at include/vector:79 and :215 (m8r5e68), 2026-12-09
+
+The row m8r5e62 found, at REF a2a6e4d8 (m6d-w87, x86_64-linux, g++ -Werror builds it): 57 member bodies refused with "a 'new' in
+the body; a placement new of the program's allocation function, ..., value-initialised" - by split site vector:77 (34) and
+vector:212 (23); by class: with a destructor 45, with constructors 11, with neither 1. The read takes `items_ + i` (dependent) as the
+program's allocation function (one placement argument, one part, init 1); boundPlaced took only `new (p) T(v)`. 7499b53c: boundPlaced
+takes the one-part value-initialised form through valuePlaced - the default constructor constructorFor chooses with no arguments
+(an implicit one's object zeroed first: Deleted::zero -> NewFacts::ctorZero, newExpression's zeroFirst; guarded as boundPlaced's),
+or, for a class with no constructor and scalars alone, the zeroing newExpression's init 1 does. Probe
+`template-subst-placement-value` (D by its constructor, Z by its implicit one over filled storage, P zeroed; .expected by hand - no
+clang on the Linux box). **REF -check: falling back 106,469, members 62,843, functions 5,146, 0 replayed, frame differ 0 (65,984),
+made differ 0 (131,968); without -check 2,646 (members 1,636, functions 439). NEW not measured: its build waited 34 minutes for a
+slot and the hour ran out** - every gate is owed (NEW's censuses both ways, FULL self-compile, run.sh both, typed.sh both, subst.sh,
+identical four targets, static gates with the EXCLUSIONS re-point Templates.cpp's +21 lines may need; the probe against g++ and
+clang; names.sh for it on Windows). Not to merge until those are run.
