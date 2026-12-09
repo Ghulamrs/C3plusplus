@@ -16416,3 +16416,19 @@ destructor or non-trivial copy). Its probe (template-subst-copyless: best/order/
 names" (read step 7/14 vs replay 6/14; 7/8 vs 4/8): the replay lays the by-value copy's slot where the read does not. So the row needs
 the read to lay that copy as the replay does before it is made. No self-host measure: the box's slots were held 20 min by gate
 m6dw85g and lanes e49/e50, and the census was stopped at the hour. The 30's split by sub-shape is still owed.
+
+## R5: a deduced call of a function over a class - the comparator copied by value, laid as the replay lays it (m8r5e54), 2026-12-09
+
+Branch m8-r5e54 at m8r5e51's 9869b0e5, Linux only; log `boxkit/m8r5e54-handover.md`. 0065f105 re-applied (b554c4a3), and the read
+now lays the copy's slot: layFrame's 'T' (a read's dependent call) lays completeCall's 'a' for each class parameter the bound call
+(Bound::calls) takes by value, the first at the step and the rest after it (2b368b22); and a qualified dependent call logs its 'T'
+as an unqualified one does (1c6338f8: `std::__sort_intro(from, to, depth, less)`, `std::stable_sort(from, mid, less)`,
+`std::__stable_merge`, which at 2b368b22 alone left frame differ 30). Under -check, `-check=templates split (N): <shape> @ <where>`
+names what each deduced call requestCall still refuses fails (6a6a19a1) - **none of the 30 is left to split: all 30 are made**.
+**x86_64-linux self-host falling back 3,374 -> 3,344, functions 801 -> 771** (no -check; members 2,000, member-templates 326,
+sfinae 139, constexpr-ahead 84, defaults 24, classes 81,335 / 0 - each = REF 28ac9523, m8r5e48's measure at that commit). -check
+NEW over the same sources: covered 4,343 -> 4,373, frame differ 0 (65,125), made differ 0 (130,250), classes 82,086 / 0 replayed,
+102 rc 0 (falling back under -check 106,196 against REF's 106,178). Probe template-subst-copyless: 4 functions covered, frame 4
+equal, made 4 equal (m8r5e51's frame differ 2 gone).
+Gates: see the handover's last lines. Owed to Windows: names.sh for template-subst-copyless (and its .nonames if any), cl /W4 /WX,
+overload, the Microsoft census; clang's .expected. No accepted lines, no wave-expected rows.
