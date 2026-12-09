@@ -2255,7 +2255,9 @@ private:
     }
     // R5 (m8r5e50): a replay reads in its declaration's namespaces (decl.ns), an unnamed one among them, wherever it is made.
     bool unnamedHere() const {
-        return inUnnamedNamespace_ || std::find(namespaceStack_.begin(), namespaceStack_.end(), "_GLOBAL__N_1") != namespaceStack_.end();
+        bool in = inUnnamedNamespace_;
+        for (const std::string &n : namespaceStack_) in = in || n == "_GLOBAL__N_1";
+        return in;
     }
     std::string namespacePrefix() const {
         std::string out;
