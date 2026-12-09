@@ -16381,3 +16381,22 @@ ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 u
 the record" in bodies self, not re-recorded); run.sh plain 1,514 / 0. Not run (the hour): typed.sh plain, anything on REF but its
 censuses, identical four targets.
 Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
+
+### R5: a local of a class the read named over its parameter (m8r5e49), 2026-12-09
+
+The 71 row at w85 28ac9523 (53 of it `lock_guard<mutex> h(m_);` in `__atomic_base<T>::store`/`load`, include/atomic:27/28): a class
+that does not depend on T, of which the class's read made its own copy. Three steps, each a commit: memberShape makes a by-value
+local's class by need() where the local is declared (needing set before the locals check), refusing by the old name only where
+need fails; substShape's owned-local test takes overRead(s, t) too, so ownedLocal chooses the program's constructor and callsUsed
+marks it and the destructor (without it the probe linked with `Guard<Lock>::Guard`/`~Guard` undefined); constructorFor's
+one-class-argument shortcut ("copied as bytes, from another class") holds only for the class itself or one based on it.
+**Measure: nothing made yet** - -check census NEW 106,178, members 62,666 = REF (m8r5e46's 04:19 line, the same commit and script);
+frame differ 0 (65,093), made differ 0 (130,186), 102 rc 0. The row is gone (0 lines): its 53 now reach "a class member's
+mem-initialiser from an xvalue of a class with no constructor of its own" (ownedLocal's movedConstructor path, Builder, BuilderCopy,
+C6xPipe first); the probe's bodies reach "an explicit constructor, where `= e` and `(e)` read alike" (varForms_ is 1 for both;
+lock_guard's constructor is explicit). Next: the parser notes `(e)` apart from `= e` (a set beside varForms_, in ~VarNote), and
+why the lock_guard local takes the moved path. Probe template-subst-overread-guard (Guard<Lock> h(m_) in Cell<T>, ledger 0): g++ =
+.expected, NEW right -O0/1/2 plain and flag. Gates (Linux, g++ -Werror): FULL self-compile stage 0 102 of 102 (166 s); EXCLUSIONS
+five Templates.cpp citations re-pointed (+8), 0 uncited / 0 stale; comments 0 over; memory-gate lower; ast-residue rc 0 (ExprPtr 2012);
+replay-residue rc 0; ide up to date. Not run (the hour; REF's build waited 21 min for a slot and was stopped): REF's
+census on the box, run.sh, typed.sh, subst.sh, identical four targets. Owed to Windows: names.sh for template-subst-overread-guard.
