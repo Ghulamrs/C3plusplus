@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of Z's implicit default constructor, an inline function clang does not emit as C1 here (the inline-constructor difference: C1 and C2 are identical for a class with no virtual bases); no name differs or is missing.
