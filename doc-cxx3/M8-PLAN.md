@@ -16381,3 +16381,22 @@ ide up to date; subst.sh 0 failed (its run.sh 1,514 / 0 and typed.sh 1,139 / 0 u
 the record" in bodies self, not re-recorded); run.sh plain 1,514 / 0. Not run (the hour): typed.sh plain, anything on REF but its
 censuses, identical four targets.
 Owed to Windows: names.sh for template-subst-memberprvalue, cl /W4 /WX, overload. No accepted lines, no wave-expected rows.
+
+### R5: the largest x86_64-windows members row left at w85 - split, nothing made (m8r5k30), 2026-12-09
+
+On w85's 28ac9523 (REF). DIAG -check census (x86_64-windows, cl-built, over REF's 102 sources, rc 0): falling back 106,238, members
+62,659, classes 82,047 / 0 replayed, frame differ 0, made differ 0. The members part by first reason (not covered), with its sites:
+371 `T()` with a destructor (unordered_map:66 228, map:97 143 - held); 247 a noexcept member's deduced call (functional:77 - held,
+std::function); 111 explicit-argument call, qualified (functional:32 58, :83 53 - held, forward); 102 the class prvalue of an
+implicit destructor (map:97 62, unordered_map:66 40 - held); 86 no data member reached by name (unordered_map:66 74, :71 11 - held
+with map's); 75 and 73 string:182/197/217 (substr/memcmp - held); 72 and 53 vector:135 (held); 71 atomic:27/28's lock_guard (held,
+m8r5e49); 65 string:394 `substr(pos, n1).compare(s)` beside a converting constructor (the compare/substr family - held); **57 "a
+'meminit' in the body; a base by its constructor" - atomic:60 56, atomic:53 1: `__atomic_integral(T v) noexcept :
+__atomic_base<T>(v) {}` - the largest free, picked**; 57 functional:33 `new` (held, std::function).
+Not made in the hour (the census waited 9 minutes behind another lane's). What it needs: memberShape's MemInit case to let an entry
+naming a base through (memInitShape's "a base by its constructor"; a class with no virtual base), and basesBuilt to take that entry
+as membersBuilt takes a member's - memberConstructor(entry, base, s, b, &c) choosing the base's constructor from the typed
+arguments, recorded under `symbol|^B|0` as baseConstructorSymbol(*c, base) with the chosen parameters in its signature (as
+delegatingCall's MemberBuilt records them) - and a check that the lowering's memberInits passes the entry's arguments to a `^B`
+key from a made body as it does from the parser's. Probe owed: template-subst-baseinit. No code changed (the DIAG dc2ca9bd
+reverted, ce3e3694). No accepted lines, no wave-expected rows.
