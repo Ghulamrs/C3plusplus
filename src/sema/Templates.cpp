@@ -1443,11 +1443,16 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return what + " with no best candidate, which the replay refuses";
     // A loser a converting constructor reaches, beside a winner that needs none, makes no temporary ([over.match.best]); but a
-    // member over its own class (string:394's `compare(s)`, :305's `insert(n, s)`) is laid a slot by the replay: frame differ.
+    // member over its own class (string:394's `compare(s)`, :305's `insert(n, s)`) is laid a slot by the replay: ownLoserClass_.
+    ownLoserClass_ = nullptr;
     for (std::size_t k = 0; k < built.size(); k++) {
-        if (!built[k] || (static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)] &&
-                          (ownLoser || copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given))))
+        const bool loses = static_cast<int>(k) != best && !built[static_cast<std::size_t>(best)];
+        if (!built[k] || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
+        const Type *own = nullptr;
+        if (loses && ownLoser && ownLoserClass_ == nullptr && takesOwnClass(viable[k], given, &own) == 1) {
+            ownLoserClass_ = own;
             continue;
+        }
         return what + " beside a candidate a converting constructor makes viable, whose slot the replay lays apart";
     }
     *chosen = viable[static_cast<std::size_t>(best)];
@@ -1464,14 +1469,18 @@ bool Templates::copiesOwnClass(std::size_t fn) const {
     return own != nullptr && std::find(own->begin(), own->end(), fn) != own->end();
 }
 
-// A member one of whose parameters is its own class (by value or reference) where the argument is not of that class.
-bool Templates::takesOwnClass(std::size_t fn, const std::vector<const Type *> &given) const {
+// How many parameters of a member are its own class (by value or reference) where the argument is not of that class; `own` that class.
+int Templates::takesOwnClass(std::size_t fn, const std::vector<const Type *> &given, const Type **own) const {
     const Signature &f = p_.lookup_.functions_[fn];
+    int n = 0;
     for (std::size_t q = 0; !f.owner.empty() && q < f.params.size() && q < given.size(); q++) {
         const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
-        if (c->isStructOrUnion() && c->tag() == f.owner && c != given[q]->unqualified()) return true;
+        if (c->isStructOrUnion() && c->tag() == f.owner && c != given[q]->unqualified()) {
+            n++;
+            if (own != nullptr) *own = c;
+        }
     }
-    return false;
+    return n;
 }
 
 // No constructor template of `c` takes one argument: each has two parameters or more, no default, no pack (patternPlain), so the
@@ -3003,6 +3012,10 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best, nullptr, true);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
+    ownLosers_.erase(st.child(call, 0).v);
+    if (ownLoserClass_ != nullptr && f.returns->isStructOrUnion())
+        return "a dependent-name call of a member returning a class beside an own-class loser, both slots laid in an order the read does not know";
+    if (ownLoserClass_ != nullptr) ownLosers_[st.child(call, 0).v] = ownLoserClass_;
     if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
     // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T');
     // an lvalue reference returned is its referent's lvalue ([expr.call]/11) and lays nothing, as memberCallWith's (R5-b).
@@ -4551,15 +4564,22 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (u == nullptr && b != nullptr && b->members.count(callee.v) != 0 && foundMembers(callee) &&     // R5: dependentMemberCall's
                 (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0)
                 u = b->members.at(callee.v) != nullptr && b->members.at(callee.v)->isFunction() ? b->members.at(callee.v)->returns() : nullptr;
-            if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) continue;
-            r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
-            flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
-            if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
-            castOf = r.type, castAt = k;
-            if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
-                for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
-                    if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
-                        boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
+            const std::map<std::uint32_t, const Type *>::const_iterator own = ownLosers_.find(callee.v);
+            if (own != ownLosers_.end() && b != nullptr && b->members.count(callee.v) != 0) {     // the own-class loser's slot alone
+                r.kind = 'a', r.type = own->second, r.serial = 0;
+                castOf = nullptr;
+            } else if (u == nullptr || !u->unqualified()->isStructOrUnion() || p_.dependentType(u)) {
+                continue;
+            } else {
+                r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+                flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
+                if (flagged) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();     // its block's 'W' lays the pad's slot
+                castOf = r.type, castAt = k;
+                if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
+                    for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
+                        if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
+                            boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
+            }
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
             laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
