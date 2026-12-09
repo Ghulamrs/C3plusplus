@@ -1,0 +1,3 @@
+x86_64-linux  cxx1 emits the C1 and D1 forms of the map, set, pair and __tree constructors and destructors and std::move<pair &>, inline functions clang emits none of here (the inline-constructor and inline-emission differences); no name differs or is missing.
+x86_64-windows  cxx1 emits std::move<pair &> and its own <stdexcept> classes (out_of_range, logic_error, exception: their members, vtables and throw info, reached from map's at), where clang compiles against MSVC's library and emits none of them (the inline-emission difference); no name differs or is missing.
+arm64-darwin  cxx1 emits std::move<pair<const Key, long> &> and std::move<pair<const int, double> &>, inline functions clang emits none of here (the inline-emission difference).
