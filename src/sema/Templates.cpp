@@ -9861,7 +9861,13 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     try {
         Parser::Trial trial(&p_);
         bool classBound = !mt.layered;     // a class layer over parameters would share the own layer's numbers
-        for (const Type *c : mt.classBinding) classBound = classBound && c != nullptr && !p_.dependentType(c);
+        for (std::size_t k = 0; k < mt.classBinding.size(); k++) {     // a class pack is bound by its members ([temp.variadic])
+            const Type *c = mt.classBinding[k];
+            const bool pack = k < mt.classParams.size() && mt.classParams[k].isPack && k < mt.classPacks.size();
+            for (std::size_t m = 0; pack && m < mt.classPacks[k].size(); m++)
+                classBound = classBound && mt.classPacks[k][m] != nullptr && !p_.dependentType(mt.classPacks[k][m]);
+            classBound = classBound && (pack ? c == nullptr : c != nullptr && !p_.dependentType(c));
+        }
         if (substitute_ && classBound && (shape == "types alone" || shape == "a default")) failed = sfinaeSubstituted(mt, binding, values, packs, pos, &formed);
         if (!failed.empty() && !checkBodies_) {
             count(SfinaeFailed);

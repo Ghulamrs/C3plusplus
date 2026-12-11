@@ -167,6 +167,13 @@ census)
     CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -templates=subst -S tests/cases/template-subst-movemember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-movemember.plain"
     probe template-subst-movemember plain "-check=templates replay (3): member: substituted with no replay"
     probe template-subst-movemember plain "-check=templates replay (1): member: replayed: a class member's mem-initialiser: a call a function template may answer over a call returning an rvalue reference or nothing"
+    # A member template with a default, of a class bound with a pack: its trial substituted and declared as formed.
+    for how in plain check; do
+        case $how in plain) f= ;; check) f=-check=templates ;; esac
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo $f -templates=subst -S tests/cases/template-subst-packmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-packmember.$how"
+        probe template-subst-packmember $how "-check=templates sfinae trial (2): substituted: formed, declared from the substituted signature"
+    done
+    probe template-subst-packmember check "-check=templates sfinae trial (2): held: a member template formed as the replay read it"
     ;;
 bodies)
     ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
