@@ -163,6 +163,10 @@ census)
     # A noexcept member whose deduced call may throw: the Microsoft ABI wraps none, and its body is made from the read.
     CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/template-subst-noexcept-throws.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-noexcept-throws.win"
     probe template-subst-noexcept-throws win "-check=templates made (6): member: equal"
+    # A mem-initialiser from `std::move(v)`, an xvalue of the member's class, made from the read; a const xvalue's copy replays.
+    CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -templates=subst -S tests/cases/template-subst-movemember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-movemember.plain"
+    probe template-subst-movemember plain "-check=templates replay (3): member: substituted with no replay"
+    probe template-subst-movemember plain "-check=templates replay (1): member: replayed: a class member's mem-initialiser: a call a function template may answer over a call returning an rvalue reference or nothing"
     ;;
 bodies)
     ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |

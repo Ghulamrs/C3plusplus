@@ -5753,8 +5753,13 @@ std::size_t Templates::guardsOwed(const PendingBody &body, const Substituted &s)
 
 // R5-m: the constructor `: m(args)` builds a class member of `mc` by, chosen from the arguments typed under the binding as the
 // replay's constructMember resolves them - one public, not deleted, taking them all as they are; null where `mc` is copied as bytes.
+// `: m(std::move(v))`, a call returning `M &&`, is an xvalue of M built as the cast's (a const one's copy replays).
 std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen) {
-    if (movedMember(init, mc, s)) return movedConstructor(mc, chosen);
+    const syntax::NodeId a = p_.syntaxTree_.node(init).count == 1 ? p_.syntaxTree_.child(init, 0) : syntax::NodeId();
+    const std::map<std::uint32_t, std::size_t>::const_iterator x = a.valid() ? b.calls.find(a.v) : b.calls.end();
+    const Type *xr = x != b.calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
+    if (movedMember(init, mc, s) || (xr != nullptr && xr->isRValueReference() && xr->referent() == mc->unqualified()))
+        return movedConstructor(mc, chosen);
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
