@@ -160,6 +160,9 @@ census)
         probe $p win "-check=templates frame (2): equal"
         probe $p win "-check=templates made (2): equal"
     done
+    # A noexcept member whose deduced call may throw: the Microsoft ABI wraps none, and its body is made from the read.
+    CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/template-subst-noexcept-throws.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-noexcept-throws.win"
+    probe template-subst-noexcept-throws win "-check=templates made (6): member: equal"
     ;;
 bodies)
     ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |

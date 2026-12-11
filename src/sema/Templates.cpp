@@ -9272,10 +9272,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
     // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap, which madeWithoutReplay lays (Itanium).
     for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
-        if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept) {
-            if (p_.target_.microsoftNames()) return "replayed: a noexcept member's deduced call that may throw, which the replay wraps";
-            made->throws = true;
-        }
+        if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept)
+            made->throws = !p_.target_.microsoftNames();
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
     needing_ = &needing;
