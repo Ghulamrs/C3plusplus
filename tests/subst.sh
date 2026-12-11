@@ -178,6 +178,8 @@ census)
     for arch in x86_64-linux x86_64-windows; do
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-convertingmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-convertingmember.$arch"
         probe template-subst-convertingmember $arch "-check=templates replay (1): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-directmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-directmember.$arch"
+        probe template-subst-directmember $arch "-check=templates replay (3): member template: substituted with no replay"
     done
     ;;
 bodies)

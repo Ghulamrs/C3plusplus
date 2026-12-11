@@ -695,7 +695,8 @@ private:
     // R5 step 3: a formed member trial's specialization, declared from its substituted signature at `at`, its body owed.
     struct OwedFormed { TemplateDecl mt; Owed w; std::size_t at; std::string made; };
     std::vector<OwedFormed> owedFormed_;
-    const Signature *declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed);
+    const Signature *declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed, bool owe = true);
+    const Type *formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values);
 public:
     std::string madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at);
     void replayOwedMembers();     // [temp.point]: the owed bodies of those chosen, at the unit's end

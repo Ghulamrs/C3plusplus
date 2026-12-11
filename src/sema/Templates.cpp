@@ -9532,6 +9532,12 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
                        "not defined, so there is nothing to instantiate");
     // [temp.point]: a call before the definition declares the specialization; the definition replays its body.
     const bool declOnly = !mt.defined;
+    // R5: one asked for directly, declared from its signature substituted (as a formed trial's) and made from the read where it can be.
+    const Type *formed = memberTemplateWhich_ == Parser::PendingBody::npos() && memberTemplateWhy_.empty() && !declOnly
+                         ? formedMember(mt, binding, values) : nullptr;
+    const Signature *declared = formed != nullptr ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed, false) : nullptr;
+    if (declared != nullptr)
+        memberTemplateWhy_ = madeMemberTemplate(mt, Owed{ binding, values, args, pos }, static_cast<std::size_t>(declared - &p_.lookup_.functions_[0]));
     if (declOnly)
         owedBodies_[mt.ownerTag + "::" + mt.name + "@" + std::to_string(mt.declaredAt)].push_back(
             Owed{ binding, values, args, pos });
@@ -9602,7 +9608,7 @@ void Templates::definedOutOfLine(const TemplateDecl &mt) {
 
 // R5 step 3: a formed trial's specialization declared from its substituted signature, as the replay would register it
 // (ParserTopLevel's branch); its body is owed until it is chosen. Null where another of these parameters is the replay's.
-const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed) {
+const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed, bool owe) {
     const std::string display = specializationKey(mt.isConstructor ? mt.ownerLocal : mt.name, w.args);     // instantiateMemberTemplate's
     const std::string key = mt.ownerTag + "::" + display;
     const std::string made = key + "@" + std::to_string(mt.declaredAt != 0 ? mt.declaredAt : mt.afterParams);
@@ -9627,6 +9633,7 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
                                    mt.patternConst, mt.patternRef, false, w.pos);
     memberTemplateMade_[made] = at;
     if (mt.isExplicit) p_.lookup_.functions_[at].isExplicit = true;     // as instantiateMemberTemplate marks it
+    if (!owe) return &p_.lookup_.functions_[at];
     owedFormed_.push_back(OwedFormed());     // built member by member: the self-host lowers no aggregate of these
     owedFormed_.back().mt = mt;
     owedFormed_.back().w = w;
@@ -9644,6 +9651,24 @@ struct Diagnosed {
 };
 }
 
+// R5: a member template's signature under its class's binding and its own, as a formed trial substitutes it; null where it
+// holds what the substitution does not carry, or the made path does not take it (madeMemberTemplate's limits).
+const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values) {
+    if (!substitute_ || checkBodies_ || p_.patternUses_ || !mt.patternPlain || mt.outOfLineBody || mt.layered || mt.pattern == nullptr) return nullptr;
+    for (std::size_t i = 0; i < mt.params.size(); i++)
+        if (mt.params[i].isPack || i >= binding.size() || binding[i] == nullptr || p_.dependentType(binding[i])) return nullptr;
+    for (std::size_t k = 0; k < mt.classBinding.size(); k++) {
+        const bool pack = k < mt.classParams.size() && mt.classParams[k].isPack && k < mt.classPacks.size();
+        for (std::size_t m = 0; pack && m < mt.classPacks[k].size(); m++)
+            if (mt.classPacks[k][m] == nullptr || p_.dependentType(mt.classPacks[k][m])) return nullptr;
+        if (pack ? mt.classBinding[k] != nullptr : mt.classBinding[k] == nullptr || p_.dependentType(mt.classBinding[k])) return nullptr;
+    }
+    Substituted s;
+    if (trialSubstituted(mt, binding, values, Packs(mt.params.size()), &s, true) != nullptr) return nullptr;
+    const Substitution r = substitute(s, mt.pattern, Declared);
+    return r.carried() && formedWhy(mt, r.type) == nullptr ? r.type : nullptr;
+}
+
 // R5: a formed specialization's body typed as the member door types a member's (memberShape) under its class's binding and its
 // own, the own parameters the read's past the class's; covered, madeMember makes it where its replay would stand. Else why not.
 std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at) {
@@ -9655,11 +9680,11 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
     if (cls == specializations_.size()) return "replayed: no specialization of its class";
     for (std::size_t i = 0; i < mt.params.size(); i++)
         if (mt.params[i].isPack) return "replayed: an own pack";
-    for (std::size_t i = 0; i < mt.classParams.size(); i++)
-        if (mt.classParams[i].isPack) return "replayed: a class pack";
     Substituted s = c->second;
     if (s.values.size() > mt.classParams.size()) return "replayed: class values past its parameters";
     s.values.resize(mt.classParams.size() + w.values.size(), 0);
+    if (s.packs.size() > mt.classParams.size()) return "replayed: class packs past its parameters";
+    s.packs.resize(mt.classParams.size() + mt.params.size());
     for (std::size_t i = 0; i < mt.params.size(); i++) {
         if (i >= w.binding.size() || w.binding[i] == nullptr || p_.dependentType(w.binding[i])) return "replayed: an own parameter unbound";
         const std::size_t end = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.size() - 1 : s.from.size();     // madeIn's last
