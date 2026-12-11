@@ -210,6 +210,8 @@ public:
     void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;
     std::set<std::size_t> memberTemplateRead_;                         // a member template's body the read read, by `afterParams`
+    std::string memberTemplateWhy_;     // why madeMemberTemplate replays it, the door's count
+    std::size_t memberTemplateWhich_ = static_cast<std::size_t>(-1);     // the declaration a replayed member template defines, made from its read
     // R0 (D5, D7): each parser re-entry under a binding, a bind or a jump of `p_.at_`, read or instantiation, by the door
     // DoorAt names; an instantiation's bind kept by its template's site. Counts only, printed under -templates=subst.
     mutable const char *door_ = nullptr;
@@ -235,7 +237,7 @@ public:
     void readDeclaration(const TemplateDecl &decl, ReadDoor door = ReadFunction, std::size_t which = 0);
     void tallyRead(ReadDoor door, std::size_t mark, std::string why, bool wantsBody, std::size_t at);
     // The class door's member templates, each read over its own parameters numbered past the class's `outer`.
-    void readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern);
+    void readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern, bool keep);
     // A class's own member templates, once the class is complete: each read as a function template is.
     void readMemberTemplatesOf(const std::string &tag);
     std::vector<TemplateDecl> memberTemplatesUnder(const std::string &tag) const;
@@ -695,6 +697,7 @@ private:
     std::vector<OwedFormed> owedFormed_;
     const Signature *declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed);
 public:
+    std::string madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at);
     void replayOwedMembers();     // [temp.point]: the owed bodies of those chosen, at the unit's end
 };
 

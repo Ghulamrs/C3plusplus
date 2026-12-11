@@ -2440,7 +2440,7 @@ const Type *Templates::namedObjectClass(syntax::NodeId member, const Substituted
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r =
         st.node(o).kind == syntax::Kind::Name ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
-    if (r == p_.resolutions_.end() || r->second.type == nullptr || !p_.dependentType(r->second.type)) return nullptr;
+    if (r == p_.resolutions_.end() || r->second.type == nullptr || !overRead(r->second.type)) return nullptr;
     const Type *c = need(s, r->second.type).type;
     if (c == nullptr || p_.dependentType(c)) return nullptr;
     if (c->isReference()) c = c->referent();
@@ -4676,7 +4676,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     p_.current_ = &pattern;
                     tallyRead(door, from, refused, true, bodies[b].start);
                 }
-                if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern);
+                if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, substitute_ && outermost);
                 tallied = door != ReadOutOfLine;
             }
         } catch (const SubstitutionFailure &f) {
@@ -4765,13 +4765,18 @@ void Templates::readMemberTemplatesOf(const std::string &tag) {
         if (mine[t].classParams.empty()) readDeclaration(mine[t], ReadMember);
 }
 
-void Templates::readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern) {
+// `keep`: each body's read node and frame steps kept by its start, as a member's, for madeMemberTemplate.
+void Templates::readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern, bool keep) {
     const std::vector<TemplateDecl> mine = memberTemplatesUnder(readTag);
     for (std::size_t t = 0; t < mine.size(); t++) {
         const TemplateDecl &mt = mine[t];
         const std::size_t from = p_.syntaxTree_.size();
         const bool wasBody = p_.memberTemplateBody_;
         std::string refused;
+        struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
+        if (keep) { readFrames_[mt.afterParams].clear(); p_.bodyFrames_ = &readFrames_; }
+        const std::size_t fnsHad = pattern->functions.size();
+        const std::size_t readHad = declRead_[ReadMember].size();
         try {
             Parser::Trial one(&p_);
             std::vector<const Type *> binding;
@@ -4783,12 +4788,14 @@ void Templates::readMemberTemplates(const std::string &readTag, std::size_t oute
             bindTemplateParameters(mt.params, binding, values, packs, &bound.undo);
             const std::string display = specializationKey(mt.isConstructor ? mt.ownerLocal : mt.name, args);
             replayMemberTemplate(mt, display, mt.ownerTag + "::" + display, args, nullptr, false);
+            if (keep && pattern->functions.size() > fnsHad) keepRead(mt.afterParams, pattern->functions.back());
         } catch (const SubstitutionFailure &f) {
             refused = f.why;
         }
         p_.memberTemplateBody_ = wasBody;
         p_.current_ = pattern;
         tallyRead(ReadMember, from, refused, true, mt.afterParams);
+        if (keep && declRead_[ReadMember].size() > readHad) readBody_[mt.afterParams] = declRead_[ReadMember].back();
     }
 }
 
@@ -5478,8 +5485,9 @@ bool Templates::madeMember(const PendingBody &body) {
         p_.noteChosen(built[q].second.first);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.first, built[q].second.second, false, false });
     }
+    const bool memberTemplate = p_.lookup_.functions_[body.which].fromTemplate;     // madeMemberTemplate's, its door's count
     if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
-        replayCensus_["member: substituted with no replay"]++;
+        replayCensus_[memberTemplate ? "member template: substituted with no replay" : "member: substituted with no replay"]++;
         if (!cx) return true;
         ConstexprFn fn;     // what the definition's path keeps (ParserTopLevel's constexprBody), its value the fold's
         fn.made = true;
@@ -5489,7 +5497,8 @@ bool Templates::madeMember(const PendingBody &body) {
         p_.constant_.constexprFns_[sp.symbol] = fn;
         return true;
     }
-    replayCensus_["member: replayed: " + why]++;
+    if (memberTemplate) countWhy(MemberTemplate, "replayed: " + why);
+    else replayCensus_["member: replayed: " + why]++;
     return false;
 }
 
@@ -9478,7 +9487,9 @@ void Templates::replayMemberTemplate(const TemplateDecl &mt, const std::string &
     one[0].start = mt.afterParams;
     one[0].local = mt.ownerLocal.empty() ? mt.ownerTag : mt.ownerLocal;
     one[0].key = key;
-    one[0].which = Parser::PendingBody::npos();
+    one[0].which = memberTemplateWhich_;
+    if (mt.isConstructor && one[0].which != Parser::PendingBody::npos()) one[0].key = Parser::constructorKey(mt.ownerTag);     // memberNamed's C2
+    memberTemplateWhich_ = Parser::PendingBody::npos();
     // Defined at namespace scope: replayed as written there, `C::f` read in the namespace it was written in.
     if (mt.outOfLineBody) { one[0].freeFunction = true; one[0].tag.clear(); }
     struct Restore {
@@ -9544,9 +9555,13 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
 
     bool ownPack = false;
     for (std::size_t i = 0; i < mt.params.size(); i++) ownPack = ownPack || mt.params[i].isPack;
-    countWhy(MemberTemplate, mt.isConstructor ? "a constructor" : ownPack ? "an own pack"
-                             : memberTemplateRead_.count(mt.afterParams) == 0 ? "a body the read did not read"
-                             : mt.classParams.empty() ? "one layer, a body read" : "two layers, a body read");
+    const bool making = memberTemplateWhich_ != Parser::PendingBody::npos() && memberMade_.count(mt.afterParams) != 0;     // madeMember's
+    if (!memberTemplateWhy_.empty()) countWhy(MemberTemplate, memberTemplateWhy_);
+    else if (!making)
+        countWhy(MemberTemplate, mt.isConstructor ? "a constructor" : ownPack ? "an own pack"
+                                 : memberTemplateRead_.count(mt.afterParams) == 0 ? "a body the read did not read"
+                                 : mt.classParams.empty() ? "one layer, a body read" : "two layers, a body read");
+    memberTemplateWhy_.clear();
     const std::size_t bodiesFrom = p_.syntaxTree_.size();
     replayMemberTemplate(mt, display, key, args, patternFn, declOnly);
     holdBodies(bodiesFrom);
@@ -9629,6 +9644,45 @@ struct Diagnosed {
 };
 }
 
+// R5: a formed specialization's body typed as the member door types a member's (memberShape) under its class's binding and its
+// own, the own parameters the read's past the class's; covered, madeMember makes it where its replay would stand. Else why not.
+std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at) {
+    if (!substitute_ || checkBodies_ || mt.outOfLineBody) return std::string();
+    const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(mt.ownerTag);
+    if (c == coveredClass_.end()) return "replayed: its class replayed";
+    std::size_t cls = 0;
+    while (cls < specializations_.size() && !(specializations_[cls].isClass && specializations_[cls].key == mt.ownerTag)) cls++;
+    if (cls == specializations_.size()) return "replayed: no specialization of its class";
+    for (std::size_t i = 0; i < mt.params.size(); i++)
+        if (mt.params[i].isPack) return "replayed: an own pack";
+    for (std::size_t i = 0; i < mt.classParams.size(); i++)
+        if (mt.classParams[i].isPack) return "replayed: a class pack";
+    Substituted s = c->second;
+    if (s.values.size() > mt.classParams.size()) return "replayed: class values past its parameters";
+    s.values.resize(mt.classParams.size() + w.values.size(), 0);
+    for (std::size_t i = 0; i < mt.params.size(); i++) {
+        if (i >= w.binding.size() || w.binding[i] == nullptr || p_.dependentType(w.binding[i])) return "replayed: an own parameter unbound";
+        const std::size_t end = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.size() - 1 : s.from.size();     // madeIn's last
+        s.from.insert(s.from.begin() + static_cast<std::ptrdiff_t>(end), p_.types_.templateParam(static_cast<int>(mt.classParams.size() + i)));
+        s.to.insert(s.to.begin() + static_cast<std::ptrdiff_t>(end), w.binding[i]);
+        if (i < w.values.size()) s.values[mt.classParams.size() + i] = w.values[i];
+    }
+    Parser::PendingBody body;
+    body.tag = mt.ownerTag;
+    body.start = mt.afterParams;
+    body.local = mt.ownerLocal.empty() ? mt.ownerTag : mt.ownerLocal;
+    body.key = mt.isConstructor ? Parser::constructorKey(mt.ownerTag) : mt.ownerTag + "::" + p_.lookup_.functions_[at].name;
+    body.which = at;
+    Bound made;
+    freshFunctor_ = false;
+    const std::string why = memberShape(specializations_[cls], body, s, &made);
+    if (why.compare(0, 8, "covered:") != 0) return why;
+    bound_[p_.lookup_.functions_[at].symbol] = made;
+    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[at].symbol, s);
+    memberTemplateWhich_ = at;
+    return std::string();
+}
+
 // [temp.point]: a formed specialization's body, owed since its trial, replayed at the unit's end for each one chosen.
 void Templates::replayOwedMembers() {
     std::vector<OwedFormed> owed;
@@ -9640,7 +9694,11 @@ void Templates::replayOwedMembers() {
         p_.namespaceStack_ = Parser::namespacePathStack(o.mt.ns);
         try {
             const Diagnosed quiet(&p_.src_);     // a body's error is thrown, and named below as the trial's replay names it
+            memberTemplateWhy_ = madeMemberTemplate(o.mt, o.w, o.at);
             instantiateMemberTemplate(o.mt, o.w.binding, o.w.values, o.w.args, o.w.pos);
+            memberMade_.erase(o.mt.afterParams);
+            memberTemplateWhich_ = Parser::PendingBody::npos();
+            memberTemplateWhy_.clear();
         } catch (const SubstitutionFailure &f) {
             p_.namespaceStack_ = wasStack;
             if (f.unsupported) p_.src_.fail(f.pos, f.why);
