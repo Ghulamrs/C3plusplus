@@ -209,8 +209,8 @@ is left:
   `src/parser/ParserConst.cpp:76`
 - **a deleted destructor** - every place an object of the class is destroyed
   would have to refuse it, and only calls are checked; so is the implicit one
-  [class.union]/2 deletes, a union with no destructor of its own whose member's
-  class has one. `src/parser/ParserClass.cpp:135`, `src/sema/Classes.cpp:1334`
+  [class.union]/2 deletes, where a union or an anonymous union in a class holds
+  a class with a destructor and the class has none. `src/parser/ParserClass.cpp:135`, `src/sema/Classes.cpp:1350`
 - **a deleted virtual function** - its vtable slot would name a function that
   has no body. `src/parser/ParserType.cpp:1421`
 - **a delegating constructor of a class with a virtual base** - the target
@@ -231,10 +231,10 @@ is left:
   `tests/cases/constexpr-object-array-refused.cpp`; **statements in a `constexpr`
   constructor's body** are C++14. `src/parser/ParserConst.cpp:126`
 - **befriending one member function of another class** - `src/parser/ParserType.cpp:960`
-- **a member of an anonymous union whose class has a constructor, destructor
-  or assignment of its own** - C++11's unrestricted union, which deletes the
-  enclosing class's special members; the anonymous union itself landed
-  2026-10-18. `src/parser/ParserType.cpp:1193`
+- **a member of an anonymous union outside a class whose class has a
+  constructor, destructor or assignment of its own** - [class.union]/2 deletes
+  the union's own special members; in a class it is built, a union-like class.
+  `src/parser/ParserType.cpp:1193`
 - **a bit-field of an anonymous union at namespace or block scope** - the
   members are names of the scope, and a bit-field would be a name with no
   object to be a field of. `src/parser/ParserType.cpp:2631`
@@ -402,12 +402,12 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   - **of a virtual base** - the most-derived class would have to be told which
     of them builds it. `src/parser/ParserType.cpp:757`
   - **a constructor template** - its specializations would have to be made
-    for the derived class as calls asked for them. `src/sema/Classes.cpp:1782`
+    for the derived class as calls asked for them. `src/sema/Classes.cpp:1806`
   - **a constructor with `...`** - its arguments would have to be forwarded as
-    they came. `src/sema/Classes.cpp:1822`
+    they came. `src/sema/Classes.cpp:1846`
   - **a constructor taking a class by value whose copy is not trivial** - the
     copy would have to be passed on rather than made twice.
-    `src/sema/Classes.cpp:1826`
+    `src/sema/Classes.cpp:1850`
 - **a using-declaration inside a block** - `src/parser/ParserStmt.cpp:2189`.
   The one at namespace scope works, and so does `using namespace N;`.
 

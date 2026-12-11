@@ -1273,17 +1273,23 @@ void Classes::declareImplicitSpecials(const std::string &tag, const Type *type,
                                  p_.lookup_.overloadsOf(Parser::destructorKey(tag)) != nullptr ||
                                  df.copyCtor.is || df.copyAssign.is || df.moveAssign.is || df.dtor.is;
     // [class.copy]/7 and /18: a defaulted move constructor or move assignment deletes the implicit copies.
+    const Variants v = variantSpecials(tag, type);
+    refuseDeletedDestructor(tag, v, pos);
     declareImplicitDestructor(tag, type, pos);
+    std::size_t before = p_.lookup_.functions_.size();
     declareImplicitCopyCtor(tag, type, pos);
+    markDeleted(before, v.copy);
+    before = p_.lookup_.functions_.size();
     declareImplicitCopyAssign(tag, type, pos);
+    markDeleted(before, v.assign);
     // [class.copy]/20: the implicit move assignment, where none of the five was written - a
     // defaulted move constructor counts, declared below as it is (2026-10-21, fix 4: there
     // was none, and `b = std::move(a)` ran the copy assignment).
     if (df.moveAssign.is) declareDefaultedMoveAssign(tag, type, pos);
-    else declareImplicitMoveAssign(tag, type, pos, wroteCopyOrDtor || df.moveCtor.is);
+    else if (!v.assign) declareImplicitMoveAssign(tag, type, pos, wroteCopyOrDtor || df.moveCtor.is);
     // Before the `wroteConstructor` return below: writing a constructor of
     // your own costs you the implicit *default* one and nothing else.
-    declareImplicitMoveCtor(tag, type, pos, wroteCopyOrDtor && !df.moveCtor.is);
+    if (!v.copy) declareImplicitMoveCtor(tag, type, pos, wroteCopyOrDtor && !df.moveCtor.is);
     p_.applyDefaultedAccess(tag, type);
     if (wroteConstructor && !df.defaultCtor.is) return;
     // [class.ctor]/5: only a user-declared constructor suppresses this one - a deleted implicit copy does not.
@@ -1311,44 +1317,62 @@ void Classes::declareImplicitSpecials(const std::string &tag, const Type *type,
             work = true;
     }
     if (!work) return;
+    before = p_.lookup_.functions_.size();
     declareImplicitDefaultCtor(tag, type, pos,
                                df.defaultCtor.is ? df.defaultCtor.access : Access::Public);
+    markDeleted(before, v.ctor);
+}
+
+// [class.union]/2: what a variant member's class deletes of the special members of the union or union-like class
+// holding it - its own default constructor (unless a member of its union has an initialiser), copy, copy
+// assignment or destructor; its first member with a destructor, for the refusal.
+Classes::Variants Classes::variantSpecials(const std::string &tag, const Type *type) const {
+    Variants v;
+    const std::vector<Member> &ms = type->members();
+    for (const Member &m : ms) {
+        if ((type->kind() != Kind::Union && m.anonUnion == nullptr) || m.declaredIn != nullptr) continue;
+        const Type *c = memberClass(m.type);
+        if (c == nullptr) continue;
+        bool initialised = false;
+        for (const Member &k : ms)
+            if (k.anonUnion == m.anonUnion && p_.memberInit_.count(tag + "::" + k.name) != 0) initialised = true;
+        if (p_.hasConstructors(c->tag()) && !initialised) v.ctor = true;
+        if (p_.destructorOf(c) != nullptr && v.destroyed == nullptr) v.destroyed = &m;
+        if (copyConstructorOf(c) != nullptr) v.copy = true;
+        if (copyAssignOf(c) != nullptr) v.assign = true;
+    }
+    return v;
+}
+
+// A deleted destructor is refused, as one written `= delete` is.
+void Classes::refuseDeletedDestructor(const std::string &tag, const Variants &v, std::size_t pos) {
+    if (v.destroyed != nullptr && p_.lookup_.overloadsOf(Parser::destructorKey(tag)) == nullptr)
+        p_.src_.fail(pos, "'" + tag + "' has no destructor of its own, and its member '" + v.destroyed->name +
+                          "' has one, so the implicit destructor is deleted - a deleted destructor is not "
+                          "supported yet: write its own destructor");
+}
+
+// Marks the special member just declared, if one was, deleted.
+void Classes::markDeleted(std::size_t before, bool deleted) {
+    if (deleted && p_.lookup_.functions_.size() > before) p_.lookup_.functions_.back().deleted = true;
+}
+
+// [class.union]/2, a deleted move left undeclared (DR 1402); /4: a member initialiser is its implicit default constructor's.
+void Classes::declareUnionSpecials(const std::string &tag, const Type *type, std::size_t pos, bool wroteConstructor) {
+    const Variants v = variantSpecials(tag, type);
+    refuseDeletedDestructor(tag, v, pos);
+    std::size_t before = p_.lookup_.functions_.size();
+    if (!wroteConstructor && (p_.hasMemberInitialiser(tag) || v.ctor)) declareImplicitDefaultCtor(tag, type, pos, Access::Public);
+    markDeleted(before, v.ctor);
+    before = p_.lookup_.functions_.size();
+    if (v.copy && moveConstructorOf(type) == nullptr) declareImplicitCopyCtor(tag, type, pos);
+    markDeleted(before, true);
+    before = p_.lookup_.functions_.size();
+    if (v.assign && moveConstructorOf(type) == nullptr) declareImplicitCopyAssign(tag, type, pos);
+    markDeleted(before, true);
 }
 
 // The implicit default constructor's signature, named for the linker; its body is written on use.
-// [class.union]/2: a member's non-trivial special member deletes the union's (a deleted destructor refused, a
-// deleted move left undeclared by DR 1402); /4: else a member initialiser is its implicit default constructor's.
-void Classes::declareUnionSpecials(const std::string &tag, const Type *type, std::size_t pos, bool wroteConstructor) {
-    bool ctor = false, dtor = false, copy = false, assign = false;
-    const Member *destroyed = nullptr;
-    for (const Member &m : type->members()) {
-        const Type *c = memberClass(m.type);
-        if (c == nullptr) continue;
-        if (p_.lookup_.overloadsOf(Parser::constructorKey(c->tag())) != nullptr) ctor = true;
-        if (p_.destructorOf(c) != nullptr && destroyed == nullptr) destroyed = &m;
-        if (copyConstructorOf(c) != nullptr) copy = true;
-        if (copyAssignOf(c) != nullptr) assign = true;
-    }
-    dtor = destroyed != nullptr && p_.lookup_.overloadsOf(Parser::destructorKey(tag)) == nullptr;
-    if (dtor)
-        p_.src_.fail(pos, "'" + tag + "' has no destructor of its own, and its member '" + destroyed->name +
-                          "' has one, so the implicit destructor is deleted - a deleted destructor is not "
-                          "supported yet: write the union's own destructor");
-    const std::size_t first = p_.lookup_.functions_.size();
-    if (!wroteConstructor && (p_.hasMemberInitialiser(tag) || ctor))
-        declareImplicitDefaultCtor(tag, type, pos, Access::Public);
-    if (ctor && !p_.hasMemberInitialiser(tag) && p_.lookup_.functions_.size() > first)
-        p_.lookup_.functions_.back().deleted = true;
-    if (copy && copyConstructorOf(type) == nullptr && moveConstructorOf(type) == nullptr) {
-        declareImplicitCopyCtor(tag, type, pos);
-        p_.lookup_.functions_.back().deleted = true;
-    }
-    if (assign && copyAssignOf(type) == nullptr && moveConstructorOf(type) == nullptr) {
-        declareImplicitCopyAssign(tag, type, pos);
-        p_.lookup_.functions_.back().deleted = true;
-    }
-}
-
 void Classes::declareImplicitDefaultCtor(const std::string &tag, const Type *type,
                                         std::size_t pos, Access access) {
     const std::vector<const Type *> params;
@@ -1401,7 +1425,7 @@ std::vector<Effect> Classes::memberDestructors(const std::string &cls,
     if (type->kind() == Kind::Union) return out;     // [class.union]/4: its destructor destroys no member
     const std::vector<Member> &ms = type->members();
     for (std::size_t n = ms.size(); n-- > 0; )
-        if (!memberFromBase(type, ms[n])) memberDestructor(out, cls, type, thisSlot, n, pos);
+        if (!memberFromBase(type, ms[n]) && ms[n].anonUnion == nullptr) memberDestructor(out, cls, type, thisSlot, n, pos);
     return out;
 }
 

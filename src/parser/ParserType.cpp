@@ -1175,7 +1175,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                 rules().refuseCxxOnly(src_, d.pos, "a function declared in a struct");
 
             // [class.union]/5: what an anonymous union may not hold, each refused at the name clang points at;
-            // a member whose class has special members of its own is the unrestricted union, not built.
+            // a member whose class has special members of its own is built in a class, refused outside one.
             if (anonProper) {
                 if (memberIsFunction)
                     src_.fail(d.pos, "functions cannot be declared in an anonymous union");
@@ -1186,14 +1186,14 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                      (access == Access::Private ? "private" : "protected") + " data member");
                 const Type *mc = d.type->unqualified();
                 while (mc->isArray()) mc = mc->pointee()->unqualified();
-                if (mc->isStructOrUnion() && !mc->tag().empty() &&
+                if (classStack_.size() < 2 && mc->isStructOrUnion() && !mc->tag().empty() &&
                     (hasConstructors(mc->tag()) || destructorOf(mc) != nullptr ||
                      classes_.copyConstructorOf(mc) != nullptr || classes_.moveConstructorOf(mc) != nullptr ||
                      classes_.copyAssignOf(mc) != nullptr || classes_.moveAssignOf(mc) != nullptr))
                     src_.fail(d.pos, "'" + d.name + "' is a member of an anonymous union, and its class "
                                      "'" + mc->tag() + "' has a constructor, destructor or assignment of "
-                                     "its own - a union holding one is not supported yet: [class.union]/2 "
-                                     "would delete the enclosing class's own special members");
+                                     "its own - an anonymous union holding one outside a class is not supported "
+                                     "yet: [class.union]/2 would delete the union's own special members");
                 anonUnionMemberPos_[type].push_back(d.pos);
             }
 

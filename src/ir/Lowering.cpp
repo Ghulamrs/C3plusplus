@@ -244,7 +244,7 @@ void Lowering::destroyMembers(const Type &cls) {
         long long elems = 1;
         const TypeId array = builtArray(mt, elems);
         const Type &et = array.valid() ? T(array) : mt;
-        if (ms[n].declaredIn != nullptr || !builtMember(et) || !destructor_) continue;
+        if (ms[n].declaredIn != nullptr || ms[n].anonUnion != nullptr || !builtMember(et) || !destructor_) continue;
         const std::string symbol = destructor_(et.id());
         if (symbol.empty()) continue;
         // An array's elements in the reverse of the order they were built.
@@ -557,7 +557,7 @@ void Lowering::memberInits(sema::TypedId fnNode, std::uint32_t from, std::uint32
             const sema::TypedId d = memberDefault_ ? memberDefault_(key_, cls.tag() + "::" + m.name) : sema::TypedId();
             if (!d.valid()) outside("a member's default initialiser");
             e = named.insert(std::make_pair(m.name, d)).first;
-        } else if (e == named.end() && (!builtMember(mt) || cls.kind() == Kind::Union)) {
+        } else if (e == named.end() && (!builtMember(mt) || cls.kind() == Kind::Union || m.anonUnion != nullptr)) {
             continue;     // [class.union]/4: a union's members the list leaves out are not built
         }
         if (m.type->isReference()) {

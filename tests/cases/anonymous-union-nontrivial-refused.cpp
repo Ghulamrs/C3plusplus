@@ -1,2 +1,5 @@
-struct T { T(); ~T(); }; struct V { int k; union { T t; int i; }; };
-// A member whose class has special members of its own is C++11's unrestricted union, which deletes the enclosing class's: refused by name. clang accepts the declaration.
+// [class.union]/2: an anonymous union outside a class whose member's class has a constructor of its own has
+// its default constructor deleted, so nothing can build it - clang: "call to implicitly-deleted default
+// constructor". Refused by name at the member.
+struct T { T(); ~T(); };
+int main() { union { T t; int i; }; i = 1; return i; }
