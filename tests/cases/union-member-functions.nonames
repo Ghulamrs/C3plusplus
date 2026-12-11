@@ -1,0 +1,3 @@
+x86_64-linux  C1 where clang emits only C2 for an inline constructor or destructor (the unions' and Box's), and the constexpr union `k`, which cxx1 emits as an internal object where clang folds every use and emits none: emission, not spelling; no clang name missing.
+x86_64-windows  the constexpr union `k`, emitted by cxx1 and folded away by clang: emission, not spelling; no clang name missing.
+arm64-darwin  the same: the constexpr union `k`, emitted by cxx1 and folded away by clang.

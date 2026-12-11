@@ -2247,9 +2247,6 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
                            bool constThis, RefQual refThis, Access access, bool inUnion,
                            bool isVirtual, bool isStatic, bool isPure,
                            VirtSpecifiers virt) {
-    if (inUnion)
-        src_.fail(d.pos, "a member function of a union is not supported yet");
-
     const Type *fn = d.type;
     checkOperatorDeclarable(d.name, fn->params(), true, d.pos);
     // `explicit operator bool()`: the keyword was read in the class body and reached no Signature,
