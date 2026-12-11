@@ -322,6 +322,7 @@ private:
     const Type *resolvedType(syntax::NodeId id, syntax::Kind kind) const;
     // A call's record under the binding (Templates::dependentCall) or the parser's (Parser::call); else `what` None.
     Resolution boundCall(syntax::NodeId id) const;
+    static Resolution addressOf(const Parser &p, std::size_t f);
     // A made body's `o.fp(x)` (Templates::pointerMemberCallee): no record - record's and recordDiffers'.
     static bool pointerCall(const Parser &p, const std::string &binding, syntax::NodeId id);
     // The kind of boundCall's record for node `id`, chosen function `c` - one answer, which recordDiffers holds it to.

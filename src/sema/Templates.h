@@ -334,7 +334,9 @@ public:
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
-                           std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes);     // requests: calls a function template answers
+                           std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes,
+                           std::map<std::uint32_t, std::size_t> *addresses);     // requests: calls a function template answers
+    std::string scopedAddress(const std::pair<const Type *, std::string> &scope, const Substituted &s, std::size_t *chosen);
     const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed);     // boundObject's class
     const Type *memberElement(syntax::NodeId member, const Substituted &s) const;     // `o.p[i]`'s class, of a bound object's member
     const Type *autoLocalClass(syntax::NodeId name, const Substituted &s, bool classBound);     // an `auto` local's, by its initialiser
@@ -501,7 +503,8 @@ public:
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > returns;     // R5-f: returnsHeld_'s
                    std::map<std::uint32_t, Type::StaticMember> statics;     // m8r5e14: a static member of its own class, the made class's
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts;     // m8r5k29: a cast's class operand's conversion
-                   std::set<std::uint32_t> inPlace; };     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
+                   std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
+                   std::map<std::uint32_t, std::size_t> addresses; };     // `&C<T>::f`: the static member function named, by the name and its `&`
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);

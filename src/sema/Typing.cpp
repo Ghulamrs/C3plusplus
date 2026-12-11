@@ -143,11 +143,22 @@ bool Typer::pointerCall(const Parser &p, const std::string &binding, syntax::Nod
            p.tmpl_.pointerMemberCallee(id, p.tmpl_.bound_.at(binding).s) != nullptr;
 }
 
+// `&C<T>::f` under a binding: the function's address, recorded as the parser's functionAddress records it.
+Resolution Typer::addressOf(const Parser &p, std::size_t f) {
+    const Signature &sig = p.lookup_.functions_[f];
+    Parser::Resolved r = Parser::resolvedAs(Parser::Resolved::Function, p.types_.functionType(sig.returns, sig.params, sig.variadic), sig.symbol, -1, 0,
+                                            sig.owner.empty() ? nullptr : p.lookup_.findTypedef(sig.owner));
+    r.name = sig.owner + "::" + sig.name;
+    return copied(r);
+}
+
 Resolution Typer::boundCall(syntax::NodeId id) const {
     Resolution out;
     if (binding_.empty()) return out;
     const std::map<std::uint32_t, std::size_t> &calls = p_.tmpl_.bound_.at(binding_).calls;
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(id.v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator a = p_.tmpl_.bound_.at(binding_).addresses.find(id.v);
+    if (a != p_.tmpl_.bound_.at(binding_).addresses.end()) return addressOf(p_, a->second);
     if (c == calls.end()) return out;
     const Signature &f = p_.lookup_.functions_[c->second];
     if (p_.syntaxTree_.node(id).kind == syntax::Kind::Var) {     // R5-e: a class local's constructor (ownedLocal), the parser's own record
@@ -578,6 +589,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     if (pr == p.resolutions_.end() && n.resolved != 0 && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Var) return std::string();
     // A bound class's member the read has no record of: the Typer's (boundMember), held against the replay's by typedApart.
     if (pr == p.resolutions_.end() && n.resolved != 0 && !binding.empty() && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Member) return std::string();
+    if (!binding.empty() && p.tmpl_.bound_.at(binding).addresses.count(id) != 0) {     // `&C<T>::f`: Templates::scopedAddress's
+        const Resolution want = addressOf(p, p.tmpl_.bound_.at(binding).addresses.at(id));
+        return n.resolved != 0 && tree.resolution(t).what == want.what && tree.resolution(t).symbol == want.symbol &&
+               tree.resolution(t).type == want.type ? std::string() : "the address the instantiation named";
+    }
     // Under a binding, a dependent-name call's record and its callee's are the ones the instantiation chose (dependentCall).
     const bool chosen = !binding.empty() && p.tmpl_.bound_.at(binding).calls.count(id) != 0;
     // `o.fp(x)` under a binding: the read's record is no record, and record left it unset (pointerCall).

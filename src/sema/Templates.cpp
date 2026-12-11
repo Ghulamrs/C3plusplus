@@ -865,7 +865,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_, *const outerReturned = returnsConverted_;
     convertsHeld_ = returnsConverted_ = &made.converts;
-    const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes);
+    const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     convertsHeld_ = outerConverts, returnsConverted_ = outerReturned;
     needing_ = outerNeeding;
@@ -1685,6 +1685,23 @@ std::string Templates::scopedCall(syntax::NodeId call, const Substituted &s, con
         f.returns->isRValueReference() || !(f.returns->isVoid() || f.returns->isScalar() || f.returns->isReference()) || !bindsAsItIs(f, argTypes))
         return "a static call through a scope the binding makes of a function not public, over a default or a class by value, or returning a class";
     *chosen = best;
+    return std::string();
+}
+
+// `C<T>::f` named, not called: the one static member function of the name in the class the binding makes, or npos where the
+// class declares no function of it (a static data member, which the caller refuses).
+std::string Templates::scopedAddress(const std::pair<const Type *, std::string> &scope, const Substituted &s, std::size_t *chosen) {
+    const Type *cls = scope.first != nullptr ? need(s, scope.first).type : nullptr;
+    cls = cls == nullptr ? nullptr : cls->unqualified();
+    if (cls == nullptr || !cls->isStructOrUnion() || p_.dependentType(cls) || !cls->isComplete())
+        return "a function named through a scope the binding makes no complete class of";
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(cls->tag() + "::" + scope.second);
+    if (set == nullptr) return std::string();
+    if (set->size() != 1) return "an overloaded function named through a scope the binding makes, which the target type chooses";
+    const Signature &f = p_.lookup_.functions_[set->front()];
+    if (!f.isStaticMember || f.deleted || f.access != Access::Public)
+        return "a function named through a scope the binding makes, other than a public static member";
+    *chosen = set->front();
     return std::string();
 }
 
@@ -3479,7 +3496,8 @@ const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const
 
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,
-                                  std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes) {
+                                  std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes,
+                                  std::map<std::uint32_t, std::size_t> *addresses) {
     typedef syntax::Kind Kind;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
     std::vector<std::string> conditionals;    // R5-g: each `?:` made, by its shape, counted once the body passes
@@ -3926,6 +3944,19 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        const auto scope = n.kind == Kind::Name && r == p_.resolutions_.end() ? p_.scopedStatics_.find(id.v) : p_.scopedStatics_.end();
+        std::size_t named = Parser::PendingBody::npos();
+        if (scope != p_.scopedStatics_.end()) {     // `&C<T>::f`: a static member function named as a value, its address under the binding
+            const std::string why = scopedAddress(scope->second, s, &named);
+            if (!why.empty()) return why;
+        }
+        if (named != Parser::PendingBody::npos()) {
+            (*addresses)[id.v] = named;
+            const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(id.v);
+            if (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Unary && p_.syntaxTree_.text(u->second) == "&")
+                (*addresses)[u->second.v] = named;
+            continue;
+        }
         // A member door's, or a free template's dependent one (`T::s;`, `2 * X::value` beside a by-value parameter of a class).
         if ((madeClass != nullptr || (n.marks & (syntax::DependentName | syntax::TypeDependent)) != 0) && n.kind == Kind::Name &&
             r == p_.resolutions_.end() && p_.syntaxTree_.text(id).find("::") != std::string::npos)
@@ -5415,6 +5446,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     p_.frameAlign_ = std::max(startAlign, raised);
     unreplayed_.insert(sp.symbol);
     callsUsed(bound_.at(sp.symbol).read, bound_.at(sp.symbol).calls);
+    for (const std::pair<const std::uint32_t, std::size_t> &a : bound_.at(sp.symbol).addresses) p_.noteUsed(a.second);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : bound_.at(sp.symbol).converts) p_.noteUsed(c.second.first);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = bound_.at(sp.symbol).assigns.begin();
          a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
@@ -9253,7 +9285,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     needing_ = &needing;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerReturned = returnsConverted_;
     returnsConverted_ = &made->converts;
-    const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes);
+    const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding, returnsConverted_ = outerReturned;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
