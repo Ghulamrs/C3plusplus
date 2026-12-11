@@ -154,6 +154,12 @@ census)
     probe template-subst-value check "-check=templates subst (2): replayed: a static local over a non-type parameter, its value the read's stand-in"
     probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
     probe template-subst-value check "-check=templates subst (2): replayed: a 'switch' in the body"
+    # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
+    for p in template-subst-byvaldtor template-subst-byvaltag; do
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/$p.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$p.win"
+        probe $p win "-check=templates frame (2): equal"
+        probe $p win "-check=templates made (2): equal"
+    done
     ;;
 bodies)
     ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |

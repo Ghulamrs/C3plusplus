@@ -1790,8 +1790,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     if (cls->kind() == Kind::Union || p_.dependentType(cls) || !cls->isComplete()) return "a union, or a class the binding leaves incomplete";
     const Signature *d = p_.destructorOf(cls);
     if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
-    if (param && d != nullptr && Abi::calleeDestroys(*cls, p_.target_)) return "a parameter of a class with a destructor, which the Microsoft ABI's callee destroys";
-    if (param) return std::string();     // R5 (m8r5e80): Itanium's caller destroys it; the body holds its address (paramHeld)
+    if (param) return std::string();     // R5 (m8r5e80): Itanium's caller destroys it, Microsoft's callee as a local
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
     if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
@@ -5019,7 +5018,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             for (std::size_t q = 0; q < read.size(); q++) apartAt_ += std::string(q == k ? " |" : " ") + read[q].kind + "@" + std::to_string(read[q].offset);
             return "the read's " + step + " where the replay has " + frameStepName(y.kind);
         }
-        const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
+        const Type *byValue = substitute(s, r.type, At{ p_.at_ }).type;
+        const Type *t = byValue;
         if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameClass(r, s) != nullptr) t = autos[r.serial] = autoFrameClass(r, s);     // m8r5k47
         if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
         t = paramHeld(r, t);
@@ -5083,8 +5083,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (held && r.block != y.block) return step + ": the block it opens in";     // its offset is where it opens
             at = r.offset;
         } else return step;
-        if (r.kind == 'd' && !r.param && t != nullptr && t->isStructOrUnion() && p_.dependentType(r.type) &&
-            p_.destructorOf(t->unqualified()) != nullptr) owned.back().insert(r.serial), ownedPads_ = ownedPads_ || saved.empty();
+        // A parameter the Microsoft ABI's callee destroys is alive_ as such a local is.
+        const bool calleeOwned = r.param && byValue != nullptr && Abi::calleeDestroys(*byValue, p_.target_);
+        if (r.kind == 'd' && (!r.param || calleeOwned) && t != nullptr && (t->isStructOrUnion() || calleeOwned) && p_.dependentType(r.type) &&
+            p_.destructorOf(byValue->unqualified()) != nullptr) owned.back().insert(r.serial), ownedPads_ = ownedPads_ || saved.empty();
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
