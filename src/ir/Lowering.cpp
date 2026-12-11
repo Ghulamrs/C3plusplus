@@ -60,10 +60,6 @@ bool Lowering::builtMember(const Type &t) const {
 // virtual bases and bases that have them, left to the most-derived object.
 bool Lowering::buildableLayout(const Type &cls, bool vptr, bool arrays, bool vbases) const {
     if ((cls.polymorphic() && !vptr) || (cls.hasVirtualBase() && !vbases)) return false;
-    // A union's constructor sets the one member initialised ([class.union]/4): a member a constructor builds is refused.
-    if (cls.kind() == Kind::Union)
-        for (const Member &m : cls.members())
-            if (!scalar(*m.type->unqualified()) && !plainClass(*m.type->unqualified())) return false;
     for (const Type::BaseSpec &b : cls.bases()) {
         if (b.isVirtual && vbases) continue;     // not this function's to build or destroy
         if (b.isVirtual || !b.direct || !b.type->isComplete() || (b.type->unqualified()->hasVirtualBase() && !vbases) ||
@@ -241,6 +237,7 @@ void Lowering::buildMember(ValueId at, const Member &m, sema::TypedId entry) {
 
 // [class.dtor]/8: after a destructor's body, the members a destructor of their own destroys, last declared first.
 void Lowering::destroyMembers(const Type &cls) {
+    if (cls.kind() == Kind::Union) return;     // [class.union]/4: its destructor destroys no member
     const std::vector<Member> &ms = cls.members();
     for (std::size_t n = ms.size(); n-- > 0; ) {
         const Type &mt = *ms[n].type->unqualified();
@@ -560,8 +557,8 @@ void Lowering::memberInits(sema::TypedId fnNode, std::uint32_t from, std::uint32
             const sema::TypedId d = memberDefault_ ? memberDefault_(key_, cls.tag() + "::" + m.name) : sema::TypedId();
             if (!d.valid()) outside("a member's default initialiser");
             e = named.insert(std::make_pair(m.name, d)).first;
-        } else if (e == named.end() && !builtMember(mt)) {
-            continue;
+        } else if (e == named.end() && (!builtMember(mt) || cls.kind() == Kind::Union)) {
+            continue;     // [class.union]/4: a union's members the list leaves out are not built
         }
         if (m.type->isReference()) {
             // [class.base.init]/8: a reference member bound to an object of its referent's type - the address stored.
@@ -1062,7 +1059,7 @@ bool Lowering::builtClass(const Type &t) const {
 bool Lowering::heldClass(const Type &t) const {
     if (!t.isStructOrUnion() || !t.isComplete() || plainClass(t) || builtClass(t)) return false;
     const Type &c = *t.unqualified();
-    return c.kind() != Kind::Union && constructed_ && constructed_(c.id());
+    return constructed_ && constructed_(c.id());
 }
 
 // [dcl.init]/17 and [class.dtor]/4 for such a local: the constructor the parser chose called on

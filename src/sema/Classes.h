@@ -211,6 +211,7 @@ public:
                                  std::size_t pos);
     void declareImplicitDefaultCtor(const std::string &tag, const Type *type,
                                     std::size_t pos, Access access);
+    void declareUnionSpecials(const std::string &tag, const Type *type, std::size_t pos, bool wroteConstructor);
     // Bodies for the implicit members something actually called, run at the
     // end of the file and to a fixed point: giving one class a body can be
     // what first calls another's.
