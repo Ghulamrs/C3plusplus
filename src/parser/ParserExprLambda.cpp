@@ -273,6 +273,9 @@ ExprPtr Parser::lambdaExpression() {
         // [expr.prim.lambda]/10: a member of an anonymous union is no variable to capture, clang's words.
         if (have != nullptr && have->sharesSlot)
             src_.fail(cpos, "'" + cname + "' in capture list does not name a variable");
+        // [expr.prim.lambda]/10: only a variable of automatic storage is captured, clang's words.
+        if (have != nullptr && !have->staticName.empty())
+            src_.fail(cpos, "'" + cname + "' cannot be captured because it does not have automatic storage duration");
         const Type *fromOuter = nullptr;
         if (have == nullptr) {
             // A capture of the lambda around this one, which is a member of
