@@ -438,6 +438,7 @@ private:
     Val classObject(sema::TypedId id);
     Val arrowPointer(sema::TypedId member);
     bool convertedNode(sema::TypedId id, sema::Resolution &r) const;
+    bool convertedTemporary(sema::TypedId id, sema::Resolution &r) const;
     Val converted(sema::TypedId id, const sema::Resolution &r);
     Val convertedObject(Val o, const sema::Resolution &r, bool object = false);
     bool convertedLocal(sema::TypedId var, const Type &c, ValueId slot, bool sret);

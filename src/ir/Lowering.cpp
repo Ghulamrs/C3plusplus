@@ -955,7 +955,9 @@ void Lowering::aggregateMember(ValueId at0, const Type &mt, const std::vector<se
     const Type &ct = T(e.signature);     // bytes, or the copy constructor: either way `M(...)` may be built in place
     const bool copied = e.bytes || (e.count == 1 && ct.params().size() == 2 && ct.params()[1]->isReference() &&
                                     ct.params()[1]->pointee()->unqualified() == mt.unqualified());
-    if (copied && aggGuards_ && mt.hasDestructor() && destroyedTemporary(args[0]) && tree_.node(args[0]).type->unqualified() == mt.unqualified()) {
+    sema::Resolution conv;
+    if (copied && aggGuards_ && mt.hasDestructor() && destroyedTemporary(args[0]) && tree_.node(args[0]).type->unqualified() == mt.unqualified() &&
+        !convertedTemporary(args[0], conv)) {
         constructHere(args[0], at0, mt);     // [dcl.init]/17: `M(...)` built in the member, no temporary left to outlive it
     } else if (e.bytes) {     // an object of its class, or a temporary of it (`{ V(1), 2 }`): its bytes
         copyObject(at0, classValue(args[0], mt).v, mt);
@@ -1954,7 +1956,7 @@ Lowering::Val Lowering::temporary(sema::TypedId id) {
     const ValueId slot = entryAlloca(tid(t), "$tmp");
     sema::Resolution conv;
     // `T(o)` made by o's conversion function ([class.conv.fct]): its result built in the temporary, destroyed as one.
-    if (count(id) == 2 && convertedNode(child(id, 1), conv) && classObjectNode(child(id, 1)) && T(conv.type).returns()->unqualified() == &t) {
+    if (convertedTemporary(id, conv)) {
         const Val o = classObject(child(id, 1));
         intoNow_ = static_cast<int>(F().inst(F().values[slot.v].def).k);
         convertedObject(o, conv, true);
@@ -2154,6 +2156,12 @@ bool Lowering::convertedNode(sema::TypedId id, sema::Resolution &r) const {
     return r.what == sema::Resolution::Call && !r.symbol.empty() && r.hasThis && !r.indirect && r.vslot < 0 && r.type.valid() &&
            T(r.type).isFunction() && T(r.type).params().size() == 1 && T(r.type).params()[0]->isPointer() &&
            T(r.type).params()[0]->pointee()->isStructOrUnion();
+}
+
+// `T(o)` made by o's conversion function: the conversion, where its result is the temporary's class.
+bool Lowering::convertedTemporary(sema::TypedId id, sema::Resolution &r) const {
+    return count(id) == 2 && tree_.node(id).type != nullptr && convertedNode(child(id, 1), r) && classObjectNode(child(id, 1)) &&
+           T(r.type).returns()->unqualified() == tree_.node(id).type->unqualified();
 }
 
 // That conversion: the object the value names - an lvalue, a temporary, a call's result slot - its address handed as
