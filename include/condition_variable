@@ -61,8 +61,7 @@ public:
         while (!ready()) wait(lock);
     }
 
-    template <class Rep, class Period> cv_status wait_for(unique_lock<mutex> &lock, const chrono::duration<Rep, Period> &d) {
-        const long long ns = chrono::duration_cast<chrono::nanoseconds>(d).count();
+    cv_status __wait_ns(unique_lock<mutex> &lock, long long ns) {
         if (ns <= 0) return cv_status::timeout;
 #if defined(_WIN32)
         const long long ms = (ns + 999999) / 1000000;
@@ -82,12 +81,16 @@ public:
         return pthread_cond_timedwait(cv_, lock.mutex()->lock_, &until) == 0 ? cv_status::no_timeout : cv_status::timeout;
 #endif
     }
+
+    template <class Rep, class Period> cv_status wait_for(unique_lock<mutex> &lock, const chrono::duration<Rep, Period> &d) {
+        return __wait_ns(lock, chrono::duration_cast<chrono::nanoseconds>(d).count());
+    }
     template <class Rep, class Period, class Pred>
     bool wait_for(unique_lock<mutex> &lock, const chrono::duration<Rep, Period> &d, Pred ready) {
         const long long until = chrono::__steady_nanoseconds() + chrono::duration_cast<chrono::nanoseconds>(d).count();
         while (!ready()) {
             const long long left = until - chrono::__steady_nanoseconds();
-            if (left <= 0 || wait_for(lock, chrono::nanoseconds(left)) == cv_status::timeout) return ready();
+            if (left <= 0 || __wait_ns(lock, left) == cv_status::timeout) return ready();
         }
         return true;
     }
