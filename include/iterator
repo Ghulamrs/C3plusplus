@@ -76,6 +76,37 @@ bool operator==(const reverse_iterator<A> &a, const reverse_iterator<B> &b) { re
 template <class A, class B>
 bool operator!=(const reverse_iterator<A> &a, const reverse_iterator<B> &b) { return a.base() != b.base(); }
 
+// [move.iterators]: walks as the iterator it holds, `*m` an rvalue so that what it is copied into moves from it.
+template <class It>
+class move_iterator {
+public:
+    typedef It iterator_type;
+    typedef typename iterator_traits<It>::value_type value_type;
+    typedef value_type &&reference;
+    typedef typename iterator_traits<It>::difference_type difference_type;
+    typedef typename iterator_traits<It>::iterator_category iterator_category;
+
+    move_iterator() : it_() {}
+    explicit move_iterator(It it) : it_(it) {}
+
+    It base() const { return it_; }
+    reference operator*() const { return static_cast<value_type &&>(*it_); }
+    move_iterator &operator++() { ++it_; return *this; }
+    move_iterator operator++(int) { move_iterator was = *this; ++it_; return was; }
+    move_iterator &operator--() { --it_; return *this; }
+    move_iterator operator--(int) { move_iterator was = *this; --it_; return was; }
+
+private:
+    It it_;
+};
+
+template <class A, class B>
+bool operator==(const move_iterator<A> &a, const move_iterator<B> &b) { return a.base() == b.base(); }
+template <class A, class B>
+bool operator!=(const move_iterator<A> &a, const move_iterator<B> &b) { return a.base() != b.base(); }
+template <class It>
+move_iterator<It> make_move_iterator(It it) { return move_iterator<It>(it); }
+
 // [iterator.operations]: by steps, which every iterator here can take, a pointer included.
 template <class It, class Distance>
 void advance(It &it, Distance n) {
