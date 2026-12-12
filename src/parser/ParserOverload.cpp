@@ -110,8 +110,10 @@ ExprPtr Parser::convertNode(ExprPtr e, const Type *to, bool allowExplicit) const
     if (e->type() == to) return e;
     const syntax::NodeId operand = e->syntax();
     // A scoped enumeration converts only by a cast, in either direction - [dcl.enum]/10, [expr.static.cast]/9.
+    // A type that waits for the arguments is no enumeration yet.
     if (!allowExplicit && e->type() != nullptr && e->type()->unqualified() != to->unqualified() &&
-        (e->type()->isScopedEnumeration() || to->isScopedEnumeration()) && !to->isReference())
+        (e->type()->isScopedEnumeration() || to->isScopedEnumeration()) && !to->isReference() &&
+        !dependentType(e->type()) && !dependentType(to))
         refuseScopedConversion(e->type(), to, peek().pos);
 
     // **A class converted by its own conversion function**, which is where a
