@@ -417,6 +417,8 @@ const Parser::EnumConst *Lookup::findClassEnum(const std::string &name) const {
                     enumInClass(typedefs_[owner->second].type, name))
                 return e;
     }
+    for (const Type *c = p_.localOuterClass_; c != nullptr; c = c->enclosing())     // a local class's enclosing class
+        if (const EnumConst *e = enumInClass(c, name)) return e;
     return nullptr;
 }
 

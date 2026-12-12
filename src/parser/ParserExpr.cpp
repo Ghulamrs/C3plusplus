@@ -810,10 +810,10 @@ bool Parser::atBareFunctionArgument() const {
 // [basic.lookup.unqual]/8: a member function named bare in a member is the class's before the namespace's.
 ExprPtr Parser::memberFunctionByName(const std::string &name, std::size_t pos) {
     if (boundValueParams_.count(name) != 0) return nullptr;
-    const Type *roots[2] = { currentClass_ != nullptr ? currentClass_
+    const Type *roots[3] = { currentClass_ != nullptr ? currentClass_
                                                       : classStack_.empty() ? nullptr
                                                                             : classStack_.back(),
-                             lambdaScope() };
+                             lambdaScope(), localOuterClass_ };
     for (const Type *root : roots)
         for (const Type *c = root; c != nullptr; c = c->base()) {
             const std::vector<std::size_t> *set =
@@ -2061,6 +2061,7 @@ ExprPtr Parser::primaryNode(Program *program) {
              c != nullptr; c = c->enclosing())
             staticScopes.push_back(c);
         staticScopes.push_back(lambdaScope());
+        for (const Type *c = localOuterClass_; c != nullptr; c = c->enclosing()) staticScopes.push_back(c);   // then a local class's enclosing class
         for (const Type *staticScope : staticScopes) {
             if (l != nullptr || g != nullptr) break;
             if (staticScope == nullptr) continue;
@@ -2113,7 +2114,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         if (peekAt(1).is("(") && !callsThroughObject && currentClass_ != nullptr &&
             l == nullptr && g == nullptr) {
             std::string key;
-            const Type *roots[2] = { currentClass_, lambdaScope() };
+            const Type *roots[3] = { currentClass_, lambdaScope(), localOuterClass_ };
             for (const Type *root : roots)
                 for (const Type *c = root; c != nullptr && key.empty(); c = c->base())
                     if (hasStaticMemberNamed(c->tag() + "::" + name))
