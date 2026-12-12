@@ -3934,6 +3934,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                           p_.syntaxTree_.child((*requests)[q], 0).v == id.v);
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
+        for (std::size_t q = 0; castsHeld_ != nullptr && q < castsHeld_->size(); q++)     // a temporary asked again once its arguments are chosen
+            asked = asked || p_.syntaxTree_.child(syntax::NodeId((*castsHeld_)[q]), 0).v == id.v;
         asked = asked || std::find(pointerCalls.begin(), pointerCalls.end(), id.v) != pointerCalls.end();
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end() ||
                 std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();

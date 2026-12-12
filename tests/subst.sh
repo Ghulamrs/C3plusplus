@@ -200,6 +200,8 @@ census)
         probe template-subst-convertingowner $arch "-check=templates replay (1): member template: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-rvalueoverload.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-rvalueoverload.$arch"
         probe template-subst-rvalueoverload $arch "-check=templates replay (2): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-heldtemporary.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-heldtemporary.$arch"
+        probe template-subst-heldtemporary $arch "-check=templates replay (5): member: substituted with no replay"
     done
     ;;
 bodies)
