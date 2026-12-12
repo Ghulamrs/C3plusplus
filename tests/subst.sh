@@ -192,6 +192,8 @@ census)
         probe template-subst-keptvalue $arch "-check=templates replay (31): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-refargument.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-refargument.$arch"
         probe template-subst-refargument $arch "-check=templates replay (4): substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-defaultedmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-defaultedmember.$arch"
+        probe template-subst-defaultedmember $arch "-check=templates replay (3): member: substituted with no replay"
     done
     ;;
 bodies)

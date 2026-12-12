@@ -3286,8 +3286,9 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     std::vector<std::size_t> viable;
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
-        if (f.isStaticMember || f.variadic || p_.overload_.leastArguments(f) != f.params.size())
-            return "a dependent-name call of a member beside a static, variadic or defaulted one";
+        const std::size_t given = st.node(call).count - 1;
+        if (f.isStaticMember || f.variadic || (given >= p_.overload_.leastArguments(f) && given < f.params.size()))
+            return "a dependent-name call of a member beside a static or variadic one, or one its defaults make viable";
         bool twin = false;
         for (std::size_t j = 0; f.constThis && bodyThis_ == 0 && j < set->size(); j++)
             twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
