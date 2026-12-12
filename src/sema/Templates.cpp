@@ -3138,7 +3138,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
             const Type *to = f.params[q]->isReference() ? f.params[q]->referent()->unqualified() : nullptr;     // `C &&`: m8r5e39's
-            scalars = f.params[q]->isScalar() || (to != nullptr && (!f.params[q]->isRValueReference() || to->isStructOrUnion()));
+            scalars = f.params[q]->isScalar() || to != nullptr;     // a scalar's `T &&` ranked by rankedBest, bound as it is or refused
             freshFunctor_ = freshFunctor_ || (fresh && !f.params[q]->isScalar());
             refs = refs || !f.params[q]->isScalar();
         }
