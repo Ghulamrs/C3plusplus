@@ -183,6 +183,12 @@ bool Tree::holds(NodeId id, std::uint8_t marks) const {
 int Tree::differs(NodeId a, NodeId b) const {
     const Node &x = nodes_[a.v];
     const Node &y = nodes_[b.v];
+    // `T()` of a class: the read spells the cast with no operand, the replay the constructor call it became.
+    const auto valueInit = [this](const Node &cast, const Node &call) {
+        return cast.kind == Kind::Cast && cast.count == 0 && call.kind == Kind::Call && call.count == 1 &&
+               nodes_[children_[call.first].v].kind == Kind::Name;
+    };
+    if (valueInit(x, y) || valueInit(y, x)) return 1;
     if (x.kind != y.kind || x.count != y.count) return 2;
     int worst = x.text != y.text ? 1 : 0;
     for (std::uint32_t i = 0; i < x.count && worst < 2; i++) {
