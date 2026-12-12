@@ -184,6 +184,8 @@ census)
         probe template-subst-functionaddress $arch "-check=templates replay (2): member template: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-trivialnew.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-trivialnew.$arch"
         probe template-subst-trivialnew $arch "-check=templates replay (1): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-trivialcopy.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-trivialcopy.$arch"
+        probe template-subst-trivialcopy $arch "-check=templates replay (2): member: substituted with no replay"
     done
     ;;
 bodies)
