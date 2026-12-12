@@ -365,6 +365,8 @@ public:
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
     const Type *castObjectClass(syntax::NodeId member, const Substituted &s);     // `static_cast<N<V> *>(p)->m`'s, made at need (R5-b)
     bool constThisCast(syntax::NodeId member) const;     // `const_cast<C *>(this)->m` (m8r5e78)
+    const Type *arrowObjectClass(syntax::NodeId member, const Substituted &s);
+    const Type *arrowAnswer(const Type *c, syntax::NodeId o);    // `it->m` over a class's operator->, recorded
     const Type *namedObjectClass(syntax::NodeId member, const Substituted &s);    // `a.m` of `const pair<T1, T2> &a`, made at need
     int objectCategory(syntax::NodeId a);     // `m` or `m[i]` an lvalue, as the binding types it (R5), else -1
     const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census
@@ -407,7 +409,7 @@ public:
                             std::size_t *chosen, const Type **full);     // why `m(x)` of a bound class object replays, or empty
     bool functorCallee(syntax::NodeId callee, const Substituted &s) const;     // a data member or local of a class under the binding
     const Type *resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                            const std::map<std::uint32_t, const Type *> &members, bool *temporary) const;     // `f().m`'s class (R5-c step 25)
+                            const std::map<std::uint32_t, const Type *> &members, bool *temporary, bool through = true) const;     // `f().m`'s class (R5-c step 25)
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
@@ -418,6 +420,7 @@ public:
     std::string valueCast(syntax::NodeId id, const Substituted &s,
                           const std::map<std::uint32_t, std::size_t> *calls = nullptr);     // why a cast to no reference replays, or empty
     std::vector<std::uint32_t> *castsHeld_ = nullptr;     // R5-h step 30: `(T *)f(n)` held until f is chosen (R5-e: `T(f(n))` too)
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *arrowsHeld_ = nullptr;     // the function door's Bound::arrows
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *convertsHeld_ = nullptr;     // m8r5k29: the function door's Bound::converts
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *returnsConverted_ = nullptr;     // m8r5e82: either door's, a return's constructor
     std::string classCast(const Type *v, const Type *to, syntax::NodeId operand);     // `(bool)a` by a's conversion function
@@ -503,6 +506,7 @@ public:
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > returns;     // R5-f: returnsHeld_'s
                    std::map<std::uint32_t, Type::StaticMember> statics;     // m8r5e14: a static member of its own class, the made class's
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts;     // m8r5k29: a cast's class operand's conversion
+                   std::map<std::uint32_t, std::pair<std::size_t, const Type *> > arrows;     // `it->m`: the operand's operator->
                    std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
                    std::map<std::uint32_t, std::size_t> addresses; };     // `&C<T>::f`: the static member function named, by the name and its `&`
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;

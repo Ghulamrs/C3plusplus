@@ -863,9 +863,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_, *const outerReturned = returnsConverted_;
     convertsHeld_ = returnsConverted_ = &made.converts;
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
+    arrowsHeld_ = &made.arrows;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
-    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned;
+    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string inPlace = inPlaceReturns(read->second, made.s, &made);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
@@ -2448,6 +2450,39 @@ const Type *Templates::namedObjectClass(syntax::NodeId member, const Substituted
     return c != nullptr && c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
+// [over.ref]: `it->m` over a local of a bound class, the pointer its own public operator-> answers, as the parser's arrowCalls_.
+const Type *Templates::arrowObjectClass(syntax::NodeId member, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (arrowsHeld_ == nullptr || st.node(member).count != 1 || st.text(member).compare(0, 2, "->") != 0) return nullptr;
+    const syntax::NodeId o = st.child(member, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r =
+        st.node(o).kind == syntax::Kind::Name ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
+    if (r == p_.resolutions_.end() || r->second.type == nullptr || !overRead(r->second.type)) return nullptr;
+    const Type *c = need(s, r->second.type).type;
+    if (c == nullptr || p_.dependentType(c)) return nullptr;
+    if (c->isReference()) c = c->referent();
+    return arrowAnswer(c, o);
+}
+
+// The class `o->` reaches over a class `c` by its own public operator->, recorded on `o` for the Typer and the lowering; else null.
+const Type *Templates::arrowAnswer(const Type *c, syntax::NodeId o) {
+    const Type *plain = c->unqualified();
+    if (arrowsHeld_ == nullptr || !plain->isStructOrUnion() || !plain->isComplete() || p_.lookup_.findMemberOwner(plain, "operator->") != plain) return nullptr;
+    const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(plain->tag() + "::operator->");
+    const Signature *f = nullptr;
+    for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
+        const Signature &g = p_.lookup_.functions_[(*set)[k]];
+        if (!g.params.empty() || g.variadic || (c->isConst() && !g.constThis)) continue;
+        if (f == nullptr || (f->constThis && !g.constThis && !c->isConst())) f = &g;
+    }
+    if (f == nullptr || f->deleted || f->isVirtual || f->isStaticMember || f->access != Access::Public || f->refThis != RefQual::None ||
+        !f->returns->isPointer() || !f->returns->pointee()->unqualified()->isStructOrUnion() || !f->returns->pointee()->unqualified()->isComplete())
+        return nullptr;
+    const std::vector<const Type *> self(1, p_.types_.pointerTo(f->constThis ? p_.types_.withConst(plain) : plain));
+    (*arrowsHeld_)[o.v] = std::make_pair(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), p_.types_.functionType(f->returns, self, false));
+    return f->returns->pointee();
+}
+
 // The class a `this` node points to under the binding, cv as the member function's, when it is one bound; else null.
 const Type *Templates::thisClass(syntax::NodeId o, const Substituted &s) const {
     if (p_.syntaxTree_.node(o).kind != syntax::Kind::This) return nullptr;
@@ -3079,7 +3114,7 @@ bool Templates::functorCallee(syntax::NodeId callee, const Substituted &s) const
 // `f().m` or `f()->m`: f()'s result as the body chose the call (its member call's, a temporary's class, the function's or the
 // read's under the binding) - a prvalue of a class or a reference's referent (`->`: a pointer's pointee), cv kept; else null.
 const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                   const std::map<std::uint32_t, const Type *> &members, bool *temporary) const {
+                                   const std::map<std::uint32_t, const Type *> &members, bool *temporary, bool through) const {
     const std::map<std::uint32_t, const Type *>::const_iterator m = members.find(inner.v);
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(inner.v);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(inner.v);
@@ -3091,7 +3126,7 @@ const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, 
     if (t == nullptr || p_.dependentType(t)) return nullptr;
     *temporary = !t->isReference() && !t->isPointer();
     if (t->isReference()) t = t->referent();
-    if (p_.syntaxTree_.text(member).compare(0, 2, "->") == 0) t = t->isPointer() ? t->pointee() : nullptr;
+    if (through && p_.syntaxTree_.text(member).compare(0, 2, "->") == 0) t = t->isPointer() ? t->pointee() : nullptr;
     return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && t->unqualified()->kind() != Kind::Union ? t : nullptr;
 }
 
@@ -3635,6 +3670,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (c == nullptr && (c = memberObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);     // reached, not copied
                 if (c == nullptr) c = castObjectClass(id, s);
                 if (c == nullptr) c = namedObjectClass(id, s);
+                if (c == nullptr) c = arrowObjectClass(id, s);
                 if (c == nullptr && resultOf(id).valid()) { resultMembers.push_back(id.v); continue; }
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
@@ -4036,6 +4072,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *c = resultClass(id, resultOf(id), s, *calls, *members, &temporary);
         const std::string &t = p_.syntaxTree_.text(id);
         const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
+        if (c == nullptr && t.compare(0, 2, "->") == 0 && (c = resultClass(id, resultOf(id), s, *calls, *members, &temporary, false)) != nullptr)
+            c = temporary ? arrowAnswer(c, p_.syntaxTree_.child(id, 0)) : nullptr, temporary = false;
         const Member *m = c != nullptr && !name.empty() && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
         if (m == nullptr) return "a member of a call's result the binding gives no complete class of a data member of that name";
         if (m->type == nullptr || !(m->type->isScalar() || (!temporary && m->type->isStructOrUnion() && m->type->isComplete())) || m->isBitField() || m->isVolatile)
@@ -4957,6 +4995,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::vector<std::set<int> > owned(1);     // by frame: the live locals of a dependent class the binding gives a destructor
     std::vector<char> tempOwed(1, 0);     // by frame: a 'T' temporary with a destructor laid, its block's pad slot not yet
     std::vector<char> tempPending(1, 0);     // m8r5e85: such a 'T' whose full expression has not ended: 'Y' owes its pad, 'X' none
+    bool flushOwed = false;     // the last full expression ended held such a 'T': a return's value is kept past its destructors
     std::size_t guardSlotAt = static_cast<std::size_t>(-2);     // the read step whose 'H' last laid wrapCleanups' slot
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
@@ -5065,12 +5104,13 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         }
         if (r.kind == 'X' || r.kind == 'Y') {     // m8r5e85: a declaration's flush destroys its temporaries with no pad (the replay's)
             if (r.kind == 'Y' && tempPending.back()) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();
-            tempPending.back() = false;
+            flushOwed = r.kind == 'Y' && tempPending.back(), tempPending.back() = false;
             continue;
         }
         if (r.kind == 'K') {     // R5-e: a return's value slot, kept across the destructors of such a local live here (alive_)
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
-            if (owned.back().empty() || u == nullptr || u->isVoid()) continue;
+            if ((owned.back().empty() && !flushOwed) || u == nullptr || u->isVoid()) continue;
+            if (owned.back().empty() && u->isReference()) r.type = p_.types_.pointerTo(u->referent());     // kept across the temporaries' destructors
             r.kind = 'a';
         }
         if (r.kind == 'W') {     // R5-e: a block's end where it declared such a local: wrapCleanups' exception pointer (Itanium's)
@@ -5486,6 +5526,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     callsUsed(bound_.at(sp.symbol).read, bound_.at(sp.symbol).calls);
     for (const std::pair<const std::uint32_t, std::size_t> &a : bound_.at(sp.symbol).addresses) p_.noteUsed(a.second);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : bound_.at(sp.symbol).converts) p_.noteUsed(c.second.first);
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : bound_.at(sp.symbol).arrows) p_.noteUsed(a.second.first);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = bound_.at(sp.symbol).assigns.begin();
          a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
@@ -9322,9 +9363,11 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     returnsHeld_ = &made->returns, returnFrames_ = &steps;
     needing_ = &needing;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerReturned = returnsConverted_;
-    returnsConverted_ = &made->converts;
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
+    returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
     castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding, returnsConverted_ = outerReturned;
+    arrowsHeld_ = outerArrows;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
     if (!inPlace.empty()) return "replayed: " + inPlace;
