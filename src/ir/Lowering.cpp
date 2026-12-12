@@ -816,7 +816,7 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, slot));
         at(g).k = m.offset;
         if (next < parts.size()) aggregateItem(result(g), mt, parts, next);
-        else aggregateTail(result(g), mt, &m);
+        else aggregateTail(result(g), mt, MemberAt(t.unqualified()->id(), static_cast<std::uint32_t>(&m - t.members().data())));
     }
 }
 
@@ -907,7 +907,7 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     outerLive.swap(aggLive_);
     aggCtors_ = lb.elems;
     aggNext_ = 0;
-    const std::vector<std::pair<const Member *, syntax::NodeId> > outerDefaults = aggDefaults_;
+    const std::vector<std::pair<MemberAt, syntax::NodeId> > outerDefaults = aggDefaults_;
     const std::size_t outerDefault = aggDefault_;
     aggDefaults_ = lb.defaults;
     aggDefault_ = 0;
@@ -1044,8 +1044,8 @@ void Lowering::moveStore(BlockId block, std::size_t &pos) {
 
 // Past the list's end ([dcl.init.aggr]/8, the zeroing done): each member left to a constructor, in the parser's order.
 // A member's own initialiser builds it where the parser recorded one; [dcl.init.aggr]/7 as C++14 has it.
-void Lowering::aggregateTail(ValueId at0, const Type &t, const Member *m) {
-    if (m != nullptr && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == m) {
+void Lowering::aggregateTail(ValueId at0, const Type &t, MemberAt m) {
+    if (m.cls.valid() && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == m) {
         std::vector<sema::TypedId> one(1, typed_(aggDefaults_[aggDefault_++].second));
         std::size_t next = 0;
         aggregateItem(at0, t, one, next);
@@ -1074,7 +1074,7 @@ void Lowering::aggregateTail(ValueId at0, const Type &t, const Member *m) {
             const Type &mt = *m.type->unqualified();
             const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, at0));
             at(g).k = m.offset;
-            aggregateTail(result(g), mt, &m);
+            aggregateTail(result(g), mt, MemberAt(t.unqualified()->id(), static_cast<std::uint32_t>(&m - t.members().data())));
         }
         guardWhole(at0, t, madeIn, mark);
     }

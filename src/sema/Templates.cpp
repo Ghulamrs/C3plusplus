@@ -1275,10 +1275,10 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call - but a built-in
             // binary prvalue over calls the body or the read chose (`p() + pos`, R5 m8r5k26), which the typed tree types below.
             const Type *base = nullptr;     // `p()[i]`: built in over the pointer a chosen call returns, an lvalue ([expr.sub]/1)
-            const bool element = calls != nullptr && st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2 && calls->count(a.v) == 0 &&
-                                 st.node(st.child(a, 0)).kind == syntax::Kind::Call && chosenReturn(st.child(a, 0), calls, &base).empty() &&
+            const bool element = calls != nullptr && st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2 &&
+                                 st.node(st.child(a, 0)).kind == syntax::Kind::Call && calls->count(a.v) == 0 && chosenReturn(st.child(a, 0), calls, &base).empty() &&
                                  base != nullptr && base->unqualified()->isPointer();
-            const bool overChosen = calls != nullptr && ((st.node(a).kind == syntax::Kind::Binary && argumentCategory(st, a) == 0) || element);
+            const bool overChosen = calls != nullptr && ((argumentCategory(st, a) == 0 && st.node(a).kind == syntax::Kind::Binary) || element);
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();

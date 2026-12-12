@@ -192,7 +192,7 @@ private:
     void aggregateBuilt(ValueId slot, const Type &t, const std::vector<sema::TypedId> &parts, const sema::ListBuilt &lb);
     bool recordedMember(const Type &mt) const;
     void aggregateMember(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next);
-    void aggregateTail(ValueId at0, const Type &t, const Member *m = nullptr);
+    void aggregateTail(ValueId at0, const Type &t, MemberAt m = MemberAt());
     Val classValue(sema::TypedId id, const Type &t);
     void forStmt(sema::TypedId id);
     void rangeForStmt(sema::TypedId id);
@@ -550,7 +550,7 @@ private:
     int intoAlloca_ = -1, intoNow_ = -1;        // that alloca; and callTail's, set only as that call's tail is entered
     std::vector<sema::ListElement> aggCtors_;     // recordedAggregate's: each member a constructor builds, the next at aggNext_
     std::size_t aggNext_ = 0;
-    std::vector<std::pair<const Member *, syntax::NodeId> > aggDefaults_;     // and each member its own initialiser builds, the next at aggDefault_
+    std::vector<std::pair<MemberAt, syntax::NodeId> > aggDefaults_;     // and each member its own initialiser builds, the next at aggDefault_
     bool aggWalk_ = false;     // inside aggregateBuilt: the list's record says how each member is built
     std::size_t aggDefault_ = 0;
     bool aggGuards_ = false;                    // aggregateBuilt's: each member with a destructor guarded until the whole is made

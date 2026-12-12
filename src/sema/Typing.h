@@ -75,7 +75,7 @@ struct ListElement {
 struct ListBuilt {
     std::vector<ListElement> elems; std::string tail; TypeId tailSig; bool tailZeroed, tailDefaulted;
     bool members;     // an aggregate local's members of a class with constructors, in the order the parser built them
-    std::vector<std::pair<const Member *, syntax::NodeId> > defaults;     // members past the list, their own initialisers
+    std::vector<std::pair<MemberAt, syntax::NodeId> > defaults;     // members past the list, their own initialisers
     ListBuilt() : tailZeroed(false), tailDefaulted(false), members(false) {}
     bool recorded() const { return !elems.empty() || !tail.empty(); }
 };

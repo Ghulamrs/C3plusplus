@@ -363,14 +363,14 @@ TypeId Typer::boundMember(syntax::NodeId id, TypeId object) {
     const std::string &op = p_.syntaxTree_.text(id);
     const bool arrow = op.compare(0, 2, "->") == 0;
     if (binding_.empty() || !object.valid() || p_.resolutions_.count(id.v) != 0) return TypeId();
-    const Type *pointer = p_.types_.type(object);
-    if (arrow && pointer->unqualified()->isStructOrUnion()) {     // Templates::arrowObjectClass's operator->, its answer
+    TypeId pointer = object;
+    if (arrow && p_.types_.type(pointer)->unqualified()->isStructOrUnion()) {     // Templates::arrowObjectClass's operator->, its answer
         const std::map<std::string, Templates::Bound>::const_iterator b = p_.tmpl_.bound_.find(binding_);
         const syntax::NodeId o = p_.syntaxTree_.child(id, 0);
-        pointer = b != p_.tmpl_.bound_.end() && b->second.arrows.count(o.v) != 0 ? b->second.arrows.at(o.v).second->returns() : nullptr;
+        pointer = b != p_.tmpl_.bound_.end() && b->second.arrows.count(o.v) != 0 ? TypeTable::id(b->second.arrows.at(o.v).second->returns()) : TypeId();
     }
-    if (arrow && (pointer == nullptr || !pointer->isPointer())) return TypeId();
-    const TypeId obj = arrow ? TypeTable::id(pointer->pointee()) : object;
+    if (arrow && (!pointer.valid() || !p_.types_.type(pointer)->isPointer())) return TypeId();
+    const TypeId obj = arrow ? TypeTable::id(p_.types_.type(pointer)->pointee()) : object;
     const Type &o = *p_.types_.type(obj)->unqualified();
     if (!o.isStructOrUnion() || o.findMember(op.substr(arrow ? 2 : 1)) == nullptr) return TypeId();
     const Resolution r = copied(p_.memberRecord(p_.types_.type(obj), *o.findMember(op.substr(arrow ? 2 : 1)), op.substr(arrow ? 2 : 1), 0));
@@ -1001,11 +1001,12 @@ bool Typer::assignCall(syntax::NodeId value, TypedId typed, std::string &symbol,
 bool Typer::arrowCalls(syntax::NodeId operand, std::vector<Resolution> &out) const {
     const std::map<std::string, Templates::Bound>::const_iterator b = lowered_.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(lowered_);
     if (b != p_.tmpl_.bound_.end() && b->second.arrows.count(operand.v) != 0) {     // a made body's `it->m` (Templates::arrowObjectClass)
-        const std::pair<std::size_t, const Type *> &f = b->second.arrows.at(operand.v);
+        const std::size_t fn = b->second.arrows.at(operand.v).first;
+        const TypeId sig = TypeTable::id(b->second.arrows.at(operand.v).second);
         Resolution r;
-        r.what = Resolution::Call, r.hasThis = true, r.type = TypeTable::id(f.second);
-        r.symbol = p_.lookup_.functions_[f.first].symbol;
-        r.owner = TypeTable::id(f.second->params()[0]->pointee()->unqualified());
+        r.what = Resolution::Call, r.hasThis = true, r.type = sig;
+        r.symbol = p_.lookup_.functions_[fn].symbol;
+        r.owner = TypeTable::id(p_.types_.type(sig)->params()[0]->pointee()->unqualified());
         out.assign(1, r);
         return true;
     }

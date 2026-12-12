@@ -104,7 +104,7 @@ goes in the same commit.
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
 | `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2441` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:267` |
-| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3067`, `src/parser/ParserTopLevel.cpp:830` |
+| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3068`, `src/parser/ParserTopLevel.cpp:830` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:758` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:502` |
 | `template <template <class> typename C>`, `typename` after a template template parameter's list | C++17 | `src/parser/ParserTemplate.cpp:52` |
@@ -224,7 +224,7 @@ is left:
   `src/parser/ParserTopLevel.cpp:1273`
 - **a braced list among the arguments of an aggregate member's constructor**,
   `B b = { 1, { 2, { 3 } } }` where the member's class has a constructor - each
-  argument is taken as a value. `src/parser/ParserInit.cpp:428`
+  argument is taken as a value. `src/parser/ParserInit.cpp:431`
 - **a `constexpr` object the object fold cannot build** - an array of class
   objects, a pointer or reference member (an address), a bit-field; the fold
   holds an object as its scalar leaves. `src/sema/Constexpr.cpp:952`,
@@ -275,14 +275,14 @@ is left:
 - **`auto &` or `auto *` from a braced list** - only `auto` and `const auto`
   deduce `std::initializer_list` here. `src/parser/ParserTemplate.cpp:1409`
 - **a `std::initializer_list` with static storage made from braces** - its
-  backing array would need static storage too. `src/parser/ParserInit.cpp:1311`
+  backing array would need static storage too. `src/parser/ParserInit.cpp:1304`
 - **a braced member initialiser with values on a reference or an array of a
   class** - a scalar member takes `{v}`, a class or an array of scalars a list
   (M1 L4), and `= {}` and `= {0}` zero an array. `src/parser/ParserType.cpp:1508`
 - **a braced list for an array of a class with a destructor and no
-  constructor** - `src/parser/ParserInit.cpp:1357`,
+  constructor** - `src/parser/ParserInit.cpp:1350`,
   `src/parser/ParserStmt.cpp:250`
-- **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:762`
+- **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:755`
 ## Objects that would run code before `main`
 
 Dynamic initialisation runs - a file-scope object with a constructor, a static
@@ -296,7 +296,7 @@ many, or has no object of its own:
   destroyed element by element. `src/parser/ParserClass.cpp:2068`
 - **a static-duration reference bound to a temporary of an incomplete class, an
   array or void** - [class.temporary]/5's object of static storage is made for a
-  scalar or a complete class only. `src/parser/ParserInit.cpp:1871`
+  scalar or a complete class only. `src/parser/ParserInit.cpp:1864`
 
 ## Expressions
 

@@ -736,7 +736,7 @@ private:
     struct ListBuilt { std::vector<ListElement> elems; std::string tail; const Type *tailSig = nullptr;
                        bool tailZeroed = false, tailDefaulted = false;
                        bool members = false;
-                       std::vector<std::pair<const Member *, syntax::NodeId> > defaults; };     // members past the list, their own initialisers     // an aggregate local's members of a class with constructors, in emitInit's order
+                       std::vector<std::pair<MemberAt, syntax::NodeId> > defaults; };     // members past the list, their own initialisers     // an aggregate local's members of a class with constructors, in emitInit's order
     // The same for an initializer_list's backing array (buildInitializerList), by its braces' position - the `{}` node's.
     std::map<std::uint32_t, ListBuilt> listsAt_;
     ListBuilt aggregateRecord_;     // the one being made, while aggregateRecording_

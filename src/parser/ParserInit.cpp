@@ -419,8 +419,11 @@ void Parser::emitFill(const std::string &name, std::vector<InitStep> &path,
     if (c.done()) return;
     Init &item = c.cur();
 
-    // A member of a class with a constructor takes one value, or a list of its arguments.
-    if (constructedClass(type)) {
+    // [dcl.init.aggr]/11: an object of the member's own class initialises it whole - no braces are elided into it.
+    const bool whole = type->isStructOrUnion() && item.value != nullptr && item.value->type()->unqualified() == type->unqualified();
+    // A member of a class with a constructor takes one value, or a list of its arguments; one initialised whole is
+    // copied by its implicit copy or move constructor where that is more than its bytes.
+    if (constructedClass(type) || (whole && type->unqualified()->nonTrivialCopy() && hasConstructors(type->unqualified()->tag()))) {
         c.at++;
         std::vector<ExprPtr> args;
         if (!item.isList) args.push_back(decay(std::move(item.value)));
@@ -440,16 +443,6 @@ void Parser::emitFill(const std::string &name, std::vector<InitStep> &path,
     if (const StrLit *s = stringInitialiser(item, type)) {
         c.at++;
         emitString(name, path, type, s, item.pos, out);
-        return;
-    }
-    // [dcl.init.aggr]/11: an object of the member's own class initialises it whole - no braces are elided into it.
-    const bool whole = type->isStructOrUnion() && item.value != nullptr && item.value->type()->unqualified() == type->unqualified();
-    // Copied by its implicit copy or move constructor where that is more than its bytes.
-    if (whole && type->unqualified()->nonTrivialCopy() && hasConstructors(type->unqualified()->tag())) {
-        c.at++;
-        std::vector<ExprPtr> args;
-        args.push_back(decay(std::move(item.value)));
-        initConstruct(name, path, type, std::move(args), false, item.pos, out);
         return;
     }
     // A pointer to a member function is laid out as a struct here, and it is still one value:

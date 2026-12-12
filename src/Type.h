@@ -171,6 +171,15 @@ struct TypeId {
     bool operator!=(TypeId o) const { return v != o.v; }
 };
 
+// A member named by its class and its place among the class's members - a handle the typed tree and the IR keep.
+struct MemberAt {
+    TypeId cls;
+    std::uint32_t index;
+    MemberAt() : index(0) {}
+    MemberAt(TypeId c, std::uint32_t i) : cls(c), index(i) {}
+    bool operator==(const MemberAt &o) const { return cls == o.cls && index == o.index; }
+};
+
 class Type {
 public:
     explicit Type(Kind k) : kind_(k) {}
