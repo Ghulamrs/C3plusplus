@@ -1654,6 +1654,7 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
     for (std::size_t k = 0; k < earlier.size(); k++) stand.push_back(self != nullptr ? (*self)[k] : types_.templateParam(static_cast<int>(k)));
     sema::Lookup::Layer layer = lookup_.pushLayer();
     const sema::Templates::DoorAt reading(&tmpl_, "read");
+    const KeepCallArgs keepArgs(this);
     const std::vector<const Type *> classes = classStack_;
     const Type *got = nullptr;
     try {
@@ -1726,6 +1727,7 @@ bool Parser::defaultTemplateArgument(const TemplateDecl &decl, std::size_t i,
                                      std::vector<long long> *values, bool deduced) {
     const TemplateParam &p = decl.params[i];
     if (p.defBegin == 0) return false;
+    const KeepCallArgs keepArgs(this);     // a class the default makes reads calls of its own, `sizeof(test(...))`
     tmpl_.defaultMade_ = false;
     const sema::Templates::DoorAt defaultDoor(&tmpl_, "default argument");
     // Under the flag, the kernel's under the binding so far; -check=templates replays it beside and keeps the replay's.

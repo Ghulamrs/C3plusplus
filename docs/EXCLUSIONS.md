@@ -193,14 +193,14 @@ is left:
   and **a function template's explicit specialization declared without its
   body** - give it the body there. `src/parser/ParserTemplate.cpp:768`
 - **naming a function template without calling it**, and **instantiating one
-  that was only declared** - `src/parser/ParserTemplate.cpp:1930`,
-  `src/parser/ParserTemplate.cpp:1984`, `src/parser/ParserTemplate.cpp:2092`
+  that was only declared** - `src/parser/ParserTemplate.cpp:1932`,
+  `src/parser/ParserTemplate.cpp:1986`, `src/parser/ParserTemplate.cpp:2094`
 - **naming a member through a class template's argument list**,
   `Box<int>::m` in a declaration - the type is made, so a typedef for it
   reaches the member: `typedef Box<int> B; B::m`.
-  `src/parser/ParserTemplate.cpp:2096`, `src/parser/ParserType.cpp:36`
+  `src/parser/ParserTemplate.cpp:2098`, `src/parser/ParserType.cpp:36`
 - **a member function template named without being called** -
-  `src/parser/ParserTemplate.cpp:2214`; **a member class template** -
+  `src/parser/ParserTemplate.cpp:2216`; **a member class template** -
   `src/parser/ParserType.cpp:65`; **an out-of-line member template
   definition of a class template's member, or of a constructor template** (a
   non-template class's other member templates are defined out of line) -
