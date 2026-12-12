@@ -3702,7 +3702,7 @@ ValueId Lowering::rangeEnd(const sema::Resolution &r, Val range, TypeId &iter) {
     const Type &p = *ft.params()[0];
     TypeId to;
     if (r.hasThis ? p.isPointer() : p.isReference()) to = tid(r.hasThis ? *p.pointee() : *p.referent());
-    if (!to.valid() || T(to).unqualified() != &cls || (T(range.type).isConst() && !T(to).isConst()))
+    if (!to.valid() || (T(to).unqualified() != &cls && !derivesFrom(cls, *T(to).unqualified())) || (T(range.type).isConst() && !T(to).isConst()))
         outside("a range-based for's begin or end taking another type");
     CallInfo info;
     info.symbol = r.symbol;
@@ -3712,7 +3712,9 @@ ValueId Lowering::rangeEnd(const sema::Resolution &r, Val range, TypeId &iter) {
     const std::uint32_t callIndex = static_cast<std::uint32_t>(F().calls.size());
     F().calls.push_back(info);
     const TypeId rt = tid(*ft.returns()->unqualified());
-    const ValueId self = result(add(Op::Bitcast, types_.pointerTo(to), std::vector<ValueId>(1, range.v)));
+    const ValueId self = T(to).unqualified() == &cls
+        ? result(add(Op::Bitcast, types_.pointerTo(to), std::vector<ValueId>(1, range.v)))
+        : toBase(Val(range.v, tid(*types_.pointerTo(&T(range.type)))), tid(*types_.pointerTo(&T(to)))).v;
     const InstId c = callOrInvoke(rt, std::vector<ValueId>(1, self));
     at(c).call = callIndex;
     if (iter.valid() && iter.v != rt.v) outside("a range-based for whose begin and end differ in type");
