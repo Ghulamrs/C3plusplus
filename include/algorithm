@@ -363,6 +363,13 @@ It lower_bound(It from, It to, const T &value) {
     return from;
 }
 
+// **binary_search - [binary.search]**: whether a sorted range holds an element equal to `value`.
+template <class It, class T>
+bool binary_search(It from, It to, const T &value) {
+    from = std::lower_bound(from, to, value);
+    return from != to && !(value < *from);
+}
+
 // **set_union - [set.union]**: the elements of two sorted ranges, an element in both written once.
 template <class In1, class In2, class Out>
 Out set_union(In1 a, In1 aEnd, In2 b, In2 bEnd, Out into) {
