@@ -9,6 +9,7 @@ template <class V> int read(const V &v) { return v.count; }
 template <class V> int fresh() { return read(V()); }
 template <class V> V made() { return V(); }
 template <class V> int held() { V v = V(); return v.count * 2; }
+template <class V> int bound() { const V &r = V(); return r.count + r.used; }
 
 int main() {
     std::map<int, Seen> seen;
@@ -19,6 +20,6 @@ int main() {
     names[4].at = 9;
     printf("%s %d %s %d\n", names[4].name.c_str(), names[4].at, names[5].name.c_str(), names[5].at);
     Seen s = made<Seen>();
-    printf("%d %d %d %d\n", fresh<Seen>(), held<Seen>(), s.count, s.used);
+    printf("%d %d %d %d %d\n", fresh<Seen>(), held<Seen>(), s.count, s.used, bound<Seen>());
     return 0;
 }
