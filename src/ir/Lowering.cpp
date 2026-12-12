@@ -189,6 +189,14 @@ void Lowering::buildMember(ValueId at, const Member &m, sema::TypedId entry) {
     std::string symbol;
     TypeId sig;
     bool defaulted = false;
+    sema::ListBuilt lb;
+    if (entry.valid() && listBuilt_ && listBuilt_(tree_.node(entry).syntax, lb) && lb.members) {
+        // [dcl.init.aggr]/3: a braced list on an aggregate member, built member by member as the parser recorded.
+        std::vector<sema::TypedId> parts;
+        for (std::uint32_t i = 0; i < count(entry); i++) parts.push_back(child(entry, i));
+        aggregateBuilt(at, mt, parts, lb);
+        return;
+    }
     if (!memberBuilt_ || !memberBuilt_(key_, m.name, pos, symbol, sig, defaulted)) {
         if (!entry.valid() && !(constructed_ && constructed_(mt.id()))) return;
         broken("a member built by no constructor the parser recorded");
@@ -754,7 +762,7 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         const Type &et = *t.pointee()->unqualified();
         const TypeId ep = tid(*types_.pointerTo(&et));
         const ValueId base = result(add(Op::Bitcast, ep, std::vector<ValueId>(1, slot)));
-        for (long long i = 0; i < t.length() && (next < parts.size() || !aggCtors_.empty()); i++) {
+        for (long long i = 0; i < t.length() && (next < parts.size() || !aggCtors_.empty() || !aggDefaults_.empty()); i++) {
             const InstId g = add(Op::Gep, ep, std::vector<ValueId>(1, base));
             at(g).k = i * et.size(target_);
             if (next < parts.size()) aggregateItem(result(g), et, parts, next);
@@ -763,15 +771,16 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         return;
     }
     // An aggregate recordedAggregate walks may hold members of classes with constructors.
-    const bool walked = !aggCtors_.empty() && t.isStructOrUnion() && t.isComplete() && !t.polymorphic() && !t.hasVirtualBase();
+    const bool walked = (!aggCtors_.empty() || !aggDefaults_.empty()) && t.isStructOrUnion() && t.isComplete() && !t.polymorphic() && !t.hasVirtualBase();
     if ((!bytesClass(t) && !walked) || !t.bases().empty()) outside("a braced list reaching a '" + t.describe() + "'");
     for (const Member &m : t.members()) {
         // [dcl.init.aggr]/16: a union takes one value, for its first member.
         if (t.kind() == Kind::Union && &m != &t.members().front()) return;
-        if (next >= parts.size() && aggCtors_.empty()) return;
+        if (next >= parts.size() && aggCtors_.empty() && aggDefaults_.empty()) return;
         // [class.union]/5: an anonymous union's run of members is one slot of the union's type, filled as a member of it.
         if (m.anonUnion != nullptr) {
             if (&m != &t.members().front() && m.continuesUnion(&m - 1)) continue;
+            if (next >= parts.size() && aggCtors_.empty()) continue;
             if (next >= parts.size()) outside("an anonymous union past a braced list's end");
             const InstId u = add(Op::Gep, tid(*types_.pointerTo(m.anonUnion)), std::vector<ValueId>(1, slot));
             at(u).k = m.offset;
@@ -807,7 +816,7 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, slot));
         at(g).k = m.offset;
         if (next < parts.size()) aggregateItem(result(g), mt, parts, next);
-        else aggregateTail(result(g), mt);
+        else aggregateTail(result(g), mt, &m);
     }
 }
 
@@ -890,10 +899,14 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     outerLive.swap(aggLive_);
     aggCtors_ = lb.elems;
     aggNext_ = 0;
+    const std::vector<std::pair<const Member *, syntax::NodeId> > outerDefaults = aggDefaults_;
+    const std::size_t outerDefault = aggDefault_;
+    aggDefaults_ = lb.defaults;
+    aggDefault_ = 0;
     aggGuards_ = t.hasDestructor();
     aggGuarded_ = 0;
     aggregateInit(slot, t, parts);
-    if (aggNext_ != aggCtors_.size()) outside("an aggregate whose members the parser built otherwise");
+    if (aggNext_ != aggCtors_.size() || aggDefault_ != aggDefaults_.size()) outside("an aggregate whose members the parser built otherwise");
     if (aggGuards_ && live_.size() != mark + aggGuarded_) {
         // [class.temporary]/3: the values' temporaries outlive the list, so each member's guard stays under them, a flag
         // set where the member's address was made and cleared here, the whole made.
@@ -908,6 +921,8 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     aggLive_.swap(outerLive);
     aggCtors_ = outerCtors;
     aggNext_ = outerNext;
+    aggDefaults_ = outerDefaults;
+    aggDefault_ = outerDefault;
     aggGuards_ = outerGuards;
     aggGuarded_ = outerGuarded;
 }
@@ -991,9 +1006,16 @@ bool Lowering::flagUnder(std::size_t live, BlockId block, ValueId after) {
 }
 
 // Past the list's end ([dcl.init.aggr]/8, the zeroing done): each member left to a constructor, in the parser's order.
-void Lowering::aggregateTail(ValueId at0, const Type &t) {
+// A member's own initialiser builds it where the parser recorded one; [dcl.init.aggr]/7 as C++14 has it.
+void Lowering::aggregateTail(ValueId at0, const Type &t, const Member *m) {
+    if (m != nullptr && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == m) {
+        std::vector<sema::TypedId> one(1, typed_(aggDefaults_[aggDefault_++].second));
+        std::size_t next = 0;
+        aggregateItem(at0, t, one, next);
+        return;
+    }
     if (aggGuards_ && t.hasDestructor() && !recordedMember(t)) outside("an aggregate's member with a destructor that no constructor builds");
-    if (aggNext_ >= aggCtors_.size()) return;
+    if (aggNext_ >= aggCtors_.size() && aggDefault_ >= aggDefaults_.size()) return;
     if (recordedMember(t)) {
         std::size_t none = 0;
         aggregateMember(at0, t, std::vector<sema::TypedId>(), none);
@@ -1012,7 +1034,7 @@ void Lowering::aggregateTail(ValueId at0, const Type &t) {
             const Type &mt = *m.type->unqualified();
             const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, at0));
             at(g).k = m.offset;
-            aggregateTail(result(g), mt);
+            aggregateTail(result(g), mt, &m);
         }
     }
 }
@@ -1133,7 +1155,7 @@ void Lowering::builtLocal(sema::TypedId var, ValueId slot, const Type &t) {
         std::vector<sema::TypedId> elems;
         for (std::uint32_t i = 0; i < v.count; i++) elems.push_back(child(var, i));
         copyObject(slot, initializerListOf(elems, c), c);
-    } else if (v.initForm == 2 && recordedAggregate(var, slot, c, true)) {
+    } else if ((v.initForm == 2 || v.initForm == 3) && recordedAggregate(var, slot, c, true)) {
         // [dcl.init.aggr]/2: an aggregate built member by member, as the parser recorded
     } else {
         // No constructor ran: a copy of bytes, which a class whose copy is a constructor would have recorded as a call.
@@ -3254,6 +3276,22 @@ void Lowering::returnStmt(sema::TypedId id) {
         leaveHandlers(handlerDepth_, liveFloor_, returnBlock_);
         return;
     }
+    sema::ListBuilt own;
+    if (rt.isStructOrUnion() && n != 0 && listBuilt_ && listBuilt_(tree_.node(id).syntax, own) && own.members &&
+        (n != 1 || !own.defaults.empty())) {
+        // [stmt.return]/2 with [dcl.init.aggr]/2: an aggregate built member by member as recorded, in the caller's object
+        // where it has a copy of its own, else in a slot of this frame the return copies out.
+        std::vector<sema::TypedId> parts;
+        for (std::uint32_t i = 0; i < n; i++) parts.push_back(child(id, i));
+        const bool copied = copiedReturn(rt);
+        const ValueId slot = copied ? sret_ : entryAlloca(tid(*rt.unqualified()), "$ret");
+        openFull();
+        aggregateBuilt(slot, *rt.unqualified(), parts, own);
+        closeFull();
+        const ValueId made = copied ? slot : result(add(Op::Bitcast, tid(*types_.pointerTo(&rt)), std::vector<ValueId>(1, slot)));
+        leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, made));
+        return;
+    }
     if (n == 1 && rt.isVoid()) {
         openFull();
         const Val v = expr(child(id, 0));
@@ -3265,17 +3303,6 @@ void Lowering::returnStmt(sema::TypedId id) {
     if (n != 1) {
         // [stmt.return]/2 with [dcl.init.list]/3: `return { a, b };` of a class returned by its bytes - the braces'
         // constructor, the parser's record under the return's node, on a slot of this frame the return copies out.
-        // [dcl.init.aggr]/2: an aggregate with a copy of its own built member by member in the caller's object, as recorded.
-        sema::ListBuilt lb;
-        if (rt.isStructOrUnion() && copiedReturn(rt) && listBuilt_ && listBuilt_(tree_.node(id).syntax, lb) && lb.members) {
-            std::vector<sema::TypedId> parts;
-            for (std::uint32_t i = 0; i < n; i++) parts.push_back(child(id, i));
-            openFull();
-            aggregateBuilt(sret_, *rt.unqualified(), parts, lb);
-            closeFull();
-            leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, sret_));
-            return;
-        }
         std::string symbol;
         TypeId sig;
         bool zero = false;
@@ -6745,7 +6772,8 @@ Lowering::Val Lowering::newExpression(sema::TypedId id) {
     const Type &made = T(f.made);
     const bool copied = f.bytesCopied && made.isStructOrUnion();     // `new T(t)`, [class.copy]/12: t's bytes, no constructor
     const bool loop = !f.vectorLoop.empty() && f.array && newBuilt(made);     // `new T[n]`: each element by the parser's loop
-    const bool built = !copied && !loop && (constructedClass(made) || newBuilt(made));
+    const bool aggregate = f.init == 3 && f.list.members && !f.array;    // `new T{...}` of an aggregate whose members' own initialisers or constructors build them
+    const bool built = !copied && !loop && !aggregate && (constructedClass(made) || newBuilt(made));
     if (built && f.ctor.empty()) outside("a 'new' of a class with constructors");
     if (built && f.array) outside("an array 'new' of a class with constructors");
     // [dcl.fct.default]/9: the defaults the parser completed the constructor with, keyed by the `new`'s position.
@@ -6865,7 +6893,8 @@ Lowering::Val Lowering::newExpression(sema::TypedId id) {
     } else if (listed) {
         std::vector<sema::TypedId> values;
         for (std::uint32_t i = lead; i < count(id); i++) values.push_back(child(id, i));
-        aggregateInit(p, made, values);
+        if (aggregate) aggregateBuilt(p, made, values, f.list);
+        else aggregateInit(p, made, values);
     } else if (f.init == 2 && made.isStructOrUnion()) {
         const sema::TypedId v = child(id, parts - 1);
         if (!isLvalueNode(v)) outside("a 'new' of a class copied from what is not an object");

@@ -1434,6 +1434,7 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
     lowering.setConstructed([&typer](TypeId cls) { return typer.constructed(cls); });
     lowering.setAssigned([&typer](TypeId cls) { return typer.assigned(cls); });
     lowering.setDefaultInit([&typer](TypeId cls, const std::string &m) { return typer.defaultInit(cls, m); });
+    lowering.setTyped([&typer](syntax::NodeId e) { return typer.typeExpression(e); });
     lowering.setMemberDefault([&typer](const std::string &ctor, const std::string &m) { return typer.memberDefault(ctor, m); });
     lowering.setGuarded([&typer](const std::string &symbol) { return typer.guardedStatic(symbol); });
     lowering.setStaticGuard([&typer](const std::string &symbol, sema::StaticGuard &out) { return typer.staticGuard(symbol, out); });

@@ -734,7 +734,8 @@ private:
                          bool braced = false, list = false; };     // the part is a `{}` node: its values the arguments, or one initializer_list
     struct ListBuilt { std::vector<ListElement> elems; std::string tail; const Type *tailSig = nullptr;
                        bool tailZeroed = false, tailDefaulted = false;
-                       bool members = false; };     // an aggregate local's members of a class with constructors, in emitInit's order
+                       bool members = false;
+                       std::vector<std::pair<const Member *, syntax::NodeId> > defaults; };     // members past the list, their own initialisers     // an aggregate local's members of a class with constructors, in emitInit's order
     // The same for an initializer_list's backing array (buildInitializerList), by its braces' position - the `{}` node's.
     std::map<std::uint32_t, ListBuilt> listsAt_;
     ListBuilt aggregateRecord_;     // the one being made, while aggregateRecording_
@@ -758,7 +759,8 @@ private:
                       bool array = false, placed = false, ctorZero = false, ctorDefaulted = false, bytesCopied = false, nothrow = false;
                       int init = 0, dslot = -1, cookie = 0;
                       const Type *allocSig = nullptr; int userArgs = 0;      // a placement `new` of the program's operator new
-                      int guardMark = -1; };     // a read's: its 'G' step in frameLog_, given this node at noteParts
+                      int guardMark = -1;        // a read's: its 'G' step in frameLog_, given this node at noteParts
+                      ListBuilt list; };         // `new T{...}` of an aggregate: its members as emitRecordedInit built them
     std::unordered_map<std::uint32_t, NewFacts> newFacts_;
     NewFacts pendingNew_;
     // A dynamic_cast to a pointer, for the SSA lowering (M3b.2): 1 the runtime's walk between the two type_infos, 2 an upcast,
@@ -2304,6 +2306,8 @@ private:
     std::set<const Type *> unionsNamedBy(const Type *cls, const std::set<std::string> &names) const;
     // Whether this class wrote a member initialiser - [dcl.init.aggr]/1.
     bool hasMemberInitialiser(const std::string &tag) const;
+    bool memberDefault(const Type *type, const Member &m, std::vector<Init> &kept);
+    bool holdsMemberDefault(const Type *t) const;
     // [class.ctor]/5: default-initialising a class whose implicit default
     // constructor is deleted - a const or reference member with no initialiser.
     void refuseDeletedDefaultInit(const Type *t, const std::string &name,

@@ -1,6 +1,6 @@
-// The same rule at file scope, where a local's constructor path does not run:
-// this laid the object out as bytes and gave C++14's answer - 5 and 6 - until
-// the check was put on the file-scope path as well.
-struct S { int i = 1; int j = 2; };
+// The same rule at file scope, laid out as constant bytes.
+#include <cstdio>
+struct S { int i = 1; int j = 2; int k = 3; };
 S s = {5, 6};
-int main() { return s.i - 5; }
+S t[2] = { { 7 } };
+int main() { std::printf("%d %d %d %d %d %d\n", s.i, s.j, s.k, t[0].j, t[1].i, t[1].k); return 0; }

@@ -75,6 +75,7 @@ struct ListElement {
 struct ListBuilt {
     std::vector<ListElement> elems; std::string tail; TypeId tailSig; bool tailZeroed, tailDefaulted;
     bool members;     // an aggregate local's members of a class with constructors, in the order the parser built them
+    std::vector<std::pair<const Member *, syntax::NodeId> > defaults;     // members past the list, their own initialisers
     ListBuilt() : tailZeroed(false), tailDefaulted(false), members(false) {}
     bool recorded() const { return !elems.empty() || !tail.empty(); }
 };
@@ -112,6 +113,7 @@ struct NewFacts {
     int cookie;             // an array's cookie: the bytes in front of it holding its count; a `delete[]`'s, read back
     TypeId allocSig;        // a placement `new` of the program's allocation function `symbol`: its type, the size first
     int userArgs;           // and how many placement arguments, the new-expression's first parts
+    ListBuilt list;         // `new T{...}` of an aggregate: its members built as the parser recorded
     NewFacts() : dslot(-1), array(false), placed(false), ctorZero(false), ctorDefaulted(false), bytesCopied(false), init(0),
                  nothrow(false), cookie(0), userArgs(0) {}
 };

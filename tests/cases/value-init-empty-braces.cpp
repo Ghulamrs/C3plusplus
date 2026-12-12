@@ -7,8 +7,8 @@
 // implicit one gets the object zeroed first, so `Implied` sets `b` to 0. That
 // difference is why `{}` is not simply "call the default constructor".
 //
-// `Held` reaches through a member with its own initialiser, which C++11 makes
-// no aggregate: it has an implicit constructor, and value-initialising runs it.
+// `Held` writes a member initialiser, which C++14 leaves an aggregate: the empty
+// list gives `a` its own initialiser and `b` its zero.
 extern "C" int printf(const char *, ...);
 
 struct Plain   { int a; int b; };

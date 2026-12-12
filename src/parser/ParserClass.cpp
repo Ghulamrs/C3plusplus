@@ -2684,6 +2684,42 @@ std::vector<Kept> Parser::memberInitialisers(const std::string &tag,
     return out;
 }
 
+// A member a braced list leaves out takes its own initialiser, read where it was written, in its class's
+// scope - [dcl.init.aggr]/7 as C++14 has it. False where the member writes none.
+bool Parser::memberDefault(const Type *type, const Member &m, std::vector<Init> &kept) {
+    std::map<std::string, std::size_t>::const_iterator it = memberInit_.find(type->tag() + "::" + m.name);
+    if (it == memberInit_.end()) return false;
+    const std::size_t resume = at_;
+    std::vector<Local> outer;
+    outer.swap(locals_);
+    const Type *outerClass = currentClass_;
+    currentClass_ = type;
+    struct Restore {
+        Parser *p; std::size_t at; std::vector<Local> &locals; const Type *cls; std::vector<std::string> ns;
+        ~Restore() { p->at_ = at; p->locals_.swap(locals); p->currentClass_ = cls; p->namespaceStack_ = ns; }
+    } restore{ this, resume, outer, outerClass, namespaceStack_ };
+    namespaceStack_ = lookup_.classNamespacePath(type);
+    at_ = it->second;
+    kept.clear();
+    const std::size_t mark = syntaxTree_.size(), lo = peek().pos;
+    const bool braced = peek().is("{");
+    kept.push_back(parseInitialiser());
+    const syntax::NodeId node = braced ? noteParts(syntax::Kind::Other, "{}", lo, mark, lo)
+                                       : kept.back().value->syntax();
+    if (aggregateRecording_) aggregateRecord_.defaults.push_back(std::make_pair(&m, node));
+    return true;
+}
+
+bool Parser::holdsMemberDefault(const Type *t) const {
+    t = t->unqualified();
+    while (t->isArray()) t = t->pointee()->unqualified();
+    if (!t->isStructOrUnion() || t->tag().empty() || constructedClass(t)) return false;
+    if (hasMemberInitialiser(t->tag())) return true;
+    for (const Member &m : t->members())
+        if (m.declaredIn == nullptr && holdsMemberDefault(m.type)) return true;
+    return false;
+}
+
 bool Parser::memberInitialiser(const std::string &tag, const Type *type,
                                const Member &m, int thisSlot,
                                std::size_t pos, std::vector<Effect> &out) {
@@ -2783,7 +2819,8 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
             const MemberRoot *was = memberRoot_;
             memberRoot_ = &root;
             std::vector<InitStep> path;
-            emitInit(std::string(), path, m.type, in, out);
+            const ListBuilt made = emitRecordedInit(std::string(), path, m.type, in, out);
+            if (made.members) noteListBuilt(static_cast<std::uint32_t>(lo), made);
             memberRoot_ = was;
         }
         locals_.swap(outer);

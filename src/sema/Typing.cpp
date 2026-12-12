@@ -560,7 +560,9 @@ void Typer::expectBraces(syntax::NodeId list, TypeId t, std::uint32_t first) {
     if (!t.valid() || p_.types_.type(t)->isReference()) return;
     const Type &a = *p_.types_.type(t)->unqualified();
     const bool array = a.isArray() && a.pointee() != nullptr;
-    if (!array && !(a.isStructOrUnion() && !p_.hasConstructors(a.tag()) && !a.polymorphic() && a.bases().empty())) return;
+    const bool aggregate = a.isStructOrUnion() && !a.polymorphic() && a.bases().empty() &&
+                           (!p_.hasConstructors(a.tag()) || (p_.isAggregateClass(&a) && p_.tmpl_.memberTemplates_.count(p_.constructorKey(a.tag())) == 0));
+    if (!array && !aggregate) return;
     std::size_t m = 0;
     for (std::uint32_t i = first; i < st.node(list).count; i++) {
         TypeId sub = array ? TypeTable::id(a.pointee()) : TypeId();
@@ -761,6 +763,7 @@ template <class Record> void Typer::copyListBuilt(const Record &r, ListBuilt &ou
     }
     out.tail = r.tail;
     out.members = r.members;
+    out.defaults = r.defaults;
     out.tailSig = TypeTable::id(r.tailSig);
     out.tailZeroed = r.tailZeroed;
     out.tailDefaulted = r.tailDefaulted;
@@ -867,6 +870,7 @@ bool Typer::newFacts(syntax::NodeId id, TypedId typed, NewFacts &out) const {
     out.cookie = f->second.cookie;
     out.allocSig = TypeTable::id(f->second.allocSig);
     out.userArgs = f->second.userArgs;
+    copyListBuilt(f->second.list, out.list);
     return true;
 }
 

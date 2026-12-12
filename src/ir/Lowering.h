@@ -52,6 +52,7 @@ public:
     void setConstructed(std::function<bool(TypeId)> f) { constructed_ = f; }
     void setAssigned(std::function<bool(TypeId)> f) { assigned_ = f; }
     void setDefaultInit(std::function<bool(TypeId, const std::string &)> f) { defaultInit_ = f; }
+    void setTyped(std::function<sema::TypedId(syntax::NodeId)> f) { typed_ = f; }
     // A member's own initialiser as a written constructor's mem-initialiser, typed: by constructor and "class::member".
     void setMemberDefault(std::function<sema::TypedId(const std::string &, const std::string &)> f) { memberDefault_ = f; }
     void setGuarded(std::function<bool(const std::string &)> f) { guarded_ = f; }
@@ -191,7 +192,7 @@ private:
     void aggregateBuilt(ValueId slot, const Type &t, const std::vector<sema::TypedId> &parts, const sema::ListBuilt &lb);
     bool recordedMember(const Type &mt) const;
     void aggregateMember(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next);
-    void aggregateTail(ValueId at0, const Type &t);
+    void aggregateTail(ValueId at0, const Type &t, const Member *m = nullptr);
     Val classValue(sema::TypedId id, const Type &t);
     void forStmt(sema::TypedId id);
     void rangeForStmt(sema::TypedId id);
@@ -493,6 +494,7 @@ private:
     TypeId thisType_;
     std::function<bool(TypeId)> constructed_, assigned_;
     std::function<bool(TypeId, const std::string &)> defaultInit_;
+    std::function<sema::TypedId(syntax::NodeId)> typed_;
     std::function<sema::TypedId(const std::string &, const std::string &)> memberDefault_;
     std::function<bool(const std::string &)> guarded_;
     std::function<bool(const std::string &, sema::StaticGuard &)> staticGuard_;
@@ -548,6 +550,8 @@ private:
     int intoAlloca_ = -1, intoNow_ = -1;        // that alloca; and callTail's, set only as that call's tail is entered
     std::vector<sema::ListElement> aggCtors_;     // recordedAggregate's: each member a constructor builds, the next at aggNext_
     std::size_t aggNext_ = 0;
+    std::vector<std::pair<const Member *, syntax::NodeId> > aggDefaults_;     // and each member its own initialiser builds, the next at aggDefault_
+    std::size_t aggDefault_ = 0;
     bool aggGuards_ = false;                    // aggregateBuilt's: each member with a destructor guarded until the whole is made
     std::size_t aggGuarded_ = 0;
     struct AggLive { std::size_t live; BlockId block; ValueId made; };     // a member's guard in live_, and where its address was made

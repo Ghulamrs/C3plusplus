@@ -478,16 +478,8 @@ void Parser::topLevel(Program &program) {
 
             // **A class with a constructor, at file scope.** This path had no test at
             // all, so the object was laid out as bytes and the constructor never ran.
-            // The braced form is asked first: C++11 makes such a class no aggregate.
             if (arrayClass != nullptr ||
                 (d.type->isStructOrUnion() && !d.type->tag().empty())) {
-                const bool braced = peek().is("=") && peekAt(1).is("{");
-                if (braced && arrayClass == nullptr && hasMemberInitialiser(d.type->tag()))
-                    src_.fail(d.pos, "'" + d.type->describe() + "' writes an "
-                                     "initialiser on a member, so in C++11 it "
-                                     "is not an aggregate and a braced list "
-                                     "cannot initialise it - C++14 changed "
-                                     "that rule and this compiler is C++11");
                 // **Built before main**, [basic.start.init]/2, in the init function and in declaration
                 // order; destroyed at exit in reverse. `extern S s;` alone builds nothing, and an aggregate
                 // from a list is filled member by member below, its members' constructors run there.

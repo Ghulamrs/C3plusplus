@@ -425,10 +425,6 @@ ExprPtr Parser::listTemporaryFrom(const Type *to, Init &in, bool copyList, std::
             return constructTemporary(plain, ctor, std::move(args), in.items.empty() && ctor.implicit, pos, written);
         }
     }
-    if (hasMemberInitialiser(plain->tag()))
-        src_.fail(pos, "'" + plain->describe() + "' writes an initialiser on a member, so in "
-                       "C++11 it is not an aggregate and a braced list cannot initialise it - "
-                       "C++14 changed that rule and this compiler is C++11");
     return aggregateTemporary(plain, in, pos);
 }
 
@@ -1691,14 +1687,17 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     // [expr.new]/15 - a constructor's arguments, or an aggregate or scalar made as `T{...}`.
     const bool braces = peek().is("{");
     const bool bracedList = braces && !peekAt(1).is("}");
+    ListBuilt list;
     if (bracedList) {
         if (array)
             src_.fail(peek().pos, "'new " + made->describe() + "[n]{...}' - a braced list for "
                                   "the elements of 'new[]' is not supported yet; the empty "
                                   "pair value-initialises them");
         Init in = parseInitialiser();
-        if (constructed) listConstructor(made, in, ctorArgs, false, pos);
+        if (constructed && !isAggregateClass(made)) listConstructor(made, in, ctorArgs, false, pos);
         else init = listTemporaryFrom(made, in, false, pos);
+        const std::map<std::uint32_t, ListBuilt>::const_iterator rec = listsAt_.find(static_cast<std::uint32_t>(in.pos));
+        if (rec != listsAt_.end()) list = rec->second;
         hasInit = true;
     } else if (braces) {
         at_ += 2;
@@ -1735,6 +1734,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     pendingNew_.made = made;
     pendingNew_.array = array;
     pendingNew_.init = bracedList ? 3 : !hasInit ? 0 : init ? 2 : 1;
+    pendingNew_.list = list;
     if (nothrow) {      // the tag the first part, as a placement's address is
         pendingNew_.nothrow = true;
         pendingNew_.symbol = nothrowFunction(target_, array, false);

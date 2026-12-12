@@ -182,11 +182,10 @@ ExprPtr Parser::targetFor(const std::string &name,
 }
 
 // [dcl.init.aggr]/1: no constructor the program wrote, no private or protected member, no base, no
-// virtual function, and - in C++11 - no member initialiser. The implicit constructors do not count.
+// virtual function. A member initialiser is allowed, as C++14 allows it. The implicit constructors do not count.
 bool Parser::isAggregateClass(const Type *t) const {
     t = t->unqualified();
-    if (!t->isStructOrUnion() || t->tag().empty() || !t->bases().empty() || t->polymorphic() ||
-        hasMemberInitialiser(t->tag()))
+    if (!t->isStructOrUnion() || t->tag().empty() || !t->bases().empty() || t->polymorphic())
         return false;
     for (const Member &m : t->members())
         if (m.declaredIn == nullptr && m.access != Access::Public) return false;
@@ -268,10 +267,13 @@ Parser::ListBuilt Parser::emitRecordedInit(const std::string &name, std::vector<
     const ListBuilt outerRecord = aggregateRecord_;
     const bool outerRecording = aggregateRecording_;
     aggregateRecord_ = ListBuilt();
-    aggregateRecording_ = leaf->isStructOrUnion() && !constructedClass(leaf) && needsConstruction(leaf);
+    aggregateRecording_ = leaf->isStructOrUnion() && !constructedClass(leaf) && (needsConstruction(leaf) || holdsMemberDefault(leaf));
     emitInit(name, path, type, in, out);
     ListBuilt made;
-    if (aggregateRecording_ && !aggregateRecord_.elems.empty()) { made = aggregateRecord_; made.members = true; }
+    if (aggregateRecording_ && (!aggregateRecord_.elems.empty() || !aggregateRecord_.defaults.empty())) {
+        made = aggregateRecord_;
+        made.members = true;
+    }
     aggregateRecord_ = outerRecord;
     aggregateRecording_ = outerRecording;
     return made;
@@ -280,7 +282,8 @@ Parser::ListBuilt Parser::emitRecordedInit(const std::string &name, std::vector<
 // One record per braces: a body replayed with other bindings that built them otherwise leaves none, so the lowering refuses.
 void Parser::noteListBuilt(std::uint32_t key, const ListBuilt &record) {
     const std::map<std::uint32_t, ListBuilt>::iterator had = listsAt_.find(key);
-    bool same = had != listsAt_.end() && had->second.elems.size() == record.elems.size() && had->second.members == record.members;
+    bool same = had != listsAt_.end() && had->second.elems.size() == record.elems.size() && had->second.members == record.members &&
+                had->second.defaults.size() == record.defaults.size();
     for (std::size_t i = 0; same && i < record.elems.size(); i++) {
         const ListElement &x = had->second.elems[i], &y = record.elems[i];
         same = x.symbol == y.symbol && x.signature == y.signature && x.bytes == y.bytes && x.braced == y.braced &&
@@ -336,6 +339,12 @@ void Parser::initZero(const std::string &name, std::vector<InitStep> &path,
         initConstruct(name, path, type, std::vector<ExprPtr>(), true, pos, out);
         return;
     }
+    if (type->isStructOrUnion() && holdsMemberDefault(type)) {
+        std::vector<Init> none;
+        InitCursor c{ &none, 0 };
+        emitAggregate(name, path, type, c, pos, out);
+        return;
+    }
     if (type->isStructOrUnion()) {
         const std::vector<Member> &members = type->members();
         std::size_t count = type->kind() == Kind::Union
@@ -361,7 +370,7 @@ void Parser::initZero(const std::string &name, std::vector<InitStep> &path,
 // construct, one memset of their bytes, as a member's `= {}` (ParserClass.cpp) and `new T[n]()` are; else false.
 bool Parser::zeroRun(const std::string &name, std::vector<InitStep> &path, const Type *type, long long n, std::vector<Effect> &out) {
     const long long bytes = n * type->size(target_);
-    if (!blockZero_ || bytes <= 64 || needsConstruction(type) || type->isReference()) return false;
+    if (!blockZero_ || bytes <= 64 || needsConstruction(type) || holdsMemberDefault(type) || type->isReference()) return false;
     const Type *voidPtr = types_.pointerTo(types_.get(Kind::Void));
     ExprPtr addr = make_owned<Unary>('&', targetFor(name, path));
     addr->setType(types_.pointerTo(type));
@@ -477,6 +486,7 @@ void Parser::emitAggregate(const std::string &name, std::vector<InitStep> &path,
     std::size_t count = type->kind() == Kind::Union
                       ? (members.empty() ? std::size_t(0) : std::size_t(1))
                       : members.size();
+    std::vector<Init> kept;
     for (std::size_t i = 0; i < count; i++) {
         if (members[i].name.empty()) continue;
         // An anonymous union's members are one slot: the step is the union itself, at its offset, and
@@ -486,8 +496,12 @@ void Parser::emitAggregate(const std::string &name, std::vector<InitStep> &path,
         const bool grouped = members[i].anonUnion != nullptr;
         path.push_back(InitStep{ grouped ? &slot : &members[i], 0 });
         const Type *t = grouped ? members[i].anonUnion : members[i].type;
-        if (c.done()) initZero(name, path, t, pos, out);
-        else          emitFill(name, path, t, c, out);
+        if (!c.done()) emitFill(name, path, t, c, out);
+        else if (grouped || !memberDefault(type, members[i], kept)) initZero(name, path, t, pos, out);
+        else {
+            InitCursor d{ &kept, 0 };
+            emitFill(name, path, t, d, out);
+        }
         path.pop_back();
     }
 }
@@ -709,18 +723,32 @@ void Parser::flattenAggregate(const Type *type, InitCursor &c, int base,
     if (type->isArray()) {
         const Type *elem = type->pointee();
         int step = elem->size(target_);
-        for (long long i = 0; i < type->length() && !c.done(); i++)
-            flattenFill(elem, c, base + static_cast<int>(i) * step, out);
+        const bool defaults = holdsMemberDefault(elem);
+        for (long long i = 0; i < type->length() && (defaults || !c.done()); i++) {
+            if (c.done()) flattenAggregate(elem, c, base + static_cast<int>(i) * step, out);
+            else          flattenFill(elem, c, base + static_cast<int>(i) * step, out);
+        }
         return;
     }
     const std::vector<Member> &members = type->members();
     std::size_t count = type->kind() == Kind::Union
                       ? (members.empty() ? std::size_t(0) : std::size_t(1))
                       : members.size();
-    for (std::size_t i = 0; i < count && !c.done(); i++) {
+    std::vector<Init> kept;
+    for (std::size_t i = 0; i < count; i++) {
         const Member &m = members[i];
         if (m.name.empty()) continue;
         if (m.continuesUnion(i > 0 ? &members[i - 1] : nullptr)) continue;
+        if (c.done()) {
+            if (m.anonUnion != nullptr) continue;
+            if (memberDefault(type, m, kept)) {
+                InitCursor d{ &kept, 0 };
+                flattenFill(m.type, d, base + m.offset, out);
+            } else if (holdsMemberDefault(m.type)) {
+                flattenAggregate(m.type, c, base + m.offset, out);
+            }
+            continue;
+        }
         if (m.anonUnion != nullptr) { flattenFill(m.anonUnion, c, base + m.offset, out); continue; }
         if (m.isBitField())
             src_.fail(c.cur().pos,
@@ -733,8 +761,14 @@ void Parser::flattenAggregate(const Type *type, InitCursor &c, int base,
 void Parser::flattenInit(const Type *type, Init &in, int base,
                          std::vector<GlobalPiece> &out) {
     // The same value-initialisation `emitInit` spells with `initZero`, said the
-    // way a global says it: no pieces at all, which `segmentFor` reads as .bss.
-    if (in.isList && in.items.empty()) return;
+    // way a global says it: no pieces at all, which `segmentFor` reads as .bss. Members' own initialisers are laid.
+    if (in.isList && in.items.empty()) {
+        if (holdsMemberDefault(type)) {
+            InitCursor c{ &in.items, 0 };
+            flattenAggregate(type, c, base, out);
+        }
+        return;
+    }
     if (in.isList && in.items.size() == 1 && type->isArray() && stringInitialiser(in.items[0], type)) {
         flattenInit(type, in.items[0], base, out);     // [dcl.init.string]/1: the literal in braces
         return;
@@ -756,16 +790,6 @@ void Parser::flattenInit(const Type *type, Init &in, int base,
                               ? "an array at file scope needs a braced initialiser"
                               : "a struct or union at file scope needs a braced "
                                 "initialiser");
-        // **The same C++11 rule the local path names, and a program could reach
-        // past it here.** [dcl.init.aggr]/1 makes a class with a member
-        // initialiser no aggregate, so these braces are not aggregate init.
-        if (type->isStructOrUnion() && !type->tag().empty() &&
-            hasMemberInitialiser(type->tag()))
-            src_.fail(in.pos, "'" + type->describe() + "' writes an "
-                              "initialiser on a member, so in C++11 it is not "
-                              "an aggregate and a braced list cannot "
-                              "initialise it - C++14 changed that rule and "
-                              "this compiler is C++11");
         InitCursor c{ &in.items, 0 };
         flattenAggregate(type, c, base, out);
         if (!c.done())
@@ -997,15 +1021,6 @@ Parser::CtorInit Parser::readConstructorInitialiser(const Declared &d) {
             args.push_back(buildInitializerList(ilType, in, d.pos, ci.ilSetup));
             ci.copyInit = true;
             ci.listInit = true;
-        } else if (hasMemberInitialiser(d.type->tag()) &&
-                   onlyImplicitConstructors(d.type->tag())) {
-            src_.fail(d.pos, "'" + d.type->describe() + "' writes an "
-                             "initialiser on a member, so in C++11 it "
-                             "is not an aggregate and a braced list "
-                             "cannot initialise it - C++14 changed "
-                             "that rule and this compiler is C++11. "
-                             "Give the class a constructor, or take "
-                             "the member initialiser off");
         } else {
             const bool copyList = consume("=");
             Init in = parseInitialiser();
