@@ -824,10 +824,14 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
 // a scalar's `{v}` is v ([dcl.init.list]/3) - and any other value is stored in a scalar or elided into an aggregate.
 void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next) {
     if (recordedMember(mt)) { aggregateMember(at0, mt, parts, next); return; }
-    if (aggGuards_ && mt.hasDestructor()) outside("an aggregate's member with a destructor that no constructor builds");
     const sema::TypedId p = parts[next];
+    const bool braces = syn(p).kind == syntax::Kind::Other && text(p) == "{}";
+    // A class with a destructor is walked member by member, each member built as recorded - not copied in whole.
+    const bool walked = mt.isArray() || (mt.isStructOrUnion() && mt.kind() != Kind::Union && (braces ||
+                        tree_.node(p).type == nullptr || tree_.node(p).type->unqualified() != &mt));
+    if (aggGuards_ && mt.hasDestructor() && !walked) outside("an aggregate's member with a destructor that no constructor builds");
     const bool leaf = scalar(mt) || mt.isScopedEnumeration();
-    if (syn(p).kind == syntax::Kind::Other && text(p) == "{}") {
+    if (braces) {
         next++;
         std::vector<sema::TypedId> inner;
         for (std::uint32_t i = 0; i < count(p); i++) inner.push_back(child(p, i));
@@ -1014,7 +1018,8 @@ void Lowering::aggregateTail(ValueId at0, const Type &t, const Member *m) {
         aggregateItem(at0, t, one, next);
         return;
     }
-    if (aggGuards_ && t.hasDestructor() && !recordedMember(t)) outside("an aggregate's member with a destructor that no constructor builds");
+    const bool walked = t.isArray() || (t.isStructOrUnion() && t.kind() != Kind::Union);
+    if (aggGuards_ && t.hasDestructor() && !recordedMember(t) && !walked) outside("an aggregate's member with a destructor that no constructor builds");
     if (aggNext_ >= aggCtors_.size() && aggDefault_ >= aggDefaults_.size()) return;
     if (recordedMember(t)) {
         std::size_t none = 0;
