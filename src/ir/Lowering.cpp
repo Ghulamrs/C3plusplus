@@ -3346,13 +3346,13 @@ void Lowering::returnStmt(sema::TypedId id) {
             leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, result(c)));
             return;
         }
-        if (!rt.isVoid()) outside("a return with no value");
-        leaveHandlers(handlerDepth_, liveFloor_, returnBlock_);
-        return;
+        if (rt.isVoid()) { leaveHandlers(handlerDepth_, liveFloor_, returnBlock_); return; }
+        // otherwise a class with a destructor or a constructor and its copy trivial: the braces' constructor, below
     }
     sema::ListBuilt own;
+    const sema::TypedNode *only = n == 1 ? &tree_.node(child(id, 0)) : nullptr;
     if (rt.isStructOrUnion() && n != 0 && listBuilt_ && listBuilt_(tree_.node(id).syntax, own) && own.members &&
-        (n != 1 || !own.defaults.empty())) {
+        (n != 1 || !own.defaults.empty() || only->type == nullptr || only->type->unqualified() != rt.unqualified())) {
         // [stmt.return]/2 with [dcl.init.aggr]/2: an aggregate built member by member as recorded, in the caller's object
         // where it has a copy of its own, else in a slot of this frame the return copies out.
         std::vector<sema::TypedId> parts;
@@ -3380,11 +3380,18 @@ void Lowering::returnStmt(sema::TypedId id) {
         std::string symbol;
         TypeId sig;
         bool zero = false;
-        const bool built = copiedReturn(rt) ? constructed_ && constructed_(rt.unqualified()->id()) && !rt.unqualified()->hasVirtualBase()
-                                            : constructedClass(rt);
+        const Type &cls = *rt.unqualified();
+        // its bytes the caller's object: a destructor of a class whose copy is trivial runs there once
+        const bool built = copiedReturn(rt) ? constructed_ && constructed_(cls.id()) && !cls.hasVirtualBase()
+                                            : constructedClass(rt) || (rt.isStructOrUnion() && rt.isComplete() && cls.hasDestructor() &&
+                                                                       constructed_ && constructed_(cls.id()) && !cls.hasVirtualBase() &&
+                                                                       buildableLayout(cls, false, true) &&
+                                                                       (handlerDepth_ == 0 || !target_.microsoftNames()));
         if (!rt.isStructOrUnion() || !built || !temporaryBuilt_ ||
-            !temporaryBuilt_(tree_.node(id).syntax, symbol, sig, zero))
+            !temporaryBuilt_(tree_.node(id).syntax, symbol, sig, zero)) {
+            if (n == 0) outside("a return with no value");
             outside("a return of " + std::to_string(n) + " parts");
+        }
         if (copiedReturn(rt)) {     // a copy of its own: the braces' constructor builds the caller's object, never destroyed here
             openFull();
             constructFromList(sret_, symbol, sig, *rt.unqualified(), zero, id, 0);
