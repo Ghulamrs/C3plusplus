@@ -182,10 +182,12 @@ ExprPtr Parser::targetFor(const std::string &name,
 }
 
 // [dcl.init.aggr]/1: no constructor the program wrote, no private or protected member, no base, no
-// virtual function. A member initialiser is allowed, as C++14 allows it. The implicit constructors do not count.
+// virtual function. A member initialiser is allowed, as C++14 allows it, unless -aggregates=c++11 holds to C++11's
+// rule. The implicit constructors do not count.
 bool Parser::isAggregateClass(const Type *t) const {
     t = t->unqualified();
-    if (!t->isStructOrUnion() || t->tag().empty() || !t->bases().empty() || t->polymorphic())
+    if (!t->isStructOrUnion() || t->tag().empty() || !t->bases().empty() || t->polymorphic() ||
+        (!cxx14Aggregates_ && hasMemberInitialiser(t->tag())))
         return false;
     for (const Member &m : t->members())
         if (m.declaredIn == nullptr && m.access != Access::Public) return false;

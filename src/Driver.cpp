@@ -229,6 +229,9 @@ void Driver::usage(char *file) {
         "       -templates=subst makes a function template's specialization from its\n"
         "         body read at the declaration where M8.2's shapes admit it, and\n"
         "         replays the rest (off by default; CXX1_TEMPLATE_SUBST=1 the same)\n"
+        "       -aggregates=c++14, the default, keeps a class whose members write\n"
+        "         initialisers an aggregate a braced list initialises, the one C++14\n"
+        "         rule this compiler takes; -aggregates=c++11 refuses that list\n"
         "       -keep-going[=N] reports up to N errors a file (100 if no N) and goes\n"
         "         on from the next declaration after each; the file still fails\n", file);
 }
@@ -1152,6 +1155,8 @@ bool Driver::parseArguments(int argc, char **argv) {
             checkFold_ = true;
         } else if (std::strcmp(argv[i], "-templates=subst") == 0) {
             templateSubst_ = true;
+        } else if (std::strcmp(argv[i], "-aggregates=c++14") == 0 || std::strcmp(argv[i], "-aggregates=c++11") == 0) {
+            aggregates14_ = argv[i][15] == '4';
         } else if (std::strncmp(argv[i], "-front=", 7) == 0 || std::strncmp(argv[i], "--front=", 8) == 0) {
             std::fprintf(stderr, "%s: %s is gone: the SSA lowering is the only path on x86 (M3b.7)\n", argv[0], argv[i]);
             return false;
@@ -1736,6 +1741,7 @@ bool Driver::compile(const Job &job) {
 
     Parser parser(src, std::move(tokens), types, target, backend_->abi(), job.dialect);
     parser.substituteTemplates(templateSubst_ || std::getenv("CXX1_TEMPLATE_SUBST") != nullptr);
+    parser.cxx14Aggregates(aggregates14_);
     if (checkTemplates_) parser.checkTemplates();
     if (checkFold_) parser.checkFold();
     Program program = parser.parse();

@@ -53,6 +53,7 @@ public:
     const syntax::Tree &syntaxTree() const { return syntaxTree_; }
     // M8.2's switch (-templates=subst): a function specialization built from its body read at the declaration.
     void substituteTemplates(bool on) { tmpl_.substitute_ = on; }
+    void cxx14Aggregates(bool on) { cxx14Aggregates_ = on; }     // -aggregates=: [dcl.init.aggr]/1 as C++14 has it, or C++11
     // -check=templates (M8.1): hold each replayed template body against the first read of it, and say what differed.
     void checkTemplates() { tmpl_.checkBodies_ = true; }
     std::string templatesReport() const { return tmpl_.bodiesReport(); }
@@ -741,6 +742,7 @@ private:
     std::map<std::uint32_t, ListBuilt> listsAt_;
     ListBuilt aggregateRecord_;     // the one being made, while aggregateRecording_
     bool aggregateRecording_ = false;
+    bool cxx14Aggregates_ = true;
     bool blockZero_ = false;        // a local's list being read: its zeroed runs past 64 bytes are one memset (zeroRun)
     // What guardOnce built for one, by its symbol (M3b.2): the guard it named; whether a throw out of the construction aborts
     // it; the constructor that builds it, with its type and the [dcl.init]/8 facts; the destructor's registration.

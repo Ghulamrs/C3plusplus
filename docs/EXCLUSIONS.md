@@ -97,6 +97,13 @@ rather than as a missing feature. The standing rule: when a C++11 feature in
 this table's neighbourhood is built, the version-boundary refusal beside it
 goes in the same commit.
 
+**One C++14 rule is taken, by name** (the owner's decision, 2026-12-13): a class
+whose members write their own initialisers is still an aggregate a braced list
+initialises, [dcl.init.aggr]/1 as C++14 has it. It sits behind
+`-aggregates=c++14`, on by default; `-aggregates=c++11` holds to C++11's rule and
+refuses the list naming the version (`src/parser/ParserExprNew.cpp:301`). Every
+other row below is refused as written.
+
 | written | version | site |
 | --- | --- | --- |
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
@@ -224,7 +231,7 @@ is left:
   `src/parser/ParserTopLevel.cpp:1273`
 - **a braced list among the arguments of an aggregate member's constructor**,
   `B b = { 1, { 2, { 3 } } }` where the member's class has a constructor - each
-  argument is taken as a value. `src/parser/ParserInit.cpp:431`
+  argument is taken as a value. `src/parser/ParserInit.cpp:433`
 - **a `constexpr` object the object fold cannot build** - an array of class
   objects, a pointer or reference member (an address), a bit-field; the fold
   holds an object as its scalar leaves. `src/sema/Constexpr.cpp:952`,
@@ -275,14 +282,14 @@ is left:
 - **`auto &` or `auto *` from a braced list** - only `auto` and `const auto`
   deduce `std::initializer_list` here. `src/parser/ParserTemplate.cpp:1409`
 - **a `std::initializer_list` with static storage made from braces** - its
-  backing array would need static storage too. `src/parser/ParserInit.cpp:1304`
+  backing array would need static storage too. `src/parser/ParserInit.cpp:1306`
 - **a braced member initialiser with values on a reference or an array of a
   class** - a scalar member takes `{v}`, a class or an array of scalars a list
   (M1 L4), and `= {}` and `= {0}` zero an array. `src/parser/ParserType.cpp:1508`
 - **a braced list for an array of a class with a destructor and no
-  constructor** - `src/parser/ParserInit.cpp:1350`,
+  constructor** - `src/parser/ParserInit.cpp:1352`,
   `src/parser/ParserStmt.cpp:250`
-- **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:755`
+- **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:757`
 ## Objects that would run code before `main`
 
 Dynamic initialisation runs - a file-scope object with a constructor, a static
@@ -296,7 +303,7 @@ many, or has no object of its own:
   destroyed element by element. `src/parser/ParserClass.cpp:2068`
 - **a static-duration reference bound to a temporary of an incomplete class, an
   array or void** - [class.temporary]/5's object of static storage is made for a
-  scalar or a complete class only. `src/parser/ParserInit.cpp:1864`
+  scalar or a complete class only. `src/parser/ParserInit.cpp:1866`
 
 ## Expressions
 
@@ -327,11 +334,11 @@ many, or has no object of its own:
 ## `new` and `delete`
 
 - **more than one value in a new-expression** without a constructor -
-  `src/parser/ParserExprNew.cpp:1726`
+  `src/parser/ParserExprNew.cpp:1729`
 - **`new T[n][m]`** - only the first dimension may be given.
-  `src/parser/ParserExprNew.cpp:1644`
+  `src/parser/ParserExprNew.cpp:1647`
 - **`new T[n]{...}`** with values inside - the empty pair value-initialises
-  the elements; `new T{...}` works. `src/parser/ParserExprNew.cpp:1693`
+  the elements; `new T{...}` works. `src/parser/ParserExprNew.cpp:1696`
 
 Plain `new` and `delete`, a class's own `operator new`/`operator delete`, the
 placement forms and `<new>` all work; the entries that said otherwise were
@@ -348,10 +355,10 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
 - **`dynamic_cast` to a reference on x86_64-windows** - a failure throws
   `std::bad_cast`, a class this target neither throws nor catches yet; the
   Itanium targets call `__cxa_bad_cast`. And **to an rvalue reference** on
-  every target. `src/parser/ParserExprNew.cpp:1100`, `src/parser/ParserExprNew.cpp:1097`
+  every target. `src/parser/ParserExprNew.cpp:1100`, `src/parser/ParserExprNew.cpp:1103`
 - **`dynamic_cast` through a class with more than one base, on
   x86_64-windows** - the Microsoft hierarchy is written one base deep; the
-  Itanium targets walk `__vmi_class_type_info`. `src/parser/ParserExprNew.cpp:1199`
+  Itanium targets walk `__vmi_class_type_info`. `src/parser/ParserExprNew.cpp:1202`
 - **catching a pointer by reference** - the runtime hands a handler the pointer
   itself, so catch it by value. `src/parser/ParserStmt.cpp:1722`
 - **throwing a pointer to a function** - it has no `type_info`; the message

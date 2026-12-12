@@ -19,7 +19,7 @@ Draft 2, 2026-10-22. One compiler with the best of cpp11, cppparse and compilerp
 ## 3. Language accepted
 - **R3.1** ISO/IEC 14882:2011 (C++11) complete on the C++03 base; `__cplusplus` is 201103L only when the C++11 suite passes.
 - **R3.2** C90 through the same front end (C layer first, C++ derived from it).
-- **R3.3** Anything not supported, and every C++14/17 feature, is refused by name with a suggested fix.
+- **R3.3** Anything not supported, and every C++14/17 feature, is refused by name with a suggested fix. One C++14 rule is the named exception (owner's decision, 2026-12-13): a class whose members write their own initialisers stays an aggregate a braced list initialises ([dcl.init.aggr]/1 as C++14 has it), behind `-aggregates=c++14`, on by default; `-aggregates=c++11` refuses that list naming the version.
 
 ## 4. Architecture
 - **R4.1** Stages: preprocessor → parser → typed AST → semantic checks → lowering → SSA IR → optimizer → target code → object or assembly.

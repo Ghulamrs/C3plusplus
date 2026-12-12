@@ -297,6 +297,9 @@ bool Parser::onlyImplicitConstructors(const std::string &tag) const {
 Parser::Signature Parser::listConstructor(const Type *plain, Init &in,
                                           std::vector<ExprPtr> &args, bool copyList,
                                           std::size_t pos) {
+    if (!cxx14Aggregates_ && !in.items.empty() && hasMemberInitialiser(plain->tag()) && onlyImplicitConstructors(plain->tag()))
+        src_.fail(pos, "a braced list for '" + plain->describe() + "', whose members write initialisers, is C++14, and this compiler is "
+                       "C++11 under -aggregates=c++11 - the default, -aggregates=c++14, takes it as an aggregate");
     std::vector<std::size_t> where;
     bool braced = false;
     for (std::size_t i = 0; i < in.items.size(); i++) {
