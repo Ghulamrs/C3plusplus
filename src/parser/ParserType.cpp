@@ -425,11 +425,14 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         localOwner = currentFunction_;
         const std::string owner = patternBody_ ? "$read$" + currentFunctionName_ : currentFunctionName_;   // as a read's closure
         std::string qualified = owner + "::" + tag;
+        // A second class of the name in another block of the same function is another class ([class.local]).
         for (int n = 2; ; n++) {
             auto had = localClassOwner_.find(qualified);
-            if (had == localClassOwner_.end() || had->second == localOwner) break;
+            if (had == localClassOwner_.end()) break;
+            if (had->second == localOwner && localClassAt_[qualified] == at_) break;
             qualified = owner + "$" + std::to_string(n) + "::" + tag;
         }
+        localClassAt_[qualified] = at_;
         local = tag;
         tag = qualified;
     }
@@ -464,6 +467,11 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         // global class of the same name, the local scope being asked first.
         type->setLocalName(local);
         type->setLocalOwner(localOwner);
+        std::vector<std::size_t> &named = localClassesNamed_[localOwner + "::" + local];
+        std::size_t index = 0;
+        while (index < named.size() && named[index] != at_) index++;
+        if (index == named.size()) named.push_back(at_);
+        type->setLocalIndex(static_cast<int>(index));
         localClassOwner_[tag] = localOwner;
         if (currentClass_ != nullptr) localClassOuter_[tag] = currentClass_;
         localTypes_[tagKey(classKey, local)] = type;

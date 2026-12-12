@@ -326,6 +326,9 @@ public:
     // class as a template argument was spelled `7main::L` - a colon in a symbol.
     const std::string &localOwner() const { return cls().localOwner_; }
     void setLocalOwner(std::string o) { localOwner_ = std::move(o); }
+    // How many classes of its name the same function defined before it: Itanium's discriminator, Microsoft's scope.
+    int localIndex() const { return cls().localIndex_; }
+    void setLocalIndex(int n) { localIndex_ = n; }
 
     // A class made by instantiating a class template. The name and arguments
     // are kept because the tag - "Box<int,3>" - is the parser's key and not
@@ -607,6 +610,7 @@ private:
     std::string tag_;
     std::string local_;
     std::string localOwner_;
+    int localIndex_ = 0;
     bool inNamespace_ = false;
     std::string displayTag_;
     const Type *enumScope_ = nullptr;
