@@ -9749,7 +9749,7 @@ void Templates::replayMemberTemplate(const TemplateDecl &mt, const std::string &
                p_.memberTemplateDeclOnly_, p_.namespaceStack_ };
     p_.memberTemplateStatic_ = mt.staticMember;
     p_.memberTemplateDeclOnly_ = declOnly;
-    if (mt.outOfLineBody) p_.namespaceStack_ = p_.namespacePathStack(mt.ns);
+    p_.namespaceStack_ = p_.namespacePathStack(mt.ns);
     p_.replayInlineBodies(one);
 }
 
