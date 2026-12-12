@@ -3162,7 +3162,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(cands[k]), ranks.push_back(rank);
     }
     std::size_t picked = 0;
-    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked) : std::string();
+    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked, nullptr, false, true) : std::string();
     if (!ranked.empty()) return ranked;
     if (refs) viable.assign(1, picked);     // [over.ics.ref]: an lvalue of the class bound as it is - identity, no temporary
     const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
@@ -4897,6 +4897,15 @@ static const char *frameStepName(char kind) {
     return "a step the check does not know";
 }
 
+// The scalar a bound call returns by value, the value endFullExpression keeps for the read's dependent call; else null.
+const Type *Templates::keptValue(syntax::NodeId e, const Bound &b) const {
+    const std::map<std::uint32_t, const Type *>::const_iterator m = b.members.find(e.v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator c = b.calls.find(e.v);
+    const Type *t = m != b.members.end() && m->second != nullptr && m->second->isFunction() ? m->second->returns()
+                  : c != b.calls.end() ? p_.lookup_.functions_[c->second].returns : nullptr;
+    return t != nullptr && t->isScalar() ? t->unqualified() : nullptr;
+}
+
 // R5-m: past the replay's nested frames from `j` that the read has not (a constructor template's declaration read while its
 // constructMember ranks, [temp.deduct]): only a run that closes and whose 'q' puts back `size`, the outer frame, is passed over.
 static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t j, int size, int *passed) {
@@ -4944,6 +4953,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         bool flagged = false;
         std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
+        if (r.kind == 'a' && r.serial > 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
+            const Type *v = keptValue(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), *b);
+            if (v != nullptr) r.type = v;
+        }
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
             if (p_.dependentType(u)) return "the return type: a type the binding does not carry";
