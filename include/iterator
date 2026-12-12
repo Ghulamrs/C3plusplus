@@ -3,8 +3,7 @@
 //
 // **The containers include it**, as every library's do, so `std::next(it)` and `v.rbegin()` need
 // no #include of their own - the compiler's own src/ writes both that way (M1, 2026-10-23).
-// What is not here: the category tags beyond what advance asks, the front and positional insert
-// iterators, and the stream iterators.
+// What is not here: the front and positional insert iterators, and the stream iterators.
 #ifndef _CXX1_ITERATOR
 #define _CXX1_ITERATOR
 
@@ -13,6 +12,7 @@
 namespace std {
 
 struct input_iterator_tag {};
+struct output_iterator_tag {};
 struct forward_iterator_tag : input_iterator_tag {};
 struct bidirectional_iterator_tag : forward_iterator_tag {};
 struct random_access_iterator_tag : bidirectional_iterator_tag {};
@@ -134,8 +134,14 @@ template <class Container>
 class back_insert_iterator {
 public:
     typedef Container container_type;
+    typedef void value_type;
+    typedef void reference;
+    typedef void pointer;
+    typedef void difference_type;
+    typedef output_iterator_tag iterator_category;
     explicit back_insert_iterator(Container &c) : c_(&c) {}
     back_insert_iterator &operator=(const typename Container::value_type &v) { c_->push_back(v); return *this; }
+    back_insert_iterator &operator=(typename Container::value_type &&v) { c_->push_back(static_cast<typename Container::value_type &&>(v)); return *this; }
     back_insert_iterator &operator*() { return *this; }
     back_insert_iterator &operator++() { return *this; }
     back_insert_iterator operator++(int) { return *this; }
