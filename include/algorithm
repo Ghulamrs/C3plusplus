@@ -351,6 +351,18 @@ It upper_bound(It from, It to, const T &value) {
     return from;
 }
 
+// **lower_bound - [lower.bound]**: the first element not less than `value`, by halving as upper_bound does.
+template <class It, class T>
+It lower_bound(It from, It to, const T &value) {
+    std::ptrdiff_t n = to - from;
+    while (n > 0) {
+        const std::ptrdiff_t half = n / 2;
+        if (from[half] < value) { from += half + 1; n -= half + 1; }
+        else n = half;
+    }
+    return from;
+}
+
 // reverse, max_element, min_element and remove are std's too: until 1.10 the namespace and the
 // include guard closed above reverse, so these were global and defined again at each #include.
 }  // namespace std
