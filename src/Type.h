@@ -670,6 +670,10 @@ public:
                              RefQual ref = RefQual::None, bool constThis = false);
     // The Nth parameter of the template being mangled.
     const Type *templateParam(int index);
+    // A pack's m-th member in a read made for one length of the pack: a parameter of its own, past every written one.
+    static const int packMemberBase = 1 << 20;
+    const Type *packMember(int param, std::size_t m) { return templateParam(packMemberBase + param * 4096 + static_cast<int>(m)); }
+    static bool isPackMember(const Type *t);
     // `auto`, before deduction has replaced it.
     const Type *deducedType();
     // `owner::name`, where owner is a pattern. Interned on the pair.

@@ -1984,7 +1984,10 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     at_++;
     std::vector<ExprPtr> callArgs;
     parseArguments(callArgs);
-    if (patternBody_ && argsDependent_) return zeroOf(dependentResult());
+    if (patternBody_ && argsDependent_) {
+        noteExplicitArgs(overloads[0], listAt);
+        return zeroOf(dependentResult());
+    }
     const std::size_t afterCall = at_;
     std::vector<const Type *> argTypes;
     for (std::size_t i = 0; i < callArgs.size(); i++) argTypes.push_back(tmpl_.deductionArgType(*callArgs[i]));
@@ -2052,6 +2055,26 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     ExprPtr called = completeCall(sig.name, sig.symbol, nullptr, sig.returns, sig.params, sig.variadic, pos, std::move(callArgs));
     noteCallee(kids[0], called.get());
     return note(std::move(called), syntax::Kind::Call, "", pos, kids);
+}
+
+// The written list at `listAt` as types, where every argument is one: the read's record for the call, made at the instantiation.
+void Parser::noteExplicitArgs(const TemplateDecl &decl, std::size_t listAt) {
+    const std::size_t back = at_;
+    std::vector<const Type *> binding;
+    std::vector<long long> values;
+    std::vector<TemplateArg> args;
+    Packs packs;
+    try {
+        Trial trial(this);
+        at_ = listAt;
+        templateArguments(decl, &binding, &values, &args, &packs);
+    } catch (const SubstitutionFailure &) {
+        binding.clear();
+    }
+    at_ = back;
+    bool types = !binding.empty() && binding.size() == args.size();
+    for (std::size_t i = 0; types && i < args.size(); i++) types = args[i].isType && !args[i].isPack && binding[i] != nullptr;
+    if (types) explicitAt_[listAt] = binding;
 }
 
 void Parser::refuseTemplateId() {

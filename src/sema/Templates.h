@@ -28,11 +28,11 @@ class Templates {
 public:
     explicit Templates(Parser &p) : p_(p) {}
 
-    // Try every function template named `name` against these argument types,
-    // instantiating each that deduces - a substitution failure just drops that
-    // one.
+    // Every overload that deduces against these argument types is instantiated, a substitution failure dropping it;
+    // `written` an explicit list's types ([temp.arg.explicit]/3), `made` each specialization's symbol.
     void instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
-                                    const std::vector<const Type *> &argTypes, std::size_t pos);
+                                    const std::vector<const Type *> &argTypes, std::size_t pos,
+                                    const std::vector<const Type *> *written = nullptr, std::vector<std::string> *made = nullptr);
     // The function templates a call of `name` names, [basic.lookup.qual] and [basic.lookup.unqual]:
     // the nearest namespace declaring one - or the one a qualifier names - in `*ns`; else every one.
     // A `scope` is the namespace a qualifier resolved to, absolute: `m` for `m::twice(2)`.
@@ -451,6 +451,7 @@ public:
     std::string scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                            std::size_t *chosen);                                   // `order::less(x)`, `KeyOf::get(x)`: a static (R5-c)
     std::string templateCandidates(syntax::NodeId call, const Substituted &s);    // a function template deduced at the instantiation
+    std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written);
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
@@ -476,6 +477,14 @@ public:
     std::string dependentArgumentCause(syntax::NodeId call) const;  // R5-c's census: why such a call's callee is not a dependent name
     void callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
+    // A body over a type pack read again for one length of it (readArity), kept by arityKey: the pack's members
+    // packMember(i, m), the function parameter pack as many parameters. `arity_` and `readShift_` hold while it reads.
+    static std::size_t arityKey(std::size_t start, std::size_t n) { return start | (n + 1) << 40; }
+    std::size_t readArity(const TemplateDecl &decl, const Packs &packs);
+    std::size_t readAt(const Specialization &sp) const;
+    const Packs *arity_ = nullptr;
+    std::size_t readShift_ = 0;
+    std::set<std::size_t> arityTried_;
     std::map<std::string, int> substCensus_;                     // -check=templates under -templates=subst: covered, replayed by reason
     // M8.3: a class template's or a partial's class read at the declaration, by the token its body is read from.
     std::map<std::size_t, const Type *> readClass_;

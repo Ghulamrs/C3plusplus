@@ -104,7 +104,7 @@ census)
         probe template-subst-classarg $how "-check=templates replay (20): substituted with no replay"
         probe template-subst-nontype $how "-check=templates replay (6): substituted with no replay"
         probe template-subst-bound $how "-check=templates replay (7): substituted with no replay"
-        probe template-subst-fwd $how "-check=templates replay (11): substituted with no replay"
+        probe template-subst-fwd $how "-check=templates replay (13): substituted with no replay"
         probe template-subst-fwdclass $how "-check=templates replay (8): substituted with no replay"
         probe template-subst-cast $how "-check=templates replay (7): substituted with no replay"
         probe template-subst-castptr $how "-check=templates replay (8): substituted with no replay"
@@ -131,9 +131,8 @@ census)
     probe template-subst-classarg check "-check=templates frame (20): equal"
     probe template-subst-nontype check "-check=templates made (6): equal"
     probe template-subst-bound check "-check=templates made (7): equal"
-    probe template-subst-fwd check "-check=templates made (11): equal"
-    probe template-subst-fwd check "-check=templates subst (1): replayed: an explicit-argument call of a function template, which the replay specializes; its callee a dependent name"
-    probe template-subst-fwd check "-check=templates subst (2): replayed: an explicit-argument call of a function template, which the replay specializes; its callee a qualified name, unresolved"
+    probe template-subst-fwd check "-check=templates made (13): equal"
+    probe template-subst-fwd check "-check=templates subst (2): replayed: a deduced call of a function over a class, a default, or a reference that binds no local as it is"
     probe template-subst-fwdclass check "-check=templates made (8): equal"
     probe template-subst-cast check "-check=templates made (7): equal"
     probe template-subst-cast check "-check=templates subst (1): replayed: a cast to its operand's own type, which the replay records as its operand; C-style to a scalar"
@@ -215,6 +214,8 @@ census)
         probe template-subst-arrowmember $arch "-check=templates replay (56): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapmembervalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapmembervalue.$arch"
         probe template-subst-mapmembervalue $arch "-check=templates replay (64): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-packcall.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-packcall.$arch"
+        probe template-subst-packcall $arch "-check=templates replay (6): substituted with no replay"
     done
     ;;
 bodies)

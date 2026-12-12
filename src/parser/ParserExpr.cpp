@@ -1141,7 +1141,16 @@ ExprPtr Parser::primary(Program *program) {
     const bool scoped = dependentScopeEnd_ == at_ ||
                         (head + 1 < k && tokens_[head + 1].is("::") && boundTypeParams_.count(tokens_[head].text) != 0);
     if (k < at_ && tokens_[k].is("(") && (argGen_ != gen || dynamic_cast<const Call *>(r.get()) != nullptr)) {
-        std::vector<syntax::NodeId> call(1, syntaxTree_.add(syntax::Kind::Name, name, pos));
+        // A dependent explicit-argument call's written list (noteExplicitArgs), placed where templateCall places what it resolves.
+        auto written = explicitAt_.end();
+        for (std::size_t j = start; patternBody_ && argGen_ != gen && j < k && written == explicitAt_.end(); j++)
+            if (tokens_[j].is("<")) {
+                written = explicitAt_.find(j);
+                if (written == explicitAt_.end()) break;
+            }
+        const std::size_t namedAt = written != explicitAt_.end() ? tokens_[written->first - 1].pos : pos;
+        std::vector<syntax::NodeId> call(1, syntaxTree_.add(syntax::Kind::Name, name, namedAt));
+        if (written != explicitAt_.end()) explicitArgs_[call[0].v] = written->second;
         noteCallee(call[0], r.get());
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
@@ -1159,7 +1168,7 @@ ExprPtr Parser::primary(Program *program) {
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
         if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
-        return note(std::move(r), syntax::Kind::Call, "", tokens_[k].pos, call);
+        return note(std::move(r), syntax::Kind::Call, "", written != explicitAt_.end() ? namedAt : tokens_[k].pos, call);
     }
     // `T{a, b}`: a call `{}` of the class, its parts the list's values - only where no value is itself a braced list.
     if (k < at_ && tokens_[k].is("{") && temporaryOf(r.get()).what == Resolved::Temporary && flatBraces(k)) {

@@ -393,7 +393,7 @@ struct PackBinding {
     const Type *valueType = nullptr;
     std::vector<long long> values;
     bool standsForItself() const {
-        return types.size() == 1 && types[0]->kind() == Kind::TemplateParam;
+        return types.size() == 1 && types[0]->kind() == Kind::TemplateParam && !TypeTable::isPackMember(types[0]);
     }
 };
 // What a binding does to the two name tables, and how to put them back.

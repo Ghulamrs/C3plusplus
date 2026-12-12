@@ -2546,8 +2546,7 @@ bool Parser::packParameter(std::vector<const Type *> *types,
     if (pk == packs_.end()) return false;
 
     std::vector<const Type *> members = pk->second.types;
-    const bool pattern = members.size() == 1 &&
-                         members[0]->kind() == Kind::TemplateParam;
+    const bool pattern = pk->second.standsForItself();
     packExpanded_.insert(at_ + nameAt);
     at_ += n;
     for (std::size_t i = 0; i < members.size(); i++) members[i] = wrapPackMember(members[i], wrap);

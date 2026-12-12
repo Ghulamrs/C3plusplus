@@ -803,9 +803,18 @@ static bool unnotedOperand(const DepExpr *e) {
 // Slice 1 covers a free function template over type parameters whose read body makes no call, member access or object:
 // nothing in it waits on [temp.dep.candidate]'s lookup (M8rev M7). Its build is owed; a covered body replays and is counted.
 bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
-    const Specialization &sp = specializations_[i];
+    const Specialization sp = specializations_[i];     // a copy: a request below may grow specializations_
     if (sp.explicitly) return *why = "replayed: an explicit specialization", false;
+    const std::size_t at = readAt(sp);
+    if (at != sp.start) {     // a type pack: its length's read, made at need
+        const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(sp.name);
+        const TemplateDecl *decl = nullptr;
+        for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++)
+            if (t->second[k].afterParams == sp.start) decl = &t->second[k];
+        if (decl == nullptr || readArity(*decl, sp.packs) != at) return *why = "replayed: a pack or template parameter, bound by name", false;
+    }
     for (std::size_t q = 0; q < sp.params.size(); q++) {
+        if (sp.params[q].isPack && at != sp.start) continue;
         if (sp.params[q].isPack || sp.params[q].isTemplate) return *why = "replayed: a pack or template parameter, bound by name", false;
         const Type *pt = sp.params[q].type != nullptr ? Parser::paramTypeIn(sp.params[q], sp.binding) : nullptr;
         if (pt != nullptr && (pt->unqualified() != p_.types_.get(Kind::Int) || q >= b.values.size()))
@@ -813,6 +822,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     }
     for (std::size_t q = 0; q < b.types.size(); q++) {
         if (q < sp.params.size() && sp.params[q].type != nullptr) continue;     // a non-type parameter: its value, in valueShape
+        if (q < sp.params.size() && sp.params[q].isPack) continue;     // its members, below
         if (!b.types[q].valid()) return *why = "replayed: a type parameter bound to no type", false;
         // A class's locals are built by records keyed on the replay's own nodes (Typer::localBuilt): a class is bound where no
         // object of it is built, copied or destroyed - reached by reference or pointer alone (boundObject, in substShape).
@@ -821,9 +831,16 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
         if (!plain.empty()) return *why = "replayed: a type parameter bound to " + plain, false;
     }
-    const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(sp.start);
+    for (std::size_t q = 0; at != sp.start && q < sp.params.size(); q++)
+        for (std::size_t m = 0; sp.params[q].isPack && m < sp.packs[q].size(); m++) {
+            const Type &bt = *sp.packs[q][m]->unqualified();
+            const Type *to = bt.isReference() && !bt.isRValueReference() ? bt.referent()->unqualified() : nullptr;
+            const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
+            if (!plain.empty()) return *why = "replayed: a pack member bound to " + plain, false;
+        }
+    const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(at);
     if (read == readBody_.end()) return *why = "replayed: no body read at the declaration", false;
-    const std::map<std::size_t, std::size_t>::const_iterator fn = readFnAt_.find(sp.start);
+    const std::map<std::size_t, std::size_t>::const_iterator fn = readFnAt_.find(at);
     bool classByValue = false;     // R5-f (m8r5f4): returnsCopied asks each `return` once the binding is made
     for (std::size_t q = 0; q < b.types.size() && fn != readFnAt_.end(); q++)
         classByValue = classByValue || (readFns_[fn->second].returns() != nullptr && b.types[q].valid() &&
@@ -834,6 +851,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     made.read = read->second;
     for (std::size_t q = 0; q < b.types.size(); q++) {
         if (q < sp.params.size() && sp.params[q].type != nullptr) continue;
+        if (q < sp.params.size() && sp.params[q].isPack) {
+            for (std::size_t m = 0; at != sp.start && m < sp.packs[q].size(); m++)
+                made.s.from.push_back(p_.types_.packMember(static_cast<int>(q), m)), made.s.to.push_back(sp.packs[q][m]);
+            continue;
+        }
         made.s.from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         made.s.to.push_back(p_.types_.type(b.types[q]));
     }
@@ -859,7 +881,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     castsHeld_ = &casts;
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
-    const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(sp.start);
+    const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(at);
     returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_, *const outerReturned = returnsConverted_;
     convertsHeld_ = returnsConverted_ = &made.converts;
@@ -1292,8 +1314,12 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
 // deduces them (deduceTemplateArguments); the specialization is requested once the body's shape is known (requestCall).
 std::string Templates::templateCandidates(syntax::NodeId call, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
-    const std::string written = st.text(st.child(call, 0));
-    if (written.find('<') != std::string::npos) return "an explicit-argument call of a function template, which the replay specializes";
+    const std::string spelled = st.text(st.child(call, 0)), written = spelled.substr(0, spelled.find('<'));
+    std::vector<const Type *> explicitTypes;
+    if (written != spelled) {
+        const std::string why = explicitUnder(call, s, &explicitTypes);
+        if (!why.empty()) return why;
+    }
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(call, s, nullptr, &argTypes);
     if (!why.empty()) return why;      // DeducedCall where an argument is a call: deduced as it is requested
@@ -1306,9 +1332,23 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
         std::vector<long long> values;
         Packs packs;
         std::string ignored;
-        if (deduceTemplateArguments(reached[k], argTypes, &binding, &values, &packs, &ignored)) return DeducedCall;
+        if (explicitTypes.size() > reached[k].params.size()) continue;
+        if (!explicitTypes.empty()) binding = explicitTypes, binding.resize(reached[k].params.size(), nullptr), values.assign(reached[k].params.size(), 0);
+        if (deduceTemplateArguments(reached[k], argTypes, &binding, &values, &packs, &ignored, explicitTypes.size())) return DeducedCall;
     }
     return "a call no function template it reaches deduces for, which the replay resolves or refuses";
+}
+
+// [temp.arg.explicit]: a call's written list, each type the read noted under `s` - none dependent after it - or why not.
+std::string Templates::explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written) {
+    const std::unordered_map<std::uint32_t, std::vector<const Type *> >::const_iterator e = p_.explicitArgs_.find(p_.syntaxTree_.child(call, 0).v);
+    if (e == p_.explicitArgs_.end()) return "an explicit-argument call of a function template, which the replay specializes";
+    for (const Type *t : e->second) {
+        const Substitution u = need(s, t);
+        if (!u.carried() || u.type == nullptr || p_.dependentType(u.type)) return "an explicit-argument call whose written types the binding does not carry";
+        written->push_back(u.type);
+    }
+    return std::string();
 }
 
 // What a type parameter bound to `t` reaches: the class or scalar itself, or what an lvalue reference to one refers to.
@@ -1372,7 +1412,15 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
                                    const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const syntax::Tree &st = p_.syntaxTree_;
     const bool binary = st.node(call).kind == syntax::Kind::Binary;     // R5-d: an operator a template deduces for (boundOperator)
-    const std::string written = binary ? "operator" + st.text(call) : st.text(st.child(call, 0));
+    const std::string spelled = binary ? "operator" + st.text(call) : st.text(st.child(call, 0));
+    const std::string written = binary ? spelled : spelled.substr(0, spelled.find('<'));
+    std::vector<const Type *> explicitTypes;
+    std::vector<std::string> made;
+    if (written != spelled) {
+        const std::string why = explicitUnder(call, s, &explicitTypes);
+        if (!why.empty()) return why;
+    }
+    const bool listed = written != spelled;
     const std::string::size_type cut = written.rfind("::");
     const std::string name = cut == std::string::npos ? written : written.substr(cut + 2);
     std::string scope = cut == std::string::npos ? std::string() : written.substr(0, cut), named;
@@ -1406,13 +1454,18 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
         chose = operatorChosen(name, given[0], given[1], true, chosen, &member);
     } else {
         const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
-        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc);
+        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc, listed ? &explicitTypes : nullptr, listed ? &made : nullptr);
         requesting_ = wasRequesting;
         const std::string key = p_.templateCallKey(name, named, templates_[name]);
+        // [temp.arg.explicit]: the written list picks among the specializations it made, not the name's whole set.
+        for (std::size_t m = 0; listed && m < made.size(); m++)
+            for (std::size_t i = p_.lookup_.functions_.size(); i-- > 0;)
+                if (p_.lookup_.functions_[i].symbol == made[m]) { merged.push_back(i); break; }
         // The door's set as its resolveOverload looks it up there: the key's, the unnamed namespace's and ADL's ([basic.lookup.argdep]).
         const std::string looked = p_.overload_.lookupName(key, given, nullptr);
         const std::string unqualified = cut == std::string::npos ? name : std::string();
-        set = memberTemplates_.count(looked) != 0 ? nullptr : p_.overload_.candidateSet(looked, key, given, nullptr, &merged, unqualified);
+        if (listed) set = merged.empty() ? nullptr : &merged;
+        else set = memberTemplates_.count(looked) != 0 ? nullptr : p_.overload_.candidateSet(looked, key, given, nullptr, &merged, unqualified);
     }
     p_.namespaceStack_ = wasStack, p_.replayingInline_ = wasInline;
     p_.instantiationKey_ = wasKey, p_.instantiationOf_ = wasOf, p_.instantiationDisplay_ = wasDisplay, p_.instantiationDepth_ = wasDepth;
@@ -3969,7 +4022,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::size_t q = 0; q < scoped.size(); q++) asked = asked || scoped[q] == id.v || p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v == id.v;
         for (std::size_t q = 0; q < functors.size(); q++) asked = asked || functors[q] == id.v;
         for (std::size_t q = 0; castsHeld_ != nullptr && q < castsHeld_->size(); q++)     // a temporary asked again once its arguments are chosen
-            asked = asked || p_.syntaxTree_.child(syntax::NodeId((*castsHeld_)[q]), 0).v == id.v;
+            asked = asked || (*castsHeld_)[q] == id.v || p_.syntaxTree_.child(syntax::NodeId((*castsHeld_)[q]), 0).v == id.v;
         asked = asked || std::find(pointerCalls.begin(), pointerCalls.end(), id.v) != pointerCalls.end();
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end() ||
                 std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();
@@ -4574,7 +4627,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
     SubstitutionFailure raise;      // R4-a: the read's first name found nowhere, raised after the restore
     std::vector<const Type *> binding;
     for (std::size_t i = 0; i < params.size(); i++) {
-        binding.push_back(p_.types_.templateParam(static_cast<int>(i)));
+        binding.push_back(arity_ != nullptr && params[i].isPack ? nullptr : p_.types_.templateParam(static_cast<int>(i)));
     }
     const std::size_t mark = p_.syntaxTree_.size(), resume = p_.at_;
     bool tallied = false;
@@ -4630,7 +4683,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         try {
             Parser::Trial trial(&p_);
             const std::vector<long long> values(binding.size(), 0);
-            if (door == ReadFunction || door == ReadAlias || door == ReadMember) bindTemplateParameters(params, binding, values, Packs(), &undo);
+            if (door == ReadFunction || door == ReadAlias || door == ReadMember)
+                bindTemplateParameters(params, binding, values, arity_ != nullptr ? *arity_ : Packs(), &undo);
             p_.patternOnly_ = p_.patternBody_ = p_.patternUses_ = true;
             p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
             p_.current_ = &pattern;
@@ -4638,9 +4692,10 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 p_.at_ = decl.afterParams;
                 reentered("jump: a function template's definition");
                 struct LogBack { Parser *p; std::vector<FrameEvent> *was; ~LogBack() { p->frameLog_ = was; } } logBack = { &p_, p_.frameLog_ };
-                if (substitute_ && outermost) { readFrames_[decl.afterParams].clear(); p_.frameLog_ = &readFrames_[decl.afterParams]; }
+                const std::size_t key = decl.afterParams + readShift_;
+                if (substitute_ && outermost) { readFrames_[key].clear(); p_.frameLog_ = &readFrames_[key]; }
                 p_.topLevel(pattern);
-                if (substitute_ && outermost && !pattern.functions.empty()) keepRead(decl.afterParams, pattern.functions.back());     // the definition: what else the read writes is data
+                if (substitute_ && outermost && !pattern.functions.empty()) keepRead(key, pattern.functions.back());     // the definition: what else the read writes is data
             } else if (door == ReadMember) {
                 const std::vector<TemplateArg> args = argumentsFromBinding(params, binding, values, Packs(params.size()));
                 const std::string display = specializationKey(decl.isConstructor ? decl.ownerLocal : decl.name, args);
@@ -4803,13 +4858,57 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         return;
     }
     const std::size_t at = door == ReadPartial ? decl.partials[which].bodyAt : door == ReadOutOfLine ? decl.outOfLine[which].start :
-                           door == ReadAlias ? decl.aliasAt : decl.afterParams;
+                           door == ReadAlias ? decl.aliasAt : decl.afterParams + readShift_;
     if (raise.lookup) {     // inside an outer read, that read's to raise; at top level the program's error
         readRaised_++;
         p_.src_.failLookup(raise.pos, raise.why + " (in the definition of the template '" + decl.name + "', [temp.res]/" +
                                       (raise.body ? "8)" : "10)"), true);
     }
     if (!tallied) tallyRead(door, mark, why, door != ReadAlias, at);
+}
+
+// A function template over a type pack, read again for the pack's length in `packs`: each member a parameter of its own
+// (packMember), so its expansions are written out as the single pattern read cannot write them. Its census left as it was.
+std::size_t Templates::readArity(const TemplateDecl &decl, const Packs &packs) {
+    std::size_t pack = decl.params.size();
+    for (std::size_t i = 0; i < decl.params.size(); i++)
+        if (decl.params[i].isPack) {
+            if (pack != decl.params.size() || decl.params[i].type != nullptr || decl.params[i].isTemplate || i >= packs.size()) return 0;
+            pack = i;
+        }
+    if (pack == decl.params.size()) return 0;
+    const std::size_t key = arityKey(decl.afterParams, packs[pack].size());
+    if (readBody_.count(key) != 0) return key;
+    if (!arityTried_.insert(key).second || p_.patternUses_) return 0;
+    Packs members(decl.params.size());
+    for (std::size_t m = 0; m < packs[pack].size(); m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+    std::vector<std::vector<syntax::NodeId> > hadRead;
+    std::vector<long> hadTally;
+    std::vector<std::map<std::string, int> > hadUnread;
+    for (int d = 0; d < ReadDoors; d++) {
+        hadRead.push_back(declRead_[d]);
+        hadTally.push_back(declTally_[d][0]);
+        hadUnread.push_back(declUnread_[d]);
+    }
+    const std::pair<std::size_t, std::size_t> hadNotes = p_.syntaxTree_.noted();
+    arity_ = &members, readShift_ = key - decl.afterParams;
+    readDeclaration(decl, ReadFunction);
+    arity_ = nullptr, readShift_ = 0;
+    for (int d = 0; d < ReadDoors; d++) {
+        declRead_[d] = hadRead[static_cast<std::size_t>(d)];
+        declTally_[d][0] = hadTally[static_cast<std::size_t>(d)];
+        declUnread_[d] = hadUnread[static_cast<std::size_t>(d)];
+    }
+    p_.syntaxTree_.forget(hadNotes);
+    return readBody_.count(key) != 0 ? key : 0;
+}
+
+// Where a specialization's read is kept: its pack's length's (readArity), else the template's one read.
+std::size_t Templates::readAt(const Specialization &sp) const {
+    for (std::size_t q = 0; q < sp.params.size(); q++)
+        if (sp.params[q].isPack && sp.params[q].type == nullptr && !sp.params[q].isTemplate && q < sp.packs.size())
+            return arityKey(sp.start, sp.packs[q].size());
+    return sp.start;
 }
 
 // The member templates registered under `tag` and defined in its class.
@@ -5327,10 +5426,10 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         locals.back().serial = r.serial;
         if (t->isReference()) locals.back().declared = t;
     }
-    const std::map<std::size_t, std::size_t>::const_iterator at = readFnAt_.find(sp.start);
+    const std::map<std::size_t, std::size_t>::const_iterator at = readFnAt_.find(readAt(sp));
     const Function *f = at != readFnAt_.end() ? &readFns_[at->second] : nullptr;
     // A reference return is emitted as a pointer (emittedReturn): substituted as written, so `T &&` or `T` with T = U & is U *.
-    const std::map<std::size_t, syntax::NodeId>::const_iterator body = readBody_.find(sp.start);
+    const std::map<std::size_t, syntax::NodeId>::const_iterator body = readBody_.find(readAt(sp));
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator written =
         body != readBody_.end() ? p_.declaredReturns_.find(body->second.v) : p_.declaredReturns_.end();
     const Type *as = written != p_.declaredReturns_.end() && written->second != nullptr ? substitute(s, written->second, At{ p_.at_ }).type
@@ -5502,12 +5601,12 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     int raised = 0;
     std::vector<int> laid;
     const bool guarded = guards != nullptr && !guards->empty();
-    std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[sp.start], guards->size()) : readFrames_[sp.start];
+    std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[readAt(sp)], guards->size()) : readFrames_[readAt(sp)];
     const std::map<std::string, Bound>::const_iterator b = bound_.find(sp.symbol);
     *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid, b != bound_.end() ? &b->second : nullptr);
     if (!why->empty()) return *why = "the frame: " + *why, false;
     // m8r5e11: [except.spec]/9's wrap, as wrapUp lays it where the body has no pads - its pointer slot, then the frame laid again
-    const bool wraps = member != nullptr && b != bound_.end() && throwsWrapped(b->second, sp.start, guarded);
+    const bool wraps = member != nullptr && b != bound_.end() && throwsWrapped(b->second, readAt(sp), guarded);
     if (wraps && !(*why = layFrame(frame = guardedFrame(frame, 1), std::vector<FrameEvent>(), s, startAlign, &raised, &laid, &b->second)).empty())
         return *why = "the frame: " + *why, false;
     std::vector<Function> own;
@@ -6305,7 +6404,7 @@ void Templates::instantiatePending() {
                     if (bound != bound_.end()) {
                         int raised = 0;
                         std::vector<int> laid;
-                        std::string apart = layFrame(readFrames_[sp.start], replayed, bound->second.s, startAlign, &raised, &laid, &bound->second);
+                        std::string apart = layFrame(readFrames_[readAt(sp)], replayed, bound->second.s, startAlign, &raised, &laid, &bound->second);
                         const std::map<std::string, int>::const_iterator has = p_.frameAligns_.find(sp.symbol);
                         const int alignHas = has != p_.frameAligns_.end() ? has->second : 0;
                         if (apart.empty() && std::max(alignHad, raised) != alignHas) apart = "the frame's alignment";
@@ -6316,7 +6415,7 @@ void Templates::instantiatePending() {
                         std::size_t at = made.size();
                         while (apart.empty() && at-- > 0 && made[at].symbol() != sp.symbol) {}
                         std::vector<Function> own;
-                        const std::string fromRead = apart.empty() && at < made.size() ? madeFromRead(sp, bound->second.s, readFrames_[sp.start], laid, &own) : std::string();
+                        const std::string fromRead = apart.empty() && at < made.size() ? madeFromRead(sp, bound->second.s, readFrames_[readAt(sp)], laid, &own) : std::string();
                         if (apart.empty() && at < made.size()) {
                             const std::string shell = shellApart(own.back(), made[at]);
                             shellCensus_[shell.empty() ? "equal" : "differ: " + shell]++;
@@ -9926,7 +10025,8 @@ bool Templates::trialAgain(std::size_t start, const std::vector<const Type *> &b
 }
 
 void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
-                                        const std::vector<const Type *> &argTypes, std::size_t pos) {
+                                        const std::vector<const Type *> &argTypes, std::size_t pos,
+                                        const std::vector<const Type *> *written, std::vector<std::string> *made) {
     for (std::size_t k = 0; k < overloads.size(); k++) {
         const TemplateDecl &decl = overloads[k];
         const DoorAt trialDoor(this, "SFINAE trial");
@@ -9935,8 +10035,11 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
         Packs packs;
         std::string why;
         const long defaultsBefore = deducedDefaults_;
+        const std::size_t explicitCount = written != nullptr ? written->size() : 0;
+        if (explicitCount > decl.params.size()) continue;
+        if (written != nullptr) binding = *written, binding.resize(decl.params.size(), nullptr), values.assign(decl.params.size(), 0);
         if (!deduceTemplateArguments(decl, argTypes, &binding, &values, &packs,
-                                     &why))
+                                     &why, explicitCount))
             continue;
         const std::vector<TemplateArg> args = argumentsFromBinding(decl.params, binding, values, packs);
         const std::string shape = trialShape(decl, deducedDefaults_ != defaultsBefore);
@@ -9959,6 +10062,7 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
                 if (!declare) {
                     fellBack();
                     const Parser::Signature &read = p_.instantiate(decl, binding, values, args, pos, packs);
+                    if (made != nullptr) made->push_back(read.symbol);
                     if (checkBodies_ && !folded.empty()) valueHeld(folded, true);
                     if (!failed.empty()) sfinaeReport_["held: differ: substituted a failure, the replay formed it"]++;
                     if (formed != nullptr) sfinaeReport_[formedHeld(decl, formed, read)]++;
@@ -9966,7 +10070,8 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
             }
             if (declare) {
                 const Diagnosed quiet(&p_.src_);     // [temp.deduct]/8 still: a name the linker cannot hold drops the candidate
-                p_.instantiate(decl, binding, values, args, pos, packs, formed);
+                const std::string symbol = p_.instantiate(decl, binding, values, args, pos, packs, formed).symbol;
+                if (made != nullptr) made->push_back(symbol);
             }
         } catch (const SubstitutionFailure &f) {
             fellBack();
