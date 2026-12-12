@@ -176,6 +176,12 @@ census)
         probe template-subst-packmember $how "-check=templates sfinae trial (2): substituted: formed, declared from the substituted signature"
     done
     probe template-subst-packmember check "-check=templates sfinae trial (2): held: a member template formed as the replay read it"
+    # An `auto` local of a class with a destructor: made equal to its replay, frame and landing pads, on both ABIs.
+    for arch in x86_64-linux x86_64-windows; do
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-autodtor.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-autodtor.$arch"
+        probe template-subst-autodtor $arch "-check=templates frame (2): equal"
+        probe template-subst-autodtor $arch "-check=templates made (2): equal"
+    done
     # A converting constructor template of a class template, made from the read under both layers, on both ABIs.
     for arch in x86_64-linux x86_64-windows; do
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-convertingmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-convertingmember.$arch"
