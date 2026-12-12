@@ -270,7 +270,7 @@ Parser::ListBuilt Parser::emitRecordedInit(const std::string &name, std::vector<
     aggregateRecording_ = leaf->isStructOrUnion() && !constructedClass(leaf) && (needsConstruction(leaf) || holdsMemberDefault(leaf));
     emitInit(name, path, type, in, out);
     ListBuilt made;
-    if (aggregateRecording_ && (!aggregateRecord_.elems.empty() || !aggregateRecord_.defaults.empty())) {
+    if (aggregateRecording_ && (!aggregateRecord_.elems.empty() || !aggregateRecord_.defaults.empty() || holdsMemberDefault(leaf))) {
         made = aggregateRecord_;
         made.members = true;
     }

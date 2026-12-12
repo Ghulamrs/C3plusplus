@@ -551,6 +551,7 @@ private:
     std::vector<sema::ListElement> aggCtors_;     // recordedAggregate's: each member a constructor builds, the next at aggNext_
     std::size_t aggNext_ = 0;
     std::vector<std::pair<const Member *, syntax::NodeId> > aggDefaults_;     // and each member its own initialiser builds, the next at aggDefault_
+    bool aggWalk_ = false;     // inside aggregateBuilt: the list's record says how each member is built
     std::size_t aggDefault_ = 0;
     bool aggGuards_ = false;                    // aggregateBuilt's: each member with a destructor guarded until the whole is made
     std::size_t aggGuarded_ = 0;

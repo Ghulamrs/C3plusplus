@@ -771,7 +771,7 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         return;
     }
     // An aggregate recordedAggregate walks may hold members of classes with constructors.
-    const bool walked = (!aggCtors_.empty() || !aggDefaults_.empty()) && t.isStructOrUnion() && t.isComplete() && !t.polymorphic() && !t.hasVirtualBase();
+    const bool walked = aggWalk_ && t.isStructOrUnion() && t.isComplete() && !t.polymorphic() && !t.hasVirtualBase();
     if ((!bytesClass(t) && !walked) || !t.bases().empty()) outside("a braced list reaching a '" + t.describe() + "'");
     for (const Member &m : t.members()) {
         // [dcl.init.aggr]/16: a union takes one value, for its first member.
@@ -907,6 +907,8 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     const std::size_t outerDefault = aggDefault_;
     aggDefaults_ = lb.defaults;
     aggDefault_ = 0;
+    const bool outerWalk = aggWalk_;
+    aggWalk_ = true;
     aggGuards_ = t.hasDestructor();
     aggGuarded_ = 0;
     aggregateInit(slot, t, parts);
@@ -927,6 +929,7 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     aggNext_ = outerNext;
     aggDefaults_ = outerDefaults;
     aggDefault_ = outerDefault;
+    aggWalk_ = outerWalk;
     aggGuards_ = outerGuards;
     aggGuarded_ = outerGuarded;
 }
@@ -3387,7 +3390,7 @@ void Lowering::returnConstructed(sema::TypedId value) {
     Val a;
     ValueId made;
     openFull();     // the value's temporaries die before the return copies its bytes out of a slot of this frame
-    if (constructedTemporary(value)) {
+    if (constructedTemporary(value) || recordedTemporaryNode(value)) {
         a = temporary(value);
     } else if (convertedTemporary(value, rt, false, made)) {
         a = Val(made, tid(*rt.unqualified()));     // [stmt.return]/2: `return it;` into a const_iterator, through its constructor
