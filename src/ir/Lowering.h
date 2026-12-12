@@ -556,9 +556,12 @@ private:
     bool aggGuards_ = false;                    // aggregateBuilt's: each member with a destructor guarded until the whole is made
     std::size_t aggGuarded_ = 0;
     struct AggLive { std::size_t live; BlockId block; ValueId made; };     // a member's guard in live_, and where its address was made
+    struct AggMark { std::size_t live, guarded, agg; };
     std::vector<AggLive> aggLive_;
     bool flagUnder(std::size_t live, BlockId block, ValueId after);
     void moveStore(BlockId block, std::size_t &pos);
+    void madeWhole(std::size_t aggMark);
+    void guardWhole(ValueId at0, const Type &mt, BlockId madeIn, const AggMark &m);
     ValueId elementAt(ValueId base, ValueId i, const Type &et);
     std::size_t liveFloor_;                     // a constructor's built bases and members: below it, kept by a return
     std::function<bool(syntax::NodeId, std::string &, TypeId &, bool &)> temporaryBuilt_;

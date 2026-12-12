@@ -824,6 +824,8 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
 // a scalar's `{v}` is v ([dcl.init.list]/3) - and any other value is stored in a scalar or elided into an aggregate.
 void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next) {
     if (recordedMember(mt)) { aggregateMember(at0, mt, parts, next); return; }
+    const AggMark mark = { live_.size(), aggGuarded_, aggLive_.size() };
+    const BlockId madeIn = cur_;
     const sema::TypedId p = parts[next];
     const bool braces = syn(p).kind == syntax::Kind::Other && text(p) == "{}";
     // A class with a destructor is walked member by member, each member built as recorded - not copied in whole.
@@ -848,6 +850,7 @@ void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema
         std::size_t k = 0;
         aggregateFill(at0, mt, inner, k);
         if (k != inner.size()) outside("a braced list with values past its aggregate");
+        guardWhole(at0, mt, madeIn, mark);
         return;
     }
     if (leaf) {
@@ -870,6 +873,7 @@ void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema
         return;
     }
     aggregateFill(at0, mt, parts, next);     // brace elision: the value reaches into the member
+    guardWhole(at0, mt, madeIn, mark);
 }
 
 // [dcl.init.aggr]/2 for an aggregate whose members' classes have constructors, as the parser recorded building each
@@ -914,13 +918,7 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     aggregateInit(slot, t, parts);
     if (aggNext_ != aggCtors_.size() || aggDefault_ != aggDefaults_.size()) outside("an aggregate whose members the parser built otherwise");
     if (aggGuards_ && live_.size() != mark + aggGuarded_) {
-        // [class.temporary]/3: the values' temporaries outlive the list, so each member's guard stays under them, a flag
-        // set where the member's address was made and cleared here, the whole made.
-        if (fullFrom() == kNoFull) outside("an aggregate with a destructor whose members' values leave temporaries");
-        for (const AggLive &g : aggLive_) {
-            if (!live_[g.live].built.valid() && !flagUnder(g.live, g.block, g.made)) outside("an aggregate's member guarded from no address of this block");
-            store(live_[g.live].built, iconst(tid(*types_.get(Kind::Bool)), 0));
-        }
+        madeWhole(0);
     } else if (aggGuards_) {
         closeScope(mark, true);
     }
@@ -932,6 +930,33 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     aggWalk_ = outerWalk;
     aggGuards_ = outerGuards;
     aggGuarded_ = outerGuarded;
+}
+
+// [class.temporary]/3: the values' temporaries outlive the list, so each member's guard from `aggMark` on stays under
+// them, a flag set where the member's address was made and cleared here, the whole made.
+void Lowering::madeWhole(std::size_t aggMark) {
+    if (fullFrom() == kNoFull) outside("an aggregate with a destructor whose members' values leave temporaries");
+    for (std::size_t k = aggMark; k < aggLive_.size(); k++) {
+        const AggLive &g = aggLive_[k];
+        if (!live_[g.live].built.valid() && !flagUnder(g.live, g.block, g.made)) outside("an aggregate's member guarded from no address of this block");
+        store(live_[g.live].built, iconst(tid(*types_.get(Kind::Bool)), 0));
+    }
+}
+
+// [except.ctor]/2: a member class with a destructor, its members placed, is made - its members' guards end and one for
+// the whole takes their place, so a later member's throw runs the member's own destructor.
+void Lowering::guardWhole(ValueId at0, const Type &mt, BlockId madeIn, const AggMark &m) {
+    if (!aggGuards_ || !mt.isStructOrUnion() || mt.kind() == Kind::Union || !mt.hasDestructor()) return;
+    const std::string dtor = destructor_ ? destructor_(mt.id()) : std::string();
+    if (dtor.empty()) return;
+    if (live_.size() == m.live + aggGuarded_ - m.guarded) closeScope(m.live, true);
+    else madeWhole(m.agg);
+    if (live_.size() == m.live) aggGuarded_ = m.guarded;
+    aggLive_.resize(m.agg);
+    guard(at0, mt, dtor);
+    aggGuarded_++;
+    const AggLive g = { live_.size() - 1, madeIn, at0 };
+    aggLive_.push_back(g);
 }
 
 // Whether the next recorded member is one of class `mt`.
@@ -1041,6 +1066,8 @@ void Lowering::aggregateTail(ValueId at0, const Type &t, const Member *m) {
             aggregateTail(result(g), et);
         }
     } else if (t.isStructOrUnion()) {
+        const AggMark mark = { live_.size(), aggGuarded_, aggLive_.size() };
+        const BlockId madeIn = cur_;
         for (const Member &m : t.members()) {
             if (t.kind() == Kind::Union && &m != &t.members().front()) return;
             if (m.type->isReference()) continue;
@@ -1049,6 +1076,7 @@ void Lowering::aggregateTail(ValueId at0, const Type &t, const Member *m) {
             at(g).k = m.offset;
             aggregateTail(result(g), mt, &m);
         }
+        guardWhole(at0, t, madeIn, mark);
     }
 }
 
