@@ -1518,7 +1518,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             if (given[q]->unqualified()->isStructOrUnion() && noConversion(given[q], c)) { unviable = true; break; }
             if (given[q]->unqualified()->isStructOrUnion())
                 return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
-            if (!noOneArgumentTemplate(c))
+            if (!noOneArgumentTemplate(c, true))
                 return what + " beside a candidate over a class that takes a temporary of a scalar, whose constructor templates the read does not ask";
         }
         if (unviable) continue;     // lock_guard's deleted copy over a mutex: no conversion sequence ([over.match.viable]/3)
@@ -1581,13 +1581,18 @@ int Templates::takesOwnClass(std::size_t fn, const std::vector<const Type *> &gi
 
 // No constructor template of `c` takes one argument: each has two parameters or more, no default, no pack (patternPlain), so the
 // replay's instantiateConstructorTemplates for one argument makes none of them.
-bool Templates::noOneArgumentTemplate(const Type *c) const {
+bool Templates::noOneArgumentTemplate(const Type *c, bool scalar) const {
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator it = memberTemplates_.find(Parser::constructorKey(c->tag()));
     for (std::size_t t = 0; it != memberTemplates_.end() && t < it->second.size(); t++) {
         const TemplateDecl &mt = it->second[t];
         bool pack = false;
         for (std::size_t k = 0; k < mt.params.size(); k++) pack = pack || mt.params[k].isPack;
-        if (pack || mt.pattern == nullptr || !mt.patternPlain || mt.pattern->isVariadicFn() || mt.pattern->params().size() < 2) return false;
+        if (pack || mt.pattern == nullptr || !mt.patternPlain || mt.pattern->isVariadicFn()) return false;
+        const Type *first = mt.pattern->params().empty() ? nullptr : mt.pattern->params()[0];
+        if (first != nullptr && first->isReference()) first = first->referent();
+        // [temp.deduct.call]/4: a class template-id parameter deduces from a class argument alone, never from a scalar.
+        if (scalar && first != nullptr && first->unqualified()->isStructOrUnion()) continue;
+        if (mt.pattern->params().size() < 2) return false;
     }
     return true;
 }
@@ -2705,7 +2710,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
                               std::map<std::uint32_t, Deleted> *deletes) {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     const syntax::Node n = p_.syntaxTree_.node(id);
-    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count != 1) return false;
+    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count == 0) return false;
     const Parser::NewFacts &f = i->second;
     if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
         f.ctorZero || f.ctorDefaulted || !f.vectorLoop.empty() ||
@@ -2719,7 +2724,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 0);
     const Signature *c = nullptr;
     // `new T(std::move(v))`: an xvalue of a class, ranked as its type, cv kept ([over.ics.rank]/3.2.3: `V &&` over `const V &`)
-    const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(id, 0).v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator x = n.count == 1 ? calls.find(p_.syntaxTree_.child(id, 0).v) : calls.end();
     const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
     const bool xvalue = xr != nullptr && xr->isRValueReference() && xr->referent()->unqualified()->isStructOrUnion();
     if (xvalue) argTypes.push_back(xr->referent());
@@ -2774,7 +2779,8 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
     for (std::map<std::uint32_t, Deleted>::iterator d = deletes->begin(); d != deletes->end(); ++d) {
         // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' lays the replay's guard on both ABIs (step 31a).
         const syntax::NodeId at(d->first);
-        const bool plain = p_.syntaxTree_.node(at).count == 1;     // `new T(f(v))`, boundClassNew's
+        const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator f = p_.newFacts_.find(at.v);
+        const bool plain = f != p_.newFacts_.end() && f->second.userArgs == 0;     // `new T(f(v))`, `new T(f(a), b)`: boundClassNew's
         if (d->second.made == nullptr && !(plain ? boundClassNew(at, s, calls, deletes) : boundPlaced(at, s, calls, deletes)))
             return "a 'new' in the body; " + newShape(at, s);
     }
@@ -4003,14 +4009,19 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     return std::string("a 'sizeof' in the body") + literalShape(id) + ", its type not complete under the binding";
                 continue;
             }
-            case Kind::New: case Kind::Delete:
+            case Kind::New: case Kind::Delete: {
                 if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes) ||
                     boundClassNew(id, s, *calls, deletes)) continue;
-                if (n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call) {
+                const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator nf = p_.newFacts_.find(id.v);
+                bool held = n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call;
+                for (std::uint32_t c = 0; n.kind == Kind::New && nf != p_.newFacts_.end() && nf->second.userArgs == 0 && c < n.count; c++)
+                    held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call;     // `new T(f(a), b)`
+                if (held) {
                     (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`, `new T(f(v))`: asked again once the requests chose f (placedAfter)
                     continue;
                 }
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
+            }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
             }
@@ -6416,6 +6427,7 @@ void Templates::instantiatePending() {
                         while (apart.empty() && at-- > 0 && made[at].symbol() != sp.symbol) {}
                         std::vector<Function> own;
                         const std::string fromRead = apart.empty() && at < made.size() ? madeFromRead(sp, bound->second.s, readFrames_[readAt(sp)], laid, &own) : std::string();
+                        if (apart.empty() && at < made.size() && guardLaid_ && fromRead.empty()) own.back().setHasLandingPads(true);
                         if (apart.empty() && at < made.size()) {
                             const std::string shell = shellApart(own.back(), made[at]);
                             shellCensus_[shell.empty() ? "equal" : "differ: " + shell]++;

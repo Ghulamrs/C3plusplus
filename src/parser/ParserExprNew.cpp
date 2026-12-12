@@ -1722,7 +1722,8 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             const std::size_t first = peek().pos;
             std::vector<ExprPtr> vals;
             parseArguments(vals);
-            if (vals.size() > 1)
+            // A read's `new T(a, b)` over a type parameter: a constructor's arguments under a class binding (Templates::boundClassNew).
+            if (vals.size() > 1 && !(patternBody_ && dependentType(made)))
                 src_.fail(first, "more than one value in a new-expression "
                                  "needs a constructor, which is not "
                                  "supported yet");
@@ -1948,10 +1949,13 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     std::string temp = ".new" + std::to_string(newTemps_++);
     // A read's `new (p) T(x)` (over a dependent `p`, the program's allocation function): where a bound constructor not noexcept
     // arms the guard and its block lays the pad's slot (Templates::layFrame's 'G' and 'H').
-    if (patternBody_ && frameLog_ != nullptr && !array && (pendingNew_.placed || pendingNew_.userArgs == 1)) {
+    // And a read's `new T(v)` of a type parameter by the global allocation function, as the class read's own (bound a class).
+    const bool global = !pendingNew_.placed && pendingNew_.userArgs == 0 && pendingNew_.why.empty() && !pendingNew_.nothrow &&
+                        pendingNew_.init == 2 && dependentType(made) && !made->isStructOrUnion();
+    if (patternBody_ && frameLog_ != nullptr && !array && (pendingNew_.placed || pendingNew_.userArgs == 1 || global)) {
         pendingNew_.guardMark = static_cast<int>(frameLog_->size());
         logFrame('G', types_.intType(), 0, frameSize_, 0, nullptr, false, placedGroup_);
-        placedHere_ = true;
+        if (!global || !target_.microsoftNames()) placedHere_ = true;     // wrapMsCleanups lays no exception pointer for it
     }
 
     ExprPtr held(Var::local(temp, slot));

@@ -458,7 +458,7 @@ public:
                            std::size_t *chosen, const std::vector<bool> *nulls = nullptr,     // Overload::bestViable, or why not
                            bool losersBuilt = false, bool ownLoser = false);     // a converting constructor may make a loser viable
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
-    bool noOneArgumentTemplate(const Type *c) const;     // true: no constructor template of c takes one argument
+    bool noOneArgumentTemplate(const Type *c, bool scalar = false) const;     // true: none takes one argument (a scalar one)
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
     bool noConversion(const Type *g, const Type *c) const;     // true: no user-defined conversion makes a class c of a class g
     int takesOwnClass(std::size_t fn, const std::vector<const Type *> &given, const Type **own = nullptr) const;     // own-class params
