@@ -205,7 +205,7 @@ public:
     mutable bool defaultMade_ = false;
     std::string defaultFailure_;     // 4c: the kernel's answer that the default does not substitute, in the replay's words
     mutable std::map<std::string, long> defaultReport_;
-    void countAhead(const std::string &tag, bool constructor);         // constexpr-ahead, by whether its class was made
+    void countAhead(const std::string &tag, bool constructor, bool made);     // constexpr-ahead, by whether its class was made; made: a member body
     std::string constexprMade(const PendingBody &body, const std::string &symbol, long long *out) const;     // R5: empty = made, `out` its constant
     void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;

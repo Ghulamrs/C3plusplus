@@ -4320,7 +4320,8 @@ bool Templates::defaultHeld(const TemplateParam &p, const Type *made, const Type
     return false;
 }
 
-void Templates::countAhead(const std::string &tag, bool constructor) {
+void Templates::countAhead(const std::string &tag, bool constructor, bool made) {
+    if (made) return count(MemberBody);     // its "member: substituted with no replay" beside, as a batch's body
     const std::map<std::string, std::string>::const_iterator c = specializationCensus_.find(tag);
     countWhy(ConstexprAhead, std::string(constructor ? "a constexpr constructor" : "a constexpr member function") + ", its class " +
                                  (c == specializationCensus_.end() ? "not in the census" : c->second.compare(0, 4, "made") == 0 ? "made from the read" : "replayed"));

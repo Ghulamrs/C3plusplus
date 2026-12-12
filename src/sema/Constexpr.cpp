@@ -616,7 +616,7 @@ bool Constexpr::instantiateForConstant(const std::string &symbol, bool construct
             self.namespaceStack_ = Parser::namespacePathStack(own != p_.tmpl_.templates_.end() ? own->second.ns : std::string());
             self.replayInlineBodies(std::vector<Parser::PendingBody>(1, body));
             self.namespaceStack_ = wasStack;
-            if (p_.tmpl_.unreplayed_.count(complete) == 0) self.tmpl_.countAhead(body.tag, constructor);     // made: no fall back
+            self.tmpl_.countAhead(body.tag, constructor, p_.tmpl_.unreplayed_.count(complete) != 0);
             self.frameLog_ = wasLog;
             self.at_ = resume;
             self.replayingInline_ = wasInline;
