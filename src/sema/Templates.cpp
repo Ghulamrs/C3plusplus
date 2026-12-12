@@ -1093,14 +1093,14 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
     std::vector<const Type *> given;
-    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(call, c).v);
-        if (st.node(st.child(call, c)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
-            r->second.type == nullptr)
-            return "a dependent-name call over an argument other than a local, which the instantiation does not type here";
-        const Type *t = need(s, r->second.type).type;
-        t = (t->isReference() ? t->referent() : t)->unqualified();
-        if (!t->isArithmetic() || t->isEnumeration()) return "a dependent-name call over an argument whose type ADL would search";
+    std::vector<const Type *> argTypes;     // each typed as a call's argument; a pointer to a fundamental type has no namespace either
+    const std::string typed = callArgTypes(call, s, &calls, &argTypes);
+    if (!typed.empty()) return "a dependent-name call over an argument the instantiation does not type here: " + typed;
+    for (const Type *a : argTypes) {
+        const Type *t = (a->isReference() ? a->referent() : a)->unqualified();
+        const Type *to = t->isPointer() ? t->pointee()->unqualified() : nullptr;
+        if ((!t->isArithmetic() || t->isEnumeration()) && (to == nullptr || !(to->isVoid() || (to->isArithmetic() && !to->isEnumeration()))))
+            return "a dependent-name call over an argument whose type ADL would search";
         given.push_back(t);
     }
     for (std::size_t k = 0; k < set.size(); k++) {
@@ -1110,7 +1110,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
             RankedArgument a;
             a.type = given[q]->id();
-            a.lvalue = true;            // a local named is an lvalue, and a scalar parameter takes it by value
+            a.lvalue = argTypes[q]->isReference();
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank);
@@ -1264,6 +1264,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             int lvalue = argumentCategory(st, a);
             Bound under;
             under.s = s;
+            if (overChosen) under.calls = *calls;
             bound_[" argument"] = under;
             if (lvalue < 0) lvalue = objectCategory(a);
             if (lvalue < 0) {
