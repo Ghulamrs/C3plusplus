@@ -649,6 +649,7 @@ public:
     std::size_t guardsOwed(const PendingBody &body, const Substituted &s) const;     // every such pad of a constructor, none stopping
     std::string memberConstructor(syntax::NodeId init, const Type *mc, const Substituted &s, const Bound &b, const Signature **chosen);
     const Type *keptValue(syntax::NodeId e, const Bound &b) const;
+    bool boundByReference(syntax::NodeId arg, const Bound &b) const;
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
                                const std::vector<bool> *nulls = nullptr, bool converting = false,     // `nulls`: which arguments are a literal 0
                                bool losersBuilt = false, bool ownLoser = false);

@@ -3782,8 +3782,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                         return "a member call on a class the read named over its parameter, returning a class, whose operators the replay chooses";
                     const std::vector<const Type *> &ps = p_.lookup_.functions_[chosen].params;     // `a.compare(b)`: b's slot as the replay lays it
                     for (std::size_t i = 0; i < ps.size(); i++)
-                        if ((ps[i]->isReference() ? ps[i]->referent() : ps[i])->unqualified()->isStructOrUnion())
-                            return "a member call on a class the read named over its parameter, taking a class, whose argument's slot the replay lays";
+                        if (!ps[i]->isReference() && ps[i]->unqualified()->isStructOrUnion())
+                            return "a member call on a class the read named over its parameter, taking a class by value, whose argument's slot the replay lays";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
@@ -4906,6 +4906,21 @@ const Type *Templates::keptValue(syntax::NodeId e, const Bound &b) const {
     return t != nullptr && t->isScalar() ? t->unqualified() : nullptr;
 }
 
+// `arg` is an argument of a bound call whose callee takes it by reference, so the replay copies it into no slot.
+bool Templates::boundByReference(syntax::NodeId arg, const Bound &b) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (const std::pair<const std::uint32_t, std::size_t> &c : b.calls) {
+        const syntax::NodeId call(c.first);
+        if (st.node(call).kind != syntax::Kind::Call) continue;
+        for (std::uint32_t k = 1; k < st.node(call).count; k++)
+            if (st.child(call, k).v == arg.v) {
+                const std::vector<const Type *> &ps = p_.lookup_.functions_[c.second].params;
+                return k - 1 < ps.size() && ps[k - 1]->isReference();
+            }
+    }
+    return false;
+}
+
 // R5-m: past the replay's nested frames from `j` that the read has not (a constructor template's declaration read while its
 // constructMember ranks, [temp.deduct]): only a run that closes and whose 'q' puts back `size`, the outer frame, is passed over.
 static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t j, int size, int *passed) {
@@ -4953,7 +4968,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         bool flagged = false;
         std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
-        if (r.kind == 'a' && r.serial > 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
+        if (r.kind == 'a' && r.serial > 0 && b != nullptr && r.name == "$arg") {     // a class argument the bound callee takes by reference
+            if (boundByReference(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), *b)) continue;
+        } else if (r.kind == 'a' && r.serial > 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
             const Type *v = keptValue(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), *b);
             if (v != nullptr) r.type = v;
         }

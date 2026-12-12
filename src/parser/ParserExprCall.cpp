@@ -746,8 +746,11 @@ ExprPtr Parser::completeCall(const std::string &name, const std::string &symbol,
 
     std::vector<int> argSlots(args.size(), 0);
     for (std::size_t i = 0; i < args.size(); i++)
-        if (args[i]->type()->isStructOrUnion())
+        if (args[i]->type()->isStructOrUnion()) {
             argSlots[i] = allocateFrameSlot(args[i]->type());
+            if (patternBody_ && frameLog_ != nullptr && args[i]->syntax().valid())     // by its argument: layFrame drops it for a bound `&`
+                frameLog_->back().serial = static_cast<int>(args[i]->syntax().v), frameLog_->back().name = "$arg";
+        }
 
     const bool indirect = callee != nullptr;     // asked before the callee is moved into the Call (C2)
     Call *call = new Call(name, std::move(callee), std::move(args), variadic,
