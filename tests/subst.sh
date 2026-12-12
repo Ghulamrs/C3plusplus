@@ -222,6 +222,8 @@ census)
         probe template-subst-rangeinsert $arch "-check=templates replay (3): member template: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-enableifdefault.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-enableifdefault.$arch"
         probe template-subst-enableifdefault $arch "-check=templates default (3): made: a type, deduced"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-elementarg.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-elementarg.$arch"
+        probe template-subst-elementarg $arch "-check=templates replay (2): member: substituted with no replay"
     done
     ;;
 bodies)

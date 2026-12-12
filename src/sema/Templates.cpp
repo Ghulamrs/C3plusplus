@@ -1096,12 +1096,12 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         st.text(callee).find_first_of(":<") != std::string::npos) {
         const std::string why = nondependentCall(call);
         if (why == DependentArgument && p_.qualifiedFound_.count(callee.v) != 0) return qualifiedCall(call, s, calls, chosen);
-        return why == TemplateCallee ? templateCandidates(call, s) : why == DependentArgument ? why + dependentArgumentCause(call) : why;
+        return why == TemplateCallee ? templateCandidates(call, s, &calls) : why == DependentArgument ? why + dependentArgumentCause(call) : why;
     }
     const std::vector<std::string> found = st.foundSymbols(callee);
     std::vector<std::size_t> set;
     for (std::size_t i = 0; i < found.size(); i++) {
-        if (found[i].empty()) return templateCandidates(call, s);
+        if (found[i].empty()) return templateCandidates(call, s, &calls);
         std::size_t q = 0;
         while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != found[i]) q++;
         const Signature &f = p_.lookup_.functions_[q < p_.lookup_.functions_.size() ? q : 0];
@@ -1274,7 +1274,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else {
             // No request's argument holds another but as itself (the case above, ordered by its node), nor any call - but a built-in
             // binary prvalue over calls the body or the read chose (`p() + pos`, R5 m8r5k26), which the typed tree types below.
-            const bool overChosen = calls != nullptr && (st.node(a).kind == syntax::Kind::Binary) && argumentCategory(st, a) == 0;
+            const Type *base = nullptr;     // `p()[i]`: built in over the pointer a chosen call returns, an lvalue ([expr.sub]/1)
+            const bool element = calls != nullptr && st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2 && calls->count(a.v) == 0 &&
+                                 st.node(st.child(a, 0)).kind == syntax::Kind::Call && chosenReturn(st.child(a, 0), calls, &base).empty() &&
+                                 base != nullptr && base->unqualified()->isPointer();
+            const bool overChosen = calls != nullptr && ((st.node(a).kind == syntax::Kind::Binary && argumentCategory(st, a) == 0) || element);
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();
@@ -1288,7 +1292,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             under.s = s;
             if (overChosen) under.calls = *calls;
             bound_[" argument"] = under;
-            if (lvalue < 0) lvalue = objectCategory(a);
+            if (lvalue < 0) lvalue = element ? 1 : objectCategory(a);
             if (lvalue < 0 && st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1) {     // `(const T *)p`: a prvalue ([expr.cast]/1)
                 const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(a.v);
                 const Substitution to = c != p_.castTypes_.end() && c->second != nullptr && !c->second->isReference() ? need(s, c->second) : Substitution{ nullptr, "", nullptr };
@@ -1317,7 +1321,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
 
 // [temp.deduct.call]: the function templates a call reaches, deduced from the bound argument types as the replay's call
 // deduces them (deduceTemplateArguments); the specialization is requested once the body's shape is known (requestCall).
-std::string Templates::templateCandidates(syntax::NodeId call, const Substituted &s) {
+std::string Templates::templateCandidates(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls) {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string spelled = st.text(st.child(call, 0)), written = spelled.substr(0, spelled.find('<'));
     std::vector<const Type *> explicitTypes;
@@ -1326,7 +1330,13 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
         if (!why.empty()) return why;
     }
     std::vector<const Type *> argTypes;
-    const std::string why = callArgTypes(call, s, nullptr, &argTypes);
+    bool element = false;     // `f(w, p()[i])`: an element of what a chosen call returns, typed by the body's record of it
+    for (std::uint32_t c = 1; calls != nullptr && c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        if (st.node(a).kind == syntax::Kind::Call) element = false, c = st.node(call).count;
+        else if (st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2 && st.node(st.child(a, 0)).kind == syntax::Kind::Call) element = true;
+    }
+    const std::string why = callArgTypes(call, s, element ? calls : nullptr, &argTypes);
     if (!why.empty()) return why;      // DeducedCall where an argument is a call: deduced as it is requested
     const std::string::size_type cut = written.rfind("::");
     std::string scope = cut == std::string::npos ? std::string() : written.substr(0, cut), ns;
@@ -1689,7 +1699,7 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
 std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                    std::size_t *chosen) {
     const std::string written = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
-    if (fnTemplates_.count(written) != 0) return templateCandidates(call, s);
+    if (fnTemplates_.count(written) != 0) return templateCandidates(call, s, &calls);
     std::vector<const Type *> argTypes, given;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "an ADL-only call: " + why;
