@@ -1716,7 +1716,7 @@ bool microsoftClassRttiNames(const Type *cls, MicrosoftRtti *out,
     if (!type.ok) { *problem = type.problem; return false; }
 
     Microsoft scope;
-    scope.scopeOf(cls, cls->tag());             // "Base@@" - the class as a scope
+    scope.scopeOf(cls, cls->tag(), cls->localOwner());     // "Base@@" - the class as a scope, a local one's owner after it
     if (!scope.ok) { *problem = scope.problem; return false; }
     // `scopeOf` closes the scope itself, so this is already `Leaf@@`.
     const std::string within = scope.out;
