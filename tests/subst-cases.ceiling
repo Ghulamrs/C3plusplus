@@ -13,11 +13,11 @@
 4 | an array whose bound depends on a template parameter
 2 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=21781 read=21780 unread=1 shape=27
-door functions bodies=6278 read=6265 unread=13 shape=70
-door member-templates bodies=927 read=923 unread=4 shape=7
+door class-members bodies=22003 read=22002 unread=1 shape=27
+door functions bodies=6316 read=6303 unread=13 shape=70
+door member-templates bodies=929 read=925 unread=4 shape=7
 door out-of-line bodies=67 read=66 unread=1 shape=1
-door partial-members bodies=1060 read=1060 unread=0 shape=0
+door partial-members bodies=1064 read=1064 unread=0 shape=0
 shape chrono:37:4
 shape deduce-through-function-type.cpp:7:34
 shape direct-init-scalar.cpp:48:28

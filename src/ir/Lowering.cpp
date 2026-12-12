@@ -3546,6 +3546,19 @@ void Lowering::returnCopied(sema::TypedId id, sema::TypedId value) {
     TypeId sig;
     if (!returnBuilt_ || !returnBuilt_(tree_.node(id).syntax, form, symbol, sig)) outside("a class with a copy of its own returned with no record of how");
     while (value.valid() && syn(value).kind == syntax::Kind::Paren && count(value) == 1) value = child(value, 0);
+    if (!value.valid() && form == 4) {
+        // `return {};` of a class value-initialised by its constructor, the temporary's record: built in the caller's object.
+        std::string ctor;
+        TypeId csig;
+        bool zero = false;
+        if (temporaryBuilt_ && temporaryBuilt_(tree_.node(id).syntax, ctor, csig, zero) && T(csig).isFunction() && T(csig).params().size() == 1) {
+            openFull();
+            construct(sret_, ctor, csig, rt, zero, id, 0);
+            closeFull();
+            leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, sret_));
+            return;
+        }
+    }
     if (!value.valid() && form != 3) outside("a return with no value");
     if (form == 1) {
         const sema::TypedNode &n = tree_.node(value);
