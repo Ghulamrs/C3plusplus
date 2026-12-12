@@ -784,7 +784,7 @@ bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::siz
         *why = "a value-initialised class `T()` of a union, a polymorphic class or one with a virtual base";
     else if (!p_.constructedClass(cls) && p_.needsConstruction(cls) && p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) == nullptr)
         *why = "a value-initialised class `T()` whose members' classes have constructors";
-    else if (p_.needsConstruction(cls) && (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f)).empty() && f == nullptr)
+    else if ((p_.needsConstruction(cls) || p_.hasConstructors(cls->tag())) && (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f)).empty() && f == nullptr)
         *why = "a value-initialised class `T()` no default constructor builds";
     if (why->empty() && f != nullptr) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
     return true;
