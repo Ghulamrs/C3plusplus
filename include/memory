@@ -63,6 +63,13 @@ template <class T> struct __shared_delete {
     static void run(const void *p) { delete static_cast<T *>(const_cast<void *>(p)); }
 };
 
+// Whether a `U *` converts to a `T *`, which the converting constructors ask of their argument.
+template <class U, class T> struct __ptr_converts {
+    static char test(T *);
+    static long test(...);
+    static const bool value = sizeof(test(static_cast<U *>(0))) == 1;
+};
+
 template <class T> class shared_ptr {
 public:
     typedef T element_type;
@@ -75,8 +82,10 @@ public:
     shared_ptr(const shared_ptr &o) : p_(o.p_), n_(o.n_) { if (n_) ++n_->n; }
     shared_ptr(shared_ptr &&o) : p_(o.p_), n_(o.n_) { o.p_ = 0; o.n_ = 0; }
     // [util.smartptr.shared.const]/18: from one whose pointer converts to this one's, `shared_ptr<const T>` from `shared_ptr<T>`.
-    template <class U> shared_ptr(const shared_ptr<U> &o) : p_(o.get()), n_(o.__count()) { if (n_) ++n_->n; }
-    template <class U> shared_ptr(shared_ptr<U> &&o) : p_(o.get()), n_(o.__release()) {}
+    template <class U, class = typename enable_if<__ptr_converts<U, T>::value>::type>
+    shared_ptr(const shared_ptr<U> &o) : p_(o.get()), n_(o.__count()) { if (n_) ++n_->n; }
+    template <class U, class = typename enable_if<__ptr_converts<U, T>::value>::type>
+    shared_ptr(shared_ptr<U> &&o) : p_(o.get()), n_(o.__release()) {}
     ~shared_ptr() { drop(); }
 
     shared_ptr &operator=(const shared_ptr &o) {
