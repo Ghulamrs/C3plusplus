@@ -1289,6 +1289,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             if (overChosen) under.calls = *calls;
             bound_[" argument"] = under;
             if (lvalue < 0) lvalue = objectCategory(a);
+            if (lvalue < 0 && st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1) {     // `(const T *)p`: a prvalue ([expr.cast]/1)
+                const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(a.v);
+                const Substitution to = c != p_.castTypes_.end() && c->second != nullptr && !c->second->isReference() ? need(s, c->second) : Substitution{ nullptr, "", nullptr };
+                if (to.carried() && to.type != nullptr && !to.type->isReference() && to.type->unqualified()->isScalar()) lvalue = 0;
+            }
             if (lvalue < 0) {
                 bound_.erase(" argument");
                 return std::string("a call a function template may answer over an argument whose value category the read does not decide here: a ") +
@@ -1876,7 +1881,12 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
-        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros, false, true)).empty()) return why;
+        // `vector<T> keep(first, last)` over pointers: its constructor templates made for them, as the replay's declaration makes them
+        bool scalars = argTypes.size() >= 2;
+        for (const Type *t : argTypes) scalars = scalars && (t->isReference() ? t->referent() : t)->unqualified()->isScalar();
+        const bool made = scalars && returnsConverted_ != nullptr && templateDeduces(Parser::constructorKey(cls->tag()), argTypes);
+        if (made) instantiateConstructorTemplates(cls, argTypes, p_.syntaxTree_.node(var).loc);
+        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros, false, true, false, made)).empty()) return why;
     }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
@@ -5999,7 +6009,7 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt, bool ownLoser) {
+                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt, bool ownLoser, bool templatesMade) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     // m8r5e49: a class no copy of `mc` can take (`lock_guard<mutex> h(m_)`) goes to the constructors
@@ -6012,7 +6022,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr) return what + " of a class with no constructor of its own";
-    if (templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
+    if (!templatesMade && templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
     const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls, losersBuilt, ownLoser);
     if (!ranked.empty()) return ranked;

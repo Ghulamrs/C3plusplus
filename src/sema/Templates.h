@@ -666,7 +666,7 @@ public:
     bool boundByReference(syntax::NodeId arg, const Bound &b) const;
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
                                const std::vector<bool> *nulls = nullptr, bool converting = false,     // `nulls`: which arguments are a literal 0
-                               bool losersBuilt = false, bool ownLoser = false);
+                               bool losersBuilt = false, bool ownLoser = false, bool templatesMade = false);
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
