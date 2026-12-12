@@ -155,10 +155,11 @@ census)
     probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
     probe template-subst-value check "-check=templates subst (2): replayed: a 'switch' in the body"
     # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
-    for p in template-subst-byvaldtor template-subst-byvaltag; do
+    for pn in template-subst-byvaldtor:3 template-subst-byvaltag:2; do
+        p=${pn%:*} n=${pn#*:}
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/$p.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$p.win"
-        probe $p win "-check=templates frame (2): equal"
-        probe $p win "-check=templates made (2): equal"
+        probe $p win "-check=templates frame ($n): equal"
+        probe $p win "-check=templates made ($n): equal"
     done
     # A noexcept member whose deduced call may throw: the Microsoft ABI wraps none, and its body is made from the read.
     CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/template-subst-noexcept-throws.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-noexcept-throws.win"
