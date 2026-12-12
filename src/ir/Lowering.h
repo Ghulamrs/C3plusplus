@@ -467,8 +467,7 @@ private:
     Val extendedTemporary(sema::TypedId id);
     Val extendedResult(sema::TypedId id);
     Val extendedConditional(sema::TypedId id);
-    bool armsOnly(std::size_t scope, const Type &cls) const;
-    void keepFull(bool object);
+    void keepFull(const std::vector<ValueId> &kept, bool needed);
     bool heldTemporaryInto(sema::TypedId id, ValueId slot, const Type &c);
     void construct(ValueId where, const std::string &symbol, TypeId sig, const Type &cls, bool zeroFirst, sema::TypedId args, std::uint32_t from,
                    sema::TypedId defaults = sema::TypedId());
@@ -578,6 +577,7 @@ private:
     };
     std::vector<Full> full_;                    // innermost last; from is kNoFull where none may be built (a throw's operand)
     std::size_t skippable_;                     // operands being lowered that may not be evaluated: `&&`, `||`, `?:`, `new`
+    std::vector<ValueId> *armSlots_ = nullptr;  // a kept class conditional's arm objects, each the slot its arm built
     static const std::size_t kNoFull = static_cast<std::size_t>(-1);
     BlockId returnBlock_;
     std::map<std::uint32_t, std::pair<ValueId, TypeId> > locals_;    // a `var` node -> its alloca and declared type

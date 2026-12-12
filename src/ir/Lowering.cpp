@@ -1925,26 +1925,49 @@ Lowering::Val Lowering::extendedResult(sema::TypedId id) {
 }
 
 // And for a class conditional, `const T &r = c ? T() : t;` ([expr.cond]/6): each arm's object under its flag, its full
-// expression left open into the scope, as a range-based for's range is - so long as it builds nothing but the arms.
+// expression left open into the scope, as a range-based for's range is; what else it builds ends with it.
 Lowering::Val Lowering::extendedConditional(sema::TypedId id) {
-    const std::size_t scope = live_.size();
+    std::vector<ValueId> arms;
+    std::vector<ValueId> *const was = armSlots_;
+    armSlots_ = &arms;
     openFull();
     const Val o = conditionalObject(id);
-    keepFull((live_.size() == scope && !T(o.type).hasDestructor()) || armsOnly(scope, T(o.type)));
+    armSlots_ = was;
+    keepFull(arms, false);
     return o;
 }
 
-// Whether what was built since `scope` is a class conditional's two arms alone: each of class `cls`, under its flag.
-bool Lowering::armsOnly(std::size_t scope, const Type &cls) const {
-    bool arms = live_.size() == scope + 2;
-    for (std::size_t k = scope; arms && k < live_.size(); k++)
-        arms = T(live_[k].cls).unqualified() == cls.unqualified() && live_[k].built.valid() && !live_[k].when.valid();
-    return arms;
-}
-
-// The innermost full expression left open into its scope, whose end destroys what it built - only `object`'s own.
-void Lowering::keepFull(bool object) {
-    if (!object) outside("a full expression kept to its scope that builds more than its object");
+// The innermost full expression left open into its scope: what it built besides `kept`'s objects is destroyed at its end,
+// as [class.temporary]/5 has it, and flagged gone for the scope's end and its cleanups; `kept`'s live to the scope's end.
+void Lowering::keepFull(const std::vector<ValueId> &kept, bool needed) {
+    Full &f = full_.back();
+    auto own = [&](std::size_t k) {
+        for (std::size_t j = 0; j < kept.size(); j++)
+            if (kept[j].v == live_[k].slot.v) return true;
+        return false;
+    };
+    bool refused = needed && kept.empty();
+    for (std::size_t k = f.from == kNoFull ? live_.size() : f.from; k < live_.size(); k++)
+        refused = refused || (!own(k) && (live_[k].when.valid() || live_[k].count.valid()));
+    if (refused) outside("a full expression kept to its scope that builds more than its object");
+    for (std::size_t k = live_.size(); f.from != kNoFull && k-- > f.from; ) {
+        if (own(k)) continue;
+        const TypeId boolT = tid(*types_.get(Kind::Bool));
+        if (!live_[k].built.valid()) {      // built wherever the full expression runs: set where it begins
+            live_[k].built = entryAlloca(boolT, "$built");
+            store(live_[k].built, iconst(boolT, 1));
+            std::vector<InstId> &here = F().blockArena[cur_.v].insts;
+            const InstId one = here[here.size() - 2], put = here[here.size() - 1];
+            here.resize(here.size() - 2);
+            std::vector<InstId> &at0 = F().blockArena[f.block.v].insts;
+            at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), put);
+            at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), one);
+            f.at += 2;
+        }
+        if (terminated()) continue;
+        destroyWhen(live_[k]);
+        store(live_[k].built, iconst(boolT, 0));
+    }
     full_.pop_back();
 }
 
@@ -2287,10 +2310,24 @@ TypeId Lowering::conditionalClass(sema::TypedId id) const {
 // (buildInto), or as its bytes, destroyed with the full expression; any other arm's object is the result's.
 Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
     ValueId made;
+    std::vector<ValueId> *const kept = armSlots_;
+    sema::TypedId bare = arm;
+    while (syn(bare).kind == syntax::Kind::Paren && count(bare) == 1) bare = child(bare, 0);
+    if (!classConditionalNode(bare)) armSlots_ = nullptr;     // only a result's arms are kept, not an operand's
     // A converted arm is the result itself, made by its constructor under the arm's flag ([class.temporary]/3).
-    if (convertedArm(arm, cls) && convertedTemporary(arm, cls, true, made)) return Val(made, tid(cls));
+    if (convertedArm(arm, cls) && convertedTemporary(arm, cls, true, made)) {
+        armSlots_ = kept;
+        if (kept != nullptr) kept->push_back(made);
+        return Val(made, tid(cls));
+    }
+    const std::size_t before = live_.size();
     const Val o = classObject(arm);
-    if (!isLvalueNode(arm)) return o;
+    armSlots_ = kept;
+    if (!isLvalueNode(arm)) {
+        if (kept != nullptr && !classConditionalNode(bare) && live_.size() > before && T(live_.back().cls).unqualified() == &cls)
+            kept->push_back(live_.back().slot);
+        return o;
+    }
     const Type &c = *T(o.type).unqualified();
     const std::string dtor = c.hasDestructor() ? temporaryDestructor(c) : std::string();
     const ValueId copy = entryAlloca(tid(c), "$cond");
@@ -2308,6 +2345,7 @@ Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
         directCall(symbol, msFlagged(symbol, sig, ops, 1), ops);
     }
     if (!dtor.empty()) guard(copy, c, dtor);
+    if (kept != nullptr) kept->push_back(copy);
     return Val(copy, tid(c));
 }
 
@@ -2319,7 +2357,10 @@ Lowering::Val Lowering::memberObject(sema::TypedId o) {
 }
 
 Lowering::Val Lowering::conditionalObject(sema::TypedId id) {
+    std::vector<ValueId> *const kept = armSlots_;
+    armSlots_ = nullptr;
     const Val c = truth(expr(child(id, 0)));
+    armSlots_ = kept;
     const BlockId a = newBlock(), b = newBlock(), merge = newBlock();
     condbr(c.v, a, b);
     place(a);
@@ -3809,16 +3850,21 @@ void Lowering::rangeForStmt(sema::TypedId id) {
         if (temporary) openFull();
         // An lvalue range's temporaries end with `auto &&__range = init;`, before the loop ([stmt.ranged]/1, [class.temporary]/4).
         if (!temporary) openFull();
-        const Val object = temporary ? classObject(range) : lvalue(range);
-        if (!temporary) closeFull();
-        // What it built to destroy is the range alone - one object of its class, which has a destructor - or nothing.
-        const Type &rc = *T(object.type).unqualified();
-        // Or, the range a conditional ([expr.cond]/6), each arm's one object of that class under the arm's flag.
         sema::TypedId bare = range;
         while (syn(bare).kind == syntax::Kind::Paren && count(bare) == 1) bare = child(bare, 0);
-        const bool arms = classConditionalNode(bare) && armsOnly(scope, rc);
-        if (temporary) keepFull(arms || (live_.size() == scope ? !rc.hasDestructor() :
-                           live_.size() == scope + 1 && T(live_.back().cls).unqualified() == &rc && !live_.back().built.valid() && !live_.back().when.valid()));
+        // Or, the range a conditional ([expr.cond]/6): each arm's object, under the arm's flag.
+        std::vector<ValueId> kept;
+        std::vector<ValueId> *const was = armSlots_;
+        if (temporary && classConditionalNode(bare)) armSlots_ = &kept;
+        const Val object = temporary ? classObject(range) : lvalue(range);
+        armSlots_ = was;
+        if (!temporary) closeFull();
+        // What it keeps to the loop's end is the range alone - the last object of its class built, which has a destructor.
+        const Type &rc = *T(object.type).unqualified();
+        if (temporary && !classConditionalNode(bare) && live_.size() > scope && T(live_.back().cls).unqualified() == &rc
+            && !live_.back().built.valid() && !live_.back().when.valid())
+            kept.push_back(live_.back().slot);
+        if (temporary) keepFull(kept, rc.hasDestructor());
         if (classIter) {
             first = iteratorCall(rb, std::vector<Val>(1, object), iter);
             past = iteratorCall(re, std::vector<Val>(1, object), iter).v;
