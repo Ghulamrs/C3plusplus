@@ -3,8 +3,8 @@
 //
 // **The containers include it**, as every library's do, so `std::next(it)` and `v.rbegin()` need
 // no #include of their own - the compiler's own src/ writes both that way (M1, 2026-10-23).
-// What is not here: the category tags beyond what advance asks, the insert iterators, and the
-// stream iterators.
+// What is not here: the category tags beyond what advance asks, the front and positional insert
+// iterators, and the stream iterators.
 #ifndef _CXX1_ITERATOR
 #define _CXX1_ITERATOR
 
@@ -92,6 +92,23 @@ template <class It>
 It next(It it, std::ptrdiff_t n = 1) { std::advance(it, n); return it; }
 template <class It>
 It prev(It it, std::ptrdiff_t n = 1) { std::advance(it, -n); return it; }
+
+// [back.insert.iterator]: each value written through it goes on the end of the container.
+template <class Container>
+class back_insert_iterator {
+public:
+    typedef Container container_type;
+    explicit back_insert_iterator(Container &c) : c_(&c) {}
+    back_insert_iterator &operator=(const typename Container::value_type &v) { c_->push_back(v); return *this; }
+    back_insert_iterator &operator*() { return *this; }
+    back_insert_iterator &operator++() { return *this; }
+    back_insert_iterator operator++(int) { return *this; }
+
+private:
+    Container *c_;
+};
+template <class Container>
+back_insert_iterator<Container> back_inserter(Container &c) { return back_insert_iterator<Container>(c); }
 
 }  // namespace std
 

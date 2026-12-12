@@ -363,6 +363,17 @@ It lower_bound(It from, It to, const T &value) {
     return from;
 }
 
+// **set_union - [set.union]**: the elements of two sorted ranges, an element in both written once.
+template <class In1, class In2, class Out>
+Out set_union(In1 a, In1 aEnd, In2 b, In2 bEnd, Out into) {
+    for (; a != aEnd; ++into) {
+        if (b == bEnd) return std::copy(a, aEnd, into);
+        if (*b < *a) { *into = *b; ++b; }
+        else { *into = *a; if (!(*a < *b)) ++b; ++a; }
+    }
+    return std::copy(b, bEnd, into);
+}
+
 // reverse, max_element, min_element and remove are std's too: until 1.10 the namespace and the
 // include guard closed above reverse, so these were global and defined again at each #include.
 }  // namespace std
