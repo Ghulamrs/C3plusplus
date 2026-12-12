@@ -2340,7 +2340,7 @@ const Type *Templates::overReadObject(syntax::NodeId member, const Substituted &
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
     if (st.node(o).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
-        r->second.type == nullptr || !p_.dependentType(r->second.type) || !overRead(r->second.type))
+        r->second.type == nullptr || !overRead(r->second.type))     // a member template's read id over its own parameter is no dependent type
         return nullptr;
     const Type *t = need(s, r->second.type).type;
     if (t != nullptr && t->isReference()) t = t->referent();
