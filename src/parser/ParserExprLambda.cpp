@@ -340,6 +340,8 @@ ExprPtr Parser::lambdaExpression() {
             const Local *have = lookup_.findLocal(n);
             if (have != nullptr && have->sharesSlot)
                 src_.fail(tokens_[i].pos, "unnamed variable cannot be implicitly captured in a lambda expression");
+            // [expr.prim.lambda]/11: only a variable of automatic storage is captured; a static one is the body's own name.
+            if (have != nullptr && (!have->staticName.empty() || have->isThreadLocal)) continue;
             const Type *raw = have != nullptr ? have->type : nullptr;
             if (raw == nullptr) {
                 // **A lambda inside a lambda, taking the outer one's capture.**
