@@ -53,6 +53,7 @@ char *realpath(const char *, char *);
 int atoi(const char *);
 char *getenv(const char *);
 long atol(const char *);
+long long atoll(const char *);
 
 // The one that says where it stopped. atol cannot report a failure at all - it
 // gives back zero for "0" and for "banana" alike - so anything reading a

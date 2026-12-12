@@ -23,6 +23,7 @@ using ::abs;
 using ::atof;
 using ::atoi;
 using ::atol;
+using ::atoll;
 using ::bsearch;
 using ::calloc;
 using ::exit;
