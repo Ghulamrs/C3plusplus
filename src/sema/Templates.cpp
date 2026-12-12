@@ -2000,6 +2000,18 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
 }
 
+// `*it` or `it[i]` of a class by value or reference: its operator's object, which no assignment here reaches (`*out = v`).
+bool Templates::classDeref(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::Node n = st.node(id);
+    if (!((n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2))) return false;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
+    if (st.node(st.child(id, 0)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return false;
+    const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && t->unqualified()->isStructOrUnion();
+}
+
 // m8r5k45: a local declared plain `auto` whose read type stays dependent (std::__sort_swap's `held`): the class boundObjectType
 // gives its initialiser - `*p`, `p[i]` or `std::move` of one - at the nearest `var` before the name declaring that local; else null.
 const Type *Templates::autoLocalClass(syntax::NodeId name, const Substituted &s, bool classBound) {
@@ -3703,7 +3715,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
             if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
-                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound))
+                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) || classDeref(p_.syntaxTree_.child(id, c), s))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
