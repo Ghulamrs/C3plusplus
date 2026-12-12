@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <utility>   // std::move, for the swaps below (1.27)
+#include <iterator>  // std::advance and std::distance, for the halving searches
 
 namespace std {
 
@@ -338,36 +339,61 @@ It remove_if(It from, It to, Pred keep) {
     return out;
 }
 
-// **upper_bound - [upper.bound]** (M5.4, 2026-11-13): the first element greater than `value` in a
-// sorted range, by halving; random-access iterators, as everything here. A64Select's scan calls it.
+// **upper_bound, lower_bound, binary_search - [alg.binary.search]**: by halving a sorted range
+// of any forward iterator, `<` or the comparator given; std::advance steps a class iterator, a pointer jumps.
 template <class It, class T>
 It upper_bound(It from, It to, const T &value) {
-    std::ptrdiff_t n = to - from;
-    while (n > 0) {
+    for (std::ptrdiff_t n = std::distance(from, to); n > 0; ) {
         const std::ptrdiff_t half = n / 2;
-        if (value < from[half]) n = half;
-        else { from += half + 1; n -= half + 1; }
+        It mid = from;
+        std::advance(mid, half);
+        if (value < *mid) n = half;
+        else { from = ++mid; n -= half + 1; }
     }
     return from;
 }
-
-// **lower_bound - [lower.bound]**: the first element not less than `value`, by halving as upper_bound does.
+template <class It, class T, class Less>
+It upper_bound(It from, It to, const T &value, Less less) {
+    for (std::ptrdiff_t n = std::distance(from, to); n > 0; ) {
+        const std::ptrdiff_t half = n / 2;
+        It mid = from;
+        std::advance(mid, half);
+        if (less(value, *mid)) n = half;
+        else { from = ++mid; n -= half + 1; }
+    }
+    return from;
+}
 template <class It, class T>
 It lower_bound(It from, It to, const T &value) {
-    std::ptrdiff_t n = to - from;
-    while (n > 0) {
+    for (std::ptrdiff_t n = std::distance(from, to); n > 0; ) {
         const std::ptrdiff_t half = n / 2;
-        if (from[half] < value) { from += half + 1; n -= half + 1; }
+        It mid = from;
+        std::advance(mid, half);
+        if (*mid < value) { from = ++mid; n -= half + 1; }
         else n = half;
     }
     return from;
 }
-
-// **binary_search - [binary.search]**: whether a sorted range holds an element equal to `value`.
+template <class It, class T, class Less>
+It lower_bound(It from, It to, const T &value, Less less) {
+    for (std::ptrdiff_t n = std::distance(from, to); n > 0; ) {
+        const std::ptrdiff_t half = n / 2;
+        It mid = from;
+        std::advance(mid, half);
+        if (less(*mid, value)) { from = ++mid; n -= half + 1; }
+        else n = half;
+    }
+    return from;
+}
 template <class It, class T>
 bool binary_search(It from, It to, const T &value) {
     from = std::lower_bound(from, to, value);
     return from != to && !(value < *from);
+}
+template <class It, class T, class Less>
+bool binary_search(It from, It to, const T &value, Less less) {
+    from = std::lower_bound(from, to, value, less);
+    return from != to && !less(value, *from);
 }
 
 // **set_union - [set.union]**: the elements of two sorted ranges, an element in both written once.

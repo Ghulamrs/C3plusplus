@@ -119,6 +119,11 @@ std::ptrdiff_t distance(It first, It last) {
     for (; first != last; ++first) ++n;
     return n;
 }
+// A pointer moves and measures in one step, as a random-access iterator does.
+template <class T, class Distance>
+void advance(T *&it, Distance n) { it += n; }
+template <class T>
+std::ptrdiff_t distance(T *first, T *last) { return last - first; }
 template <class It>
 It next(It it, std::ptrdiff_t n = 1) { std::advance(it, n); return it; }
 template <class It>
