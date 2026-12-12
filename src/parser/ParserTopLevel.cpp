@@ -1430,9 +1430,9 @@ void Parser::topLevel(Program &program) {
                     continue;
                 }
             }
-            // Anything that is neither constructed nor value-initialised takes
-            // one value and assigns it, or binds it where the member is a
-            // reference.
+            // A read's member of a dependent class keeps its arguments on the entry; the instance chooses the constructor.
+            if (!valueInitialised && found->second.size() > 1 && patternBody_ && dependentType(m->type)) continue;
+            // Anything else neither constructed nor value-initialised takes one value and assigns it, or binds it.
             if (!valueInitialised && found->second.size() != 1)
                 src_.fail(epos, "'" + m->name + "' takes one value here, "
                                 "given " + std::to_string(found->second.size()));
