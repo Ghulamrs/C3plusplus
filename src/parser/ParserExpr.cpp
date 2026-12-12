@@ -2110,11 +2110,12 @@ ExprPtr Parser::primaryNode(Program *program) {
         const bool inherited = memberOwner != nullptr && name != localOf(memberOwner->tag());
         // **A static member called by its bare name, from inside the class.**
         // [class.static]/1 makes it `C::f(...)` and not `this->f(...)`: the
-        // object is not merely unused, it is absent.
-        if (peekAt(1).is("(") && !callsThroughObject && currentClass_ != nullptr &&
+        // object is not merely unused, it is absent, and in the body the class is the one being declared.
+        const Type *inClass = currentClass_ != nullptr ? currentClass_ : classStack_.empty() ? nullptr : classStack_.back();
+        if (peekAt(1).is("(") && !callsThroughObject && inClass != nullptr &&
             l == nullptr && g == nullptr) {
             std::string key;
-            const Type *roots[3] = { currentClass_, lambdaScope(), localOuterClass_ };
+            const Type *roots[3] = { inClass, lambdaScope(), localOuterClass_ };
             for (const Type *root : roots)
                 for (const Type *c = root; c != nullptr && key.empty(); c = c->base())
                     if (hasStaticMemberNamed(c->tag() + "::" + name))

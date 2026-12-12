@@ -109,7 +109,7 @@ other row below is refused as written.
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
-| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2442` |
+| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2443` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:267` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3068`, `src/parser/ParserTopLevel.cpp:830` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:758` |
@@ -207,7 +207,7 @@ is left:
   `src/parser/ParserType.cpp:127`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3844`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3845`
 
 ## Classes, members and friends
 
@@ -246,7 +246,7 @@ is left:
   members are names of the scope, and a bit-field would be a name with no
   object to be a field of. `src/parser/ParserType.cpp:2639`
 - **one name holding both a static and a non-static member**, where overload
-  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2147`
+  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2148`
 - **a covariant return that moves the result** - an override may return a
   pointer or reference to a class derived from the base's, and does when that
   base sits at offset 0; where it sits at an offset the result would need a
