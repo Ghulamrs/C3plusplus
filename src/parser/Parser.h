@@ -251,6 +251,7 @@ private:
     struct QualifiedFound { bool viaUsing = false; std::vector<std::size_t> functions; };
     std::unordered_map<std::uint32_t, QualifiedFound> qualifiedFound_;
     bool readLayout_ = false;       // a class door's read is laying its class out: Type::DependentLayout
+    bool defaultRead_ = false;      // a template default's read: `X<U>::v` folded under the binding, as a layout read's
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
     // M8.1: the classes a read held incomplete under their tags; what needs one's members is refused by one name.

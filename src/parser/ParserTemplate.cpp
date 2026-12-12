@@ -1624,7 +1624,10 @@ const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, T
     for (std::size_t k = 0; k < earlier.size() && p.defUnread == nullptr; k++)
         if (earlier[k].isPack) p.defUnread = "a pack before it";
     if (!makesNothing) p.defUnread = "a template-id naming no parameter before it, made where the replay makes it";
-    if (p.defUnread == nullptr && (!classStack_.empty() || patternOnly_)) p.defUnread = defaultInClass;     // memberDefaultsRead's
+    bool made = false;     // a class made from a template, read or replayed: memberDefaultsRead's; a plain class's member template numbers its own from 0
+    for (std::size_t k = 0; k < classStack_.size(); k++)
+        if (classStack_[k] == nullptr || !classStack_[k]->unqualified()->templateName().empty() || dependentType(classStack_[k])) made = true;
+    if (p.defUnread == nullptr && (made || patternOnly_)) p.defUnread = defaultInClass;
     if (p.defUnread != nullptr) return nullptr;
     return defaultReadAs(earlier, p, false, nullptr);
 }
@@ -1664,8 +1667,8 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
         struct InArgs {
             bool &f; bool was;
             ~InArgs() { f = was; }
-        } inArgs{ inTemplateArgs_, inTemplateArgs_ };
-        inTemplateArgs_ = patternOnly_ = true;
+        } inArgs{ inTemplateArgs_, inTemplateArgs_ }, inDefault{ defaultRead_, defaultRead_ };
+        inTemplateArgs_ = patternOnly_ = defaultRead_ = true;
         at_ = p.defBegin;
         if (value == nullptr) {
             StorageClass sc;

@@ -472,7 +472,7 @@ const DepExpr *Parser::depPrimary(bool angle) {
     std::size_t q = 0;     // R5: or vector's `std::is_integral<It>::value`, the class template named with its namespace
     std::string qn = tok.text;
     for (; tok.kind == TokenKind::Ident && peekAt(q + 1).is("::") && peekAt(q + 2).kind == TokenKind::Ident; q += 2) qn += "::" + peekAt(q + 2).text;
-    if (readLayout_ && patternOnly_ && (q == 0 ? readMemberAhead(0) : isClassTemplate(qn) && readMemberAhead(q, true))) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
+    if ((readLayout_ || defaultRead_) && patternOnly_ && (q == 0 ? readMemberAhead(0) : isClassTemplate(qn) && readMemberAhead(q, true))) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
         const std::size_t from = at_;
         at_ += q + 1;
         const Type *cls = tmpl_.instantiateClass(findTemplate(qn)->second, pos);
