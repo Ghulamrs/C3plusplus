@@ -1773,7 +1773,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     const bool injected = st.text(st.child(call, 0)) == injectedName(cls->tag());
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
-    else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros, false, false, true)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
