@@ -192,7 +192,7 @@ private:
     void aggregateBuilt(ValueId slot, const Type &t, const std::vector<sema::TypedId> &parts, const sema::ListBuilt &lb);
     bool recordedMember(const Type &mt) const;
     void aggregateMember(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next);
-    void aggregateTail(ValueId at0, const Type &t, MemberAt m = MemberAt());
+    void aggregateTail(ValueId at0, const Type &t, MemberAt own = MemberAt());
     Val classValue(sema::TypedId id, const Type &t);
     void forStmt(sema::TypedId id);
     void rangeForStmt(sema::TypedId id);

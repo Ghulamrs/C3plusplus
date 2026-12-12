@@ -1044,8 +1044,8 @@ void Lowering::moveStore(BlockId block, std::size_t &pos) {
 
 // Past the list's end ([dcl.init.aggr]/8, the zeroing done): each member left to a constructor, in the parser's order.
 // A member's own initialiser builds it where the parser recorded one; [dcl.init.aggr]/7 as C++14 has it.
-void Lowering::aggregateTail(ValueId at0, const Type &t, MemberAt m) {
-    if (m.cls.valid() && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == m) {
+void Lowering::aggregateTail(ValueId at0, const Type &t, MemberAt own) {
+    if (own.cls.valid() && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == own) {
         std::vector<sema::TypedId> one(1, typed_(aggDefaults_[aggDefault_++].second));
         std::size_t next = 0;
         aggregateItem(at0, t, one, next);
