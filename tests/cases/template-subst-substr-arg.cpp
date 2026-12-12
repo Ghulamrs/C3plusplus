@@ -1,6 +1,6 @@
 // R5 (m8r5k26): <string>'s substr - `return Str(p() + pos, n > have ? have : n);`, a class temporary of a member type whose
 // first argument is a built-in `+` over a call the body chose, beside a constructor template over two iterators that deduction
-// drops (refused by name: its landing pads); find's `lib::same(p() + i, s, n)` across a using-declaration, made. Ledger 0.
+// drops, made; find's `lib::same(p() + i, s, n)` across a using-declaration, made. Ledger 0.
 #include "lifetime.h"
 #include <cstring>
 

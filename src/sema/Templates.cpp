@@ -1757,20 +1757,6 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
 }
 
-// R5 (m8r5k26): an argument of `call` a built-in binary operator holding a call, which callArgTypes takes over a chosen call.
-static bool operatorOverCall(const syntax::Tree &st, syntax::NodeId call) {
-    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
-        if (st.node(st.child(call, c)).kind != syntax::Kind::Binary) continue;
-        for (std::vector<syntax::NodeId> work(1, st.child(call, c)); !work.empty(); ) {
-            const syntax::NodeId id = work.back();
-            work.pop_back();
-            if (st.node(id).kind == syntax::Kind::Call) return true;
-            for (std::uint32_t k = 0; k < st.node(id).count; k++) work.push_back(st.child(id, k));
-        }
-    }
-    return false;
-}
-
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1787,10 +1773,8 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes)).empty()) *why = "a class temporary of a member type: " + *why;
-    else if (operatorOverCall(st, call))     // substr's `basic_string(p() + pos, n)`: made, its landing pads differ from the replay's
-        *why = "a class temporary of a member type over a built-in operator that holds a call, whose landing pads the made body does not lay";
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
-    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros)).empty() && f == nullptr)
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros, false, false, true)).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
@@ -5819,7 +5803,7 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt) {
+                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt, bool ownLoser) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
     if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     // m8r5e49: a class no copy of `mc` can take (`lock_guard<mutex> h(m_)`) goes to the constructors
@@ -5834,7 +5818,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     if (set == nullptr) return what + " of a class with no constructor of its own";
     if (templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls, losersBuilt);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls, losersBuilt, ownLoser);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes, true))
