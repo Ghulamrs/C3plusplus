@@ -1,0 +1,37 @@
+name: windows
+
+on:
+  push:
+    branches: [c3-on-w89]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cases:
+    name: cases ${{ matrix.spelling }} ${{ matrix.flags || '-O0' }}
+    runs-on: windows-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        spelling: [gnu, ml64]
+        flags: ['', '-O2']
+    steps:
+      - uses: actions/checkout@v4
+      - name: build cxx3-msvc.exe with cl
+        shell: cmd
+        run: call msvc\build.cmd
+      - name: every case, ${{ matrix.spelling }} spelling
+        shell: cmd
+        run: |
+          set CXX1_CASES_SPELLINGS=${{ matrix.spelling }}
+          set CXX1_CASES_FLAGS=${{ matrix.flags }}
+          set CXX1_CASES_COMPILER=%GITHUB_WORKSPACE%\cxx3-msvc.exe
+          set "CPP11_AS=C:\Program Files\LLVM\bin\clang.exe"
+          call tools\windows\run-cases.cmd %GITHUB_WORKSPACE%
+      - name: compare with the recorded answers
+        shell: cmd
+        run: |
+          if "${{ matrix.spelling }}"=="gnu" (python tools\windows\compare-cases.py %GITHUB_WORKSPACE% %GITHUB_WORKSPACE%\winout) else (python tools\windows\compare-cases.py %GITHUB_WORKSPACE% %GITHUB_WORKSPACE%\winout\ml64)
