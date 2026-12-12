@@ -610,6 +610,7 @@ public:
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
     std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
                          const Bound *b);     // b: the body's member calls, which 'M' asks
+    std::vector<const Type *> valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b);
     const Type *paramHeld(const FrameEvent &r, const Type *t) const;     // R5 (m8r5e80): a 'd' parameter Itanium passes by address, as its reference
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;

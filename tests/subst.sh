@@ -205,6 +205,10 @@ census)
         probe template-subst-heldtemporary $arch "-check=templates replay (5): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-nestedtemporary.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-nestedtemporary.$arch"
         probe template-subst-nestedtemporary $arch "-check=templates replay (5): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-classmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-classmember.$arch"
+        probe template-subst-classmember $arch "-check=templates replay (2): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapclassvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapclassvalue.$arch"
+        probe template-subst-mapclassvalue $arch "-check=templates replay (48): member: substituted with no replay"
     done
     ;;
 bodies)

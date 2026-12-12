@@ -4040,7 +4040,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
         const Member *m = c != nullptr && !name.empty() && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
         if (m == nullptr) return "a member of a call's result the binding gives no complete class of a data member of that name";
-        if (m->type == nullptr || !m->type->isScalar() || m->isBitField() || m->isVolatile)
+        if (m->type == nullptr || !(m->type->isScalar() || (!temporary && m->type->isStructOrUnion() && m->type->isComplete())) || m->isBitField() || m->isVolatile)
             return "a data member of a call's result other than a scalar, which the replay reads apart";
         if (m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous)
             return "a data member of a call's result in a virtual base, an anonymous union or two bases, which the replay reaches apart";
@@ -5018,6 +5018,19 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 bound.erase(bound.begin());
             } else {
                 r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
+                for (const Type *v : valueInitArguments(callee, u->unqualified(), s, b)) {     // its `V()` arguments' temporaries, laid first
+                    std::vector<const Type *> slots(1, v);
+                    if (p_.destructorOf(v) != nullptr) slots.push_back(p_.types_.intType()), tempPending.back() = true;
+                    for (const Type *e : slots) {
+                        now.size = alignTo(now.size + e->size(p_.target_), objectAlign(e, p_.target_));
+                        if (objectAlign(e, p_.target_) > now.align) { now.align = objectAlign(e, p_.target_); if (nested == 0) *raised = now.align; }
+                        if (held) j = pastNested(replay, j, now.size, &passed);
+                        while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;
+                        if (held && (j >= replay.size() || replay[j].kind != 'a' || replay[j].type != e || replay[j].offset != now.size))
+                            return "a value-initialised argument's temporary: apart from the replay's";
+                        if (held) j++;
+                    }
+                }
                 flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
                 if (flagged && !inPlaceCallee(b, callee.v)) tempPending.back() = true;     // its full expression's 'Y' owes its block's pad
                 castOf = r.type, castAt = k;
@@ -10081,8 +10094,26 @@ std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::siz
     std::vector<const Type *> out;
     for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++) {
         const syntax::NodeId a = st.child(call, static_cast<std::uint32_t>(q + 1));
-        if (ctor.params[q]->isReference() && ((ctor.params[q]->referent()->unqualified()->isScalar() && argumentCategory(st, a) == 0) ||
-                                              valueInitBound(a, ctor.params[q]))) out.push_back(ctor.params[q]->referent()->unqualified());
+        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() && argumentCategory(st, a) == 0)
+            out.push_back(ctor.params[q]->referent()->unqualified());
+    }
+    return out;
+}
+
+// The classes of the `V()` arguments of the bound temporary of `cls` that `callee` constructs, in order: their slots precede its own.
+std::vector<const Type *> Templates::valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    std::vector<const Type *> out;
+    for (std::map<std::uint32_t, std::size_t>::const_iterator c = b != nullptr ? b->calls.begin() : std::map<std::uint32_t, std::size_t>::const_iterator();
+         b != nullptr && c != b->calls.end(); ++c) {
+        const syntax::NodeId call(c->first);
+        if (st.node(call).count == 0 || st.child(call, 0).v != callee.v || boundTemporary(c->second) != cls) continue;
+        for (std::uint32_t q = 1; q < st.node(call).count; q++) {
+            const syntax::NodeId a = st.child(call, q);
+            if (st.node(a).kind != syntax::Kind::Cast || st.node(a).count != 0 || p_.refCastTypes_.count(a.v) != 0 || p_.castTypes_.count(a.v) == 0) continue;
+            const Type *v = substitute(s, p_.castTypes_.at(a.v), At{ p_.at_ }).type;
+            if (v != nullptr && !p_.dependentType(v) && !v->isReference() && v->isStructOrUnion()) out.push_back(v->unqualified());
+        }
     }
     return out;
 }
