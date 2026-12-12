@@ -275,14 +275,14 @@ is left:
 - **`auto &` or `auto *` from a braced list** - only `auto` and `const auto`
   deduce `std::initializer_list` here. `src/parser/ParserTemplate.cpp:1409`
 - **a `std::initializer_list` with static storage made from braces** - its
-  backing array would need static storage too. `src/parser/ParserInit.cpp:1303`
+  backing array would need static storage too. `src/parser/ParserInit.cpp:1311`
 - **a braced member initialiser with values on a reference or an array of a
   class** - a scalar member takes `{v}`, a class or an array of scalars a list
   (M1 L4), and `= {}` and `= {0}` zero an array. `src/parser/ParserType.cpp:1500`
 - **a braced list for an array of a class with a destructor and no
-  constructor** - `src/parser/ParserInit.cpp:1349`,
+  constructor** - `src/parser/ParserInit.cpp:1357`,
   `src/parser/ParserStmt.cpp:250`
-- **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:754`
+- **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:762`
 ## Objects that would run code before `main`
 
 Dynamic initialisation runs - a file-scope object with a constructor, a static
@@ -296,7 +296,7 @@ many, or has no object of its own:
   destroyed element by element. `src/parser/ParserClass.cpp:2063`
 - **a static-duration reference bound to a temporary of an incomplete class, an
   array or void** - [class.temporary]/5's object of static storage is made for a
-  scalar or a complete class only. `src/parser/ParserInit.cpp:1863`
+  scalar or a complete class only. `src/parser/ParserInit.cpp:1871`
 
 ## Expressions
 

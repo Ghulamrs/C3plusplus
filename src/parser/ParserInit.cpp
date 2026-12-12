@@ -444,6 +444,14 @@ void Parser::emitFill(const std::string &name, std::vector<InitStep> &path,
     }
     // [dcl.init.aggr]/11: an object of the member's own class initialises it whole - no braces are elided into it.
     const bool whole = type->isStructOrUnion() && item.value != nullptr && item.value->type()->unqualified() == type->unqualified();
+    // Copied by its implicit copy or move constructor where that is more than its bytes.
+    if (whole && type->unqualified()->nonTrivialCopy() && hasConstructors(type->unqualified()->tag())) {
+        c.at++;
+        std::vector<ExprPtr> args;
+        args.push_back(decay(std::move(item.value)));
+        initConstruct(name, path, type, std::move(args), false, item.pos, out);
+        return;
+    }
     // A pointer to a member function is laid out as a struct here, and it is still one value:
     // `{&B::vf, &B::nf}` fills two of them, not the first one's fields (1.27, 2026-10-21, review
     // of 1.25, item 3 - the array's first element was asked to take `&B::vf` as a `void *`).
