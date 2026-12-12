@@ -108,6 +108,7 @@ public:
     }
     // `insert(std::make_pair(k, v))`: a `pair<K, V>`, which is not the element's `pair<const K, V>` (1.27).
     std::pair<iterator, bool> insert(const std::pair<K, V> &v) { return insert(value_type(v.first, v.second)); }
+    std::pair<iterator, bool> emplace(const K &k, const V &v) { return insert(value_type(k, v)); }
     // A hint is where to start looking; the answer is where the element is.
     iterator insert(iterator, const value_type &v) { return insert(v).first; }
     iterator insert(iterator, const std::pair<K, V> &v) { return insert(v).first; }
