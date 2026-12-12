@@ -374,6 +374,28 @@ Out set_union(In1 a, In1 aEnd, In2 b, In2 bEnd, Out into) {
     return std::copy(b, bEnd, into);
 }
 
+// **set_intersection - [set.intersection]**: the elements of two sorted ranges found in both.
+template <class In1, class In2, class Out>
+Out set_intersection(In1 a, In1 aEnd, In2 b, In2 bEnd, Out into) {
+    while (a != aEnd && b != bEnd) {
+        if (*a < *b) ++a;
+        else if (*b < *a) ++b;
+        else { *into = *a; ++into; ++a; ++b; }
+    }
+    return into;
+}
+
+// **set_difference - [set.difference]**: the elements of the first sorted range not found in the second.
+template <class In1, class In2, class Out>
+Out set_difference(In1 a, In1 aEnd, In2 b, In2 bEnd, Out into) {
+    while (a != aEnd) {
+        if (b == bEnd) return std::copy(a, aEnd, into);
+        if (*a < *b) { *into = *a; ++into; ++a; }
+        else { if (!(*b < *a)) ++a; ++b; }
+    }
+    return into;
+}
+
 // reverse, max_element, min_element and remove are std's too: until 1.10 the namespace and the
 // include guard closed above reverse, so these were global and defined again at each #include.
 }  // namespace std
