@@ -2816,8 +2816,11 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
         }
         if (built) {
             std::vector<ExprPtr> args;
+            const Type *ilType = nullptr;
             if (copyList) args.push_back(listTemporaryFrom(cls, in, true, pos));
-            else args = bracedInitArguments(cls, in, pos);
+            else args = bracedInitArguments(cls, in, pos, &ilType);
+            if (ilType != nullptr && !forCtor.empty())
+                memberLists_[forCtor + "|" + m.name + "|" + std::to_string(static_cast<std::uint32_t>(lo))] = std::make_pair(ilType, in.items.size());
             out.push_back(constructMember(tag, type, m, thisSlot, args, lo, false));     // keyed by the braces, as its entry is
         } else {
             const MemberRoot root = { thisSlot, type, &m };
