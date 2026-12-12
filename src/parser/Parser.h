@@ -434,6 +434,7 @@ private:
     std::string inlineOwner_;
     // The same class as the source spells it.
     std::string inlineOwnerName_;
+    const Type *localOuterClass_ = nullptr;     // a local class's body replayed: the class whose member function holds it
 
     // **Emitting a vtable uses everything the table points at.**
     void markSymbolUsed(const std::string &symbol);

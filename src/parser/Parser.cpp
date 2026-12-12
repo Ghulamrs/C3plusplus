@@ -718,6 +718,7 @@ void Parser::replayInlineBodies(std::vector<PendingBody> mine) {
     if (mine.empty()) return;
     // **One capture for the whole nested parse.**
     const FunctionState outer = captureFunctionState();
+    const Type *const wasOuterClass = localOuterClass_;
     clearFunctionState();
     // A local class's bodies replay inside its function, where it and its neighbours are local types (1.27).
     localTypes_ = outer.localTypes;
@@ -738,6 +739,7 @@ void Parser::replayInlineBodies(std::vector<PendingBody> mine) {
         at_ = mine[i].start;
         // A friend's body is written inside the class and belongs outside it,
         // so it is replayed with no owner to supply a `Class::` it must not have.
+        localOuterClass_ = localClassOwner_.count(mine[i].tag) != 0 ? outer.currentClass : nullptr;
         inlineOwner_ = mine[i].freeFunction ? std::string() : mine[i].tag;
         inlineOwnerName_ = mine[i].freeFunction ? std::string()
                          : (mine[i].local.empty() ? mine[i].tag : mine[i].local);
@@ -755,10 +757,12 @@ void Parser::replayInlineBodies(std::vector<PendingBody> mine) {
         frameLog_ = wasLog;
         if (scope != nullptr) classStack_.pop_back();
         inlineOwner_.clear();
+        localOuterClass_ = wasOuterClass;
         inlineOwnerName_.clear();
     }
     } catch (...) {
         inlineOwner_.clear();
+        localOuterClass_ = wasOuterClass;
         inlineOwnerName_.clear();
         frameLog_ = wasLog;
         bodyFrames_ = logs;
