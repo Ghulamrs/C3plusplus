@@ -992,26 +992,29 @@ bool Lowering::flagUnder(std::size_t live, BlockId block, ValueId after) {
     const TypeId boolT = tid(*types_.get(Kind::Bool));
     const ValueId flag = entryAlloca(boolT, "$built");
     live_[live].built = flag;
-    std::vector<InstId> sets;
-    for (int k = 0; k < 2; k++) {
-        store(flag, iconst(boolT, k == 0 ? 0 : 1));
-        std::vector<InstId> &here = F().blockArena[cur_.v].insts;
-        if (here.size() < 2 || at(here.back()).op != Op::Store || at(here[here.size() - 2]).op != Op::IConst)
-            outside("a built flag's setting not where it was made");
-        sets.push_back(here[here.size() - 2]);
-        sets.push_back(here.back());
-        here.resize(here.size() - 2);
-    }
-    std::vector<InstId> &g = F().blockArena[block.v].insts;
+    store(flag, iconst(boolT, 0));
+    moveStore(full_.back().block, full_.back().at);
+    store(flag, iconst(boolT, 1));
+    const std::vector<InstId> &g = F().blockArena[block.v].insts;
     std::size_t pos = 0;
     for (std::size_t k = 0; k < g.size(); k++)
         if (g[k].v == F().values[after.v].def.v) pos = k + 1;
-    g.insert(g.begin() + static_cast<std::ptrdiff_t>(pos), sets.begin() + 2, sets.end());
-    Full &fu = full_.back();
-    std::vector<InstId> &z = F().blockArena[fu.block.v].insts;
-    z.insert(z.begin() + static_cast<std::ptrdiff_t>(fu.at), sets.begin(), sets.begin() + 2);
-    fu.at += 2;
-    return pos != 0;
+    const bool found = pos != 0;
+    moveStore(block, pos);
+    return found;
+}
+
+// The flag's setting just made, its constant and its store, moved to `block` at `pos`, past which `pos` then stands.
+void Lowering::moveStore(BlockId block, std::size_t &pos) {
+    std::vector<InstId> &here = F().blockArena[cur_.v].insts;
+    if (here.size() < 2 || at(here.back()).op != Op::Store || at(here[here.size() - 2]).op != Op::IConst)
+        outside("a built flag's setting not where it was made");
+    const InstId value = here[here.size() - 2], put = here.back();
+    here.resize(here.size() - 2);
+    std::vector<InstId> &to = F().blockArena[block.v].insts;
+    to.insert(to.begin() + static_cast<std::ptrdiff_t>(pos), put);
+    to.insert(to.begin() + static_cast<std::ptrdiff_t>(pos), value);
+    pos += 2;
 }
 
 // Past the list's end ([dcl.init.aggr]/8, the zeroing done): each member left to a constructor, in the parser's order.
@@ -1351,15 +1354,7 @@ void Lowering::guard(ValueId slot, const Type &c, const std::string &dtor) {
         const TypeId boolT = tid(*types_.get(Kind::Bool));
         l.built = entryAlloca(boolT, "$built");
         store(l.built, iconst(boolT, 0));
-        std::vector<InstId> &here = F().blockArena[cur_.v].insts;
-        const InstId zero = here[here.size() - 2], put = here[here.size() - 1];
-        if (at(put).op != Op::Store || at(zero).op != Op::IConst) outside("a built flag's zeroing not where it was made");
-        here.resize(here.size() - 2);
-        Full &f = full_.back();
-        std::vector<InstId> &at0 = F().blockArena[f.block.v].insts;
-        at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), put);
-        at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), zero);
-        f.at += 2;
+        moveStore(full_.back().block, full_.back().at);
         store(l.built, iconst(boolT, 1));
     }
     Pad p;
@@ -1956,13 +1951,7 @@ void Lowering::keepFull(const std::vector<ValueId> &kept, bool needed) {
         if (!live_[k].built.valid()) {      // built wherever the full expression runs: set where it begins
             live_[k].built = entryAlloca(boolT, "$built");
             store(live_[k].built, iconst(boolT, 1));
-            std::vector<InstId> &here = F().blockArena[cur_.v].insts;
-            const InstId one = here[here.size() - 2], put = here[here.size() - 1];
-            here.resize(here.size() - 2);
-            std::vector<InstId> &at0 = F().blockArena[f.block.v].insts;
-            at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), put);
-            at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), one);
-            f.at += 2;
+            moveStore(f.block, f.at);
         }
         if (terminated()) continue;
         destroyWhen(live_[k]);

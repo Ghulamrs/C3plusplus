@@ -558,6 +558,7 @@ private:
     struct AggLive { std::size_t live; BlockId block; ValueId made; };     // a member's guard in live_, and where its address was made
     std::vector<AggLive> aggLive_;
     bool flagUnder(std::size_t live, BlockId block, ValueId after);
+    void moveStore(BlockId block, std::size_t &pos);
     ValueId elementAt(ValueId base, ValueId i, const Type &et);
     std::size_t liveFloor_;                     // a constructor's built bases and members: below it, kept by a return
     std::function<bool(syntax::NodeId, std::string &, TypeId &, bool &)> temporaryBuilt_;

@@ -633,7 +633,6 @@ a braced list reaching a member the lowering does not place
 a braced list reaching an array of '<...>'
 a braced list with values past its aggregate
 a built flag's setting not where it was made
-a built flag's zeroing not where it was made
 a by-value argument built in place from what is not a call
 a by-value argument copied by a constructor of another shape
 a by-value argument's call that did not come back into its copy
