@@ -35,3 +35,10 @@ jobs:
         shell: cmd
         run: |
           if "${{ matrix.spelling }}"=="gnu" (python tools\windows\compare-cases.py %GITHUB_WORKSPACE% %GITHUB_WORKSPACE%\winout) else (python tools\windows\compare-cases.py %GITHUB_WORKSPACE% %GITHUB_WORKSPACE%\winout\ml64)
+      - name: why each case did not build
+        if: always()
+        shell: pwsh
+        run: |
+          $d = if ("${{ matrix.spelling }}" -eq "gnu") { "winout" } else { "winout\ml64" }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\$d\*.build" -ErrorAction SilentlyContinue | ForEach-Object {
+            "== $($_.BaseName)"; Get-Content $_.FullName -TotalCount 6 }
