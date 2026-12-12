@@ -562,7 +562,20 @@ void Typer::expectBraces(syntax::NodeId list, TypeId t, std::uint32_t first) {
     const bool array = a.isArray() && a.pointee() != nullptr;
     const bool aggregate = a.isStructOrUnion() && !a.polymorphic() && a.bases().empty() &&
                            (!p_.hasConstructors(a.tag()) || (p_.isAggregateClass(&a) && p_.tmpl_.memberTemplates_.count(p_.constructorKey(a.tag())) == 0));
-    if (!array && !aggregate) return;
+    if (!array && !aggregate) {
+        // A class built through its initializer_list constructor: each braced element is the class the list holds.
+        ListBuilt built;
+        if (a.isStructOrUnion() && listBuilt(list, built))
+            for (const ListElement &e : built.elems) {
+                const std::uint32_t i = first + e.first;
+                if (!e.list || !e.signature.valid() || i >= st.node(list).count) continue;
+                const Type &f = *p_.types_.type(e.signature);
+                const syntax::NodeId c = st.child(list, i);
+                if (f.isFunction() && !f.params().empty() && f.params()[0]->isPointer() && st.node(c).kind == syntax::Kind::Other && st.text(c) == "{}")
+                    braced_[c.v] = TypeTable::id(f.params()[0]->pointee()->unqualified());
+            }
+        return;
+    }
     std::size_t m = 0;
     for (std::uint32_t i = first; i < st.node(list).count; i++) {
         TypeId sub = array ? TypeTable::id(a.pointee()) : TypeId();

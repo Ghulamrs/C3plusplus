@@ -104,7 +104,7 @@ goes in the same commit.
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
 | `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2441` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:267` |
-| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3059`, `src/parser/ParserTopLevel.cpp:830` |
+| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3064`, `src/parser/ParserTopLevel.cpp:830` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:758` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:502` |
 | `template <template <class> typename C>`, `typename` after a template template parameter's list | C++17 | `src/parser/ParserTemplate.cpp:52` |
@@ -293,7 +293,7 @@ many, or has no object of its own:
 - **a static data member that is an array of a class with a constructor** -
   each element would need its constructor before main and its destructor at
   exit; a file-scope array and a static local of the same shape are built and
-  destroyed element by element. `src/parser/ParserClass.cpp:2063`
+  destroyed element by element. `src/parser/ParserClass.cpp:2068`
 - **a static-duration reference bound to a temporary of an incomplete class, an
   array or void** - [class.temporary]/5's object of static storage is made for a
   scalar or a complete class only. `src/parser/ParserInit.cpp:1871`

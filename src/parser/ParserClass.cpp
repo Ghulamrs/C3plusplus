@@ -1026,38 +1026,39 @@ ExprPtr Parser::buildInitializerList(const Type *ilType, Init &in,
     const Type *innerIl = nullptr;
     const Signature *innerCtor = plainElem->isStructOrUnion()
         ? initializerListConstructor(plainElem, &innerIl) : nullptr;
+    // Through it where the element is braced; `{ std::vector<int>() }` copies its element in, as below.
+    bool everyBraced = true;
+    for (const Init &item : in.items) everyBraced = everyBraced && item.isList;
     ListBuilt record;     // each element's construction, for the SSA lowering (M3b.2)
-    if (innerCtor != nullptr) {
+    const auto throughList = [&](std::size_t i) {
         markUsed(innerCtor);
         const std::string sym = innerCtor->symbol;
         const Type *innerParam = innerCtor->params[0];
         const Type *elemPtr = types_.pointerTo(plainElem);
-        for (std::size_t i = 0; i < in.items.size(); i++) {
-            if (!in.items[i].isList)
-                src_.fail(in.items[i].pos, "this element is built from a braced "
-                          "list and this initialiser is not braced");
-            ListElement made;
-            made.first = static_cast<std::uint32_t>(i);
-            made.count = 1;
-            made.braced = made.list = true;
-            made.symbol = sym;
-            made.signature = types_.functionType(types_.get(Kind::Void), std::vector<const Type *>{ elemPtr, innerParam }, false);
-            record.elems.push_back(made);
-            ExprPtr list = buildInitializerList(innerIl, in.items[i], pos, into, flush);
-            ExprPtr arr(Var::local(bk, bkOff)); arr->setType(arrType);
-            ExprPtr idx(new Num(static_cast<long long>(i)));
-            idx->setType(types_.get(Kind::Int));
-            ExprPtr addr = arithmetic(BinOp::Add, decay(std::move(arr)),
-                                      std::move(idx), pos);
-            std::vector<ExprPtr> all;
-            all.push_back(std::move(addr));
-            all.push_back(std::move(list));
-            std::vector<const Type *> ps{ elemPtr, innerParam };
-            into.push_back(Effect{
-                completeCall(plainElem->tag(), sym, nullptr,
-                             types_.get(Kind::Void), ps, false, pos,
-                             std::move(all)), 0 });
-        }
+        ListElement made;
+        made.first = static_cast<std::uint32_t>(i);
+        made.count = 1;
+        made.braced = made.list = true;
+        made.symbol = sym;
+        made.signature = types_.functionType(types_.get(Kind::Void), std::vector<const Type *>{ elemPtr, innerParam }, false);
+        record.elems.push_back(made);
+        ExprPtr list = buildInitializerList(innerIl, in.items[i], pos, into, flush);
+        ExprPtr arr(Var::local(bk, bkOff)); arr->setType(arrType);
+        ExprPtr idx(new Num(static_cast<long long>(i)));
+        idx->setType(types_.get(Kind::Int));
+        ExprPtr addr = arithmetic(BinOp::Add, decay(std::move(arr)),
+                                  std::move(idx), pos);
+        std::vector<ExprPtr> all;
+        all.push_back(std::move(addr));
+        all.push_back(std::move(list));
+        std::vector<const Type *> ps{ elemPtr, innerParam };
+        into.push_back(Effect{
+            completeCall(plainElem->tag(), sym, nullptr,
+                         types_.get(Kind::Void), ps, false, pos,
+                         std::move(all)), 0 });
+    };
+    if (innerCtor != nullptr && everyBraced) {
+        for (std::size_t i = 0; i < in.items.size(); i++) throughList(i);
     } else if (plainElem->isStructOrUnion() && hasConstructors(plainElem->tag())) {
         // [dcl.init.list]/5: each element is copy-initialised from its initialiser, by a constructor.
         const Type *elemPtr = types_.pointerTo(plainElem);
@@ -1067,6 +1068,10 @@ ExprPtr Parser::buildInitializerList(const Type *ilType, Init &in,
             ListElement made;
             made.first = static_cast<std::uint32_t>(i);
             made.count = 1;
+            if (in.items[i].isList && innerCtor != nullptr && !in.items[i].items.empty()) {
+                throughList(i);
+                continue;
+            }
             if (in.items[i].isList) {
                 checkNotAbstract(plainElem, in.items[i].pos, "an element of this initializer_list would make");
                 std::vector<ExprPtr> args;
