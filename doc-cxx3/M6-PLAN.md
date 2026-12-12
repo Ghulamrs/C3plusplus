@@ -6053,3 +6053,13 @@ form 3), m8-r5k49 (.nonames). Pre-gate: identical plain 0 differ on four targets
 m8r5e74. The gate's Windows leg failed its build when the Windows box went off the network (rebooted 17:54); the -k
 re-run of that leg passed. Next: w89 = m6d-w89 (m8-r5e78, e80 - make_pair's by-value class parameters, -128 - e84
 __hash_table:84 -38, e85 map:97's value_type(k, V()) -62; about 2,090 on x86_64-linux).
+
+**m6d-w89's wave landed, 2026-12-12 (gate m6dw89g at 292ffbc3 against main 47c8d1e3: 40 passed, 0 failed, 0 rows) - the
+twenty-seventh batch, four branches, and the last made by this tree's own lanes.** Self-host falling back (x86_64-linux,
+the census rule kept 2026-12-03) **2,321 -> 2,093 (-228)**; members 1,343, functions 187, no part above main's. Branches:
+m8-r5e78 (__hash_table:84's iterator -> const_iterator return refused by name), m8-r5e80 (make_pair's by-value class
+parameters, -128), m8-r5e84 (that return made, the converted temporary's slot laid in the made frame, -38), m8-r5e85
+(map:97's value_type(k, V()) under an implicit destructor, -62; m8-r5e83's `V &&` binding beneath it). Pre-gate: identical
+0 differ on four targets plain and subst; subst ceiling re-recorded; six EXCLUSIONS citations re-pointed at the merge. The
+names step judged five emission-only differences (.nonames: byvaldtor, constfind, valueinit-arg, -dtor, -rref). From here
+Claude Duet writes the code in its own repository; this tree's coordinator gates and lands what it hands over.
