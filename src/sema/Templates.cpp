@@ -3999,8 +3999,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
                 const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
-                // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt)
-                const bool built = u != nullptr && n.count >= 1 && !u->isArray() && p_.constructedClass(*m) != nullptr;
+                // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too where a
+                // constructor someone wrote is its default, which zeroes nothing first ([dcl.init]/8, as Parser's `zeroed`)
+                const Signature *dc = u != nullptr && n.count == 0 ? p_.classes_.defaultConstructorOf(u) : nullptr;
+                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && !dc->implicit)) && !u->isArray() &&
+                                   p_.constructedClass(*m) != nullptr;
                 // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes
                 const syntax::NodeId a = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = a.valid() ? p_.resolutions_.find(a.v) : p_.resolutions_.end();
@@ -5911,7 +5914,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (e != named.end()) {
             const std::string why = memberConstructor(e->second, mc, s, b->second, &c);
             if (!why.empty()) return why;
-            key = symbol + "|" + m.name + "|" + std::to_string(st.node(e->second).loc);
+            if (st.node(e->second).count != 0) key = symbol + "|" + m.name + "|" + std::to_string(st.node(e->second).loc);     // `: m()` as none
         } else if (c == nullptr || c->access != Access::Public || c->deleted || !c->params.empty())
             return "a class-typed member whose default constructor takes defaults or is not public";
         // One with a destructor guards the rest as the replay's assemble does: its destructor is the pad's, public and not deleted -

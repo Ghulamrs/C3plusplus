@@ -210,6 +210,8 @@ census)
         probe template-subst-mapclassvalue $arch "-check=templates replay (48): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapdtorvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapdtorvalue.$arch"
         probe template-subst-mapdtorvalue $arch "-check=templates replay (48): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-meminit-value.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-value.$arch"
+        probe template-subst-meminit-value $arch "-check=templates replay (1): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-arrowmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-arrowmember.$arch"
         probe template-subst-arrowmember $arch "-check=templates replay (56): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapmembervalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapmembervalue.$arch"
