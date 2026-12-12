@@ -1865,21 +1865,19 @@ void Parser::topLevel(Program &program) {
                     params2.push_back(chosen.params[i]);
                 }
                 // What builds or destroys this base, for the SSA lowering (M3b.2): keyed as a member is, "^B" or "~B".
-                if (!memberTemplateInst_) {
-                    const MemberBuilt b = { symbol, types_.functionType(types_.get(Kind::Void), params2, false),
-                                            building && chosenArgs.size() != baseWritten, false };
-                    memberBuilt_[currentFunction_ + "|" + (building ? "^" : "~") + base->tag() + "|0"] = b;
-                    // A base handed a VTT: its sub-VTT's entry in this function's, which vttForBase just found.
-                    if (takesVtt(base)) baseVtt_[currentFunction_ + "|" + base->tag()] = vtts_.find(memberOf->tag())->second.subVtt.find(base)->second;
-                    // And in a constructor what destroys it when a later part throws: baseDestructorCall's.
-                    if (building && destructorOf(base) != nullptr) {
-                        std::string dtor = destructorOf(base)->symbol;
-                        if (!target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
-                        std::vector<const Type *> self(1, basePtr);
-                        if (takesVtt(base)) self.push_back(vttType());
-                        const MemberBuilt u = { dtor, types_.functionType(types_.get(Kind::Void), self, false), false, false };
-                        memberBuilt_[currentFunction_ + "|~" + base->tag() + "|0"] = u;
-                    }
+                const MemberBuilt b = { symbol, types_.functionType(types_.get(Kind::Void), params2, false),
+                                        building && chosenArgs.size() != baseWritten, false };
+                memberBuilt_[currentFunction_ + "|" + (building ? "^" : "~") + base->tag() + "|0"] = b;
+                // A base handed a VTT: its sub-VTT's entry in this function's, which vttForBase just found.
+                if (takesVtt(base)) baseVtt_[currentFunction_ + "|" + base->tag()] = vtts_.find(memberOf->tag())->second.subVtt.find(base)->second;
+                // And in a constructor what destroys it when a later part throws: baseDestructorCall's.
+                if (building && destructorOf(base) != nullptr) {
+                    std::string dtor = destructorOf(base)->symbol;
+                    if (!target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
+                    std::vector<const Type *> self(1, basePtr);
+                    if (takesVtt(base)) self.push_back(vttType());
+                    const MemberBuilt u = { dtor, types_.functionType(types_.get(Kind::Void), self, false), false, false };
+                    memberBuilt_[currentFunction_ + "|~" + base->tag() + "|0"] = u;
                 }
                 Effect call(completeCall(base->tag(), symbol, nullptr,
                                          types_.get(Kind::Void), params2, false,
