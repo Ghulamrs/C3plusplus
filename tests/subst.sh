@@ -209,6 +209,8 @@ census)
         probe template-subst-classmember $arch "-check=templates replay (2): member: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapclassvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapclassvalue.$arch"
         probe template-subst-mapclassvalue $arch "-check=templates replay (48): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapdtorvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapdtorvalue.$arch"
+        probe template-subst-mapdtorvalue $arch "-check=templates replay (48): member: substituted with no replay"
     done
     ;;
 bodies)

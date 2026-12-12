@@ -782,8 +782,6 @@ bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::siz
     *chosen = static_cast<std::size_t>(-1);
     if (!cls->isComplete() || cls->kind() == Kind::Union || cls->polymorphic() || cls->hasVirtualBase())
         *why = "a value-initialised class `T()` of a union, a polymorphic class or one with a virtual base";
-    else if (cls->hasDestructor())
-        *why = "a value-initialised class `T()` with a destructor, whose temporary the read laid no pads for";
     else if (!p_.constructedClass(cls) && p_.needsConstruction(cls))
         *why = "a value-initialised class `T()` whose members' classes have constructors";
     else if (p_.constructedClass(cls) && (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f)).empty() && f == nullptr)
@@ -1280,7 +1278,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         // Every argument's namespaces searched as the replay's (Overload::candidateSet); a class prvalue's temporary replays.
         const Type *u = (t->isReference() ? t->referent() : t)->unqualified();
         // R5 (m8r5e79): `V()` of a class with no destructor, a prvalue the lowering materialises (map:97's `value_type(k, V())`)
-        const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion() && !u->hasDestructor();
+        const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion();
         if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit)
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
@@ -10118,13 +10116,13 @@ std::vector<const Type *> Templates::valueInitArguments(syntax::NodeId callee, c
     return out;
 }
 
-// m8r5e81: `V()` of no operand bound by a `const V &` or (m8r5e83) a `V &&` (pair's `T2 &&`, utility:27) of a class with no
-// destructor - its temporary the lowering's own slot.
+// m8r5e81: `V()` of no operand bound by a `const V &` or (m8r5e83) a `V &&` (pair's `T2 &&`, utility:27) of a class - its
+// temporary the lowering's own slot.
 bool Templates::valueInitBound(syntax::NodeId a, const Type *param) const {
     const syntax::Tree &st = p_.syntaxTree_;
     if (!param->isReference() || (!param->isRValueReference() && !param->referent()->isConst())) return false;
     const Type *v = param->referent()->unqualified();
-    return st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && v->isStructOrUnion() && !v->hasDestructor();
+    return st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && v->isStructOrUnion();
 }
 
 const Type *Templates::temporarySignature(std::size_t f) const {
