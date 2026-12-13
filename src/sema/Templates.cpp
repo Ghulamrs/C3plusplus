@@ -4179,12 +4179,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && r != p_.resolutions_.end() &&
                                     p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local && r->second.type != nullptr &&
                                     boundTo(need(s, r->second.type).type) == u;
+                // or a reference member bound to a local or parameter of its referent's type, its address stored (memberInits)
+                const Type *lt = r != p_.resolutions_.end() && r->second.type != nullptr ? need(s, r->second.type).type : nullptr;
+                if (lt != nullptr && lt->isReference()) lt = lt->referent();
+                const bool bound = u != nullptr && m->type->isReference() && lt != nullptr && !p_.dependentType(lt) &&
+                                   p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local &&
+                                   lt->unqualified() == m->type->referent()->unqualified() && (!lt->isConst() || m->type->referent()->isConst());
                 // R5 (m8r5k31): a base's `: B<T>(args)`, its constructor chosen as the replay's (basesBuilt)
                 const bool baseEntry = m == nullptr && madeClass != nullptr && !madeClass->hasVirtualBase() && n.count >= 1 &&
                                        std::string(memInitShape(id, madeClass)) == "a base by its constructor";
                 // or a class no constructor builds, `: m()` its bytes zeroed as the lowering's memberInits zeroes them
                 const bool zeroedClass = u != nullptr && n.count == 0 && u->isStructOrUnion() && p_.constructedClass(*m) == nullptr;
-                const bool scalar = built || copied || baseEntry || zeroedClass ||
+                const bool scalar = built || copied || bound || baseEntry || zeroedClass ||
                                     (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
