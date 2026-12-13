@@ -470,9 +470,11 @@ OperatorChoice Overload::chooseOperator(const std::string &name, const RankedArg
         const Type *owner = p_.lookup_.findMemberOwner(plain, name);
         if (owner != nullptr) {
             const std::string key = owner->tag() + "::" + name;
-            if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key))
-                for (std::size_t k = 0; k < set->size(); k++) {
-                    const Signature &f = p_.lookup_.functions_[(*set)[k]];
+            if (const std::vector<std::size_t> *found = p_.lookup_.overloadsOf(key)) {
+                // Ranking may declare functions, which moves functions_ and may grow this set.
+                const std::vector<std::size_t> set(*found);
+                for (std::size_t k = 0; k < set.size(); k++) {
+                    const Signature f = p_.lookup_.functions_[set[k]];
                     if (f.params.size() != written) continue;
                     // The object parameter binds like any other reference: exact
                     // where the constness agrees, a qualification conversion for a
@@ -488,20 +490,23 @@ OperatorChoice Overload::chooseOperator(const std::string &name, const RankedArg
                         r.push_back(second);
                     }
                     ranks.push_back(r);
-                    which.push_back((*set)[k]);
+                    which.push_back(set[k]);
                     member.push_back(true);
                 }
+            }
         }
     }
 
     const std::vector<std::string> keys =
         p_.lookup_.lookupKeys(name, lt, rt);
-    for (std::size_t ki = 0; ki < keys.size(); ki++)
-    if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(keys[ki]))
-        for (std::size_t k = 0; k < set->size(); k++) {
+    for (std::size_t ki = 0; ki < keys.size(); ki++) {
+        const std::vector<std::size_t> *found = p_.lookup_.overloadsOf(keys[ki]);
+        if (found == nullptr) continue;
+        const std::vector<std::size_t> set(*found);
+        for (std::size_t k = 0; k < set.size(); k++) {
             // Two keys may reach one function - the bare name and its namespace's - and it is one candidate.
-            if (std::find(which.begin(), which.end(), (*set)[k]) != which.end()) continue;
-            const Signature &f = p_.lookup_.functions_[(*set)[k]];
+            if (std::find(which.begin(), which.end(), set[k]) != which.end()) continue;
+            const Signature f = p_.lookup_.functions_[set[k]];
             if (f.params.size() != written + 1) continue;
             // [over.match.oper]/3.2: with no operand of class type, a non-member is a candidate only if a
             // parameter takes an operand's enumeration itself - `op == __fn_clone` is no call (M1).
@@ -523,9 +528,10 @@ OperatorChoice Overload::chooseOperator(const std::string &name, const RankedArg
                 r.push_back(b);
             }
             ranks.push_back(r);
-            which.push_back((*set)[k]);
+            which.push_back(set[k]);
             member.push_back(false);
         }
+    }
 
     if (which.empty()) return OperatorChoice::None;
 
