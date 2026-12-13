@@ -2008,12 +2008,35 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     if (fr != nullptr && fr->isPointer() && fr->pointee()->unqualified()->isComplete()) return fr->pointee();     // step 12: of a class
     const Type *element = deref && st.node(named).kind == syntax::Kind::Member ? memberElement(named, s) : nullptr;
     if (element != nullptr) return element->isScalar() ? nullptr : element;     // a scalar element is no class's object
+    if (deref && classBound) {     // `m[i][j]`, `*p[i]`: an element of an element
+        const Type *e = pointedThrough(named, s);
+        if (e != nullptr && e->isPointer() && e->pointee()->unqualified()->isStructOrUnion()) return e->pointee();
+    }
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
     if (t == nullptr) return nullptr;
     if (t->isReference()) t = t->referent();
     if (deref) t = t->isPointer() ? t->pointee() : nullptr;
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
+}
+
+// The type of `*e` or `e[i]` where e is a name or such an element itself, each a pointer under the binding; null otherwise.
+const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const syntax::Node n = st.node(id);
+    if (!((n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2))) return nullptr;
+    syntax::NodeId o = st.child(id, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const Type *t = pointedThrough(o, s);
+    if (t == nullptr) {
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+        if (st.node(o).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return nullptr;
+        t = substitute(s, r->second.type).type;
+        if (t != nullptr && t->isReference()) t = t->referent();
+    }
+    if (t == nullptr || p_.dependentType(t) || !(t->isPointer() || t->isArray())) return nullptr;
+    return t->pointee();
 }
 
 // `*it` or `it[i]` of a class by value or reference: its operator's object, which no assignment here reaches (`*out = v`).
