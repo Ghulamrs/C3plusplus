@@ -245,21 +245,27 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         long long l, r;
         const Type *lt = b->lhs().type();
         const Type *rt = b->rhs().type();
+        if (b->op() == BinOp::LAnd || b->op() == BinOp::LOr) {
+            long double d = 0;
+            const bool lf = lt != nullptr && lt->isFloating(), rf = rt != nullptr && rt->isFloating();
+            if (lf ? !foldFloating(b->lhs(), &d) : !fold(b->lhs(), &l, pos)) return false;
+            const bool left = lf ? d != 0 : l != 0;
+            if ((b->op() == BinOp::LAnd) != left) { *out = left; return true; }
+            if (rf ? !foldFloating(b->rhs(), &d) : !fold(b->rhs(), &r, pos)) return false;
+            *out = rf ? d != 0 : r != 0;
+            return true;
+        }
         if ((lt != nullptr && lt->isFloating()) ||
             (rt != nullptr && rt->isFloating())) {
             long double dl = 0, dr = 0;
             if (!foldFloating(b->lhs(), &dl) || !foldFloating(b->rhs(), &dr))
                 return false;
-            if (b->op() == BinOp::LAnd) { *out = (dl != 0 && dr != 0); return true; }
-            if (b->op() == BinOp::LOr) { *out = (dl != 0 || dr != 0); return true; }
             return floatingCompare(arithOf(b->op()), dl, dr, out);
         }
         if (!fold(b->lhs(), &l, pos) || !fold(b->rhs(), &r, pos)) return false;
 
         const Type *t = b->lhs().type();
         const bool uns = t->isInteger() && !t->isSigned(p_.target_);
-        if (b->op() == BinOp::LAnd) { *out = (l && r); return true; }
-        if (b->op() == BinOp::LOr) { *out = (l || r); return true; }
         switch (integerArith(arithOf(b->op()), l, r, uns, out)) {
         case ArithFault::None:
             return !(signedType(b->type()) && signedOverflow(arithOf(b->op()), l, r, *out, b->type()->size(p_.target_)));
@@ -358,9 +364,14 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         return false;
     case syntax::Kind::Binary: {
         if (!integral(a) || !integral(b)) { *why = "an operand not of integer type"; return false; }
+        if (op == "&&" || op == "||") {
+            if (!fold(t, t.child(id, 0), &l, why)) return false;
+            if ((op == "&&") != (l != 0)) { *out = l != 0; return true; }
+            if (!fold(t, t.child(id, 1), &r, why)) return false;
+            *out = r != 0;
+            return true;
+        }
         if (!fold(t, t.child(id, 0), &l, why) || !fold(t, t.child(id, 1), &r, why)) return false;
-        if (op == "&&") { *out = (l && r); return true; }
-        if (op == "||") { *out = (l || r); return true; }
         static const char *const ops[] = { "+", "-", "*", "/", "%", "<<", ">>", "&", "|", "^", "==", "!=", "<", "<=", ">", ">=" };
         static const Arith ariths[] = { Arith::Add, Arith::Sub, Arith::Mul, Arith::Div, Arith::Mod, Arith::Shl, Arith::Shr,
                                         Arith::And, Arith::Or, Arith::Xor, Arith::Eq, Arith::Ne, Arith::Lt, Arith::Le, Arith::Gt, Arith::Ge };
