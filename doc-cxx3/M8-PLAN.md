@@ -17313,3 +17313,16 @@ the 11's). Probe template-subst-valueinit-dtor (map<string, Pt/Raw>, a Two<Key, 
 .expected; -check frame/made equal. subst.sh's one failure (class-members shape 19 > 14, functions 61 > 60, valueinit-arg.cpp:24:30)
 is REF's too (REF 0b0ceba8 subst.sh, same three lines) - the base's, not re-recorded. EXCLUSIONS ParserExprCall.cpp 703 -> 705.
 Owed to Windows: names.sh and clang's .expected for template-subst-valueinit-dtor.
+
+## R5 by Claude Duet: 27 commits on m6d-w89, reviewed and mended (C3plusplus-duet c3-on-w89, 2026-12-11 to 2026-12-13)
+
+Base m6d-w89 4193650e. The review's #4-#21 and #23-#31: b040d2ac, 2bb408e5, d3e52f7c, 30c369e9, 75ed7b36, 3f2a36e3,
+6301ecaa, 174fa5d7, a880d39a, 49546c17, 05be0bcf, c53ff044, 559c837f, a7857745, 09229dca, 93870b28, 5221c8ae, 5ef6c4da;
+after the rebase (a46011f9) a9ee5cb1, adf9ac58, bdd19cc9, 928d3bb2, cca0ed3d, e21a98d0, 6d82d3f3, 570d84dd, fb68a906. Each
+makes one more shape from the read, as this tree's own R5 lanes do; each commit's message holds its gates, and the working
+notes hold the Windows census commit by commit under the old sum (2,569 -> 725; 625 at the rebase). The sum was wrong until
+4997aee3 (see M6-PLAN's entry of 2026-12-13): the honest figures are 3,077 at w89's start, 706 at 4997aee3, 747 at f46c9157
+and 1,241 at the mending's tip (6a9f6e96's +528). Fable 5.2's findings on this work were F6 (ceilings raised: back to the
+base's 59 shapes and 18 unread in 13 reasons), F7 (counts in place of equality, cca0ed3d's parser re-read and magic keys,
+reused frame-log fields, flag parameters: 8319ae18, eba410f0) and F10 (adf9ac58's expected output: 6a9f6e96); the mending's
+commits and gates are in M6-PLAN's entry. Owed: the subst cases' run on the Windows box beyond the GitHub check, names.sh.
