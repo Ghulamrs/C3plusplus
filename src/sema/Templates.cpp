@@ -4000,9 +4000,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
                 // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too where a
-                // constructor someone wrote is its default, which zeroes nothing first ([dcl.init]/8, as Parser's `zeroed`)
+                // constructor someone wrote, taking no defaults, is its default, which zeroes nothing first ([dcl.init]/8, as Parser's `zeroed`)
                 const Signature *dc = u != nullptr && n.count == 0 ? p_.classes_.defaultConstructorOf(u) : nullptr;
-                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && !dc->implicit)) && !u->isArray() &&
+                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && !dc->implicit && dc->params.empty())) && !u->isArray() &&
                                    p_.constructedClass(*m) != nullptr;
                 // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes
                 const syntax::NodeId a = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();

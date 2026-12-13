@@ -182,6 +182,11 @@ census)
         probe template-subst-autodtor $arch "-check=templates frame (2): equal"
         probe template-subst-autodtor $arch "-check=templates made (2): equal"
     done
+    # `: second()` of a class whose default constructor takes defaults: replayed by reason, so no frame held apart.
+    for arch in x86_64-linux x86_64-windows; do
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-meminit-defaultargs.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-defaultargs.$arch"
+        ! grep -q '^-check=templates frame (.*differ' "$OUT/template-subst-meminit-defaultargs.$arch" || { echo "FAIL template-subst-meminit-defaultargs ($arch): a frame differs"; bad=$((bad + 1)); }
+    done
     # A converting constructor template of a class template, made from the read under both layers, on both ABIs.
     for arch in x86_64-linux x86_64-windows; do
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-convertingmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-convertingmember.$arch"
