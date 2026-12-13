@@ -7,6 +7,7 @@
 #include "../parser/ParserInternal.h"
 #include "../Source.h"
 
+#include <functional>
 #include <cctype>
 #include <climits>
 #include <cstdlib>
@@ -3414,7 +3415,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
 // R5-c: `f(x)` or `this->f(x)` in a member body ([class.mfct.non-static]/2), resolved by the read on the read class (`f(t)` may be
 // type-dependent): the bound class's own function of that name whose signature is the read's under the binding, as memberCallWith calls it.
 std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                          std::size_t *chosen, const Type **full) {
+                                          std::size_t *chosen, const Type **full, syntax::NodeId use) {
     const syntax::Tree &st = p_.syntaxTree_;
     const Parser::Resolved &r = p_.resolutions_.at(call.v);
     const std::string &t = st.text(st.child(call, 0));
@@ -3442,8 +3443,14 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
     // R5-f: a class returned is the call's temporary, the lowering's as any call's (classResult; destroyedResult at the full end).
     const Type *rt = ft->returns();
-    if (rt->isReference()) return "a member call through `this` of a function returning a reference";
-    if (!(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
+    // An lvalue reference returned is its referent's lvalue ([expr.call]/11): a scalar's, or a class's returned as the body's own
+    // reference, destroyed by name or discarded; any other use of a class's lvalue replays.
+    const syntax::Kind uk = use.valid() ? st.node(use).kind : syntax::Kind::Null;
+    const bool kept = rt->isReference() && !rt->isRValueReference() &&
+                      (rt->referent()->isScalar() || uk == syntax::Kind::ExprStmt || (uk == syntax::Kind::Return && bodyReturns_ == rt) ||
+                       (uk == syntax::Kind::Member && st.text(use).compare(0, 2, ".~") == 0));
+    if (rt->isReference() && !kept) return "a member call through `this` of a function returning a reference";
+    if (!kept && !(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
         return "a member call through `this` of a function returning a class the binding does not complete, or a union";
     bool refs = (st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;     // ranked: the read's choice may not stand
     for (std::uint32_t c = 1; c < st.node(call).count; c++) refs = refs || (st.node(st.child(call, c)).marks & syntax::TypeDependent) != 0;
@@ -4007,7 +4014,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 if (implicit) {
                     const Type *full = nullptr;
-                    const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full);
+                    syntax::NodeId at = id;
+                    std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+                    while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) at = u->second, u = up.find(at.v);
+                    const std::string why = implicitMemberCall(id, s, *calls, &chosen, &full, u != up.end() ? u->second : syntax::NodeId());
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
@@ -4316,6 +4326,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
         if (c == nullptr && t.compare(0, 2, "->") == 0 && (c = resultClass(id, resultOf(id), s, *calls, *members, &temporary, false)) != nullptr)
             c = temporary ? arrowAnswer(c, p_.syntaxTree_.child(id, 0)) : nullptr, temporary = false;
+        if (c != nullptr && !temporary && t.compare(0, 2, ".~") == 0) {     // `back().~T()`: the lvalue's destructor, as `p[i].~T()`'s
+            const Type *d = c->unqualified();
+            if (d->isScalar() || (d->isStructOrUnion() && d->isComplete() && !d->hasDestructor())) continue;
+            const std::string why = boundDestructor(id, d, s, calls, members);
+            if (!why.empty()) return why;
+            continue;
+        }
         const Member *m = c != nullptr && !name.empty() && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
         if (m == nullptr) return "a member of a call's result the binding gives no complete class of a data member of that name";
         if (m->type == nullptr || !(m->type->isScalar() || (!temporary && m->type->isStructOrUnion() && m->type->isComplete())) || m->isBitField() || m->isVolatile)
@@ -6046,7 +6063,8 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
 }
 
 // The replay folds a const arithmetic local's initialiser, and a call there to a body still held makes that body at once
-// (Constexpr::instantiateForConstant), ahead of its batch: the made body would emit it later. Such a body replays.
+// (Constexpr::instantiateForConstant), ahead of its batch: the made body would emit it later. Such a body replays. The fold
+// goes left to right and stops at a name that is no constant, so a call after one is never reached.
 std::string Templates::foldsHeld(const std::string &symbol, std::vector<std::string> *held) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const Bound &b = bound_.at(symbol);
@@ -6060,16 +6078,22 @@ std::string Templates::foldsHeld(const std::string &symbol, std::vector<std::str
         if (l == p_.declaredLocals_.end() || n.count != 1 || l->second.type == nullptr) continue;
         const Type *t = p_.dependentType(l->second.type) ? substitute(b.s, l->second.type).type : l->second.type;
         if (t == nullptr || !t->isConst() || !(t->isInteger() || t->isFloating())) continue;
-        for (std::vector<syntax::NodeId> in(1, st.child(id, 0)); !in.empty(); ) {
-            const syntax::NodeId e = in.back();
-            in.pop_back();
-            for (std::uint32_t c = 0; c < st.node(e).count; c++) in.push_back(st.child(e, c));
-            const std::map<std::uint32_t, std::size_t>::const_iterator k = b.calls.find(e.v);
+        std::function<bool(syntax::NodeId)> reach = [&](syntax::NodeId e) {
+            const syntax::Node en = st.node(e);
             const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(e.v);
-            if (st.node(e).kind != syntax::Kind::Call) continue;
-            if (k != b.calls.end()) callees.insert(p_.lookup_.functions_[k->second].symbol);
-            else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
-        }
+            if (en.kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local &&
+                (r->second.type == nullptr || !r->second.type->isConst()))
+                return false;
+            if (en.kind == syntax::Kind::Call) {
+                const std::map<std::uint32_t, std::size_t>::const_iterator k = b.calls.find(e.v);
+                if (k != b.calls.end()) callees.insert(p_.lookup_.functions_[k->second].symbol);
+                else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
+            }
+            for (std::uint32_t c = 0; c < en.count; c++)
+                if (!reach(st.child(e, c))) return false;
+            return true;
+        };
+        reach(st.child(id, 0));
     }
     bool any = false;
     for (std::set<std::string>::const_iterator c = callees.begin(); c != callees.end(); ++c)

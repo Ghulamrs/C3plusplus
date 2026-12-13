@@ -417,7 +417,7 @@ public:
     const Type *resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             const std::map<std::uint32_t, const Type *> &members, bool *temporary, bool through = true) const;     // `f().m`'s class (R5-c step 25)
     std::string implicitMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                   std::size_t *chosen, const Type **full);     // why `f(x)` on `this` replays, or empty (R5-c)
+                                   std::size_t *chosen, const Type **full, syntax::NodeId use = syntax::NodeId());     // why `f(x)` on `this` replays (R5-c)
     bool foundMembers(syntax::NodeId callee) const;     // the definition's lookup found members alone ([temp.dep.candidate])
     bool overScopedCall(syntax::NodeId call) const;     // an argument is a scoped call, asked after the walk
     std::string dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
