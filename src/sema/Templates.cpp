@@ -2792,6 +2792,13 @@ std::string Templates::xvalueConstructor(const Type *u, const Type *xr, const Si
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     const Type *v = xr->referent()->unqualified();
     if (set == nullptr || templateDeduces(key, std::vector<const Type *>(1, xr->referent()))) return "a 'new' from an xvalue: a constructor template";
+    const std::function<bool(const Type *)> converts = [&](const Type *k) {     // a conversion function of k or of a base
+        for (const Signature &g : p_.lookup_.functions_)
+            if (g.owner == k->tag() && Parser::isConversionName(g.name)) return true;
+        for (std::size_t b = 0; b < k->bases().size(); b++)
+            if (converts(k->bases()[b].type->unqualified())) return true;
+        return false;
+    };
     const Signature *moves = nullptr, *copies = nullptr;
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &g = p_.lookup_.functions_[(*set)[k]];
@@ -2799,6 +2806,7 @@ std::string Templates::xvalueConstructor(const Type *u, const Type *xr, const Si
         const Type *q = g.params[0];
         const Type *c = (q->isReference() ? q->referent() : q)->unqualified();
         if (c == u) continue;     // T's own copy or move: no conversion of a V reaches it
+        if (c->isScalar() && !converts(v)) continue;     // [over.best.ics]: no conversion takes a class to a scalar but its own
         if (c != v || !q->isReference() || g.params.size() != 1) return "a 'new' from an xvalue: a constructor over another type";
         if (q->isRValueReference() && xr->isRValueReference() && !xr->referent()->isConst()) moves = &g;     // no lvalue binds `V &&`
         else if (!q->isRValueReference() && (q->referent()->isConst() || (!xr->isRValueReference() && !xr->referent()->isConst()))) copies = &g;
