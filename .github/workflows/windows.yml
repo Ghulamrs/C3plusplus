@@ -42,3 +42,20 @@ jobs:
           $d = if ("${{ matrix.spelling }}" -eq "gnu") { "winout" } else { "winout\ml64" }
           Get-ChildItem "$env:GITHUB_WORKSPACE\$d\*.build" -ErrorAction SilentlyContinue | ForEach-Object {
             "== $($_.BaseName)"; Get-Content $_.FullName -TotalCount 6 }
+      - name: exit code of each gnu case that left no program
+        if: always() && matrix.spelling == 'gnu'
+        shell: pwsh
+        run: |
+          $env:CPP11_AS = "C:\Program Files\LLVM\bin\clang.exe"
+          Get-ChildItem "$env:GITHUB_WORKSPACE\winout\*.build" -ErrorAction SilentlyContinue | ForEach-Object {
+            $exe = [IO.Path]::ChangeExtension($_.FullName, '.exe')
+            if (Test-Path $exe) { return }
+            $case = "$env:GITHUB_WORKSPACE\tests\cases\$($_.BaseName)"
+            $more = @('-masm=gnu') + ("${{ matrix.flags }}" -split ' ' | Where-Object { $_ })
+            if (Test-Path "$case.flags") { $more += (Get-Content "$case.flags" -Raw).Trim() -split ' ' }
+            $part = if (Test-Path "$case.part.cpp") { @("$case.part.cpp") } else { @() }
+            & "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" @more "$case.cpp" @part -o $exe *> $null
+            $built = $LASTEXITCODE
+            & "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" @more -S "$case.cpp" -o "$exe.s" *> $null
+            "{0}: cxx3-msvc.exe exited 0x{1:X8}, and 0x{2:X8} under -S" -f $_.BaseName, $built, $LASTEXITCODE
+          }
