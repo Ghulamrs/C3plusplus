@@ -2942,6 +2942,39 @@ bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<st
     return true;
 }
 
+// `delete at.n_`: a member of a local whose class the read left open, which deleteExpression typed void - the member's pointer
+// under the binding, freed as boundDelete frees one (no virtual destructor or class operator delete), the read's 'D' its slot.
+bool Templates::heldDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
+    if (st.node(id).kind != syntax::Kind::Delete || st.node(id).count != 1 || (i != p_.newFacts_.end() && i->second.made != nullptr)) return false;
+    syntax::NodeId o = st.child(id, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::string &t = st.text(o);
+    if (st.node(o).kind != syntax::Kind::Member || p_.resolutions_.count(o.v) != 0 || t.size() < 2) return false;
+    const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
+    const Type *c = boundObjectClass(o, s);
+    if (c == nullptr) c = thisObjectClass(o, s);
+    if (c == nullptr) c = namedObjectClass(o, s);
+    if (c == nullptr) c = arrowObjectClass(o, s);
+    const Member *m = c != nullptr && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
+    const Type *pt = m != nullptr && !m->type->isReference() ? m->type->unqualified() : nullptr;
+    const Type *u = pt != nullptr && pt->isPointer() ? pt->pointee()->unqualified() : nullptr;
+    if (u == nullptr || p_.dependentType(u) || !u->isStructOrUnion() || !u->isComplete() || u->hasVirtualBase() ||
+        p_.classAllocator(u, "operatordelete") != nullptr || m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous)
+        return false;
+    const Signature *dtor = p_.destructorOf(u);
+    if (dtor != nullptr && (dtor->deleted || dtor->access != Access::Public || dtor->isVirtual)) return false;
+    Deleted f;
+    f.made = pt->pointee();
+    f.symbol = p_.target_.microsoftNames() ? "??3@YAXPEAX@Z" : "_ZdlPv";
+    f.operand = o.v;
+    if (dtor != nullptr)
+        f.dtor = dtor->symbol, f.dtorSig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, pt), false);
+    (*deletes)[id.v] = f;
+    return true;
+}
+
 // R5-c's census: the callee of a call substShape refuses, by shape - counts only, nothing made.
 const char *Templates::calleeShape(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -4096,7 +4129,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
             case Kind::New: case Kind::Delete: {
                 if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes) ||
-                    boundClassNew(id, s, *calls, deletes)) continue;
+                    heldDelete(id, s, deletes) || boundClassNew(id, s, *calls, deletes)) continue;
                 const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator nf = p_.newFacts_.find(id.v);
                 bool held = n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call;
                 for (std::uint32_t c = 0; n.kind == Kind::New && nf != p_.newFacts_.end() && nf->second.userArgs == 0 && c < n.count; c++)
@@ -5251,6 +5284,15 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (!u->unqualified()->isStructOrUnion()) return "a reference bound to a value-initialised scalar: the replay's temporary";
             if (p_.destructorOf(u->unqualified()) != nullptr) return "a reference bound to a value-initialised class with a destructor: the replay's";
             r.kind = 'a', r.type = u->unqualified();
+        }
+        if (r.kind == 'D' && r.type == nullptr) {     // a read's `delete at.n_` typed void: heldDelete's pointer, where it has a destructor
+            const Deleted *held = nullptr;
+            for (std::map<std::uint32_t, Deleted>::const_iterator d = b != nullptr ? b->deletes.begin() : std::map<std::uint32_t, Deleted>::const_iterator();
+                 b != nullptr && d != b->deletes.end() && held == nullptr; ++d)
+                if (d->second.operand == static_cast<std::uint32_t>(r.serial)) held = &d->second;
+            if (held == nullptr) return "a delete's held pointer: a member the read typed void";
+            if (held->dtor.empty()) continue;
+            r.kind = 'a', r.type = p_.types_.pointerTo(held->made);
         }
         if (r.kind == 'D') {     // a read's `delete p` of a dependent pointee: deleteExpression's held pointer where it binds to a destructor
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;

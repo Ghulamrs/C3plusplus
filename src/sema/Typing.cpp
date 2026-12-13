@@ -190,7 +190,10 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).assigns.count(id.v) != 0) boundAssigns_[t.v] = std::make_pair(p_.tmpl_.bound_.at(binding_).assigns.at(id.v).first, TypeTable::id(p_.tmpl_.bound_.at(binding_).assigns.at(id.v).second));
     NewFacts f;     // R5-i: a made body's `new` or `delete` of a scalar (Templates::boundNew) - the read's facts, its type bound
     if (!binding_.empty() && newFacts(id, TypedId(), f)) f.made = bound(f.made), f.cookie = 0, boundNew_[t.v] = f;
-    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && newFacts(id, TypedId(), f)) {     // boundDelete's
+    const bool heldDelete = !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
+                            !p_.tmpl_.bound_.at(binding_).deletes.at(id.v).symbol.empty();     // Templates::heldDelete's, the read's facts none
+    if (heldDelete) f = NewFacts(), f.symbol = p_.tmpl_.bound_.at(binding_).deletes.at(id.v).symbol;
+    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && (heldDelete || newFacts(id, TypedId(), f))) {     // boundDelete's
         const Templates::Deleted &d = p_.tmpl_.bound_.at(binding_).deletes.at(id.v);
         f.made = d.made->id(), f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
         if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form

@@ -2155,6 +2155,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     ExprPtr what = decay(unary());
     const Type *t = what->type();
     if (patternBody_ && !t->isPointer() && dependentType(t)) {     // a read's `delete at.n_`, over a held local
+        if (!array && what->syntax().valid()) logFrame('D', nullptr, 0, frameSize_, static_cast<int>(what->syntax().v));     // heldDelete's slot
         what->setType(types_.get(Kind::Void));
         return what;
     }
