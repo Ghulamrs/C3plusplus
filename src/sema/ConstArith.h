@@ -43,6 +43,26 @@ inline ArithFault integerArith(Arith op, long long l, long long r, bool uns, lon
     return ArithFault::NotArith;
 }
 
+// [expr]/4: a signed result outside its type of `size` bytes, which a constant expression may not hold ([expr.const]/2);
+// a left shift of a negative value, or one past the type's unsigned width, as clang reads [expr.shift]/2.
+inline bool signedOverflow(Arith op, long long l, long long r, long long out, int size) {
+    const long long top = size >= 8 ? 0x7fffffffffffffffLL : (1LL << (size * 8 - 1)) - 1, bottom = -top - 1;
+    switch (op) {
+    case Arith::Add: return r > 0 ? l > top - r : l < bottom - r;
+    case Arith::Sub: return r < 0 ? l > top + r : l < bottom + r;
+    case Arith::Mul:
+        if (size < 8) return out > top || out < bottom;
+        if (l == 0 || r == 0) return false;
+        return (l == -1 && r == bottom) || (r == -1 && l == bottom) || out / r != l;
+    case Arith::Div:
+    case Arith::Mod: return l == bottom && r == -1;
+    case Arith::Neg: return l == bottom;
+    case Arith::Shl:
+        return l < 0 || r >= size * 8 || (r > 0 && (static_cast<unsigned long long>(l) >> (size * 8 - r)) != 0);
+    default: return false;
+    }
+}
+
 // In F itself (float or double): false for an operator it does not take, or a division by zero, which is left to run.
 template <class F> bool floatingArith(Arith op, F l, F r, F *out) {
     switch (op) {

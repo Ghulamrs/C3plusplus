@@ -226,7 +226,8 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         }
         if (!fold(u->operand(), &v, pos)) return false;
         switch (u->op()) {
-        case '-': return integerArith(Arith::Neg, v, 0, false, out) == ArithFault::None;
+        case '-': return integerArith(Arith::Neg, v, 0, false, out) == ArithFault::None &&
+                         !(signedType(u->type()) && signedOverflow(Arith::Neg, v, 0, *out, u->type()->size(p_.target_)));
         case '+': *out = v; return true;
         case '!': *out = !v; return true;
         case '~': return integerArith(Arith::Not, v, 0, false, out) == ArithFault::None;
@@ -260,7 +261,8 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         if (b->op() == BinOp::LAnd) { *out = (l && r); return true; }
         if (b->op() == BinOp::LOr) { *out = (l || r); return true; }
         switch (integerArith(arithOf(b->op()), l, r, uns, out)) {
-        case ArithFault::None: return true;
+        case ArithFault::None:
+            return !(signedType(b->type()) && signedOverflow(arithOf(b->op()), l, r, *out, b->type()->size(p_.target_)));
         case ArithFault::DivZero: p_.src_.fail(pos, "division by zero in a constant expression");
         case ArithFault::Shift: p_.src_.fail(pos, "shift count out of range in a constant expression");
         case ArithFault::NotArith: break;
@@ -272,6 +274,8 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
 }
 
 static bool integral(const Type *t) { return t != nullptr && t->isInteger(); }
+
+bool Constexpr::signedType(const Type *t) const { return t != nullptr && t->isInteger() && t->isSigned(p_.target_) && !t->isBool(); }
 
 // **fold(TypedId)** (M6d S6, C2): fold(const Expr &)'s cases over the typed tree. Where the Ast has a conversion the typed
 // tree has none, so an operand is narrowed to the type the parser converted it to - its type unless the operator's differs.
@@ -342,7 +346,12 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (op == "*" || op == "&") { *why = "an object or an address"; return false; }
         if (a == nullptr || a->isFloating()) { *why = "a floating operand"; return false; }
         if (!fold(t, t.child(id, 0), &l, why)) return false;
-        if (op == "-") return integerArith(Arith::Neg, l, 0, false, out) == ArithFault::None;
+        if (op == "-") {
+            if (integerArith(Arith::Neg, l, 0, false, out) != ArithFault::None) return false;
+            if (!signedType(type) || !signedOverflow(Arith::Neg, l, 0, *out, type->size(p_.target_))) return true;
+            *why = "a signed overflow";
+            return false;
+        }
         if (op == "+") { *out = l; return true; }
         if (op == "!") { *out = !l; return true; }
         if (op == "~") return integerArith(Arith::Not, l, 0, false, out) == ArithFault::None;
@@ -362,7 +371,11 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         const Type *lc = shift ? p_.promote(a) : p_.usualArithmetic(a, b), *rc = shift ? p_.promote(b) : lc;
         if (lc != a) l = narrowTo(l, lc);
         if (rc != b) r = narrowTo(r, rc);
-        if (integerArith(ariths[k], l, r, !lc->isSigned(p_.target_), out) == ArithFault::None) return true;
+        if (integerArith(ariths[k], l, r, !lc->isSigned(p_.target_), out) == ArithFault::None) {
+            if (!signedType(lc) || !signedOverflow(ariths[k], l, r, *out, lc->size(p_.target_))) return true;
+            *why = "a signed overflow";
+            return false;
+        }
         *why = "a fault the Ast fold reports";
         return false;
     }

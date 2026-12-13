@@ -236,7 +236,7 @@ is left:
   argument is taken as a value. `src/parser/ParserInit.cpp:433`
 - **a `constexpr` object the object fold cannot build** - an array of class
   objects, a pointer or reference member (an address), a bit-field; the fold
-  holds an object as its scalar leaves. `src/sema/Constexpr.cpp:952`,
+  holds an object as its scalar leaves. `src/sema/Constexpr.cpp:965`,
   `tests/cases/constexpr-object-array-refused.cpp`; **statements in a `constexpr`
   constructor's body** are C++14. `src/parser/ParserConst.cpp:126`
 - **befriending one member function of another class** - `src/parser/ParserType.cpp:968`

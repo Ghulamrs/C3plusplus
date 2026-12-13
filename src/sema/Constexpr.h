@@ -73,6 +73,7 @@ public:
     bool foldObject(const TypedTree &t, TypedId id, ConstObject *out, const char **why) const;     // a typed `T(a, b)` (ninth lane)
     std::string foldReport(int *differ) const;
     long long narrowTo(long long v, const Type *t) const;
+    bool signedType(const Type *t) const;
 
     bool checkFold_ = false;     // -check=fold
 
