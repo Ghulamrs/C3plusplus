@@ -406,7 +406,7 @@ ExprPtr Parser::listTemporaryFrom(const Type *to, Init &in, bool copyList, std::
         !(isAggregateClass(plain) && !in.items.empty())) {
         checkNotAbstract(plain, pos, "the temporary '" + plain->describe() + "{...}' would make");
         const Type *ilType = nullptr;
-        if (!in.items.empty() && initializerListConstructor(plain, &ilType) != nullptr) {
+        if (!in.items.empty() && initializerListConstructor(plain, &ilType, &in) != nullptr) {
             std::vector<ExprPtr> args;
             args.push_back(initializerListExpr(ilType, in, pos));
             const Signature ctor = overload_.resolveOverload(constructorKey(plain->tag()), args, pos);
@@ -440,7 +440,7 @@ std::vector<ExprPtr> Parser::bracedInitArguments(const Type *to, Init &in, std::
     if (plain->isStructOrUnion() && !plain->tag().empty() && hasConstructors(plain->tag()) &&
         !(isAggregateClass(plain) && !in.items.empty())) {
         const Type *ilType = nullptr;
-        if (!in.items.empty() && initializerListConstructor(plain, &ilType) != nullptr) {
+        if (!in.items.empty() && initializerListConstructor(plain, &ilType, &in) != nullptr) {
             if (chosen != nullptr) *chosen = ilType;
             args.push_back(initializerListExpr(ilType, in, pos));
         } else {

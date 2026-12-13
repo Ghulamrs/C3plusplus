@@ -1015,20 +1015,19 @@ Parser::CtorInit Parser::readConstructorInitialiser(const Declared &d) {
             args.push_back(buildInitializerList(d.type->unqualified(), in, d.pos, ci.ilSetup));
             ci.copyInit = true;
             ci.listInit = true;
-        } else if (ilCtor != nullptr) {
-            consume("=");
-            Init in = parseInitialiser();
-            ci.ilType = ilType;
-            ci.ilCount = in.items.size();
-            ci.ilPos = static_cast<std::uint32_t>(in.pos);
-            args.push_back(buildInitializerList(ilType, in, d.pos, ci.ilSetup));
-            ci.copyInit = true;
-            ci.listInit = true;
         } else {
             const bool copyList = consume("=");
             Init in = parseInitialiser();
-            listConstructor(d.type->unqualified(), in, args, copyList, d.pos);
-            ci.copyInit = copyList;
+            if (ilCtor != nullptr && elementsConvert(ilType->unqualified(), in)) {
+                ci.ilType = ilType;
+                ci.ilCount = in.items.size();
+                ci.ilPos = static_cast<std::uint32_t>(in.pos);
+                args.push_back(buildInitializerList(ilType, in, d.pos, ci.ilSetup));
+                ci.copyInit = true;
+            } else {
+                listConstructor(d.type->unqualified(), in, args, copyList, d.pos);
+                ci.copyInit = copyList;
+            }
             ci.listInit = true;
         }
     }

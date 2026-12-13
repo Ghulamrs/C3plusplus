@@ -2476,7 +2476,8 @@ private:
                        std::vector<Effect> &out);
     // **List-initialisation of a class with an initializer_list constructor.**
     const Signature *initializerListConstructor(const Type *cls,
-                                                const Type **ilType);
+                                                const Type **ilType, const Init *in = nullptr);
+    bool elementsConvert(const Type *ilType, const Init &in);
     ExprPtr buildInitializerList(const Type *ilType, Init &in, std::size_t pos,
                                  std::vector<Effect> &into, bool flush = true);
     int ilTemps_ = 0;

@@ -987,7 +987,7 @@ ExprPtr indexBytes(TypeTable &types, ExprPtr decayed, const Type *elem,
 // `S a[4];` where S has constructors - the default constructor once per
 // element, in a loop.
 const Parser::Signature *
-Parser::initializerListConstructor(const Type *cls, const Type **ilType) {
+Parser::initializerListConstructor(const Type *cls, const Type **ilType, const Init *in) {
     const std::vector<std::size_t> *set = lookup_.overloadsOf(constructorKey(cls->tag()));
     if (set == nullptr) return nullptr;
     for (std::size_t i = 0; i < set->size(); i++) {
@@ -998,11 +998,24 @@ Parser::initializerListConstructor(const Type *cls, const Type **ilType) {
             p->templateName() == "initializer_list" &&
             (p->templateNamespace() == "std" ||
              p->templateNamespace() == "std::")) {
+            if (in != nullptr && !elementsConvert(p, *in)) return nullptr;
             if (ilType != nullptr) *ilType = c.params[0];
             return &c;
         }
     }
     return nullptr;
+}
+
+// [over.ics.list]/2: the initializer_list constructor is a candidate only where every element converts to its element
+// type; `std::string{"abc"}` goes on to the other constructors.
+bool Parser::elementsConvert(const Type *ilType, const Init &in) {
+    if (patternBody_ || ilType->templateArgs().empty()) return true;
+    const Type *elem = ilType->templateArgs()[0].type;
+    for (const Init &item : in.items)
+        if (!item.isList && item.value && item.value->type() != nullptr &&
+            overload_.rankArgument(overload_.ranked(*item.value), elem) == Rank::None)
+            return false;
+    return true;
 }
 
 // **A brace-init-list becomes a backing array and an initializer_list over

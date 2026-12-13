@@ -123,7 +123,7 @@ bool Parser::bracedListViable(const Type *param, const Init &in) {
     if (isInitializerListType(plain) || plain->tag().empty()) return true;
     if (!hasConstructors(plain->tag()) || onlyImplicitConstructors(plain->tag())) return true;
     const Type *ilType = nullptr;
-    if (n != 0 && initializerListConstructor(plain, &ilType) != nullptr) return true;
+    if (n != 0 && initializerListConstructor(plain, &ilType, &in) != nullptr) return true;
     // A constructor template's parameters are not known until it is deduced: it may take the list.
     if (n != 0 && tmpl_.memberTemplates_.count(constructorKey(plain->tag())) != 0) return true;
     const std::vector<std::size_t> *set = lookup_.overloadsOf(constructorKey(plain->tag()));
