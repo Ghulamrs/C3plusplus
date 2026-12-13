@@ -75,7 +75,7 @@ struct ListElement {
 struct ListBuilt {
     std::vector<ListElement> elems; std::string tail; TypeId tailSig; bool tailZeroed, tailDefaulted;
     bool members;     // an aggregate local's members of a class with constructors, in the order the parser built them
-    std::vector<std::pair<MemberAt, syntax::NodeId> > defaults;     // members past the list, their own initialisers
+    std::vector<std::pair<MemberAt, TypedId> > defaults;     // members past the list, their own initialisers
     ListBuilt() : tailZeroed(false), tailDefaulted(false), members(false) {}
     bool recorded() const { return !elems.empty() || !tail.empty(); }
 };
@@ -233,6 +233,7 @@ public:
     // The member initialisers the parser replayed into written constructor `ctor`, and the defaults its hand-built calls were
     // completed by, typed; then each by "class::member" or "^name".
     void typeMemberDefaults(const std::string &ctor);
+    void typeAggregateDefaults();   // what a braced list leaves to member initialisers ([dcl.init.aggr]/7, C++14)
     TypedId memberDefault(const std::string &ctor, const std::string &member) const;
     bool staticGuard(const std::string &symbol, StaticGuard &out) const;   // false where guardOnce built none
     bool dynamicInits(std::vector<DynamicInit> &out, bool tls);    // the init function's or __tls_init's, in order; false where one was not recorded whole
@@ -258,8 +259,8 @@ public:
     // A braced list's elements, each with its construction: an array local's by its `var`, a local's initializer_list's
     // by its `var`, a braced argument's by its `{}` node; false where the parser recorded none (a list of scalars).
     bool listBuilt(syntax::NodeId node, ListBuilt &out) const;
-    template <class Record> static void copyListBuilt(const Record &r, ListBuilt &out);
-    template <class Record> static void copyStaticGuard(const Record &r, StaticGuard &out);
+    template <class Record> void copyListBuilt(const Record &r, ListBuilt &out) const;
+    template <class Record> void copyStaticGuard(const Record &r, StaticGuard &out) const;
     bool memberList(const std::string &ctor, const std::string &member, std::uint32_t pos, TypeId &param, std::uint32_t &count) const;
     // The constructor a class temporary `T(...)` at node `id` was built by, and whether `T()` zeroed the object first.
     bool temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signature, bool &zeroFirst) const;
@@ -343,6 +344,7 @@ private:
     TypedTree tree_;
     std::vector<std::unordered_map<std::string, Declared> > scopes_;
     std::map<std::string, TypedId> memberDefaults_;    // typeMemberDefaults' nodes, by "constructor|class::member"
+    std::unordered_map<std::uint32_t, TypedId> aggregateDefaults_;     // typeAggregateDefaults' nodes, by syntax node
     std::unordered_map<std::uint32_t, std::vector<syntax::NodeId> > closureSources_;   // a lambda's capture sources, by node
     // A nested `{}` of an aggregate's initialiser, by node: the subobject it initialises, where no brace was elided before it.
     std::unordered_map<std::uint32_t, TypeId> braced_;

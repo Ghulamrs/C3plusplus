@@ -742,6 +742,7 @@ private:
     std::map<std::uint32_t, ListBuilt> listsAt_;
     ListBuilt aggregateRecord_;     // the one being made, while aggregateRecording_
     bool aggregateRecording_ = false;
+    std::vector<syntax::NodeId> aggregateDefaultNodes_;     // every member initialiser such a record names, typed before lowering
     bool cxx14Aggregates_ = true;
     bool blockZero_ = false;        // a local's list being read: its zeroed runs past 64 bytes are one memset (zeroRun)
     // What guardOnce built for one, by its symbol (M3b.2): the guard it named; whether a throw out of the construction aborts

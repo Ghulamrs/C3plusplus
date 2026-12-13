@@ -2711,8 +2711,10 @@ bool Parser::memberDefault(const Type *type, const Member &m, std::vector<Init> 
     kept.push_back(parseInitialiser());
     const syntax::NodeId node = braced ? noteParts(syntax::Kind::Other, "{}", lo, mark, lo)
                                        : kept.back().value->syntax();
-    if (aggregateRecording_)
+    if (aggregateRecording_) {
         aggregateRecord_.defaults.push_back(std::make_pair(MemberAt(type->unqualified()->id(), static_cast<std::uint32_t>(&m - type->members().data())), node));
+        aggregateDefaultNodes_.push_back(node);
+    }
     return true;
 }
 

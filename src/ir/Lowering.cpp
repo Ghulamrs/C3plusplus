@@ -907,7 +907,7 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     outerLive.swap(aggLive_);
     aggCtors_ = lb.elems;
     aggNext_ = 0;
-    const std::vector<std::pair<MemberAt, syntax::NodeId> > outerDefaults = aggDefaults_;
+    const std::vector<std::pair<MemberAt, sema::TypedId> > outerDefaults = aggDefaults_;
     const std::size_t outerDefault = aggDefault_;
     aggDefaults_ = lb.defaults;
     aggDefault_ = 0;
@@ -1046,7 +1046,7 @@ void Lowering::moveStore(BlockId block, std::size_t &pos) {
 // A member's own initialiser builds it where the parser recorded one; [dcl.init.aggr]/7 as C++14 has it.
 void Lowering::aggregateTail(ValueId at0, const Type &t, MemberAt own) {
     if (own.cls.valid() && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == own) {
-        std::vector<sema::TypedId> one(1, typed_(aggDefaults_[aggDefault_++].second));
+        std::vector<sema::TypedId> one(1, aggDefaults_[aggDefault_++].second);
         std::size_t next = 0;
         aggregateItem(at0, t, one, next);
         return;
@@ -3350,9 +3350,10 @@ void Lowering::returnStmt(sema::TypedId id) {
         // otherwise a class with a destructor or a constructor and its copy trivial: the braces' constructor, below
     }
     sema::ListBuilt own;
-    const sema::TypedNode *only = n == 1 ? &tree_.node(child(id, 0)) : nullptr;
+    const bool itself = n == 1 && tree_.node(child(id, 0)).type &&
+                        tree_.node(child(id, 0)).type->unqualified() == rt.unqualified();
     if (rt.isStructOrUnion() && n != 0 && listBuilt_ && listBuilt_(tree_.node(id).syntax, own) && own.members &&
-        (n != 1 || !own.defaults.empty() || only->type == nullptr || only->type->unqualified() != rt.unqualified())) {
+        (n != 1 || !own.defaults.empty() || !itself)) {
         // [stmt.return]/2 with [dcl.init.aggr]/2: an aggregate built member by member as recorded, in the caller's object
         // where it has a copy of its own, else in a slot of this frame the return copies out.
         std::vector<sema::TypedId> parts;

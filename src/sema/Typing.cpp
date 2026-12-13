@@ -759,7 +759,7 @@ bool Typer::constructed(TypeId cls) const { return p_.hasConstructors(p_.types_.
 bool Typer::guardedStatic(const std::string &symbol) const { return p_.guardedStatics_.count(symbol) != 0; }
 
 // Parser::ListBuilt's elements with their types as handles - the record's type a parameter, Parser's being private.
-template <class Record> void Typer::copyListBuilt(const Record &r, ListBuilt &out) {
+template <class Record> void Typer::copyListBuilt(const Record &r, ListBuilt &out) const {
     out.elems.clear();
     for (std::size_t i = 0; i < r.elems.size(); i++) {
         ListElement e;
@@ -776,7 +776,11 @@ template <class Record> void Typer::copyListBuilt(const Record &r, ListBuilt &ou
     }
     out.tail = r.tail;
     out.members = r.members;
-    out.defaults = r.defaults;
+    out.defaults.clear();
+    for (const std::pair<MemberAt, syntax::NodeId> &d : r.defaults) {
+        const std::unordered_map<std::uint32_t, TypedId>::const_iterator t = aggregateDefaults_.find(d.second.v);
+        out.defaults.push_back(std::make_pair(d.first, t != aggregateDefaults_.end() ? t->second : TypedId()));
+    }
     out.tailSig = TypeTable::id(r.tailSig);
     out.tailZeroed = r.tailZeroed;
     out.tailDefaulted = r.tailDefaulted;
@@ -819,7 +823,7 @@ bool Typer::dynamicInits(std::vector<DynamicInit> &out, bool tls) {
     return statements == (tls ? p_.tlsInitStatements_ : p_.dynInitStatements_);
 }
 
-template <class Record> void Typer::copyStaticGuard(const Record &r, StaticGuard &out) {
+template <class Record> void Typer::copyStaticGuard(const Record &r, StaticGuard &out) const {
     copyListBuilt(r.elements, out.elements);
     out.listOf = TypeTable::id(r.listOf);
     out.guard = r.guard;
@@ -851,6 +855,11 @@ void Typer::typeMemberDefaults(const std::string &ctor) {
         memberDefaults_[i->first] = node(i->second);
     }
     scopes_.clear();
+}
+
+void Typer::typeAggregateDefaults() {
+    for (const syntax::NodeId e : p_.aggregateDefaultNodes_)
+        if (aggregateDefaults_.count(e.v) == 0) aggregateDefaults_[e.v] = typeExpression(e);
 }
 
 TypedId Typer::memberDefault(const std::string &ctor, const std::string &member) const {
