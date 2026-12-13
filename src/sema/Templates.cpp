@@ -5948,13 +5948,13 @@ bool Templates::madeMember(const PendingBody &body) {
         if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
     std::string why;
     Built built;     // its members' constructors noted and recorded as the replay's constructMember does
-    std::vector<std::string> guards;
+    std::vector<std::string> guards, pads;     // pads: every base's and class member's destructor the replay's pads call
     bool cx = p_.constant_.constexprCtorSymbols_.count(sp.symbol) != 0;     // slice 3y: a constexpr member replays by name
     for (std::size_t t = body.start; t < p_.tokens_.size() && !p_.tokens_[t].is("(") && !cx; t++) cx = p_.tokens_[t].is("constexpr");
     long long folded = 0;     // R5 (m8r5k8): a constexpr member's constant, folded on the typed tree under the binding
     why = cx ? constexprMade(body, sp.symbol, &folded) : std::string();
     if (why.empty()) why = wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
-    if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s);
+    if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s, &pads);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
         p_.noteChosen(built[q].second.symbol);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, false, built[q].second.zeroed });
@@ -5962,6 +5962,7 @@ bool Templates::madeMember(const PendingBody &body) {
     const bool memberTemplate = p_.lookup_.functions_[body.which].fromTemplate;     // madeMemberTemplate's, its door's count
     if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
         replayCensus_[memberTemplate ? "member template: substituted with no replay" : "member: substituted with no replay"]++;
+        for (std::size_t q = pads.size(); q-- > 0;) p_.noteChosen(pads[q]);     // used where the replay's pads use them, the read's too
         if (!cx) return true;
         ConstexprFn fn;     // what the definition's path keeps (ParserTopLevel's constexprBody), its value the fold's
         fn.made = true;
@@ -6114,7 +6115,7 @@ bool Templates::heldBody(const std::string &symbol) const {
 // A constructor made from the read builds each class-typed member the list leaves as the replay's constructMember does: by its
 // class's default constructor - here one taking nothing, public; what is not that replays the body. Keyed as memberBuilt_.
 std::string Templates::membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
-                                    const Substituted &s) {
+                                    const Substituted &s, std::vector<std::string> *pads) {
     const Type *const read = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : nullptr;     // the class read
     const Type *const cls = p_.lookup_.findTypedef(body.tag);
     if (cls == nullptr || body.key != Parser::constructorKey(body.tag)) return std::string();
@@ -6124,7 +6125,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
     for (std::uint32_t q = 0; b != bound_.end() && q < st.node(b->second.read).count; q++)
         if (st.node(st.child(b->second.read, q)).kind == syntax::Kind::MemInit) named[st.text(st.child(b->second.read, q))] = st.child(b->second.read, q);
     if (cls->hasVptr() || !cls->bases().empty()) {     // an empty list builds its bases too ([class.base.init]/8), guarded
-        const std::string why = basesBuilt(body.tag, cls, read, symbol, out, guards, named, s, b != bound_.end() ? &b->second : nullptr);
+        const std::string why = basesBuilt(body.tag, cls, read, symbol, out, guards, named, s, b != bound_.end() ? &b->second : nullptr, pads);
         if (!why.empty()) return why;
     }
     for (const Member &m : cls->members()) {
@@ -6149,6 +6150,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
             return "a class-typed member whose destructor is not public or destroys virtual bases";
         const Member *had = read != nullptr ? read->findMember(m.name) : nullptr;
         if (guardOwed(mc, had != nullptr ? had->type : nullptr)) guards->push_back(d->symbol);
+        if (d != nullptr && pads != nullptr) pads->push_back(d->symbol);
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
             out->push_back(std::make_pair(key, BuiltBy{ "$bytes", m.type, false }));
@@ -6164,7 +6166,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
 // the replay's assemble records them (`^B`, `~B`, vptrStores_), so the lowering's memberInits builds them in that order.
 std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,
                                   std::vector<std::string> *guards, const std::map<std::string, syntax::NodeId> &named, const Substituted &s,
-                                  const Bound *bound) {
+                                  const Bound *bound, std::vector<std::string> *pads) {
     if (cls->hasVirtualBase()) return "a class with a base or a vptr: a virtual base, which the replay's constructor splits";
     // R5 (m8r5k31): a base's entry by its tag, its own name or its template's (`__atomic_base<T>` for `__atomic_base<int>`).
     const auto namesBase = [&](const std::string &e, const Type *bt) {
@@ -6206,6 +6208,7 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
         if (!p_.target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
         out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", BuiltBy{ dtor, sig, false }));
         if (guardOwed(base, read != nullptr && q < read->bases().size() ? read->bases()[q].type : nullptr)) guards->push_back(d->symbol);
+        if (pads != nullptr) pads->push_back(d->symbol);
     }
     if (!cls->hasVptr() || p_.vptrStores_.count(symbol) != 0) return std::string();
     std::vector<sema::VptrStore> stores;
