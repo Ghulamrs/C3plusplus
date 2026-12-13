@@ -455,9 +455,20 @@ public:
     std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written);
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
+    // How a set is ranked: `nulls`, which arguments are a literal 0; converting, another class's object goes to the constructors;
+    // losersBuilt, a loser a converting constructor makes viable needs no slot; ownLoser, one over its own class gets one;
+    // templatesMade, a constructor template's instance is ranked as made.
+    struct Ranking {
+        const std::vector<bool> *nulls;
+        bool converting, losersBuilt, ownLoser, templatesMade;
+        static Ranking over(const std::vector<bool> *z) { Ranking r = Ranking(); r.nulls = z; return r; }
+        Ranking withConverting() const { Ranking r = *this; r.converting = true; return r; }
+        Ranking withLosersBuilt() const { Ranking r = *this; r.losersBuilt = true; return r; }
+        Ranking withOwnLoser() const { Ranking r = *this; r.ownLoser = true; return r; }
+        Ranking withTemplatesMade(bool made) const { Ranking r = *this; r.templatesMade = made; return r; }
+    };
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                           std::size_t *chosen, const std::vector<bool> *nulls = nullptr,     // Overload::bestViable, or why not
-                           bool losersBuilt = false, bool ownLoser = false);     // a converting constructor may make a loser viable
+                           std::size_t *chosen, const Ranking &how = Ranking());     // Overload::bestViable, or why not
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
     bool noOneArgumentTemplate(const Type *c, bool scalar = false) const;     // true: none takes one argument (a scalar one)
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
@@ -480,7 +491,9 @@ public:
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
     // A body over a type pack read again for one length of it (readArity), kept by arityKey: the pack's members
     // packMember(i, m), the function parameter pack as many parameters. `arity_` and `readShift_` hold while it reads.
-    static std::size_t arityKey(std::size_t start, std::size_t n) { return start | (n + 1) << 40; }
+    // Its positions are the template's own, moved past every token once per pack length, so no two reads share a key.
+    static const std::size_t arityApart = static_cast<std::size_t>(1) << 40;
+    static std::size_t arityKey(std::size_t start, std::size_t n) { return start + (n + 1) * arityApart; }
     std::size_t readArity(const TemplateDecl &decl, const Packs &packs);
     std::size_t readAt(const Specialization &sp) const;
     const Packs *arity_ = nullptr;
@@ -666,8 +679,7 @@ public:
     const Type *keptValue(syntax::NodeId e, const Bound &b) const;
     bool boundByReference(syntax::NodeId arg, const Bound &b) const;
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                               const std::vector<bool> *nulls = nullptr, bool converting = false,     // `nulls`: which arguments are a literal 0
-                               bool losersBuilt = false, bool ownLoser = false, bool templatesMade = false);
+                               const Ranking &how = Ranking());
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null

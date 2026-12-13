@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -683,9 +684,10 @@ public:
                              RefQual ref = RefQual::None, bool constThis = false);
     // The Nth parameter of the template being mangled.
     const Type *templateParam(int index);
-    // A pack's m-th member in a read made for one length of the pack: a parameter of its own, past every written one.
+    // A pack's m-th member in a read made for one length of the pack: a parameter of its own, numbered from packMemberBase on,
+    // past every written one, in the order first asked.
     static const int packMemberBase = 1 << 20;
-    const Type *packMember(int param, std::size_t m) { return templateParam(packMemberBase + param * 4096 + static_cast<int>(m)); }
+    const Type *packMember(int param, std::size_t m);
     static bool isPackMember(const Type *t);
     // `auto`, before deduction has replaced it.
     const Type *deducedType();
@@ -725,6 +727,7 @@ private:
     Type *adopt(Type *t);
     std::vector<Type> types_;
     std::vector<Type *> derived_;
+    std::map<std::pair<int, std::size_t>, const Type *> packMembers_;
     std::vector<DepExpr *> exprs_;
 };
 

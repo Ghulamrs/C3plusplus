@@ -668,7 +668,7 @@ private:
     // R5: a read's `f<A>(a)` over dependent arguments, its written types by the callee (by the list's `<` while it reads).
     std::unordered_map<std::uint32_t, std::vector<const Type *> > explicitArgs_;
     std::unordered_map<std::size_t, std::vector<const Type *> > explicitAt_;
-    void noteExplicitArgs(const TemplateDecl &decl, std::size_t listAt);
+    std::vector<const Type *> writtenTypes(const TemplateDecl &decl);
     const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
     const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none
     // What a sizeof, alignof or noexcept node folded to, and its type: the constant the adapter writes (M2.12).
@@ -1950,7 +1950,7 @@ private:
     std::map<std::size_t, std::vector<FrameEvent> > *bodyFrames_ = nullptr;     // slice 3b: replayInlineBodies logs a body keyed here by its start
     void logFrame(char kind, const Type *t, int align, int offset, int serial = 0, const std::string *name = nullptr, bool param = false, int block = 0,
                   const Type *from = nullptr) {
-        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from });
+        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from, 0, false });
     }
     // R5 step 31a: a read's `new (p) T(x)` logs 'G' in block group placedGroup_, and that block's end 'H' (layFrame binds both).
     int placedGroup_ = 0, placedGroups_ = 0;

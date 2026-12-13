@@ -1980,6 +1980,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     // **The call's arguments are read first**, past the list, so a list that leaves parameters to the call
     // ([temp.arg.explicit]/3, `duration_cast<To>(d)`) can deduce them from these.
     const std::size_t listAt = at_;
+    const std::vector<const Type *> written = patternBody_ ? writtenTypes(overloads[0]) : std::vector<const Type *>();
     skipTemplateArguments();
     const std::string explicitArgs = spelledTokens(listAt, at_);
     if (!peek().is("("))
@@ -1990,7 +1991,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     std::vector<ExprPtr> callArgs;
     parseArguments(callArgs);
     if (patternBody_ && argsDependent_) {
-        noteExplicitArgs(overloads[0], listAt);
+        if (!written.empty()) explicitAt_[listAt] = written;     // the read's record for the call, made at the instantiation
         return zeroOf(dependentResult());
     }
     const std::size_t afterCall = at_;
@@ -2062,24 +2063,21 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     return note(std::move(called), syntax::Kind::Call, "", pos, kids);
 }
 
-// The written list at `listAt` as types, where every argument is one: the read's record for the call, made at the instantiation.
-void Parser::noteExplicitArgs(const TemplateDecl &decl, std::size_t listAt) {
-    const std::size_t back = at_;
+// The written list at the parser, as types where every argument is one, else empty; the parser left at the list.
+std::vector<const Type *> Parser::writtenTypes(const TemplateDecl &decl) {
     std::vector<const Type *> binding;
     std::vector<long long> values;
     std::vector<TemplateArg> args;
     Packs packs;
     try {
         Trial trial(this);
-        at_ = listAt;
         templateArguments(decl, &binding, &values, &args, &packs);
     } catch (const SubstitutionFailure &) {
-        binding.clear();
+        return std::vector<const Type *>();
     }
-    at_ = back;
     bool types = !binding.empty() && binding.size() == args.size();
     for (std::size_t i = 0; types && i < args.size(); i++) types = args[i].isType && !args[i].isPack && binding[i] != nullptr;
-    if (types) explicitAt_[listAt] = binding;
+    return types ? binding : std::vector<const Type *>();
 }
 
 void Parser::refuseTemplateId() {

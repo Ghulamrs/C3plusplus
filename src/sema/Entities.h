@@ -156,7 +156,9 @@ struct Signature {
 };
 
 // One step of a frame's layout as the parser takes it (Parser::logFrame), for M8.2 2c's check of a frame laid from a read.
-struct FrameEvent { char kind; const Type *type; int align, offset, serial; std::string name; bool param; int block; const Type *from; };
+// node: the expression an 'a' slot holds (a dependent value kept, or a class argument when `argument`), layFrame's binding.
+struct FrameEvent { char kind; const Type *type; int align, offset, serial; std::string name; bool param; int block; const Type *from;
+                    std::uint32_t node; bool argument; };
 
 // R3 3R-b: a static data member's declarator as the read took it (the token after its name and bounds), and a typedef's
 // `typedef` with its two shapes: one declarator ending in `last`, and `typedef head<angled...> angledName;`. 3R-l step 8: `initTo`,

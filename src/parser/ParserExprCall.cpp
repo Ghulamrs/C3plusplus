@@ -473,7 +473,7 @@ ExprPtr Parser::endFullExpression(ExprPtr e) {
     if (hasValue) {
         keep = allocateFrameSlot(t);
         if (patternBody_ && dependentType(t) && full.valid() && frameLog_ != nullptr && !frameLog_->empty())
-            frameLog_->back().serial = static_cast<int>(full.v);     // a dependent value kept: its expression, for layFrame's binding
+            frameLog_->back().node = full.v;     // a dependent value kept: its expression, for layFrame's binding
         ExprPtr where(Var::local("$full", keep));
         where->setType(t);
         ExprPtr save(new Assign(std::move(where), std::move(e)));
@@ -749,7 +749,7 @@ ExprPtr Parser::completeCall(const std::string &name, const std::string &symbol,
         if (args[i]->type()->isStructOrUnion()) {
             argSlots[i] = allocateFrameSlot(args[i]->type());
             if (patternBody_ && frameLog_ != nullptr && args[i]->syntax().valid())     // by its argument: layFrame drops it for a bound `&`
-                frameLog_->back().serial = static_cast<int>(args[i]->syntax().v), frameLog_->back().name = "$arg";
+                frameLog_->back().node = args[i]->syntax().v, frameLog_->back().argument = true;
         }
 
     const bool indirect = callee != nullptr;     // asked before the callee is moved into the Call (C2)

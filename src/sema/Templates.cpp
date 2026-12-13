@@ -1515,7 +1515,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
 std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
-                                  std::size_t *chosen, const std::vector<bool> *nulls, bool losersBuilt, bool ownLoser) {
+                                  std::size_t *chosen, const Ranking &how) {
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     std::vector<std::size_t> viable;
@@ -1543,7 +1543,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             RankedArgument a;
             a.type = given[q]->id();
             a.lvalue = argTypes[q]->isReference();
-            a.nullConstant = nulls != nullptr && (*nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
+            a.nullConstant = how.nulls != nullptr && (*how.nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
             const RankedArgument bare = a;
             a.constructs = [this, bare, &constructs](const Type *to) { const bool r = readConstructs(to, bare); constructs = constructs || r; return r; };
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
@@ -1557,9 +1557,9 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     ownLoserClass_ = nullptr;
     for (std::size_t k = 0; k < built.size(); k++) {
         const bool loser = static_cast<int>(k) != best, loses = loser && !built[static_cast<std::size_t>(best)];
-        if (!built[k] || (loser && losersBuilt) || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
+        if (!built[k] || (loser && how.losersBuilt) || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
         const Type *own = nullptr;
-        if (loses && ownLoser && ownLoserClass_ == nullptr && takesOwnClass(viable[k], given, &own) == 1) {
+        if (loses && how.ownLoser && ownLoserClass_ == nullptr && takesOwnClass(viable[k], given, &own) == 1) {
             // the slot the replay lays while its converting constructor's templates are tried (string's `(It, It)`); none, none
             if (memberTemplates_.count(Parser::constructorKey(own->tag())) != 0) ownLoserClass_ = own;
             continue;
@@ -1848,7 +1848,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
-    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, &zeros, false, false, true)).empty() && f == nullptr)
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, Ranking::over(&zeros).withOwnLoser())).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
@@ -1896,7 +1896,7 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
         for (const Type *t : argTypes) scalars = scalars && (t->isReference() ? t->referent() : t)->unqualified()->isScalar();
         const bool made = scalars && returnsConverted_ != nullptr && templateDeduces(Parser::constructorKey(cls->tag()), argTypes);
         if (made) instantiateConstructorTemplates(cls, argTypes, p_.syntaxTree_.node(var).loc);
-        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, &zeros, false, true, false, made)).empty()) return why;
+        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made))).empty()) return why;
     }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
@@ -2699,7 +2699,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     if (xr != nullptr && xr->isRValueReference() && xr->referent() == u) {     // a const xvalue's copy replays
         const bool trivial = p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr;
         if (!trivial && !movedConstructor(u, &c).empty()) return false;
-    } else if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() || !constructorFor(u, argTypes, "a placement new", &c, &zeros).empty()) {
+    } else if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() || !constructorFor(u, argTypes, "a placement new", &c, Ranking::over(&zeros)).empty()) {
         return false;
     }
     Deleted d;
@@ -2772,7 +2772,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const bool lvalue = !xvalue && args.empty() && argTypes.size() == 1 && argTypes[0]->isReference() && !argTypes[0]->isRValueReference() &&
                         argTypes[0]->referent()->unqualified()->isStructOrUnion() && argTypes[0]->referent()->unqualified() != u;
     const std::string ctor = xvalue ? xvalueConstructor(u, xr, &c) : lvalue ? xvalueConstructor(u, argTypes[0], &c)
-                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, &zeros, true) : args;
+                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, Ranking::over(&zeros).withConverting()) : args;
     if (!ctor.empty() || c == nullptr) return false;
     Deleted d;
     d.made = u, d.guarded = !c->isNoexcept;     // newExpression's [expr.new]/20 guard, the read's 'G'
@@ -3287,7 +3287,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(cands[k]), ranks.push_back(rank);
     }
     std::size_t picked = 0;
-    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked, nullptr, false, true) : std::string();
+    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked, Ranking::over(nullptr).withOwnLoser()) : std::string();
     if (!ranked.empty()) return ranked;
     if (refs) viable.assign(1, picked);     // [over.ics.ref]: an lvalue of the class bound as it is - identity, no temporary
     const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
@@ -3424,7 +3424,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a dependent-name call of a member: " + why;
     std::size_t best = 0;
-    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best, nullptr, false, true);
+    const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best, Ranking::over(nullptr).withOwnLoser());
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     ownLosers_.erase(st.child(call, 0).v);
@@ -5155,10 +5155,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         bool flagged = false;
         std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
-        if (r.kind == 'a' && r.serial > 0 && b != nullptr && r.name == "$arg") {     // a class argument the bound callee takes by reference
-            if (boundByReference(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), *b)) continue;
-        } else if (r.kind == 'a' && r.serial > 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
-            const Type *v = keptValue(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), *b);
+        if (r.kind == 'a' && r.node != 0 && b != nullptr && r.argument) {     // a class argument the bound callee takes by reference
+            if (boundByReference(syntax::NodeId(r.node), *b)) continue;
+        } else if (r.kind == 'a' && r.node != 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
+            const Type *v = keptValue(syntax::NodeId(r.node), *b);
             if (v != nullptr) r.type = v;
         }
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
@@ -5707,7 +5707,7 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     std::size_t end = out.size();
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || p_.target_.microsoftNames()) return out;
-    const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr };
+    const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
     return out;
 }
@@ -6046,14 +6046,14 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, init, 0);
-    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, &zeros);
+    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, Ranking::over(&zeros));
 }
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.
 std::string Templates::constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
-                                      const std::vector<bool> *nulls, bool converting, bool losersBuilt, bool ownLoser, bool templatesMade) {
+                                      const Ranking &how) {
     const Type *one = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
-    if (converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
+    if (how.converting && one != mc) one = nullptr;     // another class's object goes to the constructors (boundClassNew's)
     // m8r5e49: a class no copy of `mc` can take (`lock_guard<mutex> h(m_)`) goes to the constructors
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr &&
         (one == mc || basedOn(one, mc))) {
@@ -6064,9 +6064,9 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string key = Parser::constructorKey(mc->tag());
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr) return what + " of a class with no constructor of its own";
-    if (!templatesMade && templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
+    if (!how.templatesMade && templateDeduces(key, argTypes)) return what + " a constructor template deduces for";
     std::size_t best = 0;
-    const std::string ranked = rankedBest(*set, argTypes, what, &best, nulls, losersBuilt, ownLoser);
+    const std::string ranked = rankedBest(*set, argTypes, what, &best, how);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes, true))
