@@ -5167,6 +5167,13 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (!u->isStructOrUnion() || !p_.abi_.returnsIndirectly(*u, p_.target_, r.align != 0)) continue;
             r.kind = 'S', r.type = nullptr;
         }
+        if (r.kind == 'B') {     // `const V &r = V();`: the temporary the reference binds, where the binding makes V a class
+            const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
+            if (u == nullptr || p_.dependentType(u)) return "a reference's temporary: a type the binding does not carry";
+            if (!u->unqualified()->isStructOrUnion()) return "a reference bound to a value-initialised scalar: the replay's temporary";
+            if (p_.destructorOf(u->unqualified()) != nullptr) return "a reference bound to a value-initialised class with a destructor: the replay's";
+            r.kind = 'a', r.type = u->unqualified();
+        }
         if (r.kind == 'D') {     // a read's `delete p` of a dependent pointee: deleteExpression's held pointer where it binds to a destructor
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
             if (p_.dependentType(u)) return "a delete's held pointer: a type the binding does not carry";
@@ -5188,9 +5195,17 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0)
                 u = b->members.at(callee.v) != nullptr && b->members.at(callee.v)->isFunction() ? b->members.at(callee.v)->returns() : nullptr;
             const std::map<std::uint32_t, std::size_t>::const_iterator by = b != nullptr ? b->calls.find(callee.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
-            if (b != nullptr && by != b->calls.end() && (u == nullptr || !u->unqualified()->isStructOrUnion()))     // R5 (m8r5e54): completeCall's
-                for (const Type *q : p_.lookup_.functions_[by->second].params)     // slot for each class copied by value, in order
-                    if (q->isStructOrUnion()) bound.push_back(q);
+            if (b != nullptr && by != b->calls.end() && (u == nullptr || !u->unqualified()->isStructOrUnion())) {     // R5 (m8r5e54): completeCall's
+                const std::vector<const Type *> &ps = p_.lookup_.functions_[by->second].params;     // slot for each class copied by value,
+                const syntax::NodeId call = callOf(callee, *b);     // or a `V()` bound by reference, in order
+                for (std::size_t q = 0; q < ps.size(); q++)
+                    if (ps[q]->isStructOrUnion()) bound.push_back(ps[q]);
+                    else if (call.valid() && q + 1 < p_.syntaxTree_.node(call).count &&
+                             valueInitBound(p_.syntaxTree_.child(call, static_cast<std::uint32_t>(q + 1)), ps[q])) {
+                        if (p_.destructorOf(ps[q]->referent()->unqualified()) != nullptr) return "a `V()` argument with a destructor bound by reference: the replay's";
+                        bound.push_back(ps[q]->referent()->unqualified());
+                    }
+            }
             const std::map<std::uint32_t, const Type *>::const_iterator own = ownLosers_.find(callee.v);
             if (own != ownLosers_.end() && b != nullptr && b->members.count(callee.v) != 0) {     // the own-class loser's slot, laid while
                 r.kind = 'a', r.type = own->second, r.serial = 0, castOf = nullptr;     // the call is ranked: before its copies (`bound`)
@@ -5220,7 +5235,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
                     for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
                         if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
-                            boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second);
+                            boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second, *b);
             }
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
@@ -10283,16 +10298,37 @@ const Type *Templates::boundTemporary(std::size_t f) const {
 
 // R5 (m8r5e42): the referents `f`'s reference parameters bind a scalar prvalue argument of `call` by, each a temporary's slot;
 // m8r5e81: and a value-initialised class `V()` of no destructor (valueInitBound), map:97's `value_type(k, V())`.
-std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::size_t f) const {
+std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::size_t f, const Bound &b) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const Signature &ctor = p_.lookup_.functions_[f];
     std::vector<const Type *> out;
     for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(call).count; q++) {
         const syntax::NodeId a = st.child(call, static_cast<std::uint32_t>(q + 1));
-        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() && argumentCategory(st, a) == 0)
+        if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() &&
+            (argumentCategory(st, a) == 0 || returnsValue(a, b)))
             out.push_back(ctor.params[q]->referent()->unqualified());
     }
     return out;
+}
+
+// The call node of `callee` among the binding's calls, or none.
+syntax::NodeId Templates::callOf(syntax::NodeId callee, const Bound &b) const {
+    for (const std::pair<const std::uint32_t, std::size_t> &c : b.calls)
+        if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v)
+            return syntax::NodeId(c.first);
+    return syntax::NodeId();
+}
+
+// A call whose function the binding chose and which returns no reference: a prvalue ([expr.call]/11).
+bool Templates::returnsValue(syntax::NodeId a, const Bound &b) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(a).kind == syntax::Kind::Paren && st.node(a).count == 1) return returnsValue(st.child(a, 0), b);
+    if (st.node(a).kind != syntax::Kind::Call || st.node(a).count == 0) return false;
+    const std::map<std::uint32_t, const Type *>::const_iterator m = b.members.find(st.child(a, 0).v);
+    if (m != b.members.end()) return m->second != nullptr && m->second->isFunction() && !m->second->returns()->isReference();
+    const std::map<std::uint32_t, std::size_t>::const_iterator c = b.calls.find(a.v);
+    return c != b.calls.end() && boundTemporary(c->second) == nullptr && p_.lookup_.functions_[c->second].returns != nullptr &&
+           !p_.lookup_.functions_[c->second].returns->isReference();
 }
 
 // The classes of the `V()` arguments of the bound temporary of `cls` that `callee` constructs, in order: their slots precede its own.

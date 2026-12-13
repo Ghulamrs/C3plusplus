@@ -136,7 +136,8 @@ census)
     probe template-subst-fwd check "-check=templates subst (2): replayed: a deduced call of a function over a class, a default, or a reference that binds no local as it is"
     probe template-subst-fwdclass check "-check=templates made (8): equal"
     probe template-subst-cast check "-check=templates made (7): equal"
-    probe value-init-member-defaults-template check "-check=templates made (1): equal"
+    probe value-init-member-defaults-template check "-check=templates made (3): equal"
+    probe value-init-member-defaults-template check "-check=templates frame (3): equal"
     probe template-subst-cast check "-check=templates subst (1): replayed: a cast to its operand's own type, which the replay records as its operand; C-style to a scalar"
     probe template-subst-cast check "-check=templates subst (2): replayed: a cast to its operand's own type, which the replay records as its operand; functional to a scalar"
     probe template-subst-cast check "-check=templates subst (2): replayed: a cast to its operand's own type, which the replay records as its operand; static_cast to a scalar"
@@ -186,6 +187,13 @@ census)
     for arch in x86_64-linux x86_64-windows; do
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-meminit-defaultargs.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-defaultargs.$arch"
         ! grep -q '^-check=templates frame (.*differ' "$OUT/template-subst-meminit-defaultargs.$arch" || { echo "FAIL template-subst-meminit-defaultargs ($arch): a frame differs"; bad=$((bad + 1)); }
+    done
+    # Each case in subst-equal.list: every frame and body made from the read equal to its replay, on both ABIs.
+    for arch in x86_64-linux x86_64-windows; do
+        while read -r c; do
+            $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/$c.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$c.equal.$arch"
+            ! grep -qE '^-check=templates (frame|made) \(.*differ' "$OUT/$c.equal.$arch" || { echo "FAIL $c ($arch): made apart from its replay"; bad=$((bad + 1)); }
+        done < tests/subst-equal.list
     done
     # A converting constructor template of a class template, made from the read under both layers, on both ABIs.
     for arch in x86_64-linux x86_64-windows; do

@@ -671,7 +671,9 @@ public:
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
-    std::vector<const Type *> prvaluesBound(syntax::NodeId call, std::size_t f) const;     // m8r5e42: layFrame's slots past it
+    std::vector<const Type *> prvaluesBound(syntax::NodeId call, std::size_t f, const Bound &b) const;     // m8r5e42: layFrame's slots past it
+    bool returnsValue(syntax::NodeId a, const Bound &b) const;
+    syntax::NodeId callOf(syntax::NodeId callee, const Bound &b) const;
     bool valueInitBound(syntax::NodeId a, const Type *param) const;     // m8r5e81: `V()` bound by a `const V &` or `V &&`
     const Type *memberTypeCalled(syntax::NodeId callee, const Substituted &s);     // R5-e: the member type a callee names, or null
     const Type *temporarySignature(std::size_t f) const;     // R5-e: constructor `f`'s function type, `this` first

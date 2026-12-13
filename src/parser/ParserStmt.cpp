@@ -465,6 +465,9 @@ Kept Parser::declarationBody() {
                 OverloadTarget hold(*this, d.type);
                 init = assign();
             }
+            if (patternBody_ && !early && dependentType(d.type->referent()) && init->syntax().valid() &&
+                syntaxTree_.node(init->syntax()).kind == syntax::Kind::Cast && syntaxTree_.node(init->syntax()).count == 0)
+                logFrame('B', init->type(), 0, frameSize_);     // `const V &r = V();`: the temporary the replay binds it to
             if (!early) off = declare(d.name, d.type, d.pos, quals.alignAs);
             locals_[early ? mine : locals_.size() - 1].guardsJump = true;
             const Type *slot = types_.pointerTo(d.type->referent());
