@@ -1981,7 +1981,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     // ([temp.arg.explicit]/3, `duration_cast<To>(d)`) can deduce them from these.
     const std::size_t listAt = at_;
     const std::vector<const Type *> written = patternBody_ ? writtenTypes(overloads[0]) : std::vector<const Type *>();
-    skipTemplateArguments();
+    if (at_ == listAt) skipTemplateArguments();
     const std::string explicitArgs = spelledTokens(listAt, at_);
     if (!peek().is("("))
         src_.fail(peek().pos, "'" + name + "' is a function template, and "
@@ -2063,18 +2063,24 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     return note(std::move(called), syntax::Kind::Call, "", pos, kids);
 }
 
-// The written list at the parser, as types where every argument is one, else empty; the parser left at the list.
+// The written list at the parser, as types where every argument is one, else empty. The parser is left past a list
+// it read and at one it could not.
 std::vector<const Type *> Parser::writtenTypes(const TemplateDecl &decl) {
     std::vector<const Type *> binding;
     std::vector<long long> values;
     std::vector<TemplateArg> args;
     Packs packs;
+    std::size_t end = 0, split = 0;
     try {
         Trial trial(this);
         templateArguments(decl, &binding, &values, &args, &packs);
+        end = at_;
+        split = angleSplit_;
     } catch (const SubstitutionFailure &) {
         return std::vector<const Type *>();
     }
+    at_ = end;
+    angleSplit_ = split;
     bool types = !binding.empty() && binding.size() == args.size();
     for (std::size_t i = 0; types && i < args.size(); i++) types = args[i].isType && !args[i].isPack && binding[i] != nullptr;
     return types ? binding : std::vector<const Type *>();
