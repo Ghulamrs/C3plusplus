@@ -1156,7 +1156,7 @@ bool Driver::parseArguments(int argc, char **argv) {
         } else if (std::strcmp(argv[i], "-templates=subst") == 0) {
             templateSubst_ = true;
         } else if (std::strcmp(argv[i], "-aggregates=c++14") == 0 || std::strcmp(argv[i], "-aggregates=c++11") == 0) {
-            aggregates14_ = argv[i][15] == '4';
+            aggregates14_ = std::strcmp(argv[i] + 12, "c++14") == 0;
         } else if (std::strncmp(argv[i], "-front=", 7) == 0 || std::strncmp(argv[i], "--front=", 8) == 0) {
             std::fprintf(stderr, "%s: %s is gone: the SSA lowering is the only path on x86 (M3b.7)\n", argv[0], argv[i]);
             return false;
