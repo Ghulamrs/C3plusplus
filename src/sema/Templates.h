@@ -688,6 +688,7 @@ public:
                                const Ranking &how = Ranking());
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
+    Ranking convertingRanking(const Type *cls, const std::vector<const Type *> &argTypes, syntax::NodeId at, const std::vector<bool> &zeros);
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
     std::vector<const Type *> prvaluesBound(syntax::NodeId call, std::size_t f, const Bound &b) const;     // m8r5e42: layFrame's slots past it
     bool returnsValue(syntax::NodeId a, const Bound &b) const;

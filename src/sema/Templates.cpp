@@ -1393,6 +1393,10 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
             given->isStructOrUnion() && given->isComplete() && !given->polymorphic() && !given->hasVirtualBase() &&
             !given->hasDestructor() && !given->nonTrivialCopy())
             continue;
+        // a class prvalue by value of its own trivially copied class: the parameter is that object ([class.copy]/31)
+        if (!argTypes[k]->isReference() && !f.params[k]->isReference() && f.params[k]->unqualified() == given && given->isStructOrUnion() &&
+            given->isComplete() && !given->polymorphic() && !given->hasVirtualBase() && !given->hasDestructor() && !given->nonTrivialCopy())
+            continue;
         // R5 (m8r5e39): a class prvalue (callArgTypes' temporaries) bound by the temporary it is, [dcl.init.ref]/5.2.1.1
         if (!argTypes[k]->isReference() && given->isStructOrUnion() && f.params[k]->isReference() &&
             (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
@@ -1833,6 +1837,15 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
 }
 
+// A temporary's ranking: a constructor template that deduces for the arguments (`const_iterator(at)` over `iterator`) made
+// first, as the replay's call makes it, then ranked with the rest; only in a door's walk, as ownedLocal's.
+Templates::Ranking Templates::convertingRanking(const Type *cls, const std::vector<const Type *> &argTypes, syntax::NodeId at,
+                                                const std::vector<bool> &zeros) {
+    const bool made = returnsConverted_ != nullptr && templateDeduces(Parser::constructorKey(cls->tag()), argTypes);
+    if (made) instantiateConstructorTemplates(cls, argTypes, p_.syntaxTree_.node(at).loc);
+    return Ranking::over(&zeros).withOwnLoser().withTemplatesMade(made);
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1850,7 +1863,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
-    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, Ranking::over(&zeros).withOwnLoser())).empty() && f == nullptr)
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, convertingRanking(cls, argTypes, call, zeros))).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
@@ -3484,7 +3497,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         if (f.constThis == (bodyThis_ == 1)) viable.push_back((*set)[k]);
     }
     std::vector<const Type *> argTypes;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true);
     if (!why.empty()) return "a dependent-name call of a member: " + why;
     std::size_t best = 0;
     const std::string ranked = rankedBest(viable, argTypes, "a dependent-name call of a member", &best, Ranking::over(nullptr).withOwnLoser());
@@ -3512,7 +3525,8 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         return "a dependent-name call of a member returning a union or a class the binding does not complete";
     if (!lref && rt->isStructOrUnion() && p_.destructorOf(rt) != nullptr) return "a dependent-name call of a member returning a class with a destructor";
     for (std::size_t q = 0; q < f.params.size(); q++)
-        if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "a dependent-name call of a member over a class argument";
+        if (!f.params[q]->isScalar() && !f.params[q]->isReference() && (argTypes[q]->isReference() || f.params[q]->unqualified() != argTypes[q]->unqualified()))
+            return "a dependent-name call of a member over a class argument other than a prvalue of its own class";
     if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
@@ -5356,6 +5370,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                     for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
                         if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
                             boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second, *b);
+                if (bound.empty() && b != nullptr && by != b->calls.end() && b->members.count(callee.v) != 0)     // dependentMemberCall's
+                    for (const Type *p : p_.lookup_.functions_[by->second].params)     // class prvalues by value, copied after its result
+                        if (p->isStructOrUnion()) bound.push_back(p->unqualified());
             }
         }
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
