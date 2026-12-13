@@ -378,6 +378,8 @@ public:
     const char *calleeShape(syntax::NodeId call, const Substituted &s) const;     // a refused call's callee, for the census (R5-c)
     std::string operatorShape(syntax::NodeId op, syntax::NodeId operand, const Substituted &s);     // for the census (R5-d)
     const Type *thisClass(syntax::NodeId thisNode, const Substituted &s) const;     // a `this` node's bound class (R5-b, R5-f)
+    std::string ownSubscript(syntax::NodeId e, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
+                             std::map<std::uint32_t, const Type *> *members, const Type **result);     // `(*this)[i]`: "-" for no such
     std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound,
                             syntax::NodeId ret = syntax::NodeId());     // R5-f: `return e;` over a bound class
     const Type *bodyReturns_ = nullptr;     // the return type, under the binding, of the body substShape is asked of (R5-f)

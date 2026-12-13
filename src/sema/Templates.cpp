@@ -2619,6 +2619,28 @@ const Type *Templates::thisClass(syntax::NodeId o, const Substituted &s) const {
     return nullptr;
 }
 
+// `(*this)[i]`: operator[] of the body's own class through `*this` ([over.sub]), ranked as memberCallOn ranks `a.size()`; the
+// call's type in `result`. "-" where `e` is no subscript of `*this`; its chosen function is noted where the walk meets it first.
+std::string Templates::ownSubscript(syntax::NodeId e, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
+                                    std::map<std::uint32_t, const Type *> *members, const Type **result) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
+    if (st.node(e).kind != syntax::Kind::Subscript || st.node(e).count != 2) return "-";
+    syntax::NodeId o = st.child(e, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    if (st.node(o).kind != syntax::Kind::Unary || st.text(o) != "*" || st.node(o).count != 1) return "-";
+    const Type *self = thisClass(st.child(o, 0), s);
+    if (self == nullptr) return "-";
+    std::size_t chosen = 0;
+    const Type *full = nullptr;
+    const std::string why = memberCallOn(e, s, *calls, self, "operator[]", &chosen, &full);
+    if (!why.empty()) return why + "; its callee operator[] of its own class through *this";
+    if (full == nullptr) return "a subscript of its own class through *this, whose operator[] is static";
+    (*calls)[e.v] = chosen, (*members)[e.v] = full;
+    *result = p_.lookup_.functions_[chosen].returns;
+    return std::string();
+}
+
 // R5-b's census: `a[i].m`, `(*p).m` or `p[i]->m` refused, by what the name `a` or `p` is under the binding.
 const char *Templates::elementShape(syntax::NodeId named, bool arrow, const Substituted &s) const {
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
@@ -3778,11 +3800,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
                                boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
             const bool negated = n.kind == Kind::Unary && n.count == 1 && spelt == "!" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+            const Type *given = nullptr;     // `return (*this)[i];` of the reference its own operator[] gives
+            const std::string own = n.kind == Kind::Return && n.count == 1 && bodyReturns_ != nullptr && bodyReturns_->isReference()
+                                    ? ownSubscript(p_.syntaxTree_.child(id, 0), s, calls, members, &given) : std::string("-");
+            if (own != "-" && !own.empty()) return "an operator, an assignment or a return over a class's object; " + own;
             std::string why = n.kind == Kind::Assign && !compound ? boundAssign(id, s, classBound, assigns)
                             : binary ? boundOperator(id, s, classBound, calls, members)
                             : deref ? boundUnary(id, s, classBound, calls, members)
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
-                            : n.kind == Kind::Return && n.count == 1 ? boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id) : std::string("-");
+                            : n.kind == Kind::Return && n.count == 1 ? (own.empty() && given == bodyReturns_ ? std::string()
+                                                                       : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
             if (!binary && n.kind == Kind::Binary && !(why = derefDeduced(id, s, classBound)).empty())
                 return "an operator, an assignment or a return over a class's object; " + why;
             if (!binary && n.kind == Kind::Binary) why = "-";
@@ -3826,6 +3853,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0 || resultCallees.count(id.v) != 0) continue;     // a member call's callee
                 syntax::NodeId inner;
                 const Type *c = boundObjectClass(id, s);
+                const Type *element = nullptr;     // `(*this)[i].~T()`: the element its own operator[] gives
+                if (c == nullptr && !name.empty() && name[0] == '~' && !arrow && n.count == 1) {
+                    const std::string why = ownSubscript(p_.syntaxTree_.child(id, 0), s, calls, members, &element);
+                    if (why != "-" && !why.empty()) return why;
+                    if (element != nullptr && element->isReference() && !element->isRValueReference()) c = element->referent();
+                }
                 if (!name.empty() && name[0] == '~' && c != nullptr) {     // R5-b: `p[i].~T()`, which the lowering's pseudoDestructor makes
                     const Type *d = c->unqualified();
                     if (d->isScalar() || (d->isStructOrUnion() && d->isComplete() && !d->hasDestructor())) continue;
@@ -3886,6 +3919,19 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
             case Kind::IntLit: case Kind::FloatLit: case Kind::CharLit: case Kind::Name: case Kind::Unary: case Kind::Postfix:
             case Kind::Subscript: {     // R5 (m8r5e40): `a[i]` of a class the read named over its parameter: operator[], chosen (m8r5e64)
+                const Type *element = nullptr;
+                const std::string own = n.kind == Kind::Subscript ? ownSubscript(id, s, calls, members, &element) : std::string("-");
+                if (own != "-") {
+                    if (!own.empty()) return own;
+                    syntax::NodeId at = id;
+                    std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+                    while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) at = u->second, u = up.find(at.v);
+                    const Kind pk = u != up.end() ? p_.syntaxTree_.node(u->second).kind : Kind::Null;
+                    const bool kept = pk == Kind::Return || (pk == Kind::Member && p_.syntaxTree_.text(u->second).compare(0, 2, ".~") == 0);
+                    if (!kept && !(element->isReference() ? element->referent() : element)->unqualified()->isScalar())
+                        return "a subscript of its own class through *this, its element a class, whose operators the replay chooses";
+                    continue;
+                }
                 const Type *over = n.kind == Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
                 if (over != nullptr) {     // [over.sub]: `a.operator[](i)`, as memberCallOn ranks `a.size()`
                     const Type *full = nullptr;
