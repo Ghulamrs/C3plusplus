@@ -1042,15 +1042,16 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
         return templateCallee() ? TemplateCallee : DependentArgument;
     }
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
+    const syntax::Kind calleeKind = st.node(call).count == 0 ? syntax::Kind::Name : st.node(st.child(call, 0)).kind;
     if ((st.node(call).marks & (syntax::TypeDependent | syntax::DependentName)) != 0 || st.node(call).count == 0 ||
-        st.node(st.child(call, 0)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call ||
+        (calleeKind != syntax::Kind::Name && calleeKind != syntax::Kind::Member) || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call ||
         r->second.hasThis || r->second.type == nullptr || !r->second.type->isFunction())
         return "a call through a value, a member or a class, or one the read did not resolve";
-    // R5-c step 19: `m_(x)`, a data member of non-dependent pointer-to-function type through implicit this - the read's record.
+    // R5-c step 19: `m_(x)` or `p->m_(x)`, a data member of non-dependent pointer-to-function type - the read's record.
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator m = p_.resolutions_.find(st.child(call, 0).v);
     const bool viaMember = r->second.indirect && m != p_.resolutions_.end() && m->second.what == Parser::Resolved::Member &&
                            m->second.type != nullptr && !p_.dependentType(m->second.type) && !p_.dependentType(r->second.type);
-    if (r->second.indirect ? !viaMember : r->second.symbol.empty())
+    if (r->second.indirect ? !viaMember : r->second.symbol.empty() || calleeKind == syntax::Kind::Member)
         return "a call through a value, a member or a class, or one the read did not resolve";
     const Type &f = *r->second.type;
     bool scalars = !f.isVariadicFn() && (f.returns()->isVoid() || f.returns()->isScalar());
