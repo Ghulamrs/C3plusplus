@@ -242,7 +242,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
     }
 
     if (const Binary *b = dynamic_cast<const Binary *>(&e)) {
-        long long l, r;
+        long long l = 0, r = 0;
         const Type *lt = b->lhs().type();
         const Type *rt = b->rhs().type();
         if (b->op() == BinOp::LAnd || b->op() == BinOp::LOr) {
