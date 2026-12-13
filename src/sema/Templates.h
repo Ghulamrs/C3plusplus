@@ -362,6 +362,7 @@ public:
     static const Type *pointerBesideNull(const syntax::Tree &st, syntax::NodeId cond, const Type *x, const Type *y);
     static bool zeroLiteral(const syntax::Tree &st, syntax::NodeId id);     // an integer literal whose value is 0
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
+    const Type *heldMemberObject(syntax::NodeId member, const Substituted &s) const;     // `m.f`, m a data member through implicit this
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
     const Type *castObjectClass(syntax::NodeId member, const Substituted &s);     // `static_cast<N<V> *>(p)->m`'s, made at need (R5-b)
     bool constThisCast(syntax::NodeId member) const;     // `const_cast<C *>(this)->m` (m8r5e78)

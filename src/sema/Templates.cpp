@@ -2485,6 +2485,26 @@ const Type *Templates::memberElement(syntax::NodeId member, const Substituted &s
     return c != nullptr && (c->isScalar() || (c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete())) ? c : nullptr;
 }
 
+// `m.f`, `m->f` or `v[i].m.f`: its object a data member access the read resolved (through implicit this or another access),
+// of a complete class (`->`: a pointer to one) under the binding, cv as the read's record has it ([expr.ref]/4); else null.
+const Type *Templates::heldMemberObject(syntax::NodeId member, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(member).kind != syntax::Kind::Member || st.node(member).count != 1) return nullptr;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    if ((st.node(o).kind != syntax::Kind::Name && st.node(o).kind != syntax::Kind::Member) || r == p_.resolutions_.end() ||
+        r->second.what != Parser::Resolved::Member || r->second.type == nullptr)
+        return nullptr;
+    const Type *c = substitute(s, r->second.type).type;
+    if (c != nullptr && c->isReference()) c = c->referent();
+    if (c != nullptr && arrow) c = c->isPointer() ? c->pointee() : nullptr;
+    if (c == nullptr || p_.dependentType(c)) return nullptr;
+    const Type *u = c->unqualified();
+    return u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? c : nullptr;
+}
+
 // R5-b: `this->m` or `(*this).m` - the class `this` points to under the binding, cv as the member function's, when it is one
 // bound (a member door's own class stands last in `s`, readStands); else null.
 const Type *Templates::thisObjectClass(syntax::NodeId member, const Substituted &s) const {
@@ -3921,6 +3941,23 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     for (std::size_t i = 0; i < ps.size(); i++)
                         if (!ps[i]->isReference() && ps[i]->unqualified()->isStructOrUnion())
                             return "a member call on a class the read named over its parameter, taking a class by value, whose argument's slot the replay lays";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
+                    continue;
+                }
+                const Type *held = callee.valid() ? heldMemberObject(callee, s) : nullptr;
+                if (held != nullptr) {     // `edges.push_back(e)`: a data member through implicit this, of a class under the binding
+                    const Type *full = nullptr;
+                    const std::string &t = p_.syntaxTree_.text(callee);
+                    const std::string why = memberCallOn(id, s, *calls, held, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee a member of a data member through implicit this";
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;
+                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
+                        return "a member call on a data member through implicit this, returning a class, whose operators the replay chooses";
+                    const std::vector<const Type *> &ps = p_.lookup_.functions_[chosen].params;
+                    for (std::size_t i = 0; i < ps.size(); i++)
+                        if (!ps[i]->isReference() && ps[i]->unqualified()->isStructOrUnion())
+                            return "a member call on a data member through implicit this, taking a class by value, whose argument's slot the replay lays";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
