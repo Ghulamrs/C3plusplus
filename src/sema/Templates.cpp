@@ -1175,6 +1175,7 @@ int Templates::objectCategory(syntax::NodeId a) {
     const bool access = element && st.node(of).kind == syntax::Kind::Member && st.node(of).count == 1;
     if (!access && (st.node(of).kind != syntax::Kind::Name || r == p_.resolutions_.end())) return -1;
     const Parser::Resolved::What w = access ? Parser::Resolved::Member : r->second.what;
+    if (!element && w == Parser::Resolved::Enumerator) return 0;     // [expr.prim.id.unqual]/2: an enumerator is a prvalue
     if (!element) return w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember || w == Parser::Resolved::Global ? 1 : -1;
     if (w != Parser::Resolved::Member && w != Parser::Resolved::StaticMember && w != Parser::Resolved::Global && w != Parser::Resolved::Local) return -1;
     const Type *b = p_.types_.type(Typer(p_).typeUnder(of, " argument"));
