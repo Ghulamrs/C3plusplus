@@ -12,6 +12,8 @@ rule or a decision changes.**
 is `docs/EXCLUSIONS.md`; the library is the subset in `include/`. Keep the two apart in every sentence -
 most confusing questions here come from conflating them. The headline stays "C++03 with C++11 extensions"
 until `tools/feature-sweep` and the review's Rec 1 say otherwise (history: "The headline, re-measured").
+One C++14 rule is taken by name (the owner, 2026-12-13): a braced list on a class whose members write
+their own initialisers, behind `-aggregates=c++14`, on by default. `src/` itself still may not use it (R5.4).
 
 `-std=c++11 -Wall -Wextra -Werror -pedantic`. A Mac cannot enforce C++11 (Apple's libc++ leaks later names),
 so a clean Mac build proves nothing: g++ on the Linux box and cl on the Windows box decide. Write `'?\?'`,

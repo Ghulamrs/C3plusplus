@@ -33,7 +33,7 @@ Draft 2, 2026-10-22. One compiler with the best of cpp11, cppparse and compilerp
 - **R5.1** The compiler is written in C++11 only; checked with Visual Studio's `clang -std=c++11` until R5.2 holds, then by the compiler itself.
 - **R5.2** Self-hosting on target 1: stage 0 is built by cl, stage 1 by stage 0, stage 2 by stage 1, stage 3 by stage 2; stages 2 and 3 produce identical output. Stage 1 is built at -O0 first, then at -O2.
 - **R5.3** The compiler's source uses only headers its own library provides. Not available today, so replaced in the source: `<unordered_map>` by `<map>`, `<deque>` by `<vector>`, `<regex>` removed, `<mutex>`, `<atomic>` and `<thread>` behind one Win32 wrapper (R6.5).
-- **R5.4** C++14 rules are removed from the source: no struct with member initialisers is initialised as an aggregate (today `Op`, `Type::BaseSpec`).
+- **R5.4** C++14 rules are removed from the source: no struct with member initialisers is initialised as an aggregate (today `Op`, `Type::BaseSpec`). This binds the compiler's own source, which must build as C++11; the compiler still takes that list in programs it compiles, as R3.3's one named exception.
 - **R5.5** Every construct the compiler's source needs is supported on target 1 (today: rethrow `throw;`, `parser/Parser.cpp:1044`).
 - **R5.6** Self-hosting on targets 3 and 4 follows the target order; target 2 is never a host.
 
@@ -62,7 +62,7 @@ Draft 2, 2026-10-22. One compiler with the best of cpp11, cppparse and compilerp
 - **R9.5** The compiler builds with 0 errors and 0 warnings; each change is measured against R9.1-R9.4.
 
 ## 10. Not in scope
-C++14 and later (until R3.1 is met); an own debugger, runtime, CRT or Windows linker.
+C++14 and later (until R3.1 is met), apart from the one aggregate rule R3.3 names; an own debugger, runtime, CRT or Windows linker.
 
 ## Baseline (2026-10-22)
 cpp11 1.28 compiling its own 60 source files: 2 compile. First errors: 28 on the C++14 aggregate rule (R5.4), 29 on missing headers (R5.3: `<unordered_map>` 16, `<mutex>` 9, `<atomic>` 2, `<regex>` 1, `<deque>` 1), 1 to examine (`'LineFields' was not declared`).

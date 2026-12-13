@@ -1,8 +1,10 @@
 # What cxx1 does not accept
 
-**The language cxx1 accepts is C++03 with C++11 extensions, and this file is
+**cxx1's target is C++11 (requirement R3.1). What it accepts today is C++03
+with the C++11 features below and one C++14 rule taken by name, and this file is
 the list of what it does not take.** The library it ships is the one in
-`include/` rather than a conforming one. That sentence is why this file exists.
+`include/` rather than a conforming one. That sentence is why this file exists,
+and each C++11 row in it is a *C++11, owed* defect rather than a limit.
 Until 2026-10-08 the headline everywhere in this tree read "C++11 minus this
 list", and the review of that day measured it: of 122 probes of C++11 features,
 56 were refused - `enum class`, `override`, `= default`, delegating
