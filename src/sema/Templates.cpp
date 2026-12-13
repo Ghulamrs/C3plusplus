@@ -5752,6 +5752,7 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     const auto c = p.caseFacts_.find(id.v);
     if (c != p.caseFacts_.end() && !c->second.isDefault) return c->second.value;
     const auto r = p.resolutions_.find(id.v);
+    if (b != nullptr && b->statics.count(id.v) != 0 && b->statics.at(id.v).folded) return b->statics.at(id.v).value;     // m8r5e14's
     if (r != p.resolutions_.end() && (r->second.what == Parser::Resolved::Enumerator || (r->second.what == Parser::Resolved::StaticMember && r->second.serial == 1)))
         return r->second.value;
     const auto l = p.declaredLocals_.find(id.v);
@@ -9628,17 +9629,20 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (read == readBody_.end()) return "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
-    for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
-        const syntax::NodeId id = work.back();
+    // A folded static the binding gives another value is typed by the made class's (Typer::typeNode); one inside a constant the
+    // read folded whole (a case label, a sizeof's operand) keeps the read's value, so that body replays.
+    for (std::vector<std::pair<syntax::NodeId, bool> > work(1, std::make_pair(read->second, false)); !work.empty(); ) {
+        const syntax::NodeId id = work.back().first;
+        const bool inFold = work.back().second || p_.keywordValues_.count(id.v) != 0 || p_.caseFacts_.count(id.v) != 0;
         work.pop_back();
         const syntax::Node n = p_.syntaxTree_.node(id);
-        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(p_.syntaxTree_.child(id, c), inFold));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) {
             const std::string why = staticUnder(s, r->second.owner, r->second.symbol, r->second.serial == 1, r->second.isThreadLocal, id, made);
             if (!why.empty()) return "replayed: " + why;
-            if (r->second.serial == 1 && made->statics.at(id.v).value != r->second.value)
-                return "replayed: a static member of its own class, folded to another value under the binding";
+            if (inFold && r->second.serial == 1 && made->statics.at(id.v).value != r->second.value)
+                return "replayed: a static member of its own class inside a folded constant, folded to another value under the binding";
         }
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
