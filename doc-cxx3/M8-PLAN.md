@@ -17326,3 +17326,10 @@ and 1,241 at the mending's tip (6a9f6e96's +528). Fable 5.2's findings on this w
 base's 59 shapes and 18 unread in 13 reasons), F7 (counts in place of equality, cca0ed3d's parser re-read and magic keys,
 reused frame-log fields, flag parameters: 8319ae18, eba410f0) and F10 (adf9ac58's expected output: 6a9f6e96); the mending's
 commits and gates are in M6-PLAN's entry. Owed: the subst cases' run on the Windows box beyond the GitHub check, names.sh.
+
+## R5 by Claude Duet: the approval review's mending (C3plusplus-duet c3-on-w89, 2026-12-13)
+
+Fable 5.2's approval review approved 33 of 36 corrections (91.7%). The mending is in M6-PLAN's entry of the same date:
+bc740bd6, f7e026d2, 9c6d6782, 4354048e (the cases ceiling 59 -> 38 shapes, self 3 -> 1), 73e37809, a72b09ba.
+cca0ed3d's read of a pack template's body per pack length stays until M8.4's pack expansion, and the template check now
+compares against it.

@@ -6142,3 +6142,42 @@ destructor; `v(V())` as the mem-initialiser of an aggregate with member initiali
 of a range-for over a dependent class; `const int x = 1/0;` refused where clang only warns; UBSan in the compiler itself,
 a left shift of a negative value at Classes.cpp:1010 (26 virtual-base cases) and the negation of LLONG_MIN at Mir.cpp:61
 (longlong-shift-runtime-count).
+
+**The approval review's mending (2026-12-13, after Fable 5.2's approval review).** The approval review approved 33 of 36
+corrections (91.7%, under the user's 95% bar): F4, F6, F7 and O1 in part, three of them with a new fault. The user's word
+(2026-12-13): mend these four and go on to the next stage. Over eb576426:
+- F4, the switch: bc740bd6. The driver read character 15 of `-aggregates=`, "1" in both spellings, so `-aggregates=c++14`
+  written out turned the rule off; it now reads the whole value. Test aggregates-cxx14-spelled.
+- F4, how it is built: Parser::memberDefault's read of the member initialiser's tokens stays, and this is its record. A
+  member initialiser is read in its class's complete scope, which the class body passed over; every constructor's
+  memberInitialiser and every call's default argument is read the same way, at the base. Each use takes the expression
+  tree its read makes (Init owns its expressions and the use converts them), so one read cannot serve two uses. It
+  leaves with token replay (Final 3.4; M8-PLAN's R3 names member initialisers as token indices until then).
+- F6, recorded shapes: 4354048e. The template check held a pack template's declaration, its expansions unwritten, against
+  a replay that writes them out; it now holds the replay against the read for its pack length, the read the made body
+  comes from. Cases ceiling 59 -> 38 shapes (cca0ed3d's and e21a98d0's five among the 21 gone), self 3 -> 1.
+  6f547d78's change to the comparison stays.
+- F6, unread reasons: 9c6d6782. b21961d3 left a scoped enumeration's conversion unchecked where a side waits for the
+  arguments, and the made body never checked it. The read now notes such a conversion and the typer checks it under the
+  binding. Tests template-subst-int-to-enum-class-refused and template-subst-enum-class-to-int-refused; the second is the
+  older fault the first review missed (an enum class result of a dependent call converted to int). Unread stays 18 in 13.
+- F7, the parser re-read: 73e37809. writtenTypes read the written list under a trial and the caller skipped it again; the
+  parser now stays past a list the trial read. eba410f0's message says the list was read once; it was read twice until
+  73e37809. The read of a pack template's body once per pack length (readArity, cca0ed3d) stays: substitution does not yet
+  make a pack expansion's body, and the census and the template check (4354048e) hold the made body against that read.
+  It leaves with M8.4's pack expansion as a node's expansion.
+- O1: f7e026d2. The side of && and || that is never evaluated is left out of a constant fold, as clang, g++ and the base
+  leave it. Test constexpr-overflow-unevaluated-side (constexpr, static_assert, array bound, case label, template argument).
+- c65fabf2's fault (an inner block's class name kept past the block): a72b09ba, test local-class-inner-block-name-restored.
+- Older faults the approval review found, at the base and not this stage's, not mended: a nested struct's destructor skipped
+  when a later initialiser throws in an aggregate with no constructed member; a braced list for a vector member inside an
+  aggregate takes the count-and-value constructor.
+
+Corrections to the entry above: subst.sh at the mending's tip ends with 2 failed steps, the run legs' 6 base cases under
+substitution; "0 failed" was the bodies and self steps. ucn-identifier is counted not run on the ml64 legs, as written.
+
+**Gates at a72b09ba (x86_64-linux).** run.sh 1,638 passed, the 6 base failures alone; typed.sh 1,262 passed, 0 failed;
+subst.sh 2 failed (the run legs' 6 base cases), ceilings 18 unread in 13 reasons and 38 shapes, self 26 in 2 and 1 shape;
+identical.sh against m6d-w89's binary under -templates=subst 11,439 compared, 90 differ, all explained (36 the base's four
+cases, 9 each for six new cases the reference refuses or gets wrong); exclusions, comments, memory 89 or below,
+ast-residue 0, replay-residue 0. The GitHub Windows check runs on the push.
