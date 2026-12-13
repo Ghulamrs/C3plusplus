@@ -59,3 +59,20 @@ jobs:
             & "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" @more -S "$case.cpp" -o "$exe.s" *> $null
             "{0}: cxx3-msvc.exe exited 0x{1:X8}, and 0x{2:X8} under -S" -f $_.BaseName, $built, $LASTEXITCODE
           }
+      - name: where cxx3-msvc.exe stops, for a gnu case that left no program
+        if: always() && matrix.spelling == 'gnu' && matrix.flags == ''
+        shell: pwsh
+        run: |
+          $cases = @(Get-ChildItem "$env:GITHUB_WORKSPACE\winout\*.build" -ErrorAction SilentlyContinue |
+            Where-Object { -not (Test-Path ([IO.Path]::ChangeExtension($_.FullName, '.exe'))) })
+          if ($cases.Count -eq 0) { "none"; exit 0 }
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (-not (Test-Path $cdb)) { "no cdb at $cdb"; exit 0 }
+          $env:CL = '/Zi /FS'
+          $env:_LINK_ = '/DEBUG'
+          cmd /c "call msvc\build.cmd"
+          foreach ($c in $cases) {
+            "== $($c.BaseName)"
+            & $cdb -G -lines -y "$env:GITHUB_WORKSPACE" -c "g;.ecxr;kn 60;q" "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" -masm=gnu -S "$env:GITHUB_WORKSPACE\tests\cases\$($c.BaseName).cpp" -o "$env:TEMP\stop.s"
+          }
+          exit 0
