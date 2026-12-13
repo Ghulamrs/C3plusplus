@@ -480,6 +480,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         type->setLocalIndex(static_cast<int>(index));
         localClassOwner_[tag] = localOwner;
         if (currentClass_ != nullptr) localClassOuter_[tag] = currentClass_;
+        const std::map<std::string, const Type *>::const_iterator was = localTypes_.find(tagKey(classKey, local));
+        localTypeUndo_.push_back(LocalTypeUndo{ tagKey(classKey, local), was == localTypes_.end() ? nullptr : was->second });
         localTypes_[tagKey(classKey, local)] = type;
         if (forwardOnly && !scopeIds_.empty()) localForward_[type] = std::make_pair(firstAt, scopeIds_.back());
     }
