@@ -13,17 +13,11 @@
 2 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
 door class-members bodies=24084 read=24083 unread=1 shape=6
-door functions bodies=6989 read=6976 unread=13 shape=62
+door functions bodies=6989 read=6976 unread=13 shape=41
 door member-templates bodies=1025 read=1022 unread=3 shape=7
 door out-of-line bodies=67 read=66 unread=1 shape=1
 door partial-members bodies=1267 read=1267 unread=0 shape=0
 shape chrono:37:4
-shape deduce-through-function-type.cpp:7:34
-shape direct-init-scalar.cpp:48:28
-shape forwarding-pack.cpp:15:27
-shape forwarding-pack.cpp:19:36
-shape forwarding-pack.cpp:24:27
-shape memory:127:49
 shape nontype-pack-deduction.cpp:13:26
 shape nontype-pack-deduction.cpp:16:33
 shape nontype-pack-deduction.cpp:18:37
@@ -40,15 +34,7 @@ shape nontype-pack-types.cpp:19:33
 shape nontype-pack-types.cpp:9:27
 shape nontype-pack.cpp:8:26
 shape nontype-parameter-typed-int.cpp:14:46
-shape ssa-parameter-pack.cpp:10:37
-shape ssa-parameter-pack.cpp:15:28
-shape ssa-parameter-pack.cpp:19:28
-shape ssa-parameter-pack.cpp:28:28
-shape ssa-parameter-pack.cpp:7:43
 shape string-literal-array-reference.cpp:10:42
-shape template-partial-explicit-arguments.cpp:14:39
-shape template-read-pack-name.cpp:5:28
-shape template-read-pack-name.cpp:9:27
 shape template-sfinae-leading-decltype.cpp:19:38
 shape template-sfinae-misc.cpp:16:32
 shape template-sfinae-misc.cpp:17:32
@@ -64,14 +50,7 @@ shape template-sfinae-unresolved.cpp:10:25
 shape template-sfinae-unresolved.cpp:12:25
 shape template-sfinae-unresolved.cpp:8:34
 shape template-sfinae-unresolved.cpp:9:34
-shape template-subst-makeowned.cpp:6:20
-shape template-subst-packcall.cpp:6:27
-shape template-subst-packcall.cpp:7:27
-shape template-subst-packcall.cpp:8:27
-shape template-subst-packcall.cpp:9:27
 shape template-subst-sizeof.cpp:8:31
-shape template-variadic.cpp:27:37
-shape template-variadic.cpp:31:28
 shape trailing-return-template-decltype.cpp:16:25
 shape trailing-return-template-decltype.cpp:17:25
 shape trailing-return-template-decltype.cpp:29:25

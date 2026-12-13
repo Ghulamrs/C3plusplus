@@ -5018,12 +5018,40 @@ void Templates::holdDeclarations() {
             const std::map<std::uint32_t, syntax::NodeId>::const_iterator held = bodyOnce_.find(p_.syntaxTree_.node(read).loc);
             if (held == bodyOnce_.end()) declTally_[door][4]++;
             else {
-                const int d = p_.syntaxTree_.differs(held->second, read);
+                int d = p_.syntaxTree_.differs(held->second, read);
+                // A type pack's pattern holds its expansions unwritten: the read for the replay's length (readArity) is the one made.
+                if (d == 2 && door == ReadFunction) {
+                    const syntax::NodeId arity = arityRead(read, held->second);
+                    if (arity.valid()) d = p_.syntaxTree_.differs(held->second, arity);
+                }
                 declTally_[door][1 + d]++;
                 if (door == ReadFunction && d == 2 && declShapes_.insert(p_.syntaxTree_.node(read).loc).second)
                     declShapeTrees_.push_back("read " + p_.syntaxTree_.spelled(read) + "\n-check=templates declaration shape: replayed " + p_.syntaxTree_.spelled(held->second));
             }
         }
+}
+
+// A pack template's read for the length `replay` was made at, where `read` is its pattern: one function parameter pack
+// written as the replay's members, the other parameters as they are. Invalid where the declaration is no such template.
+syntax::NodeId Templates::arityRead(syntax::NodeId read, syntax::NodeId replay) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const auto vars = [&st](syntax::NodeId fn) {
+        std::uint32_t n = 0;
+        while (n < st.node(fn).count && st.node(st.child(fn, n)).kind == syntax::Kind::Var) n++;
+        return n;
+    };
+    if (vars(replay) + 1 < vars(read)) return syntax::NodeId();
+    for (std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.begin(); t != fnTemplates_.end(); ++t)
+        for (std::size_t k = 0; k < t->second.size(); k++) {
+            const TemplateDecl &decl = t->second[k];
+            if (!decl.signature.valid() || st.node(decl.signature).loc != st.node(read).loc) continue;
+            Packs packs(decl.params.size());
+            for (std::size_t q = 0; q < decl.params.size(); q++)
+                if (decl.params[q].isPack) packs[q].resize(vars(replay) + 1 - vars(read));
+            const std::map<std::size_t, syntax::NodeId>::const_iterator body = readBody_.find(readArity(decl, packs));
+            return body != readBody_.end() && body->second.v != read.v ? body->second : syntax::NodeId();
+        }
+    return syntax::NodeId();
 }
 
 std::string Templates::bodiesReport() const {

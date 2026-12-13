@@ -495,6 +495,7 @@ public:
     static const std::size_t arityApart = static_cast<std::size_t>(1) << 40;
     static std::size_t arityKey(std::size_t start, std::size_t n) { return start + (n + 1) * arityApart; }
     std::size_t readArity(const TemplateDecl &decl, const Packs &packs);
+    syntax::NodeId arityRead(syntax::NodeId read, syntax::NodeId replay);
     std::size_t readAt(const Specialization &sp) const;
     const Packs *arity_ = nullptr;
     std::size_t readShift_ = 0;
