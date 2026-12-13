@@ -513,9 +513,9 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             } else {
                 baseName = expectIdent("a base class name");
             }
-            // A read's `struct D : B<T>`, or `: C<int>` of a template template parameter: no class yet, so left out, its members not found.
-            if (readLayout_ && b != nullptr && b->isSpecialization() && !b->isComplete() &&
-                (dependentArgs(b->templateArgs()) || b->templateName().compare(0, 3, "$TT") == 0)) {
+            // A read's `struct D : B<T>`, `: T`, or `: C<int>` of a template template parameter: no class yet, so left out.
+            if (readLayout_ && b != nullptr && (b->kind() == Kind::TemplateParam || (b->isSpecialization() && !b->isComplete() &&
+                (dependentArgs(b->templateArgs()) || b->templateName().compare(0, 3, "$TT") == 0)))) {
                 dependentLaid = dependentBase = true;     // M8.3 slice 3j: kept by its type and access, for the class door
                 std::vector<BaseToLay> &kept = readBases_[type];
                 kept.push_back(BaseToLay{ isVirtualBase ? nullptr : b, how, written.size() + kept.size() });     // 3u: `$TT<i><int>` kept too
