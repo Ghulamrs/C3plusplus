@@ -1960,6 +1960,28 @@ Lowering::Val Lowering::extendedConditional(sema::TypedId id) {
     return o;
 }
 
+// `W().l`, `W().a.b`: the class temporary with a destructor that a chain of `.` members reaches, else none.
+sema::TypedId Lowering::temporaryUnderMembers(sema::TypedId id) const {
+    sema::TypedId in = id;
+    bool member = false;
+    for (;;) {
+        while (syn(in).kind == syntax::Kind::Paren && count(in) == 1) in = child(in, 0);
+        if (syn(in).kind != syntax::Kind::Member || count(in) != 1 || text(in).compare(0, 2, "->") == 0 ||
+            tree_.resolution(in).what == sema::Resolution::StaticMember) break;
+        in = child(in, 0);
+        member = true;
+    }
+    return member && (destroyedTemporary(in) || destroyedResult(in)) ? in : sema::TypedId();
+}
+
+// [class.temporary]/5: a reference to a member of a temporary keeps the whole temporary, built and alive to the scope's end.
+Lowering::Val Lowering::extendedMember(sema::TypedId id) {
+    extendObject_ = true;
+    const Val v = lvalue(id);
+    extendObject_ = false;
+    return v;
+}
+
 // The innermost full expression left open into its scope: what it built besides `kept`'s objects is destroyed at its end,
 // as [class.temporary]/5 has it, and flagged gone for the scope's end and its cleanups; `kept`'s live to the scope's end.
 void Lowering::keepFull(const std::vector<ValueId> &kept, bool needed) {
@@ -2370,6 +2392,10 @@ Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
 Lowering::Val Lowering::memberObject(sema::TypedId o) {
     sema::TypedId in = o;
     while (syn(in).kind == syntax::Kind::Paren && count(in) == 1) in = child(in, 0);
+    if (extendObject_ && (destroyedTemporary(in) || destroyedResult(in))) {
+        extendObject_ = false;
+        return destroyedTemporary(in) ? extendedTemporary(in) : extendedResult(in);
+    }
     return classConditionalNode(in) ? conditionalObject(in) : lvalue(o);
 }
 
@@ -3874,16 +3900,17 @@ void Lowering::rangeForStmt(sema::TypedId id) {
         // The temporary's full expression is left open into the loop's scope, whose end destroys what it built.
         if (temporary) openFull();
         // An lvalue range's temporaries end with `auto &&__range = init;`, before the loop ([stmt.ranged]/1, [class.temporary]/4).
-        if (!temporary) openFull();
+        const bool member = !temporary && temporaryUnderMembers(range).valid();     // `W().l`: the W kept to the loop's end
+        if (!temporary && !member) openFull();
         sema::TypedId bare = range;
         while (syn(bare).kind == syntax::Kind::Paren && count(bare) == 1) bare = child(bare, 0);
         // Or, the range a conditional ([expr.cond]/6): each arm's object, under the arm's flag.
         std::vector<ValueId> kept;
         std::vector<ValueId> *const was = armSlots_;
         if (temporary && classConditionalNode(bare)) armSlots_ = &kept;
-        const Val object = temporary ? classObject(range) : lvalue(range);
+        const Val object = temporary ? classObject(range) : member ? extendedMember(range) : lvalue(range);
         armSlots_ = was;
-        if (!temporary) closeFull();
+        if (!temporary && !member) closeFull();
         // What it keeps to the loop's end is the range alone - the last object of its class built, which has a destructor.
         const Type &rc = *T(object.type).unqualified();
         if (temporary && !classConditionalNode(bare) && live_.size() > scope && T(live_.back().cls).unqualified() == &rc
@@ -4098,9 +4125,10 @@ void Lowering::declaration(sema::TypedId id) {
             const bool byConversion = convertedNode(init, conv) && T(conv.type).returns()->isReference() &&
                                       !T(conv.type).returns()->isRValueReference() && classObjectNode(init);
             const bool armed = !byConversion && !isLvalueNode(init) && classConditionalNode(bare);
-            const bool called = !armed && !destroyedTemporary(init) && !destroyedResult(init);
+            const bool member = !byConversion && !armed && temporaryUnderMembers(init).valid();
+            const bool called = !armed && !member && !destroyedTemporary(init) && !destroyedResult(init);
             if (called) openFull();     // the initialiser's temporaries die at the declarator's end, `*f(std::string("x"))`'s too
-            Val b = byConversion ? convertedObject(classObject(init), conv, true) : armed ? extendedConditional(bare)
+            Val b = byConversion ? convertedObject(classObject(init), conv, true) : armed ? extendedConditional(bare) : member ? extendedMember(init)
                   : destroyedTemporary(init) ? extendedTemporary(init) : destroyedResult(init) ? extendedResult(init) : lvalue(init);
             if (called) closeFull();
             // [dcl.init.ref]/5: a class lvalue bound to a reference to its base binds the base subobject.
