@@ -115,6 +115,7 @@ TypedId Typer::node(syntax::NodeId id) {
     if (n.kind == syntax::Kind::New && n.count == 1 && !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
         p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
         type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
+    if (!binding_.empty() && isExpression(n.kind) && type != nullptr) scopedCheck(id, TypeTable::id(type));
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
     if (declared.valid()) type = p_.types_.type(declared);
     if (scoped) scopes_.pop_back();
@@ -713,6 +714,19 @@ bool Typer::microsoftUnnamedCaught(syntax::NodeId handler, std::string &descript
     byRef = c->second.byRef;
     isConst = c->second.isConst;
     return true;
+}
+
+// A conversion the read left unchecked, its side waiting for the arguments: a scoped enumeration converts only by a cast,
+// in either direction ([dcl.enum]/10), under the binding as in the replay's convertNode.
+void Typer::scopedCheck(syntax::NodeId id, TypeId from) const {
+    const auto c = p_.scopedChecks_.find(id.v);
+    if (c == p_.scopedChecks_.end() || !from.valid()) return;
+    const TypeId to = bound(TypeTable::id(c->second));
+    if (p_.types_.type(from)->isReference()) from = TypeTable::id(p_.types_.type(from)->referent());
+    if (p_.dependentType(p_.types_.type(from)) || p_.dependentType(p_.types_.type(to)) || p_.types_.type(to)->isReference()) return;
+    const TypeId f = TypeTable::id(p_.types_.type(from)->unqualified()), t = TypeTable::id(p_.types_.type(to)->unqualified());
+    if (f != t && (p_.types_.type(f)->isScopedEnumeration() || p_.types_.type(t)->isScopedEnumeration()))
+        p_.refuseScopedConversion(p_.types_.type(from), p_.types_.type(to), p_.syntaxTree_.node(id).loc);
 }
 
 int Typer::scopedBody(syntax::NodeId fn) const {
