@@ -4180,6 +4180,24 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && r != p_.resolutions_.end() &&
                                     p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local && r->second.type != nullptr &&
                                     boundTo(need(s, r->second.type).type) == u;
+                // or such a class copied from a member of a local or parameter, `: h_(o.h_)` (__hash_table's copy), as memberInits copies it
+                bool fromMember = false;
+                if (u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && a.valid() && p_.syntaxTree_.node(a).kind == Kind::Member &&
+                    p_.syntaxTree_.node(a).count == 1) {
+                    const std::string &spelt = p_.syntaxTree_.text(a);
+                    const bool arrow = spelt.compare(0, 2, "->") == 0;
+                    const syntax::NodeId o = p_.syntaxTree_.child(a, 0);
+                    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator ro = p_.resolutions_.find(o.v);
+                    const Type *ot = p_.syntaxTree_.node(o).kind == Kind::Name && ro != p_.resolutions_.end() && ro->second.what == Parser::Resolved::Local &&
+                                     ro->second.type != nullptr ? need(s, ro->second.type).type : nullptr;
+                    if (ot != nullptr && ot->isReference()) ot = ot->referent();
+                    if (ot != nullptr && arrow) ot = ot->isPointer() ? ot->pointee() : nullptr;
+                    const Member *om = ot != nullptr && !p_.dependentType(ot) && ot->unqualified()->isStructOrUnion() && ot->isComplete()
+                                       ? ot->unqualified()->findMember(spelt.substr(arrow ? 2 : 1)) : nullptr;
+                    fromMember = om != nullptr && om->type != nullptr && !om->type->isReference() && om->type->unqualified() == u &&
+                                 p_.constructedClass(*m) == nullptr;
+                    if (fromMember) assigned.push_back(a.v);     // reached, its bytes copied by the meminit
+                }
                 // or a reference member bound to a local or parameter of its referent's type, its address stored (memberInits)
                 const Type *lt = r != p_.resolutions_.end() && r->second.type != nullptr ? need(s, r->second.type).type : nullptr;
                 if (lt != nullptr && lt->isReference()) lt = lt->referent();
@@ -4191,7 +4209,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                        std::string(memInitShape(id, madeClass)) == "a base by its constructor";
                 // or a class no constructor builds, `: m()` its bytes zeroed as the lowering's memberInits zeroes them
                 const bool zeroedClass = u != nullptr && n.count == 0 && u->isStructOrUnion() && p_.constructedClass(*m) == nullptr;
-                const bool scalar = built || copied || bound || baseEntry || zeroedClass ||
+                const bool scalar = built || copied || fromMember || bound || baseEntry || zeroedClass ||
                                     (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
