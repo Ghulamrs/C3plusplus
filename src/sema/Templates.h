@@ -669,7 +669,8 @@ public:
     bool freshFunctor_ = false;     // step 28d: the shape called an operator() nobody used yet - its fold's held bodies wait for madeMember
     std::string foldsHeld(const std::string &symbol, std::vector<std::string> *held = nullptr) const;     // why a fold makes a held body ahead
     bool heldBody(const std::string &symbol) const;     // a class specialization's member body still held for its batch
-    typedef std::vector<std::pair<std::string, std::pair<std::string, const Type *> > > Built;     // memberBuilt_ keys: constructor, type
+    struct BuiltBy { std::string symbol; const Type *signature; bool zeroed; };     // zeroed: `: m()` by an implicit constructor
+    typedef std::vector<std::pair<std::string, BuiltBy> > Built;     // by memberBuilt_ keys
     std::string membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
                              const Substituted &s);     // what the read builds members by
     std::string basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,

@@ -4046,10 +4046,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
                 const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
-                // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too where a
-                // constructor someone wrote, taking no defaults, is its default, which zeroes nothing first ([dcl.init]/8, as Parser's `zeroed`)
+                // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too by a default
+                // taking no defaults, an implicit one's member zeroed first ([dcl.init]/8, recorded as the replay's `zeroed`)
                 const Signature *dc = u != nullptr && n.count == 0 ? p_.classes_.defaultConstructorOf(u) : nullptr;
-                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && !dc->implicit && dc->params.empty())) && !u->isArray() &&
+                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && dc->params.empty())) && !u->isArray() &&
                                    p_.constructedClass(*m) != nullptr;
                 // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes
                 const syntax::NodeId a = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
@@ -4060,7 +4060,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 // R5 (m8r5k31): a base's `: B<T>(args)`, its constructor chosen as the replay's (basesBuilt)
                 const bool baseEntry = m == nullptr && madeClass != nullptr && !madeClass->hasVirtualBase() && n.count >= 1 &&
                                        std::string(memInitShape(id, madeClass)) == "a base by its constructor";
-                const bool scalar = built || copied || baseEntry || (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
+                // or a class no constructor builds, `: m()` its bytes zeroed as the lowering's memberInits zeroes them
+                const bool zeroedClass = u != nullptr && n.count == 0 && u->isStructOrUnion() && p_.constructedClass(*m) == nullptr;
+                const bool scalar = built || copied || baseEntry || zeroedClass ||
+                                    (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
                     own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
@@ -5830,8 +5833,8 @@ bool Templates::madeMember(const PendingBody &body) {
     if (why.empty()) why = wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
-        p_.noteChosen(built[q].second.first);
-        p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.first, built[q].second.second, false, false });
+        p_.noteChosen(built[q].second.symbol);
+        p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, false, built[q].second.zeroed });
     }
     const bool memberTemplate = p_.lookup_.functions_[body.which].fromTemplate;     // madeMemberTemplate's, its door's count
     if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
@@ -6008,6 +6011,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
             if (st.node(e->second).count != 0) key = symbol + "|" + m.name + "|" + std::to_string(st.node(e->second).loc);     // `: m()` as none
         } else if (c == nullptr || c->access != Access::Public || c->deleted || !c->params.empty())
             return "a class-typed member whose default constructor takes defaults or is not public";
+        const bool zeroed = e != named.end() && st.node(e->second).count == 0 && c != nullptr && c->implicit;     // [dcl.init]/8
         // One with a destructor guards the rest as the replay's assemble does: its destructor is the pad's, public and not deleted -
         // a slot the read lays itself where its class was no parameter's (its pads then replay the body: madeFromRead).
         const Signature *d = p_.destructorOf(mc);
@@ -6017,11 +6021,11 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (guardOwed(mc, had != nullptr ? had->type : nullptr)) guards->push_back(d->symbol);
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
-            out->push_back(std::make_pair(key, std::make_pair(std::string("$bytes"), m.type)));
+            out->push_back(std::make_pair(key, BuiltBy{ "$bytes", m.type, false }));
             continue;
         }
         ps.insert(ps.end(), c->params.begin(), c->params.end());
-        out->push_back(std::make_pair(key, std::make_pair(c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false))));
+        out->push_back(std::make_pair(key, BuiltBy{ c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), zeroed }));
     }
     return std::string();
 }
@@ -6065,12 +6069,12 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
         ps.insert(ps.end(), dc->params.begin(), dc->params.end());
         const Type *self = ps[0], *sig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, self), false);
         out->push_back(std::make_pair(symbol + "|^" + base->tag() + "|0",
-                                      std::make_pair(p_.linkage_.baseConstructorSymbol(*dc, base), p_.types_.functionType(p_.types_.get(Kind::Void), ps, false))));
+                                      BuiltBy{ p_.linkage_.baseConstructorSymbol(*dc, base), p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), false }));
         const Signature *d = p_.destructorOf(base);
         if (d == nullptr) continue;
         std::string dtor = d->symbol;
         if (!p_.target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
-        out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", std::make_pair(dtor, sig)));
+        out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", BuiltBy{ dtor, sig, false }));
         if (guardOwed(base, read != nullptr && q < read->bases().size() ? read->bases()[q].type : nullptr)) guards->push_back(d->symbol);
     }
     if (!cls->hasVptr() || p_.vptrStores_.count(symbol) != 0) return std::string();
@@ -6242,7 +6246,8 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
         std::size_t q = 0;
         while (q < own.size() && own[q].first != i->first) q++;
         if (q == own.size()) return "member '" + member + "' built by a constructor the read records none of";
-        if (own[q].second.first != i->second.symbol || own[q].second.second != i->second.signature || i->second.defaulted || i->second.zeroed)
+        if (own[q].second.symbol != i->second.symbol || own[q].second.signature != i->second.signature || i->second.defaulted ||
+            own[q].second.zeroed != i->second.zeroed)
             return "member '" + member + "' built by a constructor other than the replay's";
         seen++;
     }
@@ -6251,7 +6256,7 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
         const char c = own[q].first.size() > head.size() ? own[q].first[head.size()] : '^';
         if (c != '^' && c != '~') { members++; continue; }
         const std::map<std::string, Parser::MemberBuilt>::const_iterator r = p_.memberBuilt_.find(own[q].first);
-        if (r == p_.memberBuilt_.end() || r->second.symbol != own[q].second.first || r->second.signature != own[q].second.second || r->second.defaulted)
+        if (r == p_.memberBuilt_.end() || r->second.symbol != own[q].second.symbol || r->second.signature != own[q].second.signature || r->second.defaulted)
             return "base " + own[q].first.substr(head.size()) + " built or destroyed by a function other than the replay's";
     }
     return seen == members ? std::string() : "a member built by a constructor the replay records none of";
