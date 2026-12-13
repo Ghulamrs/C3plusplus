@@ -1890,7 +1890,8 @@ private:
     // from these tables - a qualified tag, and a scope emptied when the function ends.
     std::map<std::string, const Type *> localTypes_;   // written name -> type
     std::map<std::string, std::string> localClassOwner_;  // tag -> enclosing symbol
-    std::map<std::string, std::size_t> localClassAt_;     // tag -> where its body is written
+    std::map<std::string, std::size_t> localClassAt_;     // tag -> where it is first declared
+    std::map<const Type *, std::pair<std::size_t, std::size_t> > localForward_;     // `struct S;` in a block: where, and the block's id
     std::map<std::string, std::vector<std::size_t> > localClassesNamed_;     // owner and name -> where each is written
     std::map<std::string, std::string> localEnumOwner_;   // a local enumeration's type tag -> its function and block, `f#3`
     // An operator this compiler can *name* but cannot yet reach from an expression is

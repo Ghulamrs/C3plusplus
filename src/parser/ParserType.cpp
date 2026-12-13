@@ -420,19 +420,25 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
 
     std::string localOwner;
-    if (within == nullptr && defining && !tag.empty() &&
+    std::size_t firstAt = at_;     // where a local class is first declared: `struct S;` before its body in the same block
+    if (within == nullptr && (defining || forwardOnly) && !tag.empty() &&
         !currentFunction_.empty() && specializationOf.empty()) {
         localOwner = currentFunction_;
         const std::string owner = patternBody_ ? "$read$" + currentFunctionName_ : currentFunctionName_;   // as a read's closure
+        const std::map<std::string, const Type *>::const_iterator seen = localTypes_.find(tagKey(classKey, tag));
+        if (defining && seen != localTypes_.end() && !seen->second->isComplete()) {
+            const std::map<const Type *, std::pair<std::size_t, std::size_t> >::const_iterator f = localForward_.find(seen->second);
+            if (f != localForward_.end() && !scopeIds_.empty() && f->second.second == scopeIds_.back()) firstAt = f->second.first;
+        }
         std::string qualified = owner + "::" + tag;
         // A second class of the name in another block of the same function is another class ([class.local]).
         for (int n = 2; ; n++) {
             auto had = localClassOwner_.find(qualified);
             if (had == localClassOwner_.end()) break;
-            if (had->second == localOwner && localClassAt_[qualified] == at_) break;
+            if (had->second == localOwner && localClassAt_[qualified] == firstAt) break;
             qualified = owner + "$" + std::to_string(n) + "::" + tag;
         }
-        localClassAt_[qualified] = at_;
+        localClassAt_[qualified] = firstAt;
         local = tag;
         tag = qualified;
     }
@@ -469,12 +475,13 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         type->setLocalOwner(localOwner);
         std::vector<std::size_t> &named = localClassesNamed_[localOwner + "::" + local];
         std::size_t index = 0;
-        while (index < named.size() && named[index] != at_) index++;
-        if (index == named.size()) named.push_back(at_);
+        while (index < named.size() && named[index] != firstAt) index++;
+        if (index == named.size()) named.push_back(firstAt);
         type->setLocalIndex(static_cast<int>(index));
         localClassOwner_[tag] = localOwner;
         if (currentClass_ != nullptr) localClassOuter_[tag] = currentClass_;
         localTypes_[tagKey(classKey, local)] = type;
+        if (forwardOnly && !scopeIds_.empty()) localForward_[type] = std::make_pair(firstAt, scopeIds_.back());
     }
     if (!tag.empty()) lookup_.declareTypeName(tagKey(classKey, tag), type);
 
