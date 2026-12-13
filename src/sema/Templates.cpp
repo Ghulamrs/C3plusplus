@@ -3343,11 +3343,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
-    bool fresh = name == "operator()";     // step 28d: an operator() not used yet, over a class or a reference, as the body replayed before
-    for (std::size_t k = 0; k < set->size(); k++) fresh = fresh && !p_.lookup_.functions_[(*set)[k]].used;
     for (std::size_t q = 0; q < argTypes.size(); q++) {
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
-        freshFunctor_ = freshFunctor_ || (fresh && !given.back()->isScalar());
         refs = refs || !given.back()->isScalar();
     }
     std::vector<std::size_t> viable, cands;
@@ -3362,7 +3359,6 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
             const Type *to = f.params[q]->isReference() ? f.params[q]->referent()->unqualified() : nullptr;     // `C &&`: m8r5e39's
             scalars = f.params[q]->isScalar() || to != nullptr;     // a scalar's `T &&` ranked by rankedBest, bound as it is or refused
-            freshFunctor_ = freshFunctor_ || (fresh && !f.params[q]->isScalar());
             refs = refs || !f.params[q]->isScalar();
         }
         if (!scalars)
@@ -5980,7 +5976,6 @@ void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
     const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(sp.key);
     if (!substitute_ || checkBodies_ || c == coveredClass_.end() || body.which >= p_.lookup_.functions_.size()) return;
     Bound made;
-    freshFunctor_ = false;
     if (memberShape(sp, body, c->second, &made).compare(0, 8, "covered:") != 0) return;
     bound_[p_.lookup_.functions_[body.which].symbol] = made;
     memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, c->second);
@@ -6575,7 +6570,6 @@ void Templates::instantiatePending() {
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
                     Bound made;
-                    freshFunctor_ = false;
                     const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
@@ -6586,10 +6580,6 @@ void Templates::instantiatePending() {
                         continue;
                     }
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
-                    std::vector<std::string> held;     // a held body its const fold calls is made now, ahead of the caller and not inside it
-                    if (!freshFunctor_) foldsHeld(p_.lookup_.functions_[now[b].which].symbol, &held);
-                    for (std::size_t h = 0; h < held.size(); h++)
-                        if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
                     if (checkBodies_) memberFrames[now[b].start], replayCensus_["member: beside a replay, under -check=templates"]++;
                     else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, c->second);
@@ -10188,7 +10178,6 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
     body.key = mt.isConstructor ? Parser::constructorKey(mt.ownerTag) : mt.ownerTag + "::" + p_.lookup_.functions_[at].name;
     body.which = at;
     Bound made;
-    freshFunctor_ = false;
     const std::string why = memberShape(specializations_[cls], body, s, &made);
     if (why.compare(0, 8, "covered:") != 0) return why;
     bound_[p_.lookup_.functions_[at].symbol] = made;
