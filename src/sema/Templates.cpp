@@ -4170,9 +4170,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
                 for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
                     own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
-                // R5-m step 8: a class member's constructor there - membersBuilt records the bases' and the vptrs (basesBuilt)
-                if (scalar && !built && !baseEntry && (madeClass->hasVptr() || !madeClass->bases().empty()))
-                    return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + ", in a class with a base or a vptr";
                 if (baseEntry && !own) continue;
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
