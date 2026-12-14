@@ -3907,7 +3907,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Member &m = *c->unqualified()->findMember(name);
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
-                if (self != nullptr && m.declaredIn != nullptr) return "a base's member reached through `this`, which the Typer does not type";
                 if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m))     // S8b: asked of the made class
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
                 std::uint32_t index = 0;
