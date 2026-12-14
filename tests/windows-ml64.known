@@ -105,6 +105,7 @@ template-subst-guard-destructor-used | LNK2005: std::exception defined here and 
 template-subst-hashcall | LNK2005: std::exception defined here and in libvcruntime
 template-subst-held-iterator-delete | ml64 A2043: a name longer than ml64 takes
 template-subst-keptvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-implicit-members | LNK2005: std::exception defined here and in libvcruntime
 template-subst-local-prvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapclassvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapdtorvalue | LNK2005: std::exception defined here and in libvcruntime
