@@ -2420,8 +2420,8 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     if (v != nullptr && v->isReference()) v = v->referent();
     syntax::NodeId o = st.child(id, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
-    // `(T *)f(n)`: the walk reaches the cast before it chooses f, so it is asked again over the chosen calls (castsAfter).
-    if (pointer && calls == nullptr && castsHeld_ != nullptr && st.node(o).kind == syntax::Kind::Call && (v == nullptr || p_.dependentType(v))) {
+    // `(T *)f(n)` or `(int)a.size()`: the walk reaches the cast before it chooses the call, so it is asked again over the chosen calls (castsAfter).
+    if (calls == nullptr && castsHeld_ != nullptr && st.node(o).kind == syntax::Kind::Call && (v == nullptr || p_.dependentType(v))) {
         castsHeld_->push_back(id.v);
         return std::string();
     }
