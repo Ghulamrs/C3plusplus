@@ -546,7 +546,10 @@ const Parser::Signature *Parser::soleNumericConversion(const Type *from) {
 // **A class where a number or a pointer is wanted**, converted by its own
 // conversion function - a condition, `!`, `&&`, `||`, `?:`.
 ExprPtr Parser::contextualScalar(ExprPtr e, std::size_t pos, const char *what, syntax::NodeId at) {
-    if (dependentOperand(e->type(), false)) return e;
+    if (dependentOperand(e->type(), false)) {     // a scoped enumeration is no truth value ([dcl.enum]/10): Typer::scopedCheck
+        if (e->syntax().valid() && !atSwitchCondition()) scopedChecks_[e->syntax().v] = types_.get(Kind::Bool);
+        return e;
+    }
     if (e->type() != nullptr && e->type()->unqualified()->isStructOrUnion()) {
         if (const Signature *how = conversionFunction(e->type(), nullptr, true)) {
             const Type *object = e->type();
