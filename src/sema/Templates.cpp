@@ -2008,17 +2008,35 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
                 if (u != 0 && u < p_.resolvedTable_.size() && p_.resolvedTable_[u].what == Parser::Resolved::Call) symbolUsed(p_.resolvedTable_[u].symbol);
             continue;
         }
+        for (const std::string &read : readChosen(id)) symbolUsed(read);
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        // a call, or `v[i]` over a class no binding changes: the read's operator[] ([over.sub])
-        if ((k != syntax::Kind::Call && k != syntax::Kind::Subscript) || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
+        if (k != syntax::Kind::Call || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
         symbolUsed(r->second.symbol);
     }
 }
 
-void Templates::symbolUsed(const std::string &read) {
+// [temp.nondep]: what the read bound at a construct no binding changes - `v[i]`, `a + b`, `!a`, `a = b` over a class
+// ([over.sub], [over.match.oper]).
+std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
+    std::vector<std::string> chosen;
+    const syntax::Kind k = p_.syntaxTree_.node(id).kind;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if ((k == syntax::Kind::Subscript || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
+         k == syntax::Kind::Assign) && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && !r->second.symbol.empty())
+        chosen.push_back(r->second.symbol);
+    return chosen;
+}
+
+std::size_t Templates::functionOf(const std::string &read) const {
     const std::string symbol = symbolUnder(read);
-    for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
-        if (p_.lookup_.functions_[q].symbol == symbol) { p_.noteUsed(q); break; }
+    std::size_t q = 0;
+    while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != symbol) q++;
+    return q;
+}
+
+void Templates::symbolUsed(const std::string &read) {
+    const std::size_t q = functionOf(read);
+    if (q < p_.lookup_.functions_.size()) p_.noteUsed(q);
 }
 
 
@@ -4014,6 +4032,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c)), up[p_.syntaxTree_.child(id, c).v] = id;
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
+        if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
+            for (const std::string &read : readChosen(id))
+                if (functionOf(read) == p_.lookup_.functions_.size()) return "an operator the read bound to a specialization not made, which the replay asks for";
         if (pass == 1) {
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
