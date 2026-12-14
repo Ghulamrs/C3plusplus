@@ -1255,7 +1255,7 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries) {
+                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries, std::vector<std::size_t> *xvalues) {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::uint32_t c = first; c < st.node(call).count; c++) {
         const syntax::NodeId a = st.child(call, c);
@@ -1282,8 +1282,12 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             // `T &&` an xvalue travelling as T, its cv kept (deductionArgType's), any other a prvalue, a scalar's cv dropped ([expr]/6).
             const std::string why = chosenReturn(a, calls, &t);
             const bool xvalue = t != nullptr && t->isRValueReference() && t->referent()->unqualified()->isScalar();
-            if (!why.empty() && !xvalue) return why;
-            if (xvalue) t = t->referent();
+            // [over.ics.rank]/3.2.3: a non-const class's xvalue ranked as its rvalue, bound where a reference takes it as it is
+            const bool moved = xvalues != nullptr && t != nullptr && t->isRValueReference() && !t->referent()->isConst() &&
+                               t->referent()->isStructOrUnion() && t->referent()->isComplete() && t->referent()->kind() != Kind::Union;
+            if (!why.empty() && !xvalue && !moved) return why;
+            if (moved) xvalues->push_back(argTypes->size());
+            if (xvalue || moved) t = t->referent();
             else if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
@@ -1334,7 +1338,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const Type *u = (t->isReference() ? t->referent() : t)->unqualified();
         // R5 (m8r5e79): `V()` of a class with no destructor, a prvalue the lowering materialises (map:97's `value_type(k, V())`)
         const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion();
-        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit)
+        const bool xvalue = xvalues != nullptr && !xvalues->empty() && xvalues->back() == argTypes->size();     // `std::move(v)`, marked above
+        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit && !xvalue)
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
     }
@@ -3102,7 +3107,9 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         const Type *full = nullptr;
         // R5 (m8r5e12): a dependent-name call over a call the walk had not chosen, asked as the walk would (heldUnchosen).
         const bool member = p_.syntaxTree_.node(callee).kind == syntax::Kind::Name && (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee);
-        if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
+        const bool bound = p_.syntaxTree_.node(callee).kind == syntax::Kind::Member && boundObjectClass(callee, s) != nullptr;
+        if (bound) why = boundMemberCall(id, s, *calls, &chosen, &full);
+        else if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
         if (why == DeducedCall) why = "a call a function template answers over a call the walk held, which its requests have passed";
         if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
         (*calls)[id.v] = (*calls)[callee.v] = chosen;
@@ -3552,7 +3559,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (moved) return "a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for";
     }
     std::vector<const Type *> argTypes, given;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true);
+    std::vector<std::size_t> moved;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true, &moved);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
     for (std::size_t q = 0; q < argTypes.size(); q++) {
@@ -3601,6 +3609,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
     if (refs && !bindsAsItIs(f, argTypes)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
+    for (std::size_t q = 0; q < moved.size(); q++)
+        if (!f.params[moved[q]]->isRValueReference()) return "a member call on a bound class over a class's xvalue its parameter does not bind as `T &&`";
     const std::vector<std::size_t> &others = refs ? cands : viable;
     for (std::size_t k = 0; f.constThis && !obj->isConst() && k < others.size(); k++)
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
@@ -4069,6 +4079,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool arrow = t.compare(0, 2, "->") == 0;
                 const std::string name = t.substr(arrow ? 2 : 1);
                 if (p_.resolutions_.count(id.v) != 0 || calls->count(id.v) != 0 || resultCallees.count(id.v) != 0) continue;     // a member call's callee
+                bool heldCallee = false;     // a bound member call held for its argument's call (heldUnchosen): castsAfter's
+                for (std::size_t q = 0; castsHeld_ != nullptr && q < castsHeld_->size(); q++)
+                    heldCallee = heldCallee || (p_.syntaxTree_.node(syntax::NodeId((*castsHeld_)[q])).kind == Kind::Call &&
+                                                p_.syntaxTree_.child(syntax::NodeId((*castsHeld_)[q]), 0).v == id.v);
+                if (heldCallee) continue;
                 syntax::NodeId inner;
                 const Type *c = boundObjectClass(id, s);
                 const Type *element = nullptr;     // `(*this)[i].~T()`: the element its own operator[] gives
@@ -4241,6 +4256,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && boundObjectClass(callee, s) != nullptr) {
                     const Type *full = nullptr;
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
+                    if (!why.empty() && why.back() == ')' && heldUnchosen(id, why.substr(0, why.size() - 1))) continue;     // `tree_.insertUnique(std::move(v))`
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
