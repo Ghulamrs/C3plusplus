@@ -1865,6 +1865,10 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     if (held != p_.templateIdCallees_.end()) return need(s, held->second).type;     // R5 (m8r5e74): `pair<T1, T2>(a, b)`'s class
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
+    const auto r = callee.valid() && !named && st.node(callee).kind == syntax::Kind::Name ? p_.resolutions_.find(callee.v) : p_.resolutions_.end();
+    if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::TypeName && r->second.type != nullptr && !p_.dependentType(r->second.type) &&
+        !overRead(r->second.type) && r->second.type->isStructOrUnion() && r->second.type->isComplete())
+        return r->second.type;     // `Live()` of a class no binding changes
     if (!named || st.node(callee).kind != syntax::Kind::Name ||
         st.text(callee).find_first_of(":<") != std::string::npos || s.to.empty() || s.to.back() == nullptr)
         return nullptr;
