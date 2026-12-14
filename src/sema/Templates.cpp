@@ -880,6 +880,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     bodyOpen_ = bodyAt;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
+    std::vector<Passed> passes, *const outerPassed = passedHeld_;
+    passedHeld_ = &passes;
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(at);
@@ -889,7 +891,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
     arrowsHeld_ = &made.arrows;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
-    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
+    castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
@@ -910,6 +912,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
     needing_ = outerNeeding;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
+    const std::string pass = passedAfter(made.calls, passes);
+    if (!pass.empty()) return *why = "replayed: " + pass, false;
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
@@ -2950,6 +2954,25 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
     return std::string();
 }
 
+// A class-typed member passed to a call: bound by an lvalue reference to its own class, at the cv its object allows.
+std::string Templates::passedFits(const std::map<std::uint32_t, std::size_t> &calls, const Passed &p) const {
+    const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(p.call);
+    const Signature *f = k != calls.end() && k->second < p_.lookup_.functions_.size() ? &p_.lookup_.functions_[k->second] : nullptr;
+    const Type *t = f != nullptr && p.index < f->params.size() ? f->params[p.index] : nullptr;
+    const bool fits = t != nullptr && !p_.dependentType(t) && t->isReference() && !t->isRValueReference() &&
+                      t->referent()->unqualified() == p.member->unqualified() && (t->referent()->isConst() || !(p.constObject || p.member->isConst()));
+    return fits ? std::string() : "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
+}
+
+// Those substShape held for a call its requests chose, asked again over the chosen calls.
+std::string Templates::passedAfter(const std::map<std::uint32_t, std::size_t> &calls, const std::vector<Passed> &held) const {
+    for (std::size_t q = 0; q < held.size(); q++) {
+        const std::string why = passedFits(calls, held[q]);
+        if (!why.empty()) return why;
+    }
+    return std::string();
+}
+
 // The type of a placement `new`'s address under the binding: a name the read resolved, `(e)`, or `p + n`, `n + p`, `p - n`.
 const Type *Templates::addressUnder(syntax::NodeId id, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -4394,13 +4417,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (chosen != static_cast<std::size_t>(-1)) (*calls)[owned[q]] = chosen;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
-        const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(passed[q].first);
-        const Signature *f = k != calls->end() && k->second < p_.lookup_.functions_.size() ? &p_.lookup_.functions_[k->second] : nullptr;
-        const Type *t = f != nullptr && passed[q].second < f->params.size() ? f->params[passed[q].second] : nullptr;
-        const Type *m = passedTypes[q].first;
-        const bool fits = t != nullptr && !p_.dependentType(t) && t->isReference() && !t->isRValueReference() &&
-                          t->referent()->unqualified() == m->unqualified() && (t->referent()->isConst() || !(passedTypes[q].second || m->isConst()));
-        if (!fits) return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
+        const Passed held = { passed[q].first, passed[q].second, passedTypes[q].first, passedTypes[q].second };
+        bool requested = false;
+        for (std::size_t r = 0; requests != nullptr && r < requests->size(); r++) requested = requested || (*requests)[r].v == held.call;
+        if (requested && calls->count(held.call) == 0 && passedHeld_ != nullptr) {     // its function template chosen after the walk (requestAll)
+            passedHeld_->push_back(held);
+            continue;
+        }
+        const std::string why = passedFits(*calls, held);
+        if (!why.empty()) return why;
     }
     for (std::size_t q = 0; q < conditionals.size(); q++) conditionalCensus_[conditionals[q]]++;
     return std::string();
@@ -9769,6 +9794,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
+    std::vector<Passed> passes, *const outerPassed = passedHeld_;
+    passedHeld_ = &passes;
     std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     returnsHeld_ = &made->returns, returnFrames_ = &steps;
@@ -9777,7 +9804,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
     returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
-    castsHeld_ = outerCasts, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding, returnsConverted_ = outerReturned;
+    castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding,
+    returnsConverted_ = outerReturned;
     arrowsHeld_ = outerArrows;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
@@ -9818,6 +9846,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
     needing_ = outerNeeding;
     if (!cast.empty()) return "replayed: " + cast;
+    const std::string pass = passedAfter(made->calls, passes);
+    if (!pass.empty()) return "replayed: " + pass;
     made->s.needed.insert(made->s.needed.end(), needing.made.begin(), needing.made.end());     // the made classes the body is typed and checked by, as the function door's
     for (const std::pair<const std::uint32_t, Type::StaticMember> &m : made->statics)     // [temp.inst]/3: defined where it is named
         if (!m.second.folded) p_.usedStaticMembers_.insert(m.second.symbol);
