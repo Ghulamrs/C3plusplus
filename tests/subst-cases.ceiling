@@ -1,4 +1,6 @@
 1 class-members | '' is a function template and no specialization of it could be made for these arguments
+1 class-members | the class: expected a constant, and this is not an integer constant expression
+2 class-members | the class: expected a static member's value, and this is not an integer constant expression
 1 member-templates | '' is a member function template and '' cannot be worked out from this call: '' does not give a valu
 1 member-templates | a call with a dependent argument, which would instantiate its callee
 1 member-templates | a cast from '' to '' - the two classes are unrelated and '' has no conversion function to '', so the

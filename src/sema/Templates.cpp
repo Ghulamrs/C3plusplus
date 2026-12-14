@@ -8139,8 +8139,10 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
     std::vector<Parser::PendingBody> bodies;
     Substituted early;
     early.values = useValues, early.packs = partial ? usePacks : packs;
+    // A body whose read was refused (`sizeof(T) > 4 || INT_MAX + 1 > 0` read as no constant) has no read class: the replay's alone.
+    const bool readless = substitute_ && !p_.patternUses_ && readClass_.count(start) == 0;
     // An id naming the class itself (`__deque_iterator<T, T &, T *, deque>`): its tag declared first, as the replay declares it.
-    Type *ahead = substitute_ && !p_.patternUses_ && !partial && namesItself(start) ? p_.types_.structType(readClass_.at(start)->kind(), tag) : nullptr;
+    Type *ahead = substitute_ && !p_.patternUses_ && !readless && !partial && namesItself(start) ? p_.types_.structType(readClass_.at(start)->kind(), tag) : nullptr;
     if (ahead != nullptr && !ahead->isSpecialization()) {     // spelled as the replay's head spells it, for the ids' names
         ahead->setSpecialization(decl.name, args);
         ahead->setTemplateNamespace(decl.ns);
@@ -8149,7 +8151,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
     if (ahead != nullptr) readStands(start, ahead, &early);
     // The ids classShape wants made before the class, in the body's order, each at Made (the kernel's id step); else what stopped it.
     std::string met;
-    if (substitute_ && !p_.patternUses_) {
+    if (substitute_ && !p_.patternUses_ && !readless) {
         Substituted s;
         s.values = useValues, s.packs = early.packs;
         if (ahead != nullptr) readStands(start, ahead, &s);     // the class itself, as an id's argument, the tag declared ahead
@@ -8161,7 +8163,8 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
             if (m.carried()) s.from.push_back(wanted[k]), s.to.push_back(m.type);     // an id's argument, as the next one reads it
         }
     }
-    const std::string before = substitute_ && !p_.patternUses_ ? classBefore(start, useParams, useBinding, &early) : std::string();
+    const std::string before = readless ? std::string("replayed: a body whose read was refused")
+                             : substitute_ && !p_.patternUses_ ? classBefore(start, useParams, useBinding, &early) : std::string();
     const std::size_t typedefsFrom = p_.lookup_.typedefs_.size();
     // Step (1): a class the door takes made from the read, its written members and held bodies too; the replay beside under the check.
     std::string fromRead = before.compare(0, 18, "made from the read") == 0 ? fromReadWhyNot(start) : "-";
@@ -8184,7 +8187,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
         p_.src_.fail(pos, "'" + decl.name + "' is not a class template");
     p_.lookup_.declareTypeName(tag, made);
     // M8.3 slice 3a: the class the read laid, under the binding, held against the one replayed; the replay's is the program's.
-    if (substitute_ && !p_.patternUses_) {
+    if (substitute_ && !p_.patternUses_ && !readless) {
         Substituted s;
         s.values = useValues, s.packs = early.packs;
         if (ahead != nullptr) readStands(start, ahead, &s);
