@@ -6165,7 +6165,10 @@ corrections (91.7%, under the user's 95% bar): F4, F6, F7 and O1 in part, three 
   parser now stays past a list the trial read. eba410f0's message says the list was read once; it was read twice until
   73e37809. The read of a pack template's body once per pack length (readArity, cca0ed3d) stays: substitution does not yet
   make a pack expansion's body, and the census and the template check (4354048e) hold the made body against that read.
-  It leaves with M8.4's pack expansion as a node's expansion.
+  It leaves with M8.4's pack expansion as a node's expansion. 73e37809's test (template-written-list-read-once) guards
+  the parse of written lists in a template body, a `>>` split among them, and passes before the change too: the second
+  read left no trace, since 73e37809^ and 73e37809 give the same output, assembly and check counts on written lists. No
+  test fails without it, and none is added that would need a count kept only for a test.
 - O1: f7e026d2. The side of && and || that is never evaluated is left out of a constant fold, as clang, g++ and the base
   leave it. Test constexpr-overflow-unevaluated-side (constexpr, static_assert, array bound, case label, template argument).
 - c65fabf2's fault (an inner block's class name kept past the block): a72b09ba, test local-class-inner-block-name-restored.
