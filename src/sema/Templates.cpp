@@ -10011,20 +10011,44 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (read == readBody_.end()) return "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
-    // A folded static the binding gives another value is typed by the made class's (Typer::typeNode); one inside a constant the
-    // read folded whole (a case label, a sizeof's operand) keeps the read's value, so that body replays.
-    for (std::vector<std::pair<syntax::NodeId, bool> > work(1, std::make_pair(read->second, false)); !work.empty(); ) {
-        const syntax::NodeId id = work.back().first;
-        const bool inFold = work.back().second || p_.keywordValues_.count(id.v) != 0 || p_.caseFacts_.count(id.v) != 0;
+    // A folded static the binding gives another value is typed by the made class's (Typer::typeNode) where the body reads it at run
+    // time. Any constant the read folded - a case label, a sizeof, an enumerator, an array's bound, `Tag<N>::v` - may hold the read's
+    // value, so that body replays.
+    std::vector<std::string> apart;
+    const Type *const readOwner = s.from.empty() ? nullptr : s.from.back()->unqualified();
+    const Type *const madeOwner = s.to.empty() || s.to.back() == nullptr ? nullptr : s.to.back()->unqualified();
+    for (std::size_t m = 0; readOwner != nullptr && readOwner->isStructOrUnion() && madeOwner != nullptr && madeOwner->isStructOrUnion() &&
+                            m < readOwner->staticMembers().size(); m++) {
+        const Type::StaticMember &mine = readOwner->staticMembers()[m];
+        const Type::StaticMember *theirs = madeOwner->findStaticMember(mine.name);
+        if (mine.folded && (theirs == nullptr || !theirs->folded || theirs->value != mine.value)) apart.push_back(mine.name);
+    }
+    const auto names = [&](const std::string &text) {
+        for (const std::string &a : apart)
+            for (std::size_t at = text.find(a); at != std::string::npos; at = text.find(a, at + 1))
+                if ((at == 0 || !(std::isalnum(static_cast<unsigned char>(text[at - 1])) || text[at - 1] == '_')) &&
+                    (at + a.size() == text.size() || !(std::isalnum(static_cast<unsigned char>(text[at + a.size()])) || text[at + a.size()] == '_')))
+                    return true;
+        return false;
+    };
+    for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
         work.pop_back();
         const syntax::Node n = p_.syntaxTree_.node(id);
-        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(p_.syntaxTree_.child(id, c), inFold));
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember) {
+        const bool own = r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember;
+        if (own) {
             const std::string why = staticUnder(s, r->second.owner, r->second.symbol, r->second.serial == 1, r->second.isThreadLocal, id, made);
             if (!why.empty()) return "replayed: " + why;
-            if (inFold && r->second.serial == 1 && made->statics.at(id.v).value != r->second.value)
-                return "replayed: a static member of its own class inside a folded constant, folded to another value under the binding";
+        }
+        if (!apart.empty()) {
+            const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(id.v);
+            const bool folded = p_.keywordValues_.count(id.v) != 0 || p_.caseFacts_.count(id.v) != 0 ||
+                                (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
+                                (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray()) ||
+                                (!own && names(p_.syntaxTree_.text(id)));
+            if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
