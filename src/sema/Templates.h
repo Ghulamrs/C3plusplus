@@ -255,6 +255,7 @@ public:
     void holdDeclarations();
     std::vector<syntax::NodeId> declRead_[ReadDoors];
     std::string bodiesReport() const;
+    void settleApart();     // -check=templates: the used-apart uses no other body of the unit marks, failed
     // M8.2 (off by default): -templates=subst or CXX1_TEMPLATE_SUBST.
     bool substitute_ = false;
     // A specialization's binding as types: each of `from` (the pattern's parameters) is `to`; `values`, a class's by index, bound `T a[N]`.
@@ -508,6 +509,16 @@ public:
     std::string nondependentCall(syntax::NodeId call) const;       // why a call in a read body waits for the instantiation, or empty
     std::string dependentArgumentCause(syntax::NodeId call) const;  // R5-c's census: why such a call's callee is not a dependent name
     void callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
+    void madeUses(const std::string &symbol);     // what a made body marks used: its calls, addresses, conversions, arrows, assignments, deletes
+    void usesApart(const std::string &symbol, const std::vector<std::pair<std::string, std::size_t> > &seen, const std::string &place,
+                   const std::string &census, const std::vector<std::string> &chosen = std::vector<std::string>());     // what the replay used, the made body not
+    struct Apart { std::string place, census; std::size_t used; };
+    std::vector<Apart> apart_;     // each use a made body's replay noted, by the body's place and census line
+    std::set<std::string> madeSymbols_, madeNamed_;     // the bodies made from the read with no replay, and what they note by name
+    const std::vector<std::pair<std::string, std::size_t> > *membersSeen_ = nullptr;     // the uses replayInlineBodies noted, for memberFrame
+    std::set<std::size_t> madeMarked_;     // what the made bodies mark
+    std::vector<std::pair<std::string, std::size_t> > unitUses_;     // every use the unit marks, by its function
+    std::vector<std::pair<std::size_t, std::size_t> > unitCascades_;     // a function marked, and a deferred use that marks
     void symbolUsed(const std::string &read);     // the function of the read's symbol under the binding, marked used
     std::size_t functionOf(const std::string &read) const;     // the unit's function of the read's symbol under the binding, or its count
     std::vector<std::string> readChosen(syntax::NodeId id) const;     // the functions the read chose at a non-dependent operator, arrow or conversion
@@ -550,6 +561,7 @@ public:
     struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
+                   std::vector<std::size_t> shapeUses;     // what substShape itself marked used (an exception object's copy, a temporary's destructor)
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > returns;     // R5-f: returnsHeld_'s
                    std::map<std::uint32_t, Type::StaticMember> statics;     // m8r5e14: a static member of its own class, the made class's
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts;     // m8r5k29: a cast's class operand's conversion

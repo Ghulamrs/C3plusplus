@@ -891,7 +891,12 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
     std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
     arrowsHeld_ = &made.arrows, enumeratorsHeld_ = &made.enumerators;
+    std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
+    p_.usesSeen_ = &shaped;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
+    p_.usesSeen_ = usesOuter;
+    if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
+    for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators;
     needing_ = outerNeeding;
@@ -2041,6 +2046,76 @@ std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
     if (c != p_.conversionCalls_.end() && c->second < p_.resolvedTable_.size() && p_.resolvedTable_[c->second].what == Parser::Resolved::Call)
         chosen.push_back(p_.resolvedTable_[c->second].symbol);
     return chosen;
+}
+
+void Templates::madeUses(const std::string &symbol) {
+    const Bound &b = bound_.at(symbol);
+    callsUsed(b.read, b.calls);
+    for (const std::pair<const std::uint32_t, std::size_t> &a : b.addresses) p_.noteUsed(a.second);
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : b.converts) p_.noteUsed(c.second.first);
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : b.arrows) p_.noteUsed(a.second.first);
+    for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = b.assigns.begin(); a != b.assigns.end(); ++a)
+        for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)     // the operator= assignValue marks used
+            if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
+    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
+        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
+            if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
+}
+
+// -check=templates: a function the replay of `symbol` used that the made body would not mark, held until the unit is read.
+// `chosen`: what else the made body notes by name - its members' constructors, its pads' and guards' destructors.
+void Templates::usesApart(const std::string &symbol, const std::vector<std::pair<std::string, std::size_t> > &seen, const std::string &place,
+                          const std::string &census, const std::vector<std::string> &chosen) {
+    if (bound_.count(symbol) == 0) return;
+    std::vector<std::size_t> made, *const outer = p_.candidateUses_;
+    p_.candidateUses_ = &made;
+    madeUses(symbol);
+    p_.candidateUses_ = outer;
+    madeSymbols_.insert(symbol);
+    madeMarked_.insert(made.begin(), made.end());
+    madeMarked_.insert(bound_.at(symbol).shapeUses.begin(), bound_.at(symbol).shapeUses.end());
+    madeNamed_.insert(chosen.begin(), chosen.end());
+    for (const std::pair<std::string, std::size_t> &u : seen)
+        if (u.first == symbol && u.second < p_.lookup_.functions_.size()) apart_.push_back(Apart{ place, census, u.second });
+}
+
+// A use the replay alone made fails only where the unit marks it nowhere else: no replayed body, and no made body, reaches it.
+// Only a body made on its use can go missing: a function the unit defined outright, not inline, is emitted by name.
+void Templates::settleApart() {
+    std::set<std::size_t> reached(madeMarked_);
+    for (const std::pair<std::string, std::size_t> &u : unitUses_)
+        if (madeSymbols_.count(u.first) == 0) reached.insert(u.second);
+    for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
+        if (madeNamed_.count(p_.lookup_.functions_[q].symbol) != 0) reached.insert(q);
+    for (bool grew = true; grew; ) {     // what a reached function's deferred uses mark when it is marked
+        grew = false;
+        for (const std::pair<std::size_t, std::size_t> &e : unitCascades_)
+            if (reached.count(e.first) != 0 && reached.insert(e.second).second) grew = true;
+    }
+    // A class's member defined out of line is replayed once any of its overloads is used, its constructors once any is.
+    std::set<std::string> asked;
+    for (std::size_t q : reached)
+        if (q < p_.lookup_.functions_.size() && !p_.lookup_.functions_[q].owner.empty())
+            asked.insert(p_.lookup_.functions_[q].owner + "|" + p_.lookup_.functions_[q].name);
+    // Only a body made on its use can go missing: one the unit defined as written, no template's and none implicit, is held and reached by name.
+    const Program *unit = p_.unit_ != nullptr ? p_.unit_ : p_.current_;
+    std::set<std::string> defined, outright;
+    for (const Function &g : unit->functions) {
+        defined.insert(g.symbol());
+        if (!g.isInline()) outright.insert(g.symbol());
+    }
+    std::set<std::string> failed;
+    for (const Apart &a : apart_) {
+        const Signature &f = p_.lookup_.functions_[a.used];
+        const std::string &symbol = f.symbol;
+        const bool written = !f.implicit && !f.fromTemplate && f.owner.find('<') == std::string::npos && defined.count(symbol) != 0;
+        const bool outOfLine = !f.owner.empty() && !f.implicit && !f.inlineBody && !f.fromTemplate && asked.count(f.owner + "|" + f.name) != 0;
+        if (reached.count(a.used) != 0 || outright.count(symbol) != 0 || written || outOfLine || !failed.insert(a.place).second) continue;
+        builtFailed_.push_back(a.place + "used apart: " + symbol);
+        if (--madeCensus_[a.census + "equal"] == 0) madeCensus_.erase(a.census + "equal");
+        madeCensus_[a.census + "differ: used apart: " + symbol]++;
+    }
+    apart_.clear();
 }
 
 std::size_t Templates::functionOf(const std::string &read) const {
@@ -5928,9 +6003,10 @@ void Templates::keepRead(std::size_t at, const Function &f) {
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
 void Templates::memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed) {
+    const Parser::MadeBuilding building(p_);     // what membersBuilt notes, a base's constructor, madeMember notes as well
     Built reads;     // the read's members' constructors against the replay's: apart fails the unit by name
-    std::vector<std::string> guards;     // and its guarded members' slots and pads against the replay's
-    const std::string symbol = p_.lookup_.functions_[body.which].symbol, stops = membersBuilt(body, symbol, &reads, &guards, s);
+    std::vector<std::string> guards, pads;     // and its guarded members' slots and pads against the replay's
+    const std::string symbol = p_.lookup_.functions_[body.which].symbol, stops = membersBuilt(body, symbol, &reads, &guards, s, &pads);
     const std::string built = stops.empty() ? builtApart(symbol, reads) : std::string();
     const std::string where = p_.src_.where(p_.tokens_[body.start].pos);
     if (!built.empty()) builtFailed_.push_back(where + ": " + built);
@@ -5974,6 +6050,12 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::string shell = shellApart(own.back(), made[at]);
     shellCensus_[shell.empty() ? "member: equal" : "member: differ: " + shell]++;
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
+    if (side.empty() && stops.empty() && membersSeen_ != nullptr) {     // madeMember's: what it notes by name beside the made body's uses
+        std::vector<std::string> chosen(guards.begin(), guards.end());
+        chosen.insert(chosen.end(), pads.begin(), pads.end());
+        for (std::size_t q = 0; q < reads.size(); q++) chosen.push_back(reads[q].second.symbol);
+        usesApart(symbol, *membersSeen_, place, "member: ", chosen);
+    }
     madeCensus_[side.empty() ? "member: equal" : "member: differ: " + side]++;
     if (side == "its landing pads" && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's landing pads apart");
 }
@@ -6208,17 +6290,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     if (raised > alignHad) p_.frameAligns_[sp.symbol] = raised;
     p_.frameAlign_ = std::max(startAlign, raised);
     unreplayed_.insert(sp.symbol);
-    callsUsed(bound_.at(sp.symbol).read, bound_.at(sp.symbol).calls);
-    for (const std::pair<const std::uint32_t, std::size_t> &a : bound_.at(sp.symbol).addresses) p_.noteUsed(a.second);
-    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : bound_.at(sp.symbol).converts) p_.noteUsed(c.second.first);
-    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : bound_.at(sp.symbol).arrows) p_.noteUsed(a.second.first);
-    for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = bound_.at(sp.symbol).assigns.begin();
-         a != bound_.at(sp.symbol).assigns.end(); ++a)      // the operator= assignValue marks used
-        for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
-            if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
-    for (std::map<std::uint32_t, Deleted>::const_iterator d = bound_.at(sp.symbol).deletes.begin(); d != bound_.at(sp.symbol).deletes.end(); ++d)
-        for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
-            if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
+    madeUses(sp.symbol);
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
     return true;
 }
@@ -6951,10 +7023,15 @@ void Templates::instantiatePending() {
                 // Its member functions, held here; inlineOwner_ gives the scope.
                 struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
                 p_.bodyFrames_ = memberFrames.empty() ? nullptr : &memberFrames;
+                std::vector<std::pair<std::string, std::size_t> > seen, *const seenOuter = p_.usesSeen_;
+                if (checkBodies_) p_.usesSeen_ = &seen;
                 p_.replayInlineBodies(now);
+                p_.usesSeen_ = seenOuter;
                 p_.bodyFrames_ = framesBack.was;
+                membersSeen_ = &seen;
                 for (std::size_t b = 0; b < now.size(); b++)
                     if (memberFrames.count(now[b].start) != 0) memberFrame(now[b], c->second, memberFrames[now[b].start]);
+                membersSeen_ = nullptr;
                 // And the ones written outside it, which need no owner: the
                 // tokens say `Box<T>::get`, so with T bound the ordinary
                 // member-definition path reads the qualifier itself.
@@ -6989,11 +7066,15 @@ void Templates::instantiatePending() {
                 } else {
                     if (bound != bound_.end()) replayCensus_[checkBodies_ ? skip : "replayed: " + skip]++;
                     reentered("jump: a function body");
+                    std::vector<std::pair<std::string, std::size_t> > seen, *const seenOuter = p_.usesSeen_;
+                    if (bound != bound_.end() && checkBodies_) p_.usesSeen_ = &seen;
                     p_.topLevel(*p_.current_);
+                    p_.usesSeen_ = seenOuter;
                     p_.frameLog_ = logBack.was;
                     if (bound != bound_.end() && checkBodies_)
                         constantsHeld(sp.symbol, p_.definedBodies_.size() == rootsHad + 1 ? p_.definedBodies_.back() : syntax::NodeId(), sp.start);
                     if (bound != bound_.end()) {
+                        const Parser::MadeBuilding building(p_);
                         int raised = 0;
                         std::vector<int> laid;
                         std::string apart = layFrame(readFrames_[readAt(sp)], replayed, bound->second.s, startAlign, &raised, &laid, &bound->second);
@@ -7021,6 +7102,7 @@ void Templates::instantiatePending() {
                             if (side.empty() && p_.constant_.constexprFns_.count(sp.symbol)) side = "a constexpr function";
                             if (side.empty() && (p_.definedBodies_.size() != rootsHad + 1 || p_.syntaxFunctions_.find(p_.definedBodies_.back().v) == p_.syntaxFunctions_.end() ||
                                                p_.syntaxFunctions_.find(p_.definedBodies_.back().v)->second != sp.symbol)) side = "its body's root";
+                            if (side.empty()) usesApart(sp.symbol, seen, p_.src_.where(p_.tokens_[sp.start].pos) + ": ", "");
                             madeCensus_[side.empty() ? "equal" : "differ: " + side]++;
                             if (!side.empty() && p_.lookup_.functions_.size() != declsHad)     // m8r5e65: which body, and what it declared
                                 madeCensus_[bodyNamed(sp.start, sp.symbol) + " declared " + p_.lookup_.functions_.back().symbol]++;
@@ -10090,7 +10172,12 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
     std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
     returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators;
+    std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
+    p_.usesSeen_ = &shaped;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
+    p_.usesSeen_ = usesOuter;
+    if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
+    for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding,
     returnsConverted_ = outerReturned;
     arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators;

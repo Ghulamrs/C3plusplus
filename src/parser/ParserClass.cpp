@@ -816,10 +816,17 @@ void Parser::markUsed(const Signature *f) {
 void Parser::noteUsed(std::size_t i) {
     if (patternUses_) return;
     if (candidateUses_ != nullptr) { candidateUses_->push_back(i); return; }
+    if (usesSeen_ != nullptr && noteDepth_ == 0) usesSeen_->push_back(std::make_pair(currentFunction_, i));
+    if (unitUses_ != nullptr && noteDepth_ == 0) unitUses_->push_back(std::make_pair(madeBuilding_ != 0 ? std::string() : currentFunction_, i));
     lookup_.functions_[i].used = true;
     std::vector<std::size_t> later;
     later.swap(lookup_.functions_[i].deferredUses);
-    for (std::size_t k : later) noteUsed(k);
+    noteDepth_++;
+    for (std::size_t k : later) {
+        if (unitCascades_ != nullptr) unitCascades_->push_back(std::make_pair(i, k));
+        noteUsed(k);
+    }
+    noteDepth_--;
 }
 
 void Parser::requireConstInitialised(const Type *t, const std::string &name,

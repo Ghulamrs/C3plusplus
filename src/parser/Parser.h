@@ -55,8 +55,8 @@ public:
     void substituteTemplates(bool on) { tmpl_.substitute_ = on; }
     void cxx14Aggregates(bool on) { cxx14Aggregates_ = on; }     // -aggregates=: [dcl.init.aggr]/1 as C++14 has it, or C++11
     // -check=templates (M8.1): hold each replayed template body against the first read of it, and say what differed.
-    void checkTemplates() { tmpl_.checkBodies_ = true; }
-    std::string templatesReport() const { return tmpl_.bodiesReport(); }
+    void checkTemplates() { tmpl_.checkBodies_ = true; unitUses_ = &tmpl_.unitUses_; unitCascades_ = &tmpl_.unitCascades_; }
+    std::string templatesReport() { tmpl_.settleApart(); return tmpl_.bodiesReport(); }
     std::string templatesBuiltReport() const { return tmpl_.builtReport(); }    // after the lowering: slice 2b's bodies
     bool templatesFailed() const { return !tmpl_.builtFailed_.empty(); }     // -check=templates: members built apart
     // -check=fold (M6d S6): every integer constant asked folded twice, from the Ast and from the typed tree; differences fail.
@@ -448,6 +448,12 @@ private:
     // Marks lookup_.functions_[i] used, and what its body used; while a candidate's body is read, records it instead.
     void noteUsed(std::size_t i);
     std::vector<std::size_t> *candidateUses_ = nullptr;
+    std::vector<std::pair<std::string, std::size_t> > *usesSeen_ = nullptr;     // -check=templates: each use a replayed body notes, by its function
+    int noteDepth_ = 0;
+    std::vector<std::pair<std::string, std::size_t> > *unitUses_ = nullptr;     // -check=templates: every use, by its function
+    int madeBuilding_ = 0;     // a body made from the read is built: its uses are the made body's, none the replay's
+    struct MadeBuilding { Parser &p; explicit MadeBuilding(Parser &q) : p(q) { p.madeBuilding_++; } ~MadeBuilding() { p.madeBuilding_--; } };
+    std::vector<std::pair<std::size_t, std::size_t> > *unitCascades_ = nullptr;     // and each deferred use a use marks
     // **A vtable entry, a typeinfo field and the vptr are one pointer wide** - eight bytes on the 64-bit
     // targets, four on the C6000 - and an offset stored among them is as wide, signed. Not ptrdiffType(): two
     // overloads chosen by the caller's constness were a trap once a caller moved to sema (M2.3).
