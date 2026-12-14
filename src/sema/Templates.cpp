@@ -889,10 +889,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_, *const outerReturned = returnsConverted_;
     convertsHeld_ = returnsConverted_ = &made.converts;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
-    arrowsHeld_ = &made.arrows;
+    std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
+    arrowsHeld_ = &made.arrows, enumeratorsHeld_ = &made.enumerators;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
-    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows;
+    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string inPlace = inPlaceReturns(read->second, made.s, &made);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
@@ -4397,6 +4398,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const std::string why = scopedAddress(scope->second, s, &named);
             if (!why.empty()) return why;
         }
+        const Type *in = scope != p_.scopedStatics_.end() && scope->second.first != nullptr ? need(s, scope->second.first).type : nullptr;
+        const EnumConst *e = in != nullptr && enumeratorsHeld_ != nullptr && !p_.dependentType(in) && in->unqualified()->isStructOrUnion()
+                             ? p_.lookup_.enumInClass(in->unqualified(), scope->second.second) : nullptr;
+        if (named == Parser::PendingBody::npos() && e != nullptr && !e->valueDependent) {     // `T::e`, as enumeratorValue makes it
+            (*enumeratorsHeld_)[id.v] = std::make_pair(e->value, e->type != nullptr ? e->type : p_.types_.intType());
+            continue;
+        }
         if (named != Parser::PendingBody::npos()) {
             (*addresses)[id.v] = named;
             const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(id.v);
@@ -5978,6 +5986,7 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     if (c != p.caseFacts_.end() && !c->second.isDefault) return c->second.value;
     const auto r = p.resolutions_.find(id.v);
     if (b != nullptr && b->statics.count(id.v) != 0 && b->statics.at(id.v).folded) return b->statics.at(id.v).value;     // m8r5e14's
+    if (b != nullptr && b->enumerators.count(id.v) != 0) return b->enumerators.at(id.v).first;     // `T::e`
     if (r != p.resolutions_.end() && (r->second.what == Parser::Resolved::Enumerator || (r->second.what == Parser::Resolved::StaticMember && r->second.serial == 1)))
         return r->second.value;
     const auto l = p.declaredLocals_.find(id.v);
@@ -9901,11 +9910,12 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     needing_ = &needing;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerReturned = returnsConverted_;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
-    returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows;
+    std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
+    returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding,
     returnsConverted_ = outerReturned;
-    arrowsHeld_ = outerArrows;
+    arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
     if (!inPlace.empty()) return "replayed: " + inPlace;

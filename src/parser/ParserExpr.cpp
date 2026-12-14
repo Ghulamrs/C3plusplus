@@ -1193,6 +1193,9 @@ ExprPtr Parser::primary(Program *program) {
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
+    const auto valued = patternBody_ && waited == waitedScope_.end() && syn(r).valid() && scopedStatics_.count(syn(r).v) == 0 ? waitedScope_.find(k - 1)
+                                                                                                                              : waitedScope_.end();
+    if (valued != waitedScope_.end() && k - 1 == at_ - 1) scopedStatics_[syn(r).v] = valued->second;     // `T::e` over a type parameter
     pendingScoped_.first = nullptr;
     return r;
 }

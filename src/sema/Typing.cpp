@@ -160,6 +160,11 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(id.v);
     const std::map<std::uint32_t, std::size_t>::const_iterator a = p_.tmpl_.bound_.at(binding_).addresses.find(id.v);
     if (a != p_.tmpl_.bound_.at(binding_).addresses.end()) return addressOf(p_, a->second);
+    const auto e = p_.tmpl_.bound_.at(binding_).enumerators.find(id.v);     // `T::e` (Templates::substShape)
+    if (e != p_.tmpl_.bound_.at(binding_).enumerators.end()) {
+        out.what = Resolution::Enumerator, out.type = TypeTable::id(e->second.second), out.value = e->second.first;
+        return out;
+    }
     if (c == calls.end()) return out;
     const Signature &f = p_.lookup_.functions_[c->second];
     if (p_.syntaxTree_.node(id).kind == syntax::Kind::Var) {     // R5-e: a class local's constructor (ownedLocal), the parser's own record
@@ -618,6 +623,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const Resolution want = addressOf(p, p.tmpl_.bound_.at(binding).addresses.at(id));
         return n.resolved != 0 && tree.resolution(t).what == want.what && tree.resolution(t).symbol == want.symbol &&
                tree.resolution(t).type == want.type ? std::string() : "the address the instantiation named";
+    }
+    if (!binding.empty() && p.tmpl_.bound_.at(binding).enumerators.count(id) != 0) {     // `T::e`: Templates::substShape's
+        const std::pair<long long, const Type *> &e = p.tmpl_.bound_.at(binding).enumerators.at(id);
+        return n.resolved != 0 && tree.resolution(t).what == Resolution::Enumerator && tree.resolution(t).value == e.first &&
+               tree.resolution(t).type == TypeTable::id(e.second) ? std::string() : "the enumerator the instantiation named";
     }
     // Under a binding, a dependent-name call's record and its callee's are the ones the instantiation chose (dependentCall).
     const bool chosen = !binding.empty() && p.tmpl_.bound_.at(binding).calls.count(id) != 0;
