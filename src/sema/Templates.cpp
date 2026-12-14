@@ -5982,6 +5982,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
 }
 
 // The census's name for a body whose frame is apart: its place, its symbol, and the read function's marks.
+std::string Templates::placeAt(std::size_t start) const { return p_.src_.where(p_.tokens_[start].pos) + ": "; }
+
 std::string Templates::bodyNamed(std::size_t start, const std::string &symbol) const {
     const std::map<std::size_t, std::size_t>::const_iterator f = readFnAt_.find(start);
     const Function *g = f != readFnAt_.end() ? &readFns_[f->second] : nullptr;
@@ -6256,7 +6258,7 @@ void Templates::constantsHeld(const std::string &symbol, syntax::NodeId replay, 
     }
     const std::string apart = constantsApart(symbol, read->second, replay);
     madeCensus_[apart.empty() ? "constants: equal" : "constants: differ: " + apart]++;
-    if (!apart.empty()) builtFailed_.push_back(p_.src_.where(p_.tokens_[start].pos) + ": " + apart);
+    if (!apart.empty()) builtFailed_.push_back(placeAt(start) + apart);
 }
 
 // Step 2's end: the function, its frame's alignment and the unit's records the replay's definition path leaves, made from the
@@ -7102,7 +7104,7 @@ void Templates::instantiatePending() {
                             if (side.empty() && p_.constant_.constexprFns_.count(sp.symbol)) side = "a constexpr function";
                             if (side.empty() && (p_.definedBodies_.size() != rootsHad + 1 || p_.syntaxFunctions_.find(p_.definedBodies_.back().v) == p_.syntaxFunctions_.end() ||
                                                p_.syntaxFunctions_.find(p_.definedBodies_.back().v)->second != sp.symbol)) side = "its body's root";
-                            if (side.empty()) usesApart(sp.symbol, seen, p_.src_.where(p_.tokens_[sp.start].pos) + ": ", "");
+                            if (side.empty()) usesApart(sp.symbol, seen, placeAt(sp.start), "");
                             madeCensus_[side.empty() ? "equal" : "differ: " + side]++;
                             if (!side.empty() && p_.lookup_.functions_.size() != declsHad)     // m8r5e65: which body, and what it declared
                                 madeCensus_[bodyNamed(sp.start, sp.symbol) + " declared " + p_.lookup_.functions_.back().symbol]++;

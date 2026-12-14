@@ -672,6 +672,7 @@ public:
     bool guardLaid_ = false;  // step 31b: layFrame's last bound a 'G' - the replay's newStorage pad, so the made function has pads
     bool ownedPads_ = false;  // R5-e: layFrame's last laid a local of a dependent class the binding gives a destructor - its pads
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
+    std::string placeAt(std::size_t start) const;
     std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
                          const Bound *b);     // b: the body's member calls, which 'M' asks
     std::vector<const Type *> valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b);
