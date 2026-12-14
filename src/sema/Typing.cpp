@@ -625,7 +625,7 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
                tree.resolution(t).type == want.type ? std::string() : "the address the instantiation named";
     }
     if (!binding.empty() && p.tmpl_.bound_.at(binding).enumerators.count(id) != 0) {     // `T::e`: Templates::substShape's
-        const std::pair<long long, const Type *> &e = p.tmpl_.bound_.at(binding).enumerators.at(id);
+        const auto &e = p.tmpl_.bound_.at(binding).enumerators.at(id);
         return n.resolved != 0 && tree.resolution(t).what == Resolution::Enumerator && tree.resolution(t).value == e.first &&
                tree.resolution(t).type == TypeTable::id(e.second) ? std::string() : "the enumerator the instantiation named";
     }
