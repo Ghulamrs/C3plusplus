@@ -4372,6 +4372,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
+            case Kind::StringLit: continue;     // the read's array of char, which no binding changes
             case Kind::WordLit:     // R5-l: `true`, `false`, `nullptr` - the Typer's types, the lowering's constants (Lowering::literal)
                 if (p_.syntaxTree_.text(id) == "true" || p_.syntaxTree_.text(id) == "false" || p_.syntaxTree_.text(id) == "nullptr") continue;
                 return std::string("a 'literal' in the body") + literalShape(id);

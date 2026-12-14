@@ -260,7 +260,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (lit != p_.literalTokens_.end()) {
         const Token &token = lit->second.token;
         const auto str = p_.stringLiterals_.find(id.v);
-        tree_.setLiteral(t, token, str == p_.stringLiterals_.end() ? std::string() : str->second.first);
+        const bool made = str != p_.stringLiterals_.end() && p_.patternLiterals_.count(str->second.first) != 0;     // a pattern's, in a made body
+        tree_.setLiteral(t, token, str == p_.stringLiterals_.end() ? std::string() : made ? p_.madeString(str->second.first, binding_.empty() ? lowered_ : binding_) : str->second.first);
         // An integer or character literal's value is a fact of the token; a floating one is its token's dvalue.
         if (token.kind == TokenKind::Num && !token.isFloat && tree_.node(t).type != nullptr)
             tree_.setFolded(t, token.value, TypeTable::id(tree_.node(t).type));
@@ -1270,6 +1271,19 @@ const Type *Typer::autoClass(const Parser &p, const std::string &binding, syntax
 }
 
 // Every fact of a typed node the lowering reads, but its syntax and declaration ids: the two bodies' own nodes.
+// Two string labels of one string: the same label, or a made body's and its replay's over the same bytes in the program.
+bool Typer::sameString(const std::string &a, const std::string &b) const {
+    if (a == b) return true;
+    if (a.empty() || b.empty() || p_.current_ == nullptr) return false;
+    const std::vector<StringLit> &all = p_.current_->module.data.strings;
+    std::size_t x = all.size(), y = all.size();
+    for (std::size_t k = 0; k < all.size(); k++) {
+        if (all[k].label == a) x = k;
+        if (all[k].label == b) y = k;
+    }
+    return x != all.size() && y != all.size() && all[x].bytes == all[y].bytes && all[x].width == all[y].width;
+}
+
 std::string Typer::typedApart(TypedId a, TypedId b, std::map<int, int> &serials, std::vector<std::pair<TypedId, TypedId> > &locals) const {
     const TypedNode &x = tree_.node(a), &y = tree_.node(b);
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1298,7 +1312,7 @@ std::string Typer::typedApart(TypedId a, TypedId b, std::map<int, int> &serials,
     if (x.type != y.type || x.castType != y.castType || x.castXvalue != y.castXvalue) return at + "typed apart from its replay";
     if (x.folded.has != y.folded.has || x.folded.value != y.folded.value || x.folded.type != y.folded.type ||
         (x.literal == 0) != (y.literal == 0) || tree_.literal(a).text != tree_.literal(b).text ||
-        tree_.stringLabel(a) != tree_.stringLabel(b) || x.initForm != y.initForm || x.forParts != y.forParts ||
+        !sameString(tree_.stringLabel(a), tree_.stringLabel(b)) || x.initForm != y.initForm || x.forParts != y.forParts ||
         x.bounds != y.bounds || x.decl.valid() != y.decl.valid())
         return at + "folded or formed apart from its replay";
     const Resolution &r = tree_.resolution(a), &q = tree_.resolution(b);
