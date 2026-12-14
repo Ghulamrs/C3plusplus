@@ -703,6 +703,17 @@ private:
         if (had == memberBuilt_.end()) memberBuilt_[key] = b;
         else if (had->second.symbol != b.symbol || had->second.signature != b.signature) had->second.symbol.clear();
     }
+    // The one copy recorded for the throw at `pos`, whichever function's read noted it (a made body's throw: Templates::substShape); else null.
+    const MemberBuilt *throwCopy(std::uint32_t pos) const {
+        const std::string tail = "|$throw|" + std::to_string(pos);
+        const MemberBuilt *found = nullptr;
+        for (std::map<std::string, MemberBuilt>::const_iterator k = memberBuilt_.begin(); k != memberBuilt_.end(); ++k) {
+            if (k->first.size() <= tail.size() || k->first.compare(k->first.size() - tail.size(), tail.size(), tail) != 0) continue;
+            if (found != nullptr && (found->symbol != k->second.symbol || found->signature != k->second.signature)) return nullptr;
+            found = &k->second;
+        }
+        return found;
+    }
     // The vptrs each written constructor and destructor of a class with one stores, by its symbol (M3b.2).
     std::map<std::string, std::vector<sema::VptrStore> > vptrStores_;
     // Itanium's written C2 or D2 of a class with virtual bases, which takes a VTT: its symbol -> the C1 or D1 symbol the

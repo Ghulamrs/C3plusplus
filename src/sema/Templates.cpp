@@ -1903,6 +1903,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     const bool injected = st.text(st.child(call, 0)) == injectedName(cls->tag());
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
+    else if (fixedTemporary(call) != Parser::PendingBody::npos()) f = &p_.lookup_.functions_[fixedTemporary(call)];     // [temp.nondep]: the read's
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, convertingRanking(cls, argTypes, call, zeros))).empty() && f == nullptr)
@@ -2531,6 +2532,60 @@ const Type *Templates::fixedLvalueClass(syntax::NodeId id) {
     const Type *t = r->second.type->isReference() && !r->second.type->isRValueReference() ? r->second.type->referent() : r->second.type;
     const Type *u = t->unqualified();
     return !t->isReference() && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? t : nullptr;
+}
+
+// A throw's copy into the exception object, the read's: its constructor's index; npos - 1 for a copy of bytes; npos for none.
+std::size_t Templates::thrownCopy(syntax::NodeId id) const {
+    const std::size_t none = Parser::PendingBody::npos();
+    const Parser::MemberBuilt *b = p_.throwCopy(p_.syntaxTree_.node(id).loc);
+    if (b == nullptr) {
+        const auto r = p_.resolutions_.find(p_.syntaxTree_.child(id, 0).v);     // no record: a class copied as bytes, or a scalar
+        const Type *t = r != p_.resolutions_.end() ? r->second.type : nullptr;
+        const Type *u = t == nullptr ? nullptr : (t->isReference() ? t->referent() : t)->unqualified();
+        return u != nullptr && !p_.dependentType(u) && (!u->isStructOrUnion() || (!u->nonTrivialCopy() && !u->polymorphic())) ? none - 1 : none;
+    }
+    for (std::size_t q = 0; !b->symbol.empty() && q < p_.lookup_.functions_.size(); q++)
+        if (p_.lookup_.functions_[q].symbol == b->symbol) return q;
+    return none;
+}
+
+// Microsoft's ThrowInfo for a made body's throw, which the replay's read finishes in the unit (Parser::microsoftThrow); what keeps it
+// from one, or nothing.
+std::string Templates::thrownInfo(syntax::NodeId id) {
+    if (!p_.target_.microsoftNames()) return std::string();
+    const auto r = p_.resolutions_.find(p_.syntaxTree_.child(id, 0).v);
+    const Type *t = r != p_.resolutions_.end() ? r->second.type : nullptr;
+    if (t == nullptr || t->isReference() || t->isArray() || t->isFunction()) return "its operand's type not the read's own";
+    MicrosoftThrow names;
+    std::string why;
+    if (!microsoftThrowNames(t->unqualified(), t->unqualified()->size(p_.target_), &names, &why)) return "its type has no ThrowInfo: " + why;
+    Program *const was = p_.current_;
+    if (p_.unit_ != nullptr) p_.current_ = p_.unit_;
+    p_.finishMicrosoftThrow(names, true);
+    p_.current_ = was;
+    return std::string();
+}
+
+// `E(a)` the read built as a temporary of a class no binding changes, over arguments none of which is dependent: its constructor's
+// index; else npos.
+std::size_t Templates::fixedTemporary(syntax::NodeId call) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::size_t none = Parser::PendingBody::npos();
+    if (st.node(call).count == 0) return none;
+    for (std::uint32_t c = 0; c < st.node(call).count; c++)
+        if ((st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0) return none;
+    const auto r = p_.resolutions_.find(call.v);
+    const auto t = p_.resolutions_.find(st.child(call, 0).v);
+    const auto b = p_.temporaryBuilt_.find(call.v);
+    if (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Temporary || t == p_.resolutions_.end() ||
+        t->second.what != Parser::Resolved::TypeName || t->second.type == nullptr || p_.dependentType(t->second.type) || overRead(t->second.type) ||
+        b == p_.temporaryBuilt_.end() || b->second.symbol.empty() || b->second.signature == nullptr)
+        return none;
+    for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++) {
+        const Signature &f = p_.lookup_.functions_[q];
+        if (f.symbol == b->second.symbol) return f.access == Access::Public && !f.deleted && !f.variadic && f.owner == t->second.type->tag() ? q : none;
+    }
+    return none;
 }
 
 // `C::f(a)` the read resolved to a public static member function of a class no binding changes, over arguments none of which
@@ -4373,6 +4428,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
+            case Kind::Throw:     // `throw E(a)` of a class no binding changes: the read's copy into the exception object (Typer::memberBuilt)
+                if (n.count == 1 && (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) {
+                    const std::size_t copy = thrownCopy(id);
+                    if (copy == Parser::PendingBody::npos()) return std::string("a 'throw' in the body; its copy not one the read recorded");
+                    if (copy != Parser::PendingBody::npos() - 1) p_.noteUsed(copy);     // the exception object's copy, which the replay's read marks
+                    const std::string info = thrownInfo(id);
+                    if (!info.empty()) return std::string("a 'throw' in the body; ") + info;
+                    continue;
+                }
+                return std::string("a 'throw' in the body");
             case Kind::WordLit:     // R5-l: `true`, `false`, `nullptr` - the Typer's types, the lowering's constants (Lowering::literal)
                 if (p_.syntaxTree_.text(id) == "true" || p_.syntaxTree_.text(id) == "false" || p_.syntaxTree_.text(id) == "nullptr") continue;
                 return std::string("a 'literal' in the body") + literalShape(id);

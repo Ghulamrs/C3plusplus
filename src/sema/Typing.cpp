@@ -1121,8 +1121,13 @@ bool Typer::closureFacts(syntax::NodeId id, ClosureFacts &out) const {
 
 bool Typer::memberBuilt(const std::string &ctor, const std::string &member, std::uint32_t pos, std::string &symbol, TypeId &signature,
                         bool &defaulted) const {
-    const std::map<std::string, Parser::MemberBuilt>::const_iterator i =
-        p_.memberBuilt_.find(ctor + "|" + member + "|" + std::to_string(pos));
+    const std::map<std::string, Parser::MemberBuilt>::const_iterator i = p_.memberBuilt_.find(ctor + "|" + member + "|" + std::to_string(pos));
+    const std::string &under = binding_.empty() ? lowered_ : binding_;
+    if (i == p_.memberBuilt_.end() && member == "$throw" && !under.empty() && p_.tmpl_.bound_.count(under) != 0 && p_.throwCopy(pos) != nullptr &&
+        !p_.throwCopy(pos)->symbol.empty()) {     // a made body's throw: the read's copy (Templates::substShape)
+        const Parser::MemberBuilt made = *p_.throwCopy(pos);
+        return symbol = made.symbol, signature = TypeTable::id(made.signature), defaulted = made.defaulted, true;
+    }
     if (i == p_.memberBuilt_.end() || i->second.symbol.empty()) return false;
     symbol = i->second.symbol;
     signature = TypeTable::id(i->second.signature);
