@@ -3881,7 +3881,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
         while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
-        return o.valid() && p_.syntaxTree_.node(o).kind == Kind::Call ? o : syntax::NodeId();
+        const bool element = o.valid() && p_.syntaxTree_.node(o).kind == Kind::Subscript && needing_ != nullptr && overReadObject(o, s) != nullptr;
+        return o.valid() && (p_.syntaxTree_.node(o).kind == Kind::Call || element) ? o : syntax::NodeId();
     };
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
@@ -4075,7 +4076,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee operator[] of a class the read named over its parameter";
                     if (full == nullptr) return "a subscript of a class the read named over its parameter, whose operator[] is static";
                     const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a[i] == b[i]` of strings: the element's operators, unchosen
-                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())
+                    std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(id.v);
+                    while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) u = up.find(u->second.v);
+                    const bool reached = u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Member &&     // `a[i].m`: the element's member
+                                         p_.syntaxTree_.text(u->second).compare(0, 1, ".") == 0 && rt->isReference() && !rt->isRValueReference();
+                    if (!reached && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())
                         return "a subscript of a class the read named over its parameter, its element a class, whose operators the replay chooses";
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     continue;
