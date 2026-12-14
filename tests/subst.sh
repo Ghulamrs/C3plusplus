@@ -7,17 +7,18 @@
 #   4. bodies (M8.1, kept past M8.2): -check=templates over every case - each template body a replay reads, held against
 #      the first read of the same body, summed; a case with a .templates beside it prints that record.
 #   5. self (M8.1): -check=templates over the compiler's own sources, as tools/self-host lists them.
+#   6. fallbacks: tools/census over the compiler's own sources for Windows, its back= under tests/subst-fallbacks.ceiling.
 # **The ceiling** (M8.1 commit 5's first condition): a body a read declines is a refusal by name, and bodies and self
 # hold each door's count by reason under tests/subst-cases.ceiling and tests/subst-self.ceiling - a reason not recorded
 # or a count above its record fails; a count below asks for the record again (SUBST_RECORD=1 writes both).
 # It fails on any failed case or a probe that does not count as recorded.
-#   tests/subst.sh [run|typed|census|bodies|self]...   (all five by default)
+#   tests/subst.sh [run|typed|census|bodies|self|fallbacks]...   (all six by default)
 cd "$(dirname "$0")/.."
 CXX1="${CXX1:-./cxx3.exe}"
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 OUT=tests/out-subst
 export CXX1 OUT
-steps="${*:-run typed census bodies self}"
+steps="${*:-run typed census bodies self fallbacks}"
 bad=0
 mkdir -p "$OUT"
 # ceiling <corpus> <suffix>: from $OUT/*.<suffix>, the unread bodies ("count door | reason"), each door's sums ("door <name>
@@ -192,7 +193,7 @@ census)
     for arch in x86_64-linux x86_64-windows; do
         while read -r c; do
             $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/$c.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$c.equal.$arch"
-            ! grep -qE '^-check=templates (frame|made) \(.*differ' "$OUT/$c.equal.$arch" || { echo "FAIL $c ($arch): made apart from its replay"; bad=$((bad + 1)); }
+            ! grep -qE '^-check=templates ((frame|made) \(.*differ|failed: .*used apart)' "$OUT/$c.equal.$arch" || { echo "FAIL $c ($arch): made apart from its replay"; bad=$((bad + 1)); }
         done < tests/subst-equal.list
     done
     # A converting constructor template of a class template, made from the read under both layers, on both ABIs.
@@ -253,6 +254,14 @@ census)
         probe template-subst-memberargs $arch "-check=templates declarations class-members: bodies=1 read=1 unread=0 same=0 text=1 shape=0 unreplayed=0"
         probe template-subst-memberargs $arch "-check=templates declarations member-templates: bodies=1 read=1 unread=0 same=0 text=1 shape=0 unreplayed=0"
     done
+    # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
+    rm -f "${OUT:?}"/*.made.*
+    while read -r c a n w; do
+        case "$c" in '#'*) continue ;; esac
+        [ -f "$OUT/$c.made.$a" ] || CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $a $(sed 's/-templates=subst//' tests/cases/$c.flags 2>/dev/null) -templates=subst -S tests/cases/$c.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$c.made.$a"
+        got=$(sed -n "s/^-check=templates replay (\([0-9]*\)): $w\$/\1/p" "$OUT/$c.made.$a")
+        [ "${got:-0}" -ge "$n" ] || { echo "FAIL $c ($a): ${got:-0} of $n made: $w"; bad=$((bad + 1)); }
+    done < tests/subst-made.list
     ;;
 bodies)
     ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
@@ -281,7 +290,16 @@ self)
     echo "subst.sh self: $got of $n sources reached the count"
     [ "$got" -eq "$n" ] || bad=$((bad + 1))
     ceiling self selfbodies ;;
-*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self)"; exit 2 ;;
+fallbacks)
+    # The Windows bodies the compiler's own sources make by replay (tools/census back=), held under a ceiling that only goes down.
+    got=$(JOBS=$JOBS tools/census "$CXX1" "$OUT/census" x86_64-windows | tr -d '\r')
+    echo "subst.sh fallbacks: $got"
+    now=$(echo "$got" | sed -n 's/.* back=\([0-9]*\).*/\1/p'); rec=tests/subst-fallbacks.ceiling
+    [ -z "$SUBST_RECORD" ] || echo "$now" > "$rec"
+    case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks: a source did not compile"; bad=$((bad + 1)) ;; esac
+    if [ "${now:-999999}" -gt "$(cat "$rec")" ]; then echo "FAIL fallbacks: $now above the ceiling of $(cat "$rec")"; bad=$((bad + 1))
+    elif [ "$now" -lt "$(cat "$rec")" ]; then echo "    below the ceiling of $(cat "$rec"): record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi ;;
+*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"
 [ "$bad" -eq 0 ]
