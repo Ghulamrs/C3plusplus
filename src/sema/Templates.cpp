@@ -1999,6 +1999,16 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
             if (d != nullptr) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
             continue;
         }
+        const std::unordered_map<std::uint32_t, Local>::const_iterator local = k == syntax::Kind::Var ? p_.declaredLocals_.find(id.v) : p_.declaredLocals_.end();
+        if (local != p_.declaredLocals_.end() && local->second.staticName.empty() && local->second.type != nullptr && !p_.dependentType(local->second.type)) {
+            // a class local the read built: the constructor it chose and the destructor its scope's end calls
+            const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator built = p_.localBuilt_.find(id.v);
+            if (built != p_.localBuilt_.end() && !built->second.symbol.empty()) symbolUsed(built->second.symbol);
+            const Type *cls = local->second.type->unqualified();
+            while (cls->isArray()) cls = cls->pointee()->unqualified();
+            const Signature *d = cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
+            if (d != nullptr) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+        }
         if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
             p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
         const std::unordered_map<std::uint32_t, Parser::RangeCalls>::const_iterator range = p_.rangeCalls_.find(id.v);
