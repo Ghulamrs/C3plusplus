@@ -1173,6 +1173,20 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
 // or a local, built in over a pointer or an array as the binding types it ([expr.prim.id]/2, [expr.sub]/1); else -1.
 int Templates::objectCategory(syntax::NodeId a) {
     const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2) {     // `v[i]`, the read's operator[] returning `T &`
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator e = p_.resolutions_.find(a.v);
+        const Type *f = e != p_.resolutions_.end() && e->second.what == Parser::Resolved::Call ? e->second.type : nullptr;
+        if (f != nullptr && f->isFunction() && !p_.dependentType(f) && f->returns()->isReference() && !f->returns()->isRValueReference()) return 1;
+    }
+    if (st.node(a).kind == syntax::Kind::Member && st.node(a).count == 1 && st.text(a).compare(0, 1, ".") == 0) {
+        // [expr.ref]/4: `v[i].m` of a class no binding changes, the read's operator[] returning an lvalue reference - an lvalue
+        syntax::NodeId o = st.child(a, 0);
+        while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator m = p_.resolutions_.find(a.v), e = p_.resolutions_.find(o.v);
+        const Type *f = st.node(o).kind == syntax::Kind::Subscript && e != p_.resolutions_.end() && e->second.what == Parser::Resolved::Call ? e->second.type : nullptr;
+        return m != p_.resolutions_.end() && m->second.what == Parser::Resolved::Member && m->second.type != nullptr && !p_.dependentType(m->second.type) &&
+               f != nullptr && f->isFunction() && !p_.dependentType(f) && f->returns()->isReference() && !f->returns()->isRValueReference() ? 1 : -1;
+    }
     const bool element = st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2;
     const syntax::NodeId of = element ? st.child(a, 0) : a;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(of.v);
@@ -2158,6 +2172,8 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     const bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
     if (moved) from = boundObjectType(st.child(v, 1), s, classBound, &unnamed);
     if (from == nullptr && v.valid()) from = autoLocalClass(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
+    if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
+    if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
@@ -2310,6 +2326,8 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    if (l == nullptr && st.node(id).count == 2) l = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `live != blk.in`
+    if (r == nullptr && st.node(id).count == 2) r = fixedLvalueClass(st.child(id, 1));
     // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
     const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
     if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
@@ -2492,6 +2510,38 @@ const Type *Templates::boundObjectClass(syntax::NodeId member, const Substituted
     for (std::size_t q = 0; c != nullptr && q < s.to.size(); q++)
         if (c->unqualified() == boundTo(s.to[q])) return c;
     return nullptr;
+}
+
+// An lvalue of a class no binding changes: a name the read typed so, or `o.m` of such a member, `o` an lvalue - its type, cv kept.
+const Type *Templates::fixedLvalueClass(syntax::NodeId id) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const syntax::Kind k = st.node(id).kind;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if ((k != syntax::Kind::Name && k != syntax::Kind::Member) || r == p_.resolutions_.end() || r->second.type == nullptr ||
+        p_.dependentType(r->second.type) || overRead(r->second.type) ||
+        (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member))
+        return nullptr;
+    if (k == syntax::Kind::Member && argumentCategory(st, id) != 1 && objectCategory(id) != 1) return nullptr;
+    const Type *t = r->second.type->isReference() && !r->second.type->isRValueReference() ? r->second.type->referent() : r->second.type;
+    const Type *u = t->unqualified();
+    return !t->isReference() && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? t : nullptr;
+}
+
+// `o.m` or `p->m`: `o` a name whose read type is a class, or a pointer to one, that no binding changes - that class, cv kept.
+const Type *Templates::fixedObjectClass(syntax::NodeId member) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(member).count != 1) return nullptr;
+    syntax::NodeId o = st.child(member, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    if (st.node(o).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr || p_.dependentType(r->second.type) ||
+        overRead(r->second.type))
+        return nullptr;
+    const Type *c = r->second.type->isReference() ? r->second.type->referent() : r->second.type;
+    if (st.text(member).compare(0, 2, "->") == 0) c = c->isPointer() ? c->pointee() : nullptr;
+    const Type *u = c != nullptr ? c->unqualified() : nullptr;
+    return u != nullptr && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? c : nullptr;
 }
 
 // R5 (m8r5e40): `a.f` - `a` a parameter or local whose read type names a class over the parameters (`const basic_string<C> &`),
@@ -4108,6 +4158,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
+                    continue;
+                }
+                const Type *fixed = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member ? fixedObjectClass(callee) : nullptr;
+                if (fixed != nullptr) {     // [temp.nondep]: `live.join(x)`, `live` of a class no binding changes
+                    const Type *full = nullptr;
+                    const std::string &t = p_.syntaxTree_.text(callee);
+                    const std::string why = memberCallOn(id, s, *calls, fixed, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee a member of a class no binding changes";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
                 const Type *over = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && needing_ != nullptr ? overReadObject(callee, s) : nullptr;
