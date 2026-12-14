@@ -500,6 +500,7 @@ public:
     std::string nondependentCall(syntax::NodeId call) const;       // why a call in a read body waits for the instantiation, or empty
     std::string dependentArgumentCause(syntax::NodeId call) const;  // R5-c's census: why such a call's callee is not a dependent name
     void callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
+    void symbolUsed(const std::string &read);     // the function of the read's symbol under the binding, marked used
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
     // A body over a type pack read again for one length of it (readArity), kept by arityKey: the pack's members
     // packMember(i, m), the function parameter pack as many parameters. `arity_` and `readShift_` hold while it reads.

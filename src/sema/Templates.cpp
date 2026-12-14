@@ -1976,11 +1976,23 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         }
         if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
             p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
+        const std::unordered_map<std::uint32_t, Parser::RangeCalls>::const_iterator range = p_.rangeCalls_.find(id.v);
+        if (k == syntax::Kind::For && range != p_.rangeCalls_.end()) {     // [stmt.ranged]/1: the read's begin, end and iterator operators
+            const std::uint32_t used[5] = { range->second.begin, range->second.end, range->second.ne, range->second.deref, range->second.inc };
+            for (std::uint32_t u : used)
+                if (u != 0 && u < p_.resolvedTable_.size() && p_.resolvedTable_[u].what == Parser::Resolved::Call) symbolUsed(p_.resolvedTable_[u].symbol);
+            continue;
+        }
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Call || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
-        for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
-            if (p_.lookup_.functions_[q].symbol == symbolUnder(r->second.symbol)) { p_.noteUsed(q); break; }
+        symbolUsed(r->second.symbol);
     }
+}
+
+void Templates::symbolUsed(const std::string &read) {
+    const std::string symbol = symbolUnder(read);
+    for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
+        if (p_.lookup_.functions_[q].symbol == symbol) { p_.noteUsed(q); break; }
 }
 
 
@@ -5854,9 +5866,11 @@ std::string Templates::shellApart(const Function &g, const Function &f) const {
         if (params[q].type != f.params()[q].type || params[q].offset != f.params()[q].offset) return "a parameter";
     if (locals.size() != f.locals().size()) return "its locals' count";
     std::map<int, int> serials, back;      // the read numbers its locals as its own; the replay's, one for one
+    // a range-for's own variables (`.rr6`): named by the parser's count, the read's and the replay's apart
+    const auto named = [](const std::string &n) { return n.empty() || n[0] != '.' ? n : n.substr(0, n.find_last_not_of("0123456789") + 1); };
     for (std::size_t q = 0; q < locals.size(); q++) {
         const std::vector< ::Local> &a = locals, &b = f.locals();
-        if (a[q].name != b[q].name || a[q].type != b[q].type || a[q].offset != b[q].offset || a[q].isParam != b[q].isParam ||
+        if (named(a[q].name) != named(b[q].name) || a[q].type != b[q].type || a[q].offset != b[q].offset || a[q].isParam != b[q].isParam ||
             a[q].staticName != b[q].staticName) return "a local";
         if (a[q].scope != b[q].scope) return "a local's block";
         if (a[q].align != b[q].align || a[q].declared != b[q].declared) return "a local's alignment or declared type";
