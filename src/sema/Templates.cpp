@@ -2784,12 +2784,13 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     const bool value = n.count == 1 && i != p_.newFacts_.end() && i->second.init == 1;
     if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || (n.count != 2 && !value)) return false;
     const Parser::NewFacts &f = i->second;
-    if (f.userArgs != 1 || f.array || f.nothrow || (f.init != 2 && !value) || !f.why.empty() || f.symbol.empty() || !f.ctor.empty() ||
-        !f.vectorLoop.empty())
+    if ((f.userArgs != 1 && !f.placed) || f.array || f.nothrow || (f.init != 2 && !value) || !f.why.empty() || f.symbol.empty() ||
+        !f.ctor.empty() || !f.vectorLoop.empty())
         return false;
-    const Type *at = addressUnder(p_.syntaxTree_.child(id, 0), s), *m = substitute(s, f.made).type;
+    // the read's reserved form (`new (backSlot()) T(v)`) took a pointer, which the binding keeps one
+    const Type *at = f.placed ? nullptr : addressUnder(p_.syntaxTree_.child(id, 0), s), *m = substitute(s, f.made).type;
     const Type *u = m != nullptr && !p_.dependentType(m) ? m->unqualified() : nullptr;
-    if (at == nullptr || !at->isPointer() || u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() ||
+    if ((!f.placed && (at == nullptr || !at->isPointer())) || u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() ||
         p_.classAllocator(u, "operatornew") != nullptr)
         return false;
     if (value) return valuePlaced(id, u, deletes);
@@ -2923,7 +2924,7 @@ std::string Templates::placedAfter(const Substituted &s, const std::map<std::uin
         // `new (p) T(std::move(v))` of a class its constructor builds: the read's 'G' lays the replay's guard on both ABIs (step 31a).
         const syntax::NodeId at(d->first);
         const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator f = p_.newFacts_.find(at.v);
-        const bool plain = f != p_.newFacts_.end() && f->second.userArgs == 0;     // `new T(f(v))`, `new T(f(a), b)`: boundClassNew's
+        const bool plain = f != p_.newFacts_.end() && f->second.userArgs == 0 && !f->second.placed;     // `new T(f(v))`, `new T(f(a), b)`: boundClassNew's
         if (d->second.made == nullptr && !(plain ? boundClassNew(at, s, calls, deletes) : boundPlaced(at, s, calls, deletes)))
             return "a 'new' in the body; " + newShape(at, s);
     }
