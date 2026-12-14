@@ -14,14 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: the memory rule's counts against the baseline
-        run: python3 tools/memory-gate --check
-      - name: the Ast and replay residue against the start
-        run: python3 tools/ast-residue --check && python3 tools/replay-residue --check
-      - name: each refusal cited in docs/EXCLUSIONS.md
-        run: python3 tools/exclusions --check docs/EXCLUSIONS.md
-      - name: comment groups under the cap
-        run: make comments
+      - name: the source gates, as run before each commit
+        run: sh tools/source-gates
 
   cases:
     name: cases ${{ matrix.spelling }} ${{ matrix.flags || '-O0' }}
