@@ -3585,6 +3585,7 @@ ExprPtr Parser::unaryNode() {
     if (consume("!")) {
         ExprPtr v = castExpr();
         unaryOperand_ = syn(v);
+        if (unaryOperand_.valid() && dependentOperand(v->type(), false)) scopedChecks_[unaryOperand_.v] = types_.get(Kind::Bool);     // as contextualScalar
         if (ExprPtr call = overloadedUnary("!", v, pos)) return call;
         v = decay(std::move(v));
         v = contextualScalar(std::move(v), pos, "'!'");
