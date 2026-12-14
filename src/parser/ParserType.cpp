@@ -1956,6 +1956,7 @@ int Parser::alignasSpecifier() {
     if ([this] { std::size_t save = at_; bool t = atTypeName(); at_ = save; return t; }()) {
         StorageClass sc;
         const Type *t = declarator(specifiers(&sc), true).type;
+        const Type::DependentLayout laid(readLayout_);     // a read's `alignas(T)`: T's alignment its pattern's, as a member's
         asked = t->align(target_);
     } else {
         asked = constantExpression("an alignment");
