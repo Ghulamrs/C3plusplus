@@ -2533,6 +2533,27 @@ const Type *Templates::fixedLvalueClass(syntax::NodeId id) {
     return !t->isReference() && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? t : nullptr;
 }
 
+// `C::f(a)` the read resolved to a public static member function of a class no binding changes, over arguments none of which
+// is dependent: that function's index; else npos.
+std::size_t Templates::fixedStaticCall(syntax::NodeId call) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::size_t none = Parser::PendingBody::npos();
+    if (st.node(call).count == 0 || st.node(st.child(call, 0)).kind != syntax::Kind::Name) return none;
+    for (std::uint32_t c = 0; c < st.node(call).count; c++)
+        if ((st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0) return none;
+    const std::string &written = st.text(st.child(call, 0));
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
+    if (written.find('<') != std::string::npos || written.rfind("::") == std::string::npos || r == p_.resolutions_.end() ||
+        r->second.what != Parser::Resolved::Call || r->second.hasThis || r->second.indirect || r->second.symbol.empty() ||
+        r->second.type == nullptr || p_.dependentType(r->second.type))
+        return none;
+    for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++) {
+        const Signature &f = p_.lookup_.functions_[q];
+        if (f.symbol == r->second.symbol) return f.isStaticMember && f.access == Access::Public && !f.deleted && !f.variadic ? q : none;
+    }
+    return none;
+}
+
 // `o.m` or `p->m`: `o` a name whose read type is a class, or a pointer to one, that no binding changes - that class, cv kept.
 const Type *Templates::fixedObjectClass(syntax::NodeId member) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -4168,6 +4189,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;     // a static one has no `this` (memberCallOn)
+                    continue;
+                }
+                const std::size_t plainStatic = fixedStaticCall(id);
+                if (plainStatic != Parser::PendingBody::npos()) {     // [temp.nondep]: `Live::everything()`, the read's own choice
+                    (*calls)[id.v] = (*calls)[callee.v] = plainStatic;
                     continue;
                 }
                 const Type *fixed = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member ? fixedObjectClass(callee) : nullptr;
