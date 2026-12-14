@@ -4038,6 +4038,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c)), up[p_.syntaxTree_.child(id, c).v] = id;
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
+        if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty())
+            return "a static local, its object the read's under the pattern's name, which the replay defines under its own";     // [stmt.dcl]/4
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
                 if (functionOf(read) == p_.lookup_.functions_.size()) return "a construct the read bound to a specialization not made, which the replay asks for";

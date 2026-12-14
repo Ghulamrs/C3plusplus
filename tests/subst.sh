@@ -153,7 +153,7 @@ census)
     probe template-subst-member check "-check=templates subst (1): replayed: a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for"
     probe template-subst-mcall check "-check=templates subst (1): replayed: a bound class's virtual member function, which the replay calls through its slot; its callee a member of a bound class through . or ->"
     probe template-subst-fwdclass check "-check=templates subst (1): replayed: an operator, an assignment or a return over a class's object; a return by value, a local or parameter by name (NRVO when a local), its operand a reference of a bound class"
-    probe template-subst-value check "-check=templates subst (2): replayed: a static local over a non-type parameter, its value the read's stand-in"
+    probe template-subst-value check "-check=templates subst (2): replayed: a static local, its object the read's under the pattern's name, which the replay defines under its own"
     probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
     probe template-subst-value check "-check=templates subst (2): replayed: a 'switch' in the body"
     # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
