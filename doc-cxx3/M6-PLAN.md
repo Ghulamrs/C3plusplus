@@ -6181,3 +6181,9 @@ subst.sh 2 failed (the run legs' 6 base cases), ceilings 18 unread in 13 reasons
 identical.sh against m6d-w89's binary under -templates=subst 11,439 compared, 90 differ, all explained (36 the base's four
 cases, 9 each for six new cases the reference refuses or gets wrong); exclusions, comments, memory 89 or below,
 ast-residue 0, replay-residue 0. The GitHub Windows check runs on the push.
+
+**Claude Duet's R5 on Windows after the approval review, 2026-12-14 (C3plusplus-duet, c3-on-w89 at b242c5bc).** F4, F6,
+F7 and O1 mended as above; then 39 commits cut the Windows fallbacks from 1,241 to 431, listed in M8-PLAN's entry of the
+same date. Gates at b242c5bc (x86_64-linux): run.sh the 6 base failures alone; typed.sh 0 failed; subst.sh the run legs'
+6 base cases; identical.sh 225 differ over the same 25 cases; exclusions, comments, memory 89 or below, ast-residue 0,
+replay-residue 0. The look-back review stays with the user.

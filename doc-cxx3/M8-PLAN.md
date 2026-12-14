@@ -17333,3 +17333,15 @@ Fable 5.2's approval review approved 33 of 36 corrections (91.7%). The mending i
 bc740bd6, f7e026d2, 9c6d6782, 4354048e (the cases ceiling 59 -> 38 shapes, self 3 -> 1), 73e37809, a72b09ba.
 cca0ed3d's read of a pack template's body per pack length stays until M8.4's pack expansion, and the template check now
 compares against it.
+
+## R5 by Claude Duet: Windows fallbacks after the approval review (C3plusplus-duet c3-on-w89, 2026-12-13 to 2026-12-14)
+
+39 commits, 16699d2a to b242c5bc, each one more shape made from the read with its own case and its gates in its message.
+13faaef3 drops 6a9f6e96's pair<const K, V> constructor from the key alone, as asked. The Windows census (census-safe.sh,
+back=) goes 1,241 at the mending's tip, 1,217 at 16699d2a, 890 at 13faaef3, 718 at 0984234d, 629 at 9d8a9a71, 495 at
+23b8ef7a, 493 at 7df97d43 and 431 at b242c5bc (members 250, functions 129, member templates 47, defaults 4, constexpr
+ahead 1). Every step keeps check mode clean (no made body differs from the replay's) and the replay sweep (REF_FLAGS=""
+against -templates=subst on one binary) at the same content set. Left: functional's explicit-argument pack calls (M8.4),
+vector's placement new of classes with destructors, unordered_set's iterator conversion for operator!= (patch
+cast-temporary-wip-2026-12-13.diff), made calls that fill default arguments (unordered_map's V()), OptCore.h:273's
+conditional with class temporaries in both arms, and about twenty single shapes.
