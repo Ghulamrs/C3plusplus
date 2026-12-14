@@ -1522,6 +1522,8 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     return std::string();
 }
 
+static bool derivesFromClass(const Type *cls, const Type *want);
+
 // Overload::bestViable over `set` for the bound argument types (an lvalue as a reference): a class candidate is ranked with the
 // rest - a non-const `C &` binds no temporary ([dcl.init.ref]/5), so a scalar reaches it by no converting constructor, nor does a
 // `C` its own class; any other asks one, which the read does not. `what` names the call in the reason.
@@ -1542,8 +1544,11 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
                 (f.params[q]->isReference() && !f.params[q]->isRValueReference() && !f.params[q]->referent()->isConst()))
                 continue;
             if (given[q]->unqualified()->isStructOrUnion() && noConversion(given[q], c)) { unviable = true; break; }
-            if (given[q]->unqualified()->isStructOrUnion())
+            // `insert(value_type(a, b))` beside `insert(const pair<K, V> &)`: reached by a constructor alone, its templates made in a door's walk
+            if (given[q]->unqualified()->isStructOrUnion() &&
+                (derivesFromClass(given[q], c) || (!noOneArgumentTemplate(c) && returnsConverted_ == nullptr) || !noConversionFunction(given[q], c)))
                 return what + " beside a candidate over a class that takes a temporary, whose converting constructors the read does not ask";
+            if (given[q]->unqualified()->isStructOrUnion()) continue;
             if (!noOneArgumentTemplate(c, true))
                 return what + " beside a candidate over a class that takes a temporary of a scalar, whose constructor templates the read does not ask";
         }
@@ -1556,7 +1561,15 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             a.lvalue = argTypes[q]->isReference();
             a.nullConstant = how.nulls != nullptr && (*how.nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
             const RankedArgument bare = a;
-            a.constructs = [this, bare, &constructs](const Type *to) { const bool r = readConstructs(to, bare); constructs = constructs || r; return r; };
+            const Type *g = given[q];
+            a.constructs = [this, bare, g, &constructs](const Type *to) {
+                // the replay's convertingConstructor makes the constructor templates that deduce for a class argument first
+                if (g->unqualified()->isStructOrUnion() && returnsConverted_ != nullptr)
+                    instantiateConstructorTemplates(to->unqualified(), std::vector<const Type *>(1, g), 0);
+                const bool r = readConstructs(to, bare);
+                constructs = constructs || r;
+                return r;
+            };
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank), built.push_back(constructs);
@@ -1623,7 +1636,6 @@ bool Templates::noOneArgumentTemplate(const Type *c, bool scalar) const {
     return true;
 }
 
-static bool derivesFromClass(const Type *cls, const Type *want);
 
 // [over.best.ics]: g is no class derived from c, c has no constructor template of one argument and no non-explicit constructor of one
 // argument but its copy or move, and neither g nor a base of g has a conversion function - so no sequence reaches a `c` from a `g`.
@@ -1636,6 +1648,12 @@ bool Templates::noConversion(const Type *g, const Type *c) const {
         if (f.isExplicit || f.params.empty() || p_.overload_.leastArguments(f) > 1) continue;
         if ((f.params[0]->isReference() ? f.params[0]->referent() : f.params[0])->unqualified() != c) return false;
     }
+    return noConversionFunction(g, c);
+}
+
+// Neither g nor a base of g has a conversion function, nor one of its templates, that gives c or a class derived from c.
+bool Templates::noConversionFunction(const Type *g, const Type *c) const {
+    g = g->unqualified(), c = c->unqualified();
     std::set<std::string> tags;
     for (std::vector<const Type *> work(1, g); !work.empty(); ) {
         const Type *t = work.back()->unqualified();
