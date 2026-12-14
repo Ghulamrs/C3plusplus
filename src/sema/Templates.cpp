@@ -3802,6 +3802,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) was = u->second, u = up.find(u->second.v);
         for (std::uint32_t c = 1; u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Call && c < p_.syntaxTree_.node(u->second).count; c++)
             if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c - 1, call = u->second;
+        for (std::uint32_t c = 0; u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Var && c < p_.syntaxTree_.node(u->second).count; c++)
+            if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `lock_guard<mutex> h(this->m_)`: its constructor's
         return call;
     };
     for (int pass = 1; pass <= 2; pass++)
