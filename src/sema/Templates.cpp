@@ -1984,7 +1984,8 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
             continue;
         }
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (p_.syntaxTree_.node(id).kind != syntax::Kind::Call || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
+        // a call, or `v[i]` over a class no binding changes: the read's operator[] ([over.sub])
+        if ((k != syntax::Kind::Call && k != syntax::Kind::Subscript) || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
         symbolUsed(r->second.symbol);
     }
 }
