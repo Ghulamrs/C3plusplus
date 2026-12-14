@@ -2016,7 +2016,7 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
 }
 
 // [temp.nondep]: what the read bound at a construct no binding changes - `v[i]`, `a + b`, `!a`, `a = b` over a class
-// ([over.sub], [over.match.oper]).
+// ([over.sub], [over.match.oper]), `it->m`'s operator-> hops ([over.ref]) and a class value's conversion function ([class.conv.fct]).
 std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
     std::vector<std::string> chosen;
     const syntax::Kind k = p_.syntaxTree_.node(id).kind;
@@ -2024,6 +2024,12 @@ std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
     if ((k == syntax::Kind::Subscript || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
          k == syntax::Kind::Assign) && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && !r->second.symbol.empty())
         chosen.push_back(r->second.symbol);
+    const std::unordered_map<std::uint32_t, std::vector<std::uint32_t> >::const_iterator a = p_.arrowCalls_.find(id.v);
+    for (std::size_t h = 0; a != p_.arrowCalls_.end() && h < a->second.size(); h++)
+        if (a->second[h] < p_.resolvedTable_.size() && p_.resolvedTable_[a->second[h]].what == Parser::Resolved::Call) chosen.push_back(p_.resolvedTable_[a->second[h]].symbol);
+    const std::unordered_map<std::uint32_t, std::uint32_t>::const_iterator c = p_.conversionCalls_.find(id.v);
+    if (c != p_.conversionCalls_.end() && c->second < p_.resolvedTable_.size() && p_.resolvedTable_[c->second].what == Parser::Resolved::Call)
+        chosen.push_back(p_.resolvedTable_[c->second].symbol);
     return chosen;
 }
 
@@ -4034,7 +4040,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
-                if (functionOf(read) == p_.lookup_.functions_.size()) return "an operator the read bound to a specialization not made, which the replay asks for";
+                if (functionOf(read) == p_.lookup_.functions_.size()) return "a construct the read bound to a specialization not made, which the replay asks for";
         if (pass == 1) {
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
