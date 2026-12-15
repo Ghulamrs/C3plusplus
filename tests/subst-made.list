@@ -168,6 +168,8 @@ template-subst-scalar-meminit-with-base x86_64-linux 45 class: made from the rea
 template-subst-scalar-meminit-with-base x86_64-linux 82 member: substituted with no replay
 template-subst-scalar-meminit-with-base x86_64-windows 45 class: made from the read with no replay
 template-subst-scalar-meminit-with-base x86_64-windows 82 member: substituted with no replay
+template-subst-sizeof-beside-folded-static x86_64-linux 9 member: substituted with no replay
+template-subst-sizeof-beside-folded-static x86_64-windows 9 member: substituted with no replay
 template-subst-static-folded-under-binding x86_64-linux 1 substituted with no replay
 template-subst-static-folded-under-binding x86_64-linux 18 class: made from the read with no replay
 template-subst-static-folded-under-binding x86_64-linux 51 member: substituted with no replay

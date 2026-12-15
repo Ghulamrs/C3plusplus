@@ -17345,3 +17345,10 @@ against -templates=subst on one binary) at the same content set. Left: functiona
 vector's placement new of classes with destructors, unordered_set's iterator conversion for operator!= (patch
 cast-temporary-wip-2026-12-13.diff), made calls that fill default arguments (unordered_map's V()), OptCore.h:273's
 conditional with class temporaries in both arms, and about twenty single shapes.
+
+## R5 by Claude Duet: Windows fallbacks after the four mended fixes (C3plusplus-duet c3-on-w89, from 2026-12-15)
+
+From af1e475e, each commit one more shape made from the read, with its own case, its subst-made.list count and its
+gates in its message. The Windows census (census-safe.sh, back=): 443 at af1e475e, 427 at 1f2dff2c (a const lvalue's
+copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()` of a class), 386 at the next (a
+`sizeof(T)` beside a static the class folds from it, deque's block size, folded again under the binding).

@@ -10143,7 +10143,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         }
         if (!apart.empty()) {
             const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(id.v);
-            const bool folded = p_.keywordValues_.count(id.v) != 0 || p_.caseFacts_.count(id.v) != 0 ||
+            // a `sizeof(T)` sizedUnder gives is folded again under the binding (Typer::recordDiffers), no value of the read's
+            const bool folded = (p_.keywordValues_.count(id.v) != 0 && sizedUnder(s, id) == nullptr) || p_.caseFacts_.count(id.v) != 0 ||
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
                                 (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray()) ||
                                 (!own && names(p_.syntaxTree_.text(id)));
