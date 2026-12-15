@@ -1749,7 +1749,7 @@ bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &
         pp.noteMissing(&missing);
         src.reset(new Source(pp.run()));
     } catch (const CompileFailed &) {
-        std::printf("%s: the compiler refused the unit before any check could run\n", input.c_str());
+        std::fprintf(stderr, "%s: the compiler refused the unit before any check could run\n", input.c_str());
         return false;
     }
     src->setKeepGoing(keepGoing_);
@@ -1778,7 +1778,7 @@ bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &
         f.refused = !parsed;
         if (!library(f.file) || f.defined) functions.push_back(f);
     }
-    if (!parsed) std::printf("%s: the compiler refused part of the unit; the findings are of what it read\n", input.c_str());
+    if (!parsed) std::fprintf(stderr, "%s: the compiler refused part of the unit; the findings are of what it read\n", input.c_str());
     return parsed;
 }
 

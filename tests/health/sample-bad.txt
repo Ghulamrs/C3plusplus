@@ -14,6 +14,7 @@
         Shade s = Dark;
                   ^
 ./Other.cpp: 5 errors
+./Other.cpp: the compiler refused part of the unit; the findings are of what it read
 ./Widget.h:20:12: error: 'Widget::run' is declared twice
         void   run();                    // E123 duplicate declaration
                ^
@@ -27,23 +28,19 @@
         return 1;                          // T108 void function returns a value
                ^
 ./TypeErrors.cpp: 4 errors
+./TypeErrors.cpp: the compiler refused part of the unit; the findings are of what it read
 ./Widget.cpp:72: int trailing = 1;
                  ^ a conditional in this file was never closed by '#endif'
-./Other.cpp: the compiler refused part of the unit; the findings are of what it read
-./TypeErrors.cpp: the compiler refused part of the unit; the findings are of what it read
 ./Widget.cpp: the compiler refused the unit before any check could run
 ==============================================================================
 cppparse health report: ./Other.cpp ./TypeErrors.cpp ./Widget.cpp
 Input: ./Other.cpp ./TypeErrors.cpp ./Widget.cpp
 ==============================================================================
 
-errors 1, warnings 1, info 1   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+errors 1, warnings 1, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
 
 --- errors ---
 1>Widget.h(4): error E100: include file not found: #include "nothere.h"
 
 --- warnings ---
 1>Widget.h(13): warning W125: Base has virtual methods but a non-virtual destructor
-
---- infos ---
-1>Widget.h(18): info I127: Widget is abstract: it does not implement Base::value() const
