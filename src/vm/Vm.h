@@ -72,7 +72,8 @@ struct VFunc {
 struct Image {
     std::vector<VFunc> functions;
     std::vector<std::uint8_t> data;          // static data, placed at kDataBase
-    int entry = -1, init = -1;
+    int entry = -1;
+    std::vector<int> inits;                  // each unit's dynamic initialisation, in the units' order
     int word = 8;
     std::string refused;                     // the image could not be made at all, and why
     // The C++ runtime's data the unit names and does not define (a type_info's vtable, a builtin's type_info): stubs, by symbol.
@@ -87,8 +88,10 @@ const long long kDataBase = 4096;
 // The C library's stdin, stdout and stderr: a word of data each holding kFileBase + 16 x (0, 1, 2), never in memory.
 const std::uint64_t kFileBase = 0x7e000000ULL;
 
-// The module made into an image, its data laid out by `target`.
-Image translate(const ir::Module &m, const TypeTable &types, const Target &target);
+// A translation unit's -O0 module and the table its types are in.
+struct Unit { const ir::Module *module; const TypeTable *types; };
+// The units linked into one image, in the order given, their data laid out by `target`.
+Image translate(const std::vector<Unit> &units, const Target &target);
 // Runs the image's main; `status` is the program's exit status, false with `why` for a refusal or a trap.
 bool run(const Image &image, int &status, std::string &why);
 
