@@ -139,6 +139,7 @@
     <ClCompile Include="..\src\optimizer\Optimizer.cpp" />
     <ClCompile Include="..\src\sema\Classes.cpp" />
     <ClCompile Include="..\src\sema\Constexpr.cpp" />
+    <ClCompile Include="..\src\sema\HealthChecks.cpp" />
     <ClCompile Include="..\src\sema\Linkage.cpp" />
     <ClCompile Include="..\src\sema\Lookup.cpp" />
     <ClCompile Include="..\src\sema\Overload.cpp" />
@@ -232,6 +233,7 @@
     <ClInclude Include="..\src\sema\ConstArith.h" />
     <ClInclude Include="..\src\sema\Constexpr.h" />
     <ClInclude Include="..\src\sema\Entities.h" />
+    <ClInclude Include="..\src\sema\HealthChecks.h" />
     <ClInclude Include="..\src\sema\Linkage.h" />
     <ClInclude Include="..\src\sema\Lookup.h" />
     <ClInclude Include="..\src\sema\Overload.h" />

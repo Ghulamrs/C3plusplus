@@ -74,6 +74,7 @@
 		CD768E1153CBE125A833A3CB /* Optimizer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7CF20FDF7FFDEBE6904EB30C /* Optimizer.cpp */; };
 		D736252A11FBDE5075954A12 /* Classes.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8338456DF5FB4056E77ED590 /* Classes.cpp */; };
 		BF63A631D74BFCE907DCBADA /* Constexpr.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A054868FB80953B28380DCA0 /* Constexpr.cpp */; };
+		6993FC4854A1A29873CD4218 /* HealthChecks.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6966F288C6E217C5A04D996F /* HealthChecks.cpp */; };
 		8D03F5F23BAD4ADD0D8535ED /* Linkage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DBAE2C24402373FC3DF070FD /* Linkage.cpp */; };
 		787F8F9C60269056BA70C19D /* Lookup.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9C38551AFE19A2162E2761D9 /* Lookup.cpp */; };
 		96EF0B449B50CCA4A7E75242 /* Overload.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B18EAE2C265DF27E5A3EE324 /* Overload.cpp */; };
@@ -181,6 +182,7 @@
 		7CF20FDF7FFDEBE6904EB30C /* Optimizer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Optimizer.cpp; path = "../src/optimizer/Optimizer.cpp"; sourceTree = "<group>"; };
 		8338456DF5FB4056E77ED590 /* Classes.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Classes.cpp; path = "../src/sema/Classes.cpp"; sourceTree = "<group>"; };
 		A054868FB80953B28380DCA0 /* Constexpr.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Constexpr.cpp; path = "../src/sema/Constexpr.cpp"; sourceTree = "<group>"; };
+		6966F288C6E217C5A04D996F /* HealthChecks.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = HealthChecks.cpp; path = "../src/sema/HealthChecks.cpp"; sourceTree = "<group>"; };
 		DBAE2C24402373FC3DF070FD /* Linkage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Linkage.cpp; path = "../src/sema/Linkage.cpp"; sourceTree = "<group>"; };
 		9C38551AFE19A2162E2761D9 /* Lookup.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Lookup.cpp; path = "../src/sema/Lookup.cpp"; sourceTree = "<group>"; };
 		B18EAE2C265DF27E5A3EE324 /* Overload.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = Overload.cpp; path = "../src/sema/Overload.cpp"; sourceTree = "<group>"; };
@@ -272,6 +274,7 @@
 		849BE61692447D4B9BD79E5D /* ConstArith.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ConstArith.h; path = "../src/sema/ConstArith.h"; sourceTree = "<group>"; };
 		4127EF3A60BCE6796E2E6FDE /* Constexpr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Constexpr.h; path = "../src/sema/Constexpr.h"; sourceTree = "<group>"; };
 		050824B9DD66E3ED9DA6151B /* Entities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Entities.h; path = "../src/sema/Entities.h"; sourceTree = "<group>"; };
+		64CEB13E15356235175F7B61 /* HealthChecks.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = HealthChecks.h; path = "../src/sema/HealthChecks.h"; sourceTree = "<group>"; };
 		28ADC71E06631963B61B2286 /* Linkage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Linkage.h; path = "../src/sema/Linkage.h"; sourceTree = "<group>"; };
 		0D12085238A5023495A514C3 /* Lookup.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Lookup.h; path = "../src/sema/Lookup.h"; sourceTree = "<group>"; };
 		E67D228B2BBBEBAD76FF0055 /* Overload.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Overload.h; path = "../src/sema/Overload.h"; sourceTree = "<group>"; };
@@ -528,6 +531,8 @@
 				A054868FB80953B28380DCA0 /* Constexpr.cpp */,
 				4127EF3A60BCE6796E2E6FDE /* Constexpr.h */,
 				050824B9DD66E3ED9DA6151B /* Entities.h */,
+				6966F288C6E217C5A04D996F /* HealthChecks.cpp */,
+				64CEB13E15356235175F7B61 /* HealthChecks.h */,
 				DBAE2C24402373FC3DF070FD /* Linkage.cpp */,
 				28ADC71E06631963B61B2286 /* Linkage.h */,
 				9C38551AFE19A2162E2761D9 /* Lookup.cpp */,
@@ -676,6 +681,7 @@
 				CD768E1153CBE125A833A3CB /* Optimizer.cpp in Sources */,
 				D736252A11FBDE5075954A12 /* Classes.cpp in Sources */,
 				BF63A631D74BFCE907DCBADA /* Constexpr.cpp in Sources */,
+				6993FC4854A1A29873CD4218 /* HealthChecks.cpp in Sources */,
 				8D03F5F23BAD4ADD0D8535ED /* Linkage.cpp in Sources */,
 				787F8F9C60269056BA70C19D /* Lookup.cpp in Sources */,
 				96EF0B449B50CCA4A7E75242 /* Overload.cpp in Sources */,

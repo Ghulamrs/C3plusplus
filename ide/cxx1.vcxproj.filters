@@ -91,6 +91,7 @@
     <ClCompile Include="..\src\optimizer\Optimizer.cpp"><Filter>Source Files\optimizer</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Classes.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Constexpr.cpp"><Filter>Source Files\sema</Filter></ClCompile>
+    <ClCompile Include="..\src\sema\HealthChecks.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Linkage.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Lookup.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Overload.cpp"><Filter>Source Files\sema</Filter></ClCompile>
@@ -184,6 +185,7 @@
     <ClInclude Include="..\src\sema\ConstArith.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Constexpr.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Entities.h"><Filter>Header Files\sema</Filter></ClInclude>
+    <ClInclude Include="..\src\sema\HealthChecks.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Linkage.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Lookup.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Overload.h"><Filter>Header Files\sema</Filter></ClInclude>
