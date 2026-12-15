@@ -6139,6 +6139,6 @@ order (R2.1 ranks tms6747 second, the user's 2026-12-11 order is Windows, Linux,
 **Older gaps met while mending, not fixed.** `static const bool v = sizeof(T) > 4;` read inside template arguments; SFINAE
 of a default template argument under subst; a class argument through a constructor template where the class has a
 destructor; `v(V())` as the mem-initialiser of an aggregate with member initialisers in a class template; the read's refusal
-of a range-for over a dependent class; `const int x = 1/0;` refused where clang only warns; UBSan in the compiler itself,
-a left shift of a negative value at Classes.cpp:1010 (26 virtual-base cases) and the negation of LLONG_MIN at Mir.cpp:61
-(longlong-shift-runtime-count).
+of a range-for over a dependent class; `const int x = 1/0;` refused where clang only warns. (UBSan in the compiler itself,
+Classes.cpp:1010 and Mir.cpp:61, was fixed 2026-12-15 with the two faults behind them; CLAUDE-history, "UBSan in the
+compiler itself".)

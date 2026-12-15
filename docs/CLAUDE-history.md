@@ -15621,3 +15621,24 @@ things M8.6 deletes. The owner's sixth decision of the restart made the count a 
   parameter to a parameter, or the read's door.
 - **What must not change**: no emitted byte with or without the flag (identical.sh), no `.templates` record (the lines
   print only under the flag), and the counters add no token index and no jump of their own.
+
+## UBSan in the compiler itself: four undefined operations, none of them in the output, 2026-12-15
+
+The mending of 2026-12-13 left two UBSan reports in `cxx3.exe` (M6-PLAN, "Older gaps met while mending"). A build of
+`src/` with `-fsanitize=undefined -fno-sanitize-recover=undefined` (g++ 13.3, x86_64-linux, at eb576426) reproduced both
+and, once they were fixed, found two more that the first ones had stopped the run in front of:
+- `Classes.cpp:1010`, Itanium's `__vmi_class_type_info`: a virtual base's offset word is `(where << 8) | flags`, and
+  `where` is the negative `vbase_offset` slot. Now `where * 256 | flags`.
+- `Mir.cpp:61`, `MOperand::from`: an immediate's magnitude `uimm` negated as `-static_cast<long long>(uimm)`, which is
+  `-LLONG_MIN` for `0x8000000000000000`. Now `static_cast<long long>(0ULL - uimm)`, the inverse of `Spelling.h:80`.
+- `OptEffects.cpp`, `wideOf`: after `renameToPseudos` a memory operand's base or index can be a pseudo (id >= 64), and
+  `bit(id)` shifted past the word. `readsOf` beside it already guarded `id < kPhysical`; `wideOf` now does too.
+- `Inliner.cpp:26`, the site order: `growth << loopDepth`, and growth is negative when a callee is smaller than its call.
+  Now a multiply by `1L << loopDepth`, still in `long` so each host's arithmetic (cl's 32-bit `long`) is what it was.
+
+**What must not change**: every emitted byte. `tools/identical.sh` against eb576426's binary, both built here with the same
+flags: 11,403 compared, 0 differ (x86_64-linux, x86_64-windows both spellings, -O0/-O1/-O2) and 7,602 compared, 0 differ
+(arm64-darwin, tms6747). The UBSan build over all 1,646 cases, x86_64-linux and x86_64-windows at -O0 and -O2, arm64-darwin
+and tms6747 at -O0 and -O2: 0 reports. This container's g++ 13.3 refuses `Masm.cpp:313` and `:319` under
+`-Wdangling-reference` at eb576426 already; both sides were built with `-Wno-dangling-reference` for the comparison, and
+the warning is not this change's.

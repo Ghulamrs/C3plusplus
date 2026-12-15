@@ -58,7 +58,7 @@ MOperand MOperand::from(const Op &o) {
         x.kind = Immediate;
         x.numeric = o.immNumeric;
         if (o.immNumeric)
-            x.value = o.immNeg ? -static_cast<long long>(o.uimm) : static_cast<long long>(o.uimm);
+            x.value = static_cast<long long>(o.immNeg ? 0ULL - o.uimm : o.uimm);  // LLONG_MIN's magnitude
         else x.text = std::string(o.text);
         x.unsignedSpelling = o.immNumeric && !o.immNeg && x.value < 0;
         // `immText("8")` is a number too, when it spells back the same.

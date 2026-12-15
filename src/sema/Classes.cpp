@@ -1007,7 +1007,7 @@ std::string Classes::emitClassTypeInfo(const Type *cls, const std::string &tag,
                 flags |= 1;
                 where = itaniumVbaseOffsetSlot(cls, bases[i].type);
             }
-            pieces.push_back(GlobalPiece{ at + w, w, (where << 8) | flags,
+            pieces.push_back(GlobalPiece{ at + w, w, where * 256 | flags,  // a shift of a negative is UB
                                           std::string() });
             at += 2 * w;
         }
