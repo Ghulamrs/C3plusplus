@@ -1,4 +1,3 @@
-### ./Other.cpp
 ./Widget.h:20:12: error: 'Widget::run' is declared twice
         void   run();                    // E123 duplicate declaration
                ^
@@ -15,17 +14,6 @@
         Shade s = Dark;
                   ^
 ./Other.cpp: 5 errors
-==============================================================================
-cppparse health report: ./Other.cpp
-Input: ./Other.cpp
-==============================================================================
-
-errors 1, warnings 0, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
-
---- errors ---
-1>Widget.h(4): error E100: include file not found: #include "nothere.h"
-./Other.cpp: the compiler refused part of the unit; the findings are of what it read
-### ./TypeErrors.cpp
 ./Widget.h:20:12: error: 'Widget::run' is declared twice
         void   run();                    // E123 duplicate declaration
                ^
@@ -39,17 +27,17 @@ errors 1, warnings 0, info 0   (E = will not compile or link, W = likely bug or 
         return 1;                          // T108 void function returns a value
                ^
 ./TypeErrors.cpp: 4 errors
+./Widget.cpp:72: int trailing = 1;
+                 ^ a conditional in this file was never closed by '#endif'
+./Other.cpp: the compiler refused part of the unit; the findings are of what it read
+./TypeErrors.cpp: the compiler refused part of the unit; the findings are of what it read
+./Widget.cpp: the compiler refused the unit before any check could run
 ==============================================================================
-cppparse health report: ./TypeErrors.cpp
-Input: ./TypeErrors.cpp
+cppparse health report: ./Other.cpp ./TypeErrors.cpp ./Widget.cpp
+Input: ./Other.cpp ./TypeErrors.cpp ./Widget.cpp
 ==============================================================================
 
 errors 1, warnings 0, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
 
 --- errors ---
 1>Widget.h(4): error E100: include file not found: #include "nothere.h"
-./TypeErrors.cpp: the compiler refused part of the unit; the findings are of what it read
-### ./Widget.cpp
-./Widget.cpp:72: int trailing = 1;
-                 ^ a conditional in this file was never closed by '#endif'
-./Widget.cpp: the compiler refused the unit before any check could run

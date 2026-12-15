@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace sema { struct HealthFinding; struct HealthFunction; }
+
 class Driver {
 public:
     // After run() returned 0: whether to say so - a compile was begun and -nologo was not given.
@@ -76,7 +78,8 @@ private:
     bool parseArguments(int argc, char **argv);
 
     bool compile(const Job &job);
-    bool health(const std::string &input);      // --health: cppparse's checks of one unit, its text report on stdout (M8.8)
+    // --health: cppparse's checks of one unit, its findings and functions added to the project's (M8.8)
+    bool health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions);
 
     bool runJobs();
     unsigned threadCount() const;

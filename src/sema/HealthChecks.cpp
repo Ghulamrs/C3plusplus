@@ -184,17 +184,64 @@ std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &
         const auto &n = tree.node(NodeId(static_cast<std::uint32_t>(i)));
         if (n.kind == Kind::Function && !n.dead && !n.pattern) c.function(NodeId(static_cast<std::uint32_t>(i)));
     }
-    std::stable_sort(out.begin(), out.end(), [](const HealthFinding &a, const HealthFinding &b) {
-        return a.severity != b.severity ? a.severity < b.severity : a.file != b.file ? a.file < b.file : a.line < b.line;
-    });
     return out;
 }
 
-std::string healthReport(const std::string &input, const std::vector<HealthFinding> &findings) {
+void healthFunctions(const syntax::Tree &tree, const Source &src, std::vector<HealthFunction> &out) {
+    for (std::size_t i = 1; i <= tree.size(); ++i) {
+        const NodeId id(static_cast<std::uint32_t>(i));
+        const auto &n = tree.node(id);
+        if (n.kind != Kind::Function || n.dead || n.pattern || n.hasParent) continue;
+        HealthFunction f;
+        f.name = tree.text(id); f.arity = 0; f.defined = false; f.refused = false;
+        for (std::uint32_t k = 0; k < n.count; ++k) {
+            const NodeId c = tree.child(id, k);
+            if (tree.node(c).kind == Kind::Block) f.defined = true;
+            if (tree.node(c).kind != Kind::Var || f.defined) continue;
+            f.params += (f.arity++ != 0 ? ", " : "") + tree.text(c);
+        }
+        const Source::Place p = src.locate(n.loc);
+        f.line = p.line;
+        f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < src.files().size() ? src.files()[static_cast<std::size_t>(p.file)] : std::string();
+        out.push_back(f);
+    }
+}
+
+// A declaration is defined where any unit defines its name, unqualified, with as many parameters: the parser's
+// descriptions of a parameter's type are not the ones written, and a namespace qualifies one spelling and not the other.
+// A refused unit's bodiless function may be a definition whose body was refused: it counts as one.
+std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &functions) {
+    std::set<std::string> defined, seen;
+    auto key = [](const HealthFunction &f) {
+        const std::size_t colon = f.name.rfind(':');
+        return (colon == std::string::npos ? f.name : f.name.substr(colon + 1)) + "/" + std::to_string(f.arity);
+    };
+    for (const HealthFunction &f : functions) if (f.defined || f.refused) defined.insert(key(f));
+    std::vector<HealthFinding> out;
+    for (const HealthFunction &f : functions) {
+        if (f.defined || defined.count(key(f)) != 0 || !seen.insert(f.file + ":" + std::to_string(f.line)).second) continue;
+        HealthFinding h;
+        h.severity = 1; h.code = "W133"; h.file = f.file; h.line = f.line;
+        h.message = f.name + "(" + f.params + ") is declared but no definition was found";
+        out.push_back(h);
+    }
+    return out;
+}
+
+std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings) {
+    std::stable_sort(findings.begin(), findings.end(), [](const HealthFinding &a, const HealthFinding &b) {
+        return a.severity != b.severity ? a.severity < b.severity : a.file != b.file ? a.file < b.file : a.line != b.line ?
+               a.line < b.line : a.code != b.code ? a.code < b.code : a.message < b.message;
+    });
+    findings.erase(std::unique(findings.begin(), findings.end(), [](const HealthFinding &a, const HealthFinding &b) {
+        return a.code == b.code && a.file == b.file && a.line == b.line && a.message == b.message;
+    }), findings.end());
     static const char *const names[] = { "error", "warning", "info" };
     int counts[3] = { 0, 0, 0 };
     for (const HealthFinding &f : findings) counts[f.severity]++;
     const std::string rule(78, '=');
+    std::string input;
+    for (const std::string &in : inputs) input += (input.empty() ? "" : " ") + in;
     std::string s = rule + "\ncppparse health report: " + input + "\nInput: " + input + "\n" + rule + "\n\n";
     s += "errors " + std::to_string(counts[0]) + ", warnings " + std::to_string(counts[1]) + ", info " + std::to_string(counts[2]) +
          "   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)\n";

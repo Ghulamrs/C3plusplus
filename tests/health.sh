@@ -1,28 +1,26 @@
 #!/bin/sh
-# `cxx3 --health` (M8.8) over cppparse's examples, each source's report held against the one recorded.
+# `cxx3 --health` (M8.8) over cppparse's examples, each example's one report held against the one recorded.
 #
-#   tests/health.sh [examples-dir]            compare; the directory defaults to $HEALTH_EXAMPLES, else ../cpp/examples
-#   tests/health.sh --record [examples-dir]   keep today's reports as tests/health/<example>.txt
+#   tests/health.sh            compare
+#   tests/health.sh --record   keep today's reports as tests/health/<example>.txt
 #
-# The recorded reports are R1.2's measure (M8-PLAN open question 4: the first number is the baseline). cppparse's own
-# report on the same example is the oracle; doc-cxx3/M8-PLAN-health.md keeps the row-by-row comparison.
-# Where no examples directory exists the suite says so and passes nothing.
+# An example is read from tests/health/<example>/ (sample: cppparse's own, its sources brought in, LF endings), else
+# from $HEALTH_EXAMPLES/<example> (sample-bad), else it is skipped and said so. All of an example's .cpp files are one
+# --health run, so one report (M8-PLAN open question 5). cppparse's own report on sample, tests/health/sample.cppparse.txt,
+# is the oracle; doc-cxx3/M8-PLAN-health.md keeps the row-by-row comparison.
 cd "$(dirname "$0")/.."
 record=0
 if [ "${1:-}" = --record ]; then record=1; shift; fi
-dir=${1:-${HEALTH_EXAMPLES:-../cpp/examples}}
 CXX1=${CXX1:-$PWD/cxx3.exe}
-if [ ! -d "$dir" ]; then echo "health: no examples at $dir - skipped, not passed"; exit 0; fi
-mkdir -p tests/health tests/out-health
+case "$CXX1" in /*) ;; *) CXX1=$PWD/$CXX1 ;; esac     # the runs are made from inside each example
+mkdir -p tests/out-health
 failed=0; checked=0; findings=0
 for ex in sample sample-bad; do
-    [ -d "$dir/$ex" ] || { echo "health: $ex missing under $dir"; failed=$((failed + 1)); continue; }
-    out=tests/out-health/$ex.txt
-    : > "$out"
-    for f in $(cd "$dir/$ex" && find . -name '*.cpp' ! -name '._*' | sort); do
-        echo "### $f" >> "$out"
-        (cd "$dir/$ex" && "$CXX1" -I. -Iinclude --health "$f") >> "$out" 2>&1
-    done
+    dir=tests/health/$ex
+    [ -d "$dir" ] || dir=${HEALTH_EXAMPLES:-/nonexistent}/$ex
+    [ -d "$dir" ] || { echo "health: $ex not found (HEALTH_EXAMPLES unset or without it) - skipped, not passed"; continue; }
+    out=$PWD/tests/out-health/$ex.txt
+    (cd "$dir" && "$CXX1" -I. -Iinclude --health $(find . -name '*.cpp' ! -name '._*' | sort)) > "$out" 2>&1
     n=$(grep -c '^1>' "$out")
     findings=$((findings + n))
     checked=$((checked + 1))

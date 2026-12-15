@@ -70,3 +70,57 @@ basic_string<char> &' and this is 'const char *'". clang accepts it; a wrong ref
 **Owed:** names/Windows checks do not apply (no case added); `--health` on Windows and the Mac is unrun (no Windows
 box); the class and project rules; W140/W141 need the return type on the `function` syntax node; the qualified name
 cppparse prints (`Base::~Base` - the syntax node holds `~Base`).
+
+## 2026-12-15 - the second slice: one report over several units, W133, the sample in the tree, `make test`
+
+**Open question 5, decided: every input of one `--health` run is one project, and gets one report.** cppparse reads a
+project (`.vcxproj`, a directory) and reports once; `cxx3 --health a.cpp b.cpp` now does the same - each unit is
+preprocessed and parsed alone (its refusals on stderr as before), the findings are pooled, a row two units both
+produce (a header's, read twice) is written once, and the project rules run over every unit's functions after the
+last. The report's `Input:` line names the inputs. Reports per unit are `--health` run once per file.
+
+**W133 ported** (`healthFunctions`, `healthProject`): a function declared at namespace scope that no unit defines.
+The tree holds a `function` root for every namespace-scope declaration and definition (an in-class member is a root
+only where its body is written in the class - the probe's dump, below). Two simplifications, both towards fewer rows:
+a declaration is defined where any unit defines the same unqualified name with as many parameters (the parser
+describes a parameter's type, `const struct Account &`, not as written, and a namespace member's definition is
+spelled `geom::f` where its declaration is `f`); and a bodiless function of a unit the compiler refused in part
+counts as a definition, since under `-keep-going` a definition whose body was refused keeps no `block` (sample-bad
+gave three such false rows before this). The message prints the parser's parameter descriptions, not cppparse's text.
+
+**W132, W126 and the class rules (W125, W128, I127, W122) cannot be ported inside this lane's split.** An in-class
+member declaration without a body makes no syntax node (`-dump=syntax` of `boxkit/m8h2-probes/proj.cpp`: `S(double)`
+and `area() const` absent, `inl()` present), `Type.h` keeps a class's data members and statics but no methods and no
+declaration positions, and the one table that has them - `sema::Lookup::functions_`, each `Signature` with `owner`,
+`defined`, `pos`, `isVirtual`, `access` - is private to `Parser` (`lookup_`). One read-only accessor in
+`src/parser/Parser.h` (e.g. `const std::vector<sema::Signature> &functionTable() const`) would serve W132, W125, W128
+and I127; `StaticMember` would need a declaration position for W126. **Owed: that accessor, by whoever owns
+`src/parser/`.** W140/W141 stay owed to the parser too (the return type on the `function` node).
+
+**THE MEASURE, re-measured at 411b2155 + this slice on Linux (g++):** cppparse's report on `examples/sample` has
+**23 rows; `cxx3 --health` agrees with 2** (E100 `src/main.cpp(9)`, W151 `src/main.cpp(25)`), unchanged, and writes
+no row cppparse lacks (W133 reports none on the sample, as cppparse). The 21 others, re-read this slice:
+- T190 x18: cppparse's own compiler's subset; no cxx3 counterpart.
+- W132 `Shape.h(83)` and `(84)` (`geom::Sphere`): **inside `#ifdef SAMPLE_WITH_3D`**, never defined. cppparse does not
+  evaluate `#if` (its report's own closing note says a row can be a false positive so); cxx3's preprocessor drops the
+  class, so these two rows are not shareable by any port.
+- W132 `Container.h(90)` (`util::Matrix2::rows() const`): shareable; needs the accessor above.
+
+So the shared rows are 3, not 5 as slice 1 counted: **2 of 3 agree**; the third is owed to the parser hook.
+
+**The sample in the tree.** `tests/health/sample/{include,src}` is cppparse's `examples/sample` sources (6 files, no
+`.sln`/`.vcxproj`, no `.DS_Store`/`.git`), written with LF endings where the originals are CRLF - every line number
+is the same. `tests/health.sh` reads an example from `tests/health/<example>/` first, else `$HEALTH_EXAMPLES`
+(sample-bad stays outside, and is skipped by name without it), runs all its `.cpp` files as one `--health`, and holds
+the report against `tests/health/<example>.txt`; the report file keeps the compiler's stderr refusals beside the rows.
+It is in `make test` (after `c90.sh`). Recorded: sample 2 rows; sample-bad 1 (E100) - 5 before the refused-unit rule,
+whose four W133 rows were three refused bodies and `declaredOnly` (`Widget.h:48`, a true row cppparse's own rule
+would give, lost because every unit that reads `Widget.h` is refused in part: the price of the rule, recorded).
+
+**Defects owed, not fixed here (the brief's order):** E121 accepted (`struct A : B, B {}`, [class.mi]/3); the wrong
+refusal at `examples/sample/src/Shape.cpp:82` (a virtual base's `const std::string &` from `"rect"` in a
+mem-initialiser - clang accepts), which the recorded `tests/health/sample.txt` now shows on every run; both owed to
+`tests/open` by a lane that may edit the parser.
+
+**Owed:** the parser accessor (W132, W125, W128, I127), a declaration position on `StaticMember` (W126); W140/W141;
+HTML/PDF/SVG; `--health` on Windows (no box).

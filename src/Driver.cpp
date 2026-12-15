@@ -1252,7 +1252,13 @@ bool Driver::parseArguments(int argc, char **argv) {
     if (health_) {
         if (keepGoing_ == 0) keepGoing_ = 100;
         bool clean = true;
-        for (const std::string &in : inputs) clean = health(in) && clean;
+        std::vector<sema::HealthFinding> found;
+        std::vector<sema::HealthFunction> functions;
+        for (const std::string &in : inputs) clean = health(in, found, functions) && clean;
+        const std::vector<sema::HealthFinding> project = sema::healthProject(functions);
+        found.insert(found.end(), project.begin(), project.end());
+        const std::string report = sema::healthReport(inputs, found);
+        std::fwrite(report.data(), 1, report.size(), stdout);
         std::exit(clean ? 0 : 1);
     }
 
@@ -1729,7 +1735,7 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
     return out + line + synth + passes + folds + cfgs + gvns + jumps + inlines + loops;
 }
 
-bool Driver::health(const std::string &input) {
+bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions) {
     const Dialect dialect = dialectFor(input);
     TypeTable types;
     std::unique_ptr<Source> src;
@@ -1750,15 +1756,20 @@ bool Driver::health(const std::string &input) {
     } catch (const CompileFailed &) {
         parsed = false;     // the errors are written; what the parser kept is checked all the same
     }
-    std::vector<sema::HealthFinding> found;
-    for (const sema::HealthFinding &f : sema::healthChecks(parser.syntaxTree(), *src, missing)) {
-        bool library = false;       // this compiler's own headers are not the program's health
+    auto library = [this](const std::string &file) {     // this compiler's own headers are not the program's health
+        bool in = false;
         for (std::size_t d = userDirectories_; d < searchPath_.size(); d++)
-            library = library || f.file.compare(0, searchPath_[d].size(), searchPath_[d]) == 0;
-        if (!library) found.push_back(f);
+            in = in || file.compare(0, searchPath_[d].size(), searchPath_[d]) == 0;
+        return in;
+    };
+    for (const sema::HealthFinding &f : sema::healthChecks(parser.syntaxTree(), *src, missing))
+        if (!library(f.file)) found.push_back(f);
+    std::vector<sema::HealthFunction> unit;
+    sema::healthFunctions(parser.syntaxTree(), *src, unit);
+    for (sema::HealthFunction &f : unit) {
+        f.refused = !parsed;
+        if (!library(f.file) || f.defined) functions.push_back(f);
     }
-    const std::string report = sema::healthReport(input, found);
-    std::fwrite(report.data(), 1, report.size(), stdout);
     if (!parsed) std::printf("%s: the compiler refused part of the unit; the findings are of what it read\n", input.c_str());
     return parsed;
 }
