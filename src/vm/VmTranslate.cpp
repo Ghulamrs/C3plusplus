@@ -125,7 +125,7 @@ void Translator::layData() {
                 std::map<std::string, long long>::const_iterator it = dataAt.find(p.symbol);
                 const ir::FuncId fid = m.find(p.symbol);
                 if (it != dataAt.end()) v += static_cast<unsigned long long>(it->second);
-                else if (fid.valid()) v += funcAddress(function(p.symbol));
+                else if (fid.valid() || p.symbol == "__cxa_pure_virtual") v += funcAddress(function(p.symbol));
                 else if (const long long s = stub(p.symbol)) v += static_cast<unsigned long long>(s);
                 else { img.refused = "static data naming '" + p.symbol + "', which the VM has no data for"; return; }
             }
@@ -231,15 +231,15 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             case ir::Op::Addr: {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(i.sym);
-                if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a class's vtable (a virtual call)"); continue; }
-                if (it != dataAt.end()) v.imm = it->second;
+                if (it != dataAt.end()) v.imm = it->second + i.k;     // a vtable's address point is its group's +16
+                else if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a vtable this unit does not define"); continue; }
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
                     std::vector<std::uint8_t> &d = img.data;
                     while (d.size() % 8 != 0) d.push_back(0);
                     v.imm = dataAt[i.sym] = kDataBase + static_cast<long long>(d.size());
                     d.resize(d.size() + 8, 0);
                     put(d, v.imm - kDataBase, 8, kFileBase + 16 * (i.sym == "stdin" ? 0 : i.sym == "stdout" ? 1 : 2));
-                } else if (!m.find(i.sym).valid() && stub(i.sym) != 0) v.imm = stub(i.sym);
+                } else if (!m.find(i.sym).valid() && stub(i.sym) != 0) v.imm = stub(i.sym) + i.k;
                 else if (!m.find(i.sym).valid() && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
                 else v.imm = static_cast<long long>(funcAddress(function(i.sym)));
                 break;
@@ -385,7 +385,13 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 break;
             }
             case ir::Op::TlsAddr: refuse("thread_local"); continue;
-            case ir::Op::VaStart: case ir::Op::VaArg: case ir::Op::VaEnd: refuse("a variadic function's own arguments"); continue;
+            // A va_list holds the address of the next word of the frame's own variadic area (Machine::call).
+            case ir::Op::VaStart: v.op = VOp::VaStart; v.a = opnd(0); break;
+            case ir::Op::VaEnd: continue;
+            case ir::Op::VaArg:
+                if (T(i.type).isX87(target) || T(i.type).isStructOrUnion()) { refuse("va_arg of a long double or a class"); continue; }
+                v.op = VOp::VaArg; v.b = opnd(0); v.w = static_cast<std::uint8_t>(rw); v.fl = isFloat(i.type) ? static_cast<std::uint8_t>(rw) : 0;
+                break;
             default: refuse("exceptions: " + ir::opName(i.op)); continue;
             }
             out.code.push_back(v);

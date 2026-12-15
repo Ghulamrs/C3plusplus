@@ -24,7 +24,8 @@ inline int funcIndex(std::uint64_t p, std::size_t count) {
 
 enum class VOp : std::uint8_t {
     Const, FrameAddr, Load, Store, Memcpy, Memset, Copy, Bin, ICmp, FCmp, FBin, FNeg, Neg, Not,
-    Trunc, SExt, FToI, IToF, FTrunc, AddImm, Select, CondJump, Switch, Edge, Call, CallInd, Ret, RetVoid, Refuse, Trap
+    Trunc, SExt, FToI, IToF, FTrunc, AddImm, Select, CondJump, Switch, Edge, Call, CallInd, Ret, RetVoid, Refuse, Trap,
+    VaStart, VaArg
 };
 
 // One instruction: registers a, b, c; `w` an operand's width in bytes, `fl` a float's width, `op2` the ir::Op or ir::Cmp.

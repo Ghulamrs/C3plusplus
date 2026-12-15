@@ -28,7 +28,8 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 struct Stop { int status; std::string why; bool refused; };
 
 // `hidden`: where a class result goes - the caller's slot or its own result pointer, 0 for none.
-struct Frame { int func; long long pc; long long base; std::vector<std::uint64_t> regs; std::uint32_t result; std::uint64_t hidden; };
+// `extra`: the variadic words past the frame, a word each, which va_start points at.
+struct Frame { int func; long long pc; long long base; std::vector<std::uint64_t> regs; std::uint32_t result; std::uint64_t hidden; long long extra; };
 
 class Machine {
 public:
@@ -211,9 +212,14 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
     if (frames.size() > 100000) trap("the call stack is exhausted");
     Frame fr;
     fr.func = func; fr.pc = 0; fr.result = result; fr.hidden = hidden;
-    fr.base = frames.empty() ? stackTop : frames.back().base + img.functions[static_cast<std::size_t>(frames.back().func)].frameBytes;
+    fr.extra = args.size() > f.params.size() ? 8 * static_cast<long long>(args.size() - f.params.size()) : 0;
+    fr.base = frames.empty() ? stackTop : frames.back().base + img.functions[static_cast<std::size_t>(frames.back().func)].frameBytes + frames.back().extra;
     fr.base = (fr.base + f.frameAlign - 1) / f.frameAlign * f.frameAlign;
-    if (fr.base + f.frameBytes > stackEnd) trap("the stack is exhausted");
+    if (fr.base + f.frameBytes + fr.extra > stackEnd) trap("the stack is exhausted");
+    for (std::size_t n = f.params.size(); n < args.size(); n++) {
+        if (kinds[n].object) refuse("a class passed through '...'");
+        store(static_cast<std::uint64_t>(fr.base + f.frameBytes) + 8 * (n - f.params.size()), 8, args[n]);
+    }
     std::memset(&mem[static_cast<std::size_t>(fr.base)], 0, static_cast<std::size_t>(f.frameBytes));
     fr.regs.assign(static_cast<std::size_t>(f.registers), 0);
     if (f.sretReg != 0) {
@@ -306,6 +312,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "atexit") { need(1); exits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }
     else if (sym == "__cxa_atexit") { need(2); exits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
     else if (sym == "fflush") ret = 0;
+    else if (sym == "__cxa_pure_virtual") refuse("a pure virtual function called (std::terminate)");
     else if (sym == "__cxa_guard_acquire") { need(1); ret = load(args[0], 1) == 0 ? 1 : 0; }
     else if (sym == "__cxa_guard_release") { need(1); store(args[0], 1, 1); ret = 0; }
     else if (sym == "__cxa_guard_abort" || sym == "__cxa_free_exception") ret = 0;
@@ -552,6 +559,15 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             frames.pop_back();
             if (frames.size() > depth && into != 0) frames.back().regs[into] = v;
             last = v;
+            break;
+        }
+        case VOp::VaStart: store(r[i.a], 8, static_cast<std::uint64_t>(fr.base + f.frameBytes)); break;
+        case VOp::VaArg: {
+            const std::uint64_t p = load(r[i.b], 8), v = load(p, i.w);
+            if (p >= static_cast<std::uint64_t>(fr.base + f.frameBytes + fr.extra)) refuse("va_arg past the arguments given");
+            if (i.fl == 4) refuse("va_arg of a float");
+            r[i.a] = v;
+            store(r[i.b], 8, p + 8);
             break;
         }
         case VOp::Refuse: refuse(f.refusals[static_cast<std::size_t>(i.imm)]);
