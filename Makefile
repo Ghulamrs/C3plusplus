@@ -81,7 +81,7 @@ SRCS     = $(filter src/%.cpp,$(wildcard src/*.cpp) $(wildcard src/parser/*.cpp)
                               $(wildcard src/backend/*.cpp) $(wildcard src/optimizer/*.cpp) \
                               $(wildcard src/sema/*.cpp) $(wildcard src/syntax/*.cpp) \
                               $(wildcard src/encoder/*.cpp) \
-                              $(wildcard src/ir/*.cpp) $(wildcard src/ir/opt/*.cpp))
+                              $(wildcard src/ir/*.cpp) $(wildcard src/ir/opt/*.cpp) $(wildcard src/vm/*.cpp))
 # Objects and their dependency files go under obj/ rather than beside the
 # sources they came from, so that a listing of src/ is the code and nothing
 # else. The tree under obj/ mirrors src/ - src/backend/X86_64.cpp becomes
@@ -159,6 +159,7 @@ test: $(TARGET)
 	@CXX1=$(TARGET) ./tests/ssa.sh
 	@CXX1=$(TARGET) ./tests/coff.sh
 	@CXX1=$(TARGET) ./tests/c90.sh
+	@CXX1=$(TARGET) ./tests/vm.sh
 	@CXX1=$(TARGET) ./tests/win-structure.sh || { [ $$? = 3 ] && [ -z "$(REQUIRE_ORACLE)" ]; }
 	@./tools/exclusions --check docs/EXCLUSIONS.md || { echo "make test: docs/EXCLUSIONS.md does not match the source - see the lines above"; exit 1; }
 	@./tools/comment-lines --count

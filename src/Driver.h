@@ -43,6 +43,8 @@ private:
     bool checkTemplates_ = false;   // -check=templates: a template body's replays held against its first read (M8.1)
     bool templateSubst_ = false;  // -templates=subst: M8.1-early's stand-in, off by default (Q6)
     bool dumpSsa_ = false, checkSsa_ = false;   // -dump=ssa and -check=ssa, M3-IR 3.10
+    bool run_ = false;           // -run: the program run in the VM (M8.7)
+    int runStatus_ = 0;
     std::string dumpSsaAfter_;                  // -dump=ssa=<pass>: the IR after that pass (M3b.4)
     bool dumpSyntax_ = false;
     bool dumpTyped_ = false;    // -dump=typed: the typed tree, a node a line (R12)

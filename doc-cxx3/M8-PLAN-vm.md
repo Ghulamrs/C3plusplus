@@ -1,0 +1,92 @@
+# M8.7: the VM and `-run` - the lane's plan entries
+
+The M8.7 row of `M8-PLAN.md` is the goal; this file holds its rounds. `tests/vm.sh` prints THE MEASURE: cases equal
+under `-run` / runnable host cases, and the refusals counted by reason.
+
+## 2026-12-15, lane m8vm1: the first slice
+
+- `src/vm/` (Vm.h, VmTranslate.cpp, VmMachine.cpp): compilerpp's machine as its shape - one flat byte memory, null
+  at 0, static data at 4096, then an 8 MB stack and a bump heap, 64 MB in all, the 50-million-step cap - fed from
+  `ir::Module` after lowering at -O0 (no SSA pass, no MIR). compilerpp's stack bytecode was not copied: the SSA
+  is already a register program, so the image is one register per SSA value per frame and the translation is an
+  instruction for an instruction; block arguments are parallel copies on the edge. Word and layout from `Target`
+  (`sizeOf(Kind::Pointer)`, `Type::size`/`align`), static data from `UnitData` (strings, globals, their pieces).
+- Natives: printf, sprintf, puts, putchar, malloc, calloc, free, operator new/delete (Itanium names), strlen,
+  strcmp, strcpy, memcpy, memmove, memset, memcmp, abs, exit, abort, atexit, `__cxa_atexit`, fflush.
+- Refused by name when reached (`-run: not run: <reason>`, exit status 125): exceptions (invoke, pads), a class
+  returned by value (sret), `thread_local`, long double, a function's own varargs, a call to a symbol with no
+  native, static data naming a symbol the unit does not hold, the step cap, two translation units.
+- `cxx3 -run file.cpp`: one input; the program's stdout and exit status are cxx3's.
+- Open question 2 (several translation units) is answered for this slice as "one unit": a case with a
+  `<case>.part.cpp` is refused by that reason.
+
+## 2026-12-15, lane m8vm2: wrong answers to 0
+
+THE MEASURE: 694 equal under -run / 1176 (631 before), differ 0 (17 wrong stdout and 14 traps before), 482 refused
+by reason (exceptions: an invoke 282; class_type_info/si_class_type_info vtable data 144; varargs 9; long double 9;
+`__cxa_guard_acquire` 8; two units 7; the rest natives). x86_64-linux, g++, at main 4193650e + this branch.
+
+- A class returned by value: the callee's `ret` of a pointer, in a function returning a class, copies the bytes into
+  the caller's `resultAlloca` slot; an sret function gets that slot (or the caller's own result pointer) in `f.sret`.
+- A plain class passed by value (the signature's parameter, trivially copyable, not a member function pointer) is
+  copied by the caller into a frame slot of its own: the IR passes the object's address and nothing copied it.
+- A function's address is kFuncBase + 16 x its index: an odd index read as "virtual" in a member function pointer.
+- Frames are aligned to their largest alloca (alignas); `stdout`/`stderr` are data words the file natives (fputs,
+  fputc, putc, fwrite, fprintf) read; C1/C2 and D1/D2 resolve to the one body the unit defines; `_ZT*` data the unit
+  lacks is refused at its `addr`; a trap names its function.
+- vm.sh joins the program's stderr to its stdout, as run.sh reads a program.
+
+Gates on Linux: make -Werror; run.sh 1554 passed, 0 failed; emit.sh 0 of 4675 changed against main's golden; make
+comments 0; memory-gate lower (new files only); exclusions 0 uncited, 0 stale. ide/ regenerated (generate.py takes
+src/vm). Owed: Windows (cl's build of src/vm).
+
+Left: the measure's rest - stub typeinfo data, the exception path, the exception path, vtables and RTTI data (from the
+generators' tables, not UnitData), varargs, the natives the refusal list names; `make test` wiring once the
+measure is recorded; Windows (cl's build of src/vm) owed.
+
+## 2026-12-15, lane m8vm3: exceptions, the runtime's data, vm.sh in make test
+
+THE MEASURE: 1003 equal under -run / 1176 (694 before), differ 1 (a trap: default-argument-template-id, "an access
+outside memory in 'main'", not found in the hour), 172 refused by reason (a class's vtable 99; long double 10;
+`__cxa_pure_virtual` 9; varargs 9; two units 7; natives the rest). x86_64-linux, g++, a7d433fb over main 4193650e.
+
+- The runtime's data the unit names and does not define is stubbed: `_ZTVN10__cxxabiv1*` (18 words, each slot a
+  function the VM refuses by name), a builtin's or a pointer's `_ZTI` (its vtable, its `_ZTS`, a pointer's qualifier
+  flags and pointee), `_ZTS` (the name). A class's `_ZTI` defined elsewhere gets a vtable of no known kind: refused.
+- A class's own vtable (`addr @_ZTV...`) is refused by name: virtual dispatch through the VM trapped on 50 cases
+  (a call through a pointer that is no function) - owed, the next slice's first item.
+- `__cxa_guard_acquire`/`release`/`abort`; main gets argc 1 and argv {"a.out", 0} (the conditional cases read argc).
+- Itanium exceptions: an `invoke` is a call then its normal edge; each pad block's `catchpad`/`cleanuppad` is a `Pad`
+  (its two parameters, its type_info chain with selector indices, cleanup or not). `__cxa_throw`/`__cxa_rethrow`
+  search the frames for a handler first (none: refused as std::terminate), then unwind to the first pad that lands -
+  a type matched (exact, a public non-virtual base through si/vmi type_info, a pointer's pointee and qualifiers) or a
+  cleanup with selector 0; `_Unwind_Resume` unwinds on with no search. begin/end_catch count the catches, the
+  exception's destructor run at the last end unless rethrown. A filter (`$spec`), a void pointer, a virtual base and
+  nullptr as a pointer are refused by name.
+- tests/vm.sh is in `make test`: a differ fails it, and tests/vm.ceiling's equal count may only rise (VM_RECORD=1).
+  An output with no final newline is compared as it is (grep had added one).
+
+Gates on Linux at a7d433fb: make -Werror; run.sh 1554 passed, 0 failed; emit.sh 0 of 4675 changed against main's
+golden; make comments 0; memory-gate lower; exclusions 0 uncited, 0 stale. vm.sh FAILS on the one trap above (make
+test with it). Owed: Windows (cl's build of src/vm).
+
+## 2026-12-15, lane m8vm4: the trap, a class's own vtable, varargs
+
+THE MEASURE: 1111 equal under -run / 1176 (1003 before), differ 0 (wrong 0, traps 0), 65 refused by reason (long
+double 10; two units 7; a vtable this unit does not define 7; set_terminate 5; thread_local 4; isdigit 4; close 3;
+`__dynamic_cast` 3; natives and exception shapes the rest). x86_64-linux, g++, d67e021a over main 4193650e.
+
+- The trap (default-argument-template-id): a class passed by value was looked up at the signature's index less one
+  for `this`, but a member's signature counts `this` (the selector reads it unshifted) - a member taking a class by
+  value after an int copied from the int's value. Now the selector's index, an operand that is a pointer, and
+  `Abi::passedByAddress` (one implementation) decide the caller's copy.
+- A class's own vtable is data already (Classes::emitVtableGroup puts the group in the unit's globals): `addr` had
+  dropped its offset (`@_ZTV1B +16`, the address point). With the offset read, virtual calls run; a vtable the unit
+  does not define stays refused by name. `__cxa_pure_virtual` in a slot is a function the VM refuses when called.
+- Varargs: a variadic callee's words past its parameters sit after its frame, one word each; `va_start` stores their
+  address in the va_list, `va_arg` reads a word and steps it, `va_copy` is the memcpy the lowering already makes. A
+  class through `...`, va_arg of a float, a long double or a class, and va_arg past the words given are refused.
+- Natives: snprintf, isspace, strchr. tests/vm.ceiling x86_64-linux 1111.
+
+Left: long double (10: refused - a double would print wrong digits); `__dynamic_cast`; the runtime's set_* handlers;
+isdigit, close, getpid and one-case natives; two units. Owed: Windows (cl's build of src/vm).
