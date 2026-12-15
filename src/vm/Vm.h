@@ -14,7 +14,12 @@
 namespace vm {
 
 const long long kMemory = 64LL * 1024 * 1024, kStack = 8LL * 1024 * 1024, kMaxSteps = 50LL * 1000 * 1000;
-const std::uint64_t kFuncBase = 0x7f000000ULL;     // a function's address: kFuncBase + its index, never in memory
+// A function's address: kFuncBase + 16 x its index, never in memory, its low bit clear as Itanium's member pointers need.
+const std::uint64_t kFuncBase = 0x7f000000ULL;
+inline std::uint64_t funcAddress(int index) { return kFuncBase + 16ULL * static_cast<std::uint64_t>(index); }
+inline int funcIndex(std::uint64_t p, std::size_t count) {
+    return p < kFuncBase || (p - kFuncBase) % 16 != 0 || (p - kFuncBase) / 16 >= count ? -1 : static_cast<int>((p - kFuncBase) / 16);
+}
 
 enum class VOp : std::uint8_t {
     Const, FrameAddr, Load, Store, Memcpy, Memset, Copy, Bin, ICmp, FCmp, FBin, FNeg, Neg, Not,
@@ -30,8 +35,10 @@ struct VInst {
     VInst() : op(VOp::Refuse), w(0), w2(0), sgn(0), fl(0), op2(0), a(0), b(0), c(0), imm(0) {}
 };
 
-struct ArgKind { std::uint32_t reg; std::uint8_t w, fl, sgn, object; std::uint32_t size; };
-struct CallSite { std::string symbol; int callee; std::vector<ArgKind> args; std::uint8_t retFl, retW; };
+// `copyAt`: a plain class passed by value is copied by the caller into this frame offset, its address passed.
+struct ArgKind { std::uint32_t reg; std::uint8_t w, fl, sgn, object; std::uint32_t size; int copyAt; };
+// `resultAt`: the frame offset a class result comes back into, -1 none; `sret`: the caller's own result pointer passed on.
+struct CallSite { std::string symbol; int callee; std::vector<ArgKind> args; std::uint8_t retFl, retW, sret; int resultAt; };
 struct EdgeMove { std::vector<std::uint32_t> to, from; long long target; };
 struct SwitchTable { std::vector<long long> values, targets; long long deflt; };
 
@@ -41,7 +48,8 @@ struct VFunc {
     std::vector<std::uint32_t> params;       // the registers the arguments arrive in
     std::vector<ArgKind> paramKinds;
     std::vector<int> paramSlot;              // a class parameter's copy in the frame, -1 for a scalar
-    int frameBytes = 0, registers = 0;
+    int frameBytes = 0, registers = 0, frameAlign = 16;
+    std::uint32_t sretReg = 0;               // the register the result pointer arrives in, 0 for none
     std::vector<CallSite> calls;
     std::vector<EdgeMove> edges;
     std::vector<SwitchTable> switches;
@@ -58,6 +66,8 @@ struct Image {
 };
 
 const long long kDataBase = 4096;
+// The C library's stdin, stdout and stderr: a word of data each holding kFileBase + 16 x (0, 1, 2), never in memory.
+const std::uint64_t kFileBase = 0x7e000000ULL;
 
 // The module made into an image, its data laid out by `target`.
 Image translate(const ir::Module &m, const TypeTable &types, const Target &target);

@@ -108,6 +108,8 @@
 		B75326BCFA3A5298BC803765 /* SsaPromote.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34BAE0E52F33E4B25B325395 /* SsaPromote.cpp */; };
 		0093F231A6B87F733D00E922 /* SsaUnroll.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 77E9A071FC1334877001ABF6 /* SsaUnroll.cpp */; };
 		5C5C022CD7EA5FB362651F3D /* SsaValues.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F4D517239873D2638605F30A /* SsaValues.cpp */; };
+		034E259C79DB16F664026BE5 /* VmMachine.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D66D79D6A2391E50E74FEB68 /* VmMachine.cpp */; };
+		970B8937C46AAC7CE4FAF43B /* VmTranslate.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6B11ED802C70728E4F7B0D5 /* VmTranslate.cpp */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -213,6 +215,8 @@
 		34BAE0E52F33E4B25B325395 /* SsaPromote.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SsaPromote.cpp; path = "../src/ir/opt/SsaPromote.cpp"; sourceTree = "<group>"; };
 		77E9A071FC1334877001ABF6 /* SsaUnroll.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SsaUnroll.cpp; path = "../src/ir/opt/SsaUnroll.cpp"; sourceTree = "<group>"; };
 		F4D517239873D2638605F30A /* SsaValues.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SsaValues.cpp; path = "../src/ir/opt/SsaValues.cpp"; sourceTree = "<group>"; };
+		D66D79D6A2391E50E74FEB68 /* VmMachine.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = VmMachine.cpp; path = "../src/vm/VmMachine.cpp"; sourceTree = "<group>"; };
+		E6B11ED802C70728E4F7B0D5 /* VmTranslate.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = VmTranslate.cpp; path = "../src/vm/VmTranslate.cpp"; sourceTree = "<group>"; };
 		E6EAF1D1441F03E9A41B4855 /* Abi.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Abi.h; path = "../src/Abi.h"; sourceTree = "<group>"; };
 		14EC8B53EDE3CAB952E236AA /* Ast.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Ast.h; path = "../src/Ast.h"; sourceTree = "<group>"; };
 		16C9671A9E9ACF650CAEAED8 /* Dialect.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Dialect.h; path = "../src/Dialect.h"; sourceTree = "<group>"; };
@@ -284,6 +288,7 @@
 		578AEE8F49895FA9CFEE5E61 /* Ir.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Ir.h; path = "../src/ir/Ir.h"; sourceTree = "<group>"; };
 		F9234525B666FD645DBB7F11 /* Lowering.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Lowering.h; path = "../src/ir/Lowering.h"; sourceTree = "<group>"; };
 		9BC6EF54A82E7277D85CA5A3 /* SsaOpt.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = SsaOpt.h; path = "../src/ir/opt/SsaOpt.h"; sourceTree = "<group>"; };
+		FB3425F994864C8CD7DF0809 /* Vm.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Vm.h; path = "../src/vm/Vm.h"; sourceTree = "<group>"; };
 		2DC24FDB4CCDA14233AB5364 /* cpp11.exe */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = cpp11.exe; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -300,6 +305,7 @@
 				CD3B9A0BE8B5918E27DD7C48 /* src/parser */,
 				0D9DA0EE8F7094DFB665A5B3 /* src/sema */,
 				2224695E336CC383C64D938F /* src/syntax */,
+				DCBCD6BD2850F99B155373BD /* src/vm */,
 				1EE63A94BAD0DF0FCB0E7B8C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -548,6 +554,16 @@
 			name = "src/syntax";
 			sourceTree = "<group>";
 		};
+		DCBCD6BD2850F99B155373BD /* src/vm */ = {
+			isa = PBXGroup;
+			children = (
+				FB3425F994864C8CD7DF0809 /* Vm.h */,
+				D66D79D6A2391E50E74FEB68 /* VmMachine.cpp */,
+				E6B11ED802C70728E4F7B0D5 /* VmTranslate.cpp */,
+			);
+			name = "src/vm";
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -694,6 +710,8 @@
 				B75326BCFA3A5298BC803765 /* SsaPromote.cpp in Sources */,
 				0093F231A6B87F733D00E922 /* SsaUnroll.cpp in Sources */,
 				5C5C022CD7EA5FB362651F3D /* SsaValues.cpp in Sources */,
+				034E259C79DB16F664026BE5 /* VmMachine.cpp in Sources */,
+				970B8937C46AAC7CE4FAF43B /* VmTranslate.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

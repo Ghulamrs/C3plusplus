@@ -10,6 +10,7 @@
     <Filter Include="Header Files\parser"><UniqueIdentifier>{4EF6DBE6-71E9-9BB6-D7FF-6A93564BBB34}</UniqueIdentifier></Filter>
     <Filter Include="Header Files\sema"><UniqueIdentifier>{4F6DE602-BD68-F887-2729-01B78B8DE7E1}</UniqueIdentifier></Filter>
     <Filter Include="Header Files\syntax"><UniqueIdentifier>{5A05DC05-B7C7-6384-702D-3AE958E1860C}</UniqueIdentifier></Filter>
+    <Filter Include="Header Files\vm"><UniqueIdentifier>{79A6E615-BD13-329B-CAB0-D7A6C87CEB2A}</UniqueIdentifier></Filter>
     <Filter Include="Source Files"><UniqueIdentifier>{17D24EA4-A08E-901F-6B67-41767BC0C46F}</UniqueIdentifier></Filter>
     <Filter Include="Source Files\backend"><UniqueIdentifier>{BAC44DA1-1890-263F-43B6-2DBBD19F7288}</UniqueIdentifier></Filter>
     <Filter Include="Source Files\encoder"><UniqueIdentifier>{4F5CBEE8-FAF3-96D7-D86B-579E160D4847}</UniqueIdentifier></Filter>
@@ -19,6 +20,7 @@
     <Filter Include="Source Files\parser"><UniqueIdentifier>{F7683C0D-65EA-CABF-2CF9-EF5D0C23C3DF}</UniqueIdentifier></Filter>
     <Filter Include="Source Files\sema"><UniqueIdentifier>{A1C27191-77EF-2363-9D80-BC36B1B0CE23}</UniqueIdentifier></Filter>
     <Filter Include="Source Files\syntax"><UniqueIdentifier>{8077FCDB-B247-EFB6-9FD4-2387FCE98BA5}</UniqueIdentifier></Filter>
+    <Filter Include="Source Files\vm"><UniqueIdentifier>{96845100-AC8C-5856-C4E6-83CD12BB7DC7}</UniqueIdentifier></Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\Driver.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -123,6 +125,8 @@
     <ClCompile Include="..\src\ir\opt\SsaPromote.cpp"><Filter>Source Files\ir\opt</Filter></ClCompile>
     <ClCompile Include="..\src\ir\opt\SsaUnroll.cpp"><Filter>Source Files\ir\opt</Filter></ClCompile>
     <ClCompile Include="..\src\ir\opt\SsaValues.cpp"><Filter>Source Files\ir\opt</Filter></ClCompile>
+    <ClCompile Include="..\src\vm\VmMachine.cpp"><Filter>Source Files\vm</Filter></ClCompile>
+    <ClCompile Include="..\src\vm\VmTranslate.cpp"><Filter>Source Files\vm</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\Abi.h"><Filter>Header Files</Filter></ClInclude>
@@ -196,5 +200,6 @@
     <ClInclude Include="..\src\ir\Ir.h"><Filter>Header Files\ir</Filter></ClInclude>
     <ClInclude Include="..\src\ir\Lowering.h"><Filter>Header Files\ir</Filter></ClInclude>
     <ClInclude Include="..\src\ir\opt\SsaOpt.h"><Filter>Header Files\ir\opt</Filter></ClInclude>
+    <ClInclude Include="..\src\vm\Vm.h"><Filter>Header Files\vm</Filter></ClInclude>
   </ItemGroup>
 </Project>

@@ -76,7 +76,7 @@ void Translator::layData() {
                 std::map<std::string, long long>::const_iterator it = dataAt.find(p.symbol);
                 const ir::FuncId fid = m.find(p.symbol);
                 if (it != dataAt.end()) v += static_cast<unsigned long long>(it->second);
-                else if (fid.valid()) v += kFuncBase + static_cast<unsigned long long>(function(p.symbol));
+                else if (fid.valid()) v += funcAddress(function(p.symbol));
                 else { img.refused = "static data naming '" + p.symbol + "', which the VM has no data for"; return; }
             }
             put(d, base + p.offset, p.size, v);
@@ -94,6 +94,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
     };
     auto slot = [&](int size, int align) {
         if (align < 1) align = 1;
+        if (align > out.frameAlign) out.frameAlign = align;
         out.frameBytes = (out.frameBytes + align - 1) / align * align;
         const int at = out.frameBytes;
         out.frameBytes += size > 0 ? size : 1;
@@ -116,7 +117,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
         out.paramKinds.push_back(k);
         out.paramSlot.push_back(object ? slot(T(pt).size(target), T(pt).align(target)) : -1);
     }
-    if (f.sret.valid()) { refuse("a class returned by value (sret)"); return; }
+    if (f.sret.valid()) out.sretReg = f.sret.v;
     std::map<std::uint32_t, long long> blockPc;
     auto edge = [&](const ir::Succ &s) {
         EdgeMove e;
@@ -157,7 +158,14 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(i.sym);
                 if (it != dataAt.end()) v.imm = it->second;
-                else v.imm = static_cast<long long>(kFuncBase) + function(i.sym);
+                else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
+                    std::vector<std::uint8_t> &d = img.data;
+                    while (d.size() % 8 != 0) d.push_back(0);
+                    v.imm = dataAt[i.sym] = kDataBase + static_cast<long long>(d.size());
+                    d.resize(d.size() + 8, 0);
+                    put(d, v.imm - kDataBase, 8, kFileBase + 16 * (i.sym == "stdin" ? 0 : i.sym == "stdout" ? 1 : 2));
+                } else if (!m.find(i.sym).valid() && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
+                else v.imm = static_cast<long long>(funcAddress(function(i.sym)));
                 break;
             }
             case ir::Op::Alloca:
@@ -253,17 +261,19 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             }
             case ir::Op::Ret:
                 if (i.count == 0) { v.op = VOp::RetVoid; break; }
-                if (T(opType(0)).isStructOrUnion()) { refuse("a class returned by value"); continue; }
                 v.op = VOp::Ret; v.b = opnd(0);
+                if (!f.sret.valid() && f.returns.valid() && T(f.returns).isStructOrUnion()) v.imm = T(f.returns).size(target);   // into the caller's slot
                 break;
             case ir::Op::Unreachable: case ir::Op::Trap: v.op = VOp::Trap; break;
             case ir::Op::Call: {
                 const ir::CallInfo &c = f.calls[i.call];
-                if (c.sret) { refuse("a call returning a class by value (sret)"); continue; }
                 if (i.type.valid() && T(i.type).isStructOrUnion()) { refuse("a call returning a class by value"); continue; }
+                if (c.sret && !out.sretReg) { refuse("a call built in a result pointer this function has none of"); continue; }
                 const std::uint32_t first = c.symbol.empty() ? 1 : 0;
                 CallSite s;
                 s.symbol = c.symbol;
+                s.sret = c.sret;
+                s.resultAt = c.resultAlloca >= 0 ? allocaAt[static_cast<std::size_t>(c.resultAlloca)] : -1;
                 s.callee = c.symbol.empty() ? -1 : function(c.symbol);
                 for (std::uint32_t n = first; n < i.count; n++) {
                     const TypeId at = opType(n);
@@ -271,6 +281,15 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     k.reg = opnd(n); k.w = static_cast<std::uint8_t>(width(at)); k.fl = isFloat(at) ? k.w : 0; k.sgn = isSigned(at);
                     if (at.valid() && T(at).isX87(target)) { refuse("a long double argument"); goto next; }
                     k.object = at.valid() && T(at).isStructOrUnion(); k.size = k.object ? static_cast<std::uint32_t>(T(at).size(target)) : 0;
+                    k.copyAt = -1;
+                    const std::size_t p = n - first - (c.hasThis ? 1 : 0);
+                    if (c.signature.valid() && n >= first + (c.hasThis ? 1 : 0) && p < T(c.signature).params().size()) {
+                        const Type &pt = *T(c.signature).params()[p];
+                        if (pt.isStructOrUnion() && !pt.isMemberFunctionPointer() && !pt.nonTrivialCopy()) {     // the callee's own copy
+                            k.object = 1; k.size = static_cast<std::uint32_t>(pt.size(target));
+                            k.copyAt = slot(pt.size(target), pt.align(target));
+                        }
+                    }
                     s.args.push_back(k);
                 }
                 s.retW = static_cast<std::uint8_t>(rw); s.retFl = isFloat(i.type) ? static_cast<std::uint8_t>(rw) : 0;
@@ -308,6 +327,21 @@ Image translate(const ir::Module &m, const TypeTable &types, const Target &targe
         built.symbol = f.symbol;
         t.body(f, built);
         t.img.functions[static_cast<std::size_t>(at)] = built;
+    }
+    // Itanium's C1/C2 and D1/D2 are one body where the unit defines only one of them (no virtual base): call either.
+    for (VFunc &f : t.img.functions) {
+        if (f.defined) continue;
+        static const char *const pairs[][2] = {{"C1E", "C2E"}, {"C2E", "C1E"}, {"D1E", "D2E"}, {"D2E", "D1E"}};
+        for (const auto &p : pairs) {
+            const std::size_t at = f.symbol.compare(0, 2, "_Z") == 0 ? f.symbol.find(p[0]) : std::string::npos;
+            if (at == std::string::npos) continue;
+            std::map<std::string, int>::const_iterator other = t.funcAt.find(std::string(f.symbol).replace(at, 3, p[1]));
+            if (other == t.funcAt.end() || !t.img.functions[static_cast<std::size_t>(other->second)].defined) continue;
+            const std::string symbol = f.symbol;
+            f = t.img.functions[static_cast<std::size_t>(other->second)];
+            f.symbol = symbol;
+            break;
+        }
     }
     std::map<std::string, int>::const_iterator it = t.funcAt.find("main");
     if (it != t.funcAt.end() && t.img.functions[static_cast<std::size_t>(it->second)].defined) t.img.entry = it->second;

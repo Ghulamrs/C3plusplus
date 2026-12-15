@@ -27,7 +27,8 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 
 struct Stop { int status; std::string why; bool refused; };
 
-struct Frame { int func; long long pc; long long base; std::vector<std::uint64_t> regs; std::uint32_t result; };
+// `hidden`: where a class result goes - the caller's slot or its own result pointer, 0 for none.
+struct Frame { int func; long long pc; long long base; std::vector<std::uint64_t> regs; std::uint32_t result; std::uint64_t hidden; };
 
 class Machine {
 public:
@@ -47,7 +48,10 @@ private:
     std::vector<Frame> frames;
     std::vector<std::pair<std::uint64_t, std::uint64_t> > exits;    // atexit's function, and its argument
 
-    [[noreturn]] void trap(const std::string &why) { throw Stop{0, why, false}; }
+    [[noreturn]] void trap(const std::string &why) {
+        const std::string in = frames.empty() ? std::string() : " in '" + img.functions[static_cast<std::size_t>(frames.back().func)].symbol + "'";
+        throw Stop{0, why + in, false};
+    }
     [[noreturn]] void refuse(const std::string &why) { throw Stop{0, why, true}; }
     std::uint8_t *at(std::uint64_t a, std::uint64_t n) {
         if (a < 4096 || a + n > static_cast<std::uint64_t>(kMemory) || a + n < a) trap("an access outside memory");
@@ -60,6 +64,11 @@ private:
         for (;; a++) { const char c = static_cast<char>(*at(a, 1)); if (c == 0) break; s += c; }
         return s;
     }
+    FILE *stream(std::uint64_t f) {
+        if (f == kFileBase + 16) return stdout;
+        if (f == kFileBase + 32) { std::fflush(stdout); return stderr; }
+        refuse("a FILE that is not stdout or stderr");
+    }
     std::uint64_t allocate(std::uint64_t n) {
         const long long size = static_cast<long long>((n + 15) / 16 * 16) + 16;
         if (heapTop + size > kMemory) trap("the heap is exhausted");
@@ -67,16 +76,19 @@ private:
         heapTop += size;
         return static_cast<std::uint64_t>(block);
     }
-    void call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result);
+    void call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result,
+              std::uint64_t hidden = 0);
     bool native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret);
     std::string format(const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::size_t from);
     std::uint64_t execute(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds);
     void finish(int status);
 };
 
-void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result) {
+void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result,
+                   std::uint64_t hidden) {
     const VFunc &f = img.functions[static_cast<std::size_t>(func)];
     if (!f.defined) {
+        if (hidden != 0) refuse("a call to '" + f.symbol + "', a native returning a class");
         std::uint64_t r = 0;
         if (!native(f.symbol, args, kinds, r)) refuse("a call to '" + f.symbol + "', which the VM has no native for");
         if (result != 0) frames.back().regs[result] = r;
@@ -84,11 +96,16 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
     }
     if (frames.size() > 100000) trap("the call stack is exhausted");
     Frame fr;
-    fr.func = func; fr.pc = 0; fr.result = result;
+    fr.func = func; fr.pc = 0; fr.result = result; fr.hidden = hidden;
     fr.base = frames.empty() ? stackTop : frames.back().base + img.functions[static_cast<std::size_t>(frames.back().func)].frameBytes;
+    fr.base = (fr.base + f.frameAlign - 1) / f.frameAlign * f.frameAlign;
     if (fr.base + f.frameBytes > stackEnd) trap("the stack is exhausted");
     std::memset(&mem[static_cast<std::size_t>(fr.base)], 0, static_cast<std::size_t>(f.frameBytes));
     fr.regs.assign(static_cast<std::size_t>(f.registers), 0);
+    if (f.sretReg != 0) {
+        if (hidden == 0) refuse("a class result with no place given for it");
+        fr.regs[f.sretReg] = hidden;
+    }
     for (std::size_t n = 0; n < f.params.size() && n < args.size(); n++) {
         std::uint64_t v = args[n];
         if (f.paramSlot[n] >= 0) {
@@ -175,6 +192,13 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "atexit") { need(1); exits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }
     else if (sym == "__cxa_atexit") { need(2); exits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
     else if (sym == "fflush") ret = 0;
+    else if (sym == "fputs") { need(2); const std::string s = cString(args[0]); std::fwrite(s.data(), 1, s.size(), stream(args[1])); ret = 0; }
+    else if (sym == "fputc" || sym == "putc") { need(2); std::fputc(static_cast<int>(args[0] & 0xff), stream(args[1])); ret = args[0] & 0xff; }
+    else if (sym == "fwrite") {
+        need(4); FILE *to = stream(args[3]);
+        if (args[1] * args[2] != 0) std::fwrite(at(args[0], args[1] * args[2]), 1, static_cast<std::size_t>(args[1] * args[2]), to);
+        ret = args[2];
+    } else if (sym == "fprintf") { need(2); FILE *to = stream(args[0]); const std::string s = format(args, kinds, 2); std::fwrite(s.data(), 1, s.size(), to); ret = s.size(); }
     else return false;
     return true;
 }
@@ -183,12 +207,13 @@ void Machine::finish(int status) {
     while (!exits.empty()) {
         const std::pair<std::uint64_t, std::uint64_t> e = exits.back();
         exits.pop_back();
-        if (e.first < kFuncBase || e.first - kFuncBase >= img.functions.size()) trap("an exit handler that is not a function");
+        const int handler = funcIndex(e.first, img.functions.size());
+        if (handler < 0) trap("an exit handler that is not a function");
         std::vector<std::uint64_t> a;
         std::vector<ArgKind> k;
         if ((e.second >> 63) != 0) { a.push_back(e.second & ~(1ULL << 63)); ArgKind ak = ArgKind(); ak.w = 8; k.push_back(ak); }
         frames.clear();
-        execute(static_cast<int>(e.first - kFuncBase), a, k);
+        execute(handler, a, k);
     }
     std::fflush(stdout);
     throw Stop{status, std::string(), false};
@@ -348,17 +373,31 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             const CallSite &s = f.calls[static_cast<std::size_t>(i.imm)];
             int callee = s.callee;
             if (i.op == VOp::CallInd) {
-                const std::uint64_t p = r[i.b];
-                if (p < kFuncBase || p - kFuncBase >= img.functions.size()) trap("a call through a pointer that is no function");
-                callee = static_cast<int>(p - kFuncBase);
+                callee = funcIndex(r[i.b], img.functions.size());
+                if (callee < 0) trap("a call through a pointer that is no function");
             }
             std::vector<std::uint64_t> args;
-            for (const ArgKind &k : s.args) args.push_back(r[k.reg]);
-            call(callee, args, s.args, i.a);
+            for (const ArgKind &k : s.args) {
+                std::uint64_t a = r[k.reg];
+                if (k.object && k.copyAt >= 0) {
+                    const std::uint64_t to = static_cast<std::uint64_t>(fr.base + k.copyAt);
+                    std::memmove(at(to, k.size), at(a, k.size), k.size);
+                    a = to;
+                }
+                args.push_back(a);
+            }
+            const std::uint64_t hidden = s.sret ? r[f.sretReg] : s.resultAt >= 0 ? static_cast<std::uint64_t>(fr.base + s.resultAt) : 0;
+            call(callee, args, s.args, i.a, hidden);
             break;
         }
         case VOp::Ret: case VOp::RetVoid: {
-            const std::uint64_t v = i.op == VOp::Ret ? r[i.b] : 0;
+            std::uint64_t v = i.op == VOp::Ret ? r[i.b] : 0;
+            if (i.op == VOp::Ret && i.imm > 0) {     // a class by value: its bytes into the caller's slot
+                if (fr.hidden == 0) refuse("a class returned where the caller gave no place for it");
+                const std::uint64_t n = static_cast<std::uint64_t>(i.imm);
+                std::memmove(at(fr.hidden, n), at(v, n), static_cast<std::size_t>(n));
+            }
+            if (fr.hidden != 0) v = fr.hidden;
             const std::uint32_t into = fr.result;
             frames.pop_back();
             if (frames.size() > depth && into != 0) frames.back().regs[into] = v;

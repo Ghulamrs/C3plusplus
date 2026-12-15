@@ -173,6 +173,8 @@
     <ClCompile Include="..\src\ir\opt\SsaPromote.cpp" />
     <ClCompile Include="..\src\ir\opt\SsaUnroll.cpp" />
     <ClCompile Include="..\src\ir\opt\SsaValues.cpp" />
+    <ClCompile Include="..\src\vm\VmMachine.cpp" />
+    <ClCompile Include="..\src\vm\VmTranslate.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\Abi.h" />
@@ -246,6 +248,7 @@
     <ClInclude Include="..\src\ir\Ir.h" />
     <ClInclude Include="..\src\ir\Lowering.h" />
     <ClInclude Include="..\src\ir\opt\SsaOpt.h" />
+    <ClInclude Include="..\src\vm\Vm.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

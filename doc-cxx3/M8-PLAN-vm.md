@@ -20,6 +20,26 @@ under `-run` / runnable host cases, and the refusals counted by reason.
 - Open question 2 (several translation units) is answered for this slice as "one unit": a case with a
   `<case>.part.cpp` is refused by that reason.
 
-Left: the measure's rest - sret and class returns, the exception path, vtables and RTTI data (from the
+## 2026-12-15, lane m8vm2: wrong answers to 0
+
+THE MEASURE: 694 equal under -run / 1176 (631 before), differ 0 (17 wrong stdout and 14 traps before), 482 refused
+by reason (exceptions: an invoke 282; class_type_info/si_class_type_info vtable data 144; varargs 9; long double 9;
+`__cxa_guard_acquire` 8; two units 7; the rest natives). x86_64-linux, g++, at main 4193650e + this branch.
+
+- A class returned by value: the callee's `ret` of a pointer, in a function returning a class, copies the bytes into
+  the caller's `resultAlloca` slot; an sret function gets that slot (or the caller's own result pointer) in `f.sret`.
+- A plain class passed by value (the signature's parameter, trivially copyable, not a member function pointer) is
+  copied by the caller into a frame slot of its own: the IR passes the object's address and nothing copied it.
+- A function's address is kFuncBase + 16 x its index: an odd index read as "virtual" in a member function pointer.
+- Frames are aligned to their largest alloca (alignas); `stdout`/`stderr` are data words the file natives (fputs,
+  fputc, putc, fwrite, fprintf) read; C1/C2 and D1/D2 resolve to the one body the unit defines; `_ZT*` data the unit
+  lacks is refused at its `addr`; a trap names its function.
+- vm.sh joins the program's stderr to its stdout, as run.sh reads a program.
+
+Gates on Linux: make -Werror; run.sh 1554 passed, 0 failed; emit.sh 0 of 4675 changed against main's golden; make
+comments 0; memory-gate lower (new files only); exclusions 0 uncited, 0 stale. ide/ regenerated (generate.py takes
+src/vm). Owed: Windows (cl's build of src/vm).
+
+Left: the measure's rest - stub typeinfo data, the exception path, the exception path, vtables and RTTI data (from the
 generators' tables, not UnitData), varargs, the natives the refusal list names; `make test` wiring once the
 measure is recorded; Windows (cl's build of src/vm) owed.

@@ -20,14 +20,16 @@ one() {
   if [ -f "tests/cases/$base.notarget" ] && grep -q "^$HOST\b" "tests/cases/$base.notarget"; then return; fi
   if [ -f "tests/cases/$base.part.cpp" ]; then echo "refused two translation units (open question 2)" > "$OUT/$base.verdict"; return; fi
   flags=""; [ -f "tests/cases/$base.flags" ] && flags=$(cat "tests/cases/$base.flags")
-  ( ulimit -t 20 2>/dev/null; $CXX1 -nologo $flags -O0 -run "$src" > "$OUT/$base.out" 2> "$OUT/$base.err" < /dev/null )
+  # The program's stderr joins its stdout, as run.sh reads a program; the compiler's own lines are taken out.
+  ( ulimit -t 20 2>/dev/null; $CXX1 -nologo $flags -O0 -run "$src" > "$OUT/$base.all" 2>&1 < /dev/null )
   st=$?
-  if grep -q -- '-run: not run: ' "$OUT/$base.err"; then
-    echo "refused $(grep -- '-run: not run: ' "$OUT/$base.err" | head -1 | sed 's/.*-run: not run: //')" > "$OUT/$base.verdict"
+  grep -a -v -- "^$CXX1: " "$OUT/$base.all" > "$OUT/$base.out"
+  if grep -a -q -- '-run: not run: ' "$OUT/$base.all"; then
+    echo "refused $(grep -a -- '-run: not run: ' "$OUT/$base.all" | head -1 | sed 's/.*-run: not run: //')" > "$OUT/$base.verdict"
     return
   fi
-  if grep -q -- '-run: trapped: ' "$OUT/$base.err"; then
-    echo "differ trapped: $(grep -- '-run: trapped: ' "$OUT/$base.err" | head -1 | sed 's/.*-run: trapped: //')" > "$OUT/$base.verdict"; return
+  if grep -a -q -- '-run: trapped: ' "$OUT/$base.all"; then
+    echo "differ trapped: $(grep -a -- '-run: trapped: ' "$OUT/$base.all" | head -1 | sed 's/.*-run: trapped: //')" > "$OUT/$base.verdict"; return
   fi
   [ $st = 125 ] && { echo "nocompile" > "$OUT/$base.verdict"; return; }
   tr -d '\r' < "tests/cases/$base.expected" > "$OUT/$base.want"
