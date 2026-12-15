@@ -101,6 +101,7 @@ template-subst-element-of-element-by-reference | LNK2005: std::exception defined
 template-subst-erase-key-converted | ml64 A2043: a name longer than ml64 takes
 template-subst-fixed-class-temporary | LNK2005: std::exception defined here and in libvcruntime
 template-subst-fixed-static-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-forward-class-ref | LNK2005: std::exception defined here and in libvcruntime
 template-subst-guard-destructor-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-hashcall | LNK2005: std::exception defined here and in libvcruntime
 template-subst-held-iterator-delete | ml64 A2043: a name longer than ml64 takes
@@ -124,6 +125,7 @@ template-subst-nondependent-arrow-used | LNK2005: std::exception defined here an
 template-subst-nondependent-class-object | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-operator-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-own-subscript-through-this | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pack-forward-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-placed-at-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
