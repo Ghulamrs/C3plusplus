@@ -17363,4 +17363,8 @@ class no constructor builds, its temporary the zeroed bytes, sort's and stable_s
 picks; the gain is in the suite only), 304 at the next (a prvalue of another class converted by `C(const D &)`, its constructor
 templates made first: `at != t_.end()`, `const_iterator at = t_.find(k)` and `const_iterator(t_.insertNew(k))`, unordered_set's
 insert), 274 at the next (a node's `: value(v)` copying a `pair<const K, V>`, pair's constructor from `pair<K, V>` ranked
-as a loser with its templates made).
+as a loser with its templates made), 258 at the next (a class over a pack read again for each pack length its
+specializations ask, its members forwarding the pack to a function object through `*p` or through a function pointer held in
+a local, a parameter or a data member: std::function's model and its call, scalars only; a function object through `*`
+returning a class stays the replay's. A pack member's declaration read by plain -check=templates is its pattern, so the
+case's class-members and partial-members shapes are recorded at 5 and 1; under -templates=subst the read per length matches).
