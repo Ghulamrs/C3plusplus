@@ -17,6 +17,7 @@ struct HealthFinding {
     int severity;           // 0 error, 1 warning, 2 info: cppparse's order
     std::string code, file, message;
     int line;
+    std::string detail;     // cppparse's second line under a row, empty where its rule gives none
 };
 
 // A function at namespace scope as one unit wrote it, for the project rules asked over every unit (W133).
@@ -43,7 +44,8 @@ void healthMembers(const Typer &typer, const Source &src, std::vector<HealthFunc
 // The project rules over every unit's functions: W133, a declaration no unit defines; W132, a member none defines.
 std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &functions);
 // cppparse's text report (renderHealthText) of the units named `inputs`, as one project: a row two units share, once.
-// format "html": cppparse's HTML page (renderHtmlReport) with its Health section alone - cards and the Error List table.
+// format "html": cppparse's HTML page (renderHtmlReport) with its Health section alone - cards and the Error List table;
+// "pdf": renderPdfReport's title page and the text report's pages, with no diagram.
 std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings,
                          const std::string &format = "text");
 

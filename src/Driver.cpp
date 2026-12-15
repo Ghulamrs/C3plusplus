@@ -231,7 +231,7 @@ void Driver::usage(char *file) {
         "         body read at the declaration where M8.2's shapes admit it, and\n"
         "         replays the rest (off by default; CXX1_TEMPLATE_SUBST=1 the same)\n"
         "       --health writes cppparse's health report of each input on stdout and\n"
-        "         (--health=html as its HTML page's Health section)\n"
+        "         (--health=html as its HTML page's Health section, --health=pdf as its PDF)\n"
         "         compiles nothing; a unit the compiler refuses is said so, its rest checked\n"
         "       -keep-going[=N] reports up to N errors a file (100 if no N) and goes\n"
         "         on from the next declaration after each; the file still fails\n", file);
@@ -1150,7 +1150,8 @@ bool Driver::parseArguments(int argc, char **argv) {
             }
         } else if (std::strcmp(argv[i], "-health") == 0 || std::strcmp(argv[i], "--health") == 0) {
             health_ = true;
-        } else if (std::strcmp(argv[i], "--health=html") == 0 || std::strcmp(argv[i], "--health=text") == 0) {
+        } else if (std::strcmp(argv[i], "--health=html") == 0 || std::strcmp(argv[i], "--health=text") == 0 ||
+                   std::strcmp(argv[i], "--health=pdf") == 0) {
             health_ = true;
             healthFormat_ = argv[i] + 9;
         } else if (std::strcmp(argv[i], "-check=typed") == 0 || std::strcmp(argv[i], "--check=typed") == 0) {

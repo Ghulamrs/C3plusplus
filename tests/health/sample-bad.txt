@@ -41,6 +41,8 @@ errors 1, warnings 1, info 0   (E = will not compile or link, W = likely bug or 
 
 --- errors ---
 1>Widget.h(4): error E100: include file not found: #include "nothere.h"
+1>    searched next to the including file and in the project include directories
 
 --- warnings ---
 1>Widget.h(13): warning W125: Base has virtual methods but a non-virtual destructor
+1>    derived classes exist: deleting through a base pointer skips their destructors

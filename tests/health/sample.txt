@@ -12,6 +12,8 @@ errors 1, warnings 0, info 1   (E = will not compile or link, W = likely bug or 
 
 --- errors ---
 1>src/main.cpp(9): error E100: include file not found: #include "Missing.h"
+1>    searched next to the including file and in the project include directories
 
 --- infos ---
 1>src/main.cpp(25): info W151: local variable fn in main is never used
+1>    an object of class type may be intentional (RAII guard); otherwise remove it

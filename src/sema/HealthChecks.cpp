@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -50,11 +51,11 @@ public:
         : t_(t), s_(s), out_(out), typer_(typer) {}
     void function(NodeId fn);
 private:
-    void add(int severity, const char *code, std::size_t pos, const std::string &message) {
+    void add(int severity, const char *code, std::size_t pos, const std::string &message, const std::string &detail = "") {
         const Source::Place p = s_.locate(pos);
         const std::vector<std::string> &files = s_.files();
         HealthFinding f;
-        f.severity = severity; f.code = code; f.message = message; f.line = p.line;
+        f.severity = severity; f.code = code; f.message = message; f.line = p.line; f.detail = detail;
         f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < files.size() ? files[static_cast<std::size_t>(p.file)] : std::string();
         out_.push_back(f);
     }
@@ -125,12 +126,13 @@ void Checker::statements(NodeId id) {
         for (std::uint32_t i = 0; i < parts; ++i) {
             const NodeId c = t_.child(id, i);
             if (t_.node(c).kind != Kind::Catch) continue;
-            if (all) add(0, "E156", t_.node(c).loc, "catch handler placed after catch (...) can never run");
+            if (all) add(0, "E156", t_.node(c).loc, "catch handler placed after catch (...) can never run", "catch (...) must be the last handler");
             if (t_.text(c) == "...") { all = true; continue; }
             if (t_.node(c).count >= 1 && t_.node(t_.child(c, 0)).kind == Kind::Var) {
                 const std::string type = varType(t_.text(t_.child(c, 0)));
                 if (type.find('&') == std::string::npos && type.find('*') == std::string::npos && !builtinType(type))
-                    add(1, "W155", t_.node(c).loc, "exception caught by value: catch (" + type + "); catch by const reference instead");
+                    add(1, "W155", t_.node(c).loc, "exception caught by value: catch (" + type + "); catch by const reference instead",
+                        "catching by value slices derived exceptions and copies the object");
             }
         }
     }
@@ -167,8 +169,10 @@ void Checker::function(NodeId fn) {
     for (NodeId v : vars) {
         const std::string vn = varName(t_.text(v));
         if (vn.empty()) continue;
+        const bool builtin = builtinType(varType(t_.text(v)));
         if (used.count(vn) == 0)
-            add(builtinType(varType(t_.text(v))) ? 1 : 2, "W151", t_.node(v).loc, "local variable " + vn + " in " + name_ + " is never used");
+            add(builtin ? 1 : 2, "W151", t_.node(v).loc, "local variable " + vn + " in " + name_ + " is never used",
+                builtin ? "" : "an object of class type may be intentional (RAII guard); otherwise remove it");
         for (NodeId p : params)
             if (varName(t_.text(p)) == vn) add(1, "W152", t_.node(v).loc, "local variable " + vn + " shadows a parameter of " + name_);
     }
@@ -196,14 +200,16 @@ void Checker::returns(NodeId fn, NodeId body, const std::vector<NodeId> &params)
     std::string written;
     for (NodeId p : params) written += (written.empty() ? "" : ", ") + t_.text(p);
     if (rt != "void" && bare != "main" && values == 0 && !threw)
-        add(1, "W140", t_.node(fn).loc, name_ + "(" + written + ") returns " + rt + " but has no \"return <value>;\"");
+        add(1, "W140", t_.node(fn).loc, name_ + "(" + written + ") returns " + rt + " but has no \"return <value>;\"",
+            "falling off the end of a non-void function is undefined behaviour");
     if (rt == "void" && values > 0) add(1, "W141", t_.node(fn).loc, name_ + " is void but returns a value");
 }
 
-HealthFinding finding(const Source &src, int severity, const char *code, std::size_t pos, const std::string &message) {
+HealthFinding finding(const Source &src, int severity, const char *code, std::size_t pos, const std::string &message,
+                      const std::string &detail) {
     const Source::Place p = src.locate(pos);
     HealthFinding f;
-    f.severity = severity; f.code = code; f.message = message; f.line = p.line;
+    f.severity = severity; f.code = code; f.message = message; f.line = p.line; f.detail = detail;
     f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < src.files().size() ? src.files()[static_cast<std::size_t>(p.file)] : std::string();
     return f;
 }
@@ -276,7 +282,9 @@ void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) co
         if (hasVirtual && (dtor == nullptr || !dtor->s->isVirtual) &&
             std::none_of(all.begin(), all.end(), [](const Method &m) { return m.bare[0] == '~'; }))
             out.push_back(finding(src, derived.count(t->tag()) != 0 ? 1 : 2, "W125", dtor != nullptr ? dtor->s->pos : head,
-                                  t->tag() + " has virtual methods but " + (dtor != nullptr ? "a non-virtual" : "no virtual") + " destructor"));
+                                  t->tag() + " has virtual methods but " + (dtor != nullptr ? "a non-virtual" : "no virtual") + " destructor",
+                                  derived.count(t->tag()) != 0 ? "derived classes exist: deleting through a base pointer skips their destructors"
+                                  : "deleting a derived object through a pointer to this class would be undefined behaviour"));
         if (t->directBases().empty()) continue;
         const std::string cls = bareOf(t->tag());
         for (const Method &m : methods) {
@@ -289,7 +297,8 @@ void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) co
                 if (b.key() == m.key()) { overrides = true; break; }
             }
             if (same != nullptr && !overrides)
-                out.push_back(finding(src, 1, "W128", m.s->pos, m.list() + " hides the virtual " + same->list() + " instead of overriding it"));
+                out.push_back(finding(src, 1, "W128", m.s->pos, m.list() + " hides the virtual " + same->list() + " instead of overriding it",
+                                      "the parameter list or const-ness differs; calls through a base pointer will not reach this method"));
         }
         if (ownPure) continue;
         std::vector<std::string> missing;
@@ -301,7 +310,8 @@ void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) co
         }
         std::string list;
         for (const std::string &m : missing) list += (list.empty() ? "" : ", ") + m;
-        if (!missing.empty()) out.push_back(finding(src, 2, "I127", head, t->tag() + " is abstract: it does not implement " + list));
+        if (!missing.empty()) out.push_back(finding(src, 2, "I127", head, t->tag() + " is abstract: it does not implement " + list,
+                                                    "objects of this class cannot be created until every pure virtual method is implemented"));
     }
 }
 
@@ -316,6 +326,7 @@ std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &
         HealthFinding f;
         f.severity = 0; f.code = "E100"; f.file = m.substr(0, line); f.line = std::atoi(m.c_str() + line + 1);
         f.message = "include file not found: #include \"" + m.substr(name + 1) + "\"";
+        f.detail = "searched next to the including file and in the project include directories";
         out.push_back(f);
     }
     Checker c(tree, src, out, typer);
@@ -383,6 +394,7 @@ std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &func
         HealthFinding h;
         h.severity = 1; h.code = f.member ? "W132" : "W133"; h.file = f.file; h.line = f.line;
         h.message = f.name + "(" + f.params + ")" + (f.constThis ? " const" : "") + " is declared but no definition was found";
+        if (f.member) h.detail = "calling it gives an unresolved external at link time";
         out.push_back(h);
     }
     return out;
@@ -425,11 +437,97 @@ std::string healthHtml(const std::string &input, const std::vector<HealthFinding
         s += "<table><tr><th>Severity</th><th>Code</th><th>Description</th><th>Project</th><th>File</th><th>Line</th></tr>";
         for (const HealthFinding &f : findings)
             s += std::string("<tr><td class=\"") + classes[f.severity] + "\">" + names[f.severity] + "</td><td>" + f.code + "</td><td>" +
-                 escaped(f.message) + "</td><td>1&gt;" + escaped(input) + "</td><td>" +
+                 escaped(f.message) + (f.detail.empty() ? "" : "<br><span class=\"dim\">" + escaped(f.detail) + "</span>") + "</td><td>1&gt;" + escaped(input) + "</td><td>" +
                  escaped(f.file.compare(0, 2, "./") == 0 ? f.file.substr(2) : f.file) + "</td><td>" + std::to_string(f.line) + "</td></tr>";
         s += "</table>";
     }
     return s + "<p class=\"dim\">E = will not compile or link, W = likely bug or risky construct, I = worth knowing.</p></section>\n</main></body></html>\n";
+}
+
+// renderPdfReport's writer: A4 points, the standard base fonts, one stream per page; F1 Courier, F2 Helvetica, F3 its bold.
+const double pageW = 595.0, pageH = 842.0, margin = 40.0;
+const std::size_t columns = 107;
+
+std::string num(double v) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.2f", v);
+    return b;
+}
+
+std::string textAt(const char *font, double size, double x, double y, const std::string &text) {
+    std::string e;
+    for (char c : text) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        e += c == '(' || c == ')' || c == '\\' ? std::string("\\") + c : u < 32 || u > 126 ? std::string("?") : std::string(1, c);
+    }
+    return "BT /" + std::string(font) + " " + num(size) + " Tf 1 0 0 1 " + num(x) + " " + num(y) + " Tm (" + e + ") Tj ET\n";
+}
+
+// wrapLines: a line past the page's columns goes on under an indent of its own plus two, at most twenty.
+void wrapped(const std::string &text, std::vector<std::string> &out) {
+    std::size_t at = 0;
+    while (at < text.size()) {
+        std::size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string e;
+        for (std::size_t i = at; i < end; ++i) e += text[i] == '\t' ? std::string(4, ' ') : std::string(1, text[i]);
+        at = end + 1;
+        if (e.size() <= columns) { out.push_back(e); continue; }
+        const std::size_t indent = e.find_first_not_of(' ');
+        const std::string pad(std::min<std::size_t>(indent + 2, 20), ' ');
+        out.push_back(e.substr(0, columns));
+        for (std::size_t p = columns; p < e.size(); p += columns - pad.size()) out.push_back(pad + e.substr(p, columns - pad.size()));
+    }
+}
+
+// The title page and the text report's pages; cppparse's diagram pages and totals are its project report's.
+std::string healthPdf(const std::string &input, const std::vector<std::string> &inputs, const std::string &text) {
+    std::vector<std::string> pages;
+    std::string first = textAt("F3", 20, margin, pageH - 90, input) +
+                        textAt("F2", 12, margin, pageH - 110, "C++ health report generated by cxx3 --health");
+    double y = pageH - 150;
+    for (const std::string &in : inputs) { first += textAt("F1", 9, margin, y, "input: " + in); y -= 12; }
+    y -= 10;
+    first += textAt("F3", 12, margin, y, "Contents");
+    first += textAt("F2", 10, margin + 10, y - 18, "Health findings");
+    pages.push_back(first);
+    std::vector<std::string> lines;
+    wrapped(text, lines);
+    const std::size_t perPage = static_cast<std::size_t>((pageH - margin - 45) / 10.0);
+    for (std::size_t start = 0; start < lines.size(); start += perPage) {
+        std::string s;
+        y = pageH - margin;
+        for (std::size_t i = start; i < lines.size() && i < start + perPage; ++i, y -= 10.0)
+            if (!lines[i].empty()) s += textAt("F1", 8, margin, y, lines[i]);
+        pages.push_back(s);
+    }
+    std::vector<std::string> objs;
+    objs.push_back("<< /Type /Catalog /Pages 2 0 R >>");
+    std::string kids;
+    for (std::size_t i = 0; i < pages.size(); ++i) kids += std::to_string(7 + 2 * i) + " 0 R ";
+    objs.push_back("<< /Type /Pages /Kids [" + kids + "] /Count " + std::to_string(pages.size()) + " >>");
+    static const char *const fonts[] = { "Courier", "Helvetica", "Helvetica-Bold", "Courier-Bold" };
+    for (const char *f : fonts) objs.push_back(std::string("<< /Type /Font /Subtype /Type1 /BaseFont /") + f + " >>");
+    for (std::size_t i = 0; i < pages.size(); ++i) {
+        const std::string body = pages[i] + textAt("F2", 8, margin, 25, input + " - cppparse report  -  page " + std::to_string(i + 1) +
+                                 " of " + std::to_string(pages.size())) + "0.6 G " + num(margin) + " 34 m " + num(pageW - margin) + " 34 l S\n";
+        objs.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + num(pageW) + " " + num(pageH) + "] /Resources << /Font << /F1 3 0 R"
+                       " /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents " + std::to_string(8 + 2 * i) + " 0 R >>");
+        objs.push_back("<< /Length " + std::to_string(body.size()) + " >>\nstream\n" + body + "\nendstream");
+    }
+    std::string out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+    std::vector<std::size_t> offsets;
+    for (std::size_t i = 0; i < objs.size(); ++i) {
+        offsets.push_back(out.size());
+        out += std::to_string(i + 1) + " 0 obj\n" + objs[i] + "\nendobj\n";
+    }
+    const std::size_t xref = out.size();
+    out += "xref\n0 " + std::to_string(objs.size() + 1) + "\n0000000000 65535 f \n";
+    for (std::size_t o : offsets) {
+        const std::string d = std::to_string(o);
+        out += std::string(d.size() < 10 ? 10 - d.size() : 0, '0') + d + " 00000 n \n";
+    }
+    return out + "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + std::to_string(xref) + "\n%%EOF\n";
 }
 
 }   // namespace
@@ -457,8 +555,9 @@ std::string healthReport(const std::vector<std::string> &inputs, std::vector<Hea
     for (const HealthFinding &f : findings) {
         if (f.severity != last) { s += std::string("\n--- ") + names[f.severity] + "s ---\n"; last = f.severity; }
         s += "1>" + (f.file.compare(0, 2, "./") == 0 ? f.file.substr(2) : f.file) + "(" + std::to_string(f.line) + "): " + names[f.severity] + " " + f.code + ": " + f.message + "\n";
+        if (!f.detail.empty()) s += "1>    " + f.detail + "\n";
     }
-    return s;
+    return format == "pdf" ? healthPdf(input, inputs, s) : s;
 }
 
 }   // namespace sema
