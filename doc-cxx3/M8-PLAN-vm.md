@@ -90,3 +90,26 @@ double 10; two units 7; a vtable this unit does not define 7; set_terminate 5; t
 
 Left: long double (10: refused - a double would print wrong digits); `__dynamic_cast`; the runtime's set_* handlers;
 isdigit, close, getpid and one-case natives; two units. Owed: Windows (cl's build of src/vm).
+
+## 2026-12-15, lane m8vm5: two units, terminate, `__dynamic_cast`, small natives
+
+THE MEASURE: see the handover line below (1128 at 00adecf4) / 1176, differ 0 (wrong 0, traps 0). x86_64-linux, g++.
+
+- **Open question 2, decided: `cxx3 -run a.cpp b.cpp` links its units in the VM, by symbol**, as run.sh links
+  `<case>.part.cpp` into the program. Each job keeps its -O0 module and its TypeTable (Driver::runUnits_); after the
+  last job `vm::translate` takes them all: every unit's functions registered, then every unit's data laid, then every
+  global's pieces (one unit may name another's), then the bodies. A unit's strings and internal-linkage names
+  (`isStatic` globals and functions) carry its number (`name`); an inline function or object several units define is
+  the first unit's; each unit's dynamic initialisation runs in the order the inputs were named. vm.sh passes the part.
+- `std::terminate` ([except.terminate]): the handler `set_terminate` gave runs, then abort's status 134; with no
+  handler the runtime writes its message to stderr, which the VM does not - refused, unless `close(2)` closed stderr
+  (what is written there is then dropped). `set_unexpected`, `set_new_handler`, their getters.
+- `__dynamic_cast`: the most-derived object by offset-to-top, `dst` as its one public non-virtual base, else 0; a
+  base found twice and a virtual base are refused by name.
+- A `thread_local` reached directly is its global (one thread); through the ABI's wrapper stays refused.
+- Natives: the `<ctype.h>` twelve (the host's answers), close(2), getpid, `_Exit`, atoi/atol/atoll, labs, trunc,
+  sched_yield.
+
+Left: long double 10 (refused); a vtable this unit does not define 7; sscanf/scanf and the file and POSIX natives;
+dynamic exception specifications (`$spec`) 4; a void pointer caught 2; thread_local through a wrapper 2;
+`__cxa_bad_cast`. Owed: Windows (cl's build of src/vm, Driver's runUnits_).

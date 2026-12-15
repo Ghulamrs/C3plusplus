@@ -434,7 +434,12 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZSt15get_new_handlerv") ret = newHandler;
     else if (sym == "_ZSt13get_terminatev") ret = terminateHandler;
     else if (sym == "labs" || sym == "llabs") { need(1); const long long v = sext(args[0], kinds[0].w); ret = mask(static_cast<std::uint64_t>(v < 0 ? -v : v), kinds[0].w); }
-    else if (sym == "trunc") { need(1); if (kinds[0].fl != 8) refuse("trunc of a value not a double"); ret = ofD(std::trunc(asD(args[0]))); }
+    else if (sym == "trunc" || sym == "sqrt" || sym == "round" || sym == "floor" || sym == "ceil" || sym == "fabs") {
+        need(1); if (kinds[0].fl != 8) refuse(sym + " of a value not a double");
+        const double d = asD(args[0]);
+        ret = ofD(sym == "trunc" ? std::trunc(d) : sym == "sqrt" ? std::sqrt(d) : sym == "round" ? std::round(d) : sym == "floor" ? std::floor(d)
+                  : sym == "ceil" ? std::ceil(d) : std::fabs(d));
+    } else if (sym == "_ZnwmRKSt9nothrow_t" || sym == "_ZnamRKSt9nothrow_t") { need(1); ret = allocate(args[0]); }
     else if (sym == "sched_yield") ret = 0;
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
