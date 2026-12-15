@@ -114,7 +114,9 @@ private:
         throw Stop{134, std::string(), false};
     }
     std::uint64_t dynamicCast(std::uint64_t sub, std::uint64_t dst);
+    bool fits(std::uint64_t n) const { return n < static_cast<std::uint64_t>(kMemory) && heapTop + static_cast<long long>(n) + 32 <= kMemory; }
     std::uint64_t allocate(std::uint64_t n) {
+        if (!fits(n)) trap("the heap is exhausted");
         const long long size = static_cast<long long>((n + 15) / 16 * 16) + 16;
         if (heapTop + size > kMemory) trap("the heap is exhausted");
         const long long block = heapTop + 16;
@@ -439,7 +441,10 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         const double d = asD(args[0]);
         ret = ofD(sym == "trunc" ? std::trunc(d) : sym == "sqrt" ? std::sqrt(d) : sym == "round" ? std::round(d) : sym == "floor" ? std::floor(d)
                   : sym == "ceil" ? std::ceil(d) : std::fabs(d));
-    } else if (sym == "_ZnwmRKSt9nothrow_t" || sym == "_ZnamRKSt9nothrow_t") { need(1); ret = allocate(args[0]); }
+    } else if (sym == "_ZnwmRKSt9nothrow_t" || sym == "_ZnamRKSt9nothrow_t") {
+        need(1); if (!fits(args[0]) && newHandler != 0) refuse("a new_handler called for a failed new");
+        ret = fits(args[0]) ? allocate(args[0]) : 0;
+    }
     else if (sym == "sched_yield") ret = 0;
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}

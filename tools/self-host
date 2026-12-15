@@ -37,7 +37,7 @@ OUT=${1:-$ROOT/selfhost}
 FLAGS=${2:-}
 STAGES=${3:-0 1 2 3}
 export OUT FLAGS SELFHOST_CAP="$CAP"
-SRCS=$(ls src/*.cpp src/parser/*.cpp src/backend/*.cpp src/optimizer/*.cpp src/sema/*.cpp src/syntax/*.cpp src/ir/*.cpp src/ir/opt/*.cpp src/encoder/*.cpp)
+SRCS=$(ls src/*.cpp src/parser/*.cpp src/backend/*.cpp src/optimizer/*.cpp src/sema/*.cpp src/syntax/*.cpp src/ir/*.cpp src/ir/opt/*.cpp src/encoder/*.cpp src/vm/*.cpp)
 n=$(echo "$SRCS" | wc -l | tr -d ' ')
 
 for s in $STAGES; do
