@@ -13,6 +13,9 @@
 #include <map>
 #include <set>
 
+// outside sema, where Kind is the type table's (cxx3 refuses ::Kind::Union in an expression)
+static bool isUnionType(const Type *t) { return t->kind() == Kind::Union; }
+
 namespace sema {
 
 namespace {
@@ -341,7 +344,7 @@ void Typer::healthDiagram(const Source &src, std::vector<HealthClass> &out) cons
             tag.compare(0, 2, "__") == 0) continue;
         HealthClass c;
         c.tag = tag;
-        c.title = std::string(t->kind() == ::Kind::Union ? "union " : t->declaredClass() ? "class " : "struct ") + tag;
+        c.title = std::string(isUnionType(t) ? "union " : t->declaredClass() ? "class " : "struct ") + tag;
         for (const Member &m : t->members()) {
             if (m.declaredIn != nullptr || m.name.empty()) continue;
             c.fieldTypes.push_back(m.type != nullptr ? m.type->describe() : std::string());
