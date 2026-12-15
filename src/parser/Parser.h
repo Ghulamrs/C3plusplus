@@ -1742,6 +1742,7 @@ private:
     const Type *specifiers(StorageClass *storage, Qualifiers *quals = nullptr);
     const Type *unqualifiedSpecifiers(StorageClass *storage, Qualifiers *quals);
 
+    Kept dependentRangeFor(const Declared &d, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos);
     Declared declarator(const Type *base, bool nameOptional = false,
                         bool insideParens = false);
     // `operator+` where a declarator wants a name: the whole of it is the name, so every

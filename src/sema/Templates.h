@@ -575,6 +575,8 @@ public:
     void readStands(std::size_t start, const Type *made, Substituted *s) const;     // the read class, and one declared apart, for `made`
     int offsetUnder(const Substituted &s, const Type *owner, const std::string &spelled, int offset) const;     // a read member's in `s`'s class
     // Slice 2b: a covered specialization's read body and its parameters' types, by symbol; what the lowering made of each.
+    struct RangeMade { std::size_t begin = 0, end = 0; const Type *beginType = nullptr, *endType = nullptr, *iter = nullptr; };     // R5: rangeEnds'
+    std::string rangeEnds(syntax::NodeId range, const Substituted &s, RangeMade *out);
     struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
@@ -586,8 +588,10 @@ public:
                    std::map<std::uint32_t, std::pair<long long, const Type *> > enumerators;     // `T::e`: an enumerator of the bound class
                    std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
-                   std::map<std::uint32_t, const Type *> plains; };     // `C<T>()` of a class no constructor builds, by the call and its callee
+                   std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
+                   std::map<std::uint32_t, RangeMade> ranges; };     // a range-for over a dependent range, by its `for`
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
+    std::string rangesMade(syntax::NodeId body, const Substituted &s, Bound *made);
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
     // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;

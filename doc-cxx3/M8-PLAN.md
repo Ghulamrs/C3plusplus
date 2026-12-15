@@ -17377,4 +17377,7 @@ returned class's slot, as the replay does; a class's prvalue argument stays the 
 next (a `?:` whose arms are values of one class with no destructor and a trivial copy made as well: such an arm's temporary needs no
 guard, and `C()` of a class the read knew types as that class), 141 at the
 next (`T()` of a class whose constructor takes defaults made as well: those defaults are read once, as `T()` reads them, and each
-made body lays their temporaries before the argument's own; a constructor of a template keeps the replay).
+made body lays their temporaries before the argument's own; a constructor of a template keeps the replay), 141 at the
+next (a range-based for over a dependent named range whose class gives member begin and end
+returning pointers is made from the read: its iterator slots are typed under the binding and the
+loop calls the class's own begin and end; ADL ends, class iterators and prvalue ranges keep the replay).

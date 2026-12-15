@@ -945,6 +945,17 @@ bool Typer::caughtCopy(syntax::NodeId handler, std::string &symbol, TypeId &sign
 }
 
 bool Typer::rangeCalls(syntax::NodeId id, Resolution &begin, Resolution &end, std::vector<Resolution> &iter) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // R5: a made body's range over a dependent object
+    const std::map<std::string, Templates::Bound>::const_iterator b = under.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(under);
+    if (b != p_.tmpl_.bound_.end() && b->second.ranges.count(id.v) != 0) {
+        const Templates::RangeMade &m = b->second.ranges.at(id.v);
+        begin = end = Resolution();
+        begin.what = end.what = Resolution::Call, begin.hasThis = end.hasThis = true;
+        begin.symbol = p_.lookup_.functions_[m.begin].symbol, begin.type = TypeTable::id(m.beginType);
+        end.symbol = p_.lookup_.functions_[m.end].symbol, end.type = TypeTable::id(m.endType);
+        iter.clear();
+        return true;
+    }
     const std::unordered_map<std::uint32_t, Parser::RangeCalls>::const_iterator i = p_.rangeCalls_.find(id.v);
     if (i == p_.rangeCalls_.end() || i->second.begin >= p_.resolvedTable_.size() || i->second.end >= p_.resolvedTable_.size())
         return false;

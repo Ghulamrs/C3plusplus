@@ -907,6 +907,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string inPlace = inPlaceReturns(read->second, made.s, &made);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
     if (!inPlace.empty()) return *why = "replayed: " + inPlace, false;
+    const std::string ranged = rangesMade(read->second, made.s, &made);
+    if (!ranged.empty()) return *why = "replayed: " + ranged, false;
     const std::string value = valueShape(read->second, sp, &made.values);
     if (!value.empty()) return *why = "replayed: " + value, false;
     // A trailing decltype's operand the read keeps no syntax for leaves the function other parts than the replay's.
@@ -2138,6 +2140,7 @@ void Templates::madeUses(const std::string &symbol) {
     for (const std::pair<const std::uint32_t, std::size_t> &a : b.addresses) p_.noteUsed(a.second);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : b.converts) p_.noteUsed(c.second.first);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : b.arrows) p_.noteUsed(a.second.first);
+    for (const std::pair<const std::uint32_t, RangeMade> &r : b.ranges) p_.noteUsed(r.second.begin), p_.noteUsed(r.second.end);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = b.assigns.begin(); a != b.assigns.end(); ++a)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)     // the operator= assignValue marks used
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
@@ -3858,6 +3861,60 @@ const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, 
     if (t->isReference()) t = t->referent();
     if (through && p_.syntaxTree_.text(member).compare(0, 2, "->") == 0) t = t->isPointer() ? t->pointee() : nullptr;
     return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && t->unqualified()->kind() != Kind::Union ? t : nullptr;
+}
+
+// R5: a read's range-for over the dependent object named by `range` (Parser::dependentRangeFor): under `s` a class whose own
+// begin and end, chosen as `range.begin()` would be, return one pointer - std::vector's iterators - else why not.
+std::string Templates::rangeEnds(syntax::NodeId range, const Substituted &s, RangeMade *out) {
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(range.v);
+    if (p_.syntaxTree_.node(range).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr)
+        return "a range-based 'for' over a dependent range other than a name";
+    const Type *c = need(s, r->second.type).type;
+    if (c != nullptr && c->isReference()) c = c->referent();
+    if (c == nullptr || p_.dependentType(c) || !c->unqualified()->isStructOrUnion() || !c->unqualified()->isComplete())
+        return "a range-based 'for' over a dependent range the binding makes no complete class";
+    if (p_.lookup_.findMemberOwner(c->unqualified(), "begin") == nullptr || p_.lookup_.findMemberOwner(c->unqualified(), "end") == nullptr)
+        return "a range-based 'for' over a bound class with no member begin and end, whose ends argument-dependent lookup finds";
+    const std::map<std::uint32_t, std::size_t> none;
+    for (int e = 0; e < 2; e++) {
+        const std::string why = memberCallOn(range, s, none, c, e != 0 ? "end" : "begin", e != 0 ? &out->end : &out->begin, e != 0 ? &out->endType : &out->beginType);
+        if (!why.empty()) return why + "; a range-based 'for''s " + (e != 0 ? "end" : "begin");
+    }
+    if (out->beginType == nullptr || out->endType == nullptr) return "a range-based 'for' over a bound class whose begin or end is static";
+    out->iter = out->beginType->returns()->unqualified();
+    if (!out->iter->isPointer() || out->endType->returns()->unqualified() != out->iter || !out->iter->pointee()->isComplete())
+        return "a range-based 'for' over a bound class whose begin and end return other than one pointer to a complete type";
+    return std::string();
+}
+
+// R5: each range-for of the read over a dependent range, its ends under `s` (rangeEnds), where its variable is a reference to the
+// element or a scalar from a scalar one, as the lowering's rangeForStmt takes them.
+std::string Templates::rangesMade(syntax::NodeId body, const Substituted &s, Bound *made) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(st.child(id, c));
+        const std::unordered_map<std::uint32_t, int>::const_iterator parts = p_.forParts_.find(id.v);
+        if (st.node(id).kind != syntax::Kind::For || st.node(id).count != 3 || p_.rangeCalls_.count(id.v) != 0 ||
+            (parts != p_.forParts_.end() && (parts->second & 8) != 0) || st.node(st.child(id, 1)).kind != syntax::Kind::Var) continue;
+        const syntax::NodeId range = st.child(id, 0);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(range.v);
+        const Type *under = r != p_.resolutions_.end() && r->second.type != nullptr ? substitute(s, r->second.type).type : nullptr;
+        if (under != nullptr && (under->isReference() ? under->referent() : under)->isArray()) continue;
+        RangeMade m;
+        const std::string why = rangeEnds(range, s, &m);
+        if (!why.empty()) return why;
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(st.child(id, 1).v);
+        const Type *vt = v != p_.declaredTypes_.end() ? substitute(s, v->second).type : nullptr;
+        const Type *elem = m.iter->pointee();
+        const bool bound = vt != nullptr && vt->isReference() && vt->referent()->unqualified() == elem->unqualified() &&
+                           (vt->referent()->isConst() || !elem->isConst());
+        if (!bound && (vt == nullptr || !vt->isScalar() || !elem->isScalar()))
+            return "a range-based 'for' over a dependent range whose variable is no reference to its element nor a scalar from a scalar";
+        made->ranges[id.v] = m;
+    }
+    return std::string();
 }
 
 std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -6082,6 +6139,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::vector<Frame> saved;
     std::set<int> guardedBlocks;     // the read's block groups a 'G' laid a guard in
     std::map<int, const Type *> autos;     // m8r5k47: an `auto` local's class by its serial (autoFrameType), for its 'f'
+    std::map<int, const Type *> ranged;     // a dependent range's ends by serial, for their 'f'
     std::vector<int> laid(read.size(), 0);
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
@@ -6260,6 +6318,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const Type *t = byValue;
         if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameType(r, s) != nullptr) t = autos[r.serial] = autoFrameType(r, s);     // m8r5k47
         if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
+        if (r.kind == 'd' && r.node != 0) {     // a dependent range's end: its class's iterator (rangeEnds)
+            RangeMade m;
+            if (!rangeEnds(syntax::NodeId(r.node), s, &m).empty()) return step + ": a range-based 'for''s end the binding does not type";
+            t = ranged[r.serial] = m.iter;
+        }
+        if (r.kind == 'f' && ranged.count(r.serial) != 0) t = ranged[r.serial];
         t = paramHeld(r, t);
         if (held && t != y.type) {
             apartAt_ = "read step " + std::to_string(k) + " " + (t != nullptr ? t->describe() : std::string("untyped")) + ", replay " + std::to_string(j - 1) + " " +
@@ -6452,6 +6516,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         if (r.kind != 'd') continue;
         const Type *t = substitute(s, r.type, At{ p_.at_ }).type;
         if (p_.dependentType(t) && autoFrameType(r, s) != nullptr) t = autoFrameType(r, s);     // m8r5k47: layFrame's
+        RangeMade m;
+        if (r.node != 0 && rangeEnds(syntax::NodeId(r.node), s, &m).empty()) t = m.iter;     // a dependent range's end, as layFrame's
         t = paramHeld(r, t);
         const Type *stored = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
         // A member's `this` is declared after its parameters and is its first (definition's paramSlots).
@@ -10577,6 +10643,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
     if (!inPlace.empty()) return "replayed: " + inPlace;
+    const std::string ranged = rangesMade(read->second, s, made);
+    if (!ranged.empty()) return "replayed: " + ranged;
     const auto unmade = [&](const Type *t) -> bool {     // a class the read named over the parameter the walk did not make
         bool held = !overRead(s, t);
         while (!held && (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray()))
