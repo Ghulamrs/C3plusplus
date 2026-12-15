@@ -11,6 +11,7 @@
 #include "sema/Typing.h"
 #include "ir/Builder.h"
 #include "ir/opt/SsaOpt.h"
+#include "vm/Vm.h"
 #include "Preprocessor.h"
 #include "Source.h"
 #include "Type.h"
@@ -219,6 +220,8 @@ void Driver::usage(char *file) {
         "         selected from it), -check=ssa verifies it and reports on stdout; at -O1\n"
         "         and above the SSA passes run, -dump=ssa=<pass> writes the IR after that\n"
         "         pass (promote)\n"
+        "       -run runs the program's -O0 SSA in the VM (M8.7): its stdout and exit\n"
+        "         status are the program's; what the VM cannot run is refused by name\n"
         "       -check=typed types the syntax tree in Sema and reports the census and\n"
         "         the nodes typed null, on stdout; it fails where the census or a\n"
         "         copied record differs\n"
@@ -1132,6 +1135,8 @@ bool Driver::parseArguments(int argc, char **argv) {
             preprocessOnly_ = true;
         } else if (std::strcmp(argv[i], "-S") == 0) {
             assemblyOnly_ = true;
+        } else if (std::strcmp(argv[i], "-run") == 0 || std::strcmp(argv[i], "--run") == 0) {
+            run_ = true;
         } else if (std::strcmp(argv[i], "-c") == 0) {
             objectOnly_ = true;
         } else if (std::strcmp(argv[i], "-coff=text") == 0) {
@@ -1761,7 +1766,7 @@ bool Driver::compile(const Job &job) {
     const bool downgrade = program.usesVolatile && !marks;
     // The generator selects from the SSA IR: x86 (M3b.7) and arm64-darwin (M5.3); the C6000 in part (M6a).
     const bool selects = marks || std::strcmp(backend_->name(), "arm64-darwin") == 0;
-    const int level = downgrade ? 0 : optimize_;
+    const int level = downgrade || run_ ? 0 : optimize_;
     if (optimize_ > 0 && downgrade) {
         volatileDowngrades_++;
         std::fprintf(stderr, "%s: warning: 'volatile' is something this compiler cannot keep apart "
@@ -1800,6 +1805,20 @@ bool Driver::compile(const Job &job) {
         for (const std::string &o : selects || c6x ? outside : std::vector<std::string>())
             std::fprintf(stderr, "%s: %s: %s\n", program_.c_str(), job.input.c_str(), o.c_str());
         if ((selects || c6x) && !outside.empty()) return false;
+    }
+    if (run_) {     // -run (M8.7): the -O0 SSA in the VM, and no code generated
+        if (!selects && !c6x && !dumpSsa_ && !checkSsa_) {
+            std::fprintf(stderr, "%s: %s: -run is not supported yet for %s\n", program_.c_str(), job.input.c_str(), backend_->name());
+            return false;
+        }
+        std::fflush(stdout);
+        const vm::Image image = vm::translate(program.module, types, target);
+        std::string why;
+        if (!vm::run(image, runStatus_, why)) {
+            std::fprintf(stderr, "%s: %s: -run: %s\n", program_.c_str(), job.input.c_str(), why.c_str());
+            return false;
+        }
+        return true;
     }
 
     bool ok = true;
@@ -2069,7 +2088,9 @@ int Driver::run(int argc, char **argv) {
         removeFolders();
     });
 
-    if (!runJobs()) { removeTemporaries(); return 1; }
+    if (run_ && jobs_.size() != 1) { std::fprintf(stderr, "%s: -run takes one input\n", argv[0]); return 1; }
+    if (!runJobs()) { removeTemporaries(); return run_ ? 125 : 1; }
+    if (run_) { saysDone_ = false; return runStatus_; }
     if (assemblyOnly_) return 0;
 
     bool ok = objectOnly_ ? assembleObjects() : link();
