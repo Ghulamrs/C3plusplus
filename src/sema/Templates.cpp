@@ -3770,7 +3770,7 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
 
 // R5 (m8r5e16), [expr.call]/1: `o.fp(x)` over a bound class whose data member fp points to a function, or (R5-o) `fp(x)` for a
 // data member or a local fp, or `(*static_cast<F *>(p))(x)`, a pointer to function under the binding, called through it (the
-// Typer's call through a pointer); non-variadic, of scalar or reference parameters (a class by value the replay's), no class returned.
+// Typer's call through a pointer); non-variadic, no class returned, its parameters scalars, references or classes with no destructor.
 const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
     syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
@@ -3809,7 +3809,8 @@ const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) 
     if (f == nullptr || !f->isFunction() || f->isVariadicFn() || p_.dependentType(f) || f->params().size() + 1 != st.node(call).count)
         return nullptr;
     for (std::size_t q = 0; q < f->params().size(); q++)
-        if (!f->params()[q]->isScalar() && !f->params()[q]->isReference()) return nullptr;
+        if (!f->params()[q]->isScalar() && !f->params()[q]->isReference() &&
+            (!f->params()[q]->isStructOrUnion() || p_.destructorOf(f->params()[q]) != nullptr)) return nullptr;
     return f->returns()->isVoid() || f->returns()->isScalar() ? f : nullptr;
 }
 
@@ -6169,6 +6170,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'a' && castOf != nullptr && castAt + 1 == k && substitute(s, r.type, At{ p_.at_ }).type == castOf) {
             laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
             continue;
+        }
+        if (r.kind == 'I') {     // a read's call of a dependent callee: completeCall's slot for each class copied by value, if through a pointer
+            const Type *f = b != nullptr ? pointerCallee(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s) : nullptr;
+            for (std::size_t q = 0; f != nullptr && q < f->params().size(); q++)
+                if (f->params()[q]->isStructOrUnion()) bound.push_back(f->params()[q]);
+            if (bound.empty()) continue;
+            r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
+            bound.erase(bound.begin());
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
             const std::map<std::uint32_t, std::pair<std::size_t, const Type *> >::const_iterator cv =

@@ -236,3 +236,5 @@ template-subst-forward-class-ref x86_64-linux 6 member: substituted with no repl
 template-subst-forward-class-ref x86_64-windows 6 member: substituted with no replay
 template-subst-pointer-ref-args x86_64-linux 35 member: substituted with no replay
 template-subst-pointer-ref-args x86_64-windows 35 member: substituted with no replay
+template-subst-pointer-class-args x86_64-linux 16 member: substituted with no replay
+template-subst-pointer-class-args x86_64-windows 16 member: substituted with no replay

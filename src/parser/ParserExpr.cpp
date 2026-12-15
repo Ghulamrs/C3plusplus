@@ -1168,7 +1168,9 @@ ExprPtr Parser::primary(Program *program) {
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
         if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
-        return note(std::move(r), syntax::Kind::Call, "", written != explicitAt_.end() ? namedAt : tokens_[k].pos, call);
+        r = note(std::move(r), syntax::Kind::Call, "", written != explicitAt_.end() ? namedAt : tokens_[k].pos, call);
+        if (patternBody_ && unqualified) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(r).v));
+        return r;
     }
     // `T{a, b}`: a call `{}` of the class, its parts the list's values - only where no value is itself a braced list.
     if (k < at_ && tokens_[k].is("{") && temporaryOf(r.get()).what == Resolved::Temporary && flatBraces(k)) {
@@ -3080,6 +3082,7 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
         case syntax::Kind::Call: {
             kids.insert(kids.end(), callArgs_.begin(), callArgs_.end());
             n = note(std::move(n), syntax::Kind::Call, "", st.pos, kids);
+            if (patternBody_ && argsDependent_ && argGen_ != st.argGen) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
             // `o.f()` over a dependent `o`: the replay's slot for a class it returns, if bound to one (R5-c, layFrame's 'M').
             if (patternBody_ && st.unlaid && st.operand.valid() && syntaxTree_.node(st.operand).kind == syntax::Kind::Member)
                 logFrame('M', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
@@ -3100,7 +3103,9 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
                     std::vector<syntax::NodeId> call(1, syntaxTree_.add(syntax::Kind::Member, st.text, st.pos, kids));
                     noteCallee(call[0], n.get());
                     call.insert(call.end(), callArgs_.begin(), callArgs_.end());
-                    return note(std::move(n), syntax::Kind::Call, "", tokens_[j].pos, call);
+                    n = note(std::move(n), syntax::Kind::Call, "", tokens_[j].pos, call);
+                    if (patternBody_ && argsDependent_) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
+                    return n;
                 }
             }
             return note(std::move(n), syntax::Kind::Member, st.text, st.pos, kids);

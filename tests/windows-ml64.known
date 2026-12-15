@@ -127,6 +127,7 @@ template-subst-nondependent-operator-used | LNK2005: std::exception defined here
 template-subst-own-subscript-through-this | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pack-forward-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-placed-at-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pointer-class-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-ref-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
