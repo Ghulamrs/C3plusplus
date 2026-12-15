@@ -1305,6 +1305,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
+        } else if (temporaries && classCastTarget(a, s) != nullptr) {
+            t = classCastTarget(a, s);     // R5: `C(e)`, a class prvalue its converting constructor builds (classCastTemporary)
         } else if (st.node(a).kind == syntax::Kind::New && p_.newFacts_.count(a.v) != 0 && p_.newFacts_.at(a.v).made != nullptr &&
                    !p_.newFacts_.at(a.v).array) {
             const Substitution m = need(s, p_.newFacts_.at(a.v).made);     // `new T(f(v))`: a prvalue `T *`, whatever it calls
@@ -1351,8 +1353,9 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const Type *u = (t->isReference() ? t->referent() : t)->unqualified();
         // R5 (m8r5e79): `V()` of a class with no destructor, a prvalue the lowering materialises (map:97's `value_type(k, V())`)
         const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion();
+        const bool converted = temporaries && !u->hasDestructor() && classCastTarget(a, s) == u;     // `C(e)`'s, the same
         const bool xvalue = xvalues != nullptr && !xvalues->empty() && xvalues->back() == argTypes->size();     // `std::move(v)`, marked above
-        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit && !xvalue)
+        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit && !converted && !xvalue)
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
     }
@@ -1946,6 +1949,34 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         *why = "a class temporary of a member type whose destructor is not public or not used yet";
     if (why->empty()) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
     return true;
+}
+
+// R5: `C(e)`, `(C)e` or `static_cast<C>(e)` of one operand to a class under the binding: its class, or null.
+const Type *Templates::classCastTarget(syntax::NodeId id, const Substituted &s) {
+    if (p_.syntaxTree_.node(id).kind != syntax::Kind::Cast || p_.syntaxTree_.node(id).count != 1 || p_.refCastTypes_.count(id.v) != 0 ||
+        p_.castTypes_.count(id.v) == 0)
+        return nullptr;
+    const Type *to = need(s, p_.castTypes_.at(id.v)).type;
+    return to != nullptr && !p_.dependentType(to) && !to->isReference() && to->isStructOrUnion() ? to->unqualified() : nullptr;
+}
+
+// R5: such a cast's temporary, built by the converting constructor constructorFor chooses for its operand (Typer::boundCall's Temporary).
+std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
+    const Type *cls = classCastTarget(id, s);
+    std::vector<const Type *> argTypes;
+    const Signature *f = nullptr;
+    std::string why;
+    if (cls->kind() == Kind::Union || !cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase())
+        return "a cast to a union, a polymorphic class or one with a virtual base";
+    if (!(why = callArgTypes(id, s, &calls, &argTypes, 0, true)).empty()) return "a cast to a class: " + why;
+    if (!(why = constructorFor(cls, argTypes, "a cast to a class", &f, convertingRanking(cls, argTypes, id, zeroLiterals(p_.syntaxTree_, id, 0)))).empty())
+        return why;
+    if (f == nullptr) return "a cast to a class copied as bytes";
+    const Signature *d = p_.destructorOf(cls);
+    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+    if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted)) return "a cast to a class whose destructor is not public or not used yet";
+    *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    return std::string();
 }
 
 // R5-e: what keeps a local or parameter of class `cls`, which the read named over the parameters, from the made body; empty if none.
@@ -3291,6 +3322,13 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
     for (std::size_t q = 0; q < held.size(); q++) {
         const syntax::Kind k = p_.syntaxTree_.node(syntax::NodeId(held[q])).kind;
         if (k == syntax::Kind::Call || k == syntax::Kind::Var) continue;
+        std::size_t chosen = 0;
+        if (classCastTarget(syntax::NodeId(held[q]), s) != nullptr) {
+            const std::string why = classCastTemporary(syntax::NodeId(held[q]), s, *calls, &chosen);
+            if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
+            (*calls)[held[q]] = chosen;
+            continue;
+        }
         const std::string why = valueCast(syntax::NodeId(held[q]), s, calls);
         if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
     }
@@ -4560,6 +4598,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                         return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for, under " +
                                std::string(syntax::kindName(at)) + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
+                    continue;
+                }
+                if (castsHeld_ != nullptr && classCastTarget(id, s) != nullptr) {     // its operand's call chosen first: castsAfter
+                    castsHeld_->push_back(id.v);
                     continue;
                 }
                 if (c == p_.refCastTypes_.end() && p_.castTypes_.count(id.v) != 0) {
@@ -11078,7 +11120,7 @@ bool Templates::returnsValue(syntax::NodeId a, const Bound &b) const {
            !p_.lookup_.functions_[c->second].returns->isReference();
 }
 
-// The classes of the `V()` arguments of the bound temporary of `cls` that `callee` constructs, in order: their slots precede its own.
+// The classes of the `V()` and `C(x)` arguments of the bound temporary of `cls` that `callee` constructs, in order: their slots precede its own.
 std::vector<const Type *> Templates::valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b) {
     const syntax::Tree &st = p_.syntaxTree_;
     std::vector<const Type *> out;
@@ -11088,6 +11130,7 @@ std::vector<const Type *> Templates::valueInitArguments(syntax::NodeId callee, c
         if (st.node(call).count == 0 || st.child(call, 0).v != callee.v || boundTemporary(c->second) != cls) continue;
         for (std::uint32_t q = 1; q < st.node(call).count; q++) {
             const syntax::NodeId a = st.child(call, q);
+            if (st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1 && classCastTarget(a, s) != nullptr) { out.push_back(classCastTarget(a, s)->unqualified()); continue; }
             if (st.node(a).kind != syntax::Kind::Cast || st.node(a).count != 0 || p_.refCastTypes_.count(a.v) != 0 || p_.castTypes_.count(a.v) == 0) continue;
             const Type *v = substitute(s, p_.castTypes_.at(a.v), At{ p_.at_ }).type;
             if (v != nullptr && !p_.dependentType(v) && !v->isReference() && v->isStructOrUnion()) out.push_back(v->unqualified());

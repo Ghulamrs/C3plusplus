@@ -723,6 +723,8 @@ public:
     bool boundByReference(syntax::NodeId arg, const Bound &b) const;
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
                                const Ranking &how = Ranking());
+    const Type *classCastTarget(syntax::NodeId id, const Substituted &s);     // `C(e)`: the class C names under `s`, or null
+    std::string classCastTemporary(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     Ranking convertingRanking(const Type *cls, const std::vector<const Type *> &argTypes, syntax::NodeId at, const std::vector<bool> &zeros);

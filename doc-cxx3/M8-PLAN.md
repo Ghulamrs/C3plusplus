@@ -17357,5 +17357,7 @@ copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()
 member of another template than its object's, pair's `a.first < b.first` over strings; a pair of pairs stays the replay's),
 342 at 52b5aeaa (a `switch` over no template parameter, each label a literal or an enumerator the read folds, floatingArith
 and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at d2a7c81b (`C<T>()` of a
-class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`), 329 at the next
-(`true`, `false` and `nullptr` passed as prvalues to a class temporary, `found(a[0], true)`; the gain is in the suite only).
+class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`), 329 at 953feb91
+(`true`, `false` and `nullptr` passed as prvalues to a class temporary, `found(a[0], true)`; the gain is in the suite only),
+329 at the next (`C(x)` cast to a class another template's member names, its temporary built by the constructor the read
+picks; unordered_set's insert next needs `!=` over a converted operand, so the gain is in the suite only).
