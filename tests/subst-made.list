@@ -194,6 +194,8 @@ template-subst-subscript-nondependent x86_64-linux 56 member: substituted with n
 template-subst-subscript-nondependent x86_64-windows 1 substituted with no replay
 template-subst-subscript-nondependent x86_64-windows 32 class: made from the read with no replay
 template-subst-subscript-nondependent x86_64-windows 56 member: substituted with no replay
+template-subst-switch-over-enum x86_64-linux 4 substituted with no replay
+template-subst-switch-over-enum x86_64-windows 4 substituted with no replay
 template-subst-temporary-beside-converting-template x86_64-linux 4 substituted with no replay
 template-subst-temporary-beside-converting-template x86_64-linux 45 class: made from the read with no replay
 template-subst-temporary-beside-converting-template x86_64-linux 94 member: substituted with no replay

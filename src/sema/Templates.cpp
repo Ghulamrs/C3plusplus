@@ -4650,6 +4650,24 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             }
+            case Kind::Switch: case Kind::Case: case Kind::Default: {     // R5: a switch over no parameter, its labels the read's values
+                bool dependent = false;
+                for (std::vector<syntax::NodeId> under(n.count != 0 && n.kind != Kind::Default ? 1 : 0, p_.syntaxTree_.child(id, 0)); !under.empty(); ) {
+                    const syntax::NodeId u = under.back();
+                    under.pop_back();
+                    const syntax::Node un = p_.syntaxTree_.node(u);
+                    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(u.v);
+                    const bool known = un.kind == Kind::IntLit || un.kind == Kind::CharLit || un.kind == Kind::WordLit || un.kind == Kind::Paren ||
+                                       un.kind == Kind::Unary || un.kind == Kind::Binary || un.kind == Kind::Conditional ||
+                                       (un.kind == Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
+                                       (un.kind == Kind::Sizeof && p_.sizeofTypes_.count(u.v) == 0 && p_.keywordValues_.count(u.v) != 0);
+                    dependent = dependent || (un.marks & (syntax::TypeDependent | syntax::ValueDependent | syntax::DependentName)) != 0 ||
+                                (n.kind == Kind::Case && !known);
+                    for (std::uint32_t c = 0; n.kind == Kind::Case && c < un.count; c++) under.push_back(p_.syntaxTree_.child(u, c));
+                }
+                if (!dependent && (n.kind != Kind::Case || p_.caseFacts_.count(id.v) != 0)) continue;
+                return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + (dependent ? ", its value over a parameter or a form left to the replay" : "");
+            }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
             }

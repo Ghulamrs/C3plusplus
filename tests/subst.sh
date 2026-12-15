@@ -156,7 +156,7 @@ census)
     probe template-subst-fwdclass check "-check=templates subst (1): replayed: an operator, an assignment or a return over a class's object; a return by value, a local or parameter by name (NRVO when a local), its operand a reference of a bound class"
     probe template-subst-value check "-check=templates subst (2): replayed: a static local, its object the read's under the pattern's name, which the replay defines under its own"
     probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
-    probe template-subst-value check "-check=templates subst (2): replayed: a 'switch' in the body"
+    probe template-subst-value check "-check=templates subst (2): replayed: a 'case' in the body, its value over a parameter or a form left to the replay"
     # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
     for pn in template-subst-byvaldtor:3 template-subst-byvaltag:2; do
         p=${pn%:*} n=${pn#*:}
