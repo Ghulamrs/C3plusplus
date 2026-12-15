@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace vm {
@@ -37,8 +38,17 @@ struct VInst {
 
 // `copyAt`: a plain class passed by value is copied by the caller into this frame offset, its address passed.
 struct ArgKind { std::uint32_t reg; std::uint8_t w, fl, sgn, object; std::uint32_t size; int copyAt; };
-// `resultAt`: the frame offset a class result comes back into, -1 none; `sret`: the caller's own result pointer passed on.
-struct CallSite { std::string symbol; int callee; std::vector<ArgKind> args; std::uint8_t retFl, retW, sret; int resultAt; };
+// `resultAt`: the frame offset a class result comes back into, -1 none; `sret`: the caller's own result pointer passed on;
+// `pad`: an invoke's landing pad in VFunc::pads, -1 for a call that unwinds out of the frame.
+struct CallSite {
+    std::string symbol; int callee; std::vector<ArgKind> args; std::uint8_t retFl, retW, sret; int resultAt; int pad = -1;
+};
+// An Itanium landing pad: the registers the exception and the selector arrive in, the chain's type_info addresses (0 for
+// catch (...)) with their selector indices, and whether it lands with no type matched (a cleanup, selector 0).
+struct Pad {
+    long long pc; std::uint32_t ptr, sel; std::vector<std::uint64_t> types; std::vector<long long> indices; bool cleanup;
+    std::string refused;
+};
 struct EdgeMove { std::vector<std::uint32_t> to, from; long long target; };
 struct SwitchTable { std::vector<long long> values, targets; long long deflt; };
 
@@ -53,7 +63,8 @@ struct VFunc {
     std::vector<CallSite> calls;
     std::vector<EdgeMove> edges;
     std::vector<SwitchTable> switches;
-    std::vector<std::string> refusals;       // a Refuse instruction's imm indexes here
+    std::vector<Pad> pads;
+    std::vector<std::string> refusals;      // a Refuse instruction's imm indexes here
     bool defined = false;
 };
 
@@ -63,6 +74,12 @@ struct Image {
     int entry = -1, init = -1;
     int word = 8;
     std::string refused;                     // the image could not be made at all, and why
+    // The C++ runtime's data the unit names and does not define (a type_info's vtable, a builtin's type_info): stubs, by symbol.
+    std::vector<std::pair<std::string, std::uint64_t> > stubs;
+    std::uint64_t stub(const std::string &symbol) const {
+        for (const auto &s : stubs) if (s.first == symbol) return s.second;
+        return 0;
+    }
 };
 
 const long long kDataBase = 4096;

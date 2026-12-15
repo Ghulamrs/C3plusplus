@@ -47,6 +47,12 @@ private:
     long long steps = 0;
     std::vector<Frame> frames;
     std::vector<std::pair<std::uint64_t, std::uint64_t> > exits;    // atexit's function, and its argument
+    // An exception: its object, type_info and destructor, the handler's adjusted pointer, its catches begun.
+    struct Exc { std::uint64_t obj, tinfo, dtor, adjusted; int count; bool rethrown; };
+    std::vector<Exc> excs;
+    std::vector<std::size_t> caught;       // the exceptions whose catch is begun, innermost last
+    std::size_t floor_ = 0;                // the innermost execute's first frame: no unwinding below it
+    bool unwound = false;                  // a native threw: its caller's frame is already at a pad
 
     [[noreturn]] void trap(const std::string &why) {
         const std::string in = frames.empty() ? std::string() : " in '" + img.functions[static_cast<std::size_t>(frames.back().func)].symbol + "'";
@@ -82,7 +88,114 @@ private:
     std::string format(const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::size_t from);
     std::uint64_t execute(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds);
     void finish(int status);
+    char kind(std::uint64_t ti);
+    void findBase(std::uint64_t t, std::uint64_t target, long long off, int &found, long long &at);
+    bool match(std::uint64_t thrown, std::uint64_t c, std::uint64_t obj, std::uint64_t &adj);
+    bool lands(const Pad &p, Exc &e, bool searching, long long &sel);
+    void raise(std::size_t e, bool search);
+    std::size_t exception(std::uint64_t obj) {
+        for (std::size_t n = excs.size(); n-- > 0; ) if (excs[n].obj == obj) return n;
+        refuse("exceptions: a pointer the runtime threw no exception at");
+    }
 };
+
+// A type_info's kind by its vtable, a stub of the runtime's: c class, s single base, v several, p pointer, f other.
+char Machine::kind(std::uint64_t ti) {
+    const std::uint64_t vt = load(ti, 8) - 16;
+    static const char *const names[] = {"_ZTVN10__cxxabiv117__class_type_infoE", "_ZTVN10__cxxabiv120__si_class_type_infoE",
+        "_ZTVN10__cxxabiv121__vmi_class_type_infoE", "_ZTVN10__cxxabiv119__pointer_type_infoE",
+        "_ZTVN10__cxxabiv123__fundamental_type_infoE", "_ZTVN10__cxxabiv116__enum_type_infoE"};
+    static const char kinds[] = "csvpff";
+    for (int n = 0; n < 6; n++) if (img.stub(names[n]) != 0 && img.stub(names[n]) == vt) return kinds[n];
+    return 'u';
+}
+
+// Every public base of `t` that is `target`, by the offset of its subobject: found counts them.
+void Machine::findBase(std::uint64_t t, std::uint64_t target, long long off, int &found, long long &at) {
+    if (t == target) { found++; at = off; return; }
+    const char k = kind(t);
+    if (k == 'u') refuse("exceptions: a class whose type_info this unit does not define");
+    if (k == 's') findBase(load(t + 16, 8), target, off, found, at);
+    if (k != 'v') return;
+    const std::uint64_t bases = load(t + 20, 4);
+    for (std::uint64_t n = 0; n < bases; n++) {
+        const long long of = static_cast<long long>(load(t + 32 + 16 * n, 8));
+        if ((of & 1) != 0) refuse("exceptions: a catch through a virtual base");
+        if ((of & 2) != 0) findBase(load(t + 24 + 16 * n, 8), target, off + (of >> 8), found, at);
+    }
+}
+
+// [except.handle]/3: whether a handler of type_info `c` (0 for catch (...)) catches `thrown`, and the pointer it binds.
+bool Machine::match(std::uint64_t thrown, std::uint64_t c, std::uint64_t obj, std::uint64_t &adj) {
+    const char tk = kind(thrown);
+    if (c == 0 || c == thrown) { adj = tk == 'p' && c != 0 ? load(obj, 8) : obj; return true; }
+    const char ck = kind(c);
+    if (tk == 'u' || ck == 'u') refuse("exceptions: a type_info of a kind the VM cannot read");
+    int found = 0;
+    long long at = 0;
+    if (tk == 'p' && ck == 'p') {
+        const std::uint64_t tp = load(thrown + 24, 8), cp = load(c + 24, 8);
+        if ((load(thrown + 16, 4) & ~load(c + 16, 4) & 3) != 0) return false;
+        if (tp == cp) { adj = load(obj, 8); return true; }
+        const char tpk = kind(tp), cpk = kind(cp);
+        if (cpk == 'f' && cString(load(cp + 8, 8)) == "v") refuse("exceptions: a catch of a void pointer");
+        if (tpk == 'p' || cpk == 'p' || tpk == 'u' || cpk == 'u') refuse("exceptions: a catch of a pointer the VM cannot match");
+        if (std::strchr("csv", tpk) == nullptr || std::strchr("csv", cpk) == nullptr) return false;
+        findBase(tp, cp, 0, found, at);
+        if (found == 1) adj = load(obj, 8) == 0 ? 0 : load(obj, 8) + static_cast<std::uint64_t>(at);
+        return found == 1;
+    }
+    if (ck == 'p' && cString(load(thrown + 8, 8)) == "Dn") refuse("exceptions: a nullptr caught as a pointer");
+    if (std::strchr("csv", tk) == nullptr || std::strchr("csv", ck) == nullptr) return false;
+    findBase(thrown, c, 0, found, at);
+    if (found == 1) adj = obj + static_cast<std::uint64_t>(at);
+    return found == 1;
+}
+
+// Whether the pad takes the exception, and its selector: a type its chain matches, else 0 where it is a cleanup.
+bool Machine::lands(const Pad &p, Exc &e, bool searching, long long &sel) {
+    if (!p.refused.empty()) refuse(p.refused);
+    for (std::size_t n = 0; n < p.types.size(); n++) {
+        std::uint64_t adj = 0;
+        if (!match(e.tinfo, p.types[n], e.obj, adj)) continue;
+        if (!searching) e.adjusted = adj;
+        sel = p.indices[n];
+        return true;
+    }
+    sel = 0;
+    return p.cleanup && !searching;
+}
+
+// The two phases: a handler searched for first (none ends the program, which the VM refuses), then the frames unwound
+// to the first pad that lands, its parameters given the exception and the selector.
+void Machine::raise(std::size_t e, bool search) {
+    long long sel = 0;
+    auto padAt = [&](std::size_t k) -> const Pad * {
+        const VFunc &f = img.functions[static_cast<std::size_t>(frames[k].func)];
+        if (frames[k].pc < 1) return nullptr;
+        const VInst &i = f.code[static_cast<std::size_t>(frames[k].pc - 1)];
+        if (i.op != VOp::Call && i.op != VOp::CallInd) return nullptr;
+        const int pad = f.calls[static_cast<std::size_t>(i.imm)].pad;
+        return pad < 0 ? nullptr : &f.pads[static_cast<std::size_t>(pad)];
+    };
+    if (search) {
+        bool found = false;
+        for (std::size_t k = frames.size(); k-- > floor_ && !found; ) { const Pad *p = padAt(k); found = p != nullptr && lands(*p, excs[e], true, sel); }
+        if (!found) refuse("exceptions: an exception no handler catches (std::terminate)");
+    }
+    for (std::size_t k = frames.size(); k-- > floor_; ) {
+        const Pad *p = padAt(k);
+        if (p == nullptr || !lands(*p, excs[e], false, sel)) continue;
+        frames.resize(k + 1);
+        Frame &fr = frames.back();
+        fr.pc = p->pc;
+        fr.regs[p->ptr] = excs[e].obj;
+        fr.regs[p->sel] = mask(static_cast<std::uint64_t>(sel), 4);
+        unwound = true;
+        return;
+    }
+    refuse("exceptions: an exception unwound out of the runtime's own call");
+}
 
 void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result,
                    std::uint64_t hidden) {
@@ -91,6 +204,7 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
         if (hidden != 0) refuse("a call to '" + f.symbol + "', a native returning a class");
         std::uint64_t r = 0;
         if (!native(f.symbol, args, kinds, r)) refuse("a call to '" + f.symbol + "', which the VM has no native for");
+        if (unwound) { unwound = false; return; }
         if (result != 0) frames.back().regs[result] = r;
         return;
     }
@@ -192,6 +306,41 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "atexit") { need(1); exits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }
     else if (sym == "__cxa_atexit") { need(2); exits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
     else if (sym == "fflush") ret = 0;
+    else if (sym == "__cxa_guard_acquire") { need(1); ret = load(args[0], 1) == 0 ? 1 : 0; }
+    else if (sym == "__cxa_guard_release") { need(1); store(args[0], 1, 1); ret = 0; }
+    else if (sym == "__cxa_guard_abort" || sym == "__cxa_free_exception") ret = 0;
+    else if (sym == "__cxa_allocate_exception") { need(1); ret = allocate(args[0]); }
+    else if (sym == "__cxa_throw") {
+        need(3); const Exc e = {args[0], args[1], args[2], args[0], 0, false};
+        excs.push_back(e);
+        raise(excs.size() - 1, true);
+    } else if (sym == "__cxa_rethrow") {
+        if (caught.empty()) refuse("exceptions: a rethrow with no exception caught (std::terminate)");
+        excs[caught.back()].rethrown = true;
+        raise(caught.back(), true);
+    } else if (sym == "_Unwind_Resume") { need(1); raise(exception(args[0]), false); }
+    else if (sym == "__cxa_get_exception_ptr") { need(1); ret = excs[exception(args[0])].adjusted; }
+    else if (sym == "__cxa_begin_catch") {
+        need(1); const std::size_t e = exception(args[0]);
+        excs[e].rethrown = false;
+        excs[e].count++;
+        if (caught.empty() || caught.back() != e) caught.push_back(e);
+        ret = excs[e].adjusted;
+    } else if (sym == "__cxa_end_catch") {
+        if (caught.empty()) refuse("exceptions: a catch ended that was never begun");
+        Exc &e = excs[caught.back()];
+        if (--e.count <= 0) {
+            caught.pop_back();
+            const Exc done = e;
+            if (!done.rethrown && done.dtor != 0) {
+                const int dtor = funcIndex(done.dtor, img.functions.size());
+                if (dtor < 0) trap("an exception's destructor that is not a function");
+                ArgKind k = ArgKind(); k.w = 8;
+                execute(dtor, std::vector<std::uint64_t>(1, done.obj), std::vector<ArgKind>(1, k));
+            }
+        }
+        ret = 0;
+    }
     else if (sym == "fputs") { need(2); const std::string s = cString(args[0]); std::fwrite(s.data(), 1, s.size(), stream(args[1])); ret = 0; }
     else if (sym == "fputc" || sym == "putc") { need(2); std::fputc(static_cast<int>(args[0] & 0xff), stream(args[1])); ret = args[0] & 0xff; }
     else if (sym == "fwrite") {
@@ -220,8 +369,9 @@ void Machine::finish(int status) {
 }
 
 std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds) {
-    const std::size_t depth = frames.size();
+    const std::size_t depth = frames.size(), outerFloor = floor_;
     std::uint64_t last = 0;
+    floor_ = depth;
     call(func, args, kinds, 0);
     while (frames.size() > depth) {
         Frame &fr = frames.back();
@@ -408,6 +558,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         case VOp::Trap: trap("an unreachable point was reached in '" + f.symbol + "'");
         }
     }
+    floor_ = outerFloor;
     return last;
 }
 

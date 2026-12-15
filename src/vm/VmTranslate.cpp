@@ -42,10 +42,57 @@ struct Translator {
 
     void layData();
     void body(const ir::Function &f, VFunc &out);
+    long long stub(const std::string &sym);
+    long long dataOf(const std::string &sym) {
+        std::map<std::string, long long>::const_iterator it = dataAt.find(sym);
+        return it != dataAt.end() ? it->second : m.find(sym).valid() ? 0 : stub(sym);
+    }
 };
 
 void put(std::vector<std::uint8_t> &d, long long at, int size, unsigned long long v) {
     for (int k = 0; k < size && k < 8; k++) d[static_cast<std::size_t>(at + k)] = static_cast<std::uint8_t>(v >> (8 * k));
+}
+
+// The runtime's own data, 0 for a symbol that is none: a vtable of 16 slots, each a function the VM refuses by name; a
+// builtin's type_info (its vtable, its name); a type's name.
+long long Translator::stub(const std::string &sym) {
+    if (sym.compare(0, 4, "_ZTV") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
+    if (const std::uint64_t had = img.stub(sym)) return static_cast<long long>(had);
+    std::vector<std::uint8_t> &d = img.data;
+    const std::string name = sym.substr(4);
+    long long at = 0;
+    if (sym[3] == 'S') {
+        at = kDataBase + static_cast<long long>(d.size());
+        d.insert(d.end(), name.begin(), name.end());
+        d.push_back(0);
+    } else if (sym[3] == 'I') {
+        // A pointer's is a __pointer_type_info: its qualifiers' flags at 16 and its pointee's type_info at 24.
+        const bool pointer = !name.empty() && name[0] == 'P';
+        std::size_t q = 1;
+        unsigned flags = 0;
+        for (; pointer && q < name.size() && std::strchr("KVr", name[q]) != nullptr; q++) flags |= name[q] == 'K' ? 1u : name[q] == 'V' ? 2u : 4u;
+        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0;
+        // A class's defined elsewhere has a vtable of no kind the unwinder knows (Machine::kind), so it is refused, not guessed.
+        const bool builtin = name.size() == 1 || (name.size() == 2 && name[0] == 'D');
+        const long long vt = stub(pointer ? "_ZTVN10__cxxabiv119__pointer_type_infoE" : builtin ? "_ZTVN10__cxxabiv123__fundamental_type_infoE"
+                                  : "_ZTV (a class's type_info this unit does not define)");
+        const long long str = stub("_ZTS" + name);
+        while (d.size() % 8 != 0) d.push_back(0);
+        at = kDataBase + static_cast<long long>(d.size());
+        d.resize(d.size() + 32, 0);
+        put(d, at - kDataBase, 8, static_cast<unsigned long long>(vt + 16));
+        put(d, at - kDataBase + 8, 8, static_cast<unsigned long long>(str));
+        put(d, at - kDataBase + 16, 4, flags);
+        put(d, at - kDataBase + 24, 8, static_cast<unsigned long long>(pointee));
+    } else {
+        const int slot = function(sym + "'s slot (the runtime's vtable)");
+        while (d.size() % 8 != 0) d.push_back(0);
+        at = kDataBase + static_cast<long long>(d.size());
+        d.resize(d.size() + 18 * 8, 0);
+        for (int k = 2; k < 18; k++) put(d, at - kDataBase + 8 * k, 8, funcAddress(slot));
+    }
+    img.stubs.push_back(std::make_pair(sym, static_cast<std::uint64_t>(at)));
+    return at;
 }
 
 void Translator::layData() {
@@ -77,6 +124,7 @@ void Translator::layData() {
                 const ir::FuncId fid = m.find(p.symbol);
                 if (it != dataAt.end()) v += static_cast<unsigned long long>(it->second);
                 else if (fid.valid()) v += funcAddress(function(p.symbol));
+                else if (const long long s = stub(p.symbol)) v += static_cast<unsigned long long>(s);
                 else { img.refused = "static data naming '" + p.symbol + "', which the VM has no data for"; return; }
             }
             put(d, base + p.offset, p.size, v);
@@ -129,10 +177,34 @@ void Translator::body(const ir::Function &f, VFunc &out) {
         out.edges.push_back(e);
         return static_cast<long long>(out.edges.size()) - 1;
     };
+    // Each Itanium landing pad: its catchpad's or cleanuppad's chain, which the unwinder reads to choose the selector.
+    std::map<std::uint32_t, int> padOf;
+    for (const ir::BlockId b : f.blocks) {
+        const ir::Block &blk = f.block(b);
+        if (!blk.pad) continue;
+        Pad p = Pad();
+        p.pc = b.v;
+        const ir::Inst *first = blk.insts.empty() ? nullptr : &f.inst(blk.insts[0]);
+        if (first == nullptr || (first->op != ir::Op::CatchPad && first->op != ir::Op::CleanupPad) || first->count != 0 || blk.params.size() != 2)
+            p.refused = "exceptions: a landing pad of the Microsoft shape";
+        else {
+            p.ptr = blk.params[0].v; p.sel = blk.params[1].v;
+            p.cleanup = first->op == ir::Op::CleanupPad || (first->bits & 1) != 0;
+            for (std::size_t n = 0; n < first->syms.size() && n < first->cases.size(); n++) {
+                if (first->cases[n] < 0) p.refused = "exceptions: a dynamic exception specification";
+                const long long ti = first->syms[n].empty() ? 0 : dataOf(first->syms[n]);
+                if (!first->syms[n].empty() && ti == 0) p.refused = "exceptions: a catch of '" + first->syms[n] + "', which the VM has no data for";
+                p.types.push_back(static_cast<std::uint64_t>(ti));
+                p.indices.push_back(first->cases[n]);
+            }
+        }
+        padOf[b.v] = static_cast<int>(out.pads.size());
+        out.pads.push_back(p);
+    }
     for (const ir::BlockId b : f.blocks) {
         blockPc[b.v] = static_cast<long long>(out.code.size());
         const ir::Block &blk = f.block(b);
-        if (blk.pad) { refuse("exceptions: a landing pad"); continue; }
+        if (blk.pad && !out.pads[static_cast<std::size_t>(padOf[b.v])].refused.empty()) { refuse(out.pads[static_cast<std::size_t>(padOf[b.v])].refused); continue; }
         std::vector<ir::InstId> all = blk.insts;
         if (blk.term.valid() && (all.empty() || all.back().v != blk.term.v)) all.push_back(blk.term);
         for (const ir::InstId id : all) {
@@ -164,7 +236,8 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     v.imm = dataAt[i.sym] = kDataBase + static_cast<long long>(d.size());
                     d.resize(d.size() + 8, 0);
                     put(d, v.imm - kDataBase, 8, kFileBase + 16 * (i.sym == "stdin" ? 0 : i.sym == "stdout" ? 1 : 2));
-                } else if (!m.find(i.sym).valid() && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
+                } else if (!m.find(i.sym).valid() && stub(i.sym) != 0) v.imm = stub(i.sym);
+                else if (!m.find(i.sym).valid() && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
                 else v.imm = static_cast<long long>(funcAddress(function(i.sym)));
                 break;
             }
@@ -265,7 +338,8 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 if (!f.sret.valid() && f.returns.valid() && T(f.returns).isStructOrUnion()) v.imm = T(f.returns).size(target);   // into the caller's slot
                 break;
             case ir::Op::Unreachable: case ir::Op::Trap: v.op = VOp::Trap; break;
-            case ir::Op::Call: {
+            case ir::Op::CatchPad: case ir::Op::CleanupPad: continue;     // the unwinder reads them (padOf)
+            case ir::Op::Call: case ir::Op::Invoke: {
                 const ir::CallInfo &c = f.calls[i.call];
                 if (i.type.valid() && T(i.type).isStructOrUnion()) { refuse("a call returning a class by value"); continue; }
                 if (c.sret && !out.sretReg) { refuse("a call built in a result pointer this function has none of"); continue; }
@@ -293,12 +367,20 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     s.args.push_back(k);
                 }
                 s.retW = static_cast<std::uint8_t>(rw); s.retFl = isFloat(i.type) ? static_cast<std::uint8_t>(rw) : 0;
+                if (i.op == ir::Op::Invoke) {
+                    const std::map<std::uint32_t, int>::const_iterator pad = padOf.find(i.succ[1].block.v);
+                    if (pad == padOf.end()) { refuse("exceptions: an invoke unwinding to a block that is no pad"); continue; }
+                    s.pad = pad->second;
+                }
                 out.calls.push_back(s);
                 v.op = c.symbol.empty() ? VOp::CallInd : VOp::Call; v.b = c.symbol.empty() ? opnd(0) : 0;
                 v.imm = static_cast<long long>(out.calls.size()) - 1;
+                if (i.op == ir::Op::Invoke) {      // the call, then its normal edge: the unwinder finds the call at pc - 1
+                    out.code.push_back(v);
+                    v = VInst(); v.op = VOp::Edge; v.imm = edge(i.succ[0]);
+                }
                 break;
             }
-            case ir::Op::Invoke: refuse("exceptions: an invoke"); continue;
             case ir::Op::TlsAddr: refuse("thread_local"); continue;
             case ir::Op::VaStart: case ir::Op::VaArg: case ir::Op::VaEnd: refuse("a variadic function's own arguments"); continue;
             default: refuse("exceptions: " + ir::opName(i.op)); continue;
@@ -308,6 +390,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
         }
     }
     for (EdgeMove &e : out.edges) e.target = blockPc[static_cast<std::uint32_t>(e.target)];
+    for (Pad &p : out.pads) p.pc = blockPc[static_cast<std::uint32_t>(p.pc)];
     out.frameBytes = (out.frameBytes + 15) / 16 * 16;
 }
 

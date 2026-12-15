@@ -57,5 +57,16 @@ for v in "$OUT"/*.verdict; do
 done
 echo "refusals by reason:"
 cat "$OUT"/*.verdict 2>/dev/null | grep '^refused' | sed 's/^refused //' | sort | uniq -c | sort -rn | sed 's/^/  /'
-echo "differ: $(cat "$OUT"/*.verdict 2>/dev/null | grep -c '^differ'), did not compile: $(cat "$OUT"/*.verdict 2>/dev/null | grep -c '^nocompile')"
+differ=$(cat "$OUT"/*.verdict 2>/dev/null | grep -c '^differ'); nocomp=$(cat "$OUT"/*.verdict 2>/dev/null | grep -c '^nocompile')
+echo "differ: $differ, did not compile: $nocomp"
 echo "vm: $equal equal under -run / $runnable runnable host cases"
+# tests/vm.ceiling: the equal count per host, which may only rise (VM_RECORD=1 writes it); a differ fails at once.
+CEIL=tests/vm.ceiling
+if [ "${VM_RECORD:-}" = 1 ]; then
+  { grep -v "^$HOST " "$CEIL" 2>/dev/null; echo "$HOST $equal"; } | sort > "$CEIL.new" && mv "$CEIL.new" "$CEIL"
+  echo "vm: recorded $HOST $equal in $CEIL"
+fi
+[ "$differ" = 0 ] && [ "$nocomp" = 0 ] || { echo "vm: FAILED - a case differs or did not compile"; exit 1; }
+want=$(grep "^$HOST " "$CEIL" 2>/dev/null | cut -d' ' -f2)
+if [ -n "$want" ] && [ "$equal" -lt "$want" ]; then echo "vm: FAILED - $equal equal is below the ceiling $want"; exit 1; fi
+exit 0
