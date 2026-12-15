@@ -276,11 +276,11 @@ void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) co
         for (const Method &m : methods) {     // an override is virtual here, but cppparse's isVirtual is the keyword's
             head = std::min(head, m.s->pos);
             if (!m.bare.empty() && m.bare[0] == '~') dtor = &m;
-            hasVirtual = hasVirtual || (m.s->isVirtual && std::none_of(bases.begin(), bases.end(), [&](const Method &b) { return b.key() == m.key(); }));
+            hasVirtual = hasVirtual || (m.s->isVirtual && std::find_if(bases.begin(), bases.end(), [&](const Method &b) { return b.key() == m.key(); }) == bases.end());
             ownPure = ownPure || m.pure;
         }
         if (hasVirtual && (dtor == nullptr || !dtor->s->isVirtual) &&
-            std::none_of(all.begin(), all.end(), [](const Method &m) { return m.bare[0] == '~'; }))
+            std::find_if(all.begin(), all.end(), [](const Method &m) { return m.bare[0] == '~'; }) == all.end())
             out.push_back(finding(src, derived.count(t->tag()) != 0 ? 1 : 2, "W125", dtor != nullptr ? dtor->s->pos : head,
                                   t->tag() + " has virtual methods but " + (dtor != nullptr ? "a non-virtual" : "no virtual") + " destructor",
                                   derived.count(t->tag()) != 0 ? "derived classes exist: deleting through a base pointer skips their destructors"
@@ -304,7 +304,7 @@ void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) co
         std::vector<std::string> missing;
         for (const Method &pv : bases) {
             if (!pv.pure) continue;
-            bool done = std::any_of(methods.begin(), methods.end(), [&](const Method &m) { return !m.pure && m.key() == pv.key(); });
+            bool done = std::find_if(methods.begin(), methods.end(), [&](const Method &m) { return !m.pure && m.key() == pv.key(); }) != methods.end();
             for (const Method &o : bases) done = done || (!o.pure && o.key() == pv.key() && o.owner != pv.owner);
             if (!done && std::find(missing.begin(), missing.end(), pv.list()) == missing.end()) missing.push_back(pv.list());
         }
