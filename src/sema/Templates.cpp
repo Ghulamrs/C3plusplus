@@ -3895,8 +3895,12 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
                        f.refThis == RefQual::None && (rt->isVoid() || rt->isScalar() || (rt->isStructOrUnion() && rt->isComplete() && rt->kind() != Kind::Union));
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
             const Type *to = f.params[q]->isReference() ? f.params[q]->referent()->unqualified() : nullptr;     // `C &&`: m8r5e39's
-            scalars = f.params[q]->isScalar() || to != nullptr;     // a scalar's `T &&` ranked by rankedBest, bound as it is or refused
+            scalars = f.params[q]->isScalar() || to != nullptr ||     // a scalar's `T &&` ranked by rankedBest, bound as it is or refused,
+                      (f.params[q]->isStructOrUnion() && !f.params[q]->nonTrivialCopy() && p_.destructorOf(f.params[q]) == nullptr);     // or a class copied as bytes
             refs = refs || !f.params[q]->isScalar();
+            if (f.params[q]->isStructOrUnion() && q < argTypes.size() && !argTypes[q]->isReference() &&
+                std::find(moved.begin(), moved.end(), q) == moved.end())
+                return "a member call on a bound class over a class's prvalue copied by value, whose temporary the replay lays first";
         }
         if (!scalars)
             return "a member call on a bound class beside a candidate over a class, an rvalue reference, a default, variadic arguments or another object qualifier";
@@ -3927,7 +3931,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
     if (refs && !bindsAsItIs(f, argTypes)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
     for (std::size_t q = 0; q < moved.size(); q++)
-        if (!f.params[moved[q]]->isRValueReference()) return "a member call on a bound class over a class's xvalue its parameter does not bind as `T &&`";
+        if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
+            return "a member call on a bound class over a class's xvalue its parameter does not bind as `T &&`";
     const std::vector<std::size_t> &others = refs ? cands : viable;
     for (std::size_t k = 0; f.constThis && !obj->isConst() && k < others.size(); k++)
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
@@ -6171,10 +6176,15 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             laid[k] = laid[castAt];     // the injected name's cast, `Box(o)`: the read's own slot for it is the 'T' just laid
             continue;
         }
-        if (r.kind == 'I') {     // a read's call of a dependent callee: completeCall's slot for each class copied by value, if through a pointer
-            const Type *f = b != nullptr ? pointerCallee(syntax::NodeId(static_cast<std::uint32_t>(r.serial)), s) : nullptr;
+        if (r.kind == 'I') {     // a read's call of a dependent callee: completeCall's slot for each class copied by value, through a pointer or `*`
+            const syntax::NodeId call(static_cast<std::uint32_t>(r.serial));
+            const Type *f = b != nullptr ? pointerCallee(call, s) : nullptr;
             for (std::size_t q = 0; f != nullptr && q < f->params().size(); q++)
                 if (f->params()[q]->isStructOrUnion()) bound.push_back(f->params()[q]);
+            const std::map<std::uint32_t, std::size_t>::const_iterator by = b != nullptr ? b->calls.find(call.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
+            if (f == nullptr && b != nullptr && by != b->calls.end() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind != syntax::Kind::Name)
+                for (const Type *q : p_.lookup_.functions_[by->second].params)     // a function object's call through `*`: its classes by value
+                    if (q->isStructOrUnion()) bound.push_back(q);
             if (bound.empty()) continue;
             r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
             bound.erase(bound.begin());

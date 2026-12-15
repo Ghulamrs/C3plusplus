@@ -72,11 +72,11 @@ template-subst-guard-destructor-used x86_64-linux 28 member: substituted with no
 template-subst-guard-destructor-used x86_64-linux 8 class: made from the read with no replay
 template-subst-guard-destructor-used x86_64-windows 28 member: substituted with no replay
 template-subst-guard-destructor-used x86_64-windows 8 class: made from the read with no replay
-template-subst-held-iterator-delete x86_64-linux 103 member: substituted with no replay
+template-subst-held-iterator-delete x86_64-linux 105 member: substituted with no replay
 template-subst-held-iterator-delete x86_64-linux 2 substituted with no replay
 template-subst-held-iterator-delete x86_64-linux 3 member template: substituted with no replay
 template-subst-held-iterator-delete x86_64-linux 39 class: made from the read with no replay
-template-subst-held-iterator-delete x86_64-windows 103 member: substituted with no replay
+template-subst-held-iterator-delete x86_64-windows 105 member: substituted with no replay
 template-subst-held-iterator-delete x86_64-windows 2 substituted with no replay
 template-subst-held-iterator-delete x86_64-windows 3 member template: substituted with no replay
 template-subst-held-iterator-delete x86_64-windows 39 class: made from the read with no replay
@@ -238,3 +238,5 @@ template-subst-pointer-ref-args x86_64-linux 35 member: substituted with no repl
 template-subst-pointer-ref-args x86_64-windows 35 member: substituted with no replay
 template-subst-pointer-class-args x86_64-linux 16 member: substituted with no replay
 template-subst-pointer-class-args x86_64-windows 16 member: substituted with no replay
+template-subst-functor-class-args x86_64-linux 42 member: substituted with no replay
+template-subst-functor-class-args x86_64-windows 42 member: substituted with no replay

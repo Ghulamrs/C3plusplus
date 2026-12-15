@@ -17371,4 +17371,6 @@ case's class-members and partial-members shapes are recorded at 5 and 1; under -
 to a class, an lvalue returned as `std::move`'s xvalue is: the deduced call made, its reference binding the local), 222 at the next (a call through a
 function pointer whose parameters are references, to a class or not: std::function's model and its call over `const C &` and `C &`;
 a class taken by value stays the replay's, which copies it into a slot of its own), 198 at the next (that class by value made as
-well where it has no destructor: the read logs its dependent call, and the copy's slot is laid where the replay's completeCall lays it).
+well where it has no destructor: the read logs its dependent call, and the copy's slot is laid where the replay's completeCall lays it), 173 at
+the next (a lambda behind std::function taking such a class by value made as well: its call through `*` lays the copies after any
+returned class's slot, as the replay does; a class's prvalue argument stays the replay's, which lays its temporary first).

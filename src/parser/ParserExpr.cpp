@@ -3082,10 +3082,10 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
         case syntax::Kind::Call: {
             kids.insert(kids.end(), callArgs_.begin(), callArgs_.end());
             n = note(std::move(n), syntax::Kind::Call, "", st.pos, kids);
-            if (patternBody_ && argsDependent_ && argGen_ != st.argGen) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
             // `o.f()` over a dependent `o`: the replay's slot for a class it returns, if bound to one (R5-c, layFrame's 'M').
             if (patternBody_ && st.unlaid && st.operand.valid() && syntaxTree_.node(st.operand).kind == syntax::Kind::Member)
                 logFrame('M', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
+            if (patternBody_ && argsDependent_ && argGen_ != st.argGen) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
             return n;
         }
         case syntax::Kind::Subscript:
