@@ -3769,8 +3769,8 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
 }
 
 // R5 (m8r5e16), [expr.call]/1: `o.fp(x)` over a bound class whose data member fp points to a function, or (R5-o) `fp(x)` for a
-// data member or a local fp, or `(*static_cast<F *>(p))(x)`, whose type under the binding is a pointer to function: called
-// through it, no member chosen (the Typer's call through a pointer); a scalar-only, non-variadic one.
+// data member or a local fp, or `(*static_cast<F *>(p))(x)`, a pointer to function under the binding, called through it (the
+// Typer's call through a pointer); non-variadic, of scalar or reference parameters (a class by value the replay's), no class returned.
 const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
     syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
@@ -3803,13 +3803,13 @@ const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) 
         } else if (st.node(o).kind == syntax::Kind::Name) {
             t = held(o);
         }
-            t = t != nullptr && t->unqualified()->isPointer() ? t->unqualified()->pointee() : nullptr;
+        t = t != nullptr && t->unqualified()->isPointer() ? t->unqualified()->pointee() : nullptr;
         f = t == nullptr ? nullptr : t->unqualified()->isPointer() ? t->unqualified()->pointee() : t;
     }
     if (f == nullptr || !f->isFunction() || f->isVariadicFn() || p_.dependentType(f) || f->params().size() + 1 != st.node(call).count)
         return nullptr;
     for (std::size_t q = 0; q < f->params().size(); q++)
-        if (!f->params()[q]->isScalar()) return nullptr;
+        if (!f->params()[q]->isScalar() && !f->params()[q]->isReference()) return nullptr;
     return f->returns()->isVoid() || f->returns()->isScalar() ? f : nullptr;
 }
 
