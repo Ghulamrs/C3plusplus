@@ -564,7 +564,17 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
 
 int Machine::run() {
     if (img.init >= 0) execute(img.init, std::vector<std::uint64_t>(), std::vector<ArgKind>());
-    const std::uint64_t v = execute(img.entry, std::vector<std::uint64_t>(), std::vector<ArgKind>());
+    // main(1, {"a.out", 0}): a case that reads argc to defeat folding sees what the host program sees.
+    const std::uint64_t name = allocate(8), argv = allocate(16);
+    std::memcpy(at(name, 6), "a.out", 6);
+    store(argv, 8, name);
+    store(argv + 8, 8, 0);
+    std::vector<std::uint64_t> args;
+    args.push_back(1);
+    args.push_back(argv);
+    std::vector<ArgKind> kinds(2, ArgKind());
+    kinds[0].w = 4; kinds[1].w = 8;
+    const std::uint64_t v = execute(img.entry, args, kinds);
     finish(static_cast<int>(sext(v, 4)));
     return 0;
 }

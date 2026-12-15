@@ -229,6 +229,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             case ir::Op::Addr: {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(i.sym);
+                if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a class's vtable (a virtual call)"); continue; }
                 if (it != dataAt.end()) v.imm = it->second;
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
                     std::vector<std::uint8_t> &d = img.data;
