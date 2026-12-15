@@ -785,8 +785,11 @@ bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::siz
         *why = "a value-initialised class `T()` of a union, a polymorphic class or one with a virtual base";
     else if (!p_.constructedClass(cls) && p_.needsConstruction(cls) && p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) == nullptr)
         *why = "a value-initialised class `T()` whose members' classes have constructors";
-    else if ((p_.needsConstruction(cls) || p_.hasConstructors(cls->tag())) && (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f)).empty() && f == nullptr)
+    else if ((p_.needsConstruction(cls) || p_.hasConstructors(cls->tag())) &&
+             (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f, Ranking().withDefaults())).empty() && f == nullptr)
         *why = "a value-initialised class `T()` no default constructor builds";
+    else if (why->empty() && f != nullptr && !f->params.empty() && (f->fromTemplate || cls->isSpecialization() || defaultsOf(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), cls) == nullptr))
+        *why = "a value-initialised class `T()` by a constructor with defaults of a template, or none the read holds";
     if (why->empty() && f != nullptr) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
     return true;
 }
@@ -1427,7 +1430,7 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
 // with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
 static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false, bool copies = false) {
-    for (std::size_t k = 0; k < f.params.size(); k++) {
+    for (std::size_t k = 0; k < f.params.size() && k < argTypes.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
         // R5 (m8r5e51): with `copies`, a class lvalue by value copied by its bytes - algorithm's `Less less` passed on
         if (copies && argTypes[k]->isReference() && !f.params[k]->isReference() && f.params[k]->unqualified() == given &&
@@ -1572,9 +1575,10 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     std::vector<bool> built;     // a viable candidate one of whose arguments a converting constructor makes
     for (std::size_t k = 0; k < set.size(); k++) {
         const Signature &f = p_.lookup_.functions_[set[k]];
-        if (f.params.size() != given.size() || f.variadic) continue;
+        if (f.variadic || (how.defaults ? f.params.size() < given.size() || p_.overload_.leastArguments(f) > given.size() : f.params.size() != given.size()))
+            continue;
         bool unviable = false;
-        for (std::size_t q = 0; q < f.params.size(); q++) {
+        for (std::size_t q = 0; q < given.size(); q++) {
             const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
             if (!c->isStructOrUnion() || c == given[q]->unqualified() ||
                 (f.params[q]->isReference() && !f.params[q]->isRValueReference() && !f.params[q]->referent()->isConst()))
@@ -6157,9 +6161,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 bound.erase(bound.begin());
             } else {
                 r.kind = 'a', r.type = u->unqualified(), r.serial = 0;
-                for (const Type *v : valueInitArguments(callee, u->unqualified(), s, b)) {     // its `V()` arguments' temporaries, laid first
-                    std::vector<const Type *> slots(1, v);
-                    if (p_.destructorOf(v) != nullptr) slots.push_back(p_.types_.intType()), tempPending.back() = true;
+                for (const std::vector<const Type *> &slots : valueInitArguments(callee, u->unqualified(), s, b)) {     // its `V()` arguments'
+                    for (const Type *e : slots)     // temporaries, laid first: a constructor's defaults' before its own (defaultsOf)
+                        if (e->isStructOrUnion() && p_.destructorOf(e) != nullptr) tempPending.back() = true;
                     for (const Type *e : slots) {
                         now.size = alignTo(now.size + e->size(p_.target_), objectAlign(e, p_.target_));
                         if (objectAlign(e, p_.target_) > now.align) { now.align = objectAlign(e, p_.target_); if (nested == 0) *raised = now.align; }
@@ -6644,6 +6648,12 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     const bool wraps = member != nullptr && b != bound_.end() && throwsWrapped(b->second, readAt(sp), guarded);
     if (wraps && !(*why = layFrame(frame = guardedFrame(frame, 1), std::vector<FrameEvent>(), s, startAlign, &raised, &laid, &b->second)).empty())
         return *why = "the frame: " + *why, false;
+    for (std::map<std::uint32_t, std::size_t>::const_iterator c = b != bound_.end() ? b->second.calls.begin() : std::map<std::uint32_t, std::size_t>::const_iterator();
+         b != bound_.end() && c != b->second.calls.end(); ++c) {     // a `T()`'s defaults, for the lowering's construct (Typer::memberDefault)
+        const std::map<std::size_t, DefaultsRead>::const_iterator d = defaultsRead_.find(c->second);
+        if (d != defaultsRead_.end() && d->second.group.valid() && p_.syntaxTree_.node(syntax::NodeId(c->first)).kind == syntax::Kind::Cast)
+            p_.memberDefaults_[sp.symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group;
+    }
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());
@@ -7050,7 +7060,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string ranked = rankedBest(*set, argTypes, what, &best, how);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    if (f.access != Access::Public || f.deleted || p_.overload_.leastArguments(f) != f.params.size() || !bindsAsItIs(f, argTypes, true))
+    if (f.access != Access::Public || f.deleted || (!how.defaults && p_.overload_.leastArguments(f) != f.params.size()) || !bindsAsItIs(f, argTypes, true))
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();
@@ -11368,22 +11378,42 @@ bool Templates::returnsValue(syntax::NodeId a, const Bound &b) const {
 }
 
 // The classes of the `V()` and `C(x)` arguments of the bound temporary of `cls` that `callee` constructs, in order: their slots precede its own.
-std::vector<const Type *> Templates::valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b) {
+std::vector<std::vector<const Type *> > Templates::valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b) {
     const syntax::Tree &st = p_.syntaxTree_;
-    std::vector<const Type *> out;
+    std::vector<std::vector<const Type *> > out;
     for (std::map<std::uint32_t, std::size_t>::const_iterator c = b != nullptr ? b->calls.begin() : std::map<std::uint32_t, std::size_t>::const_iterator();
          b != nullptr && c != b->calls.end(); ++c) {
         const syntax::NodeId call(c->first);
         if (st.node(call).count == 0 || st.child(call, 0).v != callee.v || boundTemporary(c->second) != cls) continue;
         for (std::uint32_t q = 1; q < st.node(call).count; q++) {
             const syntax::NodeId a = st.child(call, q);
-            if (st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1 && classCastTarget(a, s) != nullptr) { out.push_back(classCastTarget(a, s)->unqualified()); continue; }
-            if (st.node(a).kind != syntax::Kind::Cast || st.node(a).count != 0 || p_.refCastTypes_.count(a.v) != 0 || p_.castTypes_.count(a.v) == 0) continue;
-            const Type *v = substitute(s, p_.castTypes_.at(a.v), At{ p_.at_ }).type;
-            if (v != nullptr && !p_.dependentType(v) && !v->isReference() && v->isStructOrUnion()) out.push_back(v->unqualified());
+            const Type *v = nullptr;
+            if (st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1 && classCastTarget(a, s) != nullptr) v = classCastTarget(a, s)->unqualified();
+            else if (st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && p_.refCastTypes_.count(a.v) == 0 && p_.castTypes_.count(a.v) != 0) {
+                v = substitute(s, p_.castTypes_.at(a.v), At{ p_.at_ }).type;
+                if (v == nullptr || p_.dependentType(v) || v->isReference() || !v->isStructOrUnion()) continue;
+                v = v->unqualified();
+                const std::map<std::uint32_t, std::size_t>::const_iterator by = b->calls.find(a.v);
+                const std::map<std::size_t, DefaultsRead>::const_iterator d = by != b->calls.end() ? defaultsRead_.find(by->second) : defaultsRead_.end();
+                if (d != defaultsRead_.end() && !p_.lookup_.functions_[by->second].params.empty()) { out.push_back(d->second.slots); continue; }
+            }
+            if (v == nullptr) continue;
+            out.push_back(std::vector<const Type *>(1, v));
+            if (p_.destructorOf(v) != nullptr) out.back().push_back(p_.types_.intType());
         }
     }
     return out;
+}
+
+// R5: the defaults `T()` leaves to constructor `f` of `cls`, read once beside the program; null where they leave no group.
+const Templates::DefaultsRead *Templates::defaultsOf(std::size_t f, const Type *cls) {
+    std::map<std::size_t, DefaultsRead>::iterator d = defaultsRead_.find(f);
+    if (d == defaultsRead_.end()) {
+        DefaultsRead r;
+        r.group = p_.temporaryDefaultsRead(cls, p_.lookup_.functions_[f], p_.lookup_.functions_[f].pos, &r.slots);
+        d = defaultsRead_.insert(std::make_pair(f, r)).first;
+    }
+    return d->second.group.valid() ? &d->second : nullptr;
 }
 
 // m8r5e81: `V()` of no operand bound by a `const V &` or (m8r5e83) a `V &&` (pair's `T2 &&`, utility:27) of a class - its

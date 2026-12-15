@@ -916,6 +916,7 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
 ExprPtr Parser::constructTemporary(const Type *plain, const Signature &ctor,
                                    std::vector<ExprPtr> args, bool zeroFirst,
                                    std::size_t pos, std::size_t written) {
+    applyDefaults(ctor, args, pos);
     const int slot = allocateFrameSlot(plain);
     // [dcl.fct.default]/9: the arguments past `written` are defaults - their syntax kept for the temporary's node.
     temporaryDefaults_[slot] = syntax::NodeId();
@@ -986,6 +987,43 @@ ExprPtr Parser::constructTemporary(const Type *plain, const Signature &ctor,
     made->setXvalue();
     made->setDeclCategory(Expr::Category::Prvalue);
     return made;
+}
+
+// R5: the "$tmp" group of the defaults a made body's `T()` leaves to `ctor`, and in `slots` the temporaries constructTemporary lays.
+syntax::NodeId Parser::temporaryDefaultsRead(const Type *cls, const Signature &ctor, std::size_t pos, std::vector<const Type *> *slots) {
+    // A program of their own, as a pattern's read has: a string's label is each made body's own (Parser::madeString).
+    Program own;
+    Program *const into = current_, *const unit = unit_;
+    if (into != nullptr) own.module.data.dialect = into->module.data.dialect;
+    if (unit_ == nullptr) unit_ = into;
+    current_ = &own;
+    const FrameSave frame = openFrame();
+    std::vector<FrameEvent> steps, *const outerLog = frameLog_;
+    frameLog_ = &steps;
+    std::vector<Temporary> temps;
+    temps.swap(pendingTemps_);
+    const std::size_t guards = guardSlots_.size(), alive = alive_.size();
+    const int align = frameAlign_;
+    const bool pattern = patternBody_, inst = memberTemplateInst_;
+    patternBody_ = memberTemplateInst_ = false;
+    const Type *plain = cls->unqualified();
+    constructTemporary(plain, ctor, {}, false, pos, 0);
+    const FrameEvent *tmp = nullptr;
+    for (const FrameEvent &e : steps) if (e.kind == 'a' && e.type == plain) tmp = &e;
+    const std::unordered_map<int, syntax::NodeId>::const_iterator d = tmp != nullptr ? temporaryDefaults_.find(tmp->offset) : temporaryDefaults_.end();
+    const syntax::NodeId group = d != temporaryDefaults_.end() ? d->second : syntax::NodeId();
+    if (group.valid())
+        for (std::uint32_t i = syntaxTree_.node(group).count; i-- > 0;) defaultGroups_.erase(syntaxTree_.child(group, i).v);
+    for (const FrameEvent &e : steps) if (e.kind == 'a') slots->push_back(e.type);
+    patternBody_ = pattern, memberTemplateInst_ = inst;
+    frameAlign_ = align;
+    alive_.erase(alive_.begin() + static_cast<std::ptrdiff_t>(alive), alive_.end());
+    guardSlots_.resize(guards);
+    pendingTemps_.swap(temps);
+    frameLog_ = outerLog;
+    closeFrame(frame);
+    current_ = into, unit_ = unit;
+    return group;
 }
 
 // ---------------------------------------------------------------- new and delete

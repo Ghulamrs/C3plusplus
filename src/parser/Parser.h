@@ -2127,6 +2127,8 @@ private:
     ExprPtr constructTemporary(const Type *plain, const Signature &ctor,
                                std::vector<ExprPtr> args, bool zeroFirst,
                                std::size_t pos, std::size_t written = static_cast<std::size_t>(-1));
+    // R5: a made body's `T()` by a constructor with defaults - those defaults' "$tmp" group and the steps the temporary lays.
+    syntax::NodeId temporaryDefaultsRead(const Type *cls, const Signature &ctor, std::size_t pos, std::vector<const Type *> *slots);
     // **[over.ics.user]**.
     const Signature *convertingConstructor(const Type *to, const Expr &from,
                                            std::size_t pos = 0, bool directInit = false);

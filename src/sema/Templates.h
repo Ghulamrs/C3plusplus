@@ -486,12 +486,13 @@ public:
     // templatesMade, a constructor template's instance is ranked as made.
     struct Ranking {
         const std::vector<bool> *nulls;
-        bool converting, losersBuilt, ownLoser, templatesMade;
+        bool converting, losersBuilt, ownLoser, templatesMade, defaults;
         static Ranking over(const std::vector<bool> *z) { Ranking r = Ranking(); r.nulls = z; return r; }
         Ranking withConverting() const { Ranking r = *this; r.converting = true; return r; }
         Ranking withLosersBuilt() const { Ranking r = *this; r.losersBuilt = true; return r; }
         Ranking withOwnLoser() const { Ranking r = *this; r.ownLoser = true; return r; }
         Ranking withTemplatesMade(bool made) const { Ranking r = *this; r.templatesMade = made; return r; }
+        Ranking withDefaults() const { Ranking r = *this; r.defaults = true; return r; }     // R5: a candidate past the given by its defaults
     };
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
                            std::size_t *chosen, const Ranking &how = Ranking());     // Overload::bestViable, or why not
@@ -692,7 +693,11 @@ public:
     std::string placeAt(std::size_t start) const;
     std::string layFrame(const std::vector<FrameEvent> &read, const std::vector<FrameEvent> &replay, const Substituted &s, int start, int *raised, std::vector<int> *laid,
                          const Bound *b);     // b: the body's member calls, which 'M' asks
-    std::vector<const Type *> valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b);
+    std::vector<std::vector<const Type *> > valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b);
+    // R5: a `T()`'s constructor's defaults read once (Parser::temporaryDefaultsRead): their "$tmp" group and the temporary's slots.
+    struct DefaultsRead { syntax::NodeId group; std::vector<const Type *> slots; };
+    std::map<std::size_t, DefaultsRead> defaultsRead_;
+    const DefaultsRead *defaultsOf(std::size_t f, const Type *cls);
     const Type *paramHeld(const FrameEvent &r, const Type *t) const;     // R5 (m8r5e80): a 'd' parameter Itanium passes by address, as its reference
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;

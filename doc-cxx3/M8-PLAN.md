@@ -17375,4 +17375,6 @@ well where it has no destructor: the read logs its dependent call, and the copy'
 the next (a lambda behind std::function taking such a class by value made as well: its call through `*` lays the copies after any
 returned class's slot, as the replay does; a class's prvalue argument stays the replay's, which lays its temporary first), 165 at the
 next (a `?:` whose arms are values of one class with no destructor and a trivial copy made as well: such an arm's temporary needs no
-guard, and `C()` of a class the read knew types as that class).
+guard, and `C()` of a class the read knew types as that class), 141 at the
+next (`T()` of a class whose constructor takes defaults made as well: those defaults are read once, as `T()` reads them, and each
+made body lays their temporaries before the argument's own; a constructor of a template keeps the replay).

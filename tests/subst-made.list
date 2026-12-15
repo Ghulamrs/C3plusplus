@@ -242,3 +242,5 @@ template-subst-pointer-class-args x86_64-linux 16 member: substituted with no re
 template-subst-pointer-class-args x86_64-windows 16 member: substituted with no replay
 template-subst-functor-class-args x86_64-linux 42 member: substituted with no replay
 template-subst-functor-class-args x86_64-windows 42 member: substituted with no replay
+template-subst-value-init-defaults x86_64-linux 65 member: substituted with no replay
+template-subst-value-init-defaults x86_64-windows 65 member: substituted with no replay
