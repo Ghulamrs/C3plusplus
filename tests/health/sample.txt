@@ -1,0 +1,26 @@
+### ./src/Shape.cpp
+./src/Shape.cpp:82:1: error: 'geom::Named' is 'const class basic_string<char> &' and this is 'const char *'
+    Rect::Rect(double w, double h) : Named("rect"), m_w(w), m_h(h)
+    ^
+./src/Shape.cpp: 1 error
+==============================================================================
+cppparse health report: ./src/Shape.cpp
+Input: ./src/Shape.cpp
+==============================================================================
+
+errors 0, warnings 0, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+    no findings
+./src/Shape.cpp: the compiler refused part of the unit; the findings are of what it read
+### ./src/main.cpp
+==============================================================================
+cppparse health report: ./src/main.cpp
+Input: ./src/main.cpp
+==============================================================================
+
+errors 1, warnings 0, info 1   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+
+--- errors ---
+1>src/main.cpp(9): error E100: include file not found: #include "Missing.h"
+
+--- infos ---
+1>src/main.cpp(25): info W151: local variable fn in main is never used

@@ -1,0 +1,55 @@
+### ./Other.cpp
+./Widget.h:20:12: error: 'Widget::run' is declared twice
+        void   run();                    // E123 duplicate declaration
+               ^
+./Widget.h:38:20: error: 'Unknown' is not a class, so it cannot be a base
+    class Ext : public Unknown {         // W122 base class not defined
+                       ^
+./Other.cpp:7:8: error: struct Dup is defined twice
+    struct Dup { int b; };               // E120 also defined in Widget.h
+           ^
+./Other.cpp:10:14: error: 'Red' is declared twice
+    enum Shade { Red, Dark };            // E162 duplicate enumerator Red
+                 ^
+./Other.cpp:17:15: error: 'Dark' was not declared
+        Shade s = Dark;
+                  ^
+./Other.cpp: 5 errors
+==============================================================================
+cppparse health report: ./Other.cpp
+Input: ./Other.cpp
+==============================================================================
+
+errors 1, warnings 0, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+
+--- errors ---
+1>Widget.h(4): error E100: include file not found: #include "nothere.h"
+./Other.cpp: the compiler refused part of the unit; the findings are of what it read
+### ./TypeErrors.cpp
+./Widget.h:20:12: error: 'Widget::run' is declared twice
+        void   run();                    // E123 duplicate declaration
+               ^
+./Widget.h:38:20: error: 'Unknown' is not a class, so it cannot be a base
+    class Ext : public Unknown {         // W122 base class not defined
+                       ^
+./TypeErrors.cpp:18:16: error: 'a' is 'int' and this is 'const char *' - a pointer is not a number here, though a cast makes it one
+        int    a = "text";                 // T104 cannot convert const char* to int
+                   ^
+./TypeErrors.cpp:44:12: error: this function's return type is 'void' and this is 'int'
+        return 1;                          // T108 void function returns a value
+               ^
+./TypeErrors.cpp: 4 errors
+==============================================================================
+cppparse health report: ./TypeErrors.cpp
+Input: ./TypeErrors.cpp
+==============================================================================
+
+errors 1, warnings 0, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+
+--- errors ---
+1>Widget.h(4): error E100: include file not found: #include "nothere.h"
+./TypeErrors.cpp: the compiler refused part of the unit; the findings are of what it read
+### ./Widget.cpp
+./Widget.cpp:72: int trailing = 1;
+                 ^ a conditional in this file was never closed by '#endif'
+./Widget.cpp: the compiler refused the unit before any check could run

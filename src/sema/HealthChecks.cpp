@@ -1,0 +1,210 @@
+#include "HealthChecks.h"
+
+#include "../Source.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <set>
+
+namespace sema {
+
+namespace {
+
+using syntax::Kind;
+using syntax::NodeId;
+using syntax::Tree;
+
+// A `Var` node's text is "<type> <name>": the name is the last word, the type the rest.
+std::string varName(const std::string &text) {
+    const std::size_t sp = text.find_last_of(' ');
+    return sp == std::string::npos ? text : text.substr(sp + 1);
+}
+std::string varType(const std::string &text) {
+    const std::size_t sp = text.find_last_of(' ');
+    return sp == std::string::npos ? std::string() : text.substr(0, sp);
+}
+
+// cppparse's isBuiltinType: a scalar, a pointer or a reference to one, spelled with no class name.
+bool builtinType(const std::string &type) {
+    static const char *const words[] = { "void", "bool", "char", "short", "int", "long", "float", "double", "signed",
+                                         "unsigned", "const", "volatile", "wchar_t", "char16_t", "char32_t" };
+    std::string word;
+    for (std::size_t i = 0; i <= type.size(); ++i) {
+        const char c = i < type.size() ? type[i] : ' ';
+        if (c == ' ' || c == '*' || c == '&' || c == '[' || c == ']' || (c >= '0' && c <= '9' && word.empty())) {
+            if (!word.empty() && std::find(words, words + sizeof words / sizeof *words, word) == words + sizeof words / sizeof *words)
+                return false;
+            word.clear();
+        } else word += c;
+    }
+    return true;
+}
+
+class Checker {
+public:
+    Checker(const Tree &t, const Source &s, std::vector<HealthFinding> &out) : t_(t), s_(s), out_(out) {}
+    void function(NodeId fn);
+private:
+    void add(int severity, const char *code, std::size_t pos, const std::string &message) {
+        const Source::Place p = s_.locate(pos);
+        const std::vector<std::string> &files = s_.files();
+        HealthFinding f;
+        f.severity = severity; f.code = code; f.message = message; f.line = p.line;
+        f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < files.size() ? files[static_cast<std::size_t>(p.file)] : std::string();
+        out_.push_back(f);
+    }
+    void names(NodeId id, std::multiset<std::string> &used) const;
+    void locals(NodeId id, std::vector<NodeId> &out) const;
+    void statements(NodeId id);
+    bool throws(NodeId id) const;
+    const Tree &t_;
+    const Source &s_;
+    std::vector<HealthFinding> &out_;
+    std::string name_;
+};
+
+void Checker::names(NodeId id, std::multiset<std::string> &used) const {
+    if (t_.node(id).kind == Kind::Name) used.insert(t_.text(id));
+    for (std::uint32_t i = 0; i < t_.node(id).count; ++i) names(t_.child(id, i), used);
+}
+
+void Checker::locals(NodeId id, std::vector<NodeId> &out) const {
+    const Kind k = t_.node(id).kind;
+    if (k == Kind::Lambda || k == Kind::Catch) return;
+    if (k == Kind::Var) out.push_back(id);
+    for (std::uint32_t i = 0; i < t_.node(id).count; ++i) locals(t_.child(id, i), out);
+}
+
+bool Checker::throws(NodeId id) const {
+    const Kind k = t_.node(id).kind;
+    if (k == Kind::Throw) return true;
+    if (k == Kind::Try || k == Kind::Lambda) return false;
+    for (std::uint32_t i = 0; i < t_.node(id).count; ++i) if (throws(t_.child(id, i))) return true;
+    return false;
+}
+
+// W153-W157: what cppparse's body parser notes, at the statement it notes it.
+void Checker::statements(NodeId id) {
+    const auto &n = t_.node(id);
+    const std::uint32_t parts = n.count;
+    if ((n.kind == Kind::If || n.kind == Kind::While) && parts >= 1) {
+        const char *word = n.kind == Kind::If ? "if" : "while";
+        const NodeId cond = t_.child(id, 0);
+        if (t_.node(cond).kind == Kind::Assign && t_.text(cond) == "=")
+            add(1, "W153", t_.node(cond).loc, std::string("assignment '=' inside the ") + word + " condition (did you mean '=='?)");
+        if (parts >= 2 && t_.node(t_.child(id, 1)).kind == Kind::Null)
+            add(1, "W154", t_.node(t_.child(id, 1)).loc, std::string("';' directly after ") + word + " (...): the " + word +
+                " controls an empty statement");
+    }
+    if (n.kind == Kind::For && parts >= 1 && t_.node(t_.child(id, parts - 1)).kind == Kind::Null)
+        add(1, "W154", t_.node(t_.child(id, parts - 1)).loc, "';' directly after for (...): the for controls an empty statement");
+    if (n.kind == Kind::Block) {
+        bool ended = false;
+        for (std::uint32_t i = 0; i < parts; ++i) {
+            const NodeId c = t_.child(id, i);
+            const Kind k = t_.node(c).kind;
+            if (k == Kind::Case || k == Kind::Default || k == Kind::Label) { ended = false; continue; }
+            if (ended && k != Kind::Null) {
+                add(1, "W157", t_.node(c).loc, "statement after return/throw/break/continue can never run");
+                break;
+            }
+            ended = k == Kind::Return || k == Kind::Break || k == Kind::Continue || k == Kind::Goto ||
+                    (k == Kind::ExprStmt && t_.node(c).count == 1 && t_.node(t_.child(c, 0)).kind == Kind::Throw);
+        }
+    }
+    if (n.kind == Kind::Try) {
+        bool all = false;
+        for (std::uint32_t i = 0; i < parts; ++i) {
+            const NodeId c = t_.child(id, i);
+            if (t_.node(c).kind != Kind::Catch) continue;
+            if (all) add(0, "E156", t_.node(c).loc, "catch handler placed after catch (...) can never run");
+            if (t_.text(c) == "...") { all = true; continue; }
+            if (t_.node(c).count >= 1 && t_.node(t_.child(c, 0)).kind == Kind::Var) {
+                const std::string type = varType(t_.text(t_.child(c, 0)));
+                if (type.find('&') == std::string::npos && type.find('*') == std::string::npos && !builtinType(type))
+                    add(1, "W155", t_.node(c).loc, "exception caught by value: catch (" + type + "); catch by const reference instead");
+            }
+        }
+    }
+    for (std::uint32_t i = 0; i < parts; ++i) if (t_.node(t_.child(id, i)).kind != Kind::Lambda) statements(t_.child(id, i));
+}
+
+// W147, W150, W151, W152 and the statements' rules for one function with a body.
+void Checker::function(NodeId fn) {
+    const auto &n = t_.node(fn);
+    name_ = t_.text(fn);
+    std::vector<NodeId> params;
+    NodeId body;
+    std::multiset<std::string> used;
+    for (std::uint32_t i = 0; i < n.count; ++i) {
+        const NodeId c = t_.child(fn, i);
+        const Kind k = t_.node(c).kind;
+        if (k == Kind::Var && !body.valid()) params.push_back(c);
+        else if (k == Kind::Block) body = c;
+        if (k != Kind::Var) names(c, used);
+    }
+    if (!body.valid()) return;
+    const std::string bare = name_.substr(name_.rfind(':') == std::string::npos ? 0 : name_.rfind(':') + 1);
+    if (!bare.empty() && bare[0] == '~' && throws(body))
+        add(1, "W147", n.loc, "destructor " + name_ + " throws; an exception leaving a destructor during unwinding terminates the program");
+    std::vector<NodeId> vars;
+    locals(body, vars);
+    const bool empty = vars.empty() && used.empty() && t_.node(body).count == 0;
+    if (!empty && bare != "main")
+        for (NodeId p : params) {
+            const std::string pn = varName(t_.text(p));     // an unnamed one's text is its type alone
+            const bool unnamed = pn.empty() || varType(t_.text(p)).empty() || builtinType(pn);
+            if (!unnamed && used.count(pn) == 0) add(1, "W150", n.loc, "parameter " + pn + " of " + name_ + " is never used");
+        }
+    for (NodeId v : vars) {
+        const std::string vn = varName(t_.text(v));
+        if (vn.empty()) continue;
+        if (used.count(vn) == 0)
+            add(builtinType(varType(t_.text(v))) ? 1 : 2, "W151", t_.node(v).loc, "local variable " + vn + " in " + name_ + " is never used");
+        for (NodeId p : params)
+            if (varName(t_.text(p)) == vn) add(1, "W152", t_.node(v).loc, "local variable " + vn + " shadows a parameter of " + name_);
+    }
+    statements(body);
+}
+
+}   // namespace
+
+std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &src, const std::vector<std::string> &missing) {
+    std::vector<HealthFinding> out;
+    for (const std::string &m : missing) {
+        const std::size_t name = m.rfind(':'), line = m.rfind(':', name - 1);
+        HealthFinding f;
+        f.severity = 0; f.code = "E100"; f.file = m.substr(0, line); f.line = std::atoi(m.c_str() + line + 1);
+        f.message = "include file not found: #include \"" + m.substr(name + 1) + "\"";
+        out.push_back(f);
+    }
+    Checker c(tree, src, out);
+    for (std::size_t i = 1; i <= tree.size(); ++i) {
+        const auto &n = tree.node(NodeId(static_cast<std::uint32_t>(i)));
+        if (n.kind == Kind::Function && !n.dead && !n.pattern) c.function(NodeId(static_cast<std::uint32_t>(i)));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const HealthFinding &a, const HealthFinding &b) {
+        return a.severity != b.severity ? a.severity < b.severity : a.file != b.file ? a.file < b.file : a.line < b.line;
+    });
+    return out;
+}
+
+std::string healthReport(const std::string &input, const std::vector<HealthFinding> &findings) {
+    static const char *const names[] = { "error", "warning", "info" };
+    int counts[3] = { 0, 0, 0 };
+    for (const HealthFinding &f : findings) counts[f.severity]++;
+    const std::string rule(78, '=');
+    std::string s = rule + "\ncppparse health report: " + input + "\nInput: " + input + "\n" + rule + "\n\n";
+    s += "errors " + std::to_string(counts[0]) + ", warnings " + std::to_string(counts[1]) + ", info " + std::to_string(counts[2]) +
+         "   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)\n";
+    if (findings.empty()) s += "    no findings\n";
+    int last = -1;
+    for (const HealthFinding &f : findings) {
+        if (f.severity != last) { s += std::string("\n--- ") + names[f.severity] + "s ---\n"; last = f.severity; }
+        s += "1>" + (f.file.compare(0, 2, "./") == 0 ? f.file.substr(2) : f.file) + "(" + std::to_string(f.line) + "): " + names[f.severity] + " " + f.code + ": " + f.message + "\n";
+    }
+    return s;
+}
+
+}   // namespace sema

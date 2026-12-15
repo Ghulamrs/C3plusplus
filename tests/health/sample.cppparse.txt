@@ -1,0 +1,70 @@
+reading Sample.vcxproj
+==============================================================================
+cppparse health report: Sample
+Input: Sample.vcxproj
+Paths are shown relative to: /home/ec2-user/m8h1-cpp/examples/sample
+==============================================================================
+
+errors 1, warnings 3, info 19   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+
+--- errors ---
+1>src/main.cpp(9): error E100: include file not found: #include "Missing.h"
+1>    searched next to the including file and in the project include directories
+
+--- warnings ---
+1>include/Container.h(90): warning W132: util::Matrix2::rows() const is declared but no definition was found
+1>    calling it gives an unresolved external at link time
+1>include/Shape.h(83): warning W132: geom::Sphere::Sphere(double r) is declared but no definition was found
+1>    calling it gives an unresolved external at link time
+1>include/Shape.h(84): warning W132: geom::Sphere::volume() const is declared but no definition was found
+1>    calling it gives an unresolved external at link time
+
+--- infos ---
+1>include/Shape.h(21): info T190: geom::Named::name is outside the version 3 subset and not compiled: accesses a field of const geom::Named
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>include/Shape.h(58): info T190: geom::Circle::radius is outside the version 3 subset and not compiled: accesses a field of const geom::Circle
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>include/Shape.h(100): info T190: geom::Canvas::count is outside the version 3 subset and not compiled: accesses a field of const geom::Canvas
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(29): info T190: geom::Named::Named is outside the version 3 subset and not compiled: accesses a field of geom::Named
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(31): info T190: geom::Named::rename is outside the version 3 subset and not compiled: accesses a field of geom::Named
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(56): info T190: geom::operator<< is outside the version 3 subset and not compiled: uses std::ostream by value
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(74): info T190: geom::Circle::area is outside the version 3 subset and not compiled: accesses a field of const geom::Circle
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(80): info T190: geom::Circle::perimeter is outside the version 3 subset and not compiled: accesses a field of const geom::Circle
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(82): info T190: geom::Rect::Rect is outside the version 3 subset and not compiled: accesses a field of geom::Rect
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(92): info T190: geom::Rect::area is outside the version 3 subset and not compiled: accesses a field of const geom::Rect
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(93): info T190: geom::Rect::perimeter is outside the version 3 subset and not compiled: accesses a field of const geom::Rect
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(95): info T190: geom::Rect::corner is outside the version 3 subset and not compiled: accesses a field of const geom::Rect
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(101): info T190: geom::Canvas::Canvas is outside the version 3 subset and not compiled: accesses a field of geom::Canvas
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(103): info T190: geom::Canvas::~Canvas is outside the version 3 subset and not compiled: accesses a field of geom::Canvas
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(108): info T190: geom::Canvas::add is outside the version 3 subset and not compiled: accesses a field of geom::Canvas
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(115): info T190: geom::Canvas::totalArea is outside the version 3 subset and not compiled: local e of type const std::exception
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/Shape.cpp(135): info T190: geom::totalArea is outside the version 3 subset and not compiled: uses const std::vector by value
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/main.cpp(22): info T190: main is outside the version 3 subset and not compiled: local canvas of type geom::Canvas
+1>    standard-library classes are opaque to version 3; --compile6 compiles them with cppparse's own headers
+1>src/main.cpp(25): info W151: local variable fn in main is never used
+1>    an object of class type may be intentional (RAII guard); otherwise remove it
+
+summary by code:
+    E100  x 1
+    T190  x 18
+    W132  x 3
+    W151  x 1
+
+The checks are static and declaration-level: macros are not expanded and #if
+conditions are not evaluated, so a finding can be a false positive when the
+code depends on them. Codes are documented in cppparse/Health.hpp.

@@ -49,6 +49,8 @@ private:
     bool dumpMir_ = false;       // -dump=mir[=pass]: each function's MIR on stdout, after the pipeline or the pass (M3a.1)
     std::string dumpMirAfter_;
     int keepGoing_ = 0;          // -keep-going[=N]: report up to N errors a file, not the first alone
+    bool health_ = false;        // --health: no code; cppparse's report of each input (M8.8)
+    std::size_t userDirectories_ = 0;    // searchPath_'s first entries, the -I ones; the rest are this compiler's headers
     bool assemblyOnly_ = false;
     bool preprocessOnly_ = false;
     bool debug_ = false;
@@ -74,6 +76,7 @@ private:
     bool parseArguments(int argc, char **argv);
 
     bool compile(const Job &job);
+    bool health(const std::string &input);      // --health: cppparse's checks of one unit, its text report on stdout (M8.8)
 
     bool runJobs();
     unsigned threadCount() const;

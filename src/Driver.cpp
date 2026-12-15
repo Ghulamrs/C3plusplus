@@ -9,6 +9,7 @@
 #include "Lexer.h"
 #include "parser/Parser.h"
 #include "sema/Typing.h"
+#include "sema/HealthChecks.h"
 #include "ir/Builder.h"
 #include "ir/opt/SsaOpt.h"
 #include "Preprocessor.h"
@@ -229,6 +230,8 @@ void Driver::usage(char *file) {
         "       -templates=subst makes a function template's specialization from its\n"
         "         body read at the declaration where M8.2's shapes admit it, and\n"
         "         replays the rest (off by default; CXX1_TEMPLATE_SUBST=1 the same)\n"
+        "       --health writes cppparse's health report of each input on stdout and\n"
+        "         compiles nothing; a unit the compiler refuses is said so, its rest checked\n"
         "       -keep-going[=N] reports up to N errors a file (100 if no N) and goes\n"
         "         on from the next declaration after each; the file still fails\n", file);
 }
@@ -1144,6 +1147,8 @@ bool Driver::parseArguments(int argc, char **argv) {
                 std::fprintf(stderr, "%s: -keep-going= wants a number of errors, 1 or more\n", argv[0]);
                 return false;
             }
+        } else if (std::strcmp(argv[i], "-health") == 0 || std::strcmp(argv[i], "--health") == 0) {
+            health_ = true;
         } else if (std::strcmp(argv[i], "-check=typed") == 0 || std::strcmp(argv[i], "--check=typed") == 0) {
             checkTyped_ = true;
         } else if (std::strcmp(argv[i], "-check=templates") == 0 || std::strcmp(argv[i], "--check=templates") == 0) {
@@ -1222,6 +1227,7 @@ bool Driver::parseArguments(int argc, char **argv) {
     }
 
     // C++ first, then C.
+    userDirectories_ = searchPath_.size();
     standardIncludeDirectories(argv[0]);
 
     if (inputs.empty()) { usage(argv[0]); return false; }
@@ -1241,6 +1247,13 @@ bool Driver::parseArguments(int argc, char **argv) {
             std::exit(1);  // the diagnostic is written; one thread here, so the exit is the verdict
         }
         std::exit(0);
+    }
+    // --health: each input checked and reported, nothing compiled; under -keep-going, so a refusal leaves the rest read.
+    if (health_) {
+        if (keepGoing_ == 0) keepGoing_ = 100;
+        bool clean = true;
+        for (const std::string &in : inputs) clean = health(in) && clean;
+        std::exit(clean ? 0 : 1);
     }
 
     // **-masm=masm is x86_64-windows's default on every host** (2026-10-25): assembled in process by CoffEmitter (M4.2), so no masm.exe and no ml64 fallback.
@@ -1714,6 +1727,40 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
                   "-check=ssa unroll: whole=%d partial=%d rotated=%d\n", log.loopsFound, log.preheaders, log.hoisted, log.hoistedTraps,
                   log.hoistedLoads, log.widened, log.unrolledFull, log.unrolledPartial, log.rotated);
     return out + line + synth + passes + folds + cfgs + gvns + jumps + inlines + loops;
+}
+
+bool Driver::health(const std::string &input) {
+    const Dialect dialect = dialectFor(input);
+    TypeTable types;
+    std::unique_ptr<Source> src;
+    std::vector<std::string> missing;
+    try {
+        Preprocessor pp(input, searchPath_, macrosFor(dialect));
+        pp.noteMissing(&missing);
+        src.reset(new Source(pp.run()));
+    } catch (const CompileFailed &) {
+        std::printf("%s: the compiler refused the unit before any check could run\n", input.c_str());
+        return false;
+    }
+    src->setKeepGoing(keepGoing_);
+    Parser parser(*src, Lexer(*src, dialect).tokenize(), types, backend_->target(), backend_->abi(), dialect);
+    bool parsed = true;
+    try {
+        parser.parse();
+    } catch (const CompileFailed &) {
+        parsed = false;     // the errors are written; what the parser kept is checked all the same
+    }
+    std::vector<sema::HealthFinding> found;
+    for (const sema::HealthFinding &f : sema::healthChecks(parser.syntaxTree(), *src, missing)) {
+        bool library = false;       // this compiler's own headers are not the program's health
+        for (std::size_t d = userDirectories_; d < searchPath_.size(); d++)
+            library = library || f.file.compare(0, searchPath_[d].size(), searchPath_[d]) == 0;
+        if (!library) found.push_back(f);
+    }
+    const std::string report = sema::healthReport(input, found);
+    std::fwrite(report.data(), 1, report.size(), stdout);
+    if (!parsed) std::printf("%s: the compiler refused part of the unit; the findings are of what it read\n", input.c_str());
+    return parsed;
 }
 
 bool Driver::compile(const Job &job) {
