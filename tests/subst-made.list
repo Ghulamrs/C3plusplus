@@ -18,6 +18,8 @@ template-subst-cast-after-call x86_64-linux 36 member: substituted with no repla
 template-subst-cast-after-call x86_64-windows 1 substituted with no replay
 template-subst-cast-after-call x86_64-windows 25 class: made from the read with no replay
 template-subst-cast-after-call x86_64-windows 36 member: substituted with no replay
+template-subst-conditional-class-arms x86_64-linux 5 member: substituted with no replay
+template-subst-conditional-class-arms x86_64-windows 5 member: substituted with no replay
 template-subst-data-member-call x86_64-linux 29 class: made from the read with no replay
 template-subst-data-member-call x86_64-linux 3 substituted with no replay
 template-subst-data-member-call x86_64-linux 54 member: substituted with no replay

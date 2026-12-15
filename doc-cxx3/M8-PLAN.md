@@ -17373,4 +17373,6 @@ function pointer whose parameters are references, to a class or not: std::functi
 a class taken by value stays the replay's, which copies it into a slot of its own), 198 at the next (that class by value made as
 well where it has no destructor: the read logs its dependent call, and the copy's slot is laid where the replay's completeCall lays it), 173 at
 the next (a lambda behind std::function taking such a class by value made as well: its call through `*` lays the copies after any
-returned class's slot, as the replay does; a class's prvalue argument stays the replay's, which lays its temporary first).
+returned class's slot, as the replay does; a class's prvalue argument stays the replay's, which lays its temporary first), 165 at the
+next (a `?:` whose arms are values of one class with no destructor and a trivial copy made as well: such an arm's temporary needs no
+guard, and `C()` of a class the read knew types as that class).

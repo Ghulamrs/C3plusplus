@@ -4150,6 +4150,8 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
     }
     case SK::Call: {
+        if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary)     // `C()` of a class the read knew: that class
+            return n.count == 1 && read != nullptr && !p_.dependentType(read) && read->unqualified()->isStructOrUnion() ? read->unqualified() : nullptr;
         const std::map<std::uint32_t, const Type *>::const_iterator m = members.find(arm.v);
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(arm.v);
         const Type *f = m != members.end() ? m->second : r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call ? need(s, read).type : nullptr;
@@ -4213,6 +4215,11 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
             const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(e.v);
             bool lv = false;
             const Type *t = st.node(e).kind == syntax::Kind::Call ? armUnder(e, s, calls, members, &lv) : nullptr;
+            const Type *built = t != nullptr && !lv && t->unqualified()->isStructOrUnion() ? t->unqualified() : nullptr;
+            if (built == nullptr && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary && r->second.type != nullptr &&
+                !p_.dependentType(r->second.type))
+                built = r->second.type->unqualified();
+            if (built != nullptr && built->isStructOrUnion() && p_.destructorOf(built) == nullptr) continue;     // no destructor: no guard
             if ((r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Temporary) || (t != nullptr && !lv && t->unqualified()->isStructOrUnion()))
                 return e.v == st.child(id, k).v ? "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken; the arm itself"
                                             : "a 'conditional' whose arm builds a class temporary, which the replay guards by the arm taken; inside the arm";
@@ -4223,6 +4230,9 @@ std::string Templates::conditionalShape(syntax::NodeId id, const Substituted &s,
            : x->isPointer() && y->isPointer() && x->unqualified() == y->unqualified() ? "pointer arms of one type"
            : x->isPointer() && y->isPointer() && p_.compositePointer(x, y) != nullptr ? "pointer arms at their composite pointer type"
            : pointerBesideNull(st, id, x, y) != nullptr ? "a pointer arm and a null pointer constant" : "";
+    if (shape->empty() && x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified() && !(lx && ly) &&
+        p_.destructorOf(x->unqualified()) == nullptr && !x->unqualified()->nonTrivialCopy())
+        *shape = "class arms of one class, a prvalue among them, copied as bytes";
     if (!shape->empty()) return std::string();
     if (x->isPointer() && y->isPointer()) return "a 'conditional' of pointer arms of two types with no composite pointer type ([expr.cond]/6)";
     if (x->unqualified()->isStructOrUnion() && x->unqualified() == y->unqualified())
