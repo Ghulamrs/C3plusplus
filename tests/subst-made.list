@@ -2,6 +2,8 @@
 # subst.sh census fails a count below; the counts are -templates=subst's at be80d7f4.
 constexpr-overflow-unevaluated-side x86_64-linux 1 class: made from the read with no replay
 constexpr-overflow-unevaluated-side x86_64-windows 1 class: made from the read with no replay
+template-subst-auto-scalar-element x86_64-linux 8 substituted with no replay
+template-subst-auto-scalar-element x86_64-windows 8 substituted with no replay
 template-subst-base-member-through-this x86_64-linux 6 member: substituted with no replay
 template-subst-base-member-through-this x86_64-linux 8 class: made from the read with no replay
 template-subst-base-member-through-this x86_64-windows 6 member: substituted with no replay
