@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1144.6" height="521.0" viewBox="0 0 1144.6 521.0" font-family="Consolas, 'Courier New', monospace" font-size="11">
+<title>sample-bad - class diagram</title>
+<rect x="0" y="0" width="1144.6" height="521.0" fill="#ffffff"/>
+<g transform="translate(30.0,8)" font-size="11">
+<text x="0" y="12" font-weight="bold" font-family="Segoe UI, Arial, sans-serif" font-size="14">sample-bad - class diagram</text>
+<line x1="0" y1="30" x2="40" y2="30" stroke="#222" stroke-width="1.5"/><polygon points="40,30 30,25 30,35" fill="#fff" stroke="#222"/><text x="48" y="34">inherits</text>
+<line x1="120" y1="30" x2="160" y2="30" stroke="#1a6fb5" stroke-dasharray="5,3"/><polyline points="150,25 160,30 150,35" fill="none" stroke="#1a6fb5"/><text x="168" y="34">has member of type</text>
+<line x1="310" y1="30" x2="350" y2="30" stroke="#888" stroke-dasharray="2,3"/><text x="358" y="34">nested in</text>
+<rect x="440" y="23" width="14" height="14" fill="#fff6d5" stroke="#333"/><text x="460" y="34">abstract</text>
+<rect x="540" y="23" width="14" height="14" fill="#eeeeee" stroke="#999" stroke-dasharray="3,2"/><text x="560" y="34">not defined in project</text>
+</g>
+<g transform="translate(0,44.0)">
+<polyline fill="none" stroke="#222" stroke-width="1.5" points="745.2,221.0 745.2,180.0 283.1,180.0 283.1,163.0"/>
+<polygon fill="#fff" stroke="#222" stroke-width="1.5" points="283.1,151.0 289.7,163.0 276.5,163.0"/>
+<polyline fill="none" stroke="#222" stroke-width="1.5" points="759.2,221.0 759.2,183.0 283.1,183.0 283.1,163.0"/>
+<polygon fill="#fff" stroke="#222" stroke-width="1.5" points="283.1,151.0 289.7,163.0 276.5,163.0"/>
+<polyline fill="none" stroke="#222" stroke-width="1.5" points="502.2,221.0 502.2,186.0 283.1,186.0 283.1,163.0"/>
+<polygon fill="#fff" stroke="#222" stroke-width="1.5" points="283.1,151.0 289.7,163.0 276.5,163.0"/>
+<polyline fill="none" stroke="#222" stroke-width="1.5" points="322.3,221.0 322.3,139.5 90.0,139.5 90.0,64.0"/>
+<polygon fill="#fff" stroke="#222" stroke-width="1.5" points="90.0,52.0 96.6,64.0 83.4,64.0"/>
+<g>
+<title>class Base</title>
+<rect x="186.0" y="30.0" width="194.2" height="121.0" rx="3" fill="#fff6d5" stroke="#333"/>
+<text x="283.1" y="45.0" text-anchor="middle" font-weight="bold" font-size="12" font-style="italic">class Base</text>
+<line x1="186.0" y1="52.0" x2="380.2" y2="52.0" stroke="#333"/>
+<line x1="186.0" y1="79.0" x2="380.2" y2="79.0" stroke="#333"/>
+<text x="194.0" y="96.0">+ Base()</text>
+<text x="194.0" y="111.0">+ virtual run() : void</text>
+<text x="194.0" y="126.0">+ virtual value() : int = 0</text>
+<text x="194.0" y="141.0">+ ~Base()</text>
+</g>
+<g>
+<title>class Widget</title>
+<rect x="622.1" y="221.0" width="260.2" height="226.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="752.2" y="236.0" text-anchor="middle" font-weight="bold" font-size="12">class Widget</text>
+<line x1="622.1" y1="243.0" x2="882.3" y2="243.0" stroke="#333"/>
+<text x="630.1" y="260.0">+ count : int</text>
+<text x="630.1" y="275.0">+ count : int</text>
+<text x="630.1" y="290.0">+ gadget : Gadget</text>
+<text x="630.1" y="305.0">+ static s_instances : int</text>
+<text x="630.1" y="320.0">+ m_id : int</text>
+<text x="630.1" y="335.0">+ m_label : const char*</text>
+<line x1="622.1" y1="345.0" x2="882.3" y2="345.0" stroke="#333"/>
+<text x="630.1" y="362.0">+ Widget(int id, const cha...)</text>
+<text x="630.1" y="377.0">+ run() : void</text>
+<text x="630.1" y="392.0">+ run() : void</text>
+<text x="630.1" y="407.0">+ value() : int</text>
+<text x="630.1" y="422.0">+ scale(double factor = 1.0) : double</text>
+<text x="630.1" y="437.0">+ helper() : void</text>
+</g>
+<g>
+<title>class Tool</title>
+<rect x="418.3" y="221.0" width="167.8" height="91.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="502.2" y="236.0" text-anchor="middle" font-weight="bold" font-size="12">class Tool</text>
+<line x1="418.3" y1="243.0" x2="586.1" y2="243.0" stroke="#333"/>
+<line x1="418.3" y1="270.0" x2="586.1" y2="270.0" stroke="#333"/>
+<text x="426.3" y="287.0">+ Tool()</text>
+<text x="426.3" y="302.0">+ run(int level) : void</text>
+</g>
+<g>
+<title>class Ext</title>
+<rect x="262.3" y="221.0" width="120.0" height="76.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="322.3" y="236.0" text-anchor="middle" font-weight="bold" font-size="12">class Ext</text>
+<line x1="262.3" y1="243.0" x2="382.3" y2="243.0" stroke="#333"/>
+<text x="270.3" y="260.0">+ x : int</text>
+<line x1="262.3" y1="270.0" x2="382.3" y2="270.0" stroke="#333"/>
+</g>
+<g>
+<title>struct Dup</title>
+<rect x="653.0" y="30.0" width="120.0" height="76.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="713.0" y="45.0" text-anchor="middle" font-weight="bold" font-size="12">struct Dup</text>
+<line x1="653.0" y1="52.0" x2="773.0" y2="52.0" stroke="#333"/>
+<text x="661.0" y="69.0">+ a : int</text>
+<line x1="653.0" y1="79.0" x2="773.0" y2="79.0" stroke="#333"/>
+</g>
+<g>
+<title>struct GadgetInfo</title>
+<rect x="809.0" y="30.0" width="141.4" height="76.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="879.7" y="45.0" text-anchor="middle" font-weight="bold" font-size="12">struct GadgetInfo</text>
+<line x1="809.0" y1="52.0" x2="950.4" y2="52.0" stroke="#333"/>
+<text x="817.0" y="69.0">+ x : int</text>
+<line x1="809.0" y1="79.0" x2="950.4" y2="79.0" stroke="#333"/>
+</g>
+<g>
+<title>struct LoopInfo</title>
+<rect x="986.4" y="30.0" width="128.2" height="76.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="1050.5" y="45.0" text-anchor="middle" font-weight="bold" font-size="12">struct LoopInfo</text>
+<line x1="986.4" y1="52.0" x2="1114.6" y2="52.0" stroke="#333"/>
+<text x="994.4" y="69.0">+ y : int</text>
+<line x1="986.4" y1="79.0" x2="1114.6" y2="79.0" stroke="#333"/>
+</g>
+<g>
+<title>struct Account</title>
+<rect x="416.2" y="30.0" width="200.8" height="121.0" rx="3" fill="#f4f8ff" stroke="#333"/>
+<text x="516.6" y="45.0" text-anchor="middle" font-weight="bold" font-size="12">struct Account</text>
+<line x1="416.2" y1="52.0" x2="617.0" y2="52.0" stroke="#333"/>
+<text x="424.2" y="69.0">+ balance : int</text>
+<text x="424.2" y="84.0">+ rate : double</text>
+<text x="424.2" y="99.0">- secret : int</text>
+<line x1="416.2" y1="109.0" x2="617.0" y2="109.0" stroke="#333"/>
+<text x="424.2" y="126.0">+ deposit(int amount) : void</text>
+<text x="424.2" y="141.0">+ total() : int</text>
+</g>
+<g>
+<title>Unknown</title>
+<rect x="30.0" y="30.0" width="120.0" height="22.0" rx="3" fill="#eeeeee" stroke="#999" stroke-dasharray="3,2"/>
+<text x="90.0" y="45.0" text-anchor="middle" font-weight="bold" font-size="12">Unknown</text>
+</g>
+</g>
+</svg>

@@ -234,7 +234,8 @@ void Driver::usage(char *file) {
         "         body read at the declaration where M8.2's shapes admit it, and\n"
         "         replays the rest (off by default; CXX1_TEMPLATE_SUBST=1 the same)\n"
         "       --health writes cppparse's health report of each input on stdout and\n"
-        "         (--health=html as its HTML page's Health section, --health=pdf as its PDF)\n"
+        "         (--health=html as its HTML page's Health section, --health=pdf as its PDF,\n"
+        "         --health=svg as the inputs' class diagram)\n"
         "         compiles nothing; a unit the compiler refuses is said so, its rest checked\n"
         "       -keep-going[=N] reports up to N errors a file (100 if no N) and goes\n"
         "         on from the next declaration after each; the file still fails\n", file);
@@ -1156,7 +1157,7 @@ bool Driver::parseArguments(int argc, char **argv) {
         } else if (std::strcmp(argv[i], "-health") == 0 || std::strcmp(argv[i], "--health") == 0) {
             health_ = true;
         } else if (std::strcmp(argv[i], "--health=html") == 0 || std::strcmp(argv[i], "--health=text") == 0 ||
-                   std::strcmp(argv[i], "--health=pdf") == 0) {
+                   std::strcmp(argv[i], "--health=pdf") == 0 || std::strcmp(argv[i], "--health=svg") == 0) {
             health_ = true;
             healthFormat_ = argv[i] + 9;
         } else if (std::strcmp(argv[i], "-check=typed") == 0 || std::strcmp(argv[i], "--check=typed") == 0) {
@@ -1264,10 +1265,14 @@ bool Driver::parseArguments(int argc, char **argv) {
         bool clean = true;
         std::vector<sema::HealthFinding> found;
         std::vector<sema::HealthFunction> functions;
-        for (const std::string &in : inputs) clean = health(in, found, functions) && clean;
+        std::vector<sema::HealthClass> classes;
+        for (const std::string &in : inputs) clean = health(in, found, functions, classes) && clean;
         const std::vector<sema::HealthFinding> project = sema::healthProject(functions);
         for (const sema::HealthFinding &f : project) found.push_back(f);
-        const std::string report = sema::healthReport(inputs, found, healthFormat_);
+        std::string input;
+        for (const std::string &in : inputs) input += (input.empty() ? "" : " ") + in;
+        const std::string report = healthFormat_ == "svg" ? sema::healthSvg(input + " - class diagram", classes)
+                                                          : sema::healthReport(inputs, found, healthFormat_);
         std::fwrite(report.data(), 1, report.size(), stdout);
         std::exit(clean ? 0 : 1);
     }
@@ -1745,7 +1750,8 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
     return out + line + synth + passes + folds + cfgs + gvns + jumps + inlines + loops;
 }
 
-bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions) {
+bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions,
+                    std::vector<sema::HealthClass> &classes) {
     const Dialect dialect = dialectFor(input);
     TypeTable types;
     std::unique_ptr<Source> src;
@@ -1775,6 +1781,13 @@ bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &
     const sema::Typer typer(parser);
     std::vector<sema::HealthFinding> rows = sema::healthChecks(parser.syntaxTree(), *src, missing, &typer);
     typer.healthClasses(*src, rows);
+    std::vector<sema::HealthClass> drawn;
+    typer.healthDiagram(*src, drawn);
+    for (const sema::HealthClass &c : drawn) {     // a class two units read is one box, the first unit's
+        bool seen = library(c.file);
+        for (const sema::HealthClass &o : classes) seen = seen || o.tag == c.tag;
+        if (!seen) classes.push_back(c);
+    }
     for (const sema::HealthFinding &f : rows)
         if (!library(f.file)) found.push_back(f);
     std::vector<sema::HealthFunction> unit;
