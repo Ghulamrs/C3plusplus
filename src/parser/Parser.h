@@ -55,8 +55,8 @@ public:
     void substituteTemplates(bool on) { tmpl_.substitute_ = on; }
     void cxx14Aggregates(bool on) { cxx14Aggregates_ = on; }     // -aggregates=: [dcl.init.aggr]/1 as C++14 has it, or C++11
     // -check=templates (M8.1): hold each replayed template body against the first read of it, and say what differed.
-    void checkTemplates() { tmpl_.checkBodies_ = true; }
-    std::string templatesReport() const { return tmpl_.bodiesReport(); }
+    void checkTemplates() { tmpl_.checkBodies_ = true; unitUses_ = &tmpl_.unitUses_; unitCascades_ = &tmpl_.unitCascades_; }
+    std::string templatesReport() { tmpl_.settleApart(); return tmpl_.bodiesReport(); }
     std::string templatesBuiltReport() const { return tmpl_.builtReport(); }    // after the lowering: slice 2b's bodies
     bool templatesFailed() const { return !tmpl_.builtFailed_.empty(); }     // -check=templates: members built apart
     // -check=fold (M6d S6): every integer constant asked folded twice, from the Ast and from the typed tree; differences fail.
@@ -262,6 +262,9 @@ private:
     Program *unit_ = nullptr;
     int patternStrings_ = 0;
     int &stringLabel() { return unit_ != nullptr && current_ != unit_ ? patternStrings_ : strings_; }
+    std::map<std::string, StringLit> patternLiterals_;     // a pattern's strings, which no program holds, by their labels
+    std::map<std::string, std::string> madeLabels_;        // and the unit's label each made body gives one, by "body|label"
+    const std::string &madeString(const std::string &label, const std::string &body);
     struct ReplayUses {
         Parser *p; bool was; Program *into;
         explicit ReplayUses(Parser *parser) : p(parser), was(parser->patternUses_), into(parser->current_) {
@@ -445,6 +448,12 @@ private:
     // Marks lookup_.functions_[i] used, and what its body used; while a candidate's body is read, records it instead.
     void noteUsed(std::size_t i);
     std::vector<std::size_t> *candidateUses_ = nullptr;
+    std::vector<std::pair<std::string, std::size_t> > *usesSeen_ = nullptr;     // -check=templates: each use a replayed body notes, by its function
+    int noteDepth_ = 0;
+    std::vector<std::pair<std::string, std::size_t> > *unitUses_ = nullptr;     // -check=templates: every use, by its function
+    int madeBuilding_ = 0;     // a body made from the read is built: its uses are the made body's, none the replay's
+    struct MadeBuilding { Parser &p; explicit MadeBuilding(Parser &q) : p(q) { p.madeBuilding_++; } ~MadeBuilding() { p.madeBuilding_--; } };
+    std::vector<std::pair<std::size_t, std::size_t> > *unitCascades_ = nullptr;     // and each deferred use a use marks
     // **A vtable entry, a typeinfo field and the vptr are one pointer wide** - eight bytes on the 64-bit
     // targets, four on the C6000 - and an offset stored among them is as wide, signed. Not ptrdiffType(): two
     // overloads chosen by the caller's constness were a trap once a caller moved to sema (M2.3).
@@ -664,6 +673,8 @@ private:
     struct LiteralRead { Token token; bool alone; };
     std::unordered_map<std::uint32_t, LiteralRead> literalTokens_;
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
+    // A conversion a read leaves unchecked because a side waits for the arguments: its operand's node, the type converted to.
+    mutable std::unordered_map<std::uint32_t, const Type *> scopedChecks_;
     std::unordered_map<std::uint32_t, const Type *> templateIdCallees_;     // R5 (m8r5e74): a read's `C<T>(a, b)`, its class by the callee
     // R5: a read's `f<A>(a)` over dependent arguments, its written types by the callee (by the list's `<` while it reads).
     std::unordered_map<std::uint32_t, std::vector<const Type *> > explicitArgs_;
@@ -697,6 +708,17 @@ private:
         const std::map<std::string, MemberBuilt>::iterator had = memberBuilt_.find(key);
         if (had == memberBuilt_.end()) memberBuilt_[key] = b;
         else if (had->second.symbol != b.symbol || had->second.signature != b.signature) had->second.symbol.clear();
+    }
+    // The one copy recorded for the throw at `pos`, whichever function's read noted it (a made body's throw: Templates::substShape); else null.
+    const MemberBuilt *throwCopy(std::uint32_t pos) const {
+        const std::string tail = "|$throw|" + std::to_string(pos);
+        const MemberBuilt *found = nullptr;
+        for (std::map<std::string, MemberBuilt>::const_iterator k = memberBuilt_.begin(); k != memberBuilt_.end(); ++k) {
+            if (k->first.size() <= tail.size() || k->first.compare(k->first.size() - tail.size(), tail.size(), tail) != 0) continue;
+            if (found != nullptr && (found->symbol != k->second.symbol || found->signature != k->second.signature)) return nullptr;
+            found = &k->second;
+        }
+        return found;
     }
     // The vptrs each written constructor and destructor of a class with one stores, by its symbol (M3b.2).
     std::map<std::string, std::vector<sema::VptrStore> > vptrStores_;

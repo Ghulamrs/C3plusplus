@@ -1193,6 +1193,9 @@ ExprPtr Parser::primary(Program *program) {
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
+    const auto valued = patternBody_ && waited == waitedScope_.end() && syn(r).valid() && scopedStatics_.count(syn(r).v) == 0 ? waitedScope_.find(k - 1)
+                                                                                                                              : waitedScope_.end();
+    if (valued != waitedScope_.end() && k - 1 == at_ - 1) scopedStatics_[syn(r).v] = valued->second;     // `T::e` over a type parameter
     pendingScoped_.first = nullptr;
     return r;
 }
@@ -1501,7 +1504,8 @@ ExprPtr Parser::primaryNode(Program *program) {
     if (atUserDefinedLiteral()) return userDefinedLiteral(program);
 
     if (peek().kind == TokenKind::Str) {
-        std::string label = ".L.str." + std::to_string(stringLabel()++);
+        const bool pattern = &stringLabel() == &patternStrings_;
+        std::string label = (pattern ? ".L.pstr." : ".L.str.") + std::to_string(stringLabel()++);
         std::string text = peek().text;
         at_++;
 
@@ -1551,6 +1555,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         for (int k = 0; k < width; k++) bytes.push_back('\0');
 
         program->module.data.strings.push_back(StringLit{ label, bytes, width });
+        if (pattern) patternLiterals_[label] = StringLit{ label, bytes, width };
         ExprPtr n(new StrLit(label, text));
         // const char[N] in C++, char[N] in C: the dialect's.
         n->setType(types_.arrayOf(rules().stringLiteralElement(elem),
@@ -3580,6 +3585,7 @@ ExprPtr Parser::unaryNode() {
     if (consume("!")) {
         ExprPtr v = castExpr();
         unaryOperand_ = syn(v);
+        if (unaryOperand_.valid() && dependentOperand(v->type(), false)) scopedChecks_[unaryOperand_.v] = types_.get(Kind::Bool);     // as contextualScalar
         if (ExprPtr call = overloadedUnary("!", v, pos)) return call;
         v = decay(std::move(v));
         v = contextualScalar(std::move(v), pos, "'!'");
@@ -3862,4 +3868,15 @@ const Type *Parser::literalType(const Token &t) const {
 const Type *Parser::literalType(syntax::NodeId id) const {
     const std::unordered_map<std::uint32_t, LiteralRead>::const_iterator at = literalTokens_.find(id.v);
     return at != literalTokens_.end() && at->second.token.kind == TokenKind::Num ? literalType(at->second.token) : nullptr;
+}
+
+// A pattern's string a made body types (M8.2): a label of the unit's for that body, as its replay's read would give it, the bytes
+// put in the program under it once.
+const std::string &Parser::madeString(const std::string &label, const std::string &body) {
+    const std::map<std::string, std::string>::const_iterator m = madeLabels_.find(body + "|" + label);
+    if (m != madeLabels_.end()) return m->second;
+    StringLit lit = patternLiterals_.at(label);
+    lit.label = ".L.str." + std::to_string(strings_++);
+    if (current_ != nullptr) current_->module.data.strings.push_back(lit);
+    return madeLabels_[body + "|" + label] = lit.label;
 }

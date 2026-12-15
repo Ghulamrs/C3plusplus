@@ -17326,3 +17326,41 @@ and 1,241 at the mending's tip (6a9f6e96's +528). Fable 5.2's findings on this w
 base's 59 shapes and 18 unread in 13 reasons), F7 (counts in place of equality, cca0ed3d's parser re-read and magic keys,
 reused frame-log fields, flag parameters: 8319ae18, eba410f0) and F10 (adf9ac58's expected output: 6a9f6e96); the mending's
 commits and gates are in M6-PLAN's entry. Owed: the subst cases' run on the Windows box beyond the GitHub check, names.sh.
+
+## R5 by Claude Duet: the approval review's mending (C3plusplus-duet c3-on-w89, 2026-12-13)
+
+Fable 5.2's approval review approved 33 of 36 corrections (91.7%). The mending is in M6-PLAN's entry of the same date:
+bc740bd6, f7e026d2, 9c6d6782, 4354048e (the cases ceiling 59 -> 38 shapes, self 3 -> 1), 73e37809, a72b09ba.
+cca0ed3d's read of a pack template's body per pack length stays until M8.4's pack expansion, and the template check now
+compares against it.
+
+## R5 by Claude Duet: Windows fallbacks after the approval review (C3plusplus-duet c3-on-w89, 2026-12-13 to 2026-12-14)
+
+39 commits, 16699d2a to b242c5bc, each one more shape made from the read with its own case and its gates in its message.
+13faaef3 drops 6a9f6e96's pair<const K, V> constructor from the key alone, as asked. The Windows census (census-safe.sh,
+back=) goes 1,241 at the mending's tip, 1,217 at 16699d2a, 890 at 13faaef3, 718 at 0984234d, 629 at 9d8a9a71, 495 at
+23b8ef7a, 493 at 7df97d43 and 431 at b242c5bc (members 250, functions 129, member templates 47, defaults 4, constexpr
+ahead 1). Every step keeps check mode clean (no made body differs from the replay's) and the replay sweep (REF_FLAGS=""
+against -templates=subst on one binary) at the same content set. Left: functional's explicit-argument pack calls (M8.4),
+vector's placement new of classes with destructors, unordered_set's iterator conversion for operator!= (patch
+cast-temporary-wip-2026-12-13.diff), made calls that fill default arguments (unordered_map's V()), OptCore.h:273's
+conditional with class temporaries in both arms, and about twenty single shapes.
+
+## R5 by Claude Duet: Windows fallbacks after the four mended fixes (C3plusplus-duet c3-on-w89, from 2026-12-15)
+
+From af1e475e, each commit one more shape made from the read, with its own case, its subst-made.list count and its
+gates in its message. The Windows census (census-safe.sh, back=): 443 at af1e475e, 427 at 1f2dff2c (a const lvalue's
+copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()` of a class), 386 at 7822cf5d (a
+`sizeof(T)` beside a static the class folds from it, deque's block size, folded again under the binding), 366 at 7df0b10f
+(an `auto` local from `*p`, `p[i]` or `std::move` of one whose element is a scalar, sort's pivot and swap), 351 at e6280094
+(`a[i] == b[i]` over a class's operator[] giving a scalar, vector's `==` and `<`), 348 at 038fa0a4 (an operator over a class
+member of another template than its object's, pair's `a.first < b.first` over strings; a pair of pairs stays the replay's),
+342 at 52b5aeaa (a `switch` over no template parameter, each label a literal or an enumerator the read folds, floatingArith
+and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at d2a7c81b (`C<T>()` of a
+class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`), 329 at 953feb91
+(`true`, `false` and `nullptr` passed as prvalues to a class temporary, `found(a[0], true)`; the gain is in the suite only),
+329 at 19ad4936 (`C(x)` cast to a class another template's member names, its temporary built by the constructor the read
+picks; the gain is in the suite only), 304 at the next (a prvalue of another class converted by `C(const D &)`, its constructor
+templates made first: `at != t_.end()`, `const_iterator at = t_.find(k)` and `const_iterator(t_.insertNew(k))`, unordered_set's
+insert), 274 at the next (a node's `: value(v)` copying a `pair<const K, V>`, pair's constructor from `pair<K, V>` ranked
+as a loser with its templates made).

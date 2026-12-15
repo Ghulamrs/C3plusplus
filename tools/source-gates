@@ -1,0 +1,11 @@
+#!/bin/sh
+# The source gates, run before each commit and by .github/workflows/windows.yml: a gate that fails fails it.
+#   tools/source-gates
+cd "$(dirname "$0")/.." || exit 2
+bad=0
+for gate in "python3 tools/memory-gate --check" "python3 tools/ast-residue --check" "python3 tools/replay-residue --check" \
+            "python3 tools/exclusions --check docs/EXCLUSIONS.md" "make -s comments"; do
+    out=$($gate 2>&1) || { printf '%s\n' "$out"; echo "FAIL source-gates: $gate"; bad=$((bad + 1)); }
+done
+[ "$bad" -eq 0 ] && echo "source-gates: all 5 passed"
+[ "$bad" -eq 0 ]

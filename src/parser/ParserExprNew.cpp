@@ -546,7 +546,10 @@ const Parser::Signature *Parser::soleNumericConversion(const Type *from) {
 // **A class where a number or a pointer is wanted**, converted by its own
 // conversion function - a condition, `!`, `&&`, `||`, `?:`.
 ExprPtr Parser::contextualScalar(ExprPtr e, std::size_t pos, const char *what, syntax::NodeId at) {
-    if (dependentOperand(e->type(), false)) return e;
+    if (dependentOperand(e->type(), false)) {     // a scoped enumeration is no truth value ([dcl.enum]/10): Typer::scopedCheck
+        if (e->syntax().valid() && !atSwitchCondition()) scopedChecks_[e->syntax().v] = types_.get(Kind::Bool);
+        return e;
+    }
     if (e->type() != nullptr && e->type()->unqualified()->isStructOrUnion()) {
         if (const Signature *how = conversionFunction(e->type(), nullptr, true)) {
             const Type *object = e->type();
@@ -1952,9 +1955,9 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     std::string temp = ".new" + std::to_string(newTemps_++);
     // A read's `new (p) T(x)` (over a dependent `p`, the program's allocation function): where a bound constructor not noexcept
     // arms the guard and its block lays the pad's slot (Templates::layFrame's 'G' and 'H').
-    // And a read's `new T(v)` of a type parameter by the global allocation function, as the class read's own (bound a class).
+    // And a read's `new T(v)` or `new T()` of a type parameter by the global allocation function, as the class read's own (bound a class).
     const bool global = !pendingNew_.placed && pendingNew_.userArgs == 0 && pendingNew_.why.empty() && !pendingNew_.nothrow &&
-                        pendingNew_.init == 2 && dependentType(made) && !made->isStructOrUnion();
+                        (pendingNew_.init == 2 || pendingNew_.init == 1) && dependentType(made) && !made->isStructOrUnion();
     if (patternBody_ && frameLog_ != nullptr && !array && (pendingNew_.placed || pendingNew_.userArgs == 1 || global)) {
         pendingNew_.guardMark = static_cast<int>(frameLog_->size());
         logFrame('G', types_.intType(), 0, frameSize_, 0, nullptr, false, placedGroup_);
@@ -2155,6 +2158,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     ExprPtr what = decay(unary());
     const Type *t = what->type();
     if (patternBody_ && !t->isPointer() && dependentType(t)) {     // a read's `delete at.n_`, over a held local
+        if (!array && what->syntax().valid()) logFrame('D', nullptr, 0, frameSize_, static_cast<int>(what->syntax().v));     // heldDelete's slot
         what->setType(types_.get(Kind::Void));
         return what;
     }

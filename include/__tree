@@ -46,7 +46,7 @@ struct __tree_node : __tree_link {
     V value;
     explicit __tree_node(const V &v) : value(v) { height = 1; }
     explicit __tree_node(V &&v) : value(std::move(v)) { height = 1; }
-    explicit __tree_node(const typename __tree_key<V>::type &k) : value(k) { height = 1; }
+    explicit __tree_node(const typename __tree_key<V>::type *k) : value(__key_only, *k) { height = 1; }
 };
 
 inline __tree_link *__tree_leftmost(__tree_link *n) { while (n->left != 0) n = n->left; return n; }
@@ -204,7 +204,7 @@ public:
         __tree_link *parent;
         bool goLeft;
         if (__tree_link *had = place(k, &parent, &goLeft)) { *inserted = false; return had; }
-        return link(new __tree_node<V>(k), parent, goLeft, inserted);
+        return link(new __tree_node<V>(&k), parent, goLeft, inserted);
     }
 
     // Unlinks the node; its successor, if it had two children, is relinked into its place.

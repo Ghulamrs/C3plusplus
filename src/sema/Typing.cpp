@@ -72,7 +72,7 @@ TypedId Typer::node(syntax::NodeId id) {
     if (scoped) scopes_.push_back(std::unordered_map<std::string, Declared>());
     const auto dv = n.kind == syntax::Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
     TypeId declared = dv != p_.declaredTypes_.end() ? bound(TypeTable::id(dv->second)) : TypeId();
-    if (declared.valid() && p_.dependentType(p_.types_.type(declared)) && autoClass(p_, binding_, id) != nullptr) declared = TypeTable::id(autoClass(p_, binding_, id));
+    if (declared.valid() && p_.dependentType(p_.types_.type(declared)) && autoType(p_, binding_, id) != nullptr) declared = TypeTable::id(autoType(p_, binding_, id));
     // A variable is in scope from its declarator on, its own initialiser included - [basic.scope.pdecl]/1.
     if (n.kind == syntax::Kind::Var && !scopes_.empty()) {
         const std::string &text = st.text(id);
@@ -115,6 +115,7 @@ TypedId Typer::node(syntax::NodeId id) {
     if (n.kind == syntax::Kind::New && n.count == 1 && !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
         p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
         type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
+    if (!binding_.empty() && isExpression(n.kind) && type != nullptr) scopedCheck(id, TypeTable::id(type));
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
     if (declared.valid()) type = p_.types_.type(declared);
     if (scoped) scopes_.pop_back();
@@ -132,7 +133,7 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
     const syntax::Kind k = p.syntaxTree_.node(id).kind;     // a Binary's, Unary's or Postfix's is its operator's call (boundOperator, boundUnary)
     const bool dtor = k == syntax::Kind::Member && p.syntaxTree_.text(id).find('~') != std::string::npos;
     if (p.tmpl_.boundTemporary(c) != nullptr)     // R5-e; R5-b's `T()`, a Cast of no operand
-        return k == syntax::Kind::Call || (k == syntax::Kind::Cast && p.syntaxTree_.node(id).count == 0) ? Resolution::Temporary : Resolution::TypeName;
+        return k == syntax::Kind::Call || k == syntax::Kind::Cast ? Resolution::Temporary : Resolution::TypeName;
     return k == syntax::Kind::Call || k == syntax::Kind::Binary || k == syntax::Kind::Unary || k == syntax::Kind::Postfix ||
                    k == syntax::Kind::Assign || k == syntax::Kind::Subscript || dtor     // an Assign's: boundOperator's `r += b`; m8r5e64's `a[i]`
          ? Resolution::Call : Resolution::Callee;
@@ -159,6 +160,18 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const std::map<std::uint32_t, std::size_t>::const_iterator c = calls.find(id.v);
     const std::map<std::uint32_t, std::size_t>::const_iterator a = p_.tmpl_.bound_.at(binding_).addresses.find(id.v);
     if (a != p_.tmpl_.bound_.at(binding_).addresses.end()) return addressOf(p_, a->second);
+    const auto e = p_.tmpl_.bound_.at(binding_).enumerators.find(id.v);     // `T::e` (Templates::substShape)
+    if (e != p_.tmpl_.bound_.at(binding_).enumerators.end()) {
+        out.what = Resolution::Enumerator, out.type = TypeTable::id(e->second.second), out.value = e->second.first;
+        return out;
+    }
+    const auto &plains = p_.tmpl_.bound_.at(binding_).plains;
+    const auto plain = plains.find(id.v);
+    if (plain != plains.end()) {     // R5: `__sort_less<T>()`, the parser's plain temporary - its callee the class's name
+        out.what = p_.syntaxTree_.node(id).kind == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;
+        out.type = TypeTable::id(plain->second);
+        return out;
+    }
     if (c == calls.end()) return out;
     const Signature &f = p_.lookup_.functions_[c->second];
     if (p_.syntaxTree_.node(id).kind == syntax::Kind::Var) {     // R5-e: a class local's constructor (ownedLocal), the parser's own record
@@ -182,14 +195,17 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         out.symbol = p_.declaredLocals_.at(id.v).staticName;
         out.serial = p_.declaredLocals_.at(id.v).serial;
         out.type = bound(TypeTable::id(p_.declaredLocals_.at(id.v).type));
-        if (p_.dependentType(p_.types_.type(out.type)) && autoClass(p_, binding_, id) != nullptr) out.type = TypeTable::id(autoClass(p_, binding_, id));
+        if (p_.dependentType(p_.types_.type(out.type)) && autoType(p_, binding_, id) != nullptr) out.type = TypeTable::id(autoType(p_, binding_, id));
         out.isVolatile = p_.declaredLocals_.at(id.v).isVolatile;
         tree_.setResolution(t, out);
     }
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).assigns.count(id.v) != 0) boundAssigns_[t.v] = std::make_pair(p_.tmpl_.bound_.at(binding_).assigns.at(id.v).first, TypeTable::id(p_.tmpl_.bound_.at(binding_).assigns.at(id.v).second));
     NewFacts f;     // R5-i: a made body's `new` or `delete` of a scalar (Templates::boundNew) - the read's facts, its type bound
     if (!binding_.empty() && newFacts(id, TypedId(), f)) f.made = bound(f.made), f.cookie = 0, boundNew_[t.v] = f;
-    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && newFacts(id, TypedId(), f)) {     // boundDelete's
+    const bool heldDelete = !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
+                            !p_.tmpl_.bound_.at(binding_).deletes.at(id.v).symbol.empty();     // Templates::heldDelete's, the read's facts none
+    if (heldDelete) f = NewFacts(), f.symbol = p_.tmpl_.bound_.at(binding_).deletes.at(id.v).symbol;
+    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && (heldDelete || newFacts(id, TypedId(), f))) {     // boundDelete's
         const Templates::Deleted &d = p_.tmpl_.bound_.at(binding_).deletes.at(id.v);
         f.made = d.made->id(), f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
         if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form
@@ -208,8 +224,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
-        if (out.type.valid() && r->second.what == Parser::Resolved::Local && p_.dependentType(p_.types_.type(out.type)) && autoClass(p_, binding_, id) != nullptr)
-            out.type = TypeTable::id(autoClass(p_, binding_, id));     // m8r5k47
+        if (out.type.valid() && r->second.what == Parser::Resolved::Local && p_.dependentType(p_.types_.type(out.type)) && autoType(p_, binding_, id) != nullptr)
+            out.type = TypeTable::id(autoType(p_, binding_, id));     // m8r5k47
         out.type = classNewType(p_, binding_, id.v, out.type);
         if (!binding_.empty() && out.owner.valid()) out.owner = bound(out.owner);     // a covered class's member: the class the program uses
         if (!binding_.empty()) out.symbol = p_.tmpl_.symbolUnder(out.symbol);
@@ -251,7 +267,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (lit != p_.literalTokens_.end()) {
         const Token &token = lit->second.token;
         const auto str = p_.stringLiterals_.find(id.v);
-        tree_.setLiteral(t, token, str == p_.stringLiterals_.end() ? std::string() : str->second.first);
+        const bool made = str != p_.stringLiterals_.end() && p_.patternLiterals_.count(str->second.first) != 0;     // a pattern's, in a made body
+        tree_.setLiteral(t, token, str == p_.stringLiterals_.end() ? std::string() : made ? p_.madeString(str->second.first, binding_.empty() ? lowered_ : binding_) : str->second.first);
         // An integer or character literal's value is a fact of the token; a floating one is its token's dvalue.
         if (token.kind == TokenKind::Num && !token.isFloat && tree_.node(t).type != nullptr)
             tree_.setFolded(t, token.value, TypeTable::id(tree_.node(t).type));
@@ -615,6 +632,16 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         return n.resolved != 0 && tree.resolution(t).what == want.what && tree.resolution(t).symbol == want.symbol &&
                tree.resolution(t).type == want.type ? std::string() : "the address the instantiation named";
     }
+    if (!binding.empty() && p.tmpl_.bound_.at(binding).enumerators.count(id) != 0) {     // `T::e`: Templates::substShape's
+        const auto &e = p.tmpl_.bound_.at(binding).enumerators.at(id);
+        return n.resolved != 0 && tree.resolution(t).what == Resolution::Enumerator && tree.resolution(t).value == e.first &&
+               tree.resolution(t).type == TypeTable::id(e.second) ? std::string() : "the enumerator the instantiation named";
+    }
+    if (!binding.empty() && p.tmpl_.bound_.at(binding).plains.count(id) != 0) {     // `__sort_less<T>()`: memberTypeTemporary's plain temporary
+        const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call;
+        return n.resolved != 0 && tree.resolution(t).what == (call ? Resolution::Temporary : Resolution::TypeName) &&
+               p.types_.type(tree.resolution(t).type) == p.tmpl_.bound_.at(binding).plains.at(id) ? std::string() : "the plain temporary the instantiation named";
+    }
     // Under a binding, a dependent-name call's record and its callee's are the ones the instantiation chose (dependentCall).
     const bool chosen = !binding.empty() && p.tmpl_.bound_.at(binding).calls.count(id) != 0;
     // `o.fp(x)` under a binding: the read's record is no record, and record left it unset (pointerCall).
@@ -639,8 +666,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const bool value = pr->second.what == Parser::Resolved::Value;
         const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
                                                                                     : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
-        const bool ac = pr->second.what == Parser::Resolved::Local && p.dependentType(p.types_.type(want)) && autoClass(p, binding, n.syntax) != nullptr;
-        const TypeId wanted = ac ? TypeTable::id(autoClass(p, binding, n.syntax)) : want;     // m8r5k47: the record's auto local
+        const bool ac = pr->second.what == Parser::Resolved::Local && p.dependentType(p.types_.type(want)) && autoType(p, binding, n.syntax) != nullptr;
+        const TypeId wanted = ac ? TypeTable::id(autoType(p, binding, n.syntax)) : want;     // m8r5k47: the record's auto local
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;
         const bool st = !binding.empty() && p.tmpl_.bound_.at(binding).statics.count(id) != 0;     // m8r5e14: the made class's static
         const Type::StaticMember sm = st ? p.tmpl_.bound_.at(binding).statics.at(id) : Type::StaticMember();
@@ -713,6 +740,19 @@ bool Typer::microsoftUnnamedCaught(syntax::NodeId handler, std::string &descript
     byRef = c->second.byRef;
     isConst = c->second.isConst;
     return true;
+}
+
+// A conversion the read left unchecked, its side waiting for the arguments: a scoped enumeration converts only by a cast,
+// in either direction ([dcl.enum]/10), under the binding as in the replay's convertNode.
+void Typer::scopedCheck(syntax::NodeId id, TypeId from) const {
+    const auto c = p_.scopedChecks_.find(id.v);
+    if (c == p_.scopedChecks_.end() || !from.valid()) return;
+    const TypeId to = bound(TypeTable::id(c->second));
+    if (p_.types_.type(from)->isReference()) from = TypeTable::id(p_.types_.type(from)->referent());
+    if (p_.dependentType(p_.types_.type(from)) || p_.dependentType(p_.types_.type(to)) || p_.types_.type(to)->isReference()) return;
+    const TypeId f = TypeTable::id(p_.types_.type(from)->unqualified()), t = TypeTable::id(p_.types_.type(to)->unqualified());
+    if (f != t && (p_.types_.type(f)->isScopedEnumeration() || p_.types_.type(t)->isScopedEnumeration()))
+        p_.refuseScopedConversion(p_.types_.type(from), p_.types_.type(to), p_.syntaxTree_.node(id).loc);
 }
 
 int Typer::scopedBody(syntax::NodeId fn) const {
@@ -1093,8 +1133,13 @@ bool Typer::closureFacts(syntax::NodeId id, ClosureFacts &out) const {
 
 bool Typer::memberBuilt(const std::string &ctor, const std::string &member, std::uint32_t pos, std::string &symbol, TypeId &signature,
                         bool &defaulted) const {
-    const std::map<std::string, Parser::MemberBuilt>::const_iterator i =
-        p_.memberBuilt_.find(ctor + "|" + member + "|" + std::to_string(pos));
+    const std::map<std::string, Parser::MemberBuilt>::const_iterator i = p_.memberBuilt_.find(ctor + "|" + member + "|" + std::to_string(pos));
+    const std::string &under = binding_.empty() ? lowered_ : binding_;
+    if (i == p_.memberBuilt_.end() && member == "$throw" && !under.empty() && p_.tmpl_.bound_.count(under) != 0 && p_.throwCopy(pos) != nullptr &&
+        !p_.throwCopy(pos)->symbol.empty()) {     // a made body's throw: the read's copy (Templates::substShape)
+        const Parser::MemberBuilt made = *p_.throwCopy(pos);
+        return symbol = made.symbol, signature = TypeTable::id(made.signature), defaulted = made.defaulted, true;
+    }
     if (i == p_.memberBuilt_.end() || i->second.symbol.empty()) return false;
     symbol = i->second.symbol;
     signature = TypeTable::id(i->second.signature);
@@ -1233,16 +1278,29 @@ TypeId Typer::bound(TypeId t) const {
     return binding_.empty() ? t : TypeTable::id(p_.tmpl_.substitute(p_.tmpl_.bound_.at(binding_).s, p_.types_.type(t), Templates::Keyed).type);
 }
 
-// m8r5k47: a `var` or name of an `auto` local the binding leaves dependent, typed as the class its initialiser `*p` names
-// (Templates::autoVarClass, which substShape asked); else null.
-const Type *Typer::autoClass(const Parser &p, const std::string &binding, syntax::NodeId id) {
+// m8r5k47: a `var` or name of an `auto` local the binding leaves dependent, typed as its initialiser `*p` is under the binding
+// (Templates::autoVarType, which substShape asked); else null.
+const Type *Typer::autoType(const Parser &p, const std::string &binding, syntax::NodeId id) {
     if (binding.empty() || p.tmpl_.bound_.count(binding) == 0) return nullptr;
     Templates &t = const_cast<Templates &>(p.tmpl_);     // the binding's ids, made at need, are the Typer's to make too
     const Templates::Substituted &s = p.tmpl_.bound_.at(binding).s;
-    return p.syntaxTree_.node(id).kind == syntax::Kind::Var ? t.autoVarClass(id, s, false) : t.autoLocalClass(id, s, false);
+    return p.syntaxTree_.node(id).kind == syntax::Kind::Var ? t.autoVarType(id, s, false) : t.autoLocalType(id, s, false);
 }
 
 // Every fact of a typed node the lowering reads, but its syntax and declaration ids: the two bodies' own nodes.
+// Two string labels of one string: the same label, or a made body's and its replay's over the same bytes in the program.
+bool Typer::sameString(const std::string &a, const std::string &b) const {
+    if (a == b) return true;
+    if (a.empty() || b.empty() || p_.current_ == nullptr) return false;
+    const std::vector<StringLit> &all = p_.current_->module.data.strings;
+    std::size_t x = all.size(), y = all.size();
+    for (std::size_t k = 0; k < all.size(); k++) {
+        if (all[k].label == a) x = k;
+        if (all[k].label == b) y = k;
+    }
+    return x != all.size() && y != all.size() && all[x].bytes == all[y].bytes && all[x].width == all[y].width;
+}
+
 std::string Typer::typedApart(TypedId a, TypedId b, std::map<int, int> &serials, std::vector<std::pair<TypedId, TypedId> > &locals) const {
     const TypedNode &x = tree_.node(a), &y = tree_.node(b);
     const syntax::Tree &st = p_.syntaxTree_;
@@ -1271,7 +1329,7 @@ std::string Typer::typedApart(TypedId a, TypedId b, std::map<int, int> &serials,
     if (x.type != y.type || x.castType != y.castType || x.castXvalue != y.castXvalue) return at + "typed apart from its replay";
     if (x.folded.has != y.folded.has || x.folded.value != y.folded.value || x.folded.type != y.folded.type ||
         (x.literal == 0) != (y.literal == 0) || tree_.literal(a).text != tree_.literal(b).text ||
-        tree_.stringLabel(a) != tree_.stringLabel(b) || x.initForm != y.initForm || x.forParts != y.forParts ||
+        !sameString(tree_.stringLabel(a), tree_.stringLabel(b)) || x.initForm != y.initForm || x.forParts != y.forParts ||
         x.bounds != y.bounds || x.decl.valid() != y.decl.valid())
         return at + "folded or formed apart from its replay";
     const Resolution &r = tree_.resolution(a), &q = tree_.resolution(b);

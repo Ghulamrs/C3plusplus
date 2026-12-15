@@ -9,10 +9,19 @@
 # pass - "0 differ" over the cases that happened to run is no verdict. A case run-cases.cmd skips
 # by its .notarget (x86_64-windows), or by its .nomasm in a masm folder, is counted as skipped.
 #
-#   python compare-cases.py <tree root> <winout folder> [<winout folder> ...]
+# --known <file> names cases that fail to build for a recorded reason (tests/windows-ml64.known): such a case's compile
+# failure or missing run is counted as known, not a failure, and a listed case that now passes is named so its line can go.
+#
+#   python compare-cases.py [--known <file>] <tree root> <winout folder> [<winout folder> ...]
 import os, sys
 
-root = sys.argv[1]
+args = sys.argv[1:]
+known = {}
+if args[:1] == ['--known']:
+    for line in open(args[1], encoding='latin-1'):
+        if line.strip() and not line.startswith('#'): known[line.split('|')[0].strip()] = line.split('|', 1)[-1].strip()
+    args = args[2:]
+root = args[0]
 cases = os.path.join(root, 'tests', 'cases')
 
 def skipped(n, masm):
@@ -23,10 +32,10 @@ def skipped(n, masm):
 def read(p): return open(p, encoding='latin-1').read()
 
 bad = 0
-for d in sys.argv[2:]:
+for d in args[1:]:
     if not os.path.isdir(d): print('%s: not run yet' % d); continue   # a spelling whose jobs have not started
     masm = os.path.basename(os.path.normpath(d)).lower() == 'masm'
-    same = differ = refused = notrefused = failed = notrun = skip = 0
+    same = differ = refused = notrefused = failed = notrun = skip = expected = 0
     for f in sorted(os.listdir(cases)):
         n, ext = os.path.splitext(f)
         if ext not in ('.expected', '.error'): continue
@@ -34,9 +43,11 @@ for d in sys.argv[2:]:
         if ext == '.expected':
             out = os.path.join(d, n + '.out')
             if not os.path.exists(out):
-                if os.path.exists(os.path.join(d, n + '.build')): failed += 1; print('  compile-failed ' + n)
+                if n in known: expected += 1
+                elif os.path.exists(os.path.join(d, n + '.build')): failed += 1; print('  compile-failed ' + n)
                 else: notrun += 1; print('  not-run ' + n)
                 continue
+            if n in known: print('  builds now, though recorded as known: ' + n)
             if read(out).replace('\r', '') == read(os.path.join(cases, f)): same += 1
             else: differ += 1; print('  differ ' + n)
         else:
@@ -44,7 +55,7 @@ for d in sys.argv[2:]:
             if not os.path.exists(err): notrun += 1; print('  not-run ' + n); continue
             if read(os.path.join(cases, f)).strip() in read(err).replace('\r', ''): refused += 1
             else: notrefused += 1; print('  refusal ' + n)
-    print('%s: %d same, %d differ; %d refused as recorded, %d not; %d compile-failed, %d not run, %d skipped'
-          % (d, same, differ, refused, notrefused, failed, notrun, skip))
+    print('%s: %d same, %d differ; %d refused as recorded, %d not; %d compile-failed, %d not run, %d known, %d skipped'
+          % (d, same, differ, refused, notrefused, failed, notrun, expected, skip))
     bad += differ + notrefused + failed + notrun
 sys.exit(1 if bad else 0)
