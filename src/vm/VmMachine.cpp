@@ -426,7 +426,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         std::fflush(stderr); stderrClosed = true; ret = 0;
     } else if (sym == "getpid") ret = 4242;
     else if (sym == "atoi" || sym == "atol" || sym == "atoll") {
-        need(1); const long long v = std::atoll(cString(args[0]).c_str()); ret = sym == "atoi" ? mask(static_cast<std::uint64_t>(v), 4) : static_cast<std::uint64_t>(v);
+        need(1); const long long v = std::strtoll(cString(args[0]).c_str(), nullptr, 10); ret = sym == "atoi" ? mask(static_cast<std::uint64_t>(v), 4) : static_cast<std::uint64_t>(v);
     }
     else if (sym == "_Exit" || sym == "_exit") { need(1); std::fflush(stdout); throw Stop{static_cast<int>(sext(args[0], 4)), std::string(), false}; }
     else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate") terminate("std::terminate called");
