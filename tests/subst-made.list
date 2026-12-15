@@ -228,3 +228,5 @@ template-subst-class-cast x86_64-linux 8 member: substituted with no replay
 template-subst-class-cast x86_64-windows 8 member: substituted with no replay
 template-subst-converted-prvalue x86_64-linux 12 member: substituted with no replay
 template-subst-converted-prvalue x86_64-windows 12 member: substituted with no replay
+template-subst-meminit-pair-copy x86_64-linux 30 member: substituted with no replay
+template-subst-meminit-pair-copy x86_64-windows 30 member: substituted with no replay

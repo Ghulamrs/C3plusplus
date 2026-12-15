@@ -6824,7 +6824,13 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, init, 0);
-    return constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, Ranking::over(&zeros));
+    // A loser a converting constructor template reaches (`pair<K, V>`'s beside `pair<const K, V>`'s copy) is ranked with its templates
+    // made, as the replay's constructMember makes them; a winner that needs one still replays (rankedBest).
+    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > none, *const outerReturned = returnsConverted_;
+    if (returnsConverted_ == nullptr) returnsConverted_ = &none;
+    const std::string ranked = constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, Ranking::over(&zeros));
+    returnsConverted_ = outerReturned;
+    return ranked;
 }
 
 // The constructor of `mc` the bound argument types choose, as memberConstructor's and a temporary's (R5-e); `what` names the use.

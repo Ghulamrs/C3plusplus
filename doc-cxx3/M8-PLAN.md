@@ -17362,4 +17362,5 @@ class no constructor builds, its temporary the zeroed bytes, sort's and stable_s
 329 at 19ad4936 (`C(x)` cast to a class another template's member names, its temporary built by the constructor the read
 picks; the gain is in the suite only), 304 at the next (a prvalue of another class converted by `C(const D &)`, its constructor
 templates made first: `at != t_.end()`, `const_iterator at = t_.find(k)` and `const_iterator(t_.insertNew(k))`, unordered_set's
-insert).
+insert), 274 at the next (a node's `: value(v)` copying a `pair<const K, V>`, pair's constructor from `pair<K, V>` ranked
+as a loser with its templates made).
