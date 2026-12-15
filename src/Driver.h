@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace sema { struct HealthFinding; struct HealthFunction; }
+namespace sema { struct HealthFinding; struct HealthFunction; struct HealthClass; }
 
 class Driver {
 public:
@@ -80,7 +80,8 @@ private:
 
     bool compile(const Job &job);
     // --health: cppparse's checks of one unit, its findings and functions added to the project's (M8.8)
-    bool health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions);
+    bool health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions,
+                std::vector<sema::HealthClass> &classes);
 
     bool runJobs();
     unsigned threadCount() const;

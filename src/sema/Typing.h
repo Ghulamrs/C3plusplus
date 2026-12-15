@@ -279,6 +279,7 @@ public:
     const std::vector<Signature> &functionTable() const;
     std::string spelled(TypeId t) const;
     void healthClasses(const Source &src, std::vector<struct HealthFinding> &out) const;   // W125, W128, I127
+    void healthDiagram(const Source &src, std::vector<struct HealthClass> &out) const;     // the diagram's classes
     // Whether the function of this symbol is a template specialization (Signature::fromTemplate): its body is a replay.
     bool fromTemplate(const std::string &symbol) const;
     // The census's counts as the report spells them, "functions=N bodies=K synthesised=M", and the kinds behind M.

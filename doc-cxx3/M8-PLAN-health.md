@@ -261,3 +261,40 @@ their detail lines).
 emit.sh 0 of 4675 changed against main 4193650e's golden; comments 0 over; memory-gate below the baseline; exclusions
 --check and ast-residue --check pass; health.sh 2 examples, 0 failed (compare and record). src/ +118 -16 (HealthChecks.cpp
 .h, Driver.cpp's option and help line). Windows: owed (no box).
+
+## Slice 7 (m8health7, 2026-12-15): the class diagram, `--health=svg`
+
+**The record.** `Typer::healthDiagram` takes each complete written class from TypeTable (tag, `declaredClass`, `members()`
+the class wrote, `staticMembers()`, `directBases()` with access and `virtual`), its methods from the function table (no
+implicit or template-made one: access, `static`, `virtual`, parameters' types, return type, pure by its vtable's slot),
+and abstract as "its vtable holds a pure slot". src/parser is not read. A class from this compiler's own headers (by its
+first member function's file), a `std::` or `__` tag, or a specialization (`<` in the tag) is not drawn. Two units' copy
+of a header's class is one box. **`healthSvg`** is Diagram.cpp's `build`/`computeDepths`/`placeNodes`/`routeEdges`/
+`renderSvg`: edges for bases (an undefined base an external box), "has member of type" where a field's type names a
+drawn class as a whole qualified name, "nested in" where the tag's prefix is a drawn class; the same sizes, rows,
+barycentre order, arrow heads, legend and colours.
+
+**Against cppparse** (`cppparse.bin --no-compile -o <dir> -n <ex> examples/<ex>`, its `<ex>-diagram.svg` recorded as
+`tests/health/<ex>.cppparse.svg`; `health.sh` prints the boxes by title in common and records ours as `<ex>.svg`):
+- sample: **8 of cppparse's 14 classes**, 0 it lacks. Each of the 8 has cppparse's fields and methods, in its order, with
+  the same access, `static`, `virtual` and `= 0` marks and the same abstract fill (Shape); the 8 edges among them are
+  cppparse's (Circle->Shape, Circle->Named private, Rect->Shape, Rect->Named virtual, Rect->Corner and Corner nested in
+  Rect, Canvas->Rect, Canvas->Shape), so the rows (depth) are too.
+- sample-bad: **5 of 9** (Base, Account, Dup, GadgetInfo, LoopInfo); cppparse's "Unknown" is its external box.
+- Owed, each by the fact it needs: **5 class templates** (FixedStack, its Iterator, `<bool, 8>`, `<T*, 4>`, Matrix2) -
+  a template's pattern is no class in TypeTable, only its specializations, and the pattern record is src/sema/Templates*
+  and the parser's (not this lane's); **Sphere** - not in the typed classes of either unit (Shape.cpp's wrong refusal,
+  owed since slice 4, is the first suspect); sample-bad's **Ext, Tool, Widget** - units cxx3 refuses (an undefined base,
+  a repeated base), so no complete class. **Written spellings**: a field's and a parameter's type are TypeTable's
+  (`class geom::Rect`, `unsigned int`, `const char *`), where cppparse prints the text written (`Rect`, `unsigned`,
+  `const char*`), and a parameter's name is in no table: both are the parser's tokens, so the box widths differ and the
+  method lines give types alone. The x positions follow the widths; the structure does not.
+- W126 not begun: the record holds no class head's position (the first member function's is the nearest).
+
+**THE MEASURE:** report formats 4 of 4 (text, HTML, PDF, SVG); false rows 0; diagram classes agreeing 8 of 14 (sample),
+5 of 9 (sample-bad), none extra.
+
+**Gates on the final tree** (Linux, g++ -Werror, 30aff404 + this slice): make rc 0; run.sh 1554 passed, 0 failed; emit.sh
+0 of 4675 changed against main 4193650e's golden; comments 0 over; memory-gate below the baseline; exclusions --check and
+ast-residue --check pass; health.sh 2 examples, 0 failed (recorded). src/ +305 -5 (HealthChecks.cpp .h, Typing.h's one
+declaration, Driver.cpp/.h's option). Windows: owed (no box).

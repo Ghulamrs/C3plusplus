@@ -5,6 +5,8 @@
 #include "../parser/Parser.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
@@ -315,6 +317,77 @@ void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) co
     }
 }
 
+namespace {
+char accessSymbol(Access a) { return a == Access::Public ? '+' : a == Access::Protected ? '#' : '-'; }
+std::string shortened(const std::string &s, std::size_t max) { return s.size() <= max ? s : s.substr(0, max - 3) + "..."; }
+}   // namespace
+
+// DiagramLayout::build's node text; a class template has no class here, only its specializations, which are not drawn,
+// and a parameter's name is not in the function table, so a method lists its parameters' types alone.
+void Typer::healthDiagram(const Source &src, std::vector<HealthClass> &out) const {
+    std::map<std::string, std::vector<const Signature *> > own;
+    for (const Signature &s : p_.lookup_.functions_)
+        if (!s.owner.empty() && !s.implicit && !s.fromTemplate) own[s.owner].push_back(&s);
+    std::set<std::string> seen;
+    for (std::uint32_t i = 1; i <= p_.types_.typeCount(); ++i) {
+        const Type *t = p_.types_.type(TypeId(i));
+        if (t == nullptr || !t->isStructOrUnion() || !t->isComplete() || t->tag().empty() || !seen.insert(t->tag()).second) continue;
+        const std::string &tag = t->tag();
+        if (tag.find('<') != std::string::npos || tag.find('(') != std::string::npos || tag.compare(0, 5, "std::") == 0 ||
+            tag.compare(0, 2, "__") == 0) continue;
+        HealthClass c;
+        c.tag = tag;
+        c.title = std::string(t->kind() == ::Kind::Union ? "union " : t->declaredClass() ? "class " : "struct ") + tag;
+        for (const Member &m : t->members()) {
+            if (m.declaredIn != nullptr || m.name.empty()) continue;
+            c.fieldTypes.push_back(m.type != nullptr ? m.type->describe() : std::string());
+            c.fields.push_back(shortened(std::string(1, accessSymbol(m.access)) + " " + m.name + " : " + c.fieldTypes.back(), 44));
+        }
+        for (const Type::StaticMember &m : t->staticMembers()) {
+            c.fieldTypes.push_back(m.type != nullptr ? m.type->describe() : std::string());
+            c.fields.push_back(shortened(std::string(1, accessSymbol(m.access)) + " static " + m.name + " : " + c.fieldTypes.back(), 44));
+        }
+        const std::string local = bareOf(tag);
+        const auto vt = p_.classes_.vtables_.find(tag);
+        if (vt != p_.classes_.vtables_.end())
+            for (const VSlot &v : vt->second) c.abstract = c.abstract || v.pure;
+        std::size_t first = std::string::npos;
+        for (const Signature *s : own[tag]) {
+            const std::string bare = bareOf(s->name);
+            std::string params, line = std::string(1, accessSymbol(s->access)) + " ";
+            for (const Type *p : s->params) params += (params.empty() ? "" : ", ") + p->describe();
+            if (s->isStaticMember) line += "static ";
+            if (s->isVirtual) line += "virtual ";
+            line += bare + "(" + shortened(params, 20) + ")";
+            const bool bareName = bare == local || bare[0] == '~' || (bare.compare(0, 9, "operator ") == 0 && bare.size() > 9 &&
+                                  (std::isalpha(static_cast<unsigned char>(bare[9])) || bare[9] == '_'));
+            if (!bareName && s->returns != nullptr) line += " : " + s->returns->describe();
+            bool pure = false;
+            if (s->isVirtual && vt != p_.classes_.vtables_.end())
+                for (const VSlot &v : vt->second) {
+                    std::string ps;
+                    for (const Type *p : v.params) ps += (ps.empty() ? "" : ", ") + p->describe();
+                    pure = pure || (v.pure && v.name == bare && v.constThis == s->constThis && ps == params);
+                }
+            if (pure) line += " = 0";
+            c.methods.push_back(shortened(line, 44));
+            first = std::min(first, s->pos);
+        }
+        if (c.fields.size() > 8) { const std::size_t more = c.fields.size() - 8; c.fields.resize(8); c.fields.push_back("  ... " + std::to_string(more) + " more"); }
+        if (c.methods.size() > 10) { const std::size_t more = c.methods.size() - 10; c.methods.resize(10); c.methods.push_back("  ... " + std::to_string(more) + " more"); }
+        for (const Type::BaseSpec *b : t->directBases()) {
+            c.bases.push_back(b->type->tag());
+            c.baseMarks += accessSymbol(b->access);
+            c.baseMarks += b->isVirtual ? 'v' : ' ';
+        }
+        if (first != std::string::npos) {
+            const Source::Place p = src.locate(first);
+            if (p.file >= 0 && static_cast<std::size_t>(p.file) < src.files().size()) c.file = src.files()[static_cast<std::size_t>(p.file)];
+        }
+        out.push_back(c);
+    }
+}
+
 const std::vector<Signature> &Typer::functionTable() const { return p_.lookup_.functions_; }
 std::string Typer::spelled(TypeId t) const { return p_.types_.type(t) != nullptr ? p_.types_.type(t)->describe() : std::string(); }
 
@@ -558,6 +631,210 @@ std::string healthReport(const std::vector<std::string> &inputs, std::vector<Hea
         if (!f.detail.empty()) s += "1>    " + f.detail + "\n";
     }
     return format == "pdf" ? healthPdf(input, inputs, s) : s;
+}
+
+namespace {
+
+struct Box { double x = 0, y = 0, w = 0, h = 0, titleH = 22.0; int depth = 0; bool external = false; std::string title; };
+struct Edge { int kind; std::size_t from, to; char access; bool isVirtual; std::vector<std::pair<double, double> > pts; double arrow[3][2]; };
+enum { Inherit, Association, Nested };
+const double charW = 6.6, lineH = 15.0, gapX = 36.0, gapY = 70.0, edge = 30.0;
+
+std::string f1(double v) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.1f", v);
+    return b;
+}
+
+// Whether `tag` is named in `text` as a whole qualified name.
+bool names(const std::string &text, const std::string &tag) {
+    auto inName = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ':'; };
+    for (std::size_t at = text.find(tag); at != std::string::npos; at = text.find(tag, at + 1))
+        if ((at == 0 || !inName(text[at - 1])) && (at + tag.size() == text.size() || !inName(text[at + tag.size()]))) return true;
+    return false;
+}
+
+void arrowHead(Edge &e, double size) {
+    const std::size_t n = e.pts.size();
+    double dx = e.pts[n - 1].first - e.pts[n - 2].first, dy = e.pts[n - 1].second - e.pts[n - 2].second;
+    double len = std::sqrt(dx * dx + dy * dy);
+    if (len < 1e-6) { dx = 0; dy = -1; len = 1; }
+    dx /= len; dy /= len;
+    const double tx = e.pts[n - 1].first, ty = e.pts[n - 1].second, bx = tx - dx * size, by = ty - dy * size;
+    e.arrow[0][0] = tx; e.arrow[0][1] = ty;
+    e.arrow[1][0] = bx - dy * size * 0.55; e.arrow[1][1] = by + dx * size * 0.55;
+    e.arrow[2][0] = bx + dy * size * 0.55; e.arrow[2][1] = by - dx * size * 0.55;
+    e.pts[n - 1] = std::make_pair(bx, by);
+}
+
+std::pair<double, double> borderPoint(const Box &n, double x, double y) {
+    const double cx = n.x + n.w / 2, cy = n.y + n.h / 2, dx = x - cx, dy = y - cy;
+    double t = 1.0;
+    if (dx != 0) t = std::min(t, (n.w / 2) / std::fabs(dx));
+    if (dy != 0) t = std::min(t, (n.h / 2) / std::fabs(dy));
+    if (dx == 0 && dy == 0) t = 0;
+    return std::make_pair(cx + dx * t, cy + dy * t);
+}
+
+}   // namespace
+
+std::string healthSvg(const std::string &title, const std::vector<HealthClass> &classes) {
+    std::vector<Box> boxes(classes.size());
+    std::vector<Edge> edges;
+    auto find = [&](const std::string &tag) {
+        for (std::size_t k = 0; k < classes.size(); ++k) if (classes[k].tag == tag) return k;
+        return std::string::npos;
+    };
+    for (std::size_t i = 0; i < classes.size(); ++i) boxes[i].title = classes[i].title;
+    for (std::size_t i = 0; i < classes.size(); ++i) {     // build's edges: bases, then members' types, then the owner
+        const HealthClass &c = classes[i];
+        for (std::size_t b = 0; b < c.bases.size(); ++b) {
+            std::size_t to = find(c.bases[b]);
+            if (to == std::string::npos) {
+                for (to = 0; to < boxes.size() && !(boxes[to].external && boxes[to].title == c.bases[b]); ++to) {}
+                if (to == boxes.size()) { Box x; x.external = true; x.title = c.bases[b]; boxes.push_back(x); }
+            }
+            Edge e = Edge();
+            e.kind = Inherit; e.from = i; e.to = to; e.access = c.baseMarks[2 * b]; e.isVirtual = c.baseMarks[2 * b + 1] == 'v';
+            if (to != i) edges.push_back(e);
+        }
+        for (std::size_t k = 0; k < classes.size(); ++k) {
+            if (k == i) continue;
+            bool used = false;
+            for (const std::string &ft : c.fieldTypes) used = used || names(ft, classes[k].tag);
+            Edge e = Edge();
+            e.kind = Association; e.from = i; e.to = k; e.access = '+'; e.isVirtual = false;
+            if (used) edges.push_back(e);
+        }
+        const std::size_t colon = c.tag.rfind("::");
+        const std::size_t owner = colon == std::string::npos ? std::string::npos : find(c.tag.substr(0, colon));
+        Edge e = Edge();
+        e.kind = Nested; e.from = i; e.to = owner; e.access = '+'; e.isVirtual = false;
+        if (owner != std::string::npos) edges.push_back(e);
+    }
+    for (std::size_t i = 0; i < boxes.size(); ++i) {     // box sizes
+        Box &n = boxes[i];
+        std::size_t longest = n.title.size() + 2;
+        double body = 0;
+        if (i < classes.size()) {
+            for (const std::string &s : classes[i].fields) longest = std::max(longest, s.size());
+            for (const std::string &s : classes[i].methods) longest = std::max(longest, s.size());
+            body = 6.0 + static_cast<double>(std::max<std::size_t>(classes[i].fields.size(), 1)) * lineH + 6.0 +
+                   6.0 + static_cast<double>(std::max<std::size_t>(classes[i].methods.size(), 1)) * lineH + 6.0;
+        }
+        n.w = std::max(120.0, static_cast<double>(longest) * charW + 16.0);
+        n.h = n.titleH + body;
+    }
+    for (std::size_t pass = 0; pass < boxes.size() + 1; ++pass) {     // computeDepths: derived below base, nested below owner
+        bool changed = false;
+        for (const Edge &e : edges) {
+            const int want = boxes[e.to].depth + 1;
+            if (e.kind != Association && boxes[e.from].depth < want && want < 64) { boxes[e.from].depth = want; changed = true; }
+        }
+        if (!changed) break;
+    }
+    int maxDepth = 0;
+    for (const Box &b : boxes) maxDepth = std::max(maxDepth, b.depth);
+    std::vector<std::vector<std::size_t> > rows(static_cast<std::size_t>(maxDepth) + 1);
+    for (std::size_t i = 0; i < boxes.size(); ++i) rows[static_cast<std::size_t>(boxes[i].depth)].push_back(i);
+    double y = edge, width = 0;
+    std::vector<double> rowWidth(rows.size(), 0.0);
+    for (std::size_t r = 0; r < rows.size(); ++r) {     // placeNodes: the first row by name, the rest by their parents' centres
+        std::vector<double> keys(boxes.size(), 0.0);
+        for (std::size_t k : rows[r]) {
+            double sum = 0;
+            int count = 0;
+            for (const Edge &e : edges)
+                if (e.from == k && e.kind != Association && boxes[e.to].depth < static_cast<int>(r)) { sum += boxes[e.to].x + boxes[e.to].w / 2; ++count; }
+            keys[k] = count != 0 ? sum / count : 1e9;
+        }
+        std::sort(rows[r].begin(), rows[r].end(), [&](std::size_t a, std::size_t b) {
+            return r != 0 && keys[a] != keys[b] ? keys[a] < keys[b] : boxes[a].title < boxes[b].title;
+        });
+        double x = edge, rowH = 0;
+        for (std::size_t k : rows[r]) { boxes[k].x = x; boxes[k].y = y; x += boxes[k].w + gapX; rowH = std::max(rowH, boxes[k].h); }
+        rowWidth[r] = x - gapX + edge;
+        width = std::max(width, rowWidth[r]);
+        y += rowH + gapY;
+    }
+    for (std::size_t r = 0; r < rows.size(); ++r) for (std::size_t k : rows[r]) boxes[k].x += (width - rowWidth[r]) / 2;
+    double height = y - gapY + edge;
+    if (boxes.empty()) { width = 300; height = 80; }
+    std::vector<int> outCount(boxes.size(), 0), outSeen(boxes.size(), 0);     // routeEdges
+    for (const Edge &e : edges) if (e.kind == Inherit) outCount[e.from]++;
+    for (std::size_t k = 0; k < edges.size(); ++k) {
+        Edge &e = edges[k];
+        const Box &a = boxes[e.from], &b = boxes[e.to];
+        if (e.kind == Inherit && b.y + b.h <= a.y) {
+            const int seen = outSeen[e.from]++;
+            const double spread = outCount[e.from] > 1 ? (static_cast<double>(seen) - (outCount[e.from] - 1) / 2.0) * 14.0 : 0.0;
+            const double x1 = a.x + a.w / 2 + spread, x2 = b.x + b.w / 2, y2 = b.y + b.h;
+            const double ym = y2 + (a.y - y2) / 2 + (static_cast<double>(k % 5) - 2) * 3.0;
+            e.pts.push_back(std::make_pair(x1, a.y)); e.pts.push_back(std::make_pair(x1, ym));
+            e.pts.push_back(std::make_pair(x2, ym)); e.pts.push_back(std::make_pair(x2, y2));
+            arrowHead(e, 12.0);
+        } else {
+            e.pts.push_back(borderPoint(a, b.x + b.w / 2, b.y + b.h / 2));
+            e.pts.push_back(borderPoint(b, a.x + a.w / 2, a.y + a.h / 2));
+            arrowHead(e, e.kind == Inherit ? 12.0 : 9.0);
+        }
+    }
+    const double H = height + 44;
+    std::string s = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + f1(width) + "\" height=\"" +
+                    f1(H) + "\" viewBox=\"0 0 " + f1(width) + " " + f1(H) + "\" font-family=\"Consolas, 'Courier New', monospace\" font-size=\"11\">\n";
+    s += "<title>" + escaped(title) + "</title>\n<rect x=\"0\" y=\"0\" width=\"" + f1(width) + "\" height=\"" + f1(H) + "\" fill=\"#ffffff\"/>\n";
+    s += "<g transform=\"translate(30.0,8)\" font-size=\"11\">\n<text x=\"0\" y=\"12\" font-weight=\"bold\" font-family=\"Segoe UI, Arial, sans-serif\" "
+         "font-size=\"14\">" + escaped(title) + "</text>\n"
+         "<line x1=\"0\" y1=\"30\" x2=\"40\" y2=\"30\" stroke=\"#222\" stroke-width=\"1.5\"/><polygon points=\"40,30 30,25 30,35\" fill=\"#fff\" stroke=\"#222\"/><text x=\"48\" y=\"34\">inherits</text>\n"
+         "<line x1=\"120\" y1=\"30\" x2=\"160\" y2=\"30\" stroke=\"#1a6fb5\" stroke-dasharray=\"5,3\"/><polyline points=\"150,25 160,30 150,35\" fill=\"none\" stroke=\"#1a6fb5\"/><text x=\"168\" y=\"34\">has member of type</text>\n"
+         "<line x1=\"310\" y1=\"30\" x2=\"350\" y2=\"30\" stroke=\"#888\" stroke-dasharray=\"2,3\"/><text x=\"358\" y=\"34\">nested in</text>\n"
+         "<rect x=\"440\" y=\"23\" width=\"14\" height=\"14\" fill=\"#fff6d5\" stroke=\"#333\"/><text x=\"460\" y=\"34\">abstract</text>\n"
+         "<rect x=\"540\" y=\"23\" width=\"14\" height=\"14\" fill=\"#eeeeee\" stroke=\"#999\" stroke-dasharray=\"3,2\"/><text x=\"560\" y=\"34\">not defined in project</text>\n"
+         "</g>\n<g transform=\"translate(0,44.0)\">\n";
+    for (const Edge &e : edges) {
+        std::string stroke = "#222", dash;
+        if (e.kind == Association) { stroke = "#1a6fb5"; dash = " stroke-dasharray=\"5,3\""; }
+        if (e.kind == Nested) { stroke = "#888"; dash = " stroke-dasharray=\"2,3\""; }
+        if (e.kind == Inherit && e.access == '-') stroke = "#b03030";
+        if (e.kind == Inherit && e.access == '#') stroke = "#c07a00";
+        s += "<polyline fill=\"none\" stroke=\"" + stroke + "\" stroke-width=\"" + (e.kind == Inherit ? "1.5" : "1") + "\"" + dash + " points=\"";
+        for (std::size_t p = 0; p < e.pts.size(); ++p) s += (p != 0 ? " " : "") + f1(e.pts[p].first) + "," + f1(e.pts[p].second);
+        s += "\"/>\n";
+        const std::string a0 = f1(e.arrow[0][0]) + "," + f1(e.arrow[0][1]), a1 = f1(e.arrow[1][0]) + "," + f1(e.arrow[1][1]),
+                          a2 = f1(e.arrow[2][0]) + "," + f1(e.arrow[2][1]);
+        if (e.kind == Inherit) {
+            s += "<polygon fill=\"#fff\" stroke=\"" + stroke + "\" stroke-width=\"1.5\" points=\"" + a0 + " " + a1 + " " + a2 + "\"/>\n";
+            if (e.isVirtual) {
+                const std::pair<double, double> &p = e.pts[e.pts.size() / 2];
+                s += "<text x=\"" + f1(p.first + 4) + "\" y=\"" + f1(p.second - 3) + "\" font-size=\"9\" fill=\"" + stroke + "\">virtual</text>\n";
+            }
+        } else if (e.kind == Association)
+            s += "<polyline fill=\"none\" stroke=\"" + stroke + "\" points=\"" + a1 + " " + a0 + " " + a2 + "\"/>\n";
+    }
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        const Box &n = boxes[i];
+        const bool abstract = i < classes.size() && classes[i].abstract;
+        const std::string fill = n.external ? "#eeeeee" : abstract ? "#fff6d5" : "#f4f8ff", stroke = n.external ? "#999" : "#333";
+        s += "<g>\n<title>" + escaped(n.title) + "</title>\n<rect x=\"" + f1(n.x) + "\" y=\"" + f1(n.y) + "\" width=\"" + f1(n.w) + "\" height=\"" +
+             f1(n.h) + "\" rx=\"3\" fill=\"" + fill + "\" stroke=\"" + stroke + "\"" + (n.external ? " stroke-dasharray=\"3,2\"" : "") + "/>\n";
+        s += "<text x=\"" + f1(n.x + n.w / 2) + "\" y=\"" + f1(n.y + 15) + "\" text-anchor=\"middle\" font-weight=\"bold\" font-size=\"12\"" +
+             (abstract ? " font-style=\"italic\"" : "") + ">" + escaped(n.title) + "</text>\n";
+        if (i < classes.size()) {
+            const std::vector<std::string> *parts[] = { &classes[i].fields, &classes[i].methods };
+            double at = n.y + n.titleH;
+            for (const std::vector<std::string> *part : parts) {
+                s += "<line x1=\"" + f1(n.x) + "\" y1=\"" + f1(at) + "\" x2=\"" + f1(n.x + n.w) + "\" y2=\"" + f1(at) + "\" stroke=\"" + stroke + "\"/>\n";
+                at += 6.0 + (part->empty() ? lineH : 0.0);
+                for (const std::string &line : *part) {
+                    at += lineH;
+                    s += "<text x=\"" + f1(n.x + 8.0) + "\" y=\"" + f1(at - 4) + "\">" + escaped(line) + "</text>\n";
+                }
+                at += 6.0;
+            }
+        }
+        s += "</g>\n";
+    }
+    return s + "</g>\n</svg>\n";
 }
 
 }   // namespace sema

@@ -31,6 +31,15 @@ struct HealthFunction {
     bool constThis = false;
 };
 
+// A written class as cppparse's diagram draws it (DiagramNode's facts), from TypeTable's classes and the function table.
+struct HealthClass {
+    std::string tag, title, file;       // "geom::Shape", "class geom::Shape"; file is its first member function's
+    std::vector<std::string> fields, fieldTypes, methods;
+    std::vector<std::string> bases;     // a direct base's tag
+    std::string baseMarks;              // two per base: its access symbol ('+', '#', '-'), then 'v' if virtual, else ' '
+    bool abstract = false;
+};
+
 class Typer;
 
 // The unit's live functions' findings and an E100 per "file:line:name" noted missing, in cppparse's order; W140 and W141
@@ -48,5 +57,7 @@ std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &func
 // "pdf": renderPdfReport's title page and the text report's pages, with no diagram.
 std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings,
                          const std::string &format = "text");
+// renderSvg's class diagram of the classes every unit wrote: inheritance, member-of-type and nesting edges, cppparse's layout.
+std::string healthSvg(const std::string &title, const std::vector<HealthClass> &classes);
 
 }   // namespace sema
