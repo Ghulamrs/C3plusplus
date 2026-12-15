@@ -118,6 +118,7 @@ template-subst-member-to-requested-call | ml64 A2043: a name longer than ml64 ta
 template-subst-member-value-initialised | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-defaultargs | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-moved-pairkey | ml64 A2043: a name longer than ml64 takes
+template-subst-meminit-pair-copy | LNK2005: std::exception defined here and in libvcruntime
 template-subst-movepod | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-arrow-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-class-object | LNK2005: std::exception defined here and in libvcruntime
