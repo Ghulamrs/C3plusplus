@@ -4,23 +4,35 @@
 
 #include <cstring>
 #include <map>
+#include <set>
 
 namespace vm {
 
 namespace {
 
+// Several units are linked by symbol (open question 2): a unit's strings and internal-linkage names are its own (`name`
+// gives them the unit's number), an inline function or object several units define is the first unit's.
 struct Translator {
-    const ir::Module &m;
-    const TypeTable &types;
+    const ir::Module *m = nullptr;
+    const TypeTable *types = nullptr;
     const Target &target;
     Image img;
     std::map<std::string, long long> dataAt;    // a global's or a string's address
     std::map<std::string, int> funcAt;          // a function's index in img.functions
-    int word;
+    std::set<std::string> known, local;         // every unit's function symbols; the unit's own names
+    std::vector<std::vector<bool> > laid;        // by unit, each global: laid here, not folded into an earlier unit's
+    int word, unit = 0;
 
-    Translator(const ir::Module &mod, const TypeTable &t, const Target &tg) : m(mod), types(t), target(tg), word(tg.sizeOf(Kind::Pointer)) {}
+    explicit Translator(const Target &tg) : target(tg), word(tg.sizeOf(Kind::Pointer)) {}
+    void enter(const Unit &u, int n) {
+        m = u.module; types = u.types; unit = n; local.clear();
+        for (const StringLit &s : m->data.strings) local.insert(s.label);
+        for (const Global &g : m->data.globals) if (g.isStatic) local.insert(g.symbol);
+        for (std::size_t k = 1; k < m->functions.size(); k++) if (m->functions[k].isStatic && !m->functions[k].blocks.empty()) local.insert(m->functions[k].symbol);
+    }
+    std::string name(const std::string &s) const { return unit > 0 && local.count(s) != 0 ? s + "#" + std::to_string(unit) : s; }
 
-    const Type &T(TypeId id) const { return *types.type(id); }
+    const Type &T(TypeId id) const { return *types->type(id); }
     bool isFloat(TypeId id) const { return id.valid() && T(id).isFloating(); }
     // A value's width in a register: a class or an array is its address.
     int width(TypeId id) const {
@@ -33,7 +45,8 @@ struct Translator {
     }
     bool isSigned(TypeId id) const { return id.valid() && T(id).isInteger() && T(id).isSigned(target); }
 
-    int function(const std::string &sym) {
+    int function(const std::string &raw) {
+        const std::string sym = name(raw);
         std::map<std::string, int>::const_iterator it = funcAt.find(sym);
         if (it != funcAt.end()) return it->second;
         VFunc f;
@@ -43,11 +56,12 @@ struct Translator {
     }
 
     void layData();
+    void layInit();
     void body(const ir::Function &f, VFunc &out);
     long long stub(const std::string &sym);
     long long dataOf(const std::string &sym) {
-        std::map<std::string, long long>::const_iterator it = dataAt.find(sym);
-        return it != dataAt.end() ? it->second : m.find(sym).valid() ? 0 : stub(sym);
+        std::map<std::string, long long>::const_iterator it = dataAt.find(name(sym));
+        return it != dataAt.end() ? it->second : known.count(sym) != 0 ? 0 : stub(sym);
     }
 };
 
@@ -106,26 +120,35 @@ void Translator::layData() {
         d.resize(d.size() + static_cast<std::size_t>(size > 0 ? size : 1), 0);
         return at;
     };
-    for (const StringLit &s : m.data.strings) {
+    for (const StringLit &s : m->data.strings) {
         const long long at = place(static_cast<int>(s.bytes.size()) + (s.width > 0 ? s.width : 1), s.width > 0 ? s.width : 1);
         std::memcpy(&d[static_cast<std::size_t>(at - kDataBase)], s.bytes.data(), s.bytes.size());
-        dataAt[s.label] = at;
+        dataAt[name(s.label)] = at;
     }
-    for (const Global &g : m.data.globals) {
+    laid.push_back(std::vector<bool>());
+    for (const Global &g : m->data.globals) {
+        laid.back().push_back(dataAt.count(name(g.symbol)) == 0);
+        if (!laid.back().back()) continue;     // another unit's, folded
         const Type &t = T(g.type);
         int align = t.align(target);
         if (g.align > align) align = g.align;
-        dataAt[g.symbol] = place(t.size(target), align);
+        dataAt[name(g.symbol)] = place(t.size(target), align);
     }
-    for (const Global &g : m.data.globals) {
-        const long long base = dataAt[g.symbol] - kDataBase;
+}
+
+// Each global's pieces, once every unit's data is laid: one unit may name another's.
+void Translator::layInit() {
+    std::vector<std::uint8_t> &d = img.data;
+    for (std::size_t n = 0; n < m->data.globals.size(); n++) {
+        const Global &g = m->data.globals[n];
+        if (!laid[static_cast<std::size_t>(unit)][n]) continue;
+        const long long base = dataAt[name(g.symbol)] - kDataBase;
         for (const GlobalPiece &p : g.init) {
             unsigned long long v = static_cast<unsigned long long>(p.value);
             if (!p.symbol.empty()) {
-                std::map<std::string, long long>::const_iterator it = dataAt.find(p.symbol);
-                const ir::FuncId fid = m.find(p.symbol);
+                std::map<std::string, long long>::const_iterator it = dataAt.find(name(p.symbol));
                 if (it != dataAt.end()) v += static_cast<unsigned long long>(it->second);
-                else if (fid.valid() || p.symbol == "__cxa_pure_virtual") v += funcAddress(function(p.symbol));
+                else if (known.count(p.symbol) != 0 || p.symbol == "__cxa_pure_virtual") v += funcAddress(function(p.symbol));
                 else if (const long long s = stub(p.symbol)) v += static_cast<unsigned long long>(s);
                 else { img.refused = "static data naming '" + p.symbol + "', which the VM has no data for"; return; }
             }
@@ -230,7 +253,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             }
             case ir::Op::Addr: {
                 v.op = VOp::Const; v.w = 8;
-                std::map<std::string, long long>::const_iterator it = dataAt.find(i.sym);
+                std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
                 if (it != dataAt.end()) v.imm = it->second + i.k;     // a vtable's address point is its group's +16
                 else if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a vtable this unit does not define"); continue; }
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
@@ -239,8 +262,8 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     v.imm = dataAt[i.sym] = kDataBase + static_cast<long long>(d.size());
                     d.resize(d.size() + 8, 0);
                     put(d, v.imm - kDataBase, 8, kFileBase + 16 * (i.sym == "stdin" ? 0 : i.sym == "stdout" ? 1 : 2));
-                } else if (!m.find(i.sym).valid() && stub(i.sym) != 0) v.imm = stub(i.sym) + i.k;
-                else if (!m.find(i.sym).valid() && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
+                } else if (known.count(i.sym) == 0 && stub(i.sym) != 0) v.imm = stub(i.sym) + i.k;
+                else if (known.count(i.sym) == 0 && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
                 else v.imm = static_cast<long long>(funcAddress(function(i.sym)));
                 break;
             }
@@ -384,7 +407,12 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 }
                 break;
             }
-            case ir::Op::TlsAddr: refuse("thread_local"); continue;
+            case ir::Op::TlsAddr: {     // one thread: a thread_local is its global; through the ABI's wrapper refused
+                const std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
+                if (i.k != 0 || it == dataAt.end()) { refuse("thread_local through its wrapper or another unit"); continue; }
+                v.op = VOp::Const; v.w = 8; v.imm = it->second;
+                break;
+            }
             // A va_list holds the address of the next word of the frame's own variadic area (Machine::call).
             case ir::Op::VaStart: v.op = VOp::VaStart; v.a = opnd(0); break;
             case ir::Op::VaEnd: continue;
@@ -405,20 +433,29 @@ void Translator::body(const ir::Function &f, VFunc &out) {
 
 }   // namespace
 
-Image translate(const ir::Module &m, const TypeTable &types, const Target &target) {
-    Translator t(m, types, target);
+Image translate(const std::vector<Unit> &units, const Target &target) {
+    Translator t(target);
     t.img.word = t.word;
-    for (std::size_t n = 1; n < m.functions.size(); n++) t.function(m.functions[n].symbol);
-    t.layData();
+    const int count = static_cast<int>(units.size());
+    for (int u = 0; u < count; u++) {
+        t.enter(units[static_cast<std::size_t>(u)], u);
+        for (std::size_t n = 1; n < t.m->functions.size(); n++) { t.known.insert(t.m->functions[n].symbol); t.function(t.m->functions[n].symbol); }
+    }
+    for (int u = 0; u < count; u++) { t.enter(units[static_cast<std::size_t>(u)], u); t.layData(); }
+    for (int u = 0; u < count && t.img.refused.empty(); u++) { t.enter(units[static_cast<std::size_t>(u)], u); t.layInit(); }
     if (!t.img.refused.empty()) return t.img;
-    for (std::size_t n = 1; n < m.functions.size(); n++) {
-        const ir::Function &f = m.functions[n];
-        if (f.blocks.empty()) continue;
-        const int at = t.function(f.symbol);
-        VFunc built;
-        built.symbol = f.symbol;
-        t.body(f, built);
-        t.img.functions[static_cast<std::size_t>(at)] = built;
+    for (int u = 0; u < count; u++) {
+        t.enter(units[static_cast<std::size_t>(u)], u);
+        for (std::size_t n = 1; n < t.m->functions.size(); n++) {
+            const ir::Function &f = t.m->functions[n];
+            const int at = t.function(f.symbol);
+            if (f.blocks.empty() || t.img.functions[static_cast<std::size_t>(at)].defined) continue;     // an inline's first unit
+            VFunc built;
+            built.symbol = t.name(f.symbol);
+            t.body(f, built);
+            t.img.functions[static_cast<std::size_t>(at)] = built;
+        }
+        if (!t.m->data.initFunction.empty()) t.img.inits.push_back(t.function(t.m->data.initFunction));
     }
     // Itanium's C1/C2 and D1/D2 are one body where the unit defines only one of them (no virtual base): call either.
     for (VFunc &f : t.img.functions) {
@@ -437,10 +474,6 @@ Image translate(const ir::Module &m, const TypeTable &types, const Target &targe
     }
     std::map<std::string, int>::const_iterator it = t.funcAt.find("main");
     if (it != t.funcAt.end() && t.img.functions[static_cast<std::size_t>(it->second)].defined) t.img.entry = it->second;
-    if (!m.data.initFunction.empty()) {
-        it = t.funcAt.find(m.data.initFunction);
-        if (it != t.funcAt.end()) t.img.init = it->second;
-    }
     return t.img;
 }
 

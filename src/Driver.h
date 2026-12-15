@@ -1,8 +1,10 @@
 #pragma once
 
 #include "backend/Backend.h"
+#include "ir/Ir.h"
 
 #include <atomic>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -45,6 +47,10 @@ private:
     bool dumpSsa_ = false, checkSsa_ = false;   // -dump=ssa and -check=ssa, M3-IR 3.10
     bool run_ = false;           // -run: the program run in the VM (M8.7)
     int runStatus_ = 0;
+    // -run's units, a job's -O0 module kept with its types until every job is lowered (open question 2).
+    struct RunUnit { std::unique_ptr<TypeTable> types; ir::Module module; };
+    std::vector<RunUnit> runUnits_;
+    bool runUnits();
     std::string dumpSsaAfter_;                  // -dump=ssa=<pass>: the IR after that pass (M3b.4)
     bool dumpSyntax_ = false;
     bool dumpTyped_ = false;    // -dump=typed: the typed tree, a node a line (R12)

@@ -18,10 +18,11 @@ one() {
   [ -f "tests/cases/$base.error" ] && return
   [ -f "tests/cases/$base.expected" ] || return
   if [ -f "tests/cases/$base.notarget" ] && grep -q "^$HOST\b" "tests/cases/$base.notarget"; then return; fi
-  if [ -f "tests/cases/$base.part.cpp" ]; then echo "refused two translation units (open question 2)" > "$OUT/$base.verdict"; return; fi
+  # A second unit, <case>.part.cpp, is linked into the image as run.sh links it into the program (open question 2).
+  part=""; [ -f "tests/cases/$base.part.cpp" ] && part="tests/cases/$base.part.cpp"
   flags=""; [ -f "tests/cases/$base.flags" ] && flags=$(cat "tests/cases/$base.flags")
   # The program's stderr joins its stdout, as run.sh reads a program; the compiler's own lines are taken out.
-  ( ulimit -t 20 2>/dev/null; $CXX1 -nologo $flags -O0 -run "$src" > "$OUT/$base.all" 2>&1 < /dev/null )
+  ( ulimit -t 20 2>/dev/null; $CXX1 -nologo $flags -O0 -run "$src" $part > "$OUT/$base.all" 2>&1 < /dev/null )
   st=$?
   # grep would end an unfinished last line: the program's bytes are kept as they are where the compiler said nothing.
   if grep -a -q -- "^$CXX1: " "$OUT/$base.all"; then grep -a -v -- "^$CXX1: " "$OUT/$base.all" > "$OUT/$base.out"; else cp "$OUT/$base.all" "$OUT/$base.out"; fi

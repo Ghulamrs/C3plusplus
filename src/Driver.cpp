@@ -1728,7 +1728,8 @@ bool Driver::compile(const Job &job) {
     };
 
     const Target &target = backend_->target();
-    TypeTable types;
+    std::unique_ptr<TypeTable> ownTypes(new TypeTable);     // -run keeps it beside the module (runUnits_)
+    TypeTable &types = *ownTypes;
 
     auto t0 = Clock::now();
     Source src = Preprocessor(job.input, searchPath_, job.dialect == Dialect::C90 ? macrosC_ : macros_).run();
@@ -1811,13 +1812,9 @@ bool Driver::compile(const Job &job) {
             std::fprintf(stderr, "%s: %s: -run is not supported yet for %s\n", program_.c_str(), job.input.c_str(), backend_->name());
             return false;
         }
-        std::fflush(stdout);
-        const vm::Image image = vm::translate(program.module, types, target);
-        std::string why;
-        if (!vm::run(image, runStatus_, why)) {
-            std::fprintf(stderr, "%s: %s: -run: %s\n", program_.c_str(), job.input.c_str(), why.c_str());
-            return false;
-        }
+        RunUnit &unit = runUnits_[static_cast<std::size_t>(&job - jobs_.data())];
+        unit.module = std::move(program.module);
+        unit.types = std::move(ownTypes);
         return true;
     }
 
@@ -1978,6 +1975,18 @@ bool Driver::runCommands(const std::vector<std::string> &commands) {
     return true;
 }
 
+// -run (M8.7): every job's module linked by symbol into one image, in the order the inputs were named, and run.
+bool Driver::runUnits() {
+    std::vector<vm::Unit> units;
+    for (const RunUnit &u : runUnits_) units.push_back(vm::Unit{&u.module, u.types.get()});
+    std::fflush(stdout);
+    const vm::Image image = vm::translate(units, backend_->target());
+    std::string why;
+    if (vm::run(image, runStatus_, why)) return true;
+    std::fprintf(stderr, "%s: %s: -run: %s\n", program_.c_str(), jobs_.front().input.c_str(), why.c_str());
+    return false;
+}
+
 bool Driver::compileCaught(const Job &job) {
     try {
         return compile(job);
@@ -2088,9 +2097,10 @@ int Driver::run(int argc, char **argv) {
         removeFolders();
     });
 
-    if (run_ && jobs_.size() != 1) { std::fprintf(stderr, "%s: -run takes one input\n", argv[0]); return 1; }
+    if (run_ && (jobs_.empty() || !alreadyObjects_.empty())) { std::fprintf(stderr, "%s: -run takes sources, no objects\n", argv[0]); return 1; }
+    runUnits_.resize(run_ ? jobs_.size() : 0);
     if (!runJobs()) { removeTemporaries(); return run_ ? 125 : 1; }
-    if (run_) { saysDone_ = false; return runStatus_; }
+    if (run_) { saysDone_ = false; return runUnits() ? runStatus_ : 125; }
     if (assemblyOnly_) return 0;
 
     bool ok = objectOnly_ ? assembleObjects() : link();

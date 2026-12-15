@@ -1,5 +1,6 @@
 #include "Vm.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -26,6 +27,21 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 }
 
 struct Stop { int status; std::string why; bool refused; };
+
+// <ctype.h>: the host's own answer, as the host-built program gets it; EOF and bytes past 255 answer 0 (or stay).
+bool ctype(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
+    static const char *const names[] = {"isdigit", "isalpha", "isalnum", "isupper", "islower", "isxdigit", "isprint",
+                                        "ispunct", "iscntrl", "isgraph", "toupper", "tolower"};
+    int (*const fns[])(int) = {std::isdigit, std::isalpha, std::isalnum, std::isupper, std::islower, std::isxdigit,
+                               std::isprint, std::ispunct, std::iscntrl, std::isgraph, std::toupper, std::tolower};
+    for (int n = 0; n < 12; n++) {
+        if (sym != names[n] || args.empty()) continue;
+        const long long c = sext(args[0], 4);
+        ret = mask(static_cast<std::uint64_t>(c >= 0 && c <= 255 ? fns[n](static_cast<int>(c)) : n >= 10 ? c : 0), 4);
+        return true;
+    }
+    return false;
+}
 
 // `hidden`: where a class result goes - the caller's slot or its own result pointer, 0 for none.
 // `extra`: the variadic words past the frame, a word each, which va_start points at.
@@ -74,11 +90,30 @@ private:
         for (;; a++) { const char c = static_cast<char>(*at(a, 1)); if (c == 0) break; s += c; }
         return s;
     }
+    // stderr closed by close(2) is nullptr: what is written to it is dropped, as the host's write fails.
     FILE *stream(std::uint64_t f) {
         if (f == kFileBase + 16) return stdout;
-        if (f == kFileBase + 32) { std::fflush(stdout); return stderr; }
+        if (f == kFileBase + 32) { std::fflush(stdout); return stderrClosed ? nullptr : stderr; }
         refuse("a FILE that is not stdout or stderr");
     }
+    void write(FILE *to, const void *p, std::size_t n) { if (to != nullptr && n != 0) std::fwrite(p, 1, n, to); }
+    bool stderrClosed = false;
+    std::uint64_t terminateHandler = 0, unexpectedHandler = 0, newHandler = 0;
+    // [except.terminate]: the handler set_terminate gave runs, then abort; with none the runtime's message goes to
+    // stderr, which the VM does not write - refused unless close(2) closed it.
+    [[noreturn]] void terminate(const std::string &why) {
+        if (terminateHandler != 0) {
+            const int h = funcIndex(terminateHandler, img.functions.size());
+            if (h < 0) trap("a terminate handler that is not a function");
+            const std::uint64_t had = terminateHandler;
+            terminateHandler = 0;
+            execute(h, std::vector<std::uint64_t>(), std::vector<ArgKind>());
+            terminateHandler = had;
+        } else if (!stderrClosed) refuse(why + " (std::terminate)");
+        std::fflush(stdout);
+        throw Stop{134, std::string(), false};
+    }
+    std::uint64_t dynamicCast(std::uint64_t sub, std::uint64_t dst);
     std::uint64_t allocate(std::uint64_t n) {
         const long long size = static_cast<long long>((n + 15) / 16 * 16) + 16;
         if (heapTop + size > kMemory) trap("the heap is exhausted");
@@ -185,7 +220,7 @@ void Machine::raise(std::size_t e, bool search) {
     if (search) {
         bool found = false;
         for (std::size_t k = frames.size(); k-- > floor_ && !found; ) { const Pad *p = padAt(k); found = p != nullptr && lands(*p, excs[e], true, sel); }
-        if (!found) refuse("exceptions: an exception no handler catches (std::terminate)");
+        if (!found) terminate("exceptions: an exception no handler catches");
     }
     for (std::size_t k = frames.size(); k-- > floor_; ) {
         const Pad *p = padAt(k);
@@ -199,6 +234,19 @@ void Machine::raise(std::size_t e, bool search) {
         return;
     }
     refuse("exceptions: an exception unwound out of the runtime's own call");
+}
+
+// Itanium's __dynamic_cast: the most-derived object by the vtable's offset-to-top, then `dst` as its one public base
+// (non-virtual), 0 where it is none; a base found twice is refused, not guessed.
+std::uint64_t Machine::dynamicCast(std::uint64_t sub, std::uint64_t dst) {
+    if (sub == 0) return 0;
+    const std::uint64_t vptr = load(sub, 8);
+    const std::uint64_t whole = sub + load(vptr - 16, 8), dynamic = load(vptr - 8, 8);
+    int found = 0;
+    long long at = 0;
+    findBase(dynamic, dst, 0, found, at);
+    if (found > 1) refuse("__dynamic_cast to a base the object holds more than once");
+    return found == 1 ? whole + static_cast<std::uint64_t>(at) : 0;
 }
 
 void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result,
@@ -364,13 +412,24 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         }
         ret = 0;
     }
-    else if (sym == "fputs") { need(2); const std::string s = cString(args[0]); std::fwrite(s.data(), 1, s.size(), stream(args[1])); ret = 0; }
-    else if (sym == "fputc" || sym == "putc") { need(2); std::fputc(static_cast<int>(args[0] & 0xff), stream(args[1])); ret = args[0] & 0xff; }
+    else if (sym == "fputs") { need(2); const std::string s = cString(args[0]); write(stream(args[1]), s.data(), s.size()); ret = 0; }
+    else if (sym == "fputc" || sym == "putc") { need(2); const char c = static_cast<char>(args[0] & 0xff); write(stream(args[1]), &c, 1); ret = args[0] & 0xff; }
     else if (sym == "fwrite") {
         need(4); FILE *to = stream(args[3]);
-        if (args[1] * args[2] != 0) std::fwrite(at(args[0], args[1] * args[2]), 1, static_cast<std::size_t>(args[1] * args[2]), to);
+        if (args[1] * args[2] != 0) write(to, at(args[0], args[1] * args[2]), static_cast<std::size_t>(args[1] * args[2]));
         ret = args[2];
-    } else if (sym == "fprintf") { need(2); FILE *to = stream(args[0]); const std::string s = format(args, kinds, 2); std::fwrite(s.data(), 1, s.size(), to); ret = s.size(); }
+    } else if (sym == "fprintf") { need(2); FILE *to = stream(args[0]); const std::string s = format(args, kinds, 2); write(to, s.data(), s.size()); ret = s.size(); }
+    else if (sym == "close") {
+        need(1); if (mask(args[0], 4) != 2) refuse("close of a descriptor other than stderr's");
+        std::fflush(stderr); stderrClosed = true; ret = 0;
+    } else if (sym == "getpid") ret = 4242;
+    else if (sym == "_Exit" || sym == "_exit") { need(1); std::fflush(stdout); throw Stop{static_cast<int>(sext(args[0], 4)), std::string(), false}; }
+    else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate") terminate("std::terminate called");
+    else if (sym == "_ZSt13set_terminatePFvvE") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
+    else if (sym == "_ZSt14set_unexpectedPFvvE") { need(1); ret = unexpectedHandler; unexpectedHandler = args[0]; }
+    else if (sym == "_ZSt15set_new_handlerPFvvE") { need(1); ret = newHandler; newHandler = args[0]; }
+    else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
+    else if (ctype(sym, args, ret)) {}
     else return false;
     return true;
 }
@@ -595,7 +654,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
 }
 
 int Machine::run() {
-    if (img.init >= 0) execute(img.init, std::vector<std::uint64_t>(), std::vector<ArgKind>());
+    for (const int init : img.inits) execute(init, std::vector<std::uint64_t>(), std::vector<ArgKind>());
     // main(1, {"a.out", 0}): a case that reads argc to defeat folding sees what the host program sees.
     const std::uint64_t name = allocate(8), argv = allocate(16);
     std::memcpy(at(name, 6), "a.out", 6);
