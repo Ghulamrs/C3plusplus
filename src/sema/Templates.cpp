@@ -1964,7 +1964,9 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
         for (const Type *t : argTypes) scalars = scalars && (t->isReference() ? t->referent() : t)->unqualified()->isScalar();
         const bool made = scalars && returnsConverted_ != nullptr && templateDeduces(Parser::constructorKey(cls->tag()), argTypes);
         if (made) instantiateConstructorTemplates(cls, argTypes, p_.syntaxTree_.node(var).loc);
-        if (!(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made))).empty()) return why;
+        if ((f = constCopy(cls, argTypes)) == nullptr &&     // `T keep(v)` of a const lvalue: its copy constructor, no template's trial
+            !(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made))).empty())
+            return why;
     }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
     if (f == nullptr && (p_.destructorOf(cls) != nullptr || p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0))
@@ -3061,8 +3063,9 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     if (xr != nullptr && xr->isRValueReference() && xr->referent() == u) {     // a const xvalue's copy replays
         const bool trivial = p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr;
         if (!trivial && !movedConstructor(u, &c).empty()) return false;
-    } else if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() || !constructorFor(u, argTypes, "a placement new", &c, Ranking::over(&zeros)).empty()) {
-        return false;
+    } else if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() ||
+               ((c = constCopy(u, argTypes)) == nullptr && !constructorFor(u, argTypes, "a placement new", &c, Ranking::over(&zeros)).empty())) {
+        return false;     // a const lvalue of T: its copy constructor, no template's trial (vector's `new (p) T(v)` of a pair)
     }
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
