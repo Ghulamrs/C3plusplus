@@ -348,7 +348,10 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "sprintf") {
         need(2); const std::string s = format(args, kinds, 2);
         std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = s.size();
-    } else if (sym == "malloc" || sym == "_Znwm" || sym == "_Znam") { need(1); ret = allocate(args[0]); }
+    } else if (sym == "malloc" || sym == "_Znwm" || sym == "_Znam") {
+        need(1); if (!fits(args[0])) refuse("an allocation past the VM's heap (null or std::bad_alloc)");
+        ret = allocate(args[0]);
+    }
     else if (sym == "calloc") { need(2); ret = allocate(args[0] * args[1]); }
     else if (sym == "free" || sym == "_ZdlPv" || sym == "_ZdaPv" || sym == "_ZdlPvm" || sym == "_ZdaPvm") ret = 0;
     else if (sym == "snprintf") {
