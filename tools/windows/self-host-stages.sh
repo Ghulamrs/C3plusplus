@@ -7,7 +7,7 @@
 N=$1; F=$2; B=${WINDOWS_BOX:-windows}; W=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; R="$W\\$N"
 CL=${CXX1_WINDOWS_CLANG:-'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang.exe'}
 AS=; [ "${SELFHOST_GNU:-}" = 1 ] && AS="set \"CPP11_AS=$CL\"&& "
-[ -n "$AS" ] || perl -e 'alarm 540; exec @ARGV' ssh -o BatchMode=yes "$B" "set CXX1_MASM_SRC=$W\\verify-tools\\MASM&& set CXX1_LINK_SRC=$W\\verify-tools\\LINK&& start \"\" /b /wait /affinity 3FF $R\\tools\\windows\\run-cases.cmd :tools $R" 2>&1 | tr -d '\r' | tail -3
+[ -n "$AS" ] || perl -e 'alarm 540; exec @ARGV' ssh -o BatchMode=yes "$B" "set CXX1_MASM_SRC=$W\\verify-tools\\MASM&& set CXX1_LINK_SRC=$W\\verify-tools\\LINK&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} $R\\tools\\windows\\run-cases.cmd :tools $R" 2>&1 | tr -d '\r' | tail -3
 CAP=${SELFHOST_CAP:-1500}
 # The box's processes whose command line names this tree, the query itself left out; a killed ssh leaves them running.
 left() { ssh -o BatchMode=yes "$B" "powershell -NoProfile -Command \"@(Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*$R\\*' -and \$_.CommandLine -notlike '*Win32_Process*' }).Count\"" 2>/dev/null | tr -d '\r'; }
@@ -17,7 +17,7 @@ drain() {   # after a cut: wait (never kill) for the stage's cmd and cxx3 to end
     printf "self-host-stages.sh: %s still busy (%s) 25 minutes after the cut - not resumed\n" "$R" "$n"; return 1
 }
 job() {   # $1 stages, $2 SELFHOST_RESUME; output to the caller, ended by its own PID at $CAP s
-    ssh -o BatchMode=yes "$B" "$AS set _CL_=/MP2&& set SELFHOST_RESUME=$2&& start \"\" /b /wait /affinity 3FF cmd /c \"$R\\tools\\windows\\self-host.cmd $R \"$F\" \"$1\"\"" 2>&1 | tr -d '\r' &
+    ssh -o BatchMode=yes "$B" "$AS set _CL_=/MP2&& set SELFHOST_RESUME=$2&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} cmd /c \"$R\\tools\\windows\\self-host.cmd $R \"$F\" \"$1\"\"" 2>&1 | tr -d '\r' &
     P=$!; t=0; while kill -0 $P 2>/dev/null && [ $t -lt $CAP ]; do sleep 5; t=$((t+5)); done
     kill $P 2>/dev/null; [ $t -ge $CAP ] && { echo "self-host-stages.sh: stages $1 cut at ${CAP}s"; drain || return 1; return 124; }; wait $P
 }

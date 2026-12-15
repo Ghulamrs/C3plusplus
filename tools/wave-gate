@@ -393,19 +393,19 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
         then wverdict "$s" PASS "$f $d"; else verdict "$s" FAIL "$f ${d:-no verdict line}$(grep -a -m1 CAPPED "$L"); $L" windows; fi ;;
     cdb) d=; ok=1
         for sp in masm gnu; do
-            l=$(capped 600 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && set CPP11_LD=$REMOTE\\winout-tools\\link.exe&& set DEBUG_FLAGS=-masm=$sp&& start \"\" /b /wait /affinity 3FF \"$WINBASH\" tests/debug.sh cdb ./cxx3-msvc.exe" 2>&1 | tr -d '\r' | tee -a "$L" | tail -1)
+            l=$(capped 600 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && set CPP11_LD=$REMOTE\\winout-tools\\link.exe&& set DEBUG_FLAGS=-masm=$sp&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tests/debug.sh cdb ./cxx3-msvc.exe" 2>&1 | tr -d '\r' | tee -a "$L" | tail -1)
             case "$l" in "debug.sh cdb"*" 0 failed") ;; *) ok=0;; esac; d="$d${d:+; }${l:-no line at -masm=$sp}"; done
         [ $ok = 1 ] && wverdict cdb PASS "$d" || verdict cdb FAIL "$d; $L" windows ;;
-    wselfc) d=$(capped 1500 ssh -o BatchMode=yes "$WINDOWS" "start \"\" /b /wait /affinity 3FF cmd /c $REMOTE\\tools\\windows\\self-compile.cmd $REMOTE" 2>&1 | tr -d '\r' | tee "$L" | grep '^self-compile.cmd: ' | tail -1)
+    wselfc) d=$(capped 1500 ssh -o BatchMode=yes "$WINDOWS" "start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} cmd /c $REMOTE\\tools\\windows\\self-compile.cmd $REMOTE" 2>&1 | tr -d '\r' | tee "$L" | grep '^self-compile.cmd: ' | tail -1)
         set -- $(echo "$d" | sed -n 's/^self-compile.cmd: \([0-9]*\) of \([0-9]*\) .*/\1 \2/p')
         [ -n "${1:-}" ] && [ "$1" = "$2" ] && wverdict wselfc PASS "$d" || verdict wselfc FAIL "${d:-no count}; $L" windows ;;
     release) # N5: the box half of release-check, under the cap; its ssh can outlive the verdict line, so that ends it
-        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait /affinity 3FF \"$WINPY\" -u tools\\c6747\\release-check-box.py $REMOTE $REMOTE\\cxx3-msvc.exe $WORK\\ti6x\\ASM6x\\build\\asm6x.exe $WORK\\ti6x\\VM6747\\vm6747.exe" > "$L" 2>&1 & rp=$!
+        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINPY\" -u tools\\c6747\\release-check-box.py $REMOTE $REMOTE\\cxx3-msvc.exe $WORK\\ti6x\\ASM6x\\build\\asm6x.exe $WORK\\ti6x\\VM6747\\vm6747.exe" > "$L" 2>&1 & rp=$!
         while kill -0 $rp 2>/dev/null; do grep -a -q '^release-check-box: \(PASS\|FAIL\) in ' "$L" && { sleep 5; kill $rp 2>/dev/null; break; }; sleep 15; done; wait $rp 2>/dev/null
         d=$(tr -d '\r' < "$L" | grep -a '^release-check-box: ' | tail -1 | cut -c1-200)
         case "$d" in *": PASS in "*) wverdict release PASS "$d";; *) verdict release FAIL "${d:-no line from release-check-box.py}; $L" windows;; esac ;;
     names|overload|winstruct) u=$s; [ $s = winstruct ] && u=win-structure
-        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait /affinity 3FF \"$WINBASH\" tools/wave-gate --suite $u" > "$L" 2>&1
+        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tools/wave-gate --suite $u" > "$L" 2>&1
         d=$(tr -d '\r' < "$L" | grep -a "^$u.sh: \|^wave-gate: no " | tail -2 | tr '\n' ';' | cut -c1-300)
         # an unwind fault fails the step whatever the script's rc (m6g passed with 6: win-structure.sh's rc reads layout and names only)
         uf=$(tr -d '\r' < "$L" | sed -n 's/^win-structure.sh: unwind: .*, \([0-9]*\) faults,.*/\1/p' | awk '{ s += $1 } END { print s + 0 }')
@@ -418,7 +418,7 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
         if [ -n "$n" ] && [ -n "$m" ] && [ "${n% *}" = "${n#* }" ] && [ "${m% *}" = "${m#* }" ]
         then wverdict "$s" PASS "${f:--O0} masm: $a; $b"; else verdict "$s" FAIL "${f:--O0}: ${a:-stages 0-2 not compared}; ${b:-stages 2-3 not compared}; $L" windows; fi ;;
     *)  # the C6000 and the -S comparisons, by this file's --box side in the built tree (it checks the disk itself)
-        capped 9200 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && set WINLANES=$LN&& set JOBS=$LN&& start \"\" /b /wait /affinity 3FF \"$WINBASH\" tools/wave-gate --box windows $N $s" > "$L" 2>&1
+        capped 9200 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && set WINLANES=$LN&& set JOBS=$LN&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tools/wave-gate --box windows $N $s" > "$L" 2>&1
         v=$(tr -d '\r' < "$L" | awk -F'\t' '$1 == "VERDICT" { print $3 "\t" $4 }' | tail -1)
         [ -n "$v" ] && printf '%s\t%s\n' "$s" "$v" >> "$OUT/windows.verdicts" || verdict "$s" FAIL "no verdict came back; $L" windows ;;
     esac; }
@@ -469,7 +469,7 @@ mac_leg() {
 
 if [ -n "$PLAN" ]; then for b in linux windows mac; do has $b && echo "wave-gate: $b runs: $(legsteps $b)"; done
     has linux && echo "wave-gate: linux: the build alone, then ${WAVEGATE_SLOTS:-2} steps at once through ~/slot (two locks, each job -j2 JOBS=2 SELFHOST_JOBS=2, timeout 1500)"
-    has windows && echo "wave-gate: windows: wbuild alone, then steps at once within WINLANES=${WINLANES:-10} at /affinity 3FF - wide $(( ${WINLANES:-10} / 2 )) lanes (the last one all that is free), names/overload/winstruct/cdb/cycles/declines/release 2; cdb and wfixed after a winpass"
+    has windows && echo "wave-gate: windows: wbuild alone, then steps at once within WINLANES=${WINLANES:-10} at ${CXX1_WINDOWS_START:-/affinity 3FF} - wide $(( ${WINLANES:-10} / 2 )) lanes (the last one all that is free), names/overload/winstruct/cdb/cycles/declines/release 2; cdb and wfixed after a winpass"
     echo "wave-gate: never together, one tree folder each: run1+run2+maketest+subst+ssa1+ssa2 (subst runs run.sh, maketest runs ssa.sh), tms*/sim, asm*, winpass*+cdb+wfixed* (winout-tools)"
     echo "wave-gate: alone on its box (relinks cxx3-msvc.exe): wselfc, wfixed0, wfixed2; linux selfc, fixed*, maketest FAIL unless make -q cxx3.exe holds"
     echo "wave-gate: idle steps, to the first box free: $(group idle)"; exit 0; fi

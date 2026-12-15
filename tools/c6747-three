@@ -91,9 +91,9 @@ scp -q -o BatchMode=yes "$WINDOWS:C:/Users/GRA/work/c6747-run/c6747/o1/*.O1.obj"
 COPYFILE_DISABLE=1 tar -C "$WORK" --no-xattrs -czf "$WORK/c6747.tgz" c6747   # again, with the objects, for Linux
 
 # The Windows machine: unpacked and built above, its two boxes at once.
-ssh -o BatchMode=yes "$WINDOWS" "set TI_COMPRESS=$TI_COMPRESS&& start \"\" /b /wait /affinity 3FF cmd /c $WREMOTE\\c6747\\vm-ccs74.cmd $WPROGS" > "$WORK/windows-ccs74-vm.log" 2>&1 &
+ssh -o BatchMode=yes "$WINDOWS" "set TI_COMPRESS=$TI_COMPRESS&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} cmd /c $WREMOTE\\c6747\\vm-ccs74.cmd $WPROGS" > "$WORK/windows-ccs74-vm.log" 2>&1 &
 P1=$!
-ssh -o BatchMode=yes "$WINDOWS" "set TI_COMPRESS=$TI_COMPRESS&& start \"\" /b /wait /affinity 3FF cmd /c $WREMOTE\\c6747\\sim-ccs55.cmd $WPROGS" > "$WORK/windows-ccs55.log" 2>&1 &
+ssh -o BatchMode=yes "$WINDOWS" "set TI_COMPRESS=$TI_COMPRESS&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} cmd /c $WREMOTE\\c6747\\sim-ccs55.cmd $WPROGS" > "$WORK/windows-ccs55.log" 2>&1 &
 P2=$!
 
 # The Linux box, after anything it has been told to wait for.
