@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace sema { struct HealthFinding; struct HealthFunction; }
+
 class Driver {
 public:
     // After run() returned 0: whether to say so - a compile was begun and -nologo was not given.
@@ -51,6 +53,9 @@ private:
     bool dumpMir_ = false;       // -dump=mir[=pass]: each function's MIR on stdout, after the pipeline or the pass (M3a.1)
     std::string dumpMirAfter_;
     int keepGoing_ = 0;          // -keep-going[=N]: report up to N errors a file, not the first alone
+    bool health_ = false;        // --health: no code; cppparse's report of each input (M8.8)
+    std::string healthFormat_ = "text";     // --health=html: the report's Health section as cppparse's HTML writes it
+    std::size_t userDirectories_ = 0;    // searchPath_'s first entries, the -I ones; the rest are this compiler's headers
     bool assemblyOnly_ = false;
     bool preprocessOnly_ = false;
     bool debug_ = false;
@@ -76,6 +81,8 @@ private:
     bool parseArguments(int argc, char **argv);
 
     bool compile(const Job &job);
+    // --health: cppparse's checks of one unit, its findings and functions added to the project's (M8.8)
+    bool health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions);
 
     bool runJobs();
     unsigned threadCount() const;

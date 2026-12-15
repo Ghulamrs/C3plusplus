@@ -17,8 +17,11 @@ public:
           predefined_(std::move(predefined)) {}
 
     Source run();
+    // --health (M8.8): a quoted `#include` found nowhere is noted as "file:line:name" and skipped, not refused.
+    void noteMissing(std::vector<std::string> *missing) { missing_ = missing; }
 
 private:
+    std::vector<std::string> *missing_ = nullptr;
     struct Macro {
         std::string body;
         bool functionLike = false;

@@ -1257,6 +1257,10 @@ void Preprocessor::directive(const std::string &line, int fileIndex, int lineNo)
             fail(fileIndex, lineNo, line, nameStart, "the standard header <" + name +
                  "> is not provided by this compiler yet - docs/EXCLUSIONS.md lists "
                  "what is missing from include/");
+        if (path.empty() && !angled && missing_ != nullptr) {
+            missing_->push_back(files_[static_cast<std::size_t>(fileIndex)] + ":" + std::to_string(lineNo) + ":" + name);
+            return;
+        }
         if (path.empty()) {
             std::string where;
             for (std::size_t k = 0; k < tried.size(); k++)
