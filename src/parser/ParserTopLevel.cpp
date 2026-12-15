@@ -803,14 +803,19 @@ void Parser::topLevel(Program &program) {
                     std::vector<std::string> packNames;
                     if (packParameter(&packTypes, &packNames)) {
                         for (std::size_t k = 0; k < packTypes.size(); k++) {
+                            const bool byAddress = Abi::passedByAddress(*packTypes[k], target_);     // as a written parameter's
+                            const Type *pt = byAddress ? types_.referenceTo(packTypes[k]) : packTypes[k];
                             inParams_ = true;
-                            int poff = declare(packNames[k], packTypes[k],
-                                               peek().pos);
+                            int poff = declare(packNames[k], pt, peek().pos);
                             inParams_ = false;
+                            locals_.back().byValueByAddress = byAddress;
+                            if (Abi::calleeDestroys(*packTypes[k], target_)) {
+                                alive_.push_back(Alive{ packNames[k], poff, packTypes[k]->unqualified(), byAddress });
+                                aliveParams++;
+                            }
                             noteDeclaredVar(packNames[k], packTypes[k], tokens_[at_ - 1].pos);   // a node for each one made
                             params.push_back(types_.withoutConst(packTypes[k]));
-                            const Type *pt = packTypes[k];   // a reference member arrives as its address
-                            paramSlots.push_back(Param{ pt->isReference() ? types_.pointerTo(pt->referent()) : pt, poff });
+                            paramSlots.push_back(Param{ pt->isReference() ? types_.pointerTo(pt->referent()) : pt, poff });     // a reference arrives as its address
                         }
                         if (consume(")")) break;
                         expect(",");

@@ -61,6 +61,7 @@ memory-shared-ptr | LNK2005: std::exception defined here and in libvcruntime
 move-iterator | LNK2005: std::exception defined here and in libvcruntime
 multiple-declarators | LNK2005: std::exception defined here and in libvcruntime
 new-header | LNK2005: std::exception defined here and in libvcruntime
+pack-param-class-by-value | LNK2005: std::exception defined here and in libvcruntime
 range-for-vector | LNK2005: std::exception defined here and in libvcruntime
 regex-ecmascript | LNK2005: std::exception defined here and in libvcruntime
 return-empty-braces-aggregate | LNK2005: std::exception defined here and in libvcruntime
