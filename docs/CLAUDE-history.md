@@ -15642,3 +15642,5 @@ flags: 11,403 compared, 0 differ (x86_64-linux, x86_64-windows both spellings, -
 and tms6747 at -O0 and -O2: 0 reports. This container's g++ 13.3 refuses `Masm.cpp:313` and `:319` under
 `-Wdangling-reference` at eb576426 already; both sides were built with `-Wno-dangling-reference` for the comparison, and
 the warning is not this change's.
+Measured again over the merge with c3-on-w89's e7c81e0b (77 later commits): identical.sh against e7c81e0b's binary 11,925 and
+7,950 compared, 0 differ; the UBSan build over its 1,710 cases on the four targets, 0 reports.
