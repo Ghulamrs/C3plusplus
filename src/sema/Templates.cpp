@@ -2961,6 +2961,38 @@ const Type *Templates::castObjectClass(syntax::NodeId member, const Substituted 
     return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
+static const char ClassThroughStar[] = "a function object called through `*` returning a class, whose result the replay keeps in a slot no local names";
+
+// R5-o: `(*static_cast<F *>(p))(a...)` or `(*p)(a)`: [over.call.object] on the class the pointer points at under the binding,
+// its own operator() - functional:32's model; else null.
+bool Templates::classReturned(std::size_t f) const {
+    const Type *r = p_.lookup_.functions_[f].returns;
+    return !r->isVoid() && !r->isReference() && !r->unqualified()->isScalar();
+}
+
+const Type *Templates::derefFunctor(syntax::NodeId callee, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (!callee.valid()) return nullptr;
+    while (st.node(callee).kind == syntax::Kind::Paren && st.node(callee).count == 1) callee = st.child(callee, 0);
+    if (st.node(callee).kind != syntax::Kind::Unary || st.text(callee) != "*" || st.node(callee).count != 1) return nullptr;
+    syntax::NodeId o = st.child(callee, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    const Type *t = nullptr;
+    if (st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0) {
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator r = p_.castTypes_.find(o.v);
+        t = r != p_.castTypes_.end() && r->second != nullptr ? need(s, r->second).type : nullptr;
+    } else if (st.node(o).kind == syntax::Kind::Name) {
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+        if (r != p_.resolutions_.end() && (r->second.what == Parser::Resolved::Local || r->second.what == Parser::Resolved::Member) && r->second.type != nullptr)
+            t = substitute(s, r->second.type).type;
+        if (t != nullptr && t->isReference()) t = t->referent();
+    }
+    if (t == nullptr || p_.dependentType(t) || !t->unqualified()->isPointer()) return nullptr;
+    const Type *c = t->unqualified()->pointee();
+    return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() &&
+           p_.lookup_.findMemberOwner(c->unqualified(), "operator()") == c->unqualified() ? c : nullptr;
+}
+
 // R5 (m8r5e78): `const_cast<C *>(this)->m`, the cast's text read from its keyword, `this` its one operand.
 bool Templates::constThisCast(syntax::NodeId member) const {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -3350,13 +3382,18 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         // R5 (m8r5e12): a dependent-name call over a call the walk had not chosen, asked as the walk would (heldUnchosen).
         const bool member = p_.syntaxTree_.node(callee).kind == syntax::Kind::Name && (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee);
         const bool bound = p_.syntaxTree_.node(callee).kind == syntax::Kind::Member && boundObjectClass(callee, s) != nullptr;
+        const Type *deref = bound ? nullptr : derefFunctor(callee, s);
         if (bound) why = boundMemberCall(id, s, *calls, &chosen, &full);
+        else if (deref != nullptr) why = memberCallOn(id, s, *calls, deref, "operator()", &chosen, &full);
         else if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
+        if (deref != nullptr && why.empty() && classReturned(chosen)) why = ClassThroughStar;
         if (why == DeducedCall) why = "a call a function template answers over a call the walk held, which its requests have passed";
         if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
         if (chosen == static_cast<std::size_t>(-1)) continue;     // a plain class's temporary (plainsHeld_)
-        (*calls)[id.v] = (*calls)[callee.v] = chosen;
-        if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
+        (*calls)[id.v] = chosen;
+        if (deref == nullptr) (*calls)[callee.v] = chosen;
+        if (full != nullptr) (*members)[id.v] = full;
+        if (full != nullptr && deref == nullptr) (*members)[callee.v] = full;
     }
     for (std::size_t q = 0; q < held.size(); q++) {
         const syntax::Kind k = p_.syntaxTree_.node(syntax::NodeId(held[q])).kind;
@@ -3731,16 +3768,45 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
     return memberCallOn(call, s, calls, boundObjectClass(callee, s), t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), chosen, full);
 }
 
-// R5 (m8r5e16), [expr.call]/1: `o.fp(x)` over a bound class whose data member fp points to a function: called through it, no
-// member chosen (the Typer's call through a pointer); a scalar-only, non-variadic one.
-const Type *Templates::pointerMemberCallee(syntax::NodeId call, const Substituted &s) const {
-    const syntax::NodeId callee = p_.syntaxTree_.node(call).count != 0 ? p_.syntaxTree_.child(call, 0) : syntax::NodeId();
-    if (!callee.valid() || p_.syntaxTree_.node(callee).kind != syntax::Kind::Member) return nullptr;
-    const Type *c = boundObjectClass(callee, s);
-    const std::string &t = p_.syntaxTree_.text(callee);
-    const Member *m = c != nullptr ? c->unqualified()->findMember(t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1)) : nullptr;
-    const Type *f = m != nullptr && m->type->unqualified()->isPointer() ? m->type->unqualified()->pointee() : nullptr;
-    if (f == nullptr || !f->isFunction() || f->isVariadicFn() || p_.dependentType(f) || f->params().size() + 1 != p_.syntaxTree_.node(call).count)
+// R5 (m8r5e16), [expr.call]/1: `o.fp(x)` over a bound class whose data member fp points to a function, or (R5-o) `fp(x)` for a
+// data member or a local fp, or `(*static_cast<F *>(p))(x)`, whose type under the binding is a pointer to function: called
+// through it, no member chosen (the Typer's call through a pointer); a scalar-only, non-variadic one.
+const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
+    while (callee.valid() && st.node(callee).kind == syntax::Kind::Paren && st.node(callee).count == 1) callee = st.child(callee, 0);
+    if (!callee.valid()) return nullptr;
+    const auto held = [&](syntax::NodeId n) -> const Type * {
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(n.v);
+        if (r == p_.resolutions_.end() || (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member) ||
+            r->second.type == nullptr || !p_.dependentType(r->second.type))
+            return nullptr;
+        const Type *t = substitute(s, r->second.type).type;
+        return t != nullptr && t->isReference() ? t->referent() : t;
+    };
+    const Type *f = nullptr;
+    if (st.node(callee).kind == syntax::Kind::Member) {
+        const Type *c = boundObjectClass(callee, s);
+        const std::string &t = st.text(callee);
+        const Member *m = c != nullptr ? c->unqualified()->findMember(t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1)) : nullptr;
+        f = m != nullptr && m->type->unqualified()->isPointer() ? m->type->unqualified()->pointee() : nullptr;
+    } else if (st.node(callee).kind == syntax::Kind::Name) {
+        const Type *t = held(callee);
+        f = t == nullptr ? nullptr : t->unqualified()->isPointer() ? t->unqualified()->pointee() : t;
+    } else if (st.node(callee).kind == syntax::Kind::Unary && st.text(callee) == "*" && st.node(callee).count == 1) {
+        syntax::NodeId o = st.child(callee, 0);
+        while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        const Type *t = nullptr;
+        if (st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0) {
+            const std::unordered_map<std::uint32_t, const Type *>::const_iterator r = p_.castTypes_.find(o.v);
+            t = r != p_.castTypes_.end() && r->second != nullptr && p_.dependentType(r->second) ? substitute(s, r->second).type : nullptr;
+        } else if (st.node(o).kind == syntax::Kind::Name) {
+            t = held(o);
+        }
+            t = t != nullptr && t->unqualified()->isPointer() ? t->unqualified()->pointee() : nullptr;
+        f = t == nullptr ? nullptr : t->unqualified()->isPointer() ? t->unqualified()->pointee() : t;
+    }
+    if (f == nullptr || !f->isFunction() || f->isVariadicFn() || p_.dependentType(f) || f->params().size() + 1 != st.node(call).count)
         return nullptr;
     for (std::size_t q = 0; q < f->params().size(); q++)
         if (!f->params()[q]->isScalar()) return nullptr;
@@ -4082,7 +4148,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(arm.v);
         const Type *f = m != members.end() ? m->second : r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call ? need(s, read).type : nullptr;
         const Type *t = m == members.end() && k != calls.end() ? p_.lookup_.functions_[k->second].returns : f != nullptr && f->isFunction() ? f->returns() : nullptr;
-        if (pointerMemberCallee(arm, s) != nullptr) t = pointerMemberCallee(arm, s)->returns();     // the read's record is no record
+        if (pointerCallee(arm, s) != nullptr) t = pointerCallee(arm, s)->returns();     // the read's record is no record
         return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
     }
     case SK::Unary:
@@ -4213,7 +4279,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     };
     std::vector<std::uint32_t> scoped;     // `order::less(x)`: scopedCall's, asked once the walk has recorded its arguments' calls
     std::vector<std::uint32_t> functors;   // R5-c step 22: `h_(G::get(x))`, functorCall's once the scoped calls it is passed are asked
-    std::vector<std::uint32_t> pointerCalls;     // `o.fp(x)`: pointerMemberCallee's, whose read record is no record
+    std::vector<std::uint32_t> pointerCalls;     // `o.fp(x)`: pointerCallee's, whose read record is no record
     std::vector<std::uint32_t> heldMembers;     // R5: `place(K::get(v), &p)`, dependentMemberCall's once the same are asked
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
@@ -4483,6 +4549,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (full != nullptr) (*members)[id.v] = full;     // a static one has no `this` (memberCallOn)
                     continue;
                 }
+                if (pointerCallee(id, s) != nullptr) { pointerCalls.push_back(id.v); continue; }     // its callee walked as any value
+                if (const Type *obj = derefFunctor(callee, s)) {
+                    if (overScopedCall(id)) { functors.push_back(id.v); continue; }
+                    const Type *full = nullptr;
+                    const std::string why = memberCallOn(id, s, *calls, obj, "operator()", &chosen, &full);
+                    if (!why.empty() && why.back() == ')' && heldUnchosen(id, why.substr(0, why.size() - 1))) continue;     // `(*f)(std::forward<A>(a)...)`
+                    if (!why.empty()) return why + "; its callee a function object through `*`";
+                    if (classReturned(chosen)) return std::string(ClassThroughStar);
+                    (*calls)[id.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = full;
+                    continue;
+                }
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator self = p_.resolutions_.find(id.v);
                 const bool viaThis = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && thisObjectClass(callee, s) != nullptr;
                 bool implicit = callee.valid() && (p_.syntaxTree_.node(callee).kind == Kind::Name || viaThis) && self != p_.resolutions_.end() &&
@@ -4514,7 +4592,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (viaThis || p_.resolutions_.count(callee.v) != 0) (*calls)[callee.v] = chosen, (*members)[callee.v] = full;
                     continue;
                 }
-                if (pointerMemberCallee(id, s) != nullptr) { pointerCalls.push_back(id.v); continue; }     // its callee the Member case's
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && boundObjectClass(callee, s) != nullptr) {
                     const Type *full = nullptr;
                     const std::string why = boundMemberCall(id, s, *calls, &chosen, &full);
@@ -4849,8 +4926,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     for (std::size_t q = 0; q < functors.size(); q++) {
         std::size_t chosen = 0;
         const Type *full = nullptr;
-        const std::string why = functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
+        const Type *obj = derefFunctor(p_.syntaxTree_.child(syntax::NodeId(functors[q]), 0), s);
+        const std::string why = obj != nullptr ? memberCallOn(syntax::NodeId(functors[q]), s, *calls, obj, "operator()", &chosen, &full)
+                                               : functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(functors[q]), s);
+        if (obj != nullptr && classReturned(chosen)) return ClassThroughStar;
         (*calls)[functors[q]] = chosen, (*members)[functors[q]] = full;
     }
     std::sort(heldMembers.begin(), heldMembers.end());
@@ -5481,12 +5561,13 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 p_.declarator(base, true);
             } else {
                 // The class over its own parameters, under a tag of this read alone; `C<T>` finds it while the read lasts.
-                const Packs packs(params.size());
+                const Packs packs = arity_ != nullptr ? *arity_ : Packs(params.size());
                 const std::vector<TemplateArg> args = argumentsFromBinding(params, binding, values, packs);
                 // Keyed as its own members write it: `Box<T, N>` is `Box<$T0,$P1>`, `Counted<Ns...>` is `Counted<{$T0...}>`.
                 std::vector<TemplateArg> written = args;
                 for (std::size_t i = 0; i < written.size(); i++)
-                    if (params[i].isPack) { written[i].pack.assign(1, binding[i]); written[i].expandsParam = static_cast<int>(i); }
+                    if (params[i].isPack && arity_ != nullptr) continue;     // classArity's: the pack's members
+                    else if (params[i].isPack) { written[i].pack.assign(1, binding[i]); written[i].expandsParam = static_cast<int>(i); }
                     else if (!written[i].isType) { written[i].isParam = true; written[i].paramIndex = static_cast<int>(i); }
                 const std::string tag = specializationKey(decl.name, written);
                 std::vector<Parser::PendingBody> bodies;
@@ -5513,7 +5594,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                                    ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; p->readHead_ = head; } }
                     orderBack = { &p_, p_.memberLog_, p_.nestedLogs_, p_.readHead_ };
                 if (substitute_ && outermost && door != ReadOutOfLine) {
-                    ReadHead &head = readHeads_[partial ? decl.partials[which].bodyAt : decl.afterParams];     // 3R-j
+                    ReadHead &head = readHeads_[(partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_];     // 3R-j
                     head = ReadHead();
                     p_.readHead_ = &head;
                     p_.memberLog_ = &order;
@@ -5525,7 +5606,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 if (!own.empty()) readPattern_[own] = made;
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
                 if (substitute_ && outermost && door != ReadOutOfLine) {
-                    const std::size_t key = partial ? decl.partials[which].bodyAt : decl.afterParams;
+                    const std::size_t key = (partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_;
                     readClass_[key] = made, readEnd_[key] = lastReadEnd_;
                     readOwn_[key] = own;
                     if (partial) readPartials_.insert(made);
@@ -5554,20 +5635,23 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     std::string refused;
                     // Its frame steps logged as the replay logs a member's, inside replayInlineBodies' own frame.
                     struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
-                    if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
+                    std::map<std::size_t, std::vector<FrameEvent> > shifted;     // classArity's: logged at the body, kept at its key
+                    if (substitute_ && outermost && readShift_ != 0) { shifted[bodies[b].start]; p_.bodyFrames_ = &shifted; }
+                    else if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
                     const std::size_t fnsHad = pattern.functions.size();
                     try {
                         Parser::Trial one(&p_);
                         p_.replayInlineBodies(std::vector<Parser::PendingBody>(1, bodies[b]));
-                        if (substitute_ && outermost && pattern.functions.size() > fnsHad) keepRead(bodies[b].start, pattern.functions.back());
+                        if (substitute_ && outermost && pattern.functions.size() > fnsHad) keepRead(bodies[b].start + readShift_, pattern.functions.back());
                     } catch (const SubstitutionFailure &f) {
                         refused = f.why;
                         if (f.lookup && !raise.lookup) raise = f;
                     }
                     p_.current_ = &pattern;
-                    tallyRead(door, from, refused, true, bodies[b].start);
+                    if (readShift_ != 0) readFrames_[bodies[b].start + readShift_].swap(shifted[bodies[b].start]);
+                    tallyRead(door, from, refused, true, bodies[b].start + readShift_);
                 }
-                if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, substitute_ && outermost);
+                if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, substitute_ && outermost && arity_ == nullptr);
                 tallied = door != ReadOutOfLine;
             }
         } catch (const SubstitutionFailure &f) {
@@ -5629,7 +5713,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         readDeclaration(decl, door, which);
         return;
     }
-    const std::size_t at = door == ReadPartial ? decl.partials[which].bodyAt : door == ReadOutOfLine ? decl.outOfLine[which].start :
+    const std::size_t at = door == ReadPartial ? decl.partials[which].bodyAt + readShift_ : door == ReadOutOfLine ? decl.outOfLine[which].start :
                            door == ReadAlias ? decl.aliasAt : decl.afterParams + readShift_;
     if (raise.lookup) {     // inside an outer read, that read's to raise; at top level the program's error
         readRaised_++;
@@ -5673,6 +5757,72 @@ std::size_t Templates::readArity(const TemplateDecl &decl, const Packs &packs) {
     }
     p_.syntaxTree_.forget(hadNotes);
     return readBody_.count(key) != 0 ? key : 0;
+}
+
+// R5-o: a class over one type pack whose held member bodies name it, read again for the pack's length in `packs`, as readArity
+// reads a function's: its members' bodies at the key past the template's own, the pack's members packMember. Else 0.
+std::size_t Templates::classArity(const TemplateDecl &decl, bool partial, std::size_t which, const std::vector<TemplateParam> &params, const Packs &packs) {
+    std::size_t pack = params.size();
+    for (std::size_t i = 0; i < params.size(); i++)
+        if (params[i].isPack) {
+            if (pack != params.size() || params[i].type != nullptr || params[i].isTemplate || i >= packs.size()) return 0;
+            pack = i;
+        }
+    const std::size_t start = partial ? decl.partials[which].bodyAt : decl.afterParams;
+    if (pack == params.size() || params[pack].name.empty() || p_.patternUses_ || readClass_.count(start) == 0) return 0;
+    const std::size_t key = arityKey(start, packs[pack].size());
+    if (readClass_.count(key) != 0) return key;
+    if (!arityTried_.insert(key).second) return 0;
+    Packs members(params.size());
+    for (std::size_t m = 0; m < packs[pack].size(); m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+    std::vector<std::vector<syntax::NodeId> > hadRead;
+    std::vector<long> hadTally;
+    std::vector<std::map<std::string, int> > hadUnread;
+    for (int d = 0; d < ReadDoors; d++) {
+        hadRead.push_back(declRead_[d]);
+        hadTally.push_back(declTally_[d][0]);
+        hadUnread.push_back(declUnread_[d]);
+    }
+    const std::pair<std::size_t, std::size_t> hadNotes = p_.syntaxTree_.noted();
+    const Packs *const outerArity = arity_;
+    const std::size_t outerShift = readShift_;
+    arity_ = &members, readShift_ = key - start;
+    readDeclaration(decl, partial ? ReadPartial : ReadClass, partial ? which : 0);
+    arity_ = outerArity, readShift_ = outerShift;
+    for (int d = 0; d < ReadDoors; d++) {
+        declRead_[d] = hadRead[static_cast<std::size_t>(d)];
+        declTally_[d][0] = hadTally[static_cast<std::size_t>(d)];
+        declUnread_[d] = hadUnread[static_cast<std::size_t>(d)];
+    }
+    p_.syntaxTree_.forget(hadNotes);
+    return readClass_.count(key) != 0 && readMembers_.count(key) != 0 ? key : 0;
+}
+
+// R5-o: the covered class `s` its member bodies are made under - with classArity's read of its pack's length standing last, the
+// pack's members mapped, where its bodies name the pack and that read's members are the made class's; else `s` itself.
+const Templates::Substituted &Templates::coveredFor(const Specialization &cls, const Substituted &s) {
+    const std::map<std::string, Substituted>::const_iterator had = arityCovered_.find(cls.key);
+    if (had != arityCovered_.end()) return had->second;
+    const std::map<std::string, CoveredPick>::const_iterator pick = coveredPick_.find(cls.key);
+    const std::map<std::string, TemplateDecl>::const_iterator decl = templates_.find(cls.name);
+    const Type *made = s.to.empty() ? nullptr : s.to.back();
+    std::size_t key = 0;
+    if (pick != coveredPick_.end() && decl != templates_.end() && made != nullptr && substitute_)
+        key = classArity(decl->second, pick->second.partial, pick->second.which, cls.params, cls.packs);
+    Substituted &mine = arityCovered_[cls.key];
+    mine = s;
+    if (key == 0) return mine;
+    Substituted bare = s;
+    for (std::size_t q = 0; q < cls.params.size() && q < cls.packs.size(); q++)
+        for (std::size_t m = 0; cls.params[q].isPack && m < cls.packs[q].size(); m++)
+            bare.from.push_back(p_.types_.packMember(static_cast<int>(q), m)), bare.to.push_back(cls.packs[q][m]);
+    std::map<std::string, std::string> symbols;
+    if (classMembers(key, bare, made, cls.key, pick->second.fnFrom, &symbols, pick->second.fnTo) != "equal") return mine;
+    readSymbol_.insert(symbols.begin(), symbols.end());
+    readStands(key, made, &bare);
+    bare.readShift = key - (pick->second.partial ? decl->second.partials[pick->second.which].bodyAt : decl->second.afterParams);
+    mine = bare;
+    return mine;
 }
 
 // Where a specialization's read is kept: its pack's length's (readArity), else the template's one read.
@@ -5749,6 +5899,7 @@ void Templates::holdDeclarations() {
                     const syntax::NodeId arity = arityRead(read, held->second);
                     if (arity.valid()) d = p_.syntaxTree_.differs(held->second, arity);
                 }
+                if (d == 2 && door != ReadFunction) d = classArityDiffers(read, held->second);
                 declTally_[door][1 + d]++;
                 if (door == ReadFunction && d == 2 && declShapes_.insert(p_.syntaxTree_.node(read).loc).second)
                     declShapeTrees_.push_back("read " + p_.syntaxTree_.spelled(read) + "\n-check=templates declaration shape: replayed " + p_.syntaxTree_.spelled(held->second));
@@ -5777,6 +5928,18 @@ syntax::NodeId Templates::arityRead(syntax::NodeId read, syntax::NodeId replay) 
             return body != readBody_.end() && body->second.v != read.v ? body->second : syntax::NodeId();
         }
     return syntax::NodeId();
+}
+
+// R5-o: a member of a class over a pack, read again for each pack length (classArity) - the nearest of those reads to the replay.
+int Templates::classArityDiffers(syntax::NodeId read, syntax::NodeId replay) const {
+    int d = 2;
+    for (std::map<std::size_t, syntax::NodeId>::const_iterator b = readBody_.begin(); b != readBody_.end(); ++b) {
+        if (b->second.v != read.v || b->first >= arityApart) continue;
+        for (std::map<std::size_t, syntax::NodeId>::const_iterator k = readBody_.lower_bound(b->first + arityApart);
+             k != readBody_.end() && d != 0; k = readBody_.lower_bound((k->first / arityApart + 1) * arityApart + b->first))
+            if (k->first % arityApart == b->first) d = std::min(d, p_.syntaxTree_.differs(replay, k->second));
+    }
+    return d;
 }
 
 std::string Templates::bodiesReport() const {
@@ -6153,12 +6316,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
 }
 
 // The census's name for a body whose frame is apart: its place, its symbol, and the read function's marks.
-std::string Templates::placeAt(std::size_t start) const { return p_.src_.where(p_.tokens_[start].pos) + ": "; }
+std::string Templates::placeAt(std::size_t start) const { return p_.src_.where(p_.tokens_[start % arityApart].pos) + ": "; }
 
 std::string Templates::bodyNamed(std::size_t start, const std::string &symbol) const {
     const std::map<std::size_t, std::size_t>::const_iterator f = readFnAt_.find(start);
     const Function *g = f != readFnAt_.end() ? &readFns_[f->second] : nullptr;
-    return "at " + p_.src_.where(p_.tokens_[start].pos) + " " + symbol + (g == nullptr ? " (no read)" : g->isNoexcept() ? " (noexcept" : " (") +
+    return "at " + p_.src_.where(p_.tokens_[start % arityApart].pos) + " " + symbol + (g == nullptr ? " (no read)" : g->isNoexcept() ? " (noexcept" : " (") +
            (g != nullptr && g->hasLandingPads() ? " pads" : "") + (throwsBefore_.count(start) ? " throwsBefore" : "") + (g != nullptr ? ")" : "") +
            " mayThrow=" + std::to_string(p_.mayThrow_) + ": " + apartAt_;
 }
@@ -6176,6 +6339,8 @@ void Templates::keepRead(std::size_t at, const Function &f) {
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
 void Templates::memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed) {
+    struct ShiftBack { std::size_t *at, was; ~ShiftBack() { *at = was; } } shiftBack = { &memberShift_, memberShift_ };
+    memberShift_ = s.readShift;
     const Parser::MadeBuilding building(p_);     // what membersBuilt notes, a base's constructor, madeMember notes as well
     Built reads;     // the read's members' constructors against the replay's: apart fails the unit by name
     std::vector<std::string> guards, pads;     // and its guarded members' slots and pads against the replay's
@@ -6185,10 +6350,10 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     if (!built.empty()) builtFailed_.push_back(where + ": " + built);
     std::size_t root = p_.definedBodies_.size();
     while (root-- > 0 && !(p_.syntaxFunctions_.count(p_.definedBodies_[root].v) && p_.syntaxFunctions_.at(p_.definedBodies_[root].v) == symbol)) {}
-    constantsHeld(symbol, root < p_.definedBodies_.size() ? p_.definedBodies_[root] : syntax::NodeId(), body.start);
+    constantsHeld(symbol, root < p_.definedBodies_.size() ? p_.definedBodies_[root] : syntax::NodeId(), readOf(body));
     // Where membersBuilt stopped, the body replays and its read is only held: with every guard's slot the replay lays.
     const std::size_t owed = guardsOwed(body, s);
-    std::vector<FrameEvent> read = guardedFrame(readFrames_[body.start], stops.empty() ? guards.size() : owed);
+    std::vector<FrameEvent> read = guardedFrame(readFrames_[readOf(body)], stops.empty() ? guards.size() : owed);
     if (read.empty() || replayed.empty()) { frameCensus_["member: no steps logged"]++; return; }
     if (stops.empty() && owed != guards.size()) frameCensus_["member: a guard membersBuilt did not ask (its list empty, a base's)"]++;
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
@@ -6197,18 +6362,18 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
     const bool throws = b != bound_.end() && b->second.throws;     // m8r5e11: laid alone first, for its pads, then with the wrap's slot
     if (throws && layFrame(read, std::vector<FrameEvent>(), s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
-                           &b->second).empty() && throwsWrapped(b->second, body.start, (stops.empty() ? guards.size() : owed) != 0))
+                           &b->second).empty() && throwsWrapped(b->second, readOf(body), (stops.empty() ? guards.size() : owed) != 0))
         read = guardedFrame(read, 1);
     laid.clear();
     const std::string apart = layFrame(read, replayed, s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
                                        b != bound_.end() ? &b->second : nullptr);
     frameCensus_[apart.empty() ? "member: equal" : "member: differ: " + apart + " - " + where + (apart.find("nested") == std::string::npos ? "" : " @ " + symbol)]++;
-    if (!apart.empty()) frameCensus_["member " + bodyNamed(body.start, symbol) + " (guards " + std::to_string(guards.size()) + ")"]++;
+    if (!apart.empty()) frameCensus_["member " + bodyNamed(readOf(body), symbol) + " (guards " + std::to_string(guards.size()) + ")"]++;
     const std::string place = where + ": ";     // a guarded member's frame or pads apart fail it
     if (!apart.empty() && stops.empty() && !guards.empty()) builtFailed_.push_back(place + "a guarded member's frame apart: " + apart);
     if (!apart.empty()) return;
     Specialization sp;
-    sp.start = body.start;
+    sp.start = readOf(body);
     sp.symbol = p_.lookup_.functions_[body.which].symbol;
     const std::vector<Function> &made = p_.current_->functions;
     std::size_t at = made.size();
@@ -6219,7 +6384,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     memberNamed(body, &own.back());
     if (owed != 0) own.back().setHasLandingPads(true);     // every guard the replay's assemble lays, where membersBuilt stopped too
     if (guardLaid_) own.back().setHasLandingPads(true);    // step 31b: a guarded placement new's newStorage cleanup region
-    if (throws && throwsWrapped(b->second, body.start, (stops.empty() ? guards.size() : owed) != 0)) own.back().setHasLandingPads(true);
+    if (throws && throwsWrapped(b->second, readOf(body), (stops.empty() ? guards.size() : owed) != 0)) own.back().setHasLandingPads(true);
     const std::string shell = shellApart(own.back(), made[at]);
     shellCensus_[shell.empty() ? "member: equal" : "member: differ: " + shell]++;
     const std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
@@ -6490,7 +6655,7 @@ bool Templates::throwsWrapped(const Bound &b, std::size_t start, bool guarded) c
 // [except.spec]/9's wrap the replay gives a noexcept body whose read made no pads: mayThrow_ is cleared once per replayInlineBodies
 // call, not per body, so a call in a body replayed before it wraps this one too. Its read cannot know that order: it replays.
 bool Templates::wrapInherited(const PendingBody &body) const {
-    const std::map<std::size_t, std::size_t>::const_iterator f = readFnAt_.find(body.start);
+    const std::map<std::size_t, std::size_t>::const_iterator f = readFnAt_.find(readOf(body));
     return throwsBefore_.count(body.start) != 0 && !p_.target_.microsoftNames() && f != readFnAt_.end() &&
            readFns_[f->second].isNoexcept() && !readFns_[f->second].hasLandingPads();
 }
@@ -6504,8 +6669,10 @@ bool Templates::madeMember(const PendingBody &body) {
     if (m == memberMade_.end() || body.which >= p_.lookup_.functions_.size() || p_.lookup_.functions_[body.which].symbol != m->second.first) return false;
     const Substituted s = m->second.second;
     memberMade_.erase(m);
+    struct ShiftBack { std::size_t *at, was; ~ShiftBack() { *at = was; } } shiftBack = { &memberShift_, memberShift_ };
+    memberShift_ = s.readShift;
     Specialization sp;
-    sp.start = body.start;
+    sp.start = readOf(body);
     sp.symbol = p_.lookup_.functions_[body.which].symbol;
     const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
     const int startAlign = p_.frameAlign_;
@@ -6550,9 +6717,10 @@ void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
     const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(sp.key);
     if (!substitute_ || checkBodies_ || c == coveredClass_.end() || body.which >= p_.lookup_.functions_.size()) return;
     Bound made;
-    if (memberShape(sp, body, c->second, &made).compare(0, 8, "covered:") != 0) return;
+    const Substituted &s = coveredFor(sp, c->second);
+    if (memberShape(sp, body, s, &made).compare(0, 8, "covered:") != 0) return;
     bound_[p_.lookup_.functions_[body.which].symbol] = made;
-    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, c->second);
+    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, s);
 }
 
 // R5 (m8r5k8): foldUnder's operators over constantOf's leaves and int literals, each value in int; a `sizeof` leaf is unsigned,
@@ -6604,7 +6772,7 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
     const Type *r = body.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[body.which].returns : nullptr;
     if (r == nullptr || p_.dependentType(r) || !r->unqualified()->isInteger()) return no + "a return type other than an integer";
     const syntax::Tree &st = p_.syntaxTree_;
-    const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(body.start);
+    const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(readOf(body));
     const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
     if (fn == readBody_.end() || b == bound_.end()) return no + "no bound read";
     std::uint32_t n = st.node(fn->second).count;
@@ -7150,7 +7318,8 @@ void Templates::instantiatePending() {
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
                     Bound made;
-                    const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key) : memberShape(specializations_[i], now[b], c->second, &made);
+                    const std::string why = c == coveredClass_.end() ? "replayed: its class replayed: " + classWhy(specializations_[i].key)
+                                          : memberShape(specializations_[i], now[b], coveredFor(specializations_[i], c->second), &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
                         if (checkBodies_ && readBody_.count(now[b].start) != 0)     // m8r5e62: by the read body's site
@@ -7162,7 +7331,7 @@ void Templates::instantiatePending() {
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
                     if (checkBodies_) memberFrames[now[b].start], replayCensus_["member: beside a replay, under -check=templates"]++;
-                    else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, c->second);
+                    else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, coveredFor(specializations_[i], c->second));
                 }
                 if (!outsideNow.empty()) memberCensus_["replayed: a member defined out of line"] += static_cast<int>(outsideNow.size());
             }
@@ -7209,7 +7378,7 @@ void Templates::instantiatePending() {
                 p_.bodyFrames_ = framesBack.was;
                 membersSeen_ = &seen;
                 for (std::size_t b = 0; b < now.size(); b++)
-                    if (memberFrames.count(now[b].start) != 0) memberFrame(now[b], c->second, memberFrames[now[b].start]);
+                    if (memberFrames.count(now[b].start) != 0) memberFrame(now[b], coveredFor(sp, c->second), memberFrames[now[b].start]);
                 membersSeen_ = nullptr;
                 // And the ones written outside it, which need no owner: the
                 // tokens say `Box<T>::get`, so with T bound the ordinary
@@ -8477,6 +8646,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
         if (held.empty() || held == "equal") {      // the read class standing for the replay's, as classMembers holds it
             coveredClass_[tag] = s;
             readStands(start, made, &coveredClass_[tag]);
+            coveredPick_[tag] = CoveredPick{ partial, which, fnFrom, p_.lookup_.functions_.size() };
             skip = classSkip(start, tag, bodies, decl.name, typedefsFrom);
             classCensus_["skip: " + skip]++;
             classCensus_["skip, member bodies: " + skip] += static_cast<int>(bodies.size());
@@ -9967,7 +10137,7 @@ std::string Templates::classLaid(const Type *read, const Substituted &s, const T
 
 // Slice 3b: the read's member functions under `s`, the read class standing for `made`, held against the replay's under `tag`.
 std::string Templates::classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
-                                    std::map<std::string, std::string> *symbols) const {
+                                    std::map<std::string, std::string> *symbols, std::size_t fnTo) const {
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator r = readMembers_.find(start);
     if (r == readMembers_.end()) return "differ: no member functions kept from the read";
     // A data member of class type or a base over the parameters (slice 3o): completeClass's under the binding, not the read's.
@@ -9980,7 +10150,7 @@ std::string Templates::classMembers(std::size_t start, Substituted s, const Type
     }
     readStands(start, made, &s);
     std::vector<const Signature *> theirs, mine;
-    for (std::size_t f = fnFrom; f < p_.lookup_.functions_.size(); f++)
+    for (std::size_t f = fnFrom; f < p_.lookup_.functions_.size() && f < fnTo; f++)
         if (p_.lookup_.functions_[f].owner == tag && (specials || !p_.lookup_.functions_[f].implicit)) theirs.push_back(&p_.lookup_.functions_[f]);
     for (const Signature &a : r->second.second) if (specials || !a.implicit) mine.push_back(&a);
     const std::string &readTag = r->second.first;
@@ -10121,16 +10291,17 @@ void Templates::keepNested(const std::vector<MemberRecord> &order, const std::st
             const std::string &name = r.nestedNames[i].first, tag = readTag + "::" + name;
             const Type *read = p_.lookup_.findTypedef(p_.tagKey("struct", tag));
             if (read == nullptr || !read->isStructOrUnion() || read->tag() != tag) continue;     // the census's absent
-            readClass_[n.first] = read, readEnd_[n.first] = n.second;
-            std::pair<std::string, std::vector<Signature> > &kept = readMembers_[n.first];
+            const std::size_t at = n.first + readShift_;
+            readClass_[at] = read, readEnd_[at] = n.second;
+            std::pair<std::string, std::vector<Signature> > &kept = readMembers_[at];
             kept.first = tag, kept.second.clear();
             for (std::size_t f = functionsFrom; f < p_.lookup_.functions_.size(); f++)
                 if (p_.lookup_.functions_[f].owner == tag) kept.second.push_back(p_.lookup_.functions_[f]);
-            std::vector<std::pair<PendingBody, std::string> > &mine = readBodies_[n.first];
+            std::vector<std::pair<PendingBody, std::string> > &mine = readBodies_[at];
             mine.clear();
             for (const std::pair<PendingBody, std::string> &h : held) if (h.first.start > n.first && h.first.start < n.second) mine.push_back(h);
-            readTypedefs_[n.first] = memberTypedefs(tag, name, typedefsFrom);
-            std::vector<MemberRecord> &own = readOrder_[n.first];
+            readTypedefs_[at] = memberTypedefs(tag, name, typedefsFrom);
+            std::vector<MemberRecord> &own = readOrder_[at];
             own.swap(logs[n.first]);
             keepNested(own, tag, logs, mine, functionsFrom, typedefsFrom);
         }
@@ -10278,7 +10449,9 @@ bool Templates::classDeclares(const Type *c, const std::string &written) const {
 // Step 2's census: a held member body of a covered class, the function path's shape test under the class's binding; `this` and
 // the class's own members wait for the made class, so a body reaching them replays by name.
 std::string Templates::memberShape(const Specialization cls, const PendingBody &body, const Substituted &s, Bound *made) {
-    const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(body.start);
+    struct ShiftBack { std::size_t *at, was; ~ShiftBack() { *at = was; } } shiftBack = { &memberShift_, memberShift_ };
+    memberShift_ = s.readShift;
+    const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
@@ -10324,7 +10497,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         }
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
-    const std::vector<FrameEvent> &steps = readFrames_[body.start];
+    const std::vector<FrameEvent> &steps = readFrames_[readOf(body)];
     // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
     Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;

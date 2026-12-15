@@ -265,7 +265,8 @@ public:
                          std::map<int, std::string> templates;     // a template template parameter's index: the template bound
                          std::vector<std::pair<const Type *, const Type *> > needed;     // ids its door made at first need: the map's
                          std::vector<const Type *> valueTypes;     // 3R-h: a class value parameter's declared type, by index
-                         const FoldLeaf *leaf = nullptr; };     // 3R-f: the id step's values folded through it (foldArg's `wide`)
+                         const FoldLeaf *leaf = nullptr;
+                         std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
     // none and why counted); under the check held against the replay's ids after it (`replayed`: it succeeded). Counted in `valueReport_`.
     void valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
@@ -366,13 +367,15 @@ public:
     std::size_t fixedTemporary(syntax::NodeId call) const;     // `E(a)`, E no binding changes: the read's constructor
     std::size_t fixedStaticCall(syntax::NodeId call) const;     // `C::f(a)`, C no binding changes: the read's function
     const Type *overReadObject(syntax::NodeId member, const Substituted &s);     // `a.m`'s, `a` of a class read over the parameters
-    const Type *pointerMemberCallee(syntax::NodeId call, const Substituted &s) const;     // `o.fp(x)`'s function type (R5, m8r5e16)
+    const Type *pointerCallee(syntax::NodeId call, const Substituted &s) const;     // `o.fp(x)`'s function type (R5, m8r5e16)
     // [expr.cond]/7: `c ? p : 0` - the pointer arm's type when the other is a literal 0 or a nullptr_t, else null (m8r5e18).
     static const Type *pointerBesideNull(const syntax::Tree &st, syntax::NodeId cond, const Type *x, const Type *y);
     static bool zeroLiteral(const syntax::Tree &st, syntax::NodeId id);     // an integer literal whose value is 0
     const Type *memberObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) const;     // `o.b.m`'s (R5-b)
     const Type *heldMemberObject(syntax::NodeId member, const Substituted &s) const;     // `m.f`, m a data member through implicit this
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
+    const Type *derefFunctor(syntax::NodeId callee, const Substituted &s);
+    bool classReturned(std::size_t f) const;     // `(*p)(x)`: p's class under the binding (R5-o)
     const Type *castObjectClass(syntax::NodeId member, const Substituted &s);     // `static_cast<N<V> *>(p)->m`'s, made at need (R5-b)
     bool constThisCast(syntax::NodeId member) const;     // `const_cast<C *>(this)->m` (m8r5e78)
     const Type *arrowObjectClass(syntax::NodeId member, const Substituted &s);
@@ -533,7 +536,16 @@ public:
     static const std::size_t arityApart = static_cast<std::size_t>(1) << 40;
     static std::size_t arityKey(std::size_t start, std::size_t n) { return start + (n + 1) * arityApart; }
     std::size_t readArity(const TemplateDecl &decl, const Packs &packs);
+    // R5-o: a class over a type pack whose held bodies expand it, read again for one length (a member's body read at its key)
+    std::size_t classArity(const TemplateDecl &decl, bool partial, std::size_t which, const std::vector<TemplateParam> &params, const Packs &packs);
+    struct CoveredPick { bool partial; std::size_t which, fnFrom, fnTo; };     // a covered class's partial and its own functions
+    std::map<std::string, CoveredPick> coveredPick_;
+    std::map<std::string, Substituted> arityCovered_;     // by tag: coveredFor's
+    const Substituted &coveredFor(const Specialization &cls, const Substituted &s);
+    std::size_t memberShift_ = 0;     // while a member body of such a class is made: its read's key past the template's own
+    std::size_t readOf(const PendingBody &body) const { return body.start + memberShift_; }
     syntax::NodeId arityRead(syntax::NodeId read, syntax::NodeId replay);
+    int classArityDiffers(syntax::NodeId read, syntax::NodeId replay) const;
     std::size_t readAt(const Specialization &sp) const;
     const Packs *arity_ = nullptr;
     std::size_t readShift_ = 0;
@@ -555,7 +567,7 @@ public:
     // Slice 3b: the read class's member functions, specials among them, as the read declared them, with the read's tag.
     std::map<std::size_t, std::pair<std::string, std::vector<Signature> > > readMembers_;
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
-                             std::map<std::string, std::string> *symbols) const;     // symbols: each read member's to the replay's
+                             std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
     const std::string &symbolUnder(const std::string &symbol) const;     // readSymbol_'s for a read member's, else `symbol`
     bool overRead(const Substituted &s, const Type *t) const;     // a class the read named over its parameter, the map lacks

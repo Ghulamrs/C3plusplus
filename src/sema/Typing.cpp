@@ -141,7 +141,7 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
 
 bool Typer::pointerCall(const Parser &p, const std::string &binding, syntax::NodeId id) {
     return !binding.empty() && p.syntaxTree_.node(id).kind == syntax::Kind::Call &&
-           p.tmpl_.pointerMemberCallee(id, p.tmpl_.bound_.at(binding).s) != nullptr;
+           p.tmpl_.pointerCallee(id, p.tmpl_.bound_.at(binding).s) != nullptr;
 }
 
 // `&C<T>::f` under a binding: the function's address, recorded as the parser's functionAddress records it.
@@ -216,7 +216,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     }
     const Resolution chosen = boundCall(id);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-    if (pointerCall(p_, binding_, id)) r = p_.resolutions_.end();     // `o.fp(x)`: through the pointer, by the rule (Templates::pointerMemberCallee)
+    if (pointerCall(p_, binding_, id)) r = p_.resolutions_.end();     // `o.fp(x)`: through the pointer, by the rule (Templates::pointerCallee)
     if (chosen.what != Resolution::None) {
         tree_.setResolution(t, chosen);
     } else if (r == p_.resolutions_.end() && boundMembers_.count(id.v) != 0) {
