@@ -93,7 +93,9 @@ isdigit, close, getpid and one-case natives; two units. Owed: Windows (cl's buil
 
 ## 2026-12-15, lane m8vm5: two units, terminate, `__dynamic_cast`, small natives
 
-THE MEASURE: see the handover line below (1128 at 00adecf4) / 1176, differ 0 (wrong 0, traps 0). x86_64-linux, g++.
+THE MEASURE: 1129 equal under -run / 1176 (1111 before), differ 0 (wrong 0, traps 0), 47 refused by reason (long
+double 10; a vtable this unit does not define 7; sscanf 3; the rest two cases or one). x86_64-linux, g++, 7985e161.
+src/vm compiles under cxx3 (tools/self-host lists it; stage 0 104 of 104).
 
 - **Open question 2, decided: `cxx3 -run a.cpp b.cpp` links its units in the VM, by symbol**, as run.sh links
   `<case>.part.cpp` into the program. Each job keeps its -O0 module and its TypeTable (Driver::runUnits_); after the
@@ -108,7 +110,7 @@ THE MEASURE: see the handover line below (1128 at 00adecf4) / 1176, differ 0 (wr
   base found twice and a virtual base are refused by name.
 - A `thread_local` reached directly is its global (one thread); through the ABI's wrapper stays refused.
 - Natives: the `<ctype.h>` twelve (the host's answers), close(2), getpid, `_Exit`, atoi/atol/atoll, labs, trunc,
-  sched_yield.
+  sqrt, round, floor, ceil, fabs, sched_yield, nothrow new (null past the heap); malloc or new past the heap refused.
 
 Left: long double 10 (refused); a vtable this unit does not define 7; sscanf/scanf and the file and POSIX natives;
 dynamic exception specifications (`$spec`) 4; a void pointer caught 2; thread_local through a wrapper 2;
