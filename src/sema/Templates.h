@@ -436,6 +436,8 @@ public:
     std::vector<std::uint32_t> *castsHeld_ = nullptr;     // R5-h step 30: `(T *)f(n)` held until f is chosen (R5-e: `T(f(n))` too)
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *arrowsHeld_ = nullptr;     // the function door's Bound::arrows
     std::map<std::uint32_t, std::pair<long long, const Type *> > *enumeratorsHeld_ = nullptr;     // and its Bound::enumerators
+    std::map<std::uint32_t, const Type *> *plainsHeld_ = nullptr;     // and its Bound::plains
+    bool plainTemporaryClass(const Type *cls) const;     // `C()` its zeroed bytes, the parser's plain temporary
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *convertsHeld_ = nullptr;     // m8r5k29: the function door's Bound::converts
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *returnsConverted_ = nullptr;     // m8r5e82: either door's, a return's constructor
     std::string classCast(const Type *v, const Type *to, syntax::NodeId operand);     // `(bool)a` by a's conversion function
@@ -570,7 +572,8 @@ public:
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > arrows;     // `it->m`: the operand's operator->
                    std::map<std::uint32_t, std::pair<long long, const Type *> > enumerators;     // `T::e`: an enumerator of the bound class
                    std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
-                   std::map<std::uint32_t, std::size_t> addresses; };     // `&C<T>::f`: the static member function named, by the name and its `&`
+                   std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
+                   std::map<std::uint32_t, const Type *> plains; };     // `C<T>()` of a class no constructor builds, by the call and its callee
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);

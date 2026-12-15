@@ -17355,5 +17355,6 @@ copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()
 (an `auto` local from `*p`, `p[i]` or `std::move` of one whose element is a scalar, sort's pivot and swap), 351 at e6280094
 (`a[i] == b[i]` over a class's operator[] giving a scalar, vector's `==` and `<`), 348 at 038fa0a4 (an operator over a class
 member of another template than its object's, pair's `a.first < b.first` over strings; a pair of pairs stays the replay's),
-342 at the next (a `switch` over no template parameter, each label a literal or an enumerator the read folds, floatingArith
-and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's).
+342 at 52b5aeaa (a `switch` over no template parameter, each label a literal or an enumerator the read folds, floatingArith
+and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at the next (`C<T>()` of a
+class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`).

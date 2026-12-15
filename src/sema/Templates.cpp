@@ -890,7 +890,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     convertsHeld_ = returnsConverted_ = &made.converts;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
     std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
-    arrowsHeld_ = &made.arrows, enumeratorsHeld_ = &made.enumerators;
+    std::map<std::uint32_t, const Type *> *const outerPlains = plainsHeld_;
+    arrowsHeld_ = &made.arrows, enumeratorsHeld_ = &made.enumerators, plainsHeld_ = &made.plains;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
@@ -898,7 +899,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
-    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators;
+    convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string inPlace = inPlaceReturns(read->second, made.s, &made);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
@@ -910,7 +911,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (trailing && ret != p_.declaredReturns_.end() && ret->second != nullptr && unnotedOperand(ret->second->unqualified()->dependentExpr()))
         return *why = "replayed: a trailing 'decltype' over a sizeof, cast or qualified name, which the read notes in other parts", false;
     const Specialization outer = sp;     // `sp` may move
+    plainsHeld_ = &made.plains;     // a requested call's arguments: a plain class's temporary among them
     const std::string asked = requestAll(outer, &requests, made.s, &made.calls, &needing);
+    plainsHeld_ = outerPlains;
     if (!asked.empty()) return *why = "replayed: " + asked, false;
     const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
     if (!placed.empty()) return *why = "replayed: " + placed, false;
@@ -1267,6 +1270,10 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
         const std::map<std::uint32_t, std::size_t>::const_iterator made = calls != nullptr ? calls->find(a.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
         const Type *t = nullptr;
+        if (plainsHeld_ != nullptr && st.node(a).kind == syntax::Kind::Call && plainsHeld_->count(a.v) != 0) {
+            argTypes->push_back(plainsHeld_->at(a.v));     // R5: `__sort_less<T>()`, a class prvalue of its zeroed bytes
+            continue;
+        }
         if (temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && made != calls->end() && boundTemporary(made->second) != nullptr) {
             const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
             for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
@@ -1898,6 +1905,14 @@ Templates::Ranking Templates::convertingRanking(const Type *cls, const std::vect
     return Ranking::over(&zeros).withOwnLoser().withTemplatesMade(made);
 }
 
+// R5: a class whose `C()` is its zeroed bytes - no constructor, destructor, vptr or virtual base, no member a constructor builds -
+// the parser's plain temporary (Lowering::plainTemporary).
+bool Templates::plainTemporaryClass(const Type *cls) const {
+    return cls->isStructOrUnion() && cls->kind() != Kind::Union && cls->isComplete() && !cls->polymorphic() && !cls->hasVirtualBase() &&
+           !cls->hasDestructor() && !cls->nonTrivialCopy() && p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) == nullptr &&
+           !p_.constructedClass(cls) && !p_.needsConstruction(cls);
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1914,6 +1929,11 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (fixedTemporary(call) != Parser::PendingBody::npos()) f = &p_.lookup_.functions_[fixedTemporary(call)];     // [temp.nondep]: the read's
+    else if (st.node(call).count == 1 && plainsHeld_ != nullptr && plainTemporaryClass(cls)) {     // R5: `__sort_less<T>()`, zeroed
+        (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = cls;
+        *chosen = static_cast<std::size_t>(-1);
+        return true;
+    }
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, convertingRanking(cls, argTypes, call, zeros))).empty() && f == nullptr)
@@ -3263,6 +3283,7 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         else if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
         if (why == DeducedCall) why = "a call a function template answers over a call the walk held, which its requests have passed";
         if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
+        if (chosen == static_cast<std::size_t>(-1)) continue;     // a plain class's temporary (plainsHeld_)
         (*calls)[id.v] = (*calls)[callee.v] = chosen;
         if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
     }
@@ -4512,7 +4533,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                         continue;
                     }
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
-                    (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
+                    if (chosen != static_cast<std::size_t>(-1)) (*calls)[id.v] = (*calls)[p_.syntaxTree_.child(id, 0).v] = chosen;
                     continue;
                 }
                 why = dependentCall(id, s, *calls, &chosen);
@@ -4683,6 +4704,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         asked = asked || std::find(pointerCalls.begin(), pointerCalls.end(), id.v) != pointerCalls.end();
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end() ||
                 std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();
+        asked = asked || (plainsHeld_ != nullptr && plainsHeld_->count(id.v) != 0);     // a plain class's temporary and its callee
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         const auto scope = n.kind == Kind::Name && r == p_.resolutions_.end() ? p_.scopedStatics_.find(id.v) : p_.scopedStatics_.end();
@@ -10241,7 +10263,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerReturned = returnsConverted_;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
     std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
-    returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators;
+    std::map<std::uint32_t, const Type *> *const outerPlains = plainsHeld_;
+    returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators, plainsHeld_ = &made->plains;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
@@ -10250,7 +10273,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding,
     returnsConverted_ = outerReturned;
-    arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators;
+    arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string inPlace = inPlaceReturns(read->second, s, made);
     if (!inPlace.empty()) return "replayed: " + inPlace;
@@ -10278,7 +10301,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (std::size_t q = 0; q < requests.size(); q++)
         if (own == nullptr || !own->isStructOrUnion() || classDeclares(own, p_.syntaxTree_.text(p_.syntaxTree_.child(requests[q], 0))))
             return "replayed: a function template's call its class's member of the name may hide";
+    plainsHeld_ = &made->plains;
     const std::string asked = requestAll(cls, &requests, s, &made->calls, &needing);
+    plainsHeld_ = outerPlains;
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
     // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap, which madeWithoutReplay lays (Itanium).
     for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
