@@ -43,3 +43,29 @@ src/vm). Owed: Windows (cl's build of src/vm).
 Left: the measure's rest - stub typeinfo data, the exception path, the exception path, vtables and RTTI data (from the
 generators' tables, not UnitData), varargs, the natives the refusal list names; `make test` wiring once the
 measure is recorded; Windows (cl's build of src/vm) owed.
+
+## 2026-12-15, lane m8vm3: exceptions, the runtime's data, vm.sh in make test
+
+THE MEASURE: 1003 equal under -run / 1176 (694 before), differ 1 (a trap: default-argument-template-id, "an access
+outside memory in 'main'", not found in the hour), 172 refused by reason (a class's vtable 99; long double 10;
+`__cxa_pure_virtual` 9; varargs 9; two units 7; natives the rest). x86_64-linux, g++, a7d433fb over main 4193650e.
+
+- The runtime's data the unit names and does not define is stubbed: `_ZTVN10__cxxabiv1*` (18 words, each slot a
+  function the VM refuses by name), a builtin's or a pointer's `_ZTI` (its vtable, its `_ZTS`, a pointer's qualifier
+  flags and pointee), `_ZTS` (the name). A class's `_ZTI` defined elsewhere gets a vtable of no known kind: refused.
+- A class's own vtable (`addr @_ZTV...`) is refused by name: virtual dispatch through the VM trapped on 50 cases
+  (a call through a pointer that is no function) - owed, the next slice's first item.
+- `__cxa_guard_acquire`/`release`/`abort`; main gets argc 1 and argv {"a.out", 0} (the conditional cases read argc).
+- Itanium exceptions: an `invoke` is a call then its normal edge; each pad block's `catchpad`/`cleanuppad` is a `Pad`
+  (its two parameters, its type_info chain with selector indices, cleanup or not). `__cxa_throw`/`__cxa_rethrow`
+  search the frames for a handler first (none: refused as std::terminate), then unwind to the first pad that lands -
+  a type matched (exact, a public non-virtual base through si/vmi type_info, a pointer's pointee and qualifiers) or a
+  cleanup with selector 0; `_Unwind_Resume` unwinds on with no search. begin/end_catch count the catches, the
+  exception's destructor run at the last end unless rethrown. A filter (`$spec`), a void pointer, a virtual base and
+  nullptr as a pointer are refused by name.
+- tests/vm.sh is in `make test`: a differ fails it, and tests/vm.ceiling's equal count may only rise (VM_RECORD=1).
+  An output with no final newline is compared as it is (grep had added one).
+
+Gates on Linux at a7d433fb: make -Werror; run.sh 1554 passed, 0 failed; emit.sh 0 of 4675 changed against main's
+golden; make comments 0; memory-gate lower; exclusions 0 uncited, 0 stale. vm.sh FAILS on the one trap above (make
+test with it). Owed: Windows (cl's build of src/vm).
