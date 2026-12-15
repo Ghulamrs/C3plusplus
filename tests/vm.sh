@@ -23,7 +23,8 @@ one() {
   # The program's stderr joins its stdout, as run.sh reads a program; the compiler's own lines are taken out.
   ( ulimit -t 20 2>/dev/null; $CXX1 -nologo $flags -O0 -run "$src" > "$OUT/$base.all" 2>&1 < /dev/null )
   st=$?
-  grep -a -v -- "^$CXX1: " "$OUT/$base.all" > "$OUT/$base.out"
+  # grep would end an unfinished last line: the program's bytes are kept as they are where the compiler said nothing.
+  if grep -a -q -- "^$CXX1: " "$OUT/$base.all"; then grep -a -v -- "^$CXX1: " "$OUT/$base.all" > "$OUT/$base.out"; else cp "$OUT/$base.all" "$OUT/$base.out"; fi
   if grep -a -q -- '-run: not run: ' "$OUT/$base.all"; then
     echo "refused $(grep -a -- '-run: not run: ' "$OUT/$base.all" | head -1 | sed 's/.*-run: not run: //')" > "$OUT/$base.verdict"
     return

@@ -56,7 +56,7 @@ void put(std::vector<std::uint8_t> &d, long long at, int size, unsigned long lon
 // The runtime's own data, 0 for a symbol that is none: a vtable of 16 slots, each a function the VM refuses by name; a
 // builtin's type_info (its vtable, its name); a type's name.
 long long Translator::stub(const std::string &sym) {
-    if (sym.compare(0, 4, "_ZTV") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
+    if (sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
     if (const std::uint64_t had = img.stub(sym)) return static_cast<long long>(had);
     std::vector<std::uint8_t> &d = img.data;
     const std::string name = sym.substr(4);
