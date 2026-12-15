@@ -59,7 +59,7 @@ private:
         f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < files.size() ? files[static_cast<std::size_t>(p.file)] : std::string();
         out_.push_back(f);
     }
-    void names(NodeId id, std::multiset<std::string> &used) const;
+    void names(NodeId id, std::set<std::string> &used) const;
     void locals(NodeId id, std::vector<NodeId> &out) const;
     void statements(NodeId id);
     bool throws(NodeId id) const;
@@ -72,7 +72,7 @@ private:
     std::string name_;
 };
 
-void Checker::names(NodeId id, std::multiset<std::string> &used) const {
+void Checker::names(NodeId id, std::set<std::string> &used) const {
     if (t_.node(id).kind == Kind::Name) used.insert(t_.text(id));
     for (std::uint32_t i = 0; i < t_.node(id).count; ++i) names(t_.child(id, i), used);
 }
@@ -145,7 +145,7 @@ void Checker::function(NodeId fn) {
     name_ = t_.text(fn);
     std::vector<NodeId> params;
     NodeId body;
-    std::multiset<std::string> used;
+    std::set<std::string> used;
     for (std::uint32_t i = 0; i < n.count; ++i) {
         const NodeId c = t_.child(fn, i);
         const Kind k = t_.node(c).kind;
