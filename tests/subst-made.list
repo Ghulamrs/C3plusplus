@@ -232,3 +232,5 @@ template-subst-meminit-pair-copy x86_64-linux 30 member: substituted with no rep
 template-subst-meminit-pair-copy x86_64-windows 30 member: substituted with no replay
 template-subst-pack-forward-call x86_64-linux 12 member: substituted with no replay
 template-subst-pack-forward-call x86_64-windows 12 member: substituted with no replay
+template-subst-forward-class-ref x86_64-linux 6 member: substituted with no replay
+template-subst-forward-class-ref x86_64-windows 6 member: substituted with no replay

@@ -17367,4 +17367,5 @@ as a loser with its templates made), 258 at the next (a class over a pack read a
 specializations ask, its members forwarding the pack to a function object through `*p` or through a function pointer held in
 a local, a parameter or a data member: std::function's model and its call, scalars only; a function object through `*`
 returning a class stays the replay's. A pack member's declaration read by plain -check=templates is its pattern, so the
-case's class-members and partial-members shapes are recorded at 5 and 1; under -templates=subst the read per length matches).
+case's class-members and partial-members shapes are recorded at 5 and 1; under -templates=subst the read per length matches), 241 at the next (`std::forward<A>(x)` over an A that is a reference
+to a class, an lvalue returned as `std::move`'s xvalue is: the deduced call made, its reference binding the local).
