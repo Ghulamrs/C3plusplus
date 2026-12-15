@@ -1,5 +1,7 @@
 #include "Vm.h"
 
+#include "../Abi.h"
+
 #include <cstring>
 #include <map>
 
@@ -357,10 +359,10 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     if (at.valid() && T(at).isX87(target)) { refuse("a long double argument"); goto next; }
                     k.object = at.valid() && T(at).isStructOrUnion(); k.size = k.object ? static_cast<std::uint32_t>(T(at).size(target)) : 0;
                     k.copyAt = -1;
-                    const std::size_t p = n - first - (c.hasThis ? 1 : 0);
-                    if (c.signature.valid() && n >= first + (c.hasThis ? 1 : 0) && p < T(c.signature).params().size()) {
+                    const std::size_t p = n - first;      // the signature's parameters count `this`, as the selector reads them
+                    if (c.signature.valid() && p < T(c.signature).params().size() && at.valid() && T(at).isPointer()) {
                         const Type &pt = *T(c.signature).params()[p];
-                        if (pt.isStructOrUnion() && !pt.isMemberFunctionPointer() && !pt.nonTrivialCopy()) {     // the callee's own copy
+                        if (pt.isStructOrUnion() && !pt.isMemberFunctionPointer() && !Abi::passedByAddress(pt, target)) {     // the callee's own copy
                             k.object = 1; k.size = static_cast<std::uint32_t>(pt.size(target));
                             k.copyAt = slot(pt.size(target), pt.align(target));
                         }
