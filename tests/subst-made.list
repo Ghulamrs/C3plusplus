@@ -222,3 +222,5 @@ template-written-list-read-once x86_64-windows 3 substituted with no replay
 template-written-list-read-once x86_64-windows 5 class: made from the read with no replay
 template-subst-plain-temporary x86_64-linux 24 substituted with no replay
 template-subst-plain-temporary x86_64-windows 24 substituted with no replay
+template-subst-bool-argument x86_64-linux 4 member: substituted with no replay
+template-subst-bool-argument x86_64-windows 4 member: substituted with no replay

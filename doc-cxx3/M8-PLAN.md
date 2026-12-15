@@ -17356,5 +17356,6 @@ copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()
 (`a[i] == b[i]` over a class's operator[] giving a scalar, vector's `==` and `<`), 348 at 038fa0a4 (an operator over a class
 member of another template than its object's, pair's `a.first < b.first` over strings; a pair of pairs stays the replay's),
 342 at 52b5aeaa (a `switch` over no template parameter, each label a literal or an enumerator the read folds, floatingArith
-and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at the next (`C<T>()` of a
-class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`).
+and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at d2a7c81b (`C<T>()` of a
+class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`), 329 at the next
+(`true`, `false` and `nullptr` passed as prvalues to a class temporary, `found(a[0], true)`; the gain is in the suite only).
