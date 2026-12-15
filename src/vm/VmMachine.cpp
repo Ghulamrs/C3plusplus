@@ -431,6 +431,11 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZSt13set_terminatePFvvE") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
     else if (sym == "_ZSt14set_unexpectedPFvvE") { need(1); ret = unexpectedHandler; unexpectedHandler = args[0]; }
     else if (sym == "_ZSt15set_new_handlerPFvvE") { need(1); ret = newHandler; newHandler = args[0]; }
+    else if (sym == "_ZSt15get_new_handlerv") ret = newHandler;
+    else if (sym == "_ZSt13get_terminatev") ret = terminateHandler;
+    else if (sym == "labs" || sym == "llabs") { need(1); const long long v = sext(args[0], kinds[0].w); ret = mask(static_cast<std::uint64_t>(v < 0 ? -v : v), kinds[0].w); }
+    else if (sym == "trunc") { need(1); if (kinds[0].fl != 8) refuse("trunc of a value not a double"); ret = ofD(std::trunc(asD(args[0]))); }
+    else if (sym == "sched_yield") ret = 0;
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
     else return false;
