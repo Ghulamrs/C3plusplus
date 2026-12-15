@@ -17359,5 +17359,7 @@ member of another template than its object's, pair's `a.first < b.first` over st
 and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at d2a7c81b (`C<T>()` of a
 class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`), 329 at 953feb91
 (`true`, `false` and `nullptr` passed as prvalues to a class temporary, `found(a[0], true)`; the gain is in the suite only),
-329 at the next (`C(x)` cast to a class another template's member names, its temporary built by the constructor the read
-picks; unordered_set's insert next needs `!=` over a converted operand, so the gain is in the suite only).
+329 at 19ad4936 (`C(x)` cast to a class another template's member names, its temporary built by the constructor the read
+picks; the gain is in the suite only), 304 at the next (a prvalue of another class converted by `C(const D &)`, its constructor
+templates made first: `at != t_.end()`, `const_iterator at = t_.find(k)` and `const_iterator(t_.insertNew(k))`, unordered_set's
+insert).

@@ -917,9 +917,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!asked.empty()) return *why = "replayed: " + asked, false;
     const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
     if (!placed.empty()) return *why = "replayed: " + placed, false;
-    needing_ = &needing;     // a held temporary's arguments need their classes as the walk's did
+    needing_ = &needing, returnsConverted_ = &made.converts;     // a held temporary's arguments need their classes as the walk's did
     const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
-    needing_ = outerNeeding;
+    needing_ = outerNeeding, returnsConverted_ = outerReturned;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     const std::string pass = passedAfter(made.calls, passes);
     if (!pass.empty()) return *why = "replayed: " + pass, false;
@@ -1960,6 +1960,20 @@ const Type *Templates::classCastTarget(syntax::NodeId id, const Substituted &s) 
     return to != nullptr && !p_.dependentType(to) && !to->isReference() && to->isStructOrUnion() ? to->unqualified() : nullptr;
 }
 
+// `C(d)`, `C x = d`, `c != d` of a prvalue d of another class D with no destructor: C's public non-explicit `C(const D &)`, its
+// constructor templates made first as the replay's conversion makes them; only in a door's walk, as convertingRanking's.
+std::string Templates::prvalueConverted(const Type *cls, const Type *from, syntax::NodeId at, const std::string &what, const Signature **f) {
+    if (returnsConverted_ == nullptr || from->hasDestructor()) return what + ", which the lowering does not build";
+    const std::vector<const Type *> one(1, from);
+    instantiateConstructorTemplates(cls, one, p_.syntaxTree_.node(at).loc);
+    const std::string why = constructorFor(cls, one, what, f, Ranking::over(nullptr).withTemplatesMade(true));
+    if (!why.empty()) return why;
+    if (*f == nullptr || (*f)->isExplicit || (*f)->params.size() != 1 || !(*f)->params[0]->isReference() || !(*f)->params[0]->referent()->isConst() ||
+        (*f)->params[0]->referent()->unqualified() != from)
+        return what + ", by a constructor other than a public `C(const D &)`";
+    return std::string();
+}
+
 // R5: such a cast's temporary, built by the converting constructor constructorFor chooses for its operand (Typer::boundCall's Temporary).
 std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = classCastTarget(id, s);
@@ -1968,9 +1982,17 @@ std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &
     std::string why;
     if (cls->kind() == Kind::Union || !cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase())
         return "a cast to a union, a polymorphic class or one with a virtual base";
-    if (!(why = callArgTypes(id, s, &calls, &argTypes, 0, true)).empty()) return "a cast to a class: " + why;
-    if (!(why = constructorFor(cls, argTypes, "a cast to a class", &f, convertingRanking(cls, argTypes, id, zeroLiterals(p_.syntaxTree_, id, 0)))).empty())
+    syntax::NodeId a = p_.syntaxTree_.child(id, 0);
+    while (p_.syntaxTree_.node(a).kind == syntax::Kind::Paren && p_.syntaxTree_.node(a).count == 1) a = p_.syntaxTree_.child(a, 0);
+    const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(a.v);
+    const Type *r = k != calls.end() ? p_.lookup_.functions_[k->second].returns : nullptr;
+    if (r != nullptr && !r->isReference() && r->unqualified()->isStructOrUnion() && r->unqualified() != cls) {     // `const_iterator(t_.insertNew(k))`
+        if (!(why = prvalueConverted(cls, r->unqualified(), id, "a cast to a class from a prvalue of another class", &f)).empty()) return why;
+    } else if (!(why = callArgTypes(id, s, &calls, &argTypes, 0, true)).empty()) {
+        return "a cast to a class: " + why;
+    } else if (!(why = constructorFor(cls, argTypes, "a cast to a class", &f, convertingRanking(cls, argTypes, id, zeroLiterals(p_.syntaxTree_, id, 0)))).empty()) {
         return why;
+    }
     if (f == nullptr) return "a cast to a class copied as bytes";
     const Signature *d = p_.destructorOf(cls);
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
@@ -2008,6 +2030,10 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else if (r != nullptr && !r->isReference() && r->unqualified() == cls && !cls->hasDestructor() && !cls->nonTrivialCopy() &&
                !cls->polymorphic() && !cls->hasVirtualBase()) {
         // R5 (m8r5e65): `T x = f()`, a prvalue of its own trivially copied class - x is that object ([class.copy]/31), no constructor
+    } else if (r != nullptr && !r->isReference() && r->unqualified()->isStructOrUnion() && r->unqualified() != cls && returnsConverted_ != nullptr &&
+               !r->unqualified()->hasDestructor()) {
+        // `const_iterator at = t_.find(k)`: a prvalue of another class, built by x's `C(const D &)` ([dcl.init]/17.6.2)
+        if (!(why = prvalueConverted(cls, r->unqualified(), var, "a class local from a prvalue of another class", &f)).empty()) return why;
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
@@ -2522,6 +2548,19 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
     const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
     if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
+    // `at != t_.end()`: a prvalue of another class the left's `C(const D &)` converts, its temporary the operand's (m8r5e82's record)
+    if (pr != nullptr && r == nullptr && l->unqualified()->isStructOrUnion() && l->unqualified()->isComplete()) {
+        const Type *c = l->unqualified();
+        const Signature *f = nullptr;
+        const std::string why = c->hasDestructor() ? std::string("a binary operator over a class's object and a prvalue converted to a class with a destructor")
+                                                   : prvalueConverted(c, pr, id, "a binary operator over a class's object and a prvalue of another class", &f);
+        if (!why.empty()) return why;
+        syntax::NodeId right = st.child(id, 1);
+        while (st.node(right).kind == syntax::Kind::Paren && st.node(right).count == 1) right = st.child(right, 0);
+        const std::size_t best = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+        (*returnsConverted_)[right.v] = std::make_pair(best, temporarySignature(best));
+        r = p_.types_.withConst(c), *prvalue = true;
+    }
     // `c.find(k) == c.end()`: two prvalues of one class, each made const the same way
     const Type *both = leftPrvalue != nullptr && l == nullptr && r == nullptr ? prvaluePair(id, s) : nullptr;
     if (both != nullptr) l = r = p_.types_.withConst(both), *prvalue = *leftPrvalue = true;
@@ -10354,9 +10393,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             made->throws = !p_.target_.microsoftNames();
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     if (!placed.empty()) return "replayed: " + placed;
-    needing_ = &needing;
+    needing_ = &needing, returnsConverted_ = &made->converts;
     const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
-    needing_ = outerNeeding;
+    needing_ = outerNeeding, returnsConverted_ = outerReturned;
     if (!cast.empty()) return "replayed: " + cast;
     const std::string pass = passedAfter(made->calls, passes);
     if (!pass.empty()) return "replayed: " + pass;
