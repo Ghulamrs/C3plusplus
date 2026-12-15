@@ -28,16 +28,22 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 
 struct Stop { int status; std::string why; bool refused; };
 
+int classify(int n, int c) {     // called, never taken by address: a C library may make them macros
+    switch (n) {
+    case 0: return isdigit(c);  case 1: return isalpha(c);  case 2: return isalnum(c);  case 3: return isupper(c);
+    case 4: return islower(c);  case 5: return isxdigit(c); case 6: return isprint(c);  case 7: return ispunct(c);
+    case 8: return iscntrl(c);  case 9: return isgraph(c);  case 10: return toupper(c); default: return tolower(c);
+    }
+}
+
 // <ctype.h>: the host's own answer, as the host-built program gets it; EOF and bytes past 255 answer 0 (or stay).
 bool ctype(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
     static const char *const names[] = {"isdigit", "isalpha", "isalnum", "isupper", "islower", "isxdigit", "isprint",
                                         "ispunct", "iscntrl", "isgraph", "toupper", "tolower"};
-    int (*const fns[])(int) = {std::isdigit, std::isalpha, std::isalnum, std::isupper, std::islower, std::isxdigit,
-                               std::isprint, std::ispunct, std::iscntrl, std::isgraph, std::toupper, std::tolower};
     for (int n = 0; n < 12; n++) {
         if (sym != names[n] || args.empty()) continue;
         const long long c = sext(args[0], 4);
-        ret = mask(static_cast<std::uint64_t>(c >= 0 && c <= 255 ? fns[n](static_cast<int>(c)) : n >= 10 ? c : 0), 4);
+        ret = mask(static_cast<std::uint64_t>(c >= 0 && c <= 255 ? classify(n, static_cast<int>(c)) : n >= 10 ? c : 0), 4);
         return true;
     }
     return false;
