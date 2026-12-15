@@ -131,6 +131,7 @@ template-subst-pack-forward-call | LNK2005: std::exception defined here and in l
 template-subst-placed-at-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-class-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-ref-args | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-dependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
 template-subst-refargument | LNK2005: std::exception defined here and in libvcruntime
@@ -144,6 +145,7 @@ template-subst-temporary-beside-converting-template | ml64 A2043: a name longer 
 template-subst-temporary-call-class-reference | LNK2005: std::exception defined here and in libvcruntime
 template-subst-this-call-returns-reference | LNK2005: std::exception defined here and in libvcruntime
 template-subst-throw-fixed-class | LNK2005: std::exception defined here and in libvcruntime
+template-subst-value-init-defaults | ml64 A2042: a statement too complex for ml64
 template-subst-valueinit-arg | ml64 A2042: a statement too complex for ml64
 template-subst-valueinit-dtor | LNK2005: std::exception defined here and in libvcruntime
 template-subst-valueinit-rref | ml64 A2042: a statement too complex for ml64
