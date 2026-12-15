@@ -73,21 +73,21 @@ private:
 };
 
 void Checker::names(NodeId id, std::set<std::string> &used) const {
-    if (t_.node(id).kind == Kind::Name) used.insert(t_.text(id));
+    if (t_.node(id).kind == syntax::Kind::Name) used.insert(t_.text(id));
     for (std::uint32_t i = 0; i < t_.node(id).count; ++i) names(t_.child(id, i), used);
 }
 
 void Checker::locals(NodeId id, std::vector<NodeId> &out) const {
-    const Kind k = t_.node(id).kind;
-    if (k == Kind::Lambda || k == Kind::Catch) return;
-    if (k == Kind::Var) out.push_back(id);
+    const syntax::Kind k = t_.node(id).kind;
+    if (k == syntax::Kind::Lambda || k == syntax::Kind::Catch) return;
+    if (k == syntax::Kind::Var) out.push_back(id);
     for (std::uint32_t i = 0; i < t_.node(id).count; ++i) locals(t_.child(id, i), out);
 }
 
 bool Checker::throws(NodeId id) const {
-    const Kind k = t_.node(id).kind;
-    if (k == Kind::Throw) return true;
-    if (k == Kind::Try || k == Kind::Lambda) return false;
+    const syntax::Kind k = t_.node(id).kind;
+    if (k == syntax::Kind::Throw) return true;
+    if (k == syntax::Kind::Try || k == syntax::Kind::Lambda) return false;
     for (std::uint32_t i = 0; i < t_.node(id).count; ++i) if (throws(t_.child(id, i))) return true;
     return false;
 }
@@ -96,39 +96,39 @@ bool Checker::throws(NodeId id) const {
 void Checker::statements(NodeId id) {
     const auto &n = t_.node(id);
     const std::uint32_t parts = n.count;
-    if ((n.kind == Kind::If || n.kind == Kind::While) && parts >= 1) {
-        const char *word = n.kind == Kind::If ? "if" : "while";
+    if ((n.kind == syntax::Kind::If || n.kind == syntax::Kind::While) && parts >= 1) {
+        const char *word = n.kind == syntax::Kind::If ? "if" : "while";
         const NodeId cond = t_.child(id, 0);
-        if (t_.node(cond).kind == Kind::Assign && t_.text(cond) == "=")
+        if (t_.node(cond).kind == syntax::Kind::Assign && t_.text(cond) == "=")
             add(1, "W153", t_.node(cond).loc, std::string("assignment '=' inside the ") + word + " condition (did you mean '=='?)");
-        if (parts >= 2 && t_.node(t_.child(id, 1)).kind == Kind::Null)
+        if (parts >= 2 && t_.node(t_.child(id, 1)).kind == syntax::Kind::Null)
             add(1, "W154", t_.node(t_.child(id, 1)).loc, std::string("';' directly after ") + word + " (...): the " + word +
                 " controls an empty statement");
     }
-    if (n.kind == Kind::For && parts >= 1 && t_.node(t_.child(id, parts - 1)).kind == Kind::Null)
+    if (n.kind == syntax::Kind::For && parts >= 1 && t_.node(t_.child(id, parts - 1)).kind == syntax::Kind::Null)
         add(1, "W154", t_.node(t_.child(id, parts - 1)).loc, "';' directly after for (...): the for controls an empty statement");
-    if (n.kind == Kind::Block) {
+    if (n.kind == syntax::Kind::Block) {
         bool ended = false;
         for (std::uint32_t i = 0; i < parts; ++i) {
             const NodeId c = t_.child(id, i);
-            const Kind k = t_.node(c).kind;
-            if (k == Kind::Case || k == Kind::Default || k == Kind::Label) { ended = false; continue; }
-            if (ended && k != Kind::Null) {
+            const syntax::Kind k = t_.node(c).kind;
+            if (k == syntax::Kind::Case || k == syntax::Kind::Default || k == syntax::Kind::Label) { ended = false; continue; }
+            if (ended && k != syntax::Kind::Null) {
                 add(1, "W157", t_.node(c).loc, "statement after return/throw/break/continue can never run");
                 break;
             }
-            ended = k == Kind::Return || k == Kind::Break || k == Kind::Continue || k == Kind::Goto ||
-                    (k == Kind::ExprStmt && t_.node(c).count == 1 && t_.node(t_.child(c, 0)).kind == Kind::Throw);
+            ended = k == syntax::Kind::Return || k == syntax::Kind::Break || k == syntax::Kind::Continue || k == syntax::Kind::Goto ||
+                    (k == syntax::Kind::ExprStmt && t_.node(c).count == 1 && t_.node(t_.child(c, 0)).kind == syntax::Kind::Throw);
         }
     }
-    if (n.kind == Kind::Try) {
+    if (n.kind == syntax::Kind::Try) {
         bool all = false;
         for (std::uint32_t i = 0; i < parts; ++i) {
             const NodeId c = t_.child(id, i);
-            if (t_.node(c).kind != Kind::Catch) continue;
+            if (t_.node(c).kind != syntax::Kind::Catch) continue;
             if (all) add(0, "E156", t_.node(c).loc, "catch handler placed after catch (...) can never run", "catch (...) must be the last handler");
             if (t_.text(c) == "...") { all = true; continue; }
-            if (t_.node(c).count >= 1 && t_.node(t_.child(c, 0)).kind == Kind::Var) {
+            if (t_.node(c).count >= 1 && t_.node(t_.child(c, 0)).kind == syntax::Kind::Var) {
                 const std::string type = varType(t_.text(t_.child(c, 0)));
                 if (type.find('&') == std::string::npos && type.find('*') == std::string::npos && !builtinType(type))
                     add(1, "W155", t_.node(c).loc, "exception caught by value: catch (" + type + "); catch by const reference instead",
@@ -136,7 +136,7 @@ void Checker::statements(NodeId id) {
             }
         }
     }
-    for (std::uint32_t i = 0; i < parts; ++i) if (t_.node(t_.child(id, i)).kind != Kind::Lambda) statements(t_.child(id, i));
+    for (std::uint32_t i = 0; i < parts; ++i) if (t_.node(t_.child(id, i)).kind != syntax::Kind::Lambda) statements(t_.child(id, i));
 }
 
 // W147, W150, W151, W152 and the statements' rules for one function with a body.
@@ -148,10 +148,10 @@ void Checker::function(NodeId fn) {
     std::set<std::string> used;
     for (std::uint32_t i = 0; i < n.count; ++i) {
         const NodeId c = t_.child(fn, i);
-        const Kind k = t_.node(c).kind;
-        if (k == Kind::Var && !body.valid()) params.push_back(c);
-        else if (k == Kind::Block) body = c;
-        if (k != Kind::Var) names(c, used);
+        const syntax::Kind k = t_.node(c).kind;
+        if (k == syntax::Kind::Var && !body.valid()) params.push_back(c);
+        else if (k == syntax::Kind::Block) body = c;
+        if (k != syntax::Kind::Var) names(c, used);
     }
     if (!body.valid()) return;
     const std::string bare = name_.substr(name_.rfind(':') == std::string::npos ? 0 : name_.rfind(':') + 1);
@@ -181,10 +181,10 @@ void Checker::function(NodeId fn) {
 }
 
 void Checker::returnsIn(NodeId id, int &values, bool &threw) const {
-    const Kind k = t_.node(id).kind;
-    if (k == Kind::Lambda) return;
-    if (k == Kind::Return && t_.node(id).count != 0) values++;
-    if (k == Kind::Throw) threw = true;
+    const syntax::Kind k = t_.node(id).kind;
+    if (k == syntax::Kind::Lambda) return;
+    if (k == syntax::Kind::Return && t_.node(id).count != 0) values++;
+    if (k == syntax::Kind::Throw) threw = true;
     for (std::uint32_t i = 0; i < t_.node(id).count; ++i) returnsIn(t_.child(id, i), values, threw);
 }
 
@@ -336,7 +336,7 @@ std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &
     Checker c(tree, src, out, typer);
     for (std::size_t i = 1; i <= tree.size(); ++i) {
         const auto &n = tree.node(NodeId(static_cast<std::uint32_t>(i)));
-        if (n.kind == Kind::Function && !n.dead && !n.pattern) c.function(NodeId(static_cast<std::uint32_t>(i)));
+        if (n.kind == syntax::Kind::Function && !n.dead && !n.pattern) c.function(NodeId(static_cast<std::uint32_t>(i)));
     }
     return out;
 }
@@ -345,13 +345,13 @@ void healthFunctions(const syntax::Tree &tree, const Source &src, std::vector<He
     for (std::size_t i = 1; i <= tree.size(); ++i) {
         const NodeId id(static_cast<std::uint32_t>(i));
         const auto &n = tree.node(id);
-        if (n.kind != Kind::Function || n.dead || n.pattern || n.hasParent) continue;
+        if (n.kind != syntax::Kind::Function || n.dead || n.pattern || n.hasParent) continue;
         HealthFunction f;
         f.name = tree.text(id); f.arity = 0; f.defined = false; f.refused = false;
         for (std::uint32_t k = 0; k < n.count; ++k) {
             const NodeId c = tree.child(id, k);
-            if (tree.node(c).kind == Kind::Block) f.defined = true;
-            if (tree.node(c).kind != Kind::Var || f.defined) continue;
+            if (tree.node(c).kind == syntax::Kind::Block) f.defined = true;
+            if (tree.node(c).kind != syntax::Kind::Var || f.defined) continue;
             f.params += (f.arity++ != 0 ? ", " : "") + tree.text(c);
         }
         const Source::Place p = src.locate(n.loc);
@@ -541,9 +541,11 @@ std::string healthReport(const std::vector<std::string> &inputs, std::vector<Hea
         return a.severity != b.severity ? a.severity < b.severity : a.file != b.file ? a.file < b.file : a.line != b.line ?
                a.line < b.line : a.code != b.code ? a.code < b.code : a.message < b.message;
     });
-    findings.erase(std::unique(findings.begin(), findings.end(), [](const HealthFinding &a, const HealthFinding &b) {
-        return a.code == b.code && a.file == b.file && a.line == b.line && a.message == b.message;
-    }), findings.end());
+    std::vector<HealthFinding> once;     // a row two units produce is written once
+    for (const HealthFinding &f : findings)
+        if (once.empty() || once.back().code != f.code || once.back().file != f.file || once.back().line != f.line ||
+            once.back().message != f.message) once.push_back(f);
+    findings.swap(once);
     static const char *const names[] = { "error", "warning", "info" };
     int counts[3] = { 0, 0, 0 };
     for (const HealthFinding &f : findings) counts[f.severity]++;

@@ -1266,7 +1266,7 @@ bool Driver::parseArguments(int argc, char **argv) {
         std::vector<sema::HealthFunction> functions;
         for (const std::string &in : inputs) clean = health(in, found, functions) && clean;
         const std::vector<sema::HealthFinding> project = sema::healthProject(functions);
-        found.insert(found.end(), project.begin(), project.end());
+        for (const sema::HealthFinding &f : project) found.push_back(f);
         const std::string report = sema::healthReport(inputs, found, healthFormat_);
         std::fwrite(report.data(), 1, report.size(), stdout);
         std::exit(clean ? 0 : 1);
