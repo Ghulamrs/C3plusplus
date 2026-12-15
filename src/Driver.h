@@ -52,6 +52,7 @@ private:
     std::string dumpMirAfter_;
     int keepGoing_ = 0;          // -keep-going[=N]: report up to N errors a file, not the first alone
     bool health_ = false;        // --health: no code; cppparse's report of each input (M8.8)
+    std::string healthFormat_ = "text";     // --health=html: the report's Health section as cppparse's HTML writes it
     std::size_t userDirectories_ = 0;    // searchPath_'s first entries, the -I ones; the rest are this compiler's headers
     bool assemblyOnly_ = false;
     bool preprocessOnly_ = false;

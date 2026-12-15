@@ -21,12 +21,14 @@ for ex in sample sample-bad; do
     [ -d "$dir" ] || { echo "health: $ex not found (HEALTH_EXAMPLES unset or without it) - skipped, not passed"; continue; }
     out=$PWD/tests/out-health/$ex.txt
     (cd "$dir" && "$CXX1" -I. -Iinclude --health $(find . -name '*.cpp' ! -name '._*' | sort)) > "$out" 2>&1
+    (cd "$dir" && "$CXX1" -I. -Iinclude --health=html $(find . -name '*.cpp' ! -name '._*' | sort)) 2>/dev/null > "${out%.txt}.html"
     n=$(grep -c '^1>' "$out")
     findings=$((findings + n))
     checked=$((checked + 1))
-    if [ "$record" = 1 ]; then cp "$out" "tests/health/$ex.txt"; echo "health: $ex recorded, $n findings"; continue; fi
+    if [ "$record" = 1 ]; then cp "$out" "tests/health/$ex.txt"; cp "${out%.txt}.html" "tests/health/$ex.html"; echo "health: $ex recorded, $n findings"; continue; fi
     if [ ! -f "tests/health/$ex.txt" ]; then echo "health: $ex has no recorded report"; failed=$((failed + 1)); continue; fi
     if ! diff -u "tests/health/$ex.txt" "$out"; then echo "health: $ex differs"; failed=$((failed + 1)); fi
+    if ! diff -u "tests/health/$ex.html" "${out%.txt}.html"; then echo "health: $ex's HTML differs"; failed=$((failed + 1)); fi
 done
 echo "health: $checked examples, $findings findings, $failed failed"
 [ "$failed" = 0 ]

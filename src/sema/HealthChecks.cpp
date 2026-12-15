@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
+#include <map>
 #include <set>
 
 namespace sema {
@@ -199,7 +200,106 @@ void Checker::returns(NodeId fn, NodeId body, const std::vector<NodeId> &params)
     if (rt == "void" && values > 0) add(1, "W141", t_.node(fn).loc, name_ + " is void but returns a value");
 }
 
+HealthFinding finding(const Source &src, int severity, const char *code, std::size_t pos, const std::string &message) {
+    const Source::Place p = src.locate(pos);
+    HealthFinding f;
+    f.severity = severity; f.code = code; f.message = message; f.line = p.line;
+    f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < src.files().size() ? src.files()[static_cast<std::size_t>(p.file)] : std::string();
+    return f;
+}
+
+std::string bareOf(const std::string &n) { return n.substr(n.rfind(':') == std::string::npos ? 0 : n.rfind(':') + 1); }
+
+// A written member as cppparse's FunctionInfo holds it: its key is name, parameter types and const.
+struct Method {
+    const Signature *s;
+    std::string owner, bare, params;
+    bool pure;
+    std::string key() const { return bare + "(" + params + ")" + (s->constThis ? "c" : ""); }
+    std::string list() const { return owner + "::" + bare + "(" + params + ")" + (s->constThis ? " const" : ""); }
+};
+
+// cppparse's collectVirtuals: the class's virtuals, then each direct base's, depth first.
+void virtualsOf(const Type *cls, const std::map<std::string, std::vector<Method> > &own, std::vector<Method> &out, int depth) {
+    if (cls == nullptr || depth > 32) return;
+    const auto it = own.find(cls->tag());
+    if (it != own.end()) for (const Method &m : it->second) if (m.s->isVirtual) out.push_back(m);
+    for (const Type::BaseSpec *b : cls->directBases()) virtualsOf(b->type, own, out, depth + 1);
+}
+
 }   // namespace
+
+// W125, W128, I127 over every written class (cppparse's checkClasses); a class's line is its first member's, as no
+// record of the class keeps its head's position, and a pure virtual is one its own vtable still holds as pure.
+void Typer::healthClasses(const Source &src, std::vector<HealthFinding> &out) const {
+    std::map<std::string, std::vector<Method> > own;
+    for (const Signature &s : p_.lookup_.functions_) {
+        if (s.owner.empty() || s.owner.find('<') != std::string::npos || s.implicit || s.fromTemplate) continue;
+        Method m;
+        m.s = &s; m.owner = s.owner; m.bare = bareOf(s.name); m.pure = false;
+        for (const Type *p : s.params) m.params += (m.params.empty() ? "" : ", ") + p->describe();
+        const auto vt = p_.classes_.vtables_.find(s.owner);
+        if (s.isVirtual && vt != p_.classes_.vtables_.end())
+            for (const VSlot &v : vt->second) {
+                std::string ps;
+                for (const Type *p : v.params) ps += (ps.empty() ? "" : ", ") + p->describe();
+                if (v.pure && v.name == m.bare && v.constThis == s.constThis && ps == m.params) m.pure = true;
+            }
+        own[s.owner].push_back(m);
+    }
+    std::vector<const Type *> classes;
+    std::set<std::string> seen, derived;
+    for (std::uint32_t i = 1; i <= p_.types_.typeCount(); ++i) {
+        const Type *t = p_.types_.type(TypeId(i));
+        if (t == nullptr || !t->isStructOrUnion() || own.count(t->tag()) == 0 || !seen.insert(t->tag()).second) continue;
+        classes.push_back(t);
+        for (const Type::BaseSpec *b : t->directBases()) derived.insert(b->type->tag());
+    }
+    for (const Type *t : classes) {
+        const std::vector<Method> &methods = own[t->tag()];
+        std::size_t head = methods.front().s->pos;
+        const Method *dtor = nullptr;
+        bool hasVirtual = false, ownPure = false;
+        std::vector<Method> all, bases;
+        virtualsOf(t, own, all, 0);
+        for (const Type::BaseSpec *b : t->directBases()) virtualsOf(b->type, own, bases, 0);
+        for (const Method &m : methods) {     // an override is virtual here, but cppparse's isVirtual is the keyword's
+            head = std::min(head, m.s->pos);
+            if (!m.bare.empty() && m.bare[0] == '~') dtor = &m;
+            hasVirtual = hasVirtual || (m.s->isVirtual && std::none_of(bases.begin(), bases.end(), [&](const Method &b) { return b.key() == m.key(); }));
+            ownPure = ownPure || m.pure;
+        }
+        if (hasVirtual && (dtor == nullptr || !dtor->s->isVirtual) &&
+            std::none_of(all.begin(), all.end(), [](const Method &m) { return m.bare[0] == '~'; }))
+            out.push_back(finding(src, derived.count(t->tag()) != 0 ? 1 : 2, "W125", dtor != nullptr ? dtor->s->pos : head,
+                                  t->tag() + " has virtual methods but " + (dtor != nullptr ? "a non-virtual" : "no virtual") + " destructor"));
+        if (t->directBases().empty()) continue;
+        const std::string cls = bareOf(t->tag());
+        for (const Method &m : methods) {
+            if (m.bare == cls || m.bare[0] == '~' || m.bare.compare(0, 8, "operator") == 0 || m.s->isStaticMember) continue;
+            const Method *same = nullptr;
+            bool overrides = false;
+            for (const Method &b : bases) {
+                if (b.bare != m.bare || b.bare[0] == '~') continue;
+                same = &b;
+                if (b.key() == m.key()) { overrides = true; break; }
+            }
+            if (same != nullptr && !overrides)
+                out.push_back(finding(src, 1, "W128", m.s->pos, m.list() + " hides the virtual " + same->list() + " instead of overriding it"));
+        }
+        if (ownPure) continue;
+        std::vector<std::string> missing;
+        for (const Method &pv : bases) {
+            if (!pv.pure) continue;
+            bool done = std::any_of(methods.begin(), methods.end(), [&](const Method &m) { return !m.pure && m.key() == pv.key(); });
+            for (const Method &o : bases) done = done || (!o.pure && o.key() == pv.key() && o.owner != pv.owner);
+            if (!done && std::find(missing.begin(), missing.end(), pv.list()) == missing.end()) missing.push_back(pv.list());
+        }
+        std::string list;
+        for (const std::string &m : missing) list += (list.empty() ? "" : ", ") + m;
+        if (!missing.empty()) out.push_back(finding(src, 2, "I127", head, t->tag() + " is abstract: it does not implement " + list));
+    }
+}
 
 const std::vector<Signature> &Typer::functionTable() const { return p_.lookup_.functions_; }
 std::string Typer::spelled(TypeId t) const { return p_.types_.type(t) != nullptr ? p_.types_.type(t)->describe() : std::string(); }
@@ -284,7 +384,39 @@ std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &func
     return out;
 }
 
-std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings) {
+namespace {
+
+std::string escaped(const std::string &s) {
+    std::string out;
+    for (char c : s)
+        out += c == '&' ? "&amp;" : c == '<' ? "&lt;" : c == '>' ? "&gt;" : c == '"' ? "&quot;" : std::string(1, c);
+    return out;
+}
+
+// renderHtmlReport's page, its Health section alone: the cards, then Visual Studio's Error List columns.
+std::string healthHtml(const std::string &input, const std::vector<HealthFinding> &findings, const int counts[3]) {
+    static const char *const names[] = { "error", "warning", "info" }, *const classes[] = { "warn", "", "dim" };
+    std::string s = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + escaped(input) +
+                    " - cppparse report</title></head><body>\n<header><h1>" + escaped(input) +
+                    " &mdash; C++ project report</h1></header>\n<nav><a href=\"#health\">Health</a></nav>\n<main>\n";
+    s += "<section id=\"health\"><h2>Health</h2><div class=\"cards\"><div class=\"card\"><b class=\"warn\">" + std::to_string(counts[0]) +
+         "</b><span>errors</span></div><div class=\"card\"><b style=\"color:#c07a00\">" + std::to_string(counts[1]) +
+         "</b><span>warnings</span></div><div class=\"card\"><b class=\"dim\">" + std::to_string(counts[2]) + "</b><span>info</span></div></div>";
+    if (findings.empty()) s += "<p class=\"ok\">no findings</p>";
+    else {
+        s += "<table><tr><th>Severity</th><th>Code</th><th>Description</th><th>Project</th><th>File</th><th>Line</th></tr>";
+        for (const HealthFinding &f : findings)
+            s += std::string("<tr><td class=\"") + classes[f.severity] + "\">" + names[f.severity] + "</td><td>" + f.code + "</td><td>" +
+                 escaped(f.message) + "</td><td>1&gt;" + escaped(input) + "</td><td>" +
+                 escaped(f.file.compare(0, 2, "./") == 0 ? f.file.substr(2) : f.file) + "</td><td>" + std::to_string(f.line) + "</td></tr>";
+        s += "</table>";
+    }
+    return s + "<p class=\"dim\">E = will not compile or link, W = likely bug or risky construct, I = worth knowing.</p></section>\n</main></body></html>\n";
+}
+
+}   // namespace
+
+std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings, const std::string &format) {
     std::stable_sort(findings.begin(), findings.end(), [](const HealthFinding &a, const HealthFinding &b) {
         return a.severity != b.severity ? a.severity < b.severity : a.file != b.file ? a.file < b.file : a.line != b.line ?
                a.line < b.line : a.code != b.code ? a.code < b.code : a.message < b.message;
@@ -298,6 +430,7 @@ std::string healthReport(const std::vector<std::string> &inputs, std::vector<Hea
     const std::string rule(78, '=');
     std::string input;
     for (const std::string &in : inputs) input += (input.empty() ? "" : " ") + in;
+    if (format == "html") return healthHtml(input, findings, counts);
     std::string s = rule + "\ncppparse health report: " + input + "\nInput: " + input + "\n" + rule + "\n\n";
     s += "errors " + std::to_string(counts[0]) + ", warnings " + std::to_string(counts[1]) + ", info " + std::to_string(counts[2]) +
          "   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)\n";

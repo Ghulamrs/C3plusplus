@@ -43,6 +43,8 @@ void healthMembers(const Typer &typer, const Source &src, std::vector<HealthFunc
 // The project rules over every unit's functions: W133, a declaration no unit defines; W132, a member none defines.
 std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &functions);
 // cppparse's text report (renderHealthText) of the units named `inputs`, as one project: a row two units share, once.
-std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings);
+// format "html": cppparse's HTML page (renderHtmlReport) with its Health section alone - cards and the Error List table.
+std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings,
+                         const std::string &format = "text");
 
 }   // namespace sema

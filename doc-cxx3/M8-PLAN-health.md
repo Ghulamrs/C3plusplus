@@ -159,3 +159,26 @@ declarations at the template (M8.1's pattern read keeps function templates' sign
 members), by whoever owns `src/parser/`/`src/sema/Templates*`.** No new row cppparse lacks on the sample.
 W125, W128, I127 (now reachable through `functionTable()` with `isVirtual`/`owner` and `Type::bases()`) and W126
 (`StaticMember` has no position) not done this slice; HTML/PDF/SVG not begun.
+
+## Slice 4 (m8health4, 2026-12-15): W125, W128, I127 from the classes the parser typed; the HTML report
+
+**Ported (14 -> 17 rules): W125, W128, I127** in `Typer::healthClasses` (declared in `Typing.h`, defined in
+`HealthChecks.cpp`; no `src/parser/` file changed): every class type of `TypeTable` (handles 1..`typeCount()`) with a
+written member, its members from the function table, its direct bases from `Type::directBases()`, and a pure virtual
+as a slot its own class's vtable (`Classes::vtables_`) still holds `pure`. cppparse's `checkClasses` logic otherwise as
+written: collectVirtuals depth first, W128's key name+parameter types+const, I127 skipped for a class with a pure of its own.
+Two deviations, both forced: **a class's line is its first member's** (no record keeps a class head's position:
+`boxkit/m8h4-probes/tp.cpp` gives W125 A at 2 where cppparse says 1, I127 B at 6 for 5), and **`isVirtual` is the
+table's, true for an override**, so a member counts toward W125 only if it overrides no base virtual (cppparse reads the
+keyword). On the probe code, severity and message agree for all three rules; on sample-bad W125 `Base` (Widget.h 13)
+agrees exactly; cppparse's W128/I127 on `Tool` (Widget.h 32-35, after the missing `;` the unit is refused at) are not
+produced, and an I127 on `Widget` (which declares `value() const`; it lists `Base` twice, E121's accepted defect) is a
+false row of ours, recorded in `tests/health/sample-bad.txt` - owed to the next slice.
+
+**Open question 3, the split:** W125, W128 and I127 are all accepted by cxx3 (each is legal C++; an I127 class refused
+only where an object of it is made, [class.abstract]/3), so all three are health rows with nothing to borrow from a refusal.
+
+**HTML: `--health=html`** writes renderHtmlReport's page with its Health section alone - the three cards and Visual
+Studio's Error List columns (Severity, Code, Description, Project, File, Line); `tests/health/<example>.html` recorded and
+compared by `health.sh`. The rest of cppparse's page (summary, classes, diagram, files, totals) is a project report, not
+a health report, and is not ported. SVG (Diagram.cpp: the class diagram) and PDF (Pdf.cpp) not begun.

@@ -278,6 +278,7 @@ public:
     // --health (M8.8, defined in HealthChecks.cpp): the function table, read only, and the type a handle names, spelled.
     const std::vector<Signature> &functionTable() const;
     std::string spelled(TypeId t) const;
+    void healthClasses(const Source &src, std::vector<struct HealthFinding> &out) const;   // W125, W128, I127
     // Whether the function of this symbol is a template specialization (Signature::fromTemplate): its body is a replay.
     bool fromTemplate(const std::string &symbol) const;
     // The census's counts as the report spells them, "functions=N bodies=K synthesised=M", and the kinds behind M.

@@ -37,7 +37,13 @@ cppparse health report: ./Other.cpp ./TypeErrors.cpp ./Widget.cpp
 Input: ./Other.cpp ./TypeErrors.cpp ./Widget.cpp
 ==============================================================================
 
-errors 1, warnings 0, info 0   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
+errors 1, warnings 1, info 1   (E = will not compile or link, W = likely bug or risky construct, I = worth knowing)
 
 --- errors ---
 1>Widget.h(4): error E100: include file not found: #include "nothere.h"
+
+--- warnings ---
+1>Widget.h(13): warning W125: Base has virtual methods but a non-virtual destructor
+
+--- infos ---
+1>Widget.h(18): info I127: Widget is abstract: it does not implement Base::value() const
