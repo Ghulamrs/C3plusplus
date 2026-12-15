@@ -2210,6 +2210,19 @@ const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) c
     return t->pointee();
 }
 
+// R5: `a[i]` of a class the read named over its parameter whose operator[], memberCallOn's pick, gives a scalar (vector's `==`
+// over `a[i] == b[i]`): a built-in operator's operand, no class's object.
+bool Templates::scalarElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const Type *over = st.node(id).kind == syntax::Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
+    const Type *full = nullptr;
+    std::size_t chosen = 0;
+    if (over == nullptr || !memberCallOn(id, s, calls, over, "operator[]", &chosen, &full).empty() || full == nullptr) return false;
+    const Type *rt = p_.lookup_.functions_[chosen].returns;
+    return (rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar();
+}
+
 // `*it` or `it[i]` of a class by value or reference: its operator's object, which no assignment here reaches (`*out = v`).
 bool Templates::classDeref(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -4168,7 +4181,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
             if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
-                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) || classDeref(p_.syntaxTree_.child(id, c), s))
+                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) ||
+                    (classDeref(p_.syntaxTree_.child(id, c), s) && !scalarElement(p_.syntaxTree_.child(id, c), s, *calls)))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();

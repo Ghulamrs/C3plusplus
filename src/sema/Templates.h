@@ -455,6 +455,7 @@ public:
     std::string boundClass(const Type &t) const;       // why a class bound to a type parameter replays, or empty: a class
     bool boundObject(syntax::NodeId id, const Substituted &s, bool classBound);     // an lvalue of a bound class, by its name or a pointer's
     bool classDeref(syntax::NodeId id, const Substituted &s);
+    bool scalarElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
     const Type *pointedThrough(syntax::NodeId id, const Substituted &s) const;     // `*e` or `e[i]`, e a name or one itself
     const Type *scalarLocal(syntax::NodeId id, const Substituted &s);     // a scalar local by name (operatorOperands)
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding

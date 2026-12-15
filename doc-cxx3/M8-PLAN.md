@@ -17351,5 +17351,6 @@ conditional with class temporaries in both arms, and about twenty single shapes.
 From af1e475e, each commit one more shape made from the read, with its own case, its subst-made.list count and its
 gates in its message. The Windows census (census-safe.sh, back=): 443 at af1e475e, 427 at 1f2dff2c (a const lvalue's
 copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()` of a class), 386 at 7822cf5d (a
-`sizeof(T)` beside a static the class folds from it, deque's block size, folded again under the binding), 366 at the
-next (an `auto` local from `*p`, `p[i]` or `std::move` of one whose element is a scalar, sort's pivot and swap).
+`sizeof(T)` beside a static the class folds from it, deque's block size, folded again under the binding), 366 at 7df0b10f
+(an `auto` local from `*p`, `p[i]` or `std::move` of one whose element is a scalar, sort's pivot and swap), 351 at the next
+(`a[i] == b[i]` over a class's operator[] giving a scalar, vector's `==` and `<`).

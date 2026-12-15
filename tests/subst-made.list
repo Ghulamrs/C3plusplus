@@ -166,6 +166,8 @@ template-subst-return-plain-member x86_64-linux 17 member: substituted with no r
 template-subst-return-plain-member x86_64-linux 55 class: made from the read with no replay
 template-subst-return-plain-member x86_64-windows 17 member: substituted with no replay
 template-subst-return-plain-member x86_64-windows 55 class: made from the read with no replay
+template-subst-scalar-element-operator x86_64-linux 3 substituted with no replay
+template-subst-scalar-element-operator x86_64-windows 3 substituted with no replay
 template-subst-scalar-meminit-with-base x86_64-linux 45 class: made from the read with no replay
 template-subst-scalar-meminit-with-base x86_64-linux 82 member: substituted with no replay
 template-subst-scalar-meminit-with-base x86_64-windows 45 class: made from the read with no replay
