@@ -1,6 +1,8 @@
 #include "HealthChecks.h"
 
+#include "Typing.h"
 #include "../Source.h"
+#include "../parser/Parser.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -43,7 +45,8 @@ bool builtinType(const std::string &type) {
 
 class Checker {
 public:
-    Checker(const Tree &t, const Source &s, std::vector<HealthFinding> &out) : t_(t), s_(s), out_(out) {}
+    Checker(const Tree &t, const Source &s, std::vector<HealthFinding> &out, const Typer *typer)
+        : t_(t), s_(s), out_(out), typer_(typer) {}
     void function(NodeId fn);
 private:
     void add(int severity, const char *code, std::size_t pos, const std::string &message) {
@@ -58,9 +61,12 @@ private:
     void locals(NodeId id, std::vector<NodeId> &out) const;
     void statements(NodeId id);
     bool throws(NodeId id) const;
+    void returns(NodeId fn, NodeId body, const std::vector<NodeId> &params);
+    void returnsIn(NodeId id, int &values, bool &threw) const;
     const Tree &t_;
     const Source &s_;
     std::vector<HealthFinding> &out_;
+    const Typer *typer_;
     std::string name_;
 };
 
@@ -166,11 +172,40 @@ void Checker::function(NodeId fn) {
             if (varName(t_.text(p)) == vn) add(1, "W152", t_.node(v).loc, "local variable " + vn + " shadows a parameter of " + name_);
     }
     statements(body);
+    if (typer_ != nullptr) returns(fn, body, params);
+}
+
+void Checker::returnsIn(NodeId id, int &values, bool &threw) const {
+    const Kind k = t_.node(id).kind;
+    if (k == Kind::Lambda) return;
+    if (k == Kind::Return && t_.node(id).count != 0) values++;
+    if (k == Kind::Throw) threw = true;
+    for (std::uint32_t i = 0; i < t_.node(id).count; ++i) returnsIn(t_.child(id, i), values, threw);
+}
+
+// W140, W141: the return type is the one the parser declared the function with, a constructor's none.
+void Checker::returns(NodeId fn, NodeId body, const std::vector<NodeId> &params) {
+    const TypeId r = typer_->declaredReturn(fn);
+    const std::string rt = r.valid() && !typer_->isConstructor(fn) ? typer_->spelled(r) : std::string();
+    const std::string bare = name_.substr(name_.rfind(':') == std::string::npos ? 0 : name_.rfind(':') + 1);
+    if (rt.empty() || bare.empty() || bare[0] == '~' || bare.compare(0, 9, "operator ") == 0) return;
+    int values = 0;
+    bool threw = false;
+    returnsIn(body, values, threw);
+    std::string written;
+    for (NodeId p : params) written += (written.empty() ? "" : ", ") + t_.text(p);
+    if (rt != "void" && bare != "main" && values == 0 && !threw)
+        add(1, "W140", t_.node(fn).loc, name_ + "(" + written + ") returns " + rt + " but has no \"return <value>;\"");
+    if (rt == "void" && values > 0) add(1, "W141", t_.node(fn).loc, name_ + " is void but returns a value");
 }
 
 }   // namespace
 
-std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &src, const std::vector<std::string> &missing) {
+const std::vector<Signature> &Typer::functionTable() const { return p_.lookup_.functions_; }
+std::string Typer::spelled(TypeId t) const { return p_.types_.type(t) != nullptr ? p_.types_.type(t)->describe() : std::string(); }
+
+std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &src, const std::vector<std::string> &missing,
+                                        const Typer *typer) {
     std::vector<HealthFinding> out;
     for (const std::string &m : missing) {
         const std::size_t name = m.rfind(':'), line = m.rfind(':', name - 1);
@@ -179,7 +214,7 @@ std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &
         f.message = "include file not found: #include \"" + m.substr(name + 1) + "\"";
         out.push_back(f);
     }
-    Checker c(tree, src, out);
+    Checker c(tree, src, out, typer);
     for (std::size_t i = 1; i <= tree.size(); ++i) {
         const auto &n = tree.node(NodeId(static_cast<std::uint32_t>(i)));
         if (n.kind == Kind::Function && !n.dead && !n.pattern) c.function(NodeId(static_cast<std::uint32_t>(i)));
@@ -207,22 +242,43 @@ void healthFunctions(const syntax::Tree &tree, const Source &src, std::vector<He
     }
 }
 
+// cppparse skips an implicit, deleted or private-copy one; a pure virtual has no flag here, so no undefined virtual is said.
+// A class template's members are in the table only as a specialization's, whose bodies are made where called: none said.
+void healthMembers(const Typer &typer, const Source &src, std::vector<HealthFunction> &out) {
+    for (const Signature &s : typer.functionTable()) {
+        if (s.owner.empty() || s.owner.find('<') != std::string::npos || s.implicit || s.deleted || s.fromTemplate ||
+            (s.isVirtual && !s.defined)) continue;
+        const std::string bare = s.name.substr(s.name.rfind(':') == std::string::npos ? 0 : s.name.rfind(':') + 1);
+        const std::string cls = s.owner.substr(s.owner.rfind(':') == std::string::npos ? 0 : s.owner.rfind(':') + 1);
+        if (s.access == Access::Private && (bare == cls.substr(0, cls.find('<')) || bare == "operator=")) continue;
+        HealthFunction f;
+        f.name = s.owner + "::" + bare;     // the table keys a constructor by its class's name alone
+        for (const Type *p : s.params) f.params += (f.params.empty() ? "" : ", ") + p->describe();
+        f.arity = s.params.size(); f.defined = s.defined; f.refused = false; f.member = true; f.constThis = s.constThis;
+        const Source::Place p = src.locate(s.pos);
+        f.line = p.line;
+        f.file = p.file >= 0 && static_cast<std::size_t>(p.file) < src.files().size() ? src.files()[static_cast<std::size_t>(p.file)] : std::string();
+        out.push_back(f);
+    }
+}
+
 // A declaration is defined where any unit defines its name, unqualified, with as many parameters: the parser's
 // descriptions of a parameter's type are not the ones written, and a namespace qualifies one spelling and not the other.
 // A refused unit's bodiless function may be a definition whose body was refused: it counts as one.
 std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &functions) {
     std::set<std::string> defined, seen;
-    auto key = [](const HealthFunction &f) {
-        const std::size_t colon = f.name.rfind(':');
-        return (colon == std::string::npos ? f.name : f.name.substr(colon + 1)) + "/" + std::to_string(f.arity);
+    auto key = [](const HealthFunction &f) {     // a member by its qualified name and const, which the table spells alike
+        const std::size_t colon = f.member ? std::string::npos : f.name.rfind(':');
+        return (f.member ? "m:" : "") + (colon == std::string::npos ? f.name : f.name.substr(colon + 1)) + "/" +
+               std::to_string(f.arity) + (f.constThis ? "c" : "");
     };
     for (const HealthFunction &f : functions) if (f.defined || f.refused) defined.insert(key(f));
     std::vector<HealthFinding> out;
     for (const HealthFunction &f : functions) {
         if (f.defined || defined.count(key(f)) != 0 || !seen.insert(f.file + ":" + std::to_string(f.line)).second) continue;
         HealthFinding h;
-        h.severity = 1; h.code = "W133"; h.file = f.file; h.line = f.line;
-        h.message = f.name + "(" + f.params + ") is declared but no definition was found";
+        h.severity = 1; h.code = f.member ? "W132" : "W133"; h.file = f.file; h.line = f.line;
+        h.message = f.name + "(" + f.params + ")" + (f.constThis ? " const" : "") + " is declared but no definition was found";
         out.push_back(h);
     }
     return out;

@@ -1762,10 +1762,12 @@ bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &
             in = in || file.compare(0, searchPath_[d].size(), searchPath_[d]) == 0;
         return in;
     };
-    for (const sema::HealthFinding &f : sema::healthChecks(parser.syntaxTree(), *src, missing))
+    const sema::Typer typer(parser);
+    for (const sema::HealthFinding &f : sema::healthChecks(parser.syntaxTree(), *src, missing, &typer))
         if (!library(f.file)) found.push_back(f);
     std::vector<sema::HealthFunction> unit;
     sema::healthFunctions(parser.syntaxTree(), *src, unit);
+    sema::healthMembers(typer, *src, unit);
     for (sema::HealthFunction &f : unit) {
         f.refused = !parsed;
         if (!library(f.file) || f.defined) functions.push_back(f);

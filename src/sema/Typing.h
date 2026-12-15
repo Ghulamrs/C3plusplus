@@ -275,6 +275,9 @@ public:
     bool conversionCall(syntax::NodeId operand, Resolution &out) const;   // the conversion function the class value at `operand` was converted by
     bool assignCall(syntax::NodeId value, TypedId typed, std::string &symbol, TypeId &signature) const;   // `a = value`'s operator=
     bool closureFacts(syntax::NodeId id, ClosureFacts &out) const;   // a lambda's, where the parser kept them and every source was found
+    // --health (M8.8, defined in HealthChecks.cpp): the function table, read only, and the type a handle names, spelled.
+    const std::vector<Signature> &functionTable() const;
+    std::string spelled(TypeId t) const;
     // Whether the function of this symbol is a template specialization (Signature::fromTemplate): its body is a replay.
     bool fromTemplate(const std::string &symbol) const;
     // The census's counts as the report spells them, "functions=N bodies=K synthesised=M", and the kinds behind M.

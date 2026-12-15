@@ -26,13 +26,21 @@ struct HealthFunction {
     int line;
     bool defined;
     bool refused;           // read from a unit the compiler refused in part: a definition whose body was refused has none
+    bool member = false;    // a member function from the function table (W132), keyed by its qualified name
+    bool constThis = false;
 };
 
-// The unit's live functions' findings and an E100 per "file:line:name" noted missing, in cppparse's order.
-std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &src, const std::vector<std::string> &missing);
+class Typer;
+
+// The unit's live functions' findings and an E100 per "file:line:name" noted missing, in cppparse's order; W140 and W141
+// where `typer` gives a function's declared return type.
+std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &src, const std::vector<std::string> &missing,
+                                        const Typer *typer = nullptr);
 // The unit's namespace-scope functions, declared or defined, appended to `out`.
 void healthFunctions(const syntax::Tree &tree, const Source &src, std::vector<HealthFunction> &out);
-// The project rules over every unit's functions: W133, a declaration no unit defines.
+// The unit's written member functions, from the function table (no syntax node holds an in-class declaration): W132's.
+void healthMembers(const Typer &typer, const Source &src, std::vector<HealthFunction> &out);
+// The project rules over every unit's functions: W133, a declaration no unit defines; W132, a member none defines.
 std::vector<HealthFinding> healthProject(const std::vector<HealthFunction> &functions);
 // cppparse's text report (renderHealthText) of the units named `inputs`, as one project: a row two units share, once.
 std::string healthReport(const std::vector<std::string> &inputs, std::vector<HealthFinding> findings);

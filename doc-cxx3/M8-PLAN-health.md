@@ -124,3 +124,38 @@ mem-initialiser - clang accepts), which the recorded `tests/health/sample.txt` n
 
 **Owed:** the parser accessor (W132, W125, W128, I127), a declaration position on `StaticMember` (W126); W140/W141;
 HTML/PDF/SVG; `--health` on Windows (no box).
+
+## Slice 3 (m8health3, 2026-12-15): W132, W140, W141 through the typed tree, src/parser untouched
+
+**The function list without the parser.** The syntax tree cannot give it: `-dump=syntax` of
+`boxkit/m8h3-probes/tp.cpp` shows no node for an in-class declaration without a body, and a class template's member
+(`Matrix2::rows() const`) makes neither a node nor a pattern. The typed tree can: `sema::Typer` is already the parser's
+friend, and two read-only members declared in `src/sema/Typing.h` and defined in `HealthChecks.cpp` -
+`Typer::functionTable()` (`lookup_.functions_`) and `Typer::spelled(TypeId)` (a string, so the memory gate's
+raw-pointer count in `Typing*` stays 89: a `const Type *` accessor raised it to 90 on the first gate) - give every `Signature` (`owner`,
+`defined`, `pos` a source offset, `constThis`, `access`, `isVirtual`, `implicit`, `deleted`) and
+`Typer::declaredReturn(fn)` the return type the parser declared a `function` node with. No file of `src/parser/` changed.
+
+**Ported (11 -> 14 rules): W132, W140, W141.**
+- W132 (`healthMembers`, through `healthProject` as W133 is): a written member function no unit defines, keyed by
+  `owner::name`, arity and const. Skipped as cppparse skips: implicit, deleted, a private constructor or `operator=`.
+  Skipped where the table cannot say: a virtual never defined (no pure flag on `Signature`, so a pure virtual and a
+  missing one look alike) and every member of a class template specialization (`owner` with `<`): the table holds those
+  only once instantiated, each with `defined` false until a call makes its body - the first run gave nine false
+  `FixedStack<int,16>` rows on the sample before this skip. The message prints parameter types, not names.
+- W140/W141 (`Checker::returns`): cppparse's conditions - not a constructor, destructor, conversion or `main`, no
+  `return <value>` and no `throw` in the body (lambdas apart); void with a `return <value>`. W141 is a refusal in cxx3
+  for a non-void value ([stmt.return]/2), so it can fire only on `return f();` of a void `f` - cppparse's own over-count.
+
+**Open question 3, the split for the three:** W132 and W140 are accepted by cxx3 (a declared-only member links or
+fails at the link; falling off a non-void function is undefined behaviour, not ill-formed - cxx3 compiled `tp.cpp`'s
+`int h(int y) { y++; }`); W141 with a value of non-void type is refused already, so it is a health row only for the
+void-expression form.
+
+**THE MEASURE on `examples/sample`:** still **2 of 3 shared rows agree**. The third, W132 `Container.h(90)`
+`util::Matrix2::rows() const`, is a member of a class template the sample never instantiates: no syntax node, no
+pattern, no `Signature` - nothing in either tree or the table holds it. **Owed: a record of a class template's member
+declarations at the template (M8.1's pattern read keeps function templates' signatures, not a class template's
+members), by whoever owns `src/parser/`/`src/sema/Templates*`.** No new row cppparse lacks on the sample.
+W125, W128, I127 (now reachable through `functionTable()` with `isVirtual`/`owner` and `Type::bases()`) and W126
+(`StaticMember` has no position) not done this slice; HTML/PDF/SVG not begun.
