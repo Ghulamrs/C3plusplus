@@ -400,7 +400,7 @@ public:
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
     bool boundNew(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) const;     // made from the read's facts
-    bool valuePlaced(syntax::NodeId id, const Type *u, std::map<std::uint32_t, Deleted> *deletes);     // `new (p) T()`, boundPlaced's
+    bool valuePlaced(syntax::NodeId id, const Type *u, std::map<std::uint32_t, Deleted> *deletes, bool placed = true);     // `new (p) T()`, `new T()`
     bool boundPlaced(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                      std::map<std::uint32_t, Deleted> *deletes);     // `new (p) T(v)` of a bound class
     bool boundClassNew(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,

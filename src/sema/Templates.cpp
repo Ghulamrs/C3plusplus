@@ -3082,9 +3082,9 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
 
 // m8r5e68, [dcl.init]/8: `new (p) T()` of a bound class - its default constructor (an implicit one's object zeroed first, as
 // newExpression's zeroFirst), or, for a class no constructor builds and of scalars alone, the object zeroed (init 1).
-bool Templates::valuePlaced(syntax::NodeId id, const Type *u, std::map<std::uint32_t, Deleted> *deletes) {
+bool Templates::valuePlaced(syntax::NodeId id, const Type *u, std::map<std::uint32_t, Deleted> *deletes, bool placed) {
     Deleted d;
-    d.made = u, d.placed = true;
+    d.made = u, d.placed = placed;
     if (p_.lookup_.overloadsOf(Parser::constructorKey(u->tag())) == nullptr) {
         bool scalars = !u->hasVptr() && u->bases().empty();
         for (const Member &m : u->members()) scalars = scalars && m.type != nullptr && m.type->innermostElement()->isScalar();
@@ -3107,9 +3107,10 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
                               std::map<std::uint32_t, Deleted> *deletes) {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     const syntax::Node n = p_.syntaxTree_.node(id);
-    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || n.count == 0) return false;
+    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New) return false;
     const Parser::NewFacts &f = i->second;
-    if (f.userArgs != 0 || f.placed || f.array || f.nothrow || f.init != 2 || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
+    const bool value = f.init == 1 && n.count == 0;     // `new T()`, make_owned's empty pack: value-initialised ([dcl.init]/11)
+    if ((n.count == 0 && !value) || f.userArgs != 0 || f.placed || f.array || f.nothrow || (f.init != 2 && !value) || !f.why.empty() || f.symbol.empty() || f.bytesCopied ||
         f.ctorZero || f.ctorDefaulted || !f.vectorLoop.empty() ||
         (f.made->isStructOrUnion() ? f.made->tag().find('<') == std::string::npos : !p_.dependentType(f.made)))
         return false;
@@ -3117,6 +3118,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const Type *u = m.carried() && !p_.dependentType(m.type) ? m.type->unqualified() : nullptr;
     if (u == nullptr || !u->isStructOrUnion() || u->kind() == Kind::Union || !u->isComplete() || p_.classAllocator(u, "operatornew") != nullptr)
         return false;
+    if (value) return valuePlaced(id, u, deletes, false);
     std::vector<const Type *> argTypes;
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 0);
     const Signature *c = nullptr;
