@@ -69,3 +69,24 @@ outside memory in 'main'", not found in the hour), 172 refused by reason (a clas
 Gates on Linux at a7d433fb: make -Werror; run.sh 1554 passed, 0 failed; emit.sh 0 of 4675 changed against main's
 golden; make comments 0; memory-gate lower; exclusions 0 uncited, 0 stale. vm.sh FAILS on the one trap above (make
 test with it). Owed: Windows (cl's build of src/vm).
+
+## 2026-12-15, lane m8vm4: the trap, a class's own vtable, varargs
+
+THE MEASURE: 1111 equal under -run / 1176 (1003 before), differ 0 (wrong 0, traps 0), 65 refused by reason (long
+double 10; two units 7; a vtable this unit does not define 7; set_terminate 5; thread_local 4; isdigit 4; close 3;
+`__dynamic_cast` 3; natives and exception shapes the rest). x86_64-linux, g++, d67e021a over main 4193650e.
+
+- The trap (default-argument-template-id): a class passed by value was looked up at the signature's index less one
+  for `this`, but a member's signature counts `this` (the selector reads it unshifted) - a member taking a class by
+  value after an int copied from the int's value. Now the selector's index, an operand that is a pointer, and
+  `Abi::passedByAddress` (one implementation) decide the caller's copy.
+- A class's own vtable is data already (Classes::emitVtableGroup puts the group in the unit's globals): `addr` had
+  dropped its offset (`@_ZTV1B +16`, the address point). With the offset read, virtual calls run; a vtable the unit
+  does not define stays refused by name. `__cxa_pure_virtual` in a slot is a function the VM refuses when called.
+- Varargs: a variadic callee's words past its parameters sit after its frame, one word each; `va_start` stores their
+  address in the va_list, `va_arg` reads a word and steps it, `va_copy` is the memcpy the lowering already makes. A
+  class through `...`, va_arg of a float, a long double or a class, and va_arg past the words given are refused.
+- Natives: snprintf, isspace, strchr. tests/vm.ceiling x86_64-linux 1111.
+
+Left: long double (10: refused - a double would print wrong digits); `__dynamic_cast`; the runtime's set_* handlers;
+isdigit, close, getpid and one-case natives; two units. Owed: Windows (cl's build of src/vm).
