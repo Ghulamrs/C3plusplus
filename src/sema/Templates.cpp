@@ -2465,6 +2465,8 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
     if (l == nullptr && st.node(id).count == 2) l = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `live != blk.in`
     if (r == nullptr && st.node(id).count == 2) r = fixedLvalueClass(st.child(id, 1));
+    if (l == nullptr && st.node(id).count == 2) l = memberOperand(st.child(id, 0), s);
+    if (r == nullptr && st.node(id).count == 2) r = memberOperand(st.child(id, 1), s);
     // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
     const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
     if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
@@ -2894,6 +2896,26 @@ const Type *Templates::namedObjectClass(syntax::NodeId member, const Substituted
     if (c->isReference()) c = c->referent();
     if (arrow) c = c->isPointer() ? c->pointee() : nullptr;
     return c != nullptr && c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
+}
+
+// R5: `o.m` of a bound or named class (boundObjectClass, namedObjectClass), m its public data member of a complete class -
+// pair's `a.first < b.first` over strings, an operand its operator binds by reference, of another template than its object's (a
+// pair of pairs' ranking declares a converting constructor the replay does not): m's type at its object's cv; else null.
+const Type *Templates::memberOperand(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    if (st.node(id).kind != syntax::Kind::Member || p_.resolutions_.count(id.v) != 0) return nullptr;
+    const std::string &t = st.text(id);
+    const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
+    const Type *c = boundObjectClass(id, s);
+    if (c == nullptr) c = namedObjectClass(id, s);
+    const Member *m = c != nullptr && !name.empty() && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
+    if (m == nullptr || m->access != Access::Public || m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous || m->isVolatile ||
+        m->isBitField() || m->type->isReference() || !m->type->unqualified()->isStructOrUnion() || !m->type->unqualified()->isComplete())
+        return nullptr;
+    const Type *mc = m->type->unqualified(), *oc = c->unqualified();
+    if (mc->isSpecialization() && oc->isSpecialization() && mc->templateName() == oc->templateName()) return nullptr;
+    return c->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
 }
 
 // [over.ref]: `it->m` over a local of a bound class, the pointer its own public operator-> answers, as the parser's arrowCalls_.
@@ -4120,6 +4142,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                rt->referent()->unqualified() == m->unqualified() && (rt->referent()->isConst() || !(constObject || m->isConst()));
     };
     // R5-d step 5: a class-typed member as a call's argument, asked of the parameter once the calls are chosen.
+    std::set<std::uint32_t> operands;     // a Binary boundOperator took over a member of a class (memberOperand)
     std::vector<std::pair<std::uint32_t, std::uint32_t> > passed;     // the call and the argument's index in it
     std::vector<std::pair<const Type *, bool> > passedTypes;          // the member's type and whether its object is const
     const auto argumentOf = [&](syntax::NodeId at, std::uint32_t *index) {
@@ -4130,6 +4153,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c - 1, call = u->second;
         for (std::uint32_t c = 0; u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Var && c < p_.syntaxTree_.node(u->second).count; c++)
             if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `lock_guard<mutex> h(this->m_)`: its constructor's
+        for (std::uint32_t c = 0; u != up.end() && operands.count(u->second.v) != 0 && c < 2; c++)
+            if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `a.first < b.first`: its operator's
         return call;
     };
     for (int pass = 1; pass <= 2; pass++)
@@ -4153,7 +4178,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool named = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
-                                                                          boundObject(p_.syntaxTree_.child(id, 1), s, classBound));
+                                                                          boundObject(p_.syntaxTree_.child(id, 1), s, classBound) ||
+                                                                          memberOperand(p_.syntaxTree_.child(id, 0), s) != nullptr ||
+                                                                          memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr);
             const std::string &spelt = p_.syntaxTree_.text(id);
             // R5 (m8r5k25): `r += b`, a compound assignment over a class lvalue - its operator as a binary one's (boundOperator).
             const bool compound = n.kind == Kind::Assign && n.count == 2 && spelt != "=" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
@@ -4179,6 +4206,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 requests->push_back(id);
                 why.clear();
             }
+            if (named && why.empty()) operands.insert(id.v);
             if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) ||
