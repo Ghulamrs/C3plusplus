@@ -84,6 +84,8 @@ template-subst-held-iterator-delete x86_64-windows 3 member template: substitute
 template-subst-held-iterator-delete x86_64-windows 39 class: made from the read with no replay
 template-subst-local-static-made x86_64-linux 2 class: made from the read with no replay
 template-subst-local-static-made x86_64-windows 2 class: made from the read with no replay
+template-subst-member-aggregate-temporary x86_64-linux 1 member template: substituted with no replay
+template-subst-member-aggregate-temporary x86_64-windows 1 member template: substituted with no replay
 template-subst-member-call-moved x86_64-linux 30 class: made from the read with no replay
 template-subst-member-call-moved x86_64-linux 5 substituted with no replay
 template-subst-member-call-moved x86_64-linux 61 member: substituted with no replay

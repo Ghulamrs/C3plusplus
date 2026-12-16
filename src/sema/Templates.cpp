@@ -1955,6 +1955,26 @@ bool Templates::listedExactly(const Type *cls, const std::vector<const Type *> &
     return true;
 }
 
+// [temp.nondep]: `A{a, b}` of an aggregate no binding changes, over arguments none of which is dependent, whose members the read
+// built (Lowering::recordedTemporaryNode), its destructor public and noted used.
+bool Templates::readAggregate(syntax::NodeId call, const Type *cls) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::uint32_t c = 0; c < st.node(call).count; c++)
+        if ((st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0) return false;
+    const auto r = p_.resolutions_.find(call.v);
+    const auto t = p_.resolutions_.find(st.child(call, 0).v);
+    const auto b = p_.listsAt_.find(st.node(call).loc);
+    if (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Temporary || !r->second.symbol.empty() || r->second.type != cls ||
+        t == p_.resolutions_.end() || t->second.what != Parser::Resolved::TypeName || t->second.type != cls || overRead(cls) || Parser::underRead(cls->tag()) ||
+        b == p_.listsAt_.end() || !b->second.members)
+        return false;
+    const Signature *d = p_.destructorOf(cls);
+    if (d == nullptr) return true;
+    if (d->access != Access::Public || d->deleted) return false;
+    if (!d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));     // the use the replay's temporary makes
+    return true;
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1972,6 +1992,11 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (fixedTemporary(call) != Parser::PendingBody::npos()) f = &p_.lookup_.functions_[fixedTemporary(call)];     // [temp.nondep]: the read's
     else if (st.node(call).count == 1 && plainsHeld_ != nullptr && plainTemporaryClass(cls)) {     // R5: `__sort_less<T>()`, zeroed
+        (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = cls;
+        *chosen = static_cast<std::size_t>(-1);
+        return true;
+    }
+    else if (st.text(call) == "{}" && plainsHeld_ != nullptr && readAggregate(call, cls)) {     // `Pad{k, r.target}`
         (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = cls;
         *chosen = static_cast<std::size_t>(-1);
         return true;
