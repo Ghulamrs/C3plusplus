@@ -635,7 +635,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
                 callee = funcIndex(r[i.b], img.functions.size());
                 if (callee < 0) trap("a call through a pointer that is no function");
             }
-            std::vector<std::uint64_t> args;
+            std::vector<std::uint64_t> passed;
             for (const ArgKind &k : s.args) {
                 std::uint64_t a = r[k.reg];
                 if (k.object && k.copyAt >= 0) {
@@ -643,10 +643,10 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
                     std::memmove(at(to, k.size), at(a, k.size), k.size);
                     a = to;
                 }
-                args.push_back(a);
+                passed.push_back(a);
             }
             const std::uint64_t hidden = s.sret ? r[f.sretReg] : s.resultAt >= 0 ? static_cast<std::uint64_t>(fr.base + s.resultAt) : 0;
-            call(callee, args, s.args, i.a, hidden);
+            call(callee, passed, s.args, i.a, hidden);
             break;
         }
         case VOp::Ret: case VOp::RetVoid: {
