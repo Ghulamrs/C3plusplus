@@ -4101,7 +4101,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
-    if (refs && !bindsAsItIs(f, argTypes)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
+    if (refs && !bindsAsItIs(f, argTypes, true)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
     for (std::size_t q = 0; q < moved.size(); q++)
         if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
             return "a member call on a bound class over a class's xvalue its parameter does not bind as `T &&`";

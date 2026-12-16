@@ -154,6 +154,8 @@ template-subst-placed-at-call x86_64-windows 2 substituted with no replay
 template-subst-placed-at-call x86_64-windows 48 member: substituted with no replay
 template-subst-placed-copy-over-template x86_64-linux 4 member: substituted with no replay
 template-subst-placed-copy-over-template x86_64-windows 4 member: substituted with no replay
+template-subst-pointer-prvalue-push x86_64-linux 4 substituted with no replay
+template-subst-pointer-prvalue-push x86_64-windows 4 substituted with no replay
 template-subst-range-for-nondependent x86_64-linux 1 substituted with no replay
 template-subst-range-for-nondependent x86_64-linux 33 class: made from the read with no replay
 template-subst-range-for-nondependent x86_64-linux 67 member: substituted with no replay

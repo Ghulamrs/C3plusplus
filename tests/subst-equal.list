@@ -101,6 +101,7 @@ template-subst-own-subscript-through-this
 template-subst-packcall
 template-subst-packmember
 template-subst-placed-at-call
+template-subst-pointer-prvalue-push
 template-subst-range-for-nondependent
 template-subst-rangeinsert
 template-subst-refargument
