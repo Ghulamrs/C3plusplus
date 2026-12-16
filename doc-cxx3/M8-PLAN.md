@@ -17402,4 +17402,6 @@ initialiser and its `->` the operator-> the body's walk chose), 141 at the
 next (a dependent-name call of a member from a non-const member body, where every member of
 that name is const, ranks them over the arguments alone, the implied object binding each alike), 141 at the
 next (a class local assigned a value-initialised prvalue of its own non-dependent class,
-`cur = Block();`, takes it by the class's move assignment).
+`cur = Block();`, takes it by the class's move assignment), 141 at the
+next (a member of a subscript's element the walk chose, `costOf(s[k].ins)`, passed as an
+lvalue of the member's type).

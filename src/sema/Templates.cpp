@@ -1328,7 +1328,12 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const bool element = calls != nullptr && st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2 &&
                                  st.node(st.child(a, 0)).kind == syntax::Kind::Call && calls->count(a.v) == 0 && chosenReturn(st.child(a, 0), calls, &base).empty() &&
                                  base != nullptr && base->unqualified()->isPointer();
-            const bool overChosen = calls != nullptr && ((argumentCategory(st, a) == 0 && st.node(a).kind == syntax::Kind::Binary) || element);
+            syntax::NodeId of = st.node(a).kind == syntax::Kind::Member && st.node(a).count == 1 && st.text(a).compare(0, 1, ".") == 0 ? st.child(a, 0) : syntax::NodeId();
+            while (of.valid() && st.node(of).kind == syntax::Kind::Paren && st.node(of).count == 1) of = st.child(of, 0);
+            const Type *ar = nullptr;
+            if (calls != nullptr && of.valid() && st.node(of).kind == syntax::Kind::Subscript && calls->count(of.v) != 0) ar = p_.lookup_.functions_[calls->at(of.v)].returns;
+            const bool ofElement = ar != nullptr && ar->isReference() && !ar->isRValueReference();     // `s[k].ins`: of the operator[] the walk chose
+            const bool overChosen = calls != nullptr && ((argumentCategory(st, a) == 0 && st.node(a).kind == syntax::Kind::Binary) || element || ofElement);
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();
@@ -1347,7 +1352,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const bool nested = outer != bound_.end();
             const auto restore = [&]() { if (nested) bound_[" argument"] = held; else bound_.erase(" argument"); };
             bound_[" argument"] = under;
-            if (lvalue < 0) lvalue = element ? 1 : objectCategory(a);
+            if (lvalue < 0) lvalue = element || ofElement ? 1 : objectCategory(a);
             if (lvalue < 0 && st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1) {     // `(const T *)p`: a prvalue ([expr.cast]/1)
                 const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(a.v);
                 const Substitution to = c != p_.castTypes_.end() && c->second != nullptr && !c->second->isReference() ? need(s, c->second) : Substitution{ nullptr, "", nullptr };
