@@ -6073,3 +6073,10 @@ brought to what cxx3 itself compiles (no multiset, no find_if family, no `::Kind
 105 of 105 on both boxes; census 2,093 -> 2,134 (+41, all in the new files). subst-self.ceiling re-recorded for the
 new code's shapes. First gate on winride (shared, /belownormal on 4 of 6): wincases.sh now runs a part's share of
 fourteen shards (it ran half the cases per part), and cdb, asm6x, vm6747 and the TI EH library are given by path.
+
+**m8-w91's wave landed, 2026-12-16 (gate m8w91g at 3e64c1d3 against main eb533848: 40 passed, 0 failed, 0 rows; the
+four fixed-point steps not run, no src/ file added).** `-run` (M8.7) **1,129 -> 1,152 of 1,176**, differ 0: long double,
+another unit's vtable (std::exception), sscanf and the file natives, bad_cast, thread_local through its wrapper
+(m8-vm6, doc-cxx3/M8-PLAN-vm.md). 24 cases refused by name, none above 4 a reason. cl /W4 found one constant condition
+(strtold's host test, C4127), put behind a function. Pre-gate: identical 0 differ on four targets plain and subst;
+census 2,134 unchanged.
