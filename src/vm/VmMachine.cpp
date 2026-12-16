@@ -590,9 +590,9 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         if (sizeof(long double) <= 8 || static_cast<long double>(static_cast<double>(v)) != v) refuse("strtold of a value a double cannot hold");
         ret = ofD(static_cast<double>(v));
         if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
-    } else if (sym == "pow") {
-        need(2); if (kinds[0].fl != 8 || kinds[1].fl != 8) refuse("pow of a value not a double");
-        ret = ofD(std::pow(asD(args[0]), asD(args[1])));
+    } else if (sym == "pow" || sym == "fmod") {
+        need(2); if (kinds[0].fl != 8 || kinds[1].fl != 8) refuse(sym + " of a value not a double");
+        ret = ofD(sym == "pow" ? std::pow(asD(args[0]), asD(args[1])) : std::fmod(asD(args[0]), asD(args[1])));
     } else if (sym == "feof") { need(1); ret = std::feof(stream(args[0])) != 0; }
     else if (sym == "fread") {
         need(4); const std::uint64_t n = args[1] * args[2];
