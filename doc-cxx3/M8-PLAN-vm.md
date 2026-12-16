@@ -144,8 +144,8 @@ Owed: Windows (cl's build of src/vm).
 
 ## 2026-12-16, lane m8vm7: throw(...) lists, void * and virtual bases in a catch, the runtime's handlers
 
-THE MEASURE: 1167 equal under -run / 1176 runnable host cases (1152 before), differ 0, 9 refused by reason (x86_64-linux,
-g++, tests/vm.sh at 46a6d243; ceiling recorded 1167).
+THE MEASURE: 1168 equal under -run / 1176 runnable host cases (1152 before), differ 0, 8 refused by reason (x86_64-linux,
+g++, tests/vm.sh at d347ab8d; ceiling recorded 1168).
 
 - **A throw(...) list is a filter** (the `$spec` refusals were these, not specializations): a pad's entry of index
   below 0 carries the list's type_infos (`Pad::allowed`) and lands, in both phases, where none of them catches the
@@ -159,8 +159,10 @@ g++, tests/vm.sh at 46a6d243; ceiling recorded 1167).
 - Itanium's CI1/CI2 are one body as C1/C2 are; nothrow new calls the new_handler until it clears itself or the
   allocation fits (a handler that throws refused); fscanf/scanf read the rest of a seekable stream, scan it as sscanf
   does and seek back past what was taken; gets, vsnprintf (System V's va_list only), clock_gettime (real-time and
-  monotonic), nanosleep, log10/log; stdin is a FILE.
+  monotonic), nanosleep, log10/log, strncmp; stdin is a FILE.
+- POSIX directories on a POSIX host (refused by name on Windows): mkdir, rmdir, unlink, and opendir/readdir/closedir
+  with a DIR handle per opendir, readdir's host struct dirent copied whole into a buffer in memory.
 
-Left (honest): mkdir 2 (posix-dirent wants opendir/readdir, posix-headers glob/posix_spawn), sysconf and pthread_* 3,
+Left (honest): posix-headers' stat (then glob, posix_spawn, waitpid, realpath), sysconf and pthread_* 3,
 the step cap, heap past (new-header's bad_alloc), strtold inexact, chrono-clocks' long double. Owed: Windows (cl's
 /W4 build of src/vm).
