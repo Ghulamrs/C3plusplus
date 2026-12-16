@@ -52,6 +52,8 @@ static void bodyHolds(const syntax::Tree &st, syntax::NodeId body, const std::st
     bodyKinds["refused|" + door]++;
 }
 
+static bool unionType(const Type *t) { return t->kind() == Kind::Union; }
+
 // Every base of `cls` that is a specialization of `name`, at any depth - of any template for a pattern's `C<T>`.
 static void basesNamed(const Type *cls, const std::string &name, std::vector<const Type *> *out) {
     int tt;
@@ -4446,6 +4448,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::set<std::uint32_t> resultCallees;     // their `.m`
     std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
     std::vector<std::uint32_t> assignedCalls;     // `c = controlOf(e.ins)`: its operator= asked once the call is chosen
+    std::vector<std::uint32_t> memberResults;     // `s[k].dir.ends()`: a member call on f()'s data member, once f() is chosen
     std::vector<std::uint32_t> elided;     // a local of a fixed class from a dependent call, the call's result once it is chosen
     std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
@@ -4852,6 +4855,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
+                syntax::NodeId of = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && p_.syntaxTree_.node(callee).count == 1
+                                    ? p_.syntaxTree_.child(callee, 0) : syntax::NodeId();
+                while (of.valid() && p_.syntaxTree_.node(of).kind == Kind::Paren && p_.syntaxTree_.node(of).count == 1) of = p_.syntaxTree_.child(of, 0);
+                if (of.valid() && p_.syntaxTree_.node(of).kind == Kind::Member && p_.syntaxTree_.text(of).compare(0, 1, ".") == 0 && resultOf(of).valid()) {
+                    memberResults.push_back(id.v), resultCallees.insert(callee.v);     // `s[k].dir.ends()`: once s[k] is chosen
+                    continue;
+                }
                 if (callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && resultOf(callee).valid()) {
                     results.push_back(id.v), resultCallees.insert(callee.v);
                     continue;
@@ -5038,7 +5048,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             asked = asked || (*castsHeld_)[q] == id.v || p_.syntaxTree_.child(syntax::NodeId((*castsHeld_)[q]), 0).v == id.v;
         asked = asked || std::find(pointerCalls.begin(), pointerCalls.end(), id.v) != pointerCalls.end();
         asked = asked || resultCallees.count(id.v) != 0 || std::find(results.begin(), results.end(), id.v) != results.end() ||
-                std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end();
+                std::find(resultMembers.begin(), resultMembers.end(), id.v) != resultMembers.end() ||
+                std::find(memberResults.begin(), memberResults.end(), id.v) != memberResults.end();
         asked = asked || (plainsHeld_ != nullptr && plainsHeld_->count(id.v) != 0);     // a plain class's temporary and its callee
         if (calls->count(id.v) != 0 || asked) continue;      // the read's record of a dependent-name call is no record: dependentCall's or requestCall's is
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
@@ -5170,6 +5181,28 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Signature *d = temporary ? p_.destructorOf(c->unqualified()) : nullptr;     // memberTypeTemporary's rule
         if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
             return "a data member of a call's class temporary whose destructor is not public or not used yet";
+    }
+    for (std::size_t q = 0; q < memberResults.size(); q++) {
+        std::size_t chosen = 0;
+        const Type *full = nullptr;
+        const syntax::NodeId call(memberResults[q]), callee = p_.syntaxTree_.child(call, 0);
+        syntax::NodeId of = p_.syntaxTree_.child(callee, 0);
+        while (p_.syntaxTree_.node(of).kind == syntax::Kind::Paren) of = p_.syntaxTree_.child(of, 0);
+        bool temporary = false;
+        const Type *c = resultClass(of, resultOf(of), s, *calls, *members, &temporary);
+        const Member *m = c != nullptr && !temporary ? c->unqualified()->findMember(p_.syntaxTree_.text(of).substr(1)) : nullptr;
+        const Type *obj = m != nullptr && !m->ambiguous && m->access == Access::Public && m->type->unqualified()->isStructOrUnion() &&
+                          !unionType(m->type->unqualified()) && m->type->unqualified()->isComplete()
+                          ? (c->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type) : nullptr;
+        const std::string &t = p_.syntaxTree_.text(callee);
+        const std::string why = obj == nullptr ? std::string("a member call on a public class-typed data member of a call's lvalue result the binding gives no complete class")
+                                               : memberCallOn(call, s, *calls, obj, t.substr(1), &chosen, &full);
+        if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+        const Type *rt = p_.lookup_.functions_[chosen].returns;
+        if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
+            return "a member call on a data member of a call's result, returning a class, whose operators the replay chooses";
+        (*calls)[memberResults[q]] = (*calls)[callee.v] = chosen;
+        if (full != nullptr) (*members)[memberResults[q]] = (*members)[callee.v] = full;
     }
     for (std::size_t q = 0; q < owned.size(); q++) {     // R5-e: keyed by its `var` node (Typer::boundCall, localBuilt)
         std::size_t chosen = 0;
