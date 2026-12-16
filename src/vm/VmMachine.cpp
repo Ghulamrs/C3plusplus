@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +31,7 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 }
 
 struct Stop { int status; std::string why; bool refused; };
+struct Escaped { std::size_t e; };     // an exception no handler above a native's own call took (Machine::escapes)
 
 // x87's 64-bit significand rounds where a double's 53 bits may not: the double's answer stands only where it is exact.
 bool exactLong(double a, double b, double v, ir::Op op) {
@@ -94,6 +96,8 @@ private:
     std::vector<std::size_t> caught;       // the exceptions whose catch is begun, innermost last
     std::size_t floor_ = 0;                // the innermost execute's first frame: no unwinding below it
     bool unwound = false;                  // a native threw: its caller's frame is already at a pad
+    std::size_t escapeFloor_ = static_cast<std::size_t>(-1);     // the floor whose unhandled exception escapes() takes
+    std::vector<std::uint64_t> filter_;    // the throw(...) list the last filter landed by allows
 
     [[noreturn]] void trap(const std::string &why) {
         const std::string in = frames.empty() ? std::string() : " in '" + img.functions[static_cast<std::size_t>(frames.back().func)].symbol + "'";
@@ -120,7 +124,8 @@ private:
         refuse("a FILE that is not stdout, stderr or one fopen opened");
     }
     std::vector<FILE *> files;              // fopen's, the VM's FILE kFileBase + 16 x (3 + its index)
-    std::uint64_t errnoAt = 0, whatAt = 0, badCastAt = 0;
+    std::uint64_t errnoAt = 0;
+    std::vector<std::uint64_t> whatAt;      // what() of std::exception, std::bad_cast, std::bad_exception
     void setErrno(int e) { if (errnoAt == 0) errnoAt = allocate(4); store(errnoAt, 4, static_cast<std::uint64_t>(static_cast<unsigned>(e))); }
     void write(FILE *to, const void *p, std::size_t n) { if (to != nullptr && n != 0) std::fwrite(p, 1, n, to); }
     bool stderrClosed = false;
@@ -153,14 +158,19 @@ private:
               std::uint64_t hidden = 0);
     bool native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret);
     std::string format(const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::size_t from);
-    long long scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from);
+    long long scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from, std::size_t &pos);
     std::uint64_t execute(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds);
     void finish(int status);
     char kind(std::uint64_t ti);
-    void findBase(std::uint64_t t, std::uint64_t target, long long off, int &found, long long &at);
+    void findBase(std::uint64_t t, std::uint64_t target, long long off, std::uint64_t whole, int &found, long long &at);
     bool match(std::uint64_t thrown, std::uint64_t c, std::uint64_t obj, std::uint64_t &adj);
     bool lands(const Pad &p, Exc &e, bool searching, long long &sel);
     void raise(std::size_t e, bool search);
+    bool escapes(int func, std::size_t &thrown);
+    void endCatch();
+    void unexpected(std::size_t e);
+    void throwRuntime(const char *name);
+    long long scanFile(FILE *f, const std::vector<std::uint64_t> &args, std::size_t from);
     std::size_t exception(std::uint64_t obj) {
         for (std::size_t n = excs.size(); n-- > 0; ) if (excs[n].obj == obj) return n;
         refuse("exceptions: a pointer the runtime threw no exception at");
@@ -178,18 +188,24 @@ char Machine::kind(std::uint64_t ti) {
     return 'u';
 }
 
-// Every public base of `t` that is `target`, by the offset of its subobject: found counts them.
-void Machine::findBase(std::uint64_t t, std::uint64_t target, long long off, int &found, long long &at) {
-    if (t == target) { found++; at = off; return; }
+// Every public base of `t` that is `target`, by the offset of its subobject from `whole` (the object, 0 where it is a
+// null pointer): found counts distinct subobjects, a virtual base's offset read from the vtable at `whole + off`.
+void Machine::findBase(std::uint64_t t, std::uint64_t target, long long off, std::uint64_t whole, int &found, long long &at) {
+    if (t == target) { if (found == 0 || at != off) found++; at = off; return; }
     const char k = kind(t);
     if (k == 'u') refuse("exceptions: a class whose type_info this unit does not define");
-    if (k == 's') findBase(load(t + 16, 8), target, off, found, at);
+    if (k == 's') findBase(load(t + 16, 8), target, off, whole, found, at);
     if (k != 'v') return;
     const std::uint64_t bases = load(t + 20, 4);
     for (std::uint64_t n = 0; n < bases; n++) {
         const long long of = static_cast<long long>(load(t + 32 + 16 * n, 8));
-        if ((of & 1) != 0) refuse("exceptions: a catch through a virtual base");
-        if ((of & 2) != 0) findBase(load(t + 24 + 16 * n, 8), target, off + (of >> 8), found, at);
+        if ((of & 2) == 0) continue;
+        long long by = of >> 8;
+        if ((of & 1) != 0) {
+            if (whole == 0) refuse("exceptions: a null pointer converted through a virtual base");
+            by = static_cast<long long>(load(load(whole + static_cast<std::uint64_t>(off), 8) + static_cast<std::uint64_t>(by), 8));
+        }
+        findBase(load(t + 24 + 16 * n, 8), target, off + by, whole, found, at);
     }
 }
 
@@ -206,16 +222,20 @@ bool Machine::match(std::uint64_t thrown, std::uint64_t c, std::uint64_t obj, st
         if ((load(thrown + 16, 4) & ~load(c + 16, 4) & 3) != 0) return false;
         if (tp == cp) { adj = load(obj, 8); return true; }
         const char tpk = kind(tp), cpk = kind(cp);
-        if (cpk == 'f' && cString(load(cp + 8, 8)) == "v") refuse("exceptions: a catch of a void pointer");
+        if (cpk == 'f' && cString(load(cp + 8, 8)) == "v") {     // [conv.ptr]/2: any object pointer is a void *
+            if (tpk == 'u') refuse("exceptions: a pointer the VM cannot read caught as a void pointer");
+            adj = load(obj, 8);
+            return true;
+        }
         if (tpk == 'p' || cpk == 'p' || tpk == 'u' || cpk == 'u') refuse("exceptions: a catch of a pointer the VM cannot match");
         if (std::strchr("csv", tpk) == nullptr || std::strchr("csv", cpk) == nullptr) return false;
-        findBase(tp, cp, 0, found, at);
+        findBase(tp, cp, 0, load(obj, 8), found, at);
         if (found == 1) adj = load(obj, 8) == 0 ? 0 : load(obj, 8) + static_cast<std::uint64_t>(at);
         return found == 1;
     }
     if (ck == 'p' && cString(load(thrown + 8, 8)) == "Dn") refuse("exceptions: a nullptr caught as a pointer");
     if (std::strchr("csv", tk) == nullptr || std::strchr("csv", ck) == nullptr) return false;
-    findBase(thrown, c, 0, found, at);
+    findBase(thrown, c, 0, obj, found, at);
     if (found == 1) adj = obj + static_cast<std::uint64_t>(at);
     return found == 1;
 }
@@ -225,6 +245,14 @@ bool Machine::lands(const Pad &p, Exc &e, bool searching, long long &sel) {
     if (!p.refused.empty()) refuse(p.refused);
     for (std::size_t n = 0; n < p.types.size(); n++) {
         std::uint64_t adj = 0;
+        if (p.indices[n] < 0 && n < p.allowed.size()) {     // a filter lands where no type of its list catches
+            bool ok = false;
+            for (std::size_t k = 0; k < p.allowed[n].size() && !ok; k++) ok = match(e.tinfo, p.allowed[n][k], e.obj, adj);
+            if (ok) continue;
+            if (!searching) filter_ = p.allowed[n];
+            sel = p.indices[n];
+            return true;
+        }
         if (!match(e.tinfo, p.types[n], e.obj, adj)) continue;
         if (!searching) e.adjusted = adj;
         sel = p.indices[n];
@@ -249,6 +277,7 @@ void Machine::raise(std::size_t e, bool search) {
     if (search) {
         bool found = false;
         for (std::size_t k = frames.size(); k-- > floor_ && !found; ) { const Pad *p = padAt(k); found = p != nullptr && lands(*p, excs[e], true, sel); }
+        if (!found && floor_ == escapeFloor_) throw Escaped{e};
         if (!found) terminate("exceptions: an exception no handler catches");
     }
     for (std::size_t k = frames.size(); k-- > floor_; ) {
@@ -273,9 +302,73 @@ std::uint64_t Machine::dynamicCast(std::uint64_t sub, std::uint64_t dst) {
     const std::uint64_t whole = sub + load(vptr - 16, 8), dynamic = load(vptr - 8, 8);
     int found = 0;
     long long at = 0;
-    findBase(dynamic, dst, 0, found, at);
+    findBase(dynamic, dst, 0, whole, found, at);
     if (found > 1) refuse("__dynamic_cast to a base the object holds more than once");
     return found == 1 ? whole + static_cast<std::uint64_t>(at) : 0;
+}
+
+// A handler the runtime calls (new_handler, unexpected): true with the exception it let out, which no frame of its took.
+bool Machine::escapes(int func, std::size_t &thrown) {
+    const std::size_t depth = frames.size(), outerFloor = floor_, outerEscape = escapeFloor_;
+    escapeFloor_ = depth;
+    try {
+        execute(func, std::vector<std::uint64_t>(), std::vector<ArgKind>());
+    } catch (const Escaped &x) {
+        frames.resize(depth);
+        floor_ = outerFloor;
+        escapeFloor_ = outerEscape;
+        thrown = x.e;
+        return true;
+    }
+    escapeFloor_ = outerEscape;
+    return false;
+}
+
+void Machine::endCatch() {
+    if (caught.empty()) refuse("exceptions: a catch ended that was never begun");
+    Exc &e = excs[caught.back()];
+    if (--e.count > 0) return;
+    caught.pop_back();
+    const Exc done = e;
+    if (done.rethrown || done.dtor == 0) return;
+    const int dtor = funcIndex(done.dtor, img.functions.size());
+    if (dtor < 0) trap("an exception's destructor that is not a function");
+    ArgKind k = ArgKind(); k.w = 8;
+    execute(dtor, std::vector<std::uint64_t>(1, done.obj), std::vector<ArgKind>(1, k));
+}
+
+// libstdc++'s std::bad_cast or std::bad_exception thrown: an object of one word, its vtable and type_info the image's stubs.
+void Machine::throwRuntime(const char *name) {
+    const std::uint64_t vt = img.stub(std::string("_ZTV") + name), ti = img.stub(std::string("_ZTI") + name);
+    if (vt == 0 || ti == 0) refuse(std::string("a ") + name + " thrown where the class is the unit's own");
+    const std::uint64_t obj = allocate(8);
+    store(obj, 8, vt + 16);
+    const Exc e = {obj, ti, 0, obj, 0, false};
+    excs.push_back(e);
+    raise(excs.size() - 1, true);
+}
+
+// [except.unexpected]: __cxa_call_unexpected - the exception begun, the handler run; what it throws goes on where the
+// filter's list allows it, a std::bad_exception where the list names that, else std::terminate.
+void Machine::unexpected(std::size_t e) {
+    const std::vector<std::uint64_t> allowed = filter_;
+    excs[e].rethrown = false;
+    excs[e].count++;
+    if (caught.empty() || caught.back() != e) caught.push_back(e);
+    if (unexpectedHandler == 0) terminate("std::unexpected");
+    const int h = funcIndex(unexpectedHandler, img.functions.size());
+    if (h < 0) trap("an unexpected handler that is not a function");
+    std::size_t thrown = 0;
+    if (!escapes(h, thrown)) terminate("an unexpected handler that returned");
+    endCatch();
+    bool bad = false;
+    for (const std::uint64_t t : allowed) {
+        std::uint64_t adj = 0;
+        if (match(excs[thrown].tinfo, t, excs[thrown].obj, adj)) { raise(thrown, true); return; }
+        bad = bad || (t != 0 && t == img.stub("_ZTISt13bad_exception"));
+    }
+    if (bad) { throwRuntime("St13bad_exception"); return; }
+    terminate("an exception the unexpected handler threw that the throw(...) list does not allow");
 }
 
 void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint32_t result,
@@ -371,9 +464,10 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
 
 // sscanf: each conversion asked of the host's own sscanf alone, with %n for what it read; stored at the width its
 // length letter names. -1 where the input ends before the first conversion, as C's does.
-long long Machine::scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from) {
+long long Machine::scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from, std::size_t &pos) {
     const std::string fmt = cString(args.at(from - 1));
-    std::size_t pos = 0, next = from;
+    std::size_t next = from;
+    pos = 0;
     long long count = 0;
     for (std::size_t p = 0; p < fmt.size(); p++) {
         if (std::isspace(static_cast<unsigned char>(fmt[p]))) { while (pos < in.size() && std::isspace(static_cast<unsigned char>(in[pos]))) pos++; continue; }
@@ -434,6 +528,22 @@ long long Machine::scan(const std::string &in, const std::vector<std::uint64_t> 
     return count;
 }
 
+// fscanf: the rest of a seekable stream read and scanned, then the stream put back past what was taken; where the
+// scan took everything the host's would have met the end too, so the end is read once more to set it.
+long long Machine::scanFile(FILE *f, const std::vector<std::uint64_t> &args, std::size_t from) {
+    if (f == nullptr) refuse("fscanf of a closed stream");
+    const long start = std::ftell(f);
+    if (start < 0) refuse("fscanf of a stream the VM cannot seek");
+    std::string in;
+    for (int c = std::fgetc(f); c != EOF; c = std::fgetc(f)) in += static_cast<char>(c);
+    std::size_t pos = 0;
+    const long long r = scan(in, args, from, pos);
+    std::clearerr(f);
+    if (std::fseek(f, start + static_cast<long>(pos), SEEK_SET) != 0) refuse("fscanf of a stream the VM cannot seek");
+    if (pos >= in.size()) std::fgetc(f);
+    return r;
+}
+
 bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret) {
     auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
     if (sym == "printf") { need(1); const std::string s = format(args, kinds, 1); std::fwrite(s.data(), 1, s.size(), stdout); ret = s.size(); }
@@ -485,15 +595,9 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         need(3); const Exc e = {args[0], args[1], args[2], args[0], 0, false};
         excs.push_back(e);
         raise(excs.size() - 1, true);
-    } else if (sym == "__cxa_bad_cast") {     // a std::bad_cast of libstdc++'s, its vtable and type_info the image's stubs
-        const std::uint64_t vt = img.stub("_ZTVSt8bad_cast"), ti = img.stub("_ZTISt8bad_cast");
-        if (vt == 0 || ti == 0) refuse("__cxa_bad_cast where std::bad_cast is the unit's own");
-        const std::uint64_t obj = allocate(8);
-        store(obj, 8, vt + 16);
-        const Exc e = {obj, ti, 0, obj, 0, false};
-        excs.push_back(e);
-        raise(excs.size() - 1, true);
-    } else if (sym == "__cxa_rethrow") {
+    } else if (sym == "__cxa_bad_cast") throwRuntime("St8bad_cast");
+    else if (sym == "__cxa_call_unexpected") { need(1); unexpected(exception(args[0])); }
+    else if (sym == "__cxa_rethrow") {
         if (caught.empty()) refuse("exceptions: a rethrow with no exception caught (std::terminate)");
         excs[caught.back()].rethrown = true;
         raise(caught.back(), true);
@@ -505,21 +609,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         excs[e].count++;
         if (caught.empty() || caught.back() != e) caught.push_back(e);
         ret = excs[e].adjusted;
-    } else if (sym == "__cxa_end_catch") {
-        if (caught.empty()) refuse("exceptions: a catch ended that was never begun");
-        Exc &e = excs[caught.back()];
-        if (--e.count <= 0) {
-            caught.pop_back();
-            const Exc done = e;
-            if (!done.rethrown && done.dtor != 0) {
-                const int dtor = funcIndex(done.dtor, img.functions.size());
-                if (dtor < 0) trap("an exception's destructor that is not a function");
-                ArgKind k = ArgKind(); k.w = 8;
-                execute(dtor, std::vector<std::uint64_t>(1, done.obj), std::vector<ArgKind>(1, k));
-            }
-        }
-        ret = 0;
-    }
+    } else if (sym == "__cxa_end_catch") { endCatch(); ret = 0; }
     else if (sym == "fputs") { need(2); const std::string s = cString(args[0]); write(stream(args[1]), s.data(), s.size()); ret = 0; }
     else if (sym == "fputc" || sym == "putc") { need(2); const char c = static_cast<char>(args[0] & 0xff); write(stream(args[1]), &c, 1); ret = args[0] & 0xff; }
     else if (sym == "fwrite") {
@@ -542,22 +632,31 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZSt15get_new_handlerv") ret = newHandler;
     else if (sym == "_ZSt13get_terminatev") ret = terminateHandler;
     else if (sym == "labs" || sym == "llabs") { need(1); const long long v = sext(args[0], kinds[0].w); ret = mask(static_cast<std::uint64_t>(v < 0 ? -v : v), kinds[0].w); }
-    else if (sym == "trunc" || sym == "sqrt" || sym == "round" || sym == "floor" || sym == "ceil" || sym == "fabs") {
+    else if (sym == "trunc" || sym == "sqrt" || sym == "round" || sym == "floor" || sym == "ceil" || sym == "fabs" || sym == "log10" || sym == "log") {
         need(1); if (kinds[0].fl != 8) refuse(sym + " of a value not a double");
         const double d = asD(args[0]);
         ret = ofD(sym == "trunc" ? std::trunc(d) : sym == "sqrt" ? std::sqrt(d) : sym == "round" ? std::round(d) : sym == "floor" ? std::floor(d)
-                  : sym == "ceil" ? std::ceil(d) : std::fabs(d));
+                  : sym == "ceil" ? std::ceil(d) : sym == "log10" ? std::log10(d) : sym == "log" ? std::log(d) : std::fabs(d));
     } else if (sym == "_ZnwmRKSt9nothrow_t" || sym == "_ZnamRKSt9nothrow_t") {
-        need(1); if (!fits(args[0]) && newHandler != 0) refuse("a new_handler called for a failed new");
+        need(1);
+        while (!fits(args[0]) && newHandler != 0) {     // [new.delete.single]/7: the handler, until it clears itself
+            const int h = funcIndex(newHandler, img.functions.size());
+            if (h < 0) trap("a new_handler that is not a function");
+            std::size_t thrown = 0;
+            if (escapes(h, thrown)) refuse("a new_handler that throws, under a nothrow new");
+        }
         ret = fits(args[0]) ? allocate(args[0]) : 0;
     }
     else if (sym == "sched_yield") ret = 0;
     else if (sym == "_ZNSt9exceptionD1Ev" || sym == "_ZNSt9exceptionD2Ev" || sym == "_ZNSt9exceptionD0Ev") ret = 0;
     else if (sym == "_ZNSt8bad_castD1Ev" || sym == "_ZNSt8bad_castD2Ev" || sym == "_ZNSt8bad_castD0Ev") ret = 0;
-    else if (sym == "_ZNKSt9exception4whatEv" || sym == "_ZNKSt8bad_cast4whatEv") {     // libstdc++'s answers
-        const bool cast = sym[6] == '8';
-        std::uint64_t &held = cast ? badCastAt : whatAt;
-        if (held == 0) { held = allocate(16); std::memcpy(at(held, 15), cast ? "std::bad_cast" : "std::exception", cast ? 14 : 15); }
+    else if (sym == "_ZNSt13bad_exceptionD1Ev" || sym == "_ZNSt13bad_exceptionD2Ev" || sym == "_ZNSt13bad_exceptionD0Ev") ret = 0;
+    else if (sym == "_ZNKSt9exception4whatEv" || sym == "_ZNKSt8bad_cast4whatEv" || sym == "_ZNKSt13bad_exception4whatEv") {     // libstdc++'s answers
+        const int which = sym[6] == '8' ? 1 : sym[6] == '1' ? 2 : 0;
+        static const char *const what[] = {"std::exception", "std::bad_cast", "std::bad_exception"};
+        if (whatAt.empty()) whatAt.assign(3, 0);
+        std::uint64_t &held = whatAt[static_cast<std::size_t>(which)];
+        if (held == 0) { held = allocate(24); std::memcpy(at(held, std::strlen(what[which]) + 1), what[which], std::strlen(what[which]) + 1); }
         ret = held;
     } else if (sym == "__errno_location") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
     else if (sym == "fopen") {     // the host's own file, as the host-built program opens it
@@ -602,7 +701,38 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         ret = args[1] == 0 ? 0 : std::fread(buf.data(), static_cast<std::size_t>(args[1]), static_cast<std::size_t>(args[2]), stream(args[3]));
         if (ret * args[1] != 0) std::memcpy(at(args[0], ret * args[1]), buf.data(), static_cast<std::size_t>(ret * args[1]));
     } else if (sym == "remove") { need(1); const int r = std::remove(cString(args[0]).c_str()); if (r != 0) setErrno(errno); ret = mask(static_cast<std::uint64_t>(r), 4); }
-    else if (sym == "sscanf") { need(2); ret = mask(static_cast<std::uint64_t>(scan(cString(args[0]), args, 2)), 4); }
+    else if (sym == "sscanf") { need(2); std::size_t pos = 0; ret = mask(static_cast<std::uint64_t>(scan(cString(args[0]), args, 2, pos)), 4); }
+    else if (sym == "fscanf") { need(2); ret = mask(static_cast<std::uint64_t>(scanFile(stream(args[0]), args, 2)), 4); }
+    else if (sym == "scanf") { need(1); ret = mask(static_cast<std::uint64_t>(scanFile(stdin, args, 1)), 4); }
+    else if (sym == "gets") {     // a line of stdin, its newline dropped; null at the end with nothing read
+        need(1); std::string s;
+        int c = std::fgetc(stdin);
+        for (; c != EOF && c != '\n'; c = std::fgetc(stdin)) s += static_cast<char>(c);
+        if (c == EOF && s.empty()) ret = 0;
+        else { std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = args[0]; }
+    } else if (sym == "vsnprintf") {     // the va_list's words as '...' would have passed them, a double's bits as a word
+        need(4); if (!img.vaListArray) refuse("vsnprintf of a va_list that is a pointer");
+        std::vector<std::uint64_t> va(args.begin(), args.begin() + 3);
+        std::vector<ArgKind> vk(kinds.begin(), kinds.begin() + 3);
+        ArgKind word = ArgKind(); word.w = 8; word.fl = 8;
+        const std::uint64_t p = load(args[3], 8);
+        for (std::uint64_t n = 0; n < 64 && p + 8 * n + 8 <= static_cast<std::uint64_t>(kMemory); n++) { va.push_back(load(p + 8 * n, 8)); vk.push_back(word); }
+        const std::string s = format(va, vk, 3);
+        if (args[1] != 0) {
+            const std::uint64_t n = s.size() < args[1] ? s.size() : args[1] - 1;
+            if (n != 0) std::memcpy(at(args[0], n), s.data(), static_cast<std::size_t>(n));
+            store(args[0] + n, 1, 0);
+        }
+        ret = s.size();
+    } else if (sym == "clock_gettime") {     // the host's clocks: CLOCK_REALTIME, and CLOCK_MONOTONIC as Linux or macOS numbers it
+        need(2); const long long id = sext(args[0], 4);
+        if (id != 0 && id != 1 && id != 6) refuse("clock_gettime of a clock other than the real-time or the monotonic");
+        const long long ns = id == 0 ? std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count()
+                                     : std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        store(args[1], 8, static_cast<std::uint64_t>(ns / 1000000000LL));
+        store(args[1] + 8, 8, static_cast<std::uint64_t>(ns % 1000000000LL));
+        ret = 0;
+    }
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
     else return false;

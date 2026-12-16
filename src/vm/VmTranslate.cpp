@@ -75,7 +75,7 @@ void put(std::vector<std::uint8_t> &d, long long at, int size, unsigned long lon
 long long Translator::stub(const std::string &sym) {
     const std::string name = sym.size() > 4 ? sym.substr(4) : std::string();
     // libstdc++'s std::exception and std::bad_cast: their vtables' three slots are natives (Machine::native).
-    const bool runtime = name == "St9exception" || name == "St8bad_cast";
+    const bool runtime = name == "St9exception" || name == "St8bad_cast" || name == "St13bad_exception";
     if (!(runtime && sym[3] == 'V') && sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
     if (const std::uint64_t had = img.stub(sym)) return static_cast<long long>(had);
     std::vector<std::uint8_t> &d = img.data;
@@ -101,7 +101,7 @@ long long Translator::stub(const std::string &sym) {
         std::size_t q = 1;
         unsigned flags = 0;
         for (; pointer && q < name.size() && std::strchr("KVr", name[q]) != nullptr; q++) flags |= name[q] == 'K' ? 1u : name[q] == 'V' ? 2u : 4u;
-        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0, base = name == "St8bad_cast" ? dataOf("_ZTISt9exception") : 0;
+        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0, base = name == "St8bad_cast" || name == "St13bad_exception" ? dataOf("_ZTISt9exception") : 0;
         // A class's defined elsewhere has a vtable of no kind the unwinder knows (Machine::kind), so it is refused, not guessed.
         const bool builtin = name.size() == 1 || (name.size() == 2 && name[0] == 'D');
         const long long vt = stub(pointer ? "_ZTVN10__cxxabiv119__pointer_type_infoE" : builtin ? "_ZTVN10__cxxabiv123__fundamental_type_infoE"
@@ -232,7 +232,21 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             p.ptr = blk.params[0].v; p.sel = blk.params[1].v;
             p.cleanup = first->op == ir::Op::CleanupPad || (first->bits & 1) != 0;
             for (std::size_t n = 0; n < first->syms.size() && n < first->cases.size(); n++) {
-                if (first->cases[n] < 0) p.refused = "exceptions: a dynamic exception specification";
+                p.allowed.push_back(std::vector<std::uint64_t>());
+                if (first->cases[n] < 0) {     // `$spec,<type_info>...`: the list a filter allows
+                    const std::string &s = first->syms[n];
+                    if (s.compare(0, 5, "$spec") != 0) p.refused = "exceptions: a filter that is not a throw(...) list";
+                    for (std::size_t from = 6; from < s.size(); ) {
+                        const std::size_t to = s.find(',', from) == std::string::npos ? s.size() : s.find(',', from);
+                        const long long ti = dataOf(s.substr(from, to - from));
+                        if (ti == 0) p.refused = "exceptions: a throw(...) list naming '" + s.substr(from, to - from) + "', which the VM has no data for";
+                        p.allowed.back().push_back(static_cast<std::uint64_t>(ti));
+                        from = to + 1;
+                    }
+                    p.types.push_back(0);
+                    p.indices.push_back(first->cases[n]);
+                    continue;
+                }
                 const long long ti = first->syms[n].empty() ? 0 : dataOf(first->syms[n]);
                 if (!first->syms[n].empty() && ti == 0) p.refused = "exceptions: a catch of '" + first->syms[n] + "', which the VM has no data for";
                 p.types.push_back(static_cast<std::uint64_t>(ti));
@@ -453,6 +467,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
 Image translate(const std::vector<Unit> &units, const Target &target) {
     Translator t(target);
     t.img.word = t.word;
+    t.img.vaListArray = !target.microsoftNames() && !target.armArrayCookie() && target.realignsFrame();
     const int count = static_cast<int>(units.size());
     for (int u = 0; u < count; u++) {
         t.enter(units[static_cast<std::size_t>(u)], u);
@@ -482,7 +497,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
     // Itanium's C1/C2 and D1/D2 are one body where the unit defines only one of them (no virtual base): call either.
     for (VFunc &f : t.img.functions) {
         if (f.defined) continue;
-        static const char *const pairs[][2] = {{"C1E", "C2E"}, {"C2E", "C1E"}, {"D1E", "D2E"}, {"D2E", "D1E"}};
+        static const char *const pairs[][2] = {{"C1E", "C2E"}, {"C2E", "C1E"}, {"D1E", "D2E"}, {"D2E", "D1E"}, {"CI1", "CI2"}, {"CI2", "CI1"}};
         for (const auto &p : pairs) {
             const std::size_t at = f.symbol.compare(0, 2, "_Z") == 0 ? f.symbol.find(p[0]) : std::string::npos;
             if (at == std::string::npos) continue;
@@ -495,6 +510,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
         }
     }
     if (t.funcAt.count("__cxa_bad_cast") != 0 && t.dataAt.count("_ZTVSt8bad_cast") == 0) t.stub("_ZTVSt8bad_cast");     // what it throws
+    if (t.funcAt.count("__cxa_call_unexpected") != 0 && t.dataAt.count("_ZTVSt13bad_exception") == 0) t.stub("_ZTVSt13bad_exception");
     std::map<std::string, int>::const_iterator it = t.funcAt.find("main");
     if (it != t.funcAt.end() && t.img.functions[static_cast<std::size_t>(it->second)].defined) t.img.entry = it->second;
     return t.img;

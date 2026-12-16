@@ -46,9 +46,10 @@ struct CallSite {
 };
 // An Itanium landing pad: the registers the exception and the selector arrive in, the chain's type_info addresses (0 for
 // catch (...)) with their selector indices, and whether it lands with no type matched (a cleanup, selector 0).
+// `allowed`: a throw(...) filter's type_infos where its index is below 0, which lands on a type none of them catches.
 struct Pad {
     long long pc; std::uint32_t ptr, sel; std::vector<std::uint64_t> types; std::vector<long long> indices; bool cleanup;
-    std::string refused;
+    std::string refused; std::vector<std::vector<std::uint64_t> > allowed;
 };
 struct EdgeMove { std::vector<std::uint32_t> to, from; long long target; };
 struct SwitchTable { std::vector<long long> values, targets; long long deflt; };
@@ -75,7 +76,8 @@ struct Image {
     int entry = -1;
     std::vector<int> inits;                  // each unit's dynamic initialisation, in the units' order
     int word = 8;
-    std::string refused;                     // the image could not be made at all, and why
+    bool vaListArray = false;                // System V's va_list, an array of one tag: a call passes its address
+    std::string refused;                    // the image could not be made at all, and why
     // The C++ runtime's data the unit names and does not define (a type_info's vtable, a builtin's type_info): stubs, by symbol.
     std::vector<std::pair<std::string, std::uint64_t> > stubs;
     std::uint64_t stub(const std::string &symbol) const {
