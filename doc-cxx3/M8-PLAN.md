@@ -17395,4 +17395,7 @@ next (a class local copy-initialised from a call's prvalue of its own trivially 
 call dependent, is the call's result, the read's guess at its constructor dropped), 141 at the
 next (an `auto` or `const auto` local initialised from a member call on an object of a fixed
 class takes that call's return type as the binding chooses it, and a read frame's local is typed
-from its own `var` node, never from a same-named local of another body).
+from its own `var` node, never from a same-named local of another body), 141 at the
+next (a dependent-name call of a member over a built-in operator on such a local's member,
+`add(pad->second * key.weight)`, types its argument: the local's name takes its type from its
+initialiser and its `->` the operator-> the body's walk chose).

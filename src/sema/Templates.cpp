@@ -1341,6 +1341,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             Bound under;
             under.s = s;
             if (overChosen) under.calls = *calls;
+            if (arrowsHeld_ != nullptr) under.arrows = *arrowsHeld_;     // `pad->second * k`: the body's operator-> its walk chose
             const std::map<std::string, Bound>::const_iterator outer = bound_.find(" argument");     // an `auto` local's type asked inside (returnedByFixed)
             const Bound held = outer != bound_.end() ? outer->second : Bound();
             const bool nested = outer != bound_.end();

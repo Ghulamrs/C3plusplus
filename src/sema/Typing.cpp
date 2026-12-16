@@ -421,6 +421,7 @@ const Type *Typer::named(syntax::NodeId id, syntax::NodeId *decl) {
     }
     if (t != nullptr && t->isReference()) t = t->referent();
     if (t == nullptr && (t = p_.types_.type(bound(TypeTable::id(resolvedType(id, syntax::Kind::Name))))) != nullptr) source_[id.v] = 'e';
+    if (t != nullptr && source_[id.v] == 'e' && p_.dependentType(t) && autoType(p_, binding_, id) != nullptr) t = autoType(p_, binding_, id);     // `pad->second * k`
     return t;
 }
 
