@@ -107,6 +107,7 @@ template-subst-data-member-call | LNK2005: std::exception defined here and in li
 template-subst-defaultheld | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member-arg | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-member-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-of-element-by-reference | LNK2005: std::exception defined here and in libvcruntime
 template-subst-elided-iterator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-erase-key-converted | ml64 A2043: a name longer than ml64 takes
