@@ -2490,7 +2490,8 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
                            tr->second.type->unqualified() == to->unqualified();     // `cur = Block();`: a prvalue its move assignment takes
     if (valueInit) from = tr->second.type->unqualified(), moved = true;
     const bool dependentCall = from == nullptr && to != nullptr && byCall != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count != 0 &&
-                               st.node(st.child(v, 0)).kind == syntax::Kind::Name && (st.node(st.child(v, 0)).marks & syntax::DependentName) != 0;
+                               st.node(st.child(v, 0)).kind == syntax::Kind::Name &&
+                               ((st.node(st.child(v, 0)).marks & syntax::DependentName) != 0 || functorCallee(st.child(v, 0), s));     // `effects[k] = effectsOf(e.ins)`
     if (dependentCall && st.text(id) == "=" && !to->isConst() && to->unqualified()->isComplete()) {     // `c = controlOf(e.ins)`: once it is chosen
         byCall->push_back(id.v);
         return std::string();
@@ -2861,6 +2862,12 @@ const Type *Templates::fixedLvalueClass(syntax::NodeId id) {
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
     const syntax::Kind k = st.node(id).kind;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (k == syntax::Kind::Subscript && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && !r->second.symbol.empty()) {     // `effects[k]`
+        const Type *e = r->second.type != nullptr && r->second.type->isFunction() ? r->second.type->returns() : r->second.type;
+        if (e == nullptr || !e->isReference() || e->isRValueReference() || p_.dependentType(e) || overRead(e)) return nullptr;
+        const Type *u = e->referent()->unqualified();
+        return u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? e->referent() : nullptr;
+    }
     if ((k != syntax::Kind::Name && k != syntax::Kind::Member) || r == p_.resolutions_.end() || r->second.type == nullptr ||
         p_.dependentType(r->second.type) || overRead(r->second.type) ||
         (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member))
