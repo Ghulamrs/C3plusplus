@@ -405,7 +405,7 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
         d=$(tr -d '\r' < "$L" | grep -a '^release-check-box: ' | tail -1 | cut -c1-200)
         case "$d" in *": PASS in "*) wverdict release PASS "$d";; *) verdict release FAIL "${d:-no line from release-check-box.py}; $L" windows;; esac ;;
     names|overload|winstruct) u=$s; [ $s = winstruct ] && u=win-structure
-        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tools/wave-gate --suite $u" > "$L" 2>&1
+        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && ${CXX1_WINDOWS_CLANG:+set \"CXX1_WINDOWS_CLANG=$CXX1_WINDOWS_CLANG\" && }start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tools/wave-gate --suite $u" > "$L" 2>&1
         d=$(tr -d '\r' < "$L" | grep -a "^$u.sh: \|^wave-gate: no " | tail -2 | tr '\n' ';' | cut -c1-300)
         # an unwind fault fails the step whatever the script's rc (m6g passed with 6: win-structure.sh's rc reads layout and names only)
         uf=$(tr -d '\r' < "$L" | sed -n 's/^win-structure.sh: unwind: .*, \([0-9]*\) faults,.*/\1/p' | awk '{ s += $1 } END { print s + 0 }')
