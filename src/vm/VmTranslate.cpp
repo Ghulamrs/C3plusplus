@@ -82,12 +82,15 @@ long long Translator::stub(const std::string &sym) {
     long long at = 0;
     if (runtime && sym[3] == 'V') {
         const long long ti = dataOf("_ZTI" + name);
-        const int slots[] = {function("_ZN" + name + "D1Ev"), function("_ZN" + name + "D0Ev"), function("_ZNK" + name + "4whatEv")};
+        std::vector<int> slots;
+        slots.push_back(function("_ZN" + name + "D1Ev"));
+        slots.push_back(function("_ZN" + name + "D0Ev"));
+        slots.push_back(function("_ZNK" + name + "4whatEv"));
         while (d.size() % 8 != 0) d.push_back(0);
         at = kDataBase + static_cast<long long>(d.size());
         d.resize(d.size() + 5 * 8, 0);
         put(d, at - kDataBase + 8, 8, static_cast<unsigned long long>(ti));
-        for (int k = 0; k < 3; k++) put(d, at - kDataBase + 16 + 8 * k, 8, funcAddress(slots[k]));
+        for (int k = 0; k < 3; k++) put(d, at - kDataBase + 16 + 8 * k, 8, funcAddress(slots[static_cast<std::size_t>(k)]));
     } else if (sym[3] == 'S') {
         at = kDataBase + static_cast<long long>(d.size());
         d.insert(d.end(), name.begin(), name.end());
