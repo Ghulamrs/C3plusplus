@@ -400,7 +400,7 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
         set -- $(echo "$d" | sed -n 's/^self-compile.cmd: \([0-9]*\) of \([0-9]*\) .*/\1 \2/p')
         [ -n "${1:-}" ] && [ "$1" = "$2" ] && wverdict wselfc PASS "$d" || verdict wselfc FAIL "${d:-no count}; $L" windows ;;
     release) # N5: the box half of release-check, under the cap; its ssh can outlive the verdict line, so that ends it
-        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINPY\" -u tools\\c6747\\release-check-box.py $REMOTE $REMOTE\\cxx3-msvc.exe ${CXX1_WINDOWS_ASM6X:-$WORK\\ti6x\\ASM6x\\build\\asm6x.exe} ${CXX1_WINDOWS_VM6747:-$WORK\\ti6x\\VM6747\\vm6747.exe}" > "$L" 2>&1 & rp=$!
+        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && ${CXX1_WINDOWS_EHLIB:+set \"C6747_EHLIB=$CXX1_WINDOWS_EHLIB\"&& }start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINPY\" -u tools\\c6747\\release-check-box.py $REMOTE $REMOTE\\cxx3-msvc.exe ${CXX1_WINDOWS_ASM6X:-$WORK\\ti6x\\ASM6x\\build\\asm6x.exe} ${CXX1_WINDOWS_VM6747:-$WORK\\ti6x\\VM6747\\vm6747.exe}" > "$L" 2>&1 & rp=$!
         while kill -0 $rp 2>/dev/null; do grep -a -q '^release-check-box: \(PASS\|FAIL\) in ' "$L" && { sleep 5; kill $rp 2>/dev/null; break; }; sleep 15; done; wait $rp 2>/dev/null
         d=$(tr -d '\r' < "$L" | grep -a '^release-check-box: ' | tail -1 | cut -c1-200)
         case "$d" in *": PASS in "*) wverdict release PASS "$d";; *) verdict release FAIL "${d:-no line from release-check-box.py}; $L" windows;; esac ;;
