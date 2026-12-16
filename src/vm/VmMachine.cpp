@@ -1,6 +1,7 @@
 #include "Vm.h"
 
 #include <cctype>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -27,6 +28,18 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 }
 
 struct Stop { int status; std::string why; bool refused; };
+
+// x87's 64-bit significand rounds where a double's 53 bits may not: the double's answer stands only where it is exact.
+bool exactLong(double a, double b, double v, ir::Op op) {
+    if (std::isnan(v) || (std::isinf(v) && !std::isinf(a) && !std::isinf(b) && !(op == ir::Op::FDiv && b == 0))) return false;
+    if (std::isinf(v) || std::isinf(a) || std::isinf(b)) return true;
+    if (op == ir::Op::FAdd || op == ir::Op::FSub) {
+        const double c = op == ir::Op::FAdd ? b : -b, back = v - a;
+        return (a - (v - back)) + (c - back) == 0;     // Knuth's two-sum: the rounding error
+    }
+    if (op == ir::Op::FMul) return std::fma(a, b, -v) == 0;
+    return b == 0 || std::fma(v, b, -a) == 0;
+}
 
 int classify(int n, int c) {     // called, never taken by address: a C library may make them macros
     switch (n) {
@@ -72,7 +85,7 @@ private:
     long long stackTop, stackEnd, heapTop;
     long long steps = 0;
     std::vector<Frame> frames;
-    std::vector<std::pair<std::uint64_t, std::uint64_t> > exits;    // atexit's function, and its argument
+    std::vector<std::pair<std::uint64_t, std::uint64_t> > exits, threadExits;    // atexit's function and argument; the thread's
     // An exception: its object, type_info and destructor, the handler's adjusted pointer, its catches begun.
     struct Exc { std::uint64_t obj, tinfo, dtor, adjusted; int count; bool rethrown; };
     std::vector<Exc> excs;
@@ -100,8 +113,13 @@ private:
     FILE *stream(std::uint64_t f) {
         if (f == kFileBase + 16) return stdout;
         if (f == kFileBase + 32) { std::fflush(stdout); return stderrClosed ? nullptr : stderr; }
-        refuse("a FILE that is not stdout or stderr");
+        const std::uint64_t k = (f - kFileBase) / 16;
+        if (f >= kFileBase + 48 && (f - kFileBase) % 16 == 0 && k - 3 < files.size() && files[k - 3] != nullptr) return files[k - 3];
+        refuse("a FILE that is not stdout, stderr or one fopen opened");
     }
+    std::vector<FILE *> files;              // fopen's, the VM's FILE kFileBase + 16 x (3 + its index)
+    std::uint64_t errnoAt = 0, whatAt = 0, badCastAt = 0;
+    void setErrno(int e) { if (errnoAt == 0) errnoAt = allocate(4); store(errnoAt, 4, static_cast<std::uint64_t>(static_cast<unsigned>(e))); }
     void write(FILE *to, const void *p, std::size_t n) { if (to != nullptr && n != 0) std::fwrite(p, 1, n, to); }
     bool stderrClosed = false;
     std::uint64_t terminateHandler = 0, unexpectedHandler = 0, newHandler = 0;
@@ -133,6 +151,7 @@ private:
               std::uint64_t hidden = 0);
     bool native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret);
     std::string format(const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::size_t from);
+    long long scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from);
     std::uint64_t execute(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds);
     void finish(int status);
     char kind(std::uint64_t ti);
@@ -276,7 +295,7 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
     fr.base = (fr.base + f.frameAlign - 1) / f.frameAlign * f.frameAlign;
     if (fr.base + f.frameBytes + fr.extra > stackEnd) trap("the stack is exhausted");
     for (std::size_t n = f.params.size(); n < args.size(); n++) {
-        if (kinds[n].object) refuse("a class passed through '...'");
+        if (kinds[n].object || kinds[n].fl == 16) refuse("a class or a long double passed through '...'");
         store(static_cast<std::uint64_t>(fr.base + f.frameBytes) + 8 * (n - f.params.size()), 8, args[n]);
     }
     std::memset(&mem[static_cast<std::size_t>(fr.base)], 0, static_cast<std::size_t>(f.frameBytes));
@@ -318,7 +337,7 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
         else if (fmt.compare(p, 2, "ll") == 0) { len = 8; p += 2; }
         else if (p < fmt.size() && fmt[p] == 'h') { len = 2; p++; }
         else if (p < fmt.size() && std::strchr("lzjt", fmt[p]) != nullptr) { len = 8; p++; }
-        else if (p < fmt.size() && fmt[p] == 'L') refuse("printf of a long double");
+        else if (p < fmt.size() && fmt[p] == 'L') { len = 16; p++; }
         if (p >= fmt.size()) break;
         const char c = fmt[p];
         char buf[512];
@@ -332,6 +351,8 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
         else if (std::strchr("feEgGaA", c) != nullptr) {
             const std::size_t a = arg();
             if (kinds[a].fl == 0) refuse("printf of a float conversion given an integer");
+            if ((len == 16) != (kinds[a].fl == 16) || (len == 16 && (c == 'a' || c == 'A')))
+                refuse("printf's %L given no long double, a long double without it, or %La (x87's own digits)");
             n = std::snprintf(buf, sizeof buf, (spec + c).c_str(), asD(args[a]));
         } else if (c == 's') {
             const std::string s = cString(args[arg()]);
@@ -344,6 +365,71 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
         if (n > 0) out.append(buf, static_cast<std::size_t>(n) < sizeof buf ? static_cast<std::size_t>(n) : sizeof buf - 1);
     }
     return out;
+}
+
+// sscanf: each conversion asked of the host's own sscanf alone, with %n for what it read; stored at the width its
+// length letter names. -1 where the input ends before the first conversion, as C's does.
+long long Machine::scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from) {
+    const std::string fmt = cString(args.at(from - 1));
+    std::size_t pos = 0, next = from;
+    long long count = 0;
+    for (std::size_t p = 0; p < fmt.size(); p++) {
+        if (std::isspace(static_cast<unsigned char>(fmt[p]))) { while (pos < in.size() && std::isspace(static_cast<unsigned char>(in[pos]))) pos++; continue; }
+        if (fmt[p] != '%' || (p + 1 < fmt.size() && fmt[p + 1] == '%')) {
+            if (fmt[p] == '%') p++;
+            if (pos >= in.size()) return count == 0 ? -1 : count;
+            if (in[pos] != fmt[p]) return count;
+            pos++;
+            continue;
+        }
+        p++;
+        const bool keep = !(p < fmt.size() && fmt[p] == '*');
+        if (!keep) p++;
+        std::string width;
+        while (p < fmt.size() && fmt[p] >= '0' && fmt[p] <= '9') width += fmt[p++];
+        int len = 4;
+        if (fmt.compare(p, 2, "hh") == 0) { len = 1; p += 2; }
+        else if (fmt.compare(p, 2, "ll") == 0) { len = 8; p += 2; }
+        else if (p < fmt.size() && fmt[p] == 'h') { len = 2; p++; }
+        else if (p < fmt.size() && std::strchr("lzjt", fmt[p]) != nullptr) { len = 8; p++; }
+        else if (p < fmt.size() && fmt[p] == 'L') refuse("sscanf's %L");
+        if (p >= fmt.size()) break;
+        const char c = fmt[p];
+        if (c != 'c' && c != 'n') while (pos < in.size() && std::isspace(static_cast<unsigned char>(in[pos]))) pos++;
+        if (c == 'n') { if (keep) store(args.at(next++), len, static_cast<std::uint64_t>(pos)); continue; }
+        if (pos >= in.size()) return count == 0 ? -1 : count;
+        const char *rest = in.c_str() + pos;
+        int used = -1;
+        std::uint64_t value = 0;
+        if (std::strchr("dioux", c) != nullptr || c == 'X') {
+            const std::string spec = "%" + width + std::string("ll") + c + "%n";
+            unsigned long long u = 0;
+            long long s = 0;
+            if (c == 'd' || c == 'i') { if (std::sscanf(rest, spec.c_str(), &s, &used) < 1) return count; value = static_cast<std::uint64_t>(s); }
+            else { if (std::sscanf(rest, spec.c_str(), &u, &used) < 1) return count; value = u; }
+            if (keep) store(args.at(next++), len, value);
+        } else if (std::strchr("feEgGaA", c) != nullptr) {
+            double d = 0;
+            if (std::sscanf(rest, ("%" + width + "lf%n").c_str(), &d, &used) < 1) return count;
+            if (keep && len == 8) store(args.at(next++), 8, ofD(d));
+            else if (keep) {
+                float x = 0;     // read again as a float: one rounding, as C's %f makes
+                std::sscanf(rest, ("%" + width + "f").c_str(), &x);
+                std::uint32_t b; std::memcpy(&b, &x, 4); store(args.at(next++), 4, b);
+            }
+        } else if (c == 's' || c == 'c') {
+            std::vector<char> buf(in.size() + 2, 0);
+            const std::string spec = "%" + (width.empty() && c == 'c' ? std::string("1") : width) + c + "%n";
+            if (std::sscanf(rest, spec.c_str(), buf.data(), &used) < 1) return count;
+            if (keep) {
+                const std::size_t n = c == 's' ? std::strlen(buf.data()) + 1 : static_cast<std::size_t>(used);
+                std::memcpy(at(args.at(next++), n), buf.data(), n);
+            }
+        } else refuse(std::string("sscanf's %") + c);
+        pos += static_cast<std::size_t>(used);
+        if (keep) count++;
+    }
+    return count;
 }
 
 bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret) {
@@ -386,6 +472,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "abort") { std::fflush(stdout); throw Stop{134, std::string(), false}; }
     else if (sym == "atexit") { need(1); exits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }
     else if (sym == "__cxa_atexit") { need(2); exits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
+    else if (sym == "__cxa_thread_atexit") { need(2); threadExits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
     else if (sym == "fflush") ret = 0;
     else if (sym == "__cxa_pure_virtual") refuse("a pure virtual function called (std::terminate)");
     else if (sym == "__cxa_guard_acquire") { need(1); ret = load(args[0], 1) == 0 ? 1 : 0; }
@@ -394,6 +481,14 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "__cxa_allocate_exception") { need(1); ret = allocate(args[0]); }
     else if (sym == "__cxa_throw") {
         need(3); const Exc e = {args[0], args[1], args[2], args[0], 0, false};
+        excs.push_back(e);
+        raise(excs.size() - 1, true);
+    } else if (sym == "__cxa_bad_cast") {     // a std::bad_cast of libstdc++'s, its vtable and type_info the image's stubs
+        const std::uint64_t vt = img.stub("_ZTVSt8bad_cast"), ti = img.stub("_ZTISt8bad_cast");
+        if (vt == 0 || ti == 0) refuse("__cxa_bad_cast where std::bad_cast is the unit's own");
+        const std::uint64_t obj = allocate(8);
+        store(obj, 8, vt + 16);
+        const Exc e = {obj, ti, 0, obj, 0, false};
         excs.push_back(e);
         raise(excs.size() - 1, true);
     } else if (sym == "__cxa_rethrow") {
@@ -455,6 +550,57 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         ret = fits(args[0]) ? allocate(args[0]) : 0;
     }
     else if (sym == "sched_yield") ret = 0;
+    else if (sym == "_ZNSt9exceptionD1Ev" || sym == "_ZNSt9exceptionD2Ev" || sym == "_ZNSt9exceptionD0Ev") ret = 0;
+    else if (sym == "_ZNSt8bad_castD1Ev" || sym == "_ZNSt8bad_castD2Ev" || sym == "_ZNSt8bad_castD0Ev") ret = 0;
+    else if (sym == "_ZNKSt9exception4whatEv" || sym == "_ZNKSt8bad_cast4whatEv") {     // libstdc++'s answers
+        const bool cast = sym[6] == '8';
+        std::uint64_t &held = cast ? badCastAt : whatAt;
+        if (held == 0) { held = allocate(16); std::memcpy(at(held, 15), cast ? "std::bad_cast" : "std::exception", cast ? 14 : 15); }
+        ret = held;
+    } else if (sym == "__errno_location") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
+    else if (sym == "fopen") {     // the host's own file, as the host-built program opens it
+        need(2); FILE *f = std::fopen(cString(args[0]).c_str(), cString(args[1]).c_str());
+        if (f == nullptr) { setErrno(errno); ret = 0; }
+        else { files.push_back(f); ret = kFileBase + 16 * (2 + files.size()); }
+    } else if (sym == "fclose") {
+        need(1); FILE *f = stream(args[0]);
+        if (f == stdout || f == stderr || f == nullptr) refuse("fclose of stdout or stderr");
+        ret = mask(static_cast<std::uint64_t>(std::fclose(f)), 4);
+        files[(args[0] - kFileBase) / 16 - 3] = nullptr;
+    } else if (sym == "fgets") {
+        need(3); const long long n = sext(args[1], 4);
+        if (n <= 0) refuse("fgets of no room");
+        std::vector<char> buf(static_cast<std::size_t>(n), 0);
+        if (std::fgets(buf.data(), static_cast<int>(n), stream(args[2])) == nullptr) ret = 0;
+        else { const std::size_t len = std::strlen(buf.data()) + 1; std::memcpy(at(args[0], len), buf.data(), len); ret = args[0]; }
+    } else if (sym == "fgetc" || sym == "getc") { need(1); ret = mask(static_cast<std::uint64_t>(std::fgetc(stream(args[0]))), 4); }
+    else if (sym == "ungetc") { need(2); ret = mask(static_cast<std::uint64_t>(std::ungetc(static_cast<int>(sext(args[0], 4)), stream(args[1]))), 4); }
+    else if (sym == "strtoll" || sym == "strtoull") {
+        need(3); const std::string s = cString(args[0]);
+        char *end = nullptr;
+        const int base = static_cast<int>(sext(args[2], 4));
+        errno = 0;
+        ret = sym == "strtoll" ? static_cast<std::uint64_t>(std::strtoll(s.c_str(), &end, base)) : std::strtoull(s.c_str(), &end, base);
+        if (errno != 0) setErrno(errno);
+        if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
+    } else if (sym == "strtold") {     // a long double result: the host's own x87 parse, refused where a double is not it
+        need(2); const std::string s = cString(args[0]);
+        char *end = nullptr;
+        const long double v = std::strtold(s.c_str(), &end);
+        if (sizeof(long double) <= 8 || static_cast<long double>(static_cast<double>(v)) != v) refuse("strtold of a value a double cannot hold");
+        ret = ofD(static_cast<double>(v));
+        if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
+    } else if (sym == "pow" || sym == "fmod") {
+        need(2); if (kinds[0].fl != 8 || kinds[1].fl != 8) refuse(sym + " of a value not a double");
+        ret = ofD(sym == "pow" ? std::pow(asD(args[0]), asD(args[1])) : std::fmod(asD(args[0]), asD(args[1])));
+    } else if (sym == "feof") { need(1); ret = std::feof(stream(args[0])) != 0; }
+    else if (sym == "fread") {
+        need(4); const std::uint64_t n = args[1] * args[2];
+        std::vector<char> buf(static_cast<std::size_t>(n) + 1);
+        ret = args[1] == 0 ? 0 : std::fread(buf.data(), static_cast<std::size_t>(args[1]), static_cast<std::size_t>(args[2]), stream(args[3]));
+        if (ret * args[1] != 0) std::memcpy(at(args[0], ret * args[1]), buf.data(), static_cast<std::size_t>(ret * args[1]));
+    } else if (sym == "remove") { need(1); const int r = std::remove(cString(args[0]).c_str()); if (r != 0) setErrno(errno); ret = mask(static_cast<std::uint64_t>(r), 4); }
+    else if (sym == "sscanf") { need(2); ret = mask(static_cast<std::uint64_t>(scan(cString(args[0]), args, 2)), 4); }
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
     else return false;
@@ -462,9 +608,10 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
 }
 
 void Machine::finish(int status) {
-    while (!exits.empty()) {
-        const std::pair<std::uint64_t, std::uint64_t> e = exits.back();
-        exits.pop_back();
+    while (!exits.empty() || !threadExits.empty()) {     // the main thread's thread_locals go first, as glibc's exit runs them
+        std::vector<std::pair<std::uint64_t, std::uint64_t> > &from = threadExits.empty() ? exits : threadExits;
+        const std::pair<std::uint64_t, std::uint64_t> e = from.back();
+        from.pop_back();
         const int handler = funcIndex(e.first, img.functions.size());
         if (handler < 0) trap("an exit handler that is not a function");
         std::vector<std::uint64_t> a;
@@ -493,6 +640,12 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         case VOp::Const: r[i.a] = i.w == 8 ? static_cast<std::uint64_t>(i.imm) : mask(static_cast<std::uint64_t>(i.imm), i.w); break;
         case VOp::FrameAddr: r[i.a] = static_cast<std::uint64_t>(fr.base + i.imm); break;
         case VOp::Load: {
+            if (i.fl == 16) {
+                double d = 0;
+                if (!x87ToDouble(load(r[i.b], 8), static_cast<unsigned>(load(r[i.b] + 8, 2)), d)) refuse("a long double a double cannot hold");
+                r[i.a] = ofD(d);
+                break;
+            }
             const std::uint64_t v = load(r[i.b], i.w);
             if (i.fl == 4) { float x; std::uint32_t b = static_cast<std::uint32_t>(v); std::memcpy(&x, &b, 4); r[i.a] = ofD(x); }
             else r[i.a] = v;
@@ -500,7 +653,13 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         }
         case VOp::Store:
             if (i.fl == 4) { const float x = static_cast<float>(asD(r[i.b])); std::uint32_t b; std::memcpy(&b, &x, 4); store(r[i.a], 4, b); }
-            else store(r[i.a], i.w, r[i.b]);
+            else if (i.fl == 16) {     // fstpt's ten bytes; the padding is left as it was
+                std::uint64_t s = 0;
+                unsigned se = 0;
+                doubleToX87(asD(r[i.b]), s, se);
+                store(r[i.a], 8, s);
+                store(r[i.a] + 8, 2, se);
+            } else store(r[i.a], i.w, r[i.b]);
             break;
         case VOp::Memcpy: {
             const std::uint64_t n = static_cast<std::uint64_t>(i.imm);
@@ -577,6 +736,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             case ir::Op::FMul: v = a * b; break;
             default: v = a / b; break;
             }
+            if (i.fl == 16 && !exactLong(a, b, v, static_cast<ir::Op>(i.op2))) refuse("a long double a double cannot hold");
             r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(v)) : v);
             break;
         }
@@ -606,6 +766,9 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         }
         case VOp::IToF: {
             const double d = i.sgn ? static_cast<double>(sext(r[i.b], i.w)) : static_cast<double>(mask(r[i.b], i.w));
+            if (i.fl == 16 && !(i.sgn ? d < 9223372036854775808.0 && static_cast<long long>(d) == sext(r[i.b], i.w)
+                                      : d < 18446744073709551616.0 && static_cast<std::uint64_t>(d) == mask(r[i.b], i.w)))
+                refuse("a long double a double cannot hold");
             r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(d)) : d);
             break;
         }
@@ -698,6 +861,27 @@ int Machine::run() {
 }
 
 }   // namespace
+
+void doubleToX87(double d, std::uint64_t &significand, unsigned &signExp) {
+    const unsigned sign = std::signbit(d) ? 0x8000u : 0u;
+    if (d == 0) { significand = 0; signExp = sign; return; }
+    if (std::isinf(d) || std::isnan(d)) { significand = std::isnan(d) ? 0xC000000000000000ULL : 1ULL << 63; signExp = sign | 0x7fffu; return; }
+    int e = 0;
+    const double f = std::frexp(std::fabs(d), &e);     // [0.5, 1): its 53 bits fill the significand's top
+    significand = static_cast<std::uint64_t>(std::ldexp(f, 64));
+    signExp = sign | static_cast<unsigned>(e - 1 + 16383);
+}
+
+bool x87ToDouble(std::uint64_t significand, unsigned signExp, double &out) {
+    const int e = static_cast<int>(signExp & 0x7fffu);
+    if (e == 0x7fff && (significand << 1) != 0) return false;     // a NaN
+    out = e == 0x7fff ? HUGE_VAL : std::ldexp(static_cast<double>(significand), (e == 0 ? 1 : e) - 16383 - 63);
+    if ((signExp & 0x8000u) != 0) out = -out;
+    std::uint64_t s = 0;
+    unsigned se = 0;
+    doubleToX87(out, s, se);
+    return s == significand && se == (signExp & 0xffffu);
+}
 
 bool run(const Image &image, int &status, std::string &why) {
     if (!image.refused.empty()) { why = "not run: " + image.refused; return false; }

@@ -88,6 +88,10 @@ const long long kDataBase = 4096;
 // The C library's stdin, stdout and stderr: a word of data each holding kFileBase + 16 x (0, 1, 2), never in memory.
 const std::uint64_t kFileBase = 0x7e000000ULL;
 
+// A long double (x87's 80 bits on x86_64-linux) is held as a double: false where the double would not be it exactly.
+bool x87ToDouble(std::uint64_t significand, unsigned signExp, double &out);
+void doubleToX87(double d, std::uint64_t &significand, unsigned &signExp);
+
 // A translation unit's -O0 module and the table its types are in.
 struct Unit { const ir::Module *module; const TypeTable *types; };
 // The units linked into one image, in the order given, their data laid out by `target`.

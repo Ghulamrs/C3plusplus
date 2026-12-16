@@ -115,3 +115,29 @@ src/vm compiles under cxx3 (tools/self-host lists it; stage 0 104 of 104).
 Left: long double 10 (refused); a vtable this unit does not define 7; sscanf/scanf and the file and POSIX natives;
 dynamic exception specifications (`$spec`) 4; a void pointer caught 2; thread_local through a wrapper 2;
 `__cxa_bad_cast`. Owed: Windows (cl's build of src/vm, Driver's runUnits_).
+
+## 2026-12-16, lane m8vm6: long double, the runtime's std::exception, sscanf and files, thread_local's wrapper
+
+THE MEASURE: 1152 equal under -run / 1176 runnable host cases (1129 before), differ 0, 24 refused by reason (x86_64-linux,
+g++, tests/vm.sh at the lane's last commit).
+
+- **long double on x86_64-linux is held as a double, and only where the double is it exactly.** Memory keeps x87's
+  ten bytes (fstpt's; the padding untouched); a load, an x87 constant, an integer converted, and each `+ - * /` is
+  checked - two-sum for `+ -`, `fma` for `*` and `/` - and refused by name ("a long double a double cannot hold")
+  where the 64-bit significand would round differently. `printf("%Lf")` formats the double, which is then the same
+  value; `%La` refused (x87's own hex digits); a long double through `...` to a defined function refused.
+- **libstdc++'s `std::exception` and `std::bad_cast`** (key functions in the runtime, so no unit defines their vtables):
+  stub vtables whose three slots are natives (D1, D0, what() with libstdc++'s strings), `std::exception`'s type_info a
+  `__class_type_info`, `std::bad_cast`'s a `__si_class_type_info` over it; `__cxa_bad_cast` throws one.
+- sscanf: each conversion asked of the host's own sscanf alone with `%n` (widths by length letter; `%L` refused);
+  fopen/fclose/fgets/fgetc/fread/feof/ungetc/remove on the host's files, FILE kFileBase + 16 x (3 + n);
+  `__errno_location` a VM word that failing natives set; strtoll/strtoull, strtold (refused where a double is not the
+  x87 value, and on a host whose long double is a double), pow.
+- **thread_local through its wrapper**: the defining unit's `__tls_init` (itself guarded by `__tls_guard`) is called,
+  then the object's address; `__cxa_thread_atexit`'s destructors run before atexit's, as glibc's exit runs them.
+- cxx3 refuses an array initialised from class temporaries with destructors (VmTranslate's stub, caught by self-host
+  stage 0): written as push_backs.
+
+Left: `$spec` 4; a void pointer caught 2; mkdir 2; clock_gettime 2; vsnprintf, scanf, fscanf, gets, sysconf,
+pthread_*, an inheriting constructor's `_ZN1DCI21BEd`, a virtual-base catch, the step cap; heap/new_handler.
+Owed: Windows (cl's build of src/vm).
