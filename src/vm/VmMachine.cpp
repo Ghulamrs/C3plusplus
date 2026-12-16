@@ -624,7 +624,13 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         ret = p == std::string::npos ? 0 : args[0] + p;
     } else if (sym == "strlen") { need(1); ret = cString(args[0]).size(); }
     else if (sym == "strcmp") { need(2); const int c = std::strcmp(cString(args[0]).c_str(), cString(args[1]).c_str()); ret = mask(static_cast<std::uint64_t>(c < 0 ? -1 : c > 0), 4); }
-    else if (sym == "strcpy") { need(2); const std::string s = cString(args[1]); std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = args[0]; }
+    else if (sym == "strncmp") {
+        need(3); std::string a, b;
+        for (std::uint64_t n = 0; n < args[2]; n++) { const char c = static_cast<char>(*at(args[0] + n, 1)); a += c; if (c == 0) break; }
+        for (std::uint64_t n = 0; n < args[2]; n++) { const char c = static_cast<char>(*at(args[1] + n, 1)); b += c; if (c == 0) break; }
+        const int c = std::strncmp(a.c_str(), b.c_str(), static_cast<std::size_t>(args[2]));
+        ret = mask(static_cast<std::uint64_t>(c < 0 ? -1 : c > 0), 4);
+    } else if (sym == "strcpy") { need(2); const std::string s = cString(args[1]); std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = args[0]; }
     else if (sym == "memcpy" || sym == "memmove") { need(3); if (args[2] != 0) std::memmove(at(args[0], args[2]), at(args[1], args[2]), args[2]); ret = args[0]; }
     else if (sym == "memset") { need(3); if (args[2] != 0) std::memset(at(args[0], args[2]), static_cast<int>(args[1] & 0xff), args[2]); ret = args[0]; }
     else if (sym == "memcmp") {
