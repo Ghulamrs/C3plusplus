@@ -6080,3 +6080,9 @@ another unit's vtable (std::exception), sscanf and the file natives, bad_cast, t
 (m8-vm6, doc-cxx3/M8-PLAN-vm.md). 24 cases refused by name, none above 4 a reason. cl /W4 found one constant condition
 (strtold's host test, C4127), put behind a function. Pre-gate: identical 0 differ on four targets plain and subst;
 census 2,134 unchanged.
+
+**m8-w92's wave landed, 2026-12-17 (gate m8w92g at 4359e1dc against main 7b10b3e9: 40 passed, 0 failed, 0 rows; the
+four fixed-point steps not run, no src/ file added).** `-run` (M8.7) **1,152 -> 1,168 of 1,176**, differ 0: throw(...)
+specifications, more natives and runtime calls (m8-vm7, doc-cxx3/M8-PLAN-vm.md). 8 cases refused by name, each an honest
+limit: step cap, inexact strtold, heap limit, a chrono long double, sysconf, stat, two pthread calls. Pre-gate: identical
+0 differ on four targets plain and subst; census 2,134 unchanged; names 1,188/0; winstruct 1,152 beside clang, 0 differ.
