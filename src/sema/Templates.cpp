@@ -4166,6 +4166,8 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (!base || set == nullptr) return "a dependent-name call of a member of a base at a nonzero offset or by another path, or of none";
     // The implied object: a const body's `this` reaches the const members alone; a non-const one prefers a non-const twin.
     std::vector<std::size_t> viable;
+    bool allConst = true;     // a non-const body's `this` binds each the same way ([over.match.funcs]/4), so the arguments alone rank them
+    for (std::size_t k = 0; k < set->size(); k++) allConst = allConst && p_.lookup_.functions_[(*set)[k]].constThis;
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         const std::size_t given = st.node(call).count - 1;
@@ -4174,8 +4176,8 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         bool twin = false;
         for (std::size_t j = 0; f.constThis && bodyThis_ == 0 && j < set->size(); j++)
             twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
-        if (f.constThis && bodyThis_ == 0 && !twin) return "a dependent-name call of a member beside a const one with no non-const twin";
-        if (f.constThis == (bodyThis_ == 1)) viable.push_back((*set)[k]);
+        if (f.constThis && bodyThis_ == 0 && !twin && !allConst) return "a dependent-name call of a member beside a const one with no non-const twin";
+        if (f.constThis == (bodyThis_ == 1) || allConst) viable.push_back((*set)[k]);
     }
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true);

@@ -17398,4 +17398,6 @@ class takes that call's return type as the binding chooses it, and a read frame'
 from its own `var` node, never from a same-named local of another body), 141 at the
 next (a dependent-name call of a member over a built-in operator on such a local's member,
 `add(pad->second * key.weight)`, types its argument: the local's name takes its type from its
-initialiser and its `->` the operator-> the body's walk chose).
+initialiser and its `->` the operator-> the body's walk chose), 141 at the
+next (a dependent-name call of a member from a non-const member body, where every member of
+that name is const, ranks them over the arguments alone, the implied object binding each alike).
