@@ -172,6 +172,8 @@ template-subst-reference-member-meminit x86_64-windows 10 class: made from the r
 template-subst-reference-member-meminit x86_64-windows 36 member: substituted with no replay
 template-subst-remove-by-reference x86_64-linux 3 substituted with no replay
 template-subst-remove-by-reference x86_64-windows 3 substituted with no replay
+template-subst-remove-result-erased x86_64-linux 1 member template: substituted with no replay
+template-subst-remove-result-erased x86_64-windows 1 member template: substituted with no replay
 template-subst-return-plain-local x86_64-linux 26 class: made from the read with no replay
 template-subst-return-plain-local x86_64-linux 62 member: substituted with no replay
 template-subst-return-plain-local x86_64-windows 26 class: made from the read with no replay

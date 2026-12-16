@@ -1233,8 +1233,12 @@ std::string Templates::chosenReturn(syntax::NodeId a, const std::map<std::uint32
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(a.v);
     const std::map<std::uint32_t, std::size_t>::const_iterator k = calls->find(a.v);
     *t = nullptr;
+    const std::string fixed = k == calls->end() && r != p_.resolutions_.end() ? nondependentCall(a) : std::string("-");
+    bool deduced = fixed == TemplateCallee && r->second.type != nullptr && r->second.type->isFunction() && !p_.dependentType(r->second.type);
+    for (std::uint32_t c = 0; deduced && c < p_.syntaxTree_.node(a).count; c++)     // `std::remove(b, e, &r)`: deduced at the definition
+        deduced = (p_.syntaxTree_.node(p_.syntaxTree_.child(a, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
     if (k != calls->end()) *t = p_.lookup_.functions_[k->second].returns;
-    else if (r != p_.resolutions_.end() && nondependentCall(a).empty() && r->second.what == Parser::Resolved::Call) *t = r->second.type->returns();
+    else if ((fixed.empty() || deduced) && r->second.what == Parser::Resolved::Call) *t = r->second.type->returns();
     if (*t == nullptr) return NotChosen;
     if ((*t)->isRValueReference() || (*t)->isVoid()) return "a call a function template may answer over a call returning an rvalue reference or nothing";
     return std::string();
