@@ -94,11 +94,13 @@ template-name-shadowed | LNK2005: std::exception defined here and in libvcruntim
 template-nontype-numeric | LNK2005: std::exception defined here and in libvcruntime
 template-subst-arrowmember | ml64 A2043: a name longer than ml64 takes
 template-subst-autodtor | LNK2005: std::exception defined here and in libvcruntime
+template-subst-braced-plain | LNK2005: std::exception defined here and in libvcruntime
 template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-data-member-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-defaultheld | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-of-element-by-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-elided-iterator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-erase-key-converted | ml64 A2043: a name longer than ml64 takes
 template-subst-fixed-class-temporary | LNK2005: std::exception defined here and in libvcruntime
 template-subst-fixed-static-call | LNK2005: std::exception defined here and in libvcruntime
@@ -108,6 +110,7 @@ template-subst-guard-destructor-used | LNK2005: std::exception defined here and 
 template-subst-hashcall | LNK2005: std::exception defined here and in libvcruntime
 template-subst-held-iterator-delete | ml64 A2043: a name longer than ml64 takes
 template-subst-keptvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-class-range | ml64 A2043: a name longer than ml64 takes
 template-subst-local-implicit-members | LNK2005: std::exception defined here and in libvcruntime
 template-subst-local-prvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapclassvalue | LNK2005: std::exception defined here and in libvcruntime
