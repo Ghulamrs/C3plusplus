@@ -141,3 +141,26 @@ g++, tests/vm.sh at the lane's last commit).
 Left: `$spec` 4; a void pointer caught 2; mkdir 2; clock_gettime 2; vsnprintf, scanf, fscanf, gets, sysconf,
 pthread_*, an inheriting constructor's `_ZN1DCI21BEd`, a virtual-base catch, the step cap; heap/new_handler.
 Owed: Windows (cl's build of src/vm).
+
+## 2026-12-16, lane m8vm7: throw(...) lists, void * and virtual bases in a catch, the runtime's handlers
+
+THE MEASURE: 1167 equal under -run / 1176 runnable host cases (1152 before), differ 0, 9 refused by reason (x86_64-linux,
+g++, tests/vm.sh at 46a6d243; ceiling recorded 1167).
+
+- **A throw(...) list is a filter** (the `$spec` refusals were these, not specializations): a pad's entry of index
+  below 0 carries the list's type_infos (`Pad::allowed`) and lands, in both phases, where none of them catches the
+  exception. `__cxa_call_unexpected` begins the exception and runs set_unexpected's handler; what the handler throws
+  (taken by `Machine::escapes`: a raise that no frame above the native's own call takes) goes on where the list
+  allows it, a libstdc++ `std::bad_exception` (stubs as std::bad_cast's, what() its string) where the list names
+  that, else std::terminate. One `endCatch` and one `throwRuntime` serve `__cxa_end_catch` and `__cxa_bad_cast` too.
+- A catch of `void *` takes any object pointer whose pointee's qualifiers it holds ([conv.ptr]/2); a base reached
+  through a virtual base is found by the vbase offset the object's vtable holds (a null pointer through one refused);
+  a diamond's one virtual subobject counts once.
+- Itanium's CI1/CI2 are one body as C1/C2 are; nothrow new calls the new_handler until it clears itself or the
+  allocation fits (a handler that throws refused); fscanf/scanf read the rest of a seekable stream, scan it as sscanf
+  does and seek back past what was taken; gets, vsnprintf (System V's va_list only), clock_gettime (real-time and
+  monotonic), nanosleep, log10/log; stdin is a FILE.
+
+Left (honest): mkdir 2 (posix-dirent wants opendir/readdir, posix-headers glob/posix_spawn), sysconf and pthread_* 3,
+the step cap, heap past (new-header's bad_alloc), strtold inexact, chrono-clocks' long double. Owed: Windows (cl's
+/W4 build of src/vm).
