@@ -28,7 +28,7 @@ set "ROOTFWD=%ROOT:\=/%"
 set DEFS=-I "%ROOT%\src" -DCXX1_INCLUDE_DIR=\"%ROOTFWD%/lib\" -DCXX1_CXX_INCLUDE_DIR=\"%ROOTFWD%/include\"
 rem  The clock pinned: Driver.cpp's -version names the build's __DATE__ and __TIME__.
 set CLOCK="-D__DATE__=\"Jan 01 2000\"" -D__TIME__=\"00:00:00\"
-set DIRS=src src\parser src\backend src\optimizer src\sema src\syntax src\ir src\ir\opt src\encoder
+set DIRS=src src\parser src\backend src\optimizer src\sema src\syntax src\ir src\ir\opt src\encoder src\vm
 set N=0
 for %%d in (%DIRS%) do for %%f in ("%ROOT%\%%d\*.cpp") do set /a N+=1
 for %%s in (%STAGES%) do (

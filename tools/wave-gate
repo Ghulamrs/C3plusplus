@@ -393,14 +393,14 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
         then wverdict "$s" PASS "$f $d"; else verdict "$s" FAIL "$f ${d:-no verdict line}$(grep -a -m1 CAPPED "$L"); $L" windows; fi ;;
     cdb) d=; ok=1
         for sp in masm gnu; do
-            l=$(capped 600 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && set CPP11_LD=$REMOTE\\winout-tools\\link.exe&& set DEBUG_FLAGS=-masm=$sp&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tests/debug.sh cdb ./cxx3-msvc.exe" 2>&1 | tr -d '\r' | tee -a "$L" | tail -1)
+            l=$(capped 600 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && ${CXX1_WINDOWS_CDB:+set \"CDB=$CXX1_WINDOWS_CDB\"&& }set CPP11_LD=$REMOTE\\winout-tools\\link.exe&& set DEBUG_FLAGS=-masm=$sp&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINBASH\" tests/debug.sh cdb ./cxx3-msvc.exe" 2>&1 | tr -d '\r' | tee -a "$L" | tail -1)
             case "$l" in "debug.sh cdb"*" 0 failed") ;; *) ok=0;; esac; d="$d${d:+; }${l:-no line at -masm=$sp}"; done
         [ $ok = 1 ] && wverdict cdb PASS "$d" || verdict cdb FAIL "$d; $L" windows ;;
     wselfc) d=$(capped 1500 ssh -o BatchMode=yes "$WINDOWS" "start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} cmd /c $REMOTE\\tools\\windows\\self-compile.cmd $REMOTE" 2>&1 | tr -d '\r' | tee "$L" | grep '^self-compile.cmd: ' | tail -1)
         set -- $(echo "$d" | sed -n 's/^self-compile.cmd: \([0-9]*\) of \([0-9]*\) .*/\1 \2/p')
         [ -n "${1:-}" ] && [ "$1" = "$2" ] && wverdict wselfc PASS "$d" || verdict wselfc FAIL "${d:-no count}; $L" windows ;;
     release) # N5: the box half of release-check, under the cap; its ssh can outlive the verdict line, so that ends it
-        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINPY\" -u tools\\c6747\\release-check-box.py $REMOTE $REMOTE\\cxx3-msvc.exe $WORK\\ti6x\\ASM6x\\build\\asm6x.exe $WORK\\ti6x\\VM6747\\vm6747.exe" > "$L" 2>&1 & rp=$!
+        capped 1500 ssh -o BatchMode=yes "$WINDOWS" "cd /d $REMOTE && start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} \"$WINPY\" -u tools\\c6747\\release-check-box.py $REMOTE $REMOTE\\cxx3-msvc.exe ${CXX1_WINDOWS_ASM6X:-$WORK\\ti6x\\ASM6x\\build\\asm6x.exe} ${CXX1_WINDOWS_VM6747:-$WORK\\ti6x\\VM6747\\vm6747.exe}" > "$L" 2>&1 & rp=$!
         while kill -0 $rp 2>/dev/null; do grep -a -q '^release-check-box: \(PASS\|FAIL\) in ' "$L" && { sleep 5; kill $rp 2>/dev/null; break; }; sleep 15; done; wait $rp 2>/dev/null
         d=$(tr -d '\r' < "$L" | grep -a '^release-check-box: ' | tail -1 | cut -c1-200)
         case "$d" in *": PASS in "*) wverdict release PASS "$d";; *) verdict release FAIL "${d:-no line from release-check-box.py}; $L" windows;; esac ;;
