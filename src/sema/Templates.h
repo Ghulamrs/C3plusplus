@@ -303,6 +303,7 @@ public:
     const Type *shallowId(const TemplateDecl &decl, const std::string &tag, const std::vector<TemplateArg> &args) const;     // a pattern's id
     bool overReadLocal(const std::vector<TemplateArg> &args) const;
     bool readLocalMade(const Substituted &s, const Type *t) const;
+    bool listedExactly(const Type *cls, const std::vector<const Type *> &argTypes) const;
     std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s);
     bool patternArgs(const Substituted &s, std::vector<TemplateArg> *args, std::size_t pos) const;     // a member template's own, renumbered
     const DepExpr *exprPattern(const Substituted &s, const DepExpr *e, std::size_t pos) const;     // a value over both layers, or null

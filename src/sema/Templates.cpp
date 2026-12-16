@@ -1927,6 +1927,17 @@ bool Templates::plainTemporaryClass(const Type *cls) const {
            !p_.constructedClass(cls) && !p_.needsConstruction(cls);
 }
 
+// [dcl.init.list]/3: an aggregate of scalar members, no base, each value of its member's own type - no conversion to narrow.
+bool Templates::listedExactly(const Type *cls, const std::vector<const Type *> &argTypes) const {
+    const std::vector<Member> &ms = cls->members();
+    if (!cls->bases().empty() || argTypes.size() > ms.size()) return false;
+    for (std::size_t i = 0; i < ms.size(); i++)
+        if (!ms[i].type->isScalar() || ms[i].isBitField() || ms[i].anonUnion != nullptr || p_.memberInit_.count(cls->tag() + "::" + ms[i].name) != 0) return false;
+    for (std::size_t i = 0; i < argTypes.size(); i++)
+        if ((argTypes[i]->isReference() ? argTypes[i]->referent() : argTypes[i])->unqualified() != ms[i].type->unqualified()) return false;
+    return true;
+}
+
 // R5-e: `T(args)` whose `T` the definition found nothing for and the bound class names as a member type: a class temporary
 // ([temp.res]/3 has the read take it for a call), its constructor chosen as memberConstructor's, recorded as the call's function
 // (Typer::boundCall makes the node the parser's Temporary). False where `T` is no such member type.
@@ -1949,6 +1960,11 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         return true;
     }
     else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if (st.text(call) == "{}" && plainsHeld_ != nullptr && plainTemporaryClass(cls) && listedExactly(cls, argTypes)) {     // `P{a, b}`
+        (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = cls;
+        *chosen = static_cast<std::size_t>(-1);
+        return true;
+    }
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
     else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, convertingRanking(cls, argTypes, call, zeros))).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";

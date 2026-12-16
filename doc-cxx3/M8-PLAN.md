@@ -17387,4 +17387,7 @@ local class, and a read made again names its local class anew), 141 at the
 next (a class written inside a member template's body with data members alone is made under
 the binding as the instance's own local class, and the replay beside it takes that class), 141 at the
 next (the made member body is laid out under the binding its walk extended with the local classes
-it made, so a range-based for over a container of such a class types its ends).
+it made, so a range-based for over a container of such a class types its ends), 141 at the
+next (a braced temporary of a plain class of scalar members, each value of its member's own
+type, is made from the read as the parser's plain temporary; a conversion that could narrow keeps
+the replay).
