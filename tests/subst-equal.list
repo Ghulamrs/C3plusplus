@@ -59,6 +59,7 @@ template-subst-data-member-call
 template-subst-defaultedmember
 template-subst-directmember
 template-subst-element-member
+template-subst-element-member-compare
 template-subst-element-of-element-by-reference
 template-subst-elementarg
 template-subst-enableifdefault
@@ -105,6 +106,7 @@ template-subst-rangeinsert
 template-subst-refargument
 template-subst-reference-member-meminit
 template-subst-reseated-class
+template-subst-result-member-operator
 template-subst-return-plain-local
 template-subst-return-plain-member
 template-subst-rvalueoverload

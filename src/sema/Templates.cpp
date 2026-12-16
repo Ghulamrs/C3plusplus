@@ -2626,6 +2626,8 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     bool unnamed = false;
     const Type *l = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
     const Type *r = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
+    for (std::uint32_t c = 0; c < st.node(id).count && c < 2; c++)
+        if (operandTypes_.count(st.child(id, c).v) != 0) (c == 0 ? l : r) = operandTypes_.at(st.child(id, c).v);
     if (l == nullptr && st.node(id).count == 2) l = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `live != blk.in`
     if (r == nullptr && st.node(id).count == 2) r = fixedLvalueClass(st.child(id, 1));
     if (l == nullptr && st.node(id).count == 2) l = memberOperand(st.child(id, 0), s);
@@ -4451,11 +4453,16 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> memberResults;     // `s[k].dir.ends()`: a member call on f()'s data member, once f() is chosen
     std::vector<std::uint32_t> elided;     // a local of a fixed class from a dependent call, the call's result once it is chosen
     std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
+    std::vector<std::uint32_t> memberOperators;     // `s[j].label == t`: its operator asked once `s[j]` is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
         while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
         const bool element = o.valid() && p_.syntaxTree_.node(o).kind == Kind::Subscript && needing_ != nullptr && overReadObject(o, s) != nullptr;
         return o.valid() && (p_.syntaxTree_.node(o).kind == Kind::Call || element) ? o : syntax::NodeId();
+    };
+    const auto resultMember = [&](syntax::NodeId at) {     // `s[j].label`: a data member of resultOf's object, by `.`
+        while (p_.syntaxTree_.node(at).kind == Kind::Paren && p_.syntaxTree_.node(at).count == 1) at = p_.syntaxTree_.child(at, 0);
+        return p_.syntaxTree_.node(at).kind == Kind::Member && p_.syntaxTree_.text(at).compare(0, 1, ".") == 0 && resultOf(at).valid();
     };
     const bool classBound = classBoundIn(s.to);
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
@@ -4508,7 +4515,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
-            const bool named = n.kind == Kind::Binary && n.count == 2 && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
+            const bool ofResult = n.kind == Kind::Binary && n.count == 2 &&
+                                  (resultMember(p_.syntaxTree_.child(id, 0)) || resultMember(p_.syntaxTree_.child(id, 1)));     // asked after the walk
+            const bool named = n.kind == Kind::Binary && n.count == 2 && !ofResult && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound) ||
                                                                           memberOperand(p_.syntaxTree_.child(id, 0), s) != nullptr ||
                                                                           memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr);
@@ -4536,6 +4545,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             if (binary && why == DeducedCall) {     // requestCall asks its template
                 requests->push_back(id);
                 why.clear();
+            }
+            if (ofResult && !binary) {
+                memberOperators.push_back(id.v);
+                continue;
             }
             if (named && why.empty()) operands.insert(id.v);
             if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
@@ -5148,6 +5161,31 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
         if (full != nullptr) (*members)[results[q]] = (*members)[callee.v] = full;
     }
+    for (std::size_t q = 0; q < memberOperators.size(); q++) {
+        const syntax::NodeId id(memberOperators[q]);
+        bool typed = false;
+        for (std::uint32_t c = 0; c < 2; c++) {
+            operandTypes_.erase(p_.syntaxTree_.child(id, c).v);
+            syntax::NodeId at = p_.syntaxTree_.child(id, c);
+            while (p_.syntaxTree_.node(at).kind == Kind::Paren && p_.syntaxTree_.node(at).count == 1) at = p_.syntaxTree_.child(at, 0);
+            if (!resultMember(at)) continue;
+            bool temporary = false;
+            const Type *cls = resultClass(at, resultOf(at), s, *calls, *members, &temporary);
+            const Member *m = cls != nullptr && !temporary ? cls->unqualified()->findMember(p_.syntaxTree_.text(at).substr(1)) : nullptr;
+            if (m != nullptr && m->type->isScalar()) continue;
+            if (m == nullptr || m->type->isReference() || !m->type->unqualified()->isStructOrUnion())
+                return "an operator over a data member of a call's result the binding gives no class lvalue of";
+            operandTypes_[p_.syntaxTree_.child(id, c).v] = cls->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
+            typed = true;
+        }
+        for (std::uint32_t c = 0; !typed && c < 2; c++)
+            if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) || memberOperand(p_.syntaxTree_.child(id, c), s) != nullptr)
+                return "an operator over a scalar data member of a call's result and a class's object";
+        if (!typed) continue;
+        std::string why = boundOperator(id, s, classBound, calls, members);
+        if (why == DeducedCall) requests->push_back(id), why.clear();
+        if (!why.empty()) return "an operator over a class data member of a call's result; " + why;
+    }
     for (std::size_t q = 0; q < resultMembers.size(); q++) {     // a scalar data member of f()'s class, which the Typer types (boundMember)
         const syntax::NodeId id(resultMembers[q]);
         bool temporary = false;
@@ -5172,7 +5210,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Kind by = u != up.end() ? p_.syntaxTree_.node(u->second).kind : Kind::Other;
         if (m->type->isStructOrUnion() && (by == Kind::Binary || by == Kind::Assign || by == Kind::Postfix ||
                                            (by == Kind::Unary && p_.syntaxTree_.text(u->second) != "&")) &&
-            calls->count(u->second.v) == 0 && operands.count(u->second.v) == 0)
+            calls->count(u->second.v) == 0 && operands.count(u->second.v) == 0 &&
+            std::find(memberOperators.begin(), memberOperators.end(), u->second.v) == memberOperators.end())
             return "an operator over a class data member of a call's result, which the walk chooses no operator for";
         if (m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous)
             return "a data member of a call's result in a virtual base, an anonymous union or two bases, which the replay reaches apart";
