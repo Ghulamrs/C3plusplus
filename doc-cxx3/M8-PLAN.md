@@ -17408,4 +17408,6 @@ lvalue of the member's type), 141 at the
 next (a local of a non-dependent class from an ADL-only call returning that class by value,
 `const Control c = controlOf(s[k].ins)`, is the call's result, with no constructor record), 141 at the
 next (a class local assigned that call's class result, `d = controlOf(s[k].ins)`, takes it by
-the class's move assignment once the call is chosen).
+the class's move assignment once the call is chosen), 141 at the
+next (a member call on a bound object's public data member, `e.dir.begins()` through
+`const E &e = s[k]`, the local bound to the element and not copied).

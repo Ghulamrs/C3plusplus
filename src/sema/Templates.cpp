@@ -3004,10 +3004,15 @@ const Type *Templates::heldMemberObject(syntax::NodeId member, const Substituted
     syntax::NodeId o = st.child(member, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
-    if ((st.node(o).kind != syntax::Kind::Name && st.node(o).kind != syntax::Kind::Member) || r == p_.resolutions_.end() ||
-        r->second.what != Parser::Resolved::Member || r->second.type == nullptr)
+    const Type *bound = r == p_.resolutions_.end() && st.node(o).kind == syntax::Kind::Member ? boundObjectClass(o, s) : nullptr;
+    const std::string &named = st.text(o);
+    const Member *m = bound != nullptr ? bound->unqualified()->findMember(named.substr(named.compare(0, 2, "->") == 0 ? 2 : 1)) : nullptr;
+    if (m == nullptr && ((st.node(o).kind != syntax::Kind::Name && st.node(o).kind != syntax::Kind::Member) || r == p_.resolutions_.end() ||
+                         r->second.what != Parser::Resolved::Member || r->second.type == nullptr))
         return nullptr;
-    const Type *c = substitute(s, r->second.type).type;
+    if (m != nullptr && (m->ambiguous || m->access != Access::Public || m->type->isReference())) return nullptr;
+    // `e.dir.begins()`: a bound object's data member, const through a const object unless mutable ([expr.ref]/4.2)
+    const Type *c = m != nullptr ? (bound->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type) : substitute(s, r->second.type).type;
     if (c != nullptr && c->isReference()) c = c->referent();
     if (c != nullptr && arrow) c = c->isPointer() ? c->pointee() : nullptr;
     if (c == nullptr || p_.dependentType(c)) return nullptr;
@@ -4605,8 +4610,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
                 std::uint32_t index = 0;
                 const syntax::NodeId call = e == nullptr || e->isScalar() ? syntax::NodeId() : argumentOf(id, &index);
+                const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator via = up.find(id.v);     // `e.dir.begins()`: the call's object
+                const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator caller = via != up.end() ? up.find(via->second.v) : up.end();
+                const bool calledOn = caller != up.end() && p_.syntaxTree_.node(via->second).kind == Kind::Member && p_.syntaxTree_.node(caller->second).kind == Kind::Call &&
+                                      p_.syntaxTree_.child(caller->second, 0).v == via->second.v && calls->count(caller->second.v) != 0;
                 if (e == nullptr || (!e->isScalar() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end() &&
-                                     !reachedOnly(id, m.type, c->isConst()) && !call.valid()))
+                                     !reachedOnly(id, m.type, c->isConst()) && !call.valid() && !calledOn))
                     return "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
                 if (call.valid() && std::find(assigned.begin(), assigned.end(), id.v) == assigned.end() && !reachedOnly(id, m.type, c->isConst())) {
                     passed.push_back(std::make_pair(call.v, index));
@@ -4666,7 +4675,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) u = up.find(u->second.v);
                     const bool reached = u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Member &&     // `a[i].m`: the element's member
                                          p_.syntaxTree_.text(u->second).compare(0, 1, ".") == 0 && rt->isReference() && !rt->isRValueReference();
-                    if (!reached && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())
+                    const std::unordered_map<std::uint32_t, const Type *>::const_iterator dv =
+                        u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Var ? p_.declaredTypes_.find(u->second.v) : p_.declaredTypes_.end();
+                    const Type *ref = dv != p_.declaredTypes_.end() ? need(s, dv->second).type : nullptr;
+                    const bool named = ref != nullptr && ref->isReference() && !ref->isRValueReference() && rt->isReference() && !rt->isRValueReference() &&
+                                       ref->referent()->unqualified() == rt->referent()->unqualified() && (ref->referent()->isConst() || !rt->referent()->isConst());
+                    if (!reached && !named && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())     // `const E &e = s[k]`: bound, not copied
                         return "a subscript of a class the read named over its parameter, its element a class, whose operators the replay chooses";
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     continue;
