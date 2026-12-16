@@ -7,6 +7,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if !defined(_WIN32)
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace vm {
 
@@ -125,6 +130,9 @@ private:
         refuse("a FILE that is not stdout, stderr or one fopen opened");
     }
     std::vector<FILE *> files;              // fopen's, the VM's FILE kFileBase + 16 x (3 + its index)
+    std::vector<void *> dirs;               // opendir's, the VM's DIR kDirBase + 16 x its index; readdir's buffer each
+    std::vector<std::uint64_t> dirBuf;
+    bool posix(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
     std::uint64_t errnoAt = 0;
     std::vector<std::uint64_t> whatAt;      // what() of std::exception, std::bad_cast, std::bad_exception
     void setErrno(int e) { if (errnoAt == 0) errnoAt = allocate(4); store(errnoAt, 4, static_cast<std::uint64_t>(static_cast<unsigned>(e))); }
@@ -545,6 +553,48 @@ long long Machine::scanFile(FILE *f, const std::vector<std::uint64_t> &args, std
     return r;
 }
 
+// POSIX's directories on the host's own file system: readdir's entry copied whole into the DIR's buffer in memory,
+// the host's struct dirent being the layout the program was built to (the host is the target -run compiles for).
+bool Machine::posix(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
+#if defined(_WIN32)
+    if (sym == "mkdir" || sym == "rmdir" || sym == "unlink" || sym == "opendir" || sym == "readdir" || sym == "closedir")
+        refuse("'" + sym + "', which the VM has only on a POSIX host");
+    (void)args; (void)ret;
+    return false;
+#else
+    const std::uint64_t kDirBase = kFileBase + 0x100000;
+    auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
+    auto dir = [&](std::uint64_t d) -> std::size_t {
+        const std::uint64_t k = (d - kDirBase) / 16;
+        if (d < kDirBase || (d - kDirBase) % 16 != 0 || k >= dirs.size() || dirs[k] == nullptr) refuse("a DIR that opendir did not open");
+        return static_cast<std::size_t>(k);
+    };
+    int r = 0;
+    if (sym == "mkdir") { need(2); r = ::mkdir(cString(args[0]).c_str(), static_cast<mode_t>(args[1] & 07777)); }
+    else if (sym == "rmdir") { need(1); r = ::rmdir(cString(args[0]).c_str()); }
+    else if (sym == "unlink") { need(1); r = ::unlink(cString(args[0]).c_str()); }
+    else if (sym == "opendir") {
+        need(1); DIR *d = ::opendir(cString(args[0]).c_str());
+        if (d == nullptr) { setErrno(errno); ret = 0; return true; }
+        dirs.push_back(d);
+        dirBuf.push_back(allocate(sizeof(struct dirent)));
+        ret = kDirBase + 16 * (dirs.size() - 1);
+        return true;
+    } else if (sym == "readdir") {
+        need(1); const std::size_t k = dir(args[0]);
+        const struct dirent *e = ::readdir(static_cast<DIR *>(dirs[k]));
+        if (e == nullptr) { ret = 0; return true; }
+        std::memcpy(at(dirBuf[k], sizeof(struct dirent)), e, sizeof(struct dirent));
+        ret = dirBuf[k];
+        return true;
+    } else if (sym == "closedir") { need(1); const std::size_t k = dir(args[0]); r = ::closedir(static_cast<DIR *>(dirs[k])); dirs[k] = nullptr; }
+    else return false;
+    if (r != 0) setErrno(errno);
+    ret = mask(static_cast<std::uint64_t>(r), 4);
+    return true;
+#endif
+}
+
 bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret) {
     auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
     if (sym == "printf") { need(1); const std::string s = format(args, kinds, 1); std::fwrite(s.data(), 1, s.size(), stdout); ret = s.size(); }
@@ -743,6 +793,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     }
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
+    else if (posix(sym, args, ret)) {}
     else return false;
     return true;
 }
