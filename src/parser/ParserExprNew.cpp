@@ -1727,6 +1727,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
                              hasConstructors(made->tag());
     bool hasInit = false;
     ExprPtr init;
+    bool expanded = false;     // a read's `new T(a, b)` or `new T(std::forward<A>(a)...)`: values for a constructor, none converted to T
     // **`new T{}` is `new T()`**, [dcl.init]/11; `new T{...}` list-initialises the object,
     // [expr.new]/15 - a constructor's arguments, or an aggregate or scalar made as `T{...}`.
     const bool braces = peek().is("{");
@@ -1770,6 +1771,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
                 src_.fail(first, "more than one value in a new-expression "
                                  "needs a constructor, which is not "
                                  "supported yet");
+            expanded = patternBody_ && (vals.size() > 1 || tokens_[at_ - 2].is("..."));
             if (!vals.empty()) init = std::move(vals[0]);
         }
     }
@@ -2170,7 +2172,9 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     ExprPtr value;
     if (init) {
         checkAssignable(*init, made, pos, "the value in a new-expression");
+        const syntax::NodeId pattern = expanded ? init->syntax() : syntax::NodeId();
         value = convert(decay(std::move(init)), made);
+        if (pattern.valid()) scopedChecks_.erase(pattern.v);     // no one value converts to T: the made body's constructor takes them
     } else {
         value = convert(zeroOf(made), made);
     }
