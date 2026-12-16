@@ -4057,10 +4057,34 @@ std::string Templates::rangesMade(syntax::NodeId body, const Substituted &s, Bou
     return std::string();
 }
 
+// [temp.deduct.call]/4: `v.assign(n, T())` beside `template <class It> assign(It, It)` - one parameter deduced from two
+// arguments of different types fails, so no member template of the name is a candidate.
+bool Templates::templatesUndeduced(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                   const Type *owner, const std::string &name) {
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = memberTemplates_.find(owner->unqualified()->tag() + "::" + name);
+    std::vector<const Type *> argTypes;
+    if (t == memberTemplates_.end() || !callArgTypes(call, s, &calls, &argTypes, 1, true).empty()) return false;
+    for (const Type *&a : argTypes) {
+        if (a->isReference()) a = a->referent();
+        a = (a->isArray() || a->isFunction() ? p_.decayedType(a) : a)->unqualified();
+    }
+    for (const TemplateDecl &d : t->second) {
+        const Type *f = d.pattern;
+        if (f == nullptr || !f->isFunction() || f->isVariadicFn() || f->params().size() != argTypes.size()) return false;
+        bool fails = false;
+        for (std::size_t i = 0; i < argTypes.size(); i++)
+            for (std::size_t j = i + 1; f->params()[i]->kind() == Kind::TemplateParam && j < argTypes.size(); j++)
+                fails = fails || (f->params()[j] == f->params()[i] && argTypes[j] != argTypes[i]);
+        if (!fails) return false;
+    }
+    return true;
+}
+
 std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     const Type *obj, const std::string &name, std::size_t *chosen, const Type **full) {
     const Type *plain = obj->unqualified();
-    if (name.empty() || name.find_first_of(":~<> ") != std::string::npos || p_.memberTemplateOwner(plain, name) != nullptr)
+    const Type *templated = name.empty() ? nullptr : p_.memberTemplateOwner(plain, name);
+    if (name.empty() || name.find_first_of(":~<> ") != std::string::npos || (templated != nullptr && !templatesUndeduced(call, s, calls, templated, name)))
         return "a member call on a bound class by a qualified, operator, destructor or template name, which the replay looks up";
     const Type *owner = p_.lookup_.findMemberOwner(plain, name);
     const std::vector<std::size_t> *set = owner != nullptr ? p_.lookup_.overloadsOf(owner->tag() + "::" + name) : nullptr;
