@@ -43,6 +43,7 @@ shared-ptr-convert-overload
 shared-ptr-converts
 static-member-call-in-class-body
 template-deref-class-assign
+template-subst-adl-class-local
 template-subst-aheadcount
 template-subst-alignas-type-parameter
 template-subst-arrowmember

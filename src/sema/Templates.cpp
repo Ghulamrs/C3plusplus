@@ -6357,6 +6357,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (u == nullptr && b != nullptr && b->members.count(callee.v) != 0 && foundMembers(callee) &&     // R5: dependentMemberCall's
                 (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0)
                 u = b->members.at(callee.v) != nullptr && b->members.at(callee.v)->isFunction() ? b->members.at(callee.v)->returns() : nullptr;
+            bool resultOnly = false;     // a plain call's class result: its slot, no constructTemporary's guard flag
+            const std::map<std::uint32_t, std::size_t>::const_iterator adl = u == nullptr && b != nullptr ? b->calls.find(callee.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
+            if (u == nullptr && b != nullptr && adl != b->calls.end() && b->members.count(callee.v) == 0 &&
+                p_.lookup_.functions_[adl->second].returns->isStructOrUnion() && !p_.dependentType(p_.lookup_.functions_[adl->second].returns)) {
+                bool byValue = false;
+                for (const Type *q : p_.lookup_.functions_[adl->second].params) byValue = byValue || q->isStructOrUnion();
+                if (!byValue) u = p_.lookup_.functions_[adl->second].returns, resultOnly = true;     // `const Control c = controlOf(e)`
+            }
             const std::map<std::uint32_t, std::size_t>::const_iterator by = b != nullptr ? b->calls.find(callee.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
             if (b != nullptr && by != b->calls.end() && (u == nullptr || !u->unqualified()->isStructOrUnion())) {     // R5 (m8r5e54): completeCall's
                 const std::vector<const Type *> &ps = p_.lookup_.functions_[by->second].params;     // slot for each class copied by value,
@@ -6394,6 +6402,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 }
                 flagged = p_.destructorOf(r.type) != nullptr;     // constructTemporary's guard flag follows its slot
                 if (flagged && !inPlaceCallee(b, callee.v)) tempPending.back() = true;     // its full expression's 'Y' owes its block's pad
+                if (resultOnly) flagged = false;
                 castOf = r.type, castAt = k;
                 if (b != nullptr)     // R5 (m8r5e42): the slots bindReference lays for its constructor's arguments, as completeCall lays them
                     for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
