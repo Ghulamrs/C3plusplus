@@ -85,7 +85,7 @@ private:
     long long stackTop, stackEnd, heapTop;
     long long steps = 0;
     std::vector<Frame> frames;
-    std::vector<std::pair<std::uint64_t, std::uint64_t> > exits;    // atexit's function, and its argument
+    std::vector<std::pair<std::uint64_t, std::uint64_t> > exits, threadExits;    // atexit's function and argument; the thread's
     // An exception: its object, type_info and destructor, the handler's adjusted pointer, its catches begun.
     struct Exc { std::uint64_t obj, tinfo, dtor, adjusted; int count; bool rethrown; };
     std::vector<Exc> excs;
@@ -118,7 +118,7 @@ private:
         refuse("a FILE that is not stdout, stderr or one fopen opened");
     }
     std::vector<FILE *> files;              // fopen's, the VM's FILE kFileBase + 16 x (3 + its index)
-    std::uint64_t errnoAt = 0, whatAt = 0;
+    std::uint64_t errnoAt = 0, whatAt = 0, badCastAt = 0;
     void setErrno(int e) { if (errnoAt == 0) errnoAt = allocate(4); store(errnoAt, 4, static_cast<std::uint64_t>(static_cast<unsigned>(e))); }
     void write(FILE *to, const void *p, std::size_t n) { if (to != nullptr && n != 0) std::fwrite(p, 1, n, to); }
     bool stderrClosed = false;
@@ -472,6 +472,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "abort") { std::fflush(stdout); throw Stop{134, std::string(), false}; }
     else if (sym == "atexit") { need(1); exits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }
     else if (sym == "__cxa_atexit") { need(2); exits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
+    else if (sym == "__cxa_thread_atexit") { need(2); threadExits.push_back(std::make_pair(args[0], args[1] | (1ULL << 63))); ret = 0; }
     else if (sym == "fflush") ret = 0;
     else if (sym == "__cxa_pure_virtual") refuse("a pure virtual function called (std::terminate)");
     else if (sym == "__cxa_guard_acquire") { need(1); ret = load(args[0], 1) == 0 ? 1 : 0; }
@@ -480,6 +481,14 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "__cxa_allocate_exception") { need(1); ret = allocate(args[0]); }
     else if (sym == "__cxa_throw") {
         need(3); const Exc e = {args[0], args[1], args[2], args[0], 0, false};
+        excs.push_back(e);
+        raise(excs.size() - 1, true);
+    } else if (sym == "__cxa_bad_cast") {     // a std::bad_cast of libstdc++'s, its vtable and type_info the image's stubs
+        const std::uint64_t vt = img.stub("_ZTVSt8bad_cast"), ti = img.stub("_ZTISt8bad_cast");
+        if (vt == 0 || ti == 0) refuse("__cxa_bad_cast where std::bad_cast is the unit's own");
+        const std::uint64_t obj = allocate(8);
+        store(obj, 8, vt + 16);
+        const Exc e = {obj, ti, 0, obj, 0, false};
         excs.push_back(e);
         raise(excs.size() - 1, true);
     } else if (sym == "__cxa_rethrow") {
@@ -542,9 +551,12 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     }
     else if (sym == "sched_yield") ret = 0;
     else if (sym == "_ZNSt9exceptionD1Ev" || sym == "_ZNSt9exceptionD2Ev" || sym == "_ZNSt9exceptionD0Ev") ret = 0;
-    else if (sym == "_ZNKSt9exception4whatEv") {     // libstdc++'s answer
-        if (whatAt == 0) { whatAt = allocate(16); std::memcpy(at(whatAt, 15), "std::exception", 15); }
-        ret = whatAt;
+    else if (sym == "_ZNSt8bad_castD1Ev" || sym == "_ZNSt8bad_castD2Ev" || sym == "_ZNSt8bad_castD0Ev") ret = 0;
+    else if (sym == "_ZNKSt9exception4whatEv" || sym == "_ZNKSt8bad_cast4whatEv") {     // libstdc++'s answers
+        const bool cast = sym[6] == '8';
+        std::uint64_t &held = cast ? badCastAt : whatAt;
+        if (held == 0) { held = allocate(16); std::memcpy(at(held, 15), cast ? "std::bad_cast" : "std::exception", cast ? 14 : 15); }
+        ret = held;
     } else if (sym == "__errno_location") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
     else if (sym == "fopen") {     // the host's own file, as the host-built program opens it
         need(2); FILE *f = std::fopen(cString(args[0]).c_str(), cString(args[1]).c_str());
@@ -577,9 +589,10 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
 }
 
 void Machine::finish(int status) {
-    while (!exits.empty()) {
-        const std::pair<std::uint64_t, std::uint64_t> e = exits.back();
-        exits.pop_back();
+    while (!exits.empty() || !threadExits.empty()) {     // the main thread's thread_locals go first, as glibc's exit runs them
+        std::vector<std::pair<std::uint64_t, std::uint64_t> > &from = threadExits.empty() ? exits : threadExits;
+        const std::pair<std::uint64_t, std::uint64_t> e = from.back();
+        from.pop_back();
         const int handler = funcIndex(e.first, img.functions.size());
         if (handler < 0) trap("an exit handler that is not a function");
         std::vector<std::uint64_t> a;

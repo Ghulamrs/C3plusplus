@@ -20,6 +20,7 @@ struct Translator {
     std::map<std::string, long long> dataAt;    // a global's or a string's address
     std::map<std::string, int> funcAt;          // a function's index in img.functions
     std::set<std::string> known, local;         // every unit's function symbols; the unit's own names
+    std::map<std::string, int> tlsInit;         // a thread_local some unit defines: its __tls_init, -1 for none
     std::vector<std::vector<bool> > laid;        // by unit, each global: laid here, not folded into an earlier unit's
     int word, unit = 0;
 
@@ -72,15 +73,16 @@ void put(std::vector<std::uint8_t> &d, long long at, int size, unsigned long lon
 // The runtime's own data, 0 for a symbol that is none: a vtable of 16 slots, each a function the VM refuses by name; a
 // builtin's type_info (its vtable, its name); a type's name.
 long long Translator::stub(const std::string &sym) {
-    const bool exception = sym == "_ZTVSt9exception";      // libstdc++'s std::exception, its three slots natives
-    if (!exception && sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
+    const std::string name = sym.size() > 4 ? sym.substr(4) : std::string();
+    // libstdc++'s std::exception and std::bad_cast: their vtables' three slots are natives (Machine::native).
+    const bool runtime = name == "St9exception" || name == "St8bad_cast";
+    if (!(runtime && sym[3] == 'V') && sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
     if (const std::uint64_t had = img.stub(sym)) return static_cast<long long>(had);
     std::vector<std::uint8_t> &d = img.data;
-    const std::string name = sym.substr(4);
     long long at = 0;
-    if (exception) {
-        const long long ti = dataOf("_ZTISt9exception");
-        const int slots[] = {function("_ZNSt9exceptionD1Ev"), function("_ZNSt9exceptionD0Ev"), function("_ZNKSt9exception4whatEv")};
+    if (runtime && sym[3] == 'V') {
+        const long long ti = dataOf("_ZTI" + name);
+        const int slots[] = {function("_ZN" + name + "D1Ev"), function("_ZN" + name + "D0Ev"), function("_ZNK" + name + "4whatEv")};
         while (d.size() % 8 != 0) d.push_back(0);
         at = kDataBase + static_cast<long long>(d.size());
         d.resize(d.size() + 5 * 8, 0);
@@ -96,19 +98,20 @@ long long Translator::stub(const std::string &sym) {
         std::size_t q = 1;
         unsigned flags = 0;
         for (; pointer && q < name.size() && std::strchr("KVr", name[q]) != nullptr; q++) flags |= name[q] == 'K' ? 1u : name[q] == 'V' ? 2u : 4u;
-        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0;
+        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0, base = name == "St8bad_cast" ? dataOf("_ZTISt9exception") : 0;
         // A class's defined elsewhere has a vtable of no kind the unwinder knows (Machine::kind), so it is refused, not guessed.
         const bool builtin = name.size() == 1 || (name.size() == 2 && name[0] == 'D');
         const long long vt = stub(pointer ? "_ZTVN10__cxxabiv119__pointer_type_infoE" : builtin ? "_ZTVN10__cxxabiv123__fundamental_type_infoE"
                                   : name == "St9exception" ? "_ZTVN10__cxxabiv117__class_type_infoE"
-                                  : "_ZTV (a class's type_info this unit does not define)");
+                                  : base != 0 ? "_ZTVN10__cxxabiv120__si_class_type_infoE" : "_ZTV (a class's type_info this unit does not define)");
         const long long str = stub("_ZTS" + name);
         while (d.size() % 8 != 0) d.push_back(0);
         at = kDataBase + static_cast<long long>(d.size());
         d.resize(d.size() + 32, 0);
         put(d, at - kDataBase, 8, static_cast<unsigned long long>(vt + 16));
         put(d, at - kDataBase + 8, 8, static_cast<unsigned long long>(str));
-        put(d, at - kDataBase + 16, 4, flags);
+        if (base != 0) put(d, at - kDataBase + 16, 8, static_cast<unsigned long long>(base));     // __si_class_type_info's
+        else put(d, at - kDataBase + 16, 4, flags);
         put(d, at - kDataBase + 24, 8, static_cast<unsigned long long>(pointee));
     } else {
         const int slot = function(sym + "'s slot (the runtime's vtable)");
@@ -265,7 +268,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
                 if (it != dataAt.end()) v.imm = it->second + i.k;     // a vtable's address point is its group's +16
-                else if (i.sym == "_ZTVSt9exception" && known.count(i.sym) == 0) v.imm = stub(i.sym) + i.k;
+                else if ((i.sym == "_ZTVSt9exception" || i.sym == "_ZTVSt8bad_cast") && known.count(i.sym) == 0) v.imm = stub(i.sym) + i.k;
                 else if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a vtable this unit does not define"); continue; }
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
                     std::vector<std::uint8_t> &d = img.data;
@@ -410,9 +413,18 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 }
                 break;
             }
-            case ir::Op::TlsAddr: {     // one thread: a thread_local is its global; through the ABI's wrapper refused
+            case ir::Op::TlsAddr: {     // one thread: a thread_local is its global; its wrapper runs the defining unit's __tls_init
                 const std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
-                if (i.k != 0 || it == dataAt.end()) { refuse("thread_local through its wrapper or another unit"); continue; }
+                const std::map<std::string, int>::const_iterator init = tlsInit.find(name(i.sym));
+                if (it == dataAt.end() || (i.k != 0 && init == tlsInit.end())) { refuse("thread_local through its wrapper or another unit"); continue; }
+                if (i.k != 0 && init->second >= 0) {
+                    CallSite s;
+                    s.symbol = img.functions[static_cast<std::size_t>(init->second)].symbol; s.callee = init->second;
+                    s.retFl = 0; s.retW = 0; s.sret = 0; s.resultAt = -1;
+                    out.calls.push_back(s);
+                    VInst c; c.op = VOp::Call; c.imm = static_cast<long long>(out.calls.size()) - 1;
+                    out.code.push_back(c);
+                }
                 v.op = VOp::Const; v.w = 8; v.imm = it->second;
                 break;
             }
@@ -443,7 +455,12 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
         t.enter(units[static_cast<std::size_t>(u)], u);
         for (std::size_t n = 1; n < t.m->functions.size(); n++) { t.known.insert(t.m->functions[n].symbol); t.function(t.m->functions[n].symbol); }
     }
-    for (int u = 0; u < count; u++) { t.enter(units[static_cast<std::size_t>(u)], u); t.layData(); }
+    for (int u = 0; u < count; u++) {
+        t.enter(units[static_cast<std::size_t>(u)], u);
+        t.layData();
+        for (const TlsWrapper &w : t.m->data.tlsWrappers)
+            if (w.definedHere) t.tlsInit[t.name(w.symbol)] = w.dynamicInit && !t.m->data.tlsInitFunction.empty() ? t.function(t.m->data.tlsInitFunction) : -1;
+    }
     for (int u = 0; u < count && t.img.refused.empty(); u++) { t.enter(units[static_cast<std::size_t>(u)], u); t.layInit(); }
     if (!t.img.refused.empty()) return t.img;
     for (int u = 0; u < count; u++) {
@@ -474,6 +491,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
             break;
         }
     }
+    if (t.funcAt.count("__cxa_bad_cast") != 0 && t.dataAt.count("_ZTVSt8bad_cast") == 0) t.stub("_ZTVSt8bad_cast");     // what it throws
     std::map<std::string, int>::const_iterator it = t.funcAt.find("main");
     if (it != t.funcAt.end() && t.img.functions[static_cast<std::size_t>(it->second)].defined) t.img.entry = it->second;
     return t.img;
