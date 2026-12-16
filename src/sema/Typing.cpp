@@ -139,6 +139,11 @@ Resolution::What Typer::boundWhat(const Parser &p, syntax::NodeId id, std::size_
          ? Resolution::Call : Resolution::Callee;
 }
 
+// `iterator at = m.find(k)` over a dependent `k`: the call's result is the local (Templates::ownedLocal), the read's constructor no record.
+bool Typer::elidedLocal(const Parser &p, const std::string &binding, syntax::NodeId id) {
+    return !binding.empty() && p.syntaxTree_.node(id).kind == syntax::Kind::Var && p.tmpl_.bound_.at(binding).plains.count(id.v) != 0;
+}
+
 bool Typer::pointerCall(const Parser &p, const std::string &binding, syntax::NodeId id) {
     return !binding.empty() && p.syntaxTree_.node(id).kind == syntax::Kind::Call &&
            p.tmpl_.pointerCallee(id, p.tmpl_.bound_.at(binding).s) != nullptr;
@@ -167,7 +172,7 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     }
     const auto &plains = p_.tmpl_.bound_.at(binding_).plains;
     const auto plain = plains.find(id.v);
-    if (plain != plains.end()) {     // R5: `__sort_less<T>()`, the parser's plain temporary - its callee the class's name
+    if (plain != plains.end() && p_.syntaxTree_.node(id).kind != syntax::Kind::Var) {     // R5: `__sort_less<T>()`, the parser's plain temporary - its callee the class's name
         out.what = p_.syntaxTree_.node(id).kind == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;
         out.type = TypeTable::id(plain->second);
         return out;
@@ -217,6 +222,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     const Resolution chosen = boundCall(id);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     if (pointerCall(p_, binding_, id)) r = p_.resolutions_.end();     // `o.fp(x)`: through the pointer, by the rule (Templates::pointerCallee)
+    if (elidedLocal(p_, binding_, id)) r = p_.resolutions_.end();
     if (chosen.what != Resolution::None) {
         tree_.setResolution(t, chosen);
     } else if (r == p_.resolutions_.end() && boundMembers_.count(id.v) != 0) {
@@ -623,6 +629,7 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const TypedNode &n = tree.node(t);
     const std::uint32_t id = n.syntax.v;
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator pr = p.resolutions_.find(id);
+    if (elidedLocal(p, binding, n.syntax)) pr = p.resolutions_.end();
     // A static local's `var` carries a record the parser's maps keep as declaredLocals_ (M3b.1), not as a resolution.
     if (pr == p.resolutions_.end() && n.resolved != 0 && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Var) return std::string();
     // A bound class's member the read has no record of: the Typer's (boundMember), held against the replay's by typedApart.

@@ -2056,6 +2056,11 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else if (r != nullptr && !r->isReference() && r->unqualified() == cls && !cls->hasDestructor() && !cls->nonTrivialCopy() &&
                !cls->polymorphic() && !cls->hasVirtualBase()) {
         // R5 (m8r5e65): `T x = f()`, a prvalue of its own trivially copied class - x is that object ([class.copy]/31), no constructor
+        if (plainsHeld_ != nullptr && (p_.localBuilt_.count(var.v) != 0 || p_.resolutions_.count(var.v) != 0)) {
+            (*plainsHeld_)[var.v] = cls;     // `iterator at = m.find(k)` over a dependent `k`: the read's guess at its constructor dropped
+            *chosen = static_cast<std::size_t>(-1);
+            return std::string();
+        }
     } else if (r != nullptr && !r->isReference() && r->unqualified()->isStructOrUnion() && r->unqualified() != cls && returnsConverted_ != nullptr &&
                !r->unqualified()->hasDestructor()) {
         // `const_iterator at = t_.find(k)`: a prvalue of another class, built by x's `C(const D &)` ([dcl.init]/17.6.2)
@@ -6605,12 +6610,12 @@ bool Templates::dependentCallee(const Substituted &s, const std::string &symbol,
         todo.pop_back();
         for (std::uint32_t i = 0; i < st.node(id).count; i++) todo.push_back(st.child(id, i));
         const auto l = p_.localBuilt_.find(id.v);     // a local's constructor, which Typer::localBuilt hands on unbound
-        const bool chosen = b != bound_.end() && b->second.calls.count(id.v) != 0;     // R5-e's ownedLocal: bound
+        const bool chosen = b != bound_.end() && (b->second.calls.count(id.v) != 0 || b->second.plains.count(id.v) != 0);     // R5-e's ownedLocal: bound
         if (!chosen && l != p_.localBuilt_.end() && l->second.signature != nullptr && l->second.signature->isFunction())
             for (const Type *q : l->second.signature->params())
                 if (returnLeaf(q) != nullptr && returnLeaf(q)->dependentExpr() != nullptr) return true;
         const auto r = p_.resolutions_.find(id.v);
-        if (r == p_.resolutions_.end() || r->second.type == nullptr || (b != bound_.end() && b->second.calls.count(id.v) != 0)) continue;
+        if (r == p_.resolutions_.end() || r->second.type == nullptr || chosen) continue;
         const Type *ft = substitute(s, r->second.type, Keyed).type;
         if (ft == nullptr || !ft->isFunction()) continue;
         for (const Type *q : ft->params()) {

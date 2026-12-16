@@ -17390,4 +17390,6 @@ next (the made member body is laid out under the binding its walk extended with 
 it made, so a range-based for over a container of such a class types its ends), 141 at the
 next (a braced temporary of a plain class of scalar members, each value of its member's own
 type, is made from the read as the parser's plain temporary; a conversion that could narrow keeps
-the replay).
+the replay), 141 at the
+next (a class local copy-initialised from a call's prvalue of its own trivially copied class, the
+call dependent, is the call's result, the read's guess at its constructor dropped).
