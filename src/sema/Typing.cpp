@@ -149,6 +149,14 @@ bool Typer::pointerCall(const Parser &p, const std::string &binding, syntax::Nod
            p.tmpl_.pointerCallee(id, p.tmpl_.bound_.at(binding).s) != nullptr;
 }
 
+// `o.fp(x)` returning a class: the record completeCall gives a call through a pointer, its function type bound.
+Resolution Typer::pointerCallRecord(const Parser &p, const std::string &binding, syntax::NodeId id) {
+    if (!pointerCall(p, binding, id) || !p.tmpl_.pointerCallee(id, p.tmpl_.bound_.at(binding).s)->returns()->isStructOrUnion()) return Resolution();
+    Parser::Resolved r = Parser::resolvedAs(Parser::Resolved::Call, p.tmpl_.pointerCallee(id, p.tmpl_.bound_.at(binding).s), std::string());
+    r.indirect = true;
+    return copied(r);
+}
+
 // `&C<T>::f` under a binding: the function's address, recorded as the parser's functionAddress records it.
 Resolution Typer::addressOf(const Parser &p, std::size_t f) {
     const Signature &sig = p.lookup_.functions_[f];
@@ -226,6 +234,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (elidedLocal(p_, binding_, id)) r = p_.resolutions_.end();
     if (chosen.what != Resolution::None) {
         tree_.setResolution(t, chosen);
+    } else if (pointerCallRecord(p_, binding_, id).what != Resolution::None) {
+        tree_.setResolution(t, pointerCallRecord(p_, binding_, id));
     } else if (r == p_.resolutions_.end() && boundMembers_.count(id.v) != 0) {
         tree_.setResolution(t, boundMembers_.at(id.v));
     } else if (r != p_.resolutions_.end()) {
@@ -655,6 +665,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const bool chosen = !binding.empty() && p.tmpl_.bound_.at(binding).calls.count(id) != 0;
     // `o.fp(x)` under a binding: the read's record is no record, and record left it unset (pointerCall).
     if (!chosen && n.resolved == 0 && pointerCall(p, binding, n.syntax)) pr = p.resolutions_.end();
+    const Resolution through = chosen ? Resolution() : pointerCallRecord(p, binding, n.syntax);
+    if (through.what != Resolution::None && (n.resolved == 0 || tree.resolution(t).what != through.what || tree.resolution(t).type != through.type ||
+                                             !tree.resolution(t).symbol.empty() || tree.resolution(t).hasThis || !tree.resolution(t).indirect))
+        return "the record of the call through the pointer";
+    if (through.what != Resolution::None) pr = p.resolutions_.end();
     if (chosen) {
         const Signature &f = p.lookup_.functions_[p.tmpl_.bound_.at(binding).calls.at(id)];
         const std::size_t c = p.tmpl_.bound_.at(binding).calls.at(id);
@@ -668,8 +683,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
             tree.resolution(t).hasThis != (p.tmpl_.bound_.at(binding).members.count(id) != 0))
             return "the record the instantiation chose";
     }
-    if (!chosen && (pr != p.resolutions_.end()) != (n.resolved != 0)) return "the record";
-    if (!chosen && n.resolved != 0) {
+    if (!chosen && through.what == Resolution::None && (pr != p.resolutions_.end()) != (n.resolved != 0)) return "the record";
+    if (!chosen && through.what == Resolution::None && n.resolved != 0) {
         const Resolution &r = tree.resolution(t);
         // Under a binding (M8.2's read, no replay) the parser's record names the pattern's parameters, the typed tree its types.
         const bool value = pr->second.what == Parser::Resolved::Value;

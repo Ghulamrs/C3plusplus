@@ -131,3 +131,4 @@ union-member-functions
 union-nontrivial-member
 value-init-member-defaults-template
 template-subst-placed-value-defaults
+template-subst-function-class-result

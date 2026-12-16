@@ -3086,6 +3086,9 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
             if (patternBody_ && st.unlaid && st.operand.valid() && syntaxTree_.node(st.operand).kind == syntax::Kind::Member)
                 logFrame('M', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
             if (patternBody_ && argsDependent_ && argGen_ != st.argGen) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
+            else if (patternBody_ && argGen_ != st.argGen && st.operand.valid() && syntaxTree_.node(st.operand).kind == syntax::Kind::Name &&
+                     dependentOperand(n->type()))     // `fp(x)` through a value of a dependent function type: the replay's slots by it
+                logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
             return n;
         }
         case syntax::Kind::Subscript:

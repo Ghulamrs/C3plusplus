@@ -306,3 +306,5 @@ template-subst-placed-value-defaults x86_64-linux 38 member: substituted with no
 template-subst-placed-value-defaults x86_64-windows 38 member: substituted with no replay
 template-subst-placed-value-defaults x86_64-linux 2 substituted with no replay
 template-subst-placed-value-defaults x86_64-windows 2 substituted with no replay
+template-subst-function-class-result x86_64-linux 39 member: substituted with no replay
+template-subst-function-class-result x86_64-windows 39 member: substituted with no replay

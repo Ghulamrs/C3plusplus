@@ -3979,7 +3979,7 @@ const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) 
     for (std::size_t q = 0; q < f->params().size(); q++)
         if (!f->params()[q]->isScalar() && !f->params()[q]->isReference() &&
             (!f->params()[q]->isStructOrUnion() || p_.destructorOf(f->params()[q]) != nullptr)) return nullptr;
-    return f->returns()->isVoid() || f->returns()->isScalar() ? f : nullptr;
+    return f->returns()->isVoid() || f->returns()->isScalar() || f->returns()->isStructOrUnion() ? f : nullptr;
 }
 
 // R5-c step 21, [over.call.object]/1: `m(x)` for a data member or a local m whose type under the binding is a class - its own
@@ -6567,6 +6567,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'I') {     // a read's call of a dependent callee: completeCall's slot for each class copied by value, through a pointer or `*`
             const syntax::NodeId call(static_cast<std::uint32_t>(r.serial));
             const Type *f = b != nullptr ? pointerCallee(call, s) : nullptr;
+            if (f != nullptr && f->returns()->isStructOrUnion()) bound.push_back(f->returns());
             for (std::size_t q = 0; f != nullptr && q < f->params().size(); q++)
                 if (f->params()[q]->isStructOrUnion()) bound.push_back(f->params()[q]);
             const std::map<std::uint32_t, std::size_t>::const_iterator by = b != nullptr ? b->calls.find(call.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
