@@ -270,3 +270,5 @@ template-subst-assign-value-init x86_64-linux 1 member template: substituted wit
 template-subst-assign-value-init x86_64-windows 1 member template: substituted with no replay
 template-subst-element-member-arg x86_64-linux 1 member template: substituted with no replay
 template-subst-element-member-arg x86_64-windows 1 member template: substituted with no replay
+template-subst-adl-class-init x86_64-linux 1 member template: substituted with no replay
+template-subst-adl-class-init x86_64-windows 1 member template: substituted with no replay

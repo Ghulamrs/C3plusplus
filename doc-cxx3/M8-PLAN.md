@@ -17404,4 +17404,6 @@ that name is const, ranks them over the arguments alone, the implied object bind
 next (a class local assigned a value-initialised prvalue of its own non-dependent class,
 `cur = Block();`, takes it by the class's move assignment), 141 at the
 next (a member of a subscript's element the walk chose, `costOf(s[k].ins)`, passed as an
-lvalue of the member's type).
+lvalue of the member's type), 141 at the
+next (a local of a non-dependent class from an ADL-only call returning that class by value,
+`const Control c = controlOf(s[k].ins)`, is the call's result, with no constructor record).

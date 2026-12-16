@@ -1813,9 +1813,14 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
-    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
+    const Type *cls = f.returns->isReference() ? nullptr : ret->unqualified();     // `controlOf(e.ins)`: the call's temporary (R5-f)
+    const Signature *d = cls != nullptr && cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
+    const bool byValue = cls != nullptr && cls->kind() == Kind::Struct && cls->isComplete() && !p_.dependentType(cls) &&
+                         (d == nullptr || (d->access == Access::Public && !d->deleted));
+    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar() || byValue) ||
         !bindsAsItIs(f, argTypes))
         return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
+    if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     *chosen = best;
     return std::string();
 }
@@ -4424,6 +4429,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
     std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
+    std::vector<std::uint32_t> elided;     // a local of a fixed class from a dependent call, the call's result once it is chosen
     std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
@@ -4537,6 +4543,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                                         : ownedShape(id, by->unqualified(), array, param);
                 if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
                 if (!param) owned.push_back(id.v);
+            } else if (by != nullptr && !array && by->unqualified()->isStructOrUnion() && !p_.dependentType(by) && n.count == 1 &&
+                       p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).kind == Kind::Call && p_.localBuilt_.count(id.v) != 0 &&
+                       p_.localBuilt_.at(id.v).symbol.compare(0, 9, "$pattern$") == 0) {
+                elided.push_back(id.v);     // `const Control c = controlOf(e.ins)`: the read's guess at a constructor, asked once the call is chosen
             }
         }
         if (pass == 1) {
@@ -5137,6 +5147,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         }
         if (!why.empty()) return "a local or a parameter of a class by value, which its constructor builds: " + why;
         if (chosen != static_cast<std::size_t>(-1)) (*calls)[owned[q]] = chosen;
+    }
+    for (std::size_t q = 0; q < elided.size(); q++) {     // [class.copy]/31: the local is the call's result, the read's constructor no record
+        const syntax::NodeId var(elided[q]), v = p_.syntaxTree_.child(var, 0);
+        const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
+        const Type *r = calls->count(v.v) != 0 ? p_.lookup_.functions_[calls->at(v.v)].returns : nullptr;
+        const Signature *d = cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
+        if (r == nullptr || r->isReference() || r->unqualified() != cls || plainsHeld_ == nullptr || (d != nullptr && (d->access != Access::Public || d->deleted)))
+            return "a local of a class from a call the walk chose no function returning that class for";
+        (*plainsHeld_)[var.v] = cls;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
         const Passed held = { passed[q].first, passed[q].second, passedTypes[q].first, passedTypes[q].second };
