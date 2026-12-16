@@ -106,6 +106,7 @@ template-subst-range-for-nondependent
 template-subst-rangeinsert
 template-subst-refargument
 template-subst-reference-member-meminit
+template-subst-remove-by-reference
 template-subst-reseated-class
 template-subst-result-member-operator
 template-subst-return-plain-local

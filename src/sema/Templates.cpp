@@ -1079,9 +1079,12 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     if (r->second.indirect ? !viaMember : r->second.symbol.empty() || calleeKind == syntax::Kind::Member)
         return "a call through a value, a member or a class, or one the read did not resolve";
     const Type &f = *r->second.type;
-    bool scalars = !f.isVariadicFn() && (f.returns()->isVoid() || f.returns()->isScalar());
-    for (std::size_t q = 0; q < f.params().size(); q++) scalars = scalars && f.params()[q]->isScalar();
-    if (!scalars) return "a call of a function over a class, a reference or variadic arguments";
+    bool scalars = !f.isVariadicFn() && (f.returns()->isVoid() || f.returns()->isScalar()), byReference = false;
+    for (const Type *q : f.params()) {     // `std::remove(b, e, &r)`: a template's `const T &` of a scalar, deduced as it is requested
+        const bool held = q->isReference() && !q->isRValueReference() && q->referent()->isScalar();
+        scalars = scalars && (q->isScalar() || held), byReference = byReference || held;
+    }
+    if (!scalars || (byReference && !templateCallee())) return "a call of a function over a class, a reference or variadic arguments";
     for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
     // `value(&head_)`: a function template the read deduced is no specialization the read made - the replay asks for it.
@@ -1567,7 +1570,9 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
                        f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
                    (f.returns->isVoid() || ret->isScalar() || moved);
-    if (!scalars || !bindsAsItIs(f, argTypes, false, true)) {
+    bool fixed = true;     // no dependent part: the read laid the temporary a scalar prvalue binds (`&r`), as the replay does
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) fixed = fixed && (st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+    if (!scalars || !bindsAsItIs(f, argTypes, fixed, true)) {
         if (checkBodies_)
             splitCensus_[(!f.owner.empty() ? std::string("a member") : f.deleted ? std::string("deleted")
                           : p_.overload_.leastArguments(f) != f.params.size() ? std::string("a default")
