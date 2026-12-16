@@ -6829,7 +6829,7 @@ void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
     const Substituted &s = coveredFor(sp, c->second);
     if (memberShape(sp, body, s, &made).compare(0, 8, "covered:") != 0) return;
     bound_[p_.lookup_.functions_[body.which].symbol] = made;
-    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, s);
+    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, made.s);
 }
 
 // R5 (m8r5k8): foldUnder's operators over constantOf's leaves and int literals, each value in int; a `sizeof` leaf is unsigned,
@@ -7440,7 +7440,7 @@ void Templates::instantiatePending() {
                     bound_[p_.lookup_.functions_[now[b].which].symbol] = made;     // Typer::typeBody
                     // Step 2: made from the read at its place in the batch (madeMember); the replay beside it only under -check=templates.
                     if (checkBodies_) memberFrames[now[b].start], replayCensus_["member: beside a replay, under -check=templates"]++;
-                    else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, coveredFor(specializations_[i], c->second));
+                    else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, made.s);
                 }
                 if (!outsideNow.empty()) memberCensus_["replayed: a member defined out of line"] += static_cast<int>(outsideNow.size());
             }
@@ -11215,7 +11215,7 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
     const std::string why = memberShape(specializations_[cls], body, s, &made);
     if (why.compare(0, 8, "covered:") != 0) return why;
     bound_[p_.lookup_.functions_[at].symbol] = made;
-    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[at].symbol, s);
+    memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[at].symbol, made.s);
     memberTemplateWhich_ = at;
     return std::string();
 }

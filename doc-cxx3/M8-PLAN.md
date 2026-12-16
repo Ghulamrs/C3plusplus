@@ -17385,4 +17385,6 @@ next (a range-based for over a library class in a read: the held class is made a
 made again, the last call's argument flag is no longer read, no class is made over the read's own
 local class, and a read made again names its local class anew), 141 at the
 next (a class written inside a member template's body with data members alone is made under
-the binding as the instance's own local class, and the replay beside it takes that class).
+the binding as the instance's own local class, and the replay beside it takes that class), 141 at the
+next (the made member body is laid out under the binding its walk extended with the local classes
+it made, so a range-based for over a container of such a class types its ends).
