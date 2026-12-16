@@ -155,6 +155,7 @@ template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcru
 template-subst-refargument | LNK2005: std::exception defined here and in libvcruntime
 template-subst-reference-member-meminit | LNK2005: std::exception defined here and in libvcruntime
 template-subst-remove-by-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-remove-result-erased | LNK2005: std::exception defined here and in libvcruntime
 template-subst-reseated-class | LNK2005: std::exception defined here and in libvcruntime
 template-subst-result-member-operator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-return-plain-local | LNK2005: std::exception defined here and in libvcruntime
