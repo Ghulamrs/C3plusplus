@@ -3024,7 +3024,7 @@ const Type *Templates::namedObjectClass(syntax::NodeId member, const Substituted
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r =
         st.node(o).kind == syntax::Kind::Name ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
-    if (r == p_.resolutions_.end() || r->second.type == nullptr || !overRead(r->second.type)) return nullptr;
+    if (r == p_.resolutions_.end() || r->second.type == nullptr || !(overRead(r->second.type) || readLocalMade(s, r->second.type))) return nullptr;
     const Type *c = need(s, r->second.type).type;
     if (c == nullptr || p_.dependentType(c)) return nullptr;
     if (c->isReference()) c = c->referent();
@@ -8574,6 +8574,106 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     return made;
 }
 
+// [class.local]: each local class the read body declares a variable of, made for the instance `which` as the replay names it.
+std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s) {
+    std::vector<const Type *> found;
+    std::vector<const Type *> dig;
+    for (const FrameEvent &e : steps)
+        if (e.kind == 'd') dig.push_back(e.type);
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        if (p_.syntaxTree_.node(id).kind != syntax::Kind::Var) continue;
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(id.v);
+        if (d != p_.declaredTypes_.end()) dig.push_back(d->second);
+    }
+    while (!dig.empty()) {
+        const Type *u = dig.back();
+        dig.pop_back();
+        if (u == nullptr) continue;
+        if (u->unqualified() != u) { dig.push_back(u->unqualified()); continue; }
+        if (u->isPointer() || u->isArray()) { dig.push_back(u->pointee()); continue; }
+        if (u->isReference()) { dig.push_back(u->referent()); continue; }
+        if (!u->isStructOrUnion()) continue;
+        if (Parser::underRead(u->tag())) {
+            if (std::find(found.begin(), found.end(), u) == found.end()) found.push_back(u);
+            continue;
+        }
+        for (const TemplateArg &a : u->templateArgs())
+            if (a.isType) dig.push_back(a.type);
+    }
+    std::sort(found.begin(), found.end(), [&](const Type *a, const Type *b) { return p_.localClassAt_[a->tag()] < p_.localClassAt_[b->tag()]; });
+    const std::string &owner = p_.lookup_.functions_[which].symbol;
+    for (const Type *r : found) {
+        if (!r->isComplete() || r->polymorphic() || !r->bases().empty() || !r->staticMembers().empty() || r->enclosing() != nullptr)
+            return "a local class incomplete, polymorphic, or with a base, a static member or an enclosing class";
+        for (const Member &m : r->members()) {
+            const Type *t = m.type;
+            while (t->unqualified() != t || t->isPointer() || t->isArray() || t->isReference())
+                t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+            if (p_.dependentType(m.type) || (t->isStructOrUnion() && Parser::underRead(t->tag())) || p_.memberInit_.count(r->tag() + "::" + m.name) != 0)
+                return "a local class whose member is over the parameters, a local class, or has an initialiser";
+        }
+        if (p_.plainLocals_.count(r->tag()) == 0) return "a local class with a member function, a nested type or a braced member of its own";
+        const std::map<std::string, const Type *>::const_iterator had = localsMade_.find(owner + " " + r->tag());
+        if (had != localsMade_.end()) {
+            s->needed.push_back(std::make_pair(r, had->second));
+            continue;
+        }
+        const std::string local = r->localName();
+        std::string base = r->tag().substr(6, r->tag().size() - 6 - local.size() - 2);
+        while (!base.empty() && std::isdigit(static_cast<unsigned char>(base.back()))) base.pop_back();
+        if (!base.empty() && base.back() == '$') base.pop_back();
+        const std::size_t firstAt = p_.localClassAt_[r->tag()];
+        const Type *replayed = nullptr;     // the replay's own, where it stood first
+        for (const std::pair<const std::string, std::string> &o : p_.localClassOwner_)
+            if (o.second == owner && p_.localClassAt_[o.first] == firstAt && !Parser::underRead(o.first)) {
+                const Type *t = p_.lookup_.findTypedef(p_.tagKey(r->kind() == Kind::Union ? "union" : "struct", o.first));
+                if (t != nullptr && t->isStructOrUnion() && t->localName() == local && t->isComplete()) replayed = t;
+            }
+        if (replayed != nullptr) {
+            localsMade_[owner + " " + r->tag()] = replayed;
+            s->needed.push_back(std::make_pair(r, replayed));
+            continue;
+        }
+        std::string qualified = base + "::" + local;
+        for (int n = 2; p_.localClassOwner_.count(qualified) != 0; n++) qualified = base + "$" + std::to_string(n) + "::" + local;
+        Type *type = p_.types_.structType(r->kind(), qualified);
+        if (type->isComplete()) return "a local class whose instance name is taken";
+        type->setLocalName(local);
+        type->setDeclaredClass(r->declaredClass());
+        type->setBeingDefined();
+        type->setLocalOwner(owner);
+        std::vector<std::size_t> &named = p_.localClassesNamed_[owner + "::" + local];
+        std::size_t index = 0;
+        while (index < named.size() && named[index] != firstAt) index++;
+        if (index == named.size()) named.push_back(firstAt);
+        type->setLocalIndex(static_cast<int>(index));
+        p_.localClassOwner_[qualified] = owner;
+        p_.localClassAt_[qualified] = firstAt;
+        const std::map<std::string, const Type *>::const_iterator outer = p_.localClassOuter_.find(r->tag());
+        if (outer != p_.localClassOuter_.end()) p_.localClassOuter_[qualified] = outer->second;
+        p_.lookup_.declareTypeName(p_.tagKey(r->kind() == Kind::Union ? "union" : "struct", qualified), type);
+        ClassLaidOut laid;
+        laidFromRead(r, *s, &laid);
+        const Type *made = p_.completeClass(type, qualified, false, laid, p_.at_);
+        localsMade_[owner + " " + r->tag()] = made;
+        p_.premadeLocals_[owner + " " + std::to_string(firstAt)] = type;
+        s->needed.push_back(std::make_pair(r, made));
+    }
+    return std::string();
+}
+
+// A type naming, through cv, pointers, references and arrays, a read's local class `s` has made for its instance.
+bool Templates::readLocalMade(const Substituted &s, const Type *t) const {
+    while (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray())
+        t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+    for (const std::pair<const Type *, const Type *> &n : s.needed)
+        if (n.first == t && Parser::underRead(t->tag())) return true;
+    return false;
+}
+
 // An argument naming the read's own local class or closure, through pointers, references and other ids.
 bool Templates::overReadLocal(const std::vector<TemplateArg> &args) const {
     for (const TemplateArg &arg : args) {
@@ -8804,8 +8904,12 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
 
 // A tag the read named over its parameters (`$T0`, `$P1`, `$read3`): a `$` that is no program closure's `$_0` or `$deduced_0`.
 static bool overParameters(const std::string &tag) {
-    for (std::size_t at = tag.find('$'); at != std::string::npos; at = tag.find('$', at + 1))
+    for (std::size_t at = tag.find('$'); at != std::string::npos; at = tag.find('$', at + 1)) {
+        std::size_t digits = at + 1;     // `f$2::S`: a program function's second local class of the name
+        while (digits < tag.size() && std::isdigit(static_cast<unsigned char>(tag[digits]))) digits++;
+        if (digits > at + 1 && tag.compare(digits, 2, "::") == 0) continue;
         if (tag.compare(at, 2, "$_") != 0 && tag.compare(at, 9, "$deduced_") != 0) return true;
+    }
     return false;
 }
 
@@ -10568,7 +10672,8 @@ bool Templates::classDeclares(const Type *c, const std::string &written) const {
 // Made while a held class is: entered in the log, and seated by its key with what its own making logged before it.
 // Step 2's census: a held member body of a covered class, the function path's shape test under the class's binding; `this` and
 // the class's own members wait for the made class, so a body reaching them replays by name.
-std::string Templates::memberShape(const Specialization cls, const PendingBody &body, const Substituted &s, Bound *made) {
+std::string Templates::memberShape(const Specialization cls, const PendingBody &body, const Substituted &given, Bound *made) {
+    Substituted s = given;
     struct ShiftBack { std::size_t *at, was; ~ShiftBack() { *at = was; } } shiftBack = { &memberShift_, memberShift_ };
     memberShift_ = s.readShift;
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
@@ -10617,6 +10722,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         }
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
+    const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s);
+    if (!locals.empty()) return "replayed: " + locals;
     const std::vector<FrameEvent> &steps = readFrames_[readOf(body)];
     // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
     Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };

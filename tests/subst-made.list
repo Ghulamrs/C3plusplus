@@ -250,3 +250,5 @@ template-subst-range-library x86_64-linux 44 member: substituted with no replay
 template-subst-range-library x86_64-linux 5 substituted with no replay
 template-subst-range-library x86_64-windows 44 member: substituted with no replay
 template-subst-range-library x86_64-windows 5 substituted with no replay
+template-subst-local-class x86_64-linux 3 member template: substituted with no replay
+template-subst-local-class x86_64-windows 3 member template: substituted with no replay

@@ -420,6 +420,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
 
     std::string localOwner;
+    bool premade = false;     // made already for a made body this replay stands beside
     std::size_t firstAt = at_;     // where a local class is first declared: `struct S;` before its body in the same block
     if (within == nullptr && (defining || forwardOnly) && !tag.empty() &&
         !currentFunction_.empty() && specializationOf.empty()) {
@@ -431,14 +432,17 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             if (f != localForward_.end() && !scopeIds_.empty() && f->second.second == scopeIds_.back()) firstAt = f->second.first;
         }
         std::string qualified = owner + "::" + tag;
+        const std::map<std::string, Type *>::const_iterator pre = premadeLocals_.find(localOwner + " " + std::to_string(firstAt));
+        if (defining && pre != premadeLocals_.end() && pre->second->localName() == tag) qualified = pre->second->tag(), premade = true;
         // A second class of the name in another block of the same function is another class ([class.local]).
-        for (int n = 2; ; n++) {
+        for (int n = 2; !premade; n++) {
             auto had = localClassOwner_.find(qualified);
             if (had == localClassOwner_.end()) break;
             if (had->second == localOwner && localClassAt_[qualified] == firstAt && !(defining && types_.structType(kind, qualified)->isComplete())) break;     // a read made again: its own
             qualified = owner + "$" + std::to_string(n) + "::" + tag;
         }
         localClassAt_[qualified] = firstAt;
+        if (defining && patternBody_ && dataMembersOnly(at_)) plainLocals_.insert(qualified);
         local = tag;
         tag = qualified;
     }
@@ -464,7 +468,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
     // A definition decides this, and a declaration answers when no definition
     // has.
-    if (peek().is("{") || peek().is(":")) { type->setDeclaredClass(isClass); type->setBeingDefined(); }
+    if (premade) {}
+    else if (peek().is("{") || peek().is(":")) { type->setDeclaredClass(isClass); type->setBeingDefined(); }
     else                                  type->noteClassKey(isClass);
     if (classFinal) type->setFinal();
     if (!localOwner.empty()) {
@@ -486,6 +491,10 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         if (forwardOnly && !scopeIds_.empty()) localForward_[type] = std::make_pair(firstAt, scopeIds_.back());
     }
     if (!tag.empty()) lookup_.declareTypeName(tagKey(classKey, tag), type);
+    if (premade) {
+        skipBracedBlock();
+        return type;
+    }
 
     // `class Derived : public Base {` - the base-clause, which may name more than
     // one. Default access is private for a class and public for a struct. Bases are

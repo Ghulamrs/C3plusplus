@@ -125,6 +125,7 @@ private:
     // to say, everything that reaches `topLevel` through a *replay*.
     bool replayingInline_ = false;
     void skipBracedBlock();
+    bool dataMembersOnly(std::size_t at) const;
 
     // ---- Rung 5.1: the template table, and nothing instantiated ----
     typedef sema::PackMembers PackMembers;
@@ -1914,6 +1915,8 @@ private:
     std::map<std::string, const Type *> localTypes_;   // written name -> type
     std::map<std::string, std::string> localClassOwner_;  // tag -> enclosing symbol
     std::map<std::string, std::size_t> localClassAt_;     // tag -> where it is first declared
+    std::map<std::string, Type *> premadeLocals_;     // a made body's local class, by owner and the place it is written
+    std::set<std::string> plainLocals_;     // a read's local class whose body holds data members alone
     std::map<const Type *, std::pair<std::size_t, std::size_t> > localForward_;     // `struct S;` in a block: where, and the block's id
     std::map<std::string, std::vector<std::size_t> > localClassesNamed_;     // owner and name -> where each is written
     std::map<std::string, std::string> localEnumOwner_;   // a local enumeration's type tag -> its function and block, `f#3`

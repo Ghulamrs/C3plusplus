@@ -302,6 +302,8 @@ public:
     Substitution specializationIn(const Substituted &s, const Type *o, Templates *maker, std::size_t pos, bool pattern = false) const;     // the id step
     const Type *shallowId(const TemplateDecl &decl, const std::string &tag, const std::vector<TemplateArg> &args) const;     // a pattern's id
     bool overReadLocal(const std::vector<TemplateArg> &args) const;
+    bool readLocalMade(const Substituted &s, const Type *t) const;
+    std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s);
     bool patternArgs(const Substituted &s, std::vector<TemplateArg> *args, std::size_t pos) const;     // a member template's own, renumbered
     const DepExpr *exprPattern(const Substituted &s, const DepExpr *e, std::size_t pos) const;     // a value over both layers, or null
     Templates *patternMaker_ = nullptr;     // templatesFromRead's, while a pattern's parameter-free ids are made (at patternAt_)
@@ -532,6 +534,7 @@ public:
     std::size_t functionOf(const std::string &read) const;     // the unit's function of the read's symbol under the binding, or its count
     std::vector<std::string> readChosen(syntax::NodeId id) const;     // the functions the read chose at a non-dependent operator, arrow or conversion
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
+    std::map<std::string, const Type *> localsMade_;     // a read's local class, by instance symbol and its read tag
     // A body over a type pack read again for one length of it (readArity), kept by arityKey: the pack's members
     // packMember(i, m), the function parameter pack as many parameters. `arity_` and `readShift_` hold while it reads.
     // Its positions are the template's own, moved past every token once per pack length, so no two reads share a key.

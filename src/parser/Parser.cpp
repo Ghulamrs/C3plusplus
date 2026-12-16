@@ -408,6 +408,17 @@ bool Parser::atDeclarationStart() const {
         || (peek().is("[") && peekAt(1).is("["));
 }
 
+// A class body, from `at`, written as data members alone: no member function, nested type or braced member.
+bool Parser::dataMembersOnly(std::size_t at) const {
+    while (at < tokens_.size() && !tokens_[at].is("{") && !tokens_[at].is(";")) at++;
+    if (at >= tokens_.size() || !tokens_[at].is("{")) return false;
+    static const char *const refused[] = {"(", "{", "typedef", "using", "enum", "struct", "class", "union", "friend", "template", "operator", "~"};
+    for (at++; at < tokens_.size() && !tokens_[at].is("}"); at++)
+        for (const char *r : refused)
+            if (tokens_[at].is(r)) return false;
+    return at < tokens_.size();
+}
+
 // From the '{' to the '}' that closes it, counting depth.
 void Parser::skipBracedBlock() {
     // A function try block's handlers are its body too, [dcl.fct.def.general]/1.
