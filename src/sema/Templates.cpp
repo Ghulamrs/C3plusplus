@@ -4547,6 +4547,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `lock_guard<mutex> h(this->m_)`: its constructor's
         for (std::uint32_t c = 0; u != up.end() && operands.count(u->second.v) != 0 && c < 2; c++)
             if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `a.first < b.first`: its operator's
+        if (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Subscript && p_.syntaxTree_.node(u->second).count == 2 &&
+            p_.syntaxTree_.child(u->second, 1).v == was.v)
+            *index = 0, call = u->second;     // `at[e.label]`: its operator[]'s
         return call;
     };
     for (int pass = 1; pass <= 2; pass++)

@@ -88,6 +88,8 @@ template-subst-local-aggregate-push x86_64-linux 1 member template: substituted 
 template-subst-local-aggregate-push x86_64-windows 1 member template: substituted with no replay
 template-subst-local-map-bound-key x86_64-linux 1 member template: substituted with no replay
 template-subst-local-map-bound-key x86_64-windows 1 member template: substituted with no replay
+template-subst-local-map-class-key x86_64-linux 1 member template: substituted with no replay
+template-subst-local-map-class-key x86_64-windows 1 member template: substituted with no replay
 template-subst-local-map-element x86_64-linux 1 member template: substituted with no replay
 template-subst-local-map-element x86_64-windows 1 member template: substituted with no replay
 template-subst-local-static-made x86_64-linux 2 class: made from the read with no replay
