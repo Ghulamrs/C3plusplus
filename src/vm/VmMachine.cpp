@@ -1,6 +1,7 @@
 #include "Vm.h"
 
 #include <cctype>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -112,8 +113,13 @@ private:
     FILE *stream(std::uint64_t f) {
         if (f == kFileBase + 16) return stdout;
         if (f == kFileBase + 32) { std::fflush(stdout); return stderrClosed ? nullptr : stderr; }
-        refuse("a FILE that is not stdout or stderr");
+        const std::uint64_t k = (f - kFileBase) / 16;
+        if (f >= kFileBase + 48 && (f - kFileBase) % 16 == 0 && k - 3 < files.size() && files[k - 3] != nullptr) return files[k - 3];
+        refuse("a FILE that is not stdout, stderr or one fopen opened");
     }
+    std::vector<FILE *> files;              // fopen's, the VM's FILE kFileBase + 16 x (3 + its index)
+    std::uint64_t errnoAt = 0, whatAt = 0;
+    void setErrno(int e) { if (errnoAt == 0) errnoAt = allocate(4); store(errnoAt, 4, static_cast<std::uint64_t>(static_cast<unsigned>(e))); }
     void write(FILE *to, const void *p, std::size_t n) { if (to != nullptr && n != 0) std::fwrite(p, 1, n, to); }
     bool stderrClosed = false;
     std::uint64_t terminateHandler = 0, unexpectedHandler = 0, newHandler = 0;
@@ -145,6 +151,7 @@ private:
               std::uint64_t hidden = 0);
     bool native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret);
     std::string format(const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::size_t from);
+    long long scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from);
     std::uint64_t execute(int func, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds);
     void finish(int status);
     char kind(std::uint64_t ti);
@@ -360,6 +367,71 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
     return out;
 }
 
+// sscanf: each conversion asked of the host's own sscanf alone, with %n for what it read; stored at the width its
+// length letter names. -1 where the input ends before the first conversion, as C's does.
+long long Machine::scan(const std::string &in, const std::vector<std::uint64_t> &args, std::size_t from) {
+    const std::string fmt = cString(args.at(from - 1));
+    std::size_t pos = 0, next = from;
+    long long count = 0;
+    for (std::size_t p = 0; p < fmt.size(); p++) {
+        if (std::isspace(static_cast<unsigned char>(fmt[p]))) { while (pos < in.size() && std::isspace(static_cast<unsigned char>(in[pos]))) pos++; continue; }
+        if (fmt[p] != '%' || (p + 1 < fmt.size() && fmt[p + 1] == '%')) {
+            if (fmt[p] == '%') p++;
+            if (pos >= in.size()) return count == 0 ? -1 : count;
+            if (in[pos] != fmt[p]) return count;
+            pos++;
+            continue;
+        }
+        p++;
+        const bool keep = !(p < fmt.size() && fmt[p] == '*');
+        if (!keep) p++;
+        std::string width;
+        while (p < fmt.size() && fmt[p] >= '0' && fmt[p] <= '9') width += fmt[p++];
+        int len = 4;
+        if (fmt.compare(p, 2, "hh") == 0) { len = 1; p += 2; }
+        else if (fmt.compare(p, 2, "ll") == 0) { len = 8; p += 2; }
+        else if (p < fmt.size() && fmt[p] == 'h') { len = 2; p++; }
+        else if (p < fmt.size() && std::strchr("lzjt", fmt[p]) != nullptr) { len = 8; p++; }
+        else if (p < fmt.size() && fmt[p] == 'L') refuse("sscanf's %L");
+        if (p >= fmt.size()) break;
+        const char c = fmt[p];
+        if (c != 'c' && c != 'n') while (pos < in.size() && std::isspace(static_cast<unsigned char>(in[pos]))) pos++;
+        if (c == 'n') { if (keep) store(args.at(next++), len, static_cast<std::uint64_t>(pos)); continue; }
+        if (pos >= in.size()) return count == 0 ? -1 : count;
+        const char *rest = in.c_str() + pos;
+        int used = -1;
+        std::uint64_t value = 0;
+        if (std::strchr("dioux", c) != nullptr || c == 'X') {
+            const std::string spec = "%" + width + std::string("ll") + c + "%n";
+            unsigned long long u = 0;
+            long long s = 0;
+            if (c == 'd' || c == 'i') { if (std::sscanf(rest, spec.c_str(), &s, &used) < 1) return count; value = static_cast<std::uint64_t>(s); }
+            else { if (std::sscanf(rest, spec.c_str(), &u, &used) < 1) return count; value = u; }
+            if (keep) store(args.at(next++), len, value);
+        } else if (std::strchr("feEgGaA", c) != nullptr) {
+            double d = 0;
+            if (std::sscanf(rest, ("%" + width + "lf%n").c_str(), &d, &used) < 1) return count;
+            if (keep && len == 8) store(args.at(next++), 8, ofD(d));
+            else if (keep) {
+                float x = 0;     // read again as a float: one rounding, as C's %f makes
+                std::sscanf(rest, ("%" + width + "f").c_str(), &x);
+                std::uint32_t b; std::memcpy(&b, &x, 4); store(args.at(next++), 4, b);
+            }
+        } else if (c == 's' || c == 'c') {
+            std::vector<char> buf(in.size() + 2, 0);
+            const std::string spec = "%" + (width.empty() && c == 'c' ? std::string("1") : width) + c + "%n";
+            if (std::sscanf(rest, spec.c_str(), buf.data(), &used) < 1) return count;
+            if (keep) {
+                const std::size_t n = c == 's' ? std::strlen(buf.data()) + 1 : static_cast<std::size_t>(used);
+                std::memcpy(at(args.at(next++), n), buf.data(), n);
+            }
+        } else refuse(std::string("sscanf's %") + c);
+        pos += static_cast<std::size_t>(used);
+        if (keep) count++;
+    }
+    return count;
+}
+
 bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::uint64_t &ret) {
     auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
     if (sym == "printf") { need(1); const std::string s = format(args, kinds, 1); std::fwrite(s.data(), 1, s.size(), stdout); ret = s.size(); }
@@ -469,6 +541,35 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         ret = fits(args[0]) ? allocate(args[0]) : 0;
     }
     else if (sym == "sched_yield") ret = 0;
+    else if (sym == "_ZNSt9exceptionD1Ev" || sym == "_ZNSt9exceptionD2Ev" || sym == "_ZNSt9exceptionD0Ev") ret = 0;
+    else if (sym == "_ZNKSt9exception4whatEv") {     // libstdc++'s answer
+        if (whatAt == 0) { whatAt = allocate(16); std::memcpy(at(whatAt, 15), "std::exception", 15); }
+        ret = whatAt;
+    } else if (sym == "__errno_location") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
+    else if (sym == "fopen") {     // the host's own file, as the host-built program opens it
+        need(2); FILE *f = std::fopen(cString(args[0]).c_str(), cString(args[1]).c_str());
+        if (f == nullptr) { setErrno(errno); ret = 0; }
+        else { files.push_back(f); ret = kFileBase + 16 * (2 + files.size()); }
+    } else if (sym == "fclose") {
+        need(1); FILE *f = stream(args[0]);
+        if (f == stdout || f == stderr || f == nullptr) refuse("fclose of stdout or stderr");
+        ret = mask(static_cast<std::uint64_t>(std::fclose(f)), 4);
+        files[(args[0] - kFileBase) / 16 - 3] = nullptr;
+    } else if (sym == "fgets") {
+        need(3); const long long n = sext(args[1], 4);
+        if (n <= 0) refuse("fgets of no room");
+        std::vector<char> buf(static_cast<std::size_t>(n), 0);
+        if (std::fgets(buf.data(), static_cast<int>(n), stream(args[2])) == nullptr) ret = 0;
+        else { const std::size_t len = std::strlen(buf.data()) + 1; std::memcpy(at(args[0], len), buf.data(), len); ret = args[0]; }
+    } else if (sym == "fgetc" || sym == "getc") { need(1); ret = mask(static_cast<std::uint64_t>(std::fgetc(stream(args[0]))), 4); }
+    else if (sym == "feof") { need(1); ret = std::feof(stream(args[0])) != 0; }
+    else if (sym == "fread") {
+        need(4); const std::uint64_t n = args[1] * args[2];
+        std::vector<char> buf(static_cast<std::size_t>(n) + 1);
+        ret = args[1] == 0 ? 0 : std::fread(buf.data(), static_cast<std::size_t>(args[1]), static_cast<std::size_t>(args[2]), stream(args[3]));
+        if (ret * args[1] != 0) std::memcpy(at(args[0], ret * args[1]), buf.data(), static_cast<std::size_t>(ret * args[1]));
+    } else if (sym == "remove") { need(1); const int r = std::remove(cString(args[0]).c_str()); if (r != 0) setErrno(errno); ret = mask(static_cast<std::uint64_t>(r), 4); }
+    else if (sym == "sscanf") { need(2); ret = mask(static_cast<std::uint64_t>(scan(cString(args[0]), args, 2)), 4); }
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
     else return false;

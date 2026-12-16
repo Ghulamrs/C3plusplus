@@ -72,12 +72,21 @@ void put(std::vector<std::uint8_t> &d, long long at, int size, unsigned long lon
 // The runtime's own data, 0 for a symbol that is none: a vtable of 16 slots, each a function the VM refuses by name; a
 // builtin's type_info (its vtable, its name); a type's name.
 long long Translator::stub(const std::string &sym) {
-    if (sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
+    const bool exception = sym == "_ZTVSt9exception";      // libstdc++'s std::exception, its three slots natives
+    if (!exception && sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
     if (const std::uint64_t had = img.stub(sym)) return static_cast<long long>(had);
     std::vector<std::uint8_t> &d = img.data;
     const std::string name = sym.substr(4);
     long long at = 0;
-    if (sym[3] == 'S') {
+    if (exception) {
+        const long long ti = dataOf("_ZTISt9exception");
+        const int slots[] = {function("_ZNSt9exceptionD1Ev"), function("_ZNSt9exceptionD0Ev"), function("_ZNKSt9exception4whatEv")};
+        while (d.size() % 8 != 0) d.push_back(0);
+        at = kDataBase + static_cast<long long>(d.size());
+        d.resize(d.size() + 5 * 8, 0);
+        put(d, at - kDataBase + 8, 8, static_cast<unsigned long long>(ti));
+        for (int k = 0; k < 3; k++) put(d, at - kDataBase + 16 + 8 * k, 8, funcAddress(slots[k]));
+    } else if (sym[3] == 'S') {
         at = kDataBase + static_cast<long long>(d.size());
         d.insert(d.end(), name.begin(), name.end());
         d.push_back(0);
@@ -91,6 +100,7 @@ long long Translator::stub(const std::string &sym) {
         // A class's defined elsewhere has a vtable of no kind the unwinder knows (Machine::kind), so it is refused, not guessed.
         const bool builtin = name.size() == 1 || (name.size() == 2 && name[0] == 'D');
         const long long vt = stub(pointer ? "_ZTVN10__cxxabiv119__pointer_type_infoE" : builtin ? "_ZTVN10__cxxabiv123__fundamental_type_infoE"
+                                  : name == "St9exception" ? "_ZTVN10__cxxabiv117__class_type_infoE"
                                   : "_ZTV (a class's type_info this unit does not define)");
         const long long str = stub("_ZTS" + name);
         while (d.size() % 8 != 0) d.push_back(0);
@@ -255,6 +265,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
                 if (it != dataAt.end()) v.imm = it->second + i.k;     // a vtable's address point is its group's +16
+                else if (i.sym == "_ZTVSt9exception" && known.count(i.sym) == 0) v.imm = stub(i.sym) + i.k;
                 else if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a vtable this unit does not define"); continue; }
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
                     std::vector<std::uint8_t> &d = img.data;
