@@ -451,6 +451,7 @@ bool Parser::extendTemporary(const Expr &addr, const std::string &name) {
 
 ExprPtr Parser::endFullExpression(ExprPtr e) {
     if (patternBody_) logFrame('Y', nullptr, 0, frameSize_);     // m8r5e85: a read's temporaries to statementTemps_, its block's pad
+    if (patternBody_ && frameLog_ != nullptr && !frameLog_->empty() && frameLog_->back().kind == 'Y') frameLog_->back().node = syn(e).v;     // its expression
     if (pendingTemps_.empty()) return e;
     const syntax::NodeId full = syn(e);
     std::vector<Temporary> mine;

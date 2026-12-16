@@ -302,3 +302,7 @@ template-subst-element-member-call x86_64-linux 1 member template: substituted w
 template-subst-element-member-call x86_64-windows 1 member template: substituted with no replay
 template-subst-element-member-compare x86_64-linux 39 member: substituted with no replay
 template-subst-element-member-compare x86_64-windows 39 member: substituted with no replay
+template-subst-placed-value-defaults x86_64-linux 38 member: substituted with no replay
+template-subst-placed-value-defaults x86_64-windows 38 member: substituted with no replay
+template-subst-placed-value-defaults x86_64-linux 2 substituted with no replay
+template-subst-placed-value-defaults x86_64-windows 2 substituted with no replay

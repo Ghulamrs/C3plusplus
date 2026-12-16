@@ -3405,7 +3405,10 @@ bool Templates::valuePlaced(syntax::NodeId id, const Type *u, std::map<std::uint
         if (!scalars) return false;
     } else {
         const Signature *c = nullptr;
-        if (!constructorFor(u, std::vector<const Type *>(), "a placement new", &c).empty() || c == nullptr) return false;
+        if (!constructorFor(u, std::vector<const Type *>(), "a placement new", &c, Ranking().withDefaults()).empty() || c == nullptr) return false;
+        const std::size_t f = static_cast<std::size_t>(c - &p_.lookup_.functions_[0]);
+        if (!c->params.empty() && (c->fromTemplate || u->isSpecialization() || defaultsOf(f, u) == nullptr)) return false;
+        if (!c->params.empty()) d.defaulted = f;
         d.zero = c->implicit, d.guarded = !c->isNoexcept;
         std::vector<const Type *> full(1, p_.types_.pointerTo(u));
         full.insert(full.end(), c->params.begin(), c->params.end());
@@ -6588,6 +6591,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const std::map<std::uint32_t, Deleted>::const_iterator g = b != nullptr ? b->deletes.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, Deleted>::const_iterator();
             if (b == nullptr || g == b->deletes.end()) continue;
             std::vector<const Type *> slots;     // each class moved in by value: materialiseCopy's slot, then its guard flag
+            const std::vector<const Type *> none, &defaults = g->second.defaulted != static_cast<std::size_t>(-1) ? defaultsRead_.at(g->second.defaulted).slots : none;
+            for (std::size_t q = 0; q < defaults.size(); q++) {     // a value-initialised one's defaults: the temporary's, less its own slot and flag
+                if (defaults[q] == g->second.made) { q += q + 1 < defaults.size() && p_.destructorOf(defaults[q]) != nullptr; continue; }
+                slots.push_back(defaults[q]);
+                if (defaults[q]->isStructOrUnion() && p_.destructorOf(defaults[q]) != nullptr) tempPending.back() = true;
+            }
             for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : g->second.copies) {
                 slots.push_back(c.second.second);
                 if (p_.destructorOf(c.second.second) == nullptr) continue;
@@ -6604,9 +6613,13 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             r.kind = 'a', r.serial = 0, guardSlotAt = k;
         }
         if (r.kind == 'X' || r.kind == 'Y') {     // m8r5e85: a declaration's flush destroys its temporaries with no pad (the replay's)
+            const std::map<std::uint32_t, Deleted>::const_iterator kept = r.kind == 'Y' && r.node != 0 && b != nullptr ? b->deletes.find(r.node) : std::map<std::uint32_t, Deleted>::const_iterator();
+            const bool keeps = r.kind == 'Y' && r.node != 0 && b != nullptr && kept != b->deletes.end() && tempPending.back() &&
+                               kept->second.defaulted != static_cast<std::size_t>(-1);     // endFullExpression's slot for the placement new's pointer
             if (r.kind == 'Y' && tempPending.back()) tempOwed.back() = true, ownedPads_ = ownedPads_ || saved.empty();
             flushOwed = r.kind == 'Y' && tempPending.back(), tempPending.back() = false;
-            continue;
+            if (!keeps) continue;
+            r.kind = 'a', r.type = p_.types_.pointerTo(kept->second.made), r.serial = 0, r.node = 0, castOf = nullptr;
         }
         if (r.kind == 'K') {     // R5-e: a return's value slot, kept across the destructors of such a local live here (alive_)
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
@@ -7041,6 +7054,10 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
         if (d != defaultsRead_.end() && d->second.group.valid() && p_.syntaxTree_.node(syntax::NodeId(c->first)).kind == syntax::Kind::Cast)
             p_.memberDefaults_[sp.symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group;
     }
+    for (std::map<std::uint32_t, Deleted>::const_iterator n = b != bound_.end() ? b->second.deletes.begin() : std::map<std::uint32_t, Deleted>::const_iterator();
+         b != bound_.end() && n != b->second.deletes.end(); ++n)     // a value-initialised placement new's defaults (Lowering::newExpression)
+        if (n->second.defaulted != static_cast<std::size_t>(-1))
+            p_.memberDefaults_[sp.symbol + "|^$new:" + std::to_string(p_.syntaxTree_.node(syntax::NodeId(n->first)).loc)] = defaultsRead_.at(n->second.defaulted).group;
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());

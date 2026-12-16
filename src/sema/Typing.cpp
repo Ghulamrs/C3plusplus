@@ -217,6 +217,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         if (!d.ctor.empty()) f.ctor = d.ctor, f.ctorSig = TypeTable::id(d.ctorSig);
         f.bytesCopied = f.bytesCopied || d.bytes;
         f.ctorZero = f.ctorZero || d.zero;
+        f.ctorDefaulted = f.ctorDefaulted || d.defaulted != static_cast<std::size_t>(-1);
         boundNew_[t.v] = f;
     }
     const Resolution chosen = boundCall(id);

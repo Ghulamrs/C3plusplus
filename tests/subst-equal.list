@@ -130,3 +130,4 @@ union-deleted-destructor-refused
 union-member-functions
 union-nontrivial-member
 value-init-member-defaults-template
+template-subst-placed-value-defaults
