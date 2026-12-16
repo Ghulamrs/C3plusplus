@@ -1956,8 +1956,8 @@ bool Templates::listedExactly(const Type *cls, const std::vector<const Type *> &
 }
 
 // [temp.nondep]: `A{a, b}` of an aggregate no binding changes, over arguments none of which is dependent, whose members the read
-// built (Lowering::recordedTemporaryNode), its destructor public and noted used.
-bool Templates::readAggregate(syntax::NodeId call, const Type *cls) {
+// built (Lowering::recordedTemporaryNode), a local class's as the instance's own, its destructor public and noted used.
+bool Templates::readAggregate(syntax::NodeId call, const Type *cls, const Type *made) {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::uint32_t c = 0; c < st.node(call).count; c++)
         if ((st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0) return false;
@@ -1965,10 +1965,10 @@ bool Templates::readAggregate(syntax::NodeId call, const Type *cls) {
     const auto t = p_.resolutions_.find(st.child(call, 0).v);
     const auto b = p_.listsAt_.find(st.node(call).loc);
     if (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Temporary || !r->second.symbol.empty() || r->second.type != cls ||
-        t == p_.resolutions_.end() || t->second.what != Parser::Resolved::TypeName || t->second.type != cls || overRead(cls) || Parser::underRead(cls->tag()) ||
+        t == p_.resolutions_.end() || t->second.what != Parser::Resolved::TypeName || t->second.type != cls || overRead(cls) || (Parser::underRead(cls->tag()) && made == cls) ||
         b == p_.listsAt_.end() || !b->second.members)
         return false;
-    const Signature *d = p_.destructorOf(cls);
+    const Signature *d = p_.destructorOf(made);
     if (d == nullptr) return true;
     if (d->access != Access::Public || d->deleted) return false;
     if (!d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));     // the use the replay's temporary makes
@@ -1988,6 +1988,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     const std::vector<bool> zeros = zeroLiterals(st, call, 1);
     const Signature *f = nullptr;
     const bool injected = st.text(st.child(call, 0)) == injectedName(cls->tag());
+    const Type *own = readLocalMade(s, cls) ? need(s, cls).type : cls;     // a local class's, the instance's (localClassesMade)
     if (!cls->isStructOrUnion() || cls->kind() == Kind::Union || p_.dependentType(cls))
         *why = "a functional cast to a member type of the bound class that is no class";
     else if (fixedTemporary(call) != Parser::PendingBody::npos()) f = &p_.lookup_.functions_[fixedTemporary(call)];     // [temp.nondep]: the read's
@@ -1996,8 +1997,8 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         *chosen = static_cast<std::size_t>(-1);
         return true;
     }
-    else if (st.text(call) == "{}" && plainsHeld_ != nullptr && readAggregate(call, cls)) {     // `Pad{k, r.target}`
-        (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = cls;
+    else if (st.text(call) == "{}" && plainsHeld_ != nullptr && readAggregate(call, cls, own)) {     // `Pad{k, r.target}`
+        (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = own;
         *chosen = static_cast<std::size_t>(-1);
         return true;
     }
@@ -4824,6 +4825,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     continue;
                 }
                 const Type *fixed = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member ? fixedObjectClass(callee) : nullptr;
+                if (fixed != nullptr && overReadLocal(fixed->unqualified()->templateArgs())) fixed = need(s, fixed).type;     // `throws.push_back(t)`, a local class's vector
                 if (fixed != nullptr) {     // [temp.nondep]: `live.join(x)`, `live` of a class no binding changes
                     const Type *full = nullptr;
                     const std::string &t = p_.syntaxTree_.text(callee);
@@ -6300,13 +6302,15 @@ static const char *frameStepName(char kind) {
     return "a step the check does not know";
 }
 
-// The scalar a bound call returns by value, the value endFullExpression keeps for the read's dependent call; else null.
+// The scalar or void a bound call returns by value, the value endFullExpression keeps for the read's dependent call (void: none); else null.
 const Type *Templates::keptValue(syntax::NodeId e, const Bound &b) const {
-    const std::map<std::uint32_t, const Type *>::const_iterator m = b.members.find(e.v);
+    const syntax::Tree &st = p_.syntaxTree_;
+    std::map<std::uint32_t, const Type *>::const_iterator m = b.members.find(e.v);
+    if (m == b.members.end() && st.node(e).kind == syntax::Kind::Call && st.node(e).count != 0) m = b.members.find(st.child(e, 0).v);     // `throws.push_back(t)`
     const std::map<std::uint32_t, std::size_t>::const_iterator c = b.calls.find(e.v);
     const Type *t = m != b.members.end() && m->second != nullptr && m->second->isFunction() ? m->second->returns()
                   : c != b.calls.end() ? p_.lookup_.functions_[c->second].returns : nullptr;
-    return t != nullptr && t->isScalar() ? t->unqualified() : nullptr;
+    return t != nullptr && (t->isScalar() || t->isVoid()) ? t->unqualified() : nullptr;
 }
 
 // `arg` is an argument of a bound call whose callee takes it by reference, so the replay copies it into no slot.
@@ -6377,6 +6381,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (boundByReference(syntax::NodeId(r.node), *b)) continue;
         } else if (r.kind == 'a' && r.node != 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
             const Type *v = keptValue(syntax::NodeId(r.node), *b);
+            if (v != nullptr && v->isVoid()) continue;
             if (v != nullptr) r.type = v;
         }
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
