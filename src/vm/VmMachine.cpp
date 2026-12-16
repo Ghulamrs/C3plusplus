@@ -11,6 +11,8 @@ namespace vm {
 
 namespace {
 
+// a call, not sizeof in the condition: cl /W4 calls a constant condition C4127
+bool hostLongDoubleIsDouble() { return sizeof(long double) <= 8; }
 std::uint64_t mask(std::uint64_t v, int w) { return w >= 8 || w <= 0 ? v : v & ((1ULL << (8 * w)) - 1); }
 long long sext(std::uint64_t v, int w) {
     if (w >= 8 || w <= 0) return static_cast<long long>(v);
@@ -587,7 +589,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         need(2); const std::string s = cString(args[0]);
         char *end = nullptr;
         const long double v = std::strtold(s.c_str(), &end);
-        if (sizeof(long double) <= 8 || static_cast<long double>(static_cast<double>(v)) != v) refuse("strtold of a value a double cannot hold");
+        if (hostLongDoubleIsDouble() || static_cast<long double>(static_cast<double>(v)) != v) refuse("strtold of a value a double cannot hold");
         ret = ofD(static_cast<double>(v));
         if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
     } else if (sym == "pow" || sym == "fmod") {
