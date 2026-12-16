@@ -2444,7 +2444,7 @@ const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
 // R5-d: `a = b` of one class, each a name, `*p` or `p[i]` boundObject answers - the operator= assignValue calls (copyAssignFor,
 // the lvalue's), or the class's bytes; on `assigns` by the value's node, as `a.m = b.m`'s.
 std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
-                                   std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) {
+                                   std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns, std::vector<std::uint32_t> *byCall) {
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *to = st.node(id).count == 2 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
@@ -2461,10 +2461,21 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
                            tr->second.what == Parser::Resolved::Temporary && tr->second.type != nullptr && !p_.dependentType(tr->second.type) &&
                            tr->second.type->unqualified() == to->unqualified();     // `cur = Block();`: a prvalue its move assignment takes
     if (valueInit) from = tr->second.type->unqualified(), moved = true;
+    const bool dependentCall = from == nullptr && to != nullptr && byCall != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count != 0 &&
+                               st.node(st.child(v, 0)).kind == syntax::Kind::Name && (st.node(st.child(v, 0)).marks & syntax::DependentName) != 0;
+    if (dependentCall && st.text(id) == "=" && !to->isConst() && to->unqualified()->isComplete()) {     // `c = controlOf(e.ins)`: once it is chosen
+        byCall->push_back(id.v);
+        return std::string();
+    }
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
-    const Type *cls = to->unqualified();
+    return assignOperator(to->unqualified(), moved, v, assigns);
+}
+
+// R5-d: the operator= `a = b` of class `cls` calls (copyAssignFor, the move one for an rvalue), on `assigns` by the value's node.
+std::string Templates::assignOperator(const Type *cls, bool moved, syntax::NodeId v,
+                                      std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) {
     const Signature *op = p_.copyAssignFor(cls, moved);
     if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference()))
         return "an assignment over a class's object whose operator= is other than public or by reference, which the replay checks";
@@ -2472,7 +2483,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
         const Signature *mv = p_.classes_.moveConstructorOf(cls);
         if (mv != nullptr && !mv->implicit) return "an assignment over a class's object whose copy assignment its move constructor deletes";
     }
-    if (op != nullptr) (*assigns)[st.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
+    if (op != nullptr) (*assigns)[v.v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
     return std::string();
 }
 
@@ -4429,6 +4440,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> results;    // R5-c step 25: `f().m(x)`, memberCallOn's once f() is chosen
     std::set<std::uint32_t> resultCallees;     // their `.m`
     std::vector<std::uint32_t> owned;      // R5-e: a class local over the parameters, its constructor asked once its arguments' calls are
+    std::vector<std::uint32_t> assignedCalls;     // `c = controlOf(e.ins)`: its operator= asked once the call is chosen
     std::vector<std::uint32_t> elided;     // a local of a fixed class from a dependent call, the call's result once it is chosen
     std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
@@ -4504,7 +4516,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const std::string own = n.kind == Kind::Return && n.count == 1 && bodyReturns_ != nullptr && bodyReturns_->isReference()
                                     ? ownSubscript(p_.syntaxTree_.child(id, 0), s, calls, members, &given) : std::string("-");
             if (own != "-" && !own.empty()) return "an operator, an assignment or a return over a class's object; " + own;
-            std::string why = n.kind == Kind::Assign && !compound ? boundAssign(id, s, classBound, assigns)
+            std::string why = n.kind == Kind::Assign && !compound ? boundAssign(id, s, classBound, assigns, &assignedCalls)
                             : binary ? boundOperator(id, s, classBound, calls, members)
                             : deref ? boundUnary(id, s, classBound, calls, members)
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
@@ -5156,6 +5168,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (r == nullptr || r->isReference() || r->unqualified() != cls || plainsHeld_ == nullptr || (d != nullptr && (d->access != Access::Public || d->deleted)))
             return "a local of a class from a call the walk chose no function returning that class for";
         (*plainsHeld_)[var.v] = cls;
+    }
+    for (std::size_t q = 0; q < assignedCalls.size(); q++) {     // the call's class temporary, an rvalue its move assignment takes
+        const syntax::NodeId a(assignedCalls[q]), v = p_.syntaxTree_.child(a, 1);
+        const std::map<std::uint32_t, std::size_t>::const_iterator c = calls->find(v.v);
+        bool unnamed = false;
+        const Type *to = boundObjectType(p_.syntaxTree_.child(a, 0), s, classBound, &unnamed);
+        if (to == nullptr) to = fixedLvalueClass(p_.syntaxTree_.child(a, 0));
+        const Type *r = c != calls->end() ? p_.lookup_.functions_[c->second].returns : nullptr;
+        if (r == nullptr || r->isReference() || to == nullptr || r->unqualified() != to->unqualified())
+            return "an operator, an assignment or a return over a class's object; an assignment of a call the walk chose no function of its class for";
+        const std::string why = assignOperator(to->unqualified(), true, v, assigns);
+        if (!why.empty()) return "an operator, an assignment or a return over a class's object; " + why;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
         const Passed held = { passed[q].first, passed[q].second, passedTypes[q].first, passedTypes[q].second };

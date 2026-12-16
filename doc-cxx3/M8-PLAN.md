@@ -17406,4 +17406,6 @@ next (a class local assigned a value-initialised prvalue of its own non-dependen
 next (a member of a subscript's element the walk chose, `costOf(s[k].ins)`, passed as an
 lvalue of the member's type), 141 at the
 next (a local of a non-dependent class from an ADL-only call returning that class by value,
-`const Control c = controlOf(s[k].ins)`, is the call's result, with no constructor record).
+`const Control c = controlOf(s[k].ins)`, is the call's result, with no constructor record), 141 at the
+next (a class local assigned that call's class result, `d = controlOf(s[k].ins)`, takes it by
+the class's move assignment once the call is chosen).
