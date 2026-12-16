@@ -2379,6 +2379,13 @@ bool Templates::scalarElement(syntax::NodeId id, const Substituted &s, const std
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
     const Type *over = st.node(id).kind == syntax::Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
+    if (over == nullptr && st.node(id).kind == syntax::Kind::Subscript && st.node(id).count == 2) {     // `at[e.label]` of a local map
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
+        const Type *t = st.node(st.child(id, 0)).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local &&
+                        r->second.type != nullptr && !p_.dependentType(r->second.type) ? r->second.type : nullptr;
+        if (t != nullptr && t->isReference()) t = t->referent();
+        over = t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() ? t : nullptr;
+    }
     const Type *full = nullptr;
     std::size_t chosen = 0;
     if (over == nullptr || !memberCallOn(id, s, calls, over, "operator[]", &chosen, &full).empty() || full == nullptr) return false;
