@@ -1019,6 +1019,15 @@ bool Typer::convertedTo(syntax::NodeId arm, const Type &c) const {
 }
 
 bool Typer::argumentCopy(syntax::NodeId id, TypeId cls, std::string &symbol, TypeId &signature, bool &elided) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // a made body's `new T(std::forward<P>(p))`: its move
+    const std::map<std::string, Templates::Bound>::const_iterator b = under.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(under);
+    static const std::map<std::uint32_t, Templates::Deleted> none;
+    for (const std::pair<const std::uint32_t, Templates::Deleted> &d : b != p_.tmpl_.bound_.end() ? b->second.deletes : none) {
+        const Templates::Copies::const_iterator c = d.second.copies.find(id.v);
+        if (c == d.second.copies.end() || (cls.valid() && p_.types_.type(cls)->unqualified() != c->second.second)) continue;
+        symbol = p_.lookup_.functions_[c->second.first].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(c->second.first)), elided = false;
+        return true;
+    }
     const std::unordered_map<std::uint64_t, Parser::ArgumentCopy>::const_iterator i = p_.argumentCopies_.find(Parser::copyKey(id, cls));
     if (i == p_.argumentCopies_.end() || (!i->second.elided && (i->second.symbol.empty() || i->second.signature == nullptr))) return false;
     symbol = i->second.symbol;

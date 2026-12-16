@@ -93,6 +93,7 @@ template-subst-meminit-value
 template-subst-movemember
 template-subst-nestedtemporary
 template-subst-new-copy-beside-pointer-constructor
+template-subst-new-moved-by-value
 template-subst-nondependent-arrow-used
 template-subst-nondependent-class-object
 template-subst-nondependent-operator-used

@@ -1454,9 +1454,14 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
 // with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
-static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false, bool copies = false) {
+static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false, bool copies = false,
+                        const std::vector<std::size_t> *moved = nullptr) {
     for (std::size_t k = 0; k < f.params.size() && k < argTypes.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+        // a class's xvalue by value of its own class, moved into the parameter by its move constructor
+        if (moved != nullptr && std::find(moved->begin(), moved->end(), k) != moved->end() && !f.params[k]->isReference() &&
+            f.params[k]->unqualified() == given)
+            continue;
         // R5 (m8r5e51): with `copies`, a class lvalue by value copied by its bytes - algorithm's `Less less` passed on
         if (copies && argTypes[k]->isReference() && !f.params[k]->isReference() && f.params[k]->unqualified() == given &&
             given->isStructOrUnion() && given->isComplete() && !given->polymorphic() && !given->hasVirtualBase() &&
@@ -2224,6 +2229,8 @@ void Templates::madeUses(const std::string &symbol) {
     for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
             if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
+    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
+        for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : d->second.copies) p_.noteUsed(c.second.first);
 }
 
 // -check=templates: a function the replay of `symbol` used that the made body would not mark, held until the unit is read.
@@ -3434,7 +3441,8 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
     const bool xvalue = xr != nullptr && xr->isRValueReference() && xr->referent()->unqualified()->isStructOrUnion();
     if (xvalue) argTypes.push_back(xr->referent());
-    const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0);
+    std::vector<std::size_t> moved;     // `new T(c, std::forward<P>(p))`: a class's xvalue ranked as its rvalue
+    const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0, false, &moved);
     const Type *one = args.empty() && argTypes.size() == 1 ? argTypes[0] : nullptr;
     if (one != nullptr && (one->isReference() ? one->referent() : one)->unqualified() == u &&
         p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr) {
@@ -3446,10 +3454,20 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const bool lvalue = !xvalue && args.empty() && argTypes.size() == 1 && argTypes[0]->isReference() && !argTypes[0]->isRValueReference() &&
                         argTypes[0]->referent()->unqualified()->isStructOrUnion() && argTypes[0]->referent()->unqualified() != u;
     const std::string ctor = xvalue ? xvalueConstructor(u, xr, &c) : lvalue ? xvalueConstructor(u, argTypes[0], &c)
-                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, Ranking::over(&zeros).withConverting()) : args;
+                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, Ranking::over(&zeros).withConverting().withMoved(&moved)) : args;
     if (!ctor.empty() || c == nullptr) return false;
+    Copies copies;
+    for (std::size_t q : moved) {
+        const Type *pc = q < c->params.size() && !c->params[q]->isReference() ? c->params[q]->unqualified() : nullptr;
+        if (pc == nullptr) continue;
+        if (q >= p_.syntaxTree_.node(id).count) return false;     // a pack the read kept as one value: no argument of its own
+        const Signature *mv = p_.classes_.moveConstructorOf(pc);
+        if (mv == nullptr || mv->access != Access::Public || mv->deleted || mv->isExplicit) return false;
+        copies[p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v] = std::make_pair(static_cast<std::size_t>(mv - &p_.lookup_.functions_[0]), pc);
+    }
     Deleted d;
     d.made = u, d.guarded = !c->isNoexcept;     // newExpression's [expr.new]/20 guard, the read's 'G'
+    d.copies = copies;
     std::vector<const Type *> full(1, p_.types_.pointerTo(u));
     full.insert(full.end(), c->params.begin(), c->params.end());
     d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
@@ -6568,10 +6586,18 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         }
         if (r.kind == 'G') {     // step 31a: a read's `new (p) T(x)`: guardFlag's int where the bound constructor arms the guard
             const std::map<std::uint32_t, Deleted>::const_iterator g = b != nullptr ? b->deletes.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, Deleted>::const_iterator();
-            if (b == nullptr || g == b->deletes.end() || !g->second.guarded) continue;
-            guardedBlocks.insert(r.block);
-            guardLaid_ = true;
-            r.kind = 'a', r.serial = 0, r.block = 0;
+            if (b == nullptr || g == b->deletes.end()) continue;
+            std::vector<const Type *> slots;     // each class moved in by value: materialiseCopy's slot, then its guard flag
+            for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : g->second.copies) {
+                slots.push_back(c.second.second);
+                if (p_.destructorOf(c.second.second) == nullptr) continue;
+                slots.push_back(p_.types_.intType());
+                if (!Abi::calleeDestroys(*c.second.second, p_.target_)) tempPending.back() = true;     // the Microsoft callee destroys it
+            }
+            if (g->second.guarded) slots.push_back(p_.types_.intType()), guardedBlocks.insert(r.block), guardLaid_ = true;
+            if (slots.empty()) continue;
+            r.kind = 'a', r.type = slots.front(), r.serial = 0, r.block = 0, castOf = nullptr;
+            bound.assign(slots.begin() + 1, slots.end());
         }
         if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound (wrapMsCleanups lays none)
             if (guardedBlocks.count(r.serial) == 0 || p_.target_.microsoftNames()) continue;
@@ -7421,7 +7447,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string ranked = rankedBest(*set, argTypes, what, &best, how);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    if (f.access != Access::Public || f.deleted || (!how.defaults && p_.overload_.leastArguments(f) != f.params.size()) || !bindsAsItIs(f, argTypes, true))
+    if (f.access != Access::Public || f.deleted || (!how.defaults && p_.overload_.leastArguments(f) != f.params.size()) || !bindsAsItIs(f, argTypes, true, false, how.moved))
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();

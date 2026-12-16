@@ -337,8 +337,10 @@ public:
     // R5-i: a made `delete p` of a class (its destructor by symbol or deleting slot), or (placed) a program-allocated `new (p) T`,
     // a class's by `ctor` (its type with `T *` first) or by its bytes; zero: `new (p) T()` zeroes it first (an implicit `ctor`'s).
     // symbol and operand: heldDelete's, the operator delete of a delete the read typed void and the member it frees
+    typedef std::map<std::uint32_t, std::pair<std::size_t, const Type *> > Copies;     // a by-value argument's move constructor and class, by its node
     struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor, symbol; int dslot = -1; std::uint32_t operand = 0;
-                     bool placed = false, bytes = false, guarded = false, zero = false; };
+                     bool placed = false, bytes = false, guarded = false, zero = false;
+                     Copies copies; };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
@@ -499,7 +501,9 @@ public:
     struct Ranking {
         const std::vector<bool> *nulls;
         bool converting, losersBuilt, ownLoser, templatesMade, defaults;
+        const std::vector<std::size_t> *moved;     // the arguments that are a class's xvalue, which a by-value parameter moves
         static Ranking over(const std::vector<bool> *z) { Ranking r = Ranking(); r.nulls = z; return r; }
+        Ranking withMoved(const std::vector<std::size_t> *m) const { Ranking r = *this; r.moved = m; return r; }
         Ranking withConverting() const { Ranking r = *this; r.converting = true; return r; }
         Ranking withLosersBuilt() const { Ranking r = *this; r.losersBuilt = true; return r; }
         Ranking withOwnLoser() const { Ranking r = *this; r.ownLoser = true; return r; }
