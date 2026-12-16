@@ -149,6 +149,7 @@ template-subst-range-library | LNK2005: std::exception defined here and in libvc
 template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
 template-subst-refargument | LNK2005: std::exception defined here and in libvcruntime
 template-subst-reference-member-meminit | LNK2005: std::exception defined here and in libvcruntime
+template-subst-result-member-operator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-return-plain-local | LNK2005: std::exception defined here and in libvcruntime
 template-subst-scalar-meminit-with-base | LNK2005: std::exception defined here and in libvcruntime
 template-subst-static-folded-under-binding | LNK2005: std::exception defined here and in libvcruntime
