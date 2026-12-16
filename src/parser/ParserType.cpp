@@ -435,7 +435,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         for (int n = 2; ; n++) {
             auto had = localClassOwner_.find(qualified);
             if (had == localClassOwner_.end()) break;
-            if (had->second == localOwner && localClassAt_[qualified] == firstAt) break;
+            if (had->second == localOwner && localClassAt_[qualified] == firstAt && !(defining && types_.structType(kind, qualified)->isComplete())) break;     // a read made again: its own
             qualified = owner + "$" + std::to_string(n) + "::" + tag;
         }
         localClassAt_[qualified] = firstAt;

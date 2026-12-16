@@ -467,6 +467,10 @@ Templates::Substitution Templates::specializationIn(const Substituted &s, const 
         r.why = "a class template-id with an argument the binding does not carry";
         return r;
     }
+    if (maker != nullptr && overReadLocal(args)) {     // [temp.dep.type]: the read's own class is no class the program has
+        r.why = "a class template-id over the template's own local class";
+        return r;
+    }
     const Type *real = p_.lookup_.findTypedef(specializationKey(name, args));
     if (real == nullptr && maker != nullptr && templates_.count(name) != 0) {
         const bool was = maker->recordWritten_;     // the class made reads its own ids as any read does
@@ -8568,6 +8572,17 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     if (kept == nullptr) unbindTemplateParameters(undo);
     p_.at_ = resume;
     return made;
+}
+
+// An argument naming the read's own local class or closure, through pointers, references and other ids.
+bool Templates::overReadLocal(const std::vector<TemplateArg> &args) const {
+    for (const TemplateArg &arg : args) {
+        const Type *u = arg.isType ? arg.type : nullptr;
+        while (u != nullptr && (u->isPointer() || u->isReference() || u->unqualified() != u))
+            u = u->unqualified() != u ? u->unqualified() : u->isPointer() ? u->pointee() : u->referent();
+        if (u != nullptr && (Parser::underRead(u->tag()) || (u->isStructOrUnion() && overReadLocal(u->templateArgs())))) return true;
+    }
+    return false;
 }
 
 const Type *Templates::instantiateClass(const TemplateDecl &decl, std::size_t pos) {

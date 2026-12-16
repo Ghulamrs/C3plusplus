@@ -301,6 +301,7 @@ public:
     Substitution substituteIn(const Substituted &s, const Type *t, Ids ids, Templates *maker, std::size_t pos) const;
     Substitution specializationIn(const Substituted &s, const Type *o, Templates *maker, std::size_t pos, bool pattern = false) const;     // the id step
     const Type *shallowId(const TemplateDecl &decl, const std::string &tag, const std::vector<TemplateArg> &args) const;     // a pattern's id
+    bool overReadLocal(const std::vector<TemplateArg> &args) const;
     bool patternArgs(const Substituted &s, std::vector<TemplateArg> *args, std::size_t pos) const;     // a member template's own, renumbered
     const DepExpr *exprPattern(const Substituted &s, const DepExpr *e, std::size_t pos) const;     // a value over both layers, or null
     Templates *patternMaker_ = nullptr;     // templatesFromRead's, while a pattern's parameter-free ids are made (at patternAt_)

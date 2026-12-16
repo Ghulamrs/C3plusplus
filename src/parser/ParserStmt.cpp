@@ -687,6 +687,7 @@ const Type *Parser::classRangeEnds(ExprPtr range, std::size_t rpos,
                                    std::string *bName, std::string *eName) {
     const Type *rangeType = range->type();
     const Type *cls = rangeType->unqualified();
+    refuseHeldClass(cls);
 
     // A temporary range is what `auto &&__range` binds and keeps alive to the loop's end,
     // [class.temporary]/5: here it is built into a slot of its own, destroyed after the loop.
@@ -738,6 +739,7 @@ const Type *Parser::classRangeEnds(ExprPtr range, std::size_t rpos,
         return o;
     };
     auto end = [&](const char *which) -> ExprPtr {
+        argsDependent_ = false;     // no arguments: not the last call's
         if (members)
             return memberCallWith(object(), rangeType, which, rpos, std::vector<ExprPtr>());
         std::vector<ExprPtr> args;
