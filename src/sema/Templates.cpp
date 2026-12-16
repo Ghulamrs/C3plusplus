@@ -5156,6 +5156,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (m == nullptr) return "a member of a call's result the binding gives no complete class of a data member of that name";
         if (m->type == nullptr || !(m->type->isScalar() || (!temporary && m->type->isStructOrUnion() && m->type->isComplete())) || m->isBitField() || m->isVolatile)
             return "a data member of a call's result other than a scalar, which the replay reads apart";
+        std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(id.v);
+        while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) u = up.find(u->second.v);
+        const Kind by = u != up.end() ? p_.syntaxTree_.node(u->second).kind : Kind::Other;
+        if (m->type->isStructOrUnion() && (by == Kind::Binary || by == Kind::Assign || by == Kind::Postfix ||
+                                           (by == Kind::Unary && p_.syntaxTree_.text(u->second) != "&")) &&
+            calls->count(u->second.v) == 0 && operands.count(u->second.v) == 0)
+            return "an operator over a class data member of a call's result, which the walk chooses no operator for";
         if (m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous)
             return "a data member of a call's result in a virtual base, an anonymous union or two bases, which the replay reaches apart";
         if (m->access != Access::Public && !p_.accessibleIn(madeClass, std::string(), c, *m))

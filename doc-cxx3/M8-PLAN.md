@@ -17410,4 +17410,6 @@ next (a local of a non-dependent class from an ADL-only call returning that clas
 next (a class local assigned that call's class result, `d = controlOf(s[k].ins)`, takes it by
 the class's move assignment once the call is chosen), 141 at the
 next (a member call on a bound object's public data member, `e.dir.begins()` through
-`const E &e = s[k]`, the local bound to the element and not copied).
+`const E &e = s[k]`, the local bound to the element and not copied), 141 at the
+next (an operator over a class data member of an element or a call's result, `s[j].label == c.target`,
+replayed: the walk chose no operator for it, and the made body reached the lowering untyped).
