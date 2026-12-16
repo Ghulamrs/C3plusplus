@@ -349,6 +349,7 @@ public:
     const Type *memberElement(syntax::NodeId member, const Substituted &s) const;     // `o.p[i]`'s class, of a bound object's member
     const Type *autoLocalType(syntax::NodeId name, const Substituted &s, bool classBound);     // an `auto` local's, by its initialiser
     const Type *autoVarType(syntax::NodeId var, const Substituted &s, bool classBound);     // the same at its `var` (m8r5k47)
+    const Type *returnedByFixed(syntax::NodeId call, const Substituted &s);     // `m.find(k)`'s, decayed, `m` of a class no binding changes
     const Type *autoFrameType(const FrameEvent &d, const Substituted &s);     // the same at a read frame's 'd'
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)

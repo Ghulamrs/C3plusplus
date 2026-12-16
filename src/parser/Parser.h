@@ -844,6 +844,8 @@ private:
         const Local *l = lookup_.findLocal(name);
         if (l == nullptr) return;
         declaredLocals_[id.v] = *l;
+        for (std::size_t e = frameLog_ != nullptr ? frameLog_->size() : 0; e-- > 0; )
+            if ((*frameLog_)[e].kind == 'd' && (*frameLog_)[e].serial == l->serial && (*frameLog_)[e].name == name) { (*frameLog_)[e].var = id.v; break; }
         const std::map<int, ListBuilt>::const_iterator lb = listBySerial_.find(l->serial);
         if (lb != listBySerial_.end()) listBuilt_[id.v] = lb->second;
         std::map<int, LocalBuilt>::const_iterator c = ctorBySerial_.find(l->serial);
@@ -1977,7 +1979,7 @@ private:
     std::map<std::size_t, std::vector<FrameEvent> > *bodyFrames_ = nullptr;     // slice 3b: replayInlineBodies logs a body keyed here by its start
     void logFrame(char kind, const Type *t, int align, int offset, int serial = 0, const std::string *name = nullptr, bool param = false, int block = 0,
                   const Type *from = nullptr) {
-        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from, 0, false });
+        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from, 0, false, 0 });
     }
     // R5 step 31a: a read's `new (p) T(x)` logs 'G' in block group placedGroup_, and that block's end 'H' (layFrame binds both).
     int placedGroup_ = 0, placedGroups_ = 0;

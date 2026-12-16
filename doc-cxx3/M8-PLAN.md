@@ -17392,4 +17392,7 @@ next (a braced temporary of a plain class of scalar members, each value of its m
 type, is made from the read as the parser's plain temporary; a conversion that could narrow keeps
 the replay), 141 at the
 next (a class local copy-initialised from a call's prvalue of its own trivially copied class, the
-call dependent, is the call's result, the read's guess at its constructor dropped).
+call dependent, is the call's result, the read's guess at its constructor dropped), 141 at the
+next (an `auto` or `const auto` local initialised from a member call on an object of a fixed
+class takes that call's return type as the binding chooses it, and a read frame's local is typed
+from its own `var` node, never from a same-named local of another body).

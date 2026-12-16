@@ -1341,6 +1341,10 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             Bound under;
             under.s = s;
             if (overChosen) under.calls = *calls;
+            const std::map<std::string, Bound>::const_iterator outer = bound_.find(" argument");     // an `auto` local's type asked inside (returnedByFixed)
+            const Bound held = outer != bound_.end() ? outer->second : Bound();
+            const bool nested = outer != bound_.end();
+            const auto restore = [&]() { if (nested) bound_[" argument"] = held; else bound_.erase(" argument"); };
             bound_[" argument"] = under;
             if (lvalue < 0) lvalue = element ? 1 : objectCategory(a);
             if (lvalue < 0 && st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1) {     // `(const T *)p`: a prvalue ([expr.cast]/1)
@@ -1349,12 +1353,12 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
                 if (to.carried() && to.type != nullptr && !to.type->isReference() && to.type->unqualified()->isScalar()) lvalue = 0;
             }
             if (lvalue < 0) {
-                bound_.erase(" argument");
+                restore();
                 return std::string("a call a function template may answer over an argument whose value category the read does not decide here: a ") +
                        syntax::kindName(st.node(a).kind);
             }
             t = p_.types_.type(Typer(p_).typeUnder(a, " argument"));
-            bound_.erase(" argument");
+            restore();
             if (t == nullptr || t->isReference()) return "a call a function template may answer over an argument the typed tree does not type";
             t = lvalue == 1 ? p_.types_.referenceTo(t) : t->unqualified();
         }
@@ -2043,7 +2047,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
 // R5-e: the constructor that builds such a local from its declarator's values typed under the binding, as constructorFor chooses.
 std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
-    if (p_.dependentType(cls) && autoVarType(var, s, false) != nullptr) cls = autoVarType(var, s, false);     // m8r5k47: `auto held = std::move(*a)`
+    if (p_.dependentType(cls) && autoVarType(var, s, false) != nullptr) cls = autoVarType(var, s, false)->unqualified();     // m8r5k47: `auto held = std::move(*a)`
     std::vector<const Type *> argTypes;
     const syntax::NodeId a = p_.syntaxTree_.node(var).count == 1 ? p_.syntaxTree_.child(var, 0) : syntax::NodeId();
     const std::map<std::uint32_t, std::size_t>::const_iterator k = a.valid() ? calls.find(a.v) : calls.end();
@@ -2295,6 +2299,7 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     }
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
+    if (!deref && (t == nullptr || p_.dependentType(t))) t = autoLocalType(named, s, classBound);     // `pad != m.end()`, `auto pad = m.find(k)`
     if (t == nullptr) return nullptr;
     if (t->isReference()) t = t->referent();
     if (deref) t = t->isPointer() ? t->pointee() : nullptr;
@@ -2352,7 +2357,7 @@ const Type *Templates::autoLocalType(syntax::NodeId name, const Substituted &s, 
     while (st.node(name).kind == syntax::Kind::Paren && st.node(name).count == 1) name = st.child(name, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(name.v);
     if (st.node(name).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
-        r->second.type == nullptr || !p_.dependentType(r->second.type) || r->second.type->isConst() || r->second.type->isReference())
+        r->second.type == nullptr || !p_.dependentType(r->second.type) || r->second.type->isReference())
         return nullptr;
     for (std::uint32_t k = name.v; k-- > 1; ) {
         const auto dl = p_.declaredLocals_.find(k);
@@ -2367,22 +2372,41 @@ const Type *Templates::autoVarType(syntax::NodeId var, const Substituted &s, boo
     const syntax::Tree &st = p_.syntaxTree_;
     const auto dt = p_.declaredTypes_.find(var.v);
     if (st.node(var).kind != syntax::Kind::Var || st.node(var).count != 1 || dt == p_.declaredTypes_.end() || p_.declaredLocals_.count(var.v) == 0 ||
-        !p_.dependentType(dt->second) || dt->second->isConst() || dt->second->isReference())
+        !p_.dependentType(dt->second) || dt->second->isReference())
         return nullptr;
     syntax::NodeId e = st.child(var, 0);
     while (st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
+    const Type *t = returnedByFixed(e, s);
     if (st.node(e).kind == syntax::Kind::Call && st.node(e).count == 2 && st.text(st.child(e, 0)) == "std::move") e = st.child(e, 1);
     const syntax::Kind ek = st.node(e).kind;
-    if (!((ek == syntax::Kind::Unary && st.text(e) == "*") || ek == syntax::Kind::Subscript)) return nullptr;     // `*p` or `p[i]` alone
-    bool unnamed = false;
-    const Type *c = boundObjectType(e, s, classBound, &unnamed);
-    if (c != nullptr) return c->unqualified();
-    const Type *element = unnamed ? nullptr : pointedThrough(e, s);     // R5: `auto pivot = *from` of a scalar element, its cv dropped
-    return element != nullptr && element->isScalar() && !element->isMemberPointer() ? element->unqualified() : nullptr;
+    if (t == nullptr && ((ek == syntax::Kind::Unary && st.text(e) == "*") || ek == syntax::Kind::Subscript)) {     // `*p` or `p[i]` alone
+        bool unnamed = false;
+        const Type *c = boundObjectType(e, s, classBound, &unnamed);
+        const Type *element = c != nullptr || unnamed ? nullptr : pointedThrough(e, s);     // R5: `auto pivot = *from` of a scalar element
+        t = c != nullptr ? c->unqualified() : element != nullptr && element->isScalar() && !element->isMemberPointer() ? element->unqualified() : nullptr;
+    }
+    return t != nullptr && dt->second->isConst() ? p_.types_.withConst(t) : t;     // `const auto`
+}
+
+// `auto at = m.find(k)`, `k` over the parameters: what the function memberCallOn picks returns, its reference and cv dropped.
+const Type *Templates::returnedByFixed(syntax::NodeId call, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const syntax::NodeId callee = st.node(call).kind == syntax::Kind::Call && st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
+    const Type *fixed = callee.valid() && st.node(callee).kind == syntax::Kind::Member ? fixedObjectClass(callee) : nullptr;
+    if (fixed == nullptr) return nullptr;
+    const std::string &name = st.text(callee);
+    std::size_t chosen = 0;
+    const Type *full = nullptr;
+    if (!memberCallOn(call, s, std::map<std::uint32_t, std::size_t>(), fixed, name.substr(name.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full).empty())
+        return nullptr;
+    const Type *r = p_.lookup_.functions_[chosen].returns;
+    r = (r->isReference() ? r->referent() : r)->unqualified();
+    return (r->isScalar() && !r->isMemberPointer()) || (r->isStructOrUnion() && r->isComplete() && r->kind() != Kind::Union) ? r : nullptr;
 }
 
 // m8r5k47: a read frame's 'd' of such a local - every `var` of its serial, name and read type, which must agree; else null.
 const Type *Templates::autoFrameType(const FrameEvent &d, const Substituted &s) {
+    if (d.var != 0) return autoVarType(syntax::NodeId(d.var), s, false);
     const Type *out = nullptr;
     for (const auto &dl : p_.declaredLocals_) {
         if (dl.second.serial != d.serial || dl.second.name != d.name) continue;
@@ -3080,9 +3104,10 @@ const Type *Templates::arrowObjectClass(syntax::NodeId member, const Substituted
     const syntax::NodeId o = st.child(member, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r =
         st.node(o).kind == syntax::Kind::Name ? p_.resolutions_.find(o.v) : p_.resolutions_.end();
-    if (r == p_.resolutions_.end() || r->second.type == nullptr || !overRead(r->second.type)) return nullptr;
-    const Type *c = need(s, r->second.type).type;
-    if (c == nullptr || p_.dependentType(c)) return nullptr;
+    if (r == p_.resolutions_.end() || r->second.type == nullptr) return nullptr;
+    const Type *c = overRead(r->second.type) ? need(s, r->second.type).type : nullptr;
+    if (c == nullptr || p_.dependentType(c)) c = autoLocalType(o, s, false);     // `pad->second`, `auto pad = m.find(k)`
+    if (c == nullptr) return nullptr;
     if (c->isReference()) c = c->referent();
     return arrowAnswer(c, o);
 }
@@ -6770,7 +6795,7 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     std::size_t end = out.size();
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || p_.target_.microsoftNames()) return out;
-    const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false };
+    const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
     return out;
 }
