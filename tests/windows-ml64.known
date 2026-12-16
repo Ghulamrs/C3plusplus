@@ -127,6 +127,7 @@ template-subst-mapclassvalue | LNK2005: std::exception defined here and in libvc
 template-subst-mapdtorvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapindex | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapmembervalue | ml64 A2043: a name longer than ml64 takes
+template-subst-member-aggregate-temporary | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-call-moved | ml64 A2043: a name longer than ml64 takes
 template-subst-member-copied-from-member | ml64 A2043: a name longer than ml64 takes
 template-subst-member-operand | LNK2005: std::exception defined here and in libvcruntime
