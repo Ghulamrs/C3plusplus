@@ -93,6 +93,7 @@ template-adl-template-argument | LNK2005: std::exception defined here and in lib
 template-name-shadowed | LNK2005: std::exception defined here and in libvcruntime
 template-nontype-numeric | LNK2005: std::exception defined here and in libvcruntime
 template-subst-arrowmember | ml64 A2043: a name longer than ml64 takes
+template-subst-auto-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-autodtor | LNK2005: std::exception defined here and in libvcruntime
 template-subst-braced-plain | LNK2005: std::exception defined here and in libvcruntime
 template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
