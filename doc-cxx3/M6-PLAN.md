@@ -6063,3 +6063,13 @@ parameters, -128), m8-r5e84 (that return made, the converted temporary's slot la
 0 differ on four targets plain and subst; subst ceiling re-recorded; six EXCLUSIONS citations re-pointed at the merge. The
 names step judged five emission-only differences (.nonames: byvaldtor, constfind, valueinit-arg, -dtor, -rref). From here
 Claude Duet writes the code in its own repository; this tree's coordinator gates and lands what it hands over.
+
+**m8-w90's wave landed, 2026-12-16 (gate m8w90g at e9f5606f, fixes to 3d0fa292, against main 4193650e: 44 passed, 0
+failed, 0 rows) - M8.7 and M8.8, this tree's streams under the 2026-12-15 split (R5 and M8.6 are Claude Duet's).**
+`-run` (M8.7, src/vm): 1,129 of 1,176 runnable cases print their recorded output, differ 0 (doc-cxx3/M8-PLAN-vm.md).
+`--health` (M8.8, src/sema/HealthChecks): 17 rules, text/HTML/PDF/SVG, false rows 0 (doc-cxx3/M8-PLAN-health.md).
+Branches: m8-gatekit (the shared box's start options), m8-vm4, m8-vm5, m8-health6, m8-health7. The new files were
+brought to what cxx3 itself compiles (no multiset, no find_if family, no `::Kind::` in an expression); self-compile
+105 of 105 on both boxes; census 2,093 -> 2,134 (+41, all in the new files). subst-self.ceiling re-recorded for the
+new code's shapes. First gate on winride (shared, /belownormal on 4 of 6): wincases.sh now runs a part's share of
+fourteen shards (it ran half the cases per part), and cdb, asm6x, vm6747 and the TI EH library are given by path.
