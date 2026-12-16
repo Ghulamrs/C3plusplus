@@ -117,6 +117,7 @@ private:
     }
     // stderr closed by close(2) is nullptr: what is written to it is dropped, as the host's write fails.
     FILE *stream(std::uint64_t f) {
+        if (f == kFileBase) return stdin;
         if (f == kFileBase + 16) return stdout;
         if (f == kFileBase + 32) { std::fflush(stdout); return stderrClosed ? nullptr : stderr; }
         const std::uint64_t k = (f - kFileBase) / 16;
@@ -665,7 +666,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         else { files.push_back(f); ret = kFileBase + 16 * (2 + files.size()); }
     } else if (sym == "fclose") {
         need(1); FILE *f = stream(args[0]);
-        if (f == stdout || f == stderr || f == nullptr) refuse("fclose of stdout or stderr");
+        if (f == stdin || f == stdout || f == stderr || f == nullptr) refuse("fclose of stdin, stdout or stderr");
         ret = mask(static_cast<std::uint64_t>(std::fclose(f)), 4);
         files[(args[0] - kFileBase) / 16 - 3] = nullptr;
     } else if (sym == "fgets") {
@@ -731,6 +732,13 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
                                      : std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         store(args[1], 8, static_cast<std::uint64_t>(ns / 1000000000LL));
         store(args[1] + 8, 8, static_cast<std::uint64_t>(ns % 1000000000LL));
+        ret = 0;
+    } else if (sym == "nanosleep") {     // the time asked, waited out on the host's monotonic clock; nothing left over
+        need(1); const long long ns = static_cast<long long>(load(args[0], 8)) * 1000000000LL + static_cast<long long>(load(args[0] + 8, 8));
+        if (ns < 0 || ns > 10000000000LL) refuse("nanosleep of a time outside 0 to 10 seconds");
+        const std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + std::chrono::nanoseconds(ns);
+        while (std::chrono::steady_clock::now() < until) {}
+        if (args.size() > 1 && args[1] != 0) { store(args[1], 8, 0); store(args[1] + 8, 8, 0); }
         ret = 0;
     }
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
