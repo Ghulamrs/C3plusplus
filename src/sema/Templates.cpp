@@ -2441,11 +2441,16 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     const Type *from = st.node(id).count == 2 ? boundObjectType(st.child(id, 1), s, classBound, &unnamed) : nullptr;
     // `a = std::move(b)`: b's xvalue, the move assignment where the class declares one (copyAssignFor's rvalue).
     const syntax::NodeId v = st.node(id).count == 2 ? st.child(id, 1) : syntax::NodeId();
-    const bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
+    bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
     if (moved) from = boundObjectType(st.child(v, 1), s, classBound, &unnamed);
     if (from == nullptr && v.valid()) from = autoLocalType(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator tr = v.valid() ? p_.resolutions_.find(v.v) : p_.resolutions_.end();
+    const bool valueInit = from == nullptr && to != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 1 && tr != p_.resolutions_.end() &&
+                           tr->second.what == Parser::Resolved::Temporary && tr->second.type != nullptr && !p_.dependentType(tr->second.type) &&
+                           tr->second.type->unqualified() == to->unqualified();     // `cur = Block();`: a prvalue its move assignment takes
+    if (valueInit) from = tr->second.type->unqualified(), moved = true;
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";

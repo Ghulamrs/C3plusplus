@@ -17400,4 +17400,6 @@ next (a dependent-name call of a member over a built-in operator on such a local
 `add(pad->second * key.weight)`, types its argument: the local's name takes its type from its
 initialiser and its `->` the operator-> the body's walk chose), 141 at the
 next (a dependent-name call of a member from a non-const member body, where every member of
-that name is const, ranks them over the arguments alone, the implied object binding each alike).
+that name is const, ranks them over the arguments alone, the implied object binding each alike), 141 at the
+next (a class local assigned a value-initialised prvalue of its own non-dependent class,
+`cur = Block();`, takes it by the class's move assignment).
