@@ -244,9 +244,9 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::Const; v.w = static_cast<std::uint8_t>(rw); v.imm = i.op == ir::Op::IConst ? i.k : 0;
                 break;
             case ir::Op::FConst: {
-                if (T(i.type).isX87(target)) { refuse("a long double"); continue; }
                 double d = 0;
-                if (rw == 4) { float x; const std::uint32_t bits = static_cast<std::uint32_t>(i.bits); std::memcpy(&x, &bits, 4); d = x; }
+                if (T(i.type).isX87(target)) { if (!x87ToDouble(i.bits, static_cast<unsigned>(i.k), d)) { refuse("a long double a double cannot hold"); continue; } }
+                else if (rw == 4) { float x; const std::uint32_t bits = static_cast<std::uint32_t>(i.bits); std::memcpy(&x, &bits, 4); d = x; }
                 else std::memcpy(&d, &i.bits, 8);
                 v.op = VOp::Const; v.w = 8; std::memcpy(&v.imm, &d, 8);
                 break;
@@ -272,7 +272,6 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 break;
             case ir::Op::Load: {
                 const Type &t = T(i.type);
-                if (t.isX87(target)) { refuse("a long double"); continue; }
                 if (t.isArray()) { v.op = VOp::Copy; v.b = opnd(0); break; }
                 if (t.isStructOrUnion()) {
                     VInst fa; fa.op = VOp::FrameAddr; fa.a = i.result.v; fa.imm = slot(t.size(target), t.align(target));
@@ -286,7 +285,6 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             }
             case ir::Op::Store: {
                 const TypeId vt = opType(1);
-                if (vt.valid() && T(vt).isX87(target)) { refuse("a long double"); continue; }
                 if (vt.valid() && T(vt).isStructOrUnion()) { v.op = VOp::Memcpy; v.a = opnd(0); v.b = opnd(1); v.imm = T(vt).size(target); break; }
                 v.op = VOp::Store; v.a = opnd(0); v.b = opnd(1); v.w = static_cast<std::uint8_t>(width(vt));
                 v.fl = isFloat(vt) ? v.w : 0;
@@ -314,12 +312,10 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.w = static_cast<std::uint8_t>(width(opType(0)));
                 break;
             case ir::Op::FAdd: case ir::Op::FSub: case ir::Op::FMul: case ir::Op::FDiv:
-                if (T(i.type).isX87(target)) { refuse("a long double"); continue; }
                 v.op = VOp::FBin; v.op2 = static_cast<std::uint8_t>(i.op); v.b = opnd(0); v.c = opnd(1); v.fl = static_cast<std::uint8_t>(rw);
                 break;
             case ir::Op::FNeg: v.op = VOp::FNeg; v.b = opnd(0); break;
             case ir::Op::FCmp:
-                if (T(opType(0)).isX87(target)) { refuse("a long double"); continue; }
                 v.op = VOp::FCmp; v.op2 = static_cast<std::uint8_t>(i.cc); v.b = opnd(0); v.c = opnd(1);
                 break;
             case ir::Op::Trunc: case ir::Op::ZExt: case ir::Op::PtrToInt: case ir::Op::IntToPtr: case ir::Op::Bitcast:
@@ -330,16 +326,13 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::SExt; v.b = opnd(0); v.w = static_cast<std::uint8_t>(width(opType(0))); v.w2 = static_cast<std::uint8_t>(rw);
                 break;
             case ir::Op::FpToSi: case ir::Op::FpToUi:
-                if (T(opType(0)).isX87(target)) { refuse("a long double"); continue; }
                 v.op = VOp::FToI; v.b = opnd(0); v.w = static_cast<std::uint8_t>(rw); v.sgn = i.op == ir::Op::FpToSi;
                 break;
             case ir::Op::SiToFp: case ir::Op::UiToFp:
-                if (T(i.type).isX87(target)) { refuse("a long double"); continue; }
                 v.op = VOp::IToF; v.b = opnd(0); v.w = static_cast<std::uint8_t>(width(opType(0))); v.sgn = i.op == ir::Op::SiToFp;
                 v.fl = static_cast<std::uint8_t>(rw);
                 break;
             case ir::Op::FpExt: case ir::Op::FpTrunc:
-                if (T(i.type).isX87(target) || T(opType(0)).isX87(target)) { refuse("a long double"); continue; }
                 v.op = rw == 4 ? VOp::FTrunc : VOp::Copy; v.b = opnd(0);
                 break;
             case ir::Op::Select:
@@ -379,7 +372,6 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     const TypeId at = opType(n);
                     ArgKind k = ArgKind();
                     k.reg = opnd(n); k.w = static_cast<std::uint8_t>(width(at)); k.fl = isFloat(at) ? k.w : 0; k.sgn = isSigned(at);
-                    if (at.valid() && T(at).isX87(target)) { refuse("a long double argument"); goto next; }
                     k.object = at.valid() && T(at).isStructOrUnion(); k.size = k.object ? static_cast<std::uint32_t>(T(at).size(target)) : 0;
                     k.copyAt = -1;
                     const std::size_t p = n - first;      // the signature's parameters count `this`, as the selector reads them
@@ -423,7 +415,6 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             default: refuse("exceptions: " + ir::opName(i.op)); continue;
             }
             out.code.push_back(v);
-        next:;
         }
     }
     for (EdgeMove &e : out.edges) e.target = blockPc[static_cast<std::uint32_t>(e.target)];

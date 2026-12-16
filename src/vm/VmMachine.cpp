@@ -28,6 +28,18 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
 
 struct Stop { int status; std::string why; bool refused; };
 
+// x87's 64-bit significand rounds where a double's 53 bits may not: the double's answer stands only where it is exact.
+bool exactLong(double a, double b, double v, ir::Op op) {
+    if (std::isnan(v) || (std::isinf(v) && !std::isinf(a) && !std::isinf(b) && !(op == ir::Op::FDiv && b == 0))) return false;
+    if (std::isinf(v) || std::isinf(a) || std::isinf(b)) return true;
+    if (op == ir::Op::FAdd || op == ir::Op::FSub) {
+        const double c = op == ir::Op::FAdd ? b : -b, back = v - a;
+        return (a - (v - back)) + (c - back) == 0;     // Knuth's two-sum: the rounding error
+    }
+    if (op == ir::Op::FMul) return std::fma(a, b, -v) == 0;
+    return b == 0 || std::fma(v, b, -a) == 0;
+}
+
 int classify(int n, int c) {     // called, never taken by address: a C library may make them macros
     switch (n) {
     case 0: return isdigit(c);  case 1: return isalpha(c);  case 2: return isalnum(c);  case 3: return isupper(c);
@@ -276,7 +288,7 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
     fr.base = (fr.base + f.frameAlign - 1) / f.frameAlign * f.frameAlign;
     if (fr.base + f.frameBytes + fr.extra > stackEnd) trap("the stack is exhausted");
     for (std::size_t n = f.params.size(); n < args.size(); n++) {
-        if (kinds[n].object) refuse("a class passed through '...'");
+        if (kinds[n].object || kinds[n].fl == 16) refuse("a class or a long double passed through '...'");
         store(static_cast<std::uint64_t>(fr.base + f.frameBytes) + 8 * (n - f.params.size()), 8, args[n]);
     }
     std::memset(&mem[static_cast<std::size_t>(fr.base)], 0, static_cast<std::size_t>(f.frameBytes));
@@ -318,7 +330,7 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
         else if (fmt.compare(p, 2, "ll") == 0) { len = 8; p += 2; }
         else if (p < fmt.size() && fmt[p] == 'h') { len = 2; p++; }
         else if (p < fmt.size() && std::strchr("lzjt", fmt[p]) != nullptr) { len = 8; p++; }
-        else if (p < fmt.size() && fmt[p] == 'L') refuse("printf of a long double");
+        else if (p < fmt.size() && fmt[p] == 'L') { len = 16; p++; }
         if (p >= fmt.size()) break;
         const char c = fmt[p];
         char buf[512];
@@ -332,6 +344,8 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
         else if (std::strchr("feEgGaA", c) != nullptr) {
             const std::size_t a = arg();
             if (kinds[a].fl == 0) refuse("printf of a float conversion given an integer");
+            if ((len == 16) != (kinds[a].fl == 16) || (len == 16 && (c == 'a' || c == 'A')))
+                refuse("printf's %L given no long double, a long double without it, or %La (x87's own digits)");
             n = std::snprintf(buf, sizeof buf, (spec + c).c_str(), asD(args[a]));
         } else if (c == 's') {
             const std::string s = cString(args[arg()]);
@@ -493,6 +507,12 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         case VOp::Const: r[i.a] = i.w == 8 ? static_cast<std::uint64_t>(i.imm) : mask(static_cast<std::uint64_t>(i.imm), i.w); break;
         case VOp::FrameAddr: r[i.a] = static_cast<std::uint64_t>(fr.base + i.imm); break;
         case VOp::Load: {
+            if (i.fl == 16) {
+                double d = 0;
+                if (!x87ToDouble(load(r[i.b], 8), static_cast<unsigned>(load(r[i.b] + 8, 2)), d)) refuse("a long double a double cannot hold");
+                r[i.a] = ofD(d);
+                break;
+            }
             const std::uint64_t v = load(r[i.b], i.w);
             if (i.fl == 4) { float x; std::uint32_t b = static_cast<std::uint32_t>(v); std::memcpy(&x, &b, 4); r[i.a] = ofD(x); }
             else r[i.a] = v;
@@ -500,7 +520,13 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         }
         case VOp::Store:
             if (i.fl == 4) { const float x = static_cast<float>(asD(r[i.b])); std::uint32_t b; std::memcpy(&b, &x, 4); store(r[i.a], 4, b); }
-            else store(r[i.a], i.w, r[i.b]);
+            else if (i.fl == 16) {     // fstpt's ten bytes; the padding is left as it was
+                std::uint64_t s = 0;
+                unsigned se = 0;
+                doubleToX87(asD(r[i.b]), s, se);
+                store(r[i.a], 8, s);
+                store(r[i.a] + 8, 2, se);
+            } else store(r[i.a], i.w, r[i.b]);
             break;
         case VOp::Memcpy: {
             const std::uint64_t n = static_cast<std::uint64_t>(i.imm);
@@ -577,6 +603,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             case ir::Op::FMul: v = a * b; break;
             default: v = a / b; break;
             }
+            if (i.fl == 16 && !exactLong(a, b, v, static_cast<ir::Op>(i.op2))) refuse("a long double a double cannot hold");
             r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(v)) : v);
             break;
         }
@@ -606,6 +633,9 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         }
         case VOp::IToF: {
             const double d = i.sgn ? static_cast<double>(sext(r[i.b], i.w)) : static_cast<double>(mask(r[i.b], i.w));
+            if (i.fl == 16 && !(i.sgn ? d < 9223372036854775808.0 && static_cast<long long>(d) == sext(r[i.b], i.w)
+                                      : d < 18446744073709551616.0 && static_cast<std::uint64_t>(d) == mask(r[i.b], i.w)))
+                refuse("a long double a double cannot hold");
             r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(d)) : d);
             break;
         }
@@ -698,6 +728,27 @@ int Machine::run() {
 }
 
 }   // namespace
+
+void doubleToX87(double d, std::uint64_t &significand, unsigned &signExp) {
+    const unsigned sign = std::signbit(d) ? 0x8000u : 0u;
+    if (d == 0) { significand = 0; signExp = sign; return; }
+    if (std::isinf(d) || std::isnan(d)) { significand = std::isnan(d) ? 0xC000000000000000ULL : 1ULL << 63; signExp = sign | 0x7fffu; return; }
+    int e = 0;
+    const double f = std::frexp(std::fabs(d), &e);     // [0.5, 1): its 53 bits fill the significand's top
+    significand = static_cast<std::uint64_t>(std::ldexp(f, 64));
+    signExp = sign | static_cast<unsigned>(e - 1 + 16383);
+}
+
+bool x87ToDouble(std::uint64_t significand, unsigned signExp, double &out) {
+    const int e = static_cast<int>(signExp & 0x7fffu);
+    if (e == 0x7fff && (significand << 1) != 0) return false;     // a NaN
+    out = e == 0x7fff ? HUGE_VAL : std::ldexp(static_cast<double>(significand), (e == 0 ? 1 : e) - 16383 - 63);
+    if ((signExp & 0x8000u) != 0) out = -out;
+    std::uint64_t s = 0;
+    unsigned se = 0;
+    doubleToX87(out, s, se);
+    return s == significand && se == (signExp & 0xffffu);
+}
 
 bool run(const Image &image, int &status, std::string &why) {
     if (!image.refused.empty()) { why = "not run: " + image.refused; return false; }
