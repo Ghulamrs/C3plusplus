@@ -2373,19 +2373,24 @@ const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) c
     return t->pointee();
 }
 
+// `at[k]` of a local whose class no binding changes (`std::map<int, int> at`): that class; else null.
+const Type *Templates::localSubscriptObject(syntax::NodeId id) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(id).kind != syntax::Kind::Subscript || st.node(id).count != 2) return nullptr;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
+    const Type *t = st.node(st.child(id, 0)).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local &&
+                    r->second.type != nullptr && !p_.dependentType(r->second.type) ? r->second.type : nullptr;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() ? t : nullptr;
+}
+
 // R5: `a[i]` of a class the read named over its parameter whose operator[], memberCallOn's pick, gives a scalar (vector's `==`
 // over `a[i] == b[i]`): a built-in operator's operand, no class's object.
 bool Templates::scalarElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls) {
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
     const Type *over = st.node(id).kind == syntax::Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
-    if (over == nullptr && st.node(id).kind == syntax::Kind::Subscript && st.node(id).count == 2) {     // `at[e.label]` of a local map
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
-        const Type *t = st.node(st.child(id, 0)).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local &&
-                        r->second.type != nullptr && !p_.dependentType(r->second.type) ? r->second.type : nullptr;
-        if (t != nullptr && t->isReference()) t = t->referent();
-        over = t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() ? t : nullptr;
-    }
+    if (over == nullptr) over = localSubscriptObject(id);
     const Type *full = nullptr;
     std::size_t chosen = 0;
     if (over == nullptr || !memberCallOn(id, s, calls, over, "operator[]", &chosen, &full).empty() || full == nullptr) return false;
@@ -4729,6 +4734,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     continue;
                 }
                 const Type *over = n.kind == Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
+                if (over == nullptr && n.kind == Kind::Subscript && p_.resolutions_.count(id.v) == 0)     // `at[e.v]`: chosen at the instantiation
+                    over = localSubscriptObject(id);
                 if (over != nullptr) {     // [over.sub]: `a.operator[](i)`, as memberCallOn ranks `a.size()`
                     const Type *full = nullptr;
                     std::size_t chosen = 0;
