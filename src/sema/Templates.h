@@ -174,6 +174,7 @@ public:
     std::map<std::string, std::vector<Seat> > seat_;
     std::vector<Seat> seatLog_;
     bool making_ = false;
+    std::size_t reseated_ = 0;     // specializations seated again at the program's first ask (asked)
     void want(const Type *held) const { wanted_.push_back(held); }
     bool makeWanted();
     void asked(const std::string &key, std::size_t pos);

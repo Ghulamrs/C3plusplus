@@ -7679,7 +7679,7 @@ void Templates::instantiatePending() {
                     if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["a held callee the fold makes ahead, made before its caller"]++;
                 // What the replay does to the unit beyond its function, which a body made from the read must do alike.
                 const std::size_t fnsHad = p_.current_->functions.size(), declsHad = p_.lookup_.functions_.size();
-                const std::size_t specsHad = specializations_.size(), rootsHad = p_.definedBodies_.size();
+                const std::size_t specsHad = specializations_.size(), reseatsHad = reseated_, rootsHad = p_.definedBodies_.size();
                 // Step 2's end: a covered body is the read's own, trusted; the replay runs beside it only under -check=templates.
                 std::string skip = "beside a replay, under -check=templates";
                 if (bound != bound_.end() && !checkBodies_ && madeWithoutReplay(sp, bound->second.s, startAlign, alignHad, &skip)) {
@@ -7717,7 +7717,8 @@ void Templates::instantiatePending() {
                             shellCensus_[shell.empty() ? "equal" : "differ: " + shell]++;
                             std::string side = !shell.empty() ? "its shell" : !fromRead.empty() ? "replayed: " + fromRead : madeApart(own.back(), made[at]);
                             if (side.empty() && (at != fnsHad || made.size() != fnsHad + 1)) side = "the functions it pushed";
-                            if (side.empty() && (specializations_.size() != specsHad || p_.lookup_.functions_.size() != declsHad)) side = "a declaration or specialization it made";
+                            if (side.empty() && (specializations_.size() - (reseated_ - reseatsHad) != specsHad || p_.lookup_.functions_.size() != declsHad))
+                                side = "a declaration or specialization it made";
                             for (std::size_t q = 0; side.empty() && q < p_.lookup_.functions_.size(); q++)
                                 if (p_.lookup_.functions_[q].symbol == sp.symbol && !p_.lookup_.functions_[q].defined) side = "a declaration left undefined";
                             if (side.empty() && !p_.discardableInline_.count(sp.symbol)) side = "its inline definition kept";
@@ -11117,6 +11118,7 @@ void Templates::asked(const std::string &key, std::size_t pos) {
         sp.pos = pos;
         sp.depth = p_.instantiationDepth_ + 1;
         specializations_.push_back(sp);
+        reseated_++;
     }
 }
 
