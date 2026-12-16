@@ -574,7 +574,16 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         if (std::fgets(buf.data(), static_cast<int>(n), stream(args[2])) == nullptr) ret = 0;
         else { const std::size_t len = std::strlen(buf.data()) + 1; std::memcpy(at(args[0], len), buf.data(), len); ret = args[0]; }
     } else if (sym == "fgetc" || sym == "getc") { need(1); ret = mask(static_cast<std::uint64_t>(std::fgetc(stream(args[0]))), 4); }
-    else if (sym == "feof") { need(1); ret = std::feof(stream(args[0])) != 0; }
+    else if (sym == "ungetc") { need(2); ret = mask(static_cast<std::uint64_t>(std::ungetc(static_cast<int>(sext(args[0], 4)), stream(args[1]))), 4); }
+    else if (sym == "strtoll" || sym == "strtoull") {
+        need(3); const std::string s = cString(args[0]);
+        char *end = nullptr;
+        const int base = static_cast<int>(sext(args[2], 4));
+        errno = 0;
+        ret = sym == "strtoll" ? static_cast<std::uint64_t>(std::strtoll(s.c_str(), &end, base)) : std::strtoull(s.c_str(), &end, base);
+        if (errno != 0) setErrno(errno);
+        if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
+    } else if (sym == "feof") { need(1); ret = std::feof(stream(args[0])) != 0; }
     else if (sym == "fread") {
         need(4); const std::uint64_t n = args[1] * args[2];
         std::vector<char> buf(static_cast<std::size_t>(n) + 1);
