@@ -39,6 +39,8 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <fcntl.h>
+#include <io.h>
 #else
 #include <unistd.h>
 #include <sys/stat.h>
@@ -1273,6 +1275,9 @@ bool Driver::parseArguments(int argc, char **argv) {
         for (const std::string &in : inputs) input += (input.empty() ? "" : " ") + in;
         const std::string report = healthFormat_ == "svg" ? sema::healthSvg(input + " - class diagram", classes)
                                                           : sema::healthReport(inputs, found, healthFormat_);
+#ifdef _WIN32
+        _setmode(_fileno(stdout), _O_BINARY);     // a PDF's xref counts bytes: no CR before each LF, on any format
+#endif
         std::fwrite(report.data(), 1, report.size(), stdout);
         std::exit(clean ? 0 : 1);
     }

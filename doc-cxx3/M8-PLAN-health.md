@@ -333,3 +333,60 @@ compiler can see without the templates' pattern record; 9 of 14 under `-DSAMPLE_
 **Gates** (Linux, g++ -Werror, main b4634657, src/ as main's): make rc 0; run.sh 1554 passed, 0 failed; emit.sh 0 of
 4675 changed against b4634657's golden; comments 0 over; memory-gate below the baseline; exclusions --check and
 ast-residue --check pass; health.sh 2 examples, 0 failed. Windows: owed (no box).
+
+## Slice 9 (m8health9, 2026-12-17): the 23 rows accounted for, W150's severity, `--health` on Windows
+
+**cppparse's 23 rows on `examples/sample`, each placed** (`tests/health/sample.cppparse.txt` against `cxx3 --health`):
+
+| # | cppparse's row | here | why |
+|---|----------------|------|-----|
+| 1 | E100 `src/main.cpp(9)` `Missing.h` | **agrees** | file, line, code, severity, message and detail |
+| 2 | W151 `src/main.cpp(25)` `fn` in `main` | **agrees** | the same, info for a class-typed local |
+| 3 | W132 `Container.h(90)` `util::Matrix2::rows() const` | **owed** (src/sema/Templates*, src/parser) | a member of a class template never instantiated: no syntax node, no pattern record, no `Signature` (slice 3); and Shape.cpp, refused in part at its line 82 (the virtual-base mem-initialiser, slice 8's p5.cpp), makes every bodiless declaration of that unit count as defined |
+| 4-5 | W132 `Shape.h(83)`, `(84)` `geom::Sphere` | **not reachable** (configuration) | under `#ifdef SAMPLE_WITH_3D`, defined by neither Sample.vcxproj nor health.sh; cppparse reads every branch but `#if 0`. With `-DSAMPLE_WITH_3D` cxx3 still gives none: Sphere's declarations are read by Shape.cpp, refused in part, so they count as defined (row 3's second cause) |
+| 6-23 | T190 x18 (`Named::name` ... `main`) | **not reachable** (no counterpart) | cppparse's own compiler declining a body it cannot compile ("outside the version 3 subset": a field of a class holding a `std::string`, a `std::ostream` or `std::vector` by value). It is a fact about cppparse's back end, not about the program: cxx3 accepts 17 of the 18 bodies (its one refusal on the sample is `Rect::Rect`'s mem-initialiser, Shape.cpp:82, the wrong refusal owed since slice 1), so there is nothing to port and nothing it refuses to borrow. Open question 3's split: a T190 is neither a refusal nor a health rule of cxx3's |
+
+**Ported now: none on the sample** - no rule cppparse runs there is one the typed tree can answer and does not already.
+So the sample stays **2 of 23** (2 of the 3 shareable; 20 not reachable, 1 owed), with no false row.
+
+**W150 on a function declared `virtual`: info, as cppparse.** cppparse's `isVirtual` is the keyword, written on the
+declaration and carried to an out-of-line definition (CodeBase.cpp); the row is then info with the detail "common for
+virtual overrides; remove the name or cast it to void to document the intent". `Checker::virtualKeyword` finds the
+function's `Signature` (its own position, else `owner::name` by arity for a qualified definition), and asks the source
+for `virtual` between the declaration's start and its name - the table's `isVirtual` alone is true for an override
+written without the keyword, which cppparse reports as a warning. Probe `boxkit/m8h9-probes/w150.cpp` (a virtual, an
+override with and without `virtual`, an out-of-line virtual, a member and a free function): cppparse 6.1.13 gives
+3 info + 3 warnings; cxx3 now gives the same six rows, severity, name and detail alike (before: 6 warnings). The function's name is now
+the one written for an out-of-line definition (`B::h`, cppparse's `fullName`; the node holds `h` and points at `B`),
+which every body rule's message uses - the slice-1 owed item "`Base::~Base`" closed with it.
+
+**`--health` on Windows** (winride, `cxx3-msvc.exe` built by `tools/windows/winbuild.sh`, cl 19.44 `/W4 /WX`: no
+warning), run on sample and sample-bad in all four formats, three ways:
+- **`-arch x86_64-linux`** (Linux's target): text, HTML, SVG and PDF **byte-identical** to the Linux reports recorded in
+  `tests/health/` for both examples (the text's stderr refusals apart, which carry CRLF). The first run found the one
+  host defect: the report went to stdout in text mode, so every LF became CRLF and the PDF's xref offsets and `/Length`s
+  were wrong (the first run's `sample-bad.svg` held 62 CRs; each PDF differed from byte 9). `Driver` now
+  sets stdout binary under `_WIN32` before writing a report (any format), and the PDFs compare equal.
+- **the host's own target, x86_64-windows, with `-DSAMPLE_STATIC`** (as Sample.vcxproj defines it): sample 1 row (E100)
+  where Linux gives 2, diagram 4 boxes where Linux draws 8; sample-bad 2 rows, its W125 info where Linux says warning.
+  The cause is not the host but the target's ABI refusals in the parser: "`geom::Circle` has virtual functions in a base
+  that is not the first ... measured for Itanium only", "`geom::Rect` has a virtual base ... vtordisp ... not supported
+  for this target yet", then `Canvas::m_bounds` incomplete and every `Circle::`/`Rect::` definition undeclared, and
+  main.cpp refused with them (so W151 is lost); sample-bad's `Widget` refused the same way, so `Base` has no derived class
+  and W125 takes its other wording (info). No false row: every row written is one cppparse writes.
+- **the host's target without `-DSAMPLE_STATIC`**: as above, and first `class __declspec(dllexport) Named` refused
+  ("expected ';'" at `Shape.h:17`, `Config.h`'s `SAMPLE_API` under `_WIN32`) - `__declspec` in a class head is not read.
+**Owed, by the parser's owner:** `__declspec(dllexport)` in a class head on x86_64-windows; the Microsoft-ABI layout
+refusals (a non-first polymorphic base, a polymorphic virtual base) are recorded refusals of the compiler, not health's.
+**Decision taken for `--health`'s target: left as the host's** (a report should say what this compiler reads for the
+target asked); a Windows user who wants the Itanium-shaped report passes `-arch x86_64-linux`. Recorded, not changed.
+
+**THE MEASURE:** report formats 4 of 4 on Linux and on Windows (byte-identical at the same target); false rows 0;
+sample rows agreeing with cppparse's **2 of 23** (unchanged: 2 agree, 0 ported, 20 not reachable, 1 owed); W150 on
+the probe 3 of 6 -> 6 of 6. src/ +33 -1 (HealthChecks.cpp, Driver.cpp).
+
+**Gates on the final tree** (Linux, g++ -Werror, 745c7692 + bfaa484e's src): make rc 0; run.sh 1554 passed, 0 failed;
+emit.sh 0 of 4675 changed against 745c7692's golden; comments 0 over; memory-gate below the baseline; exclusions --check
+and ast-residue --check pass; health.sh 2 examples, 0 failed (records unchanged). Windows (winride, bfaa484e): cl /W4
+/WX clean; the four formats on both examples equal to Linux's at `-arch x86_64-linux`. names.sh: no case added.
+

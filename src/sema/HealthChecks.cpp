@@ -70,6 +70,7 @@ private:
     bool throws(NodeId id) const;
     void returns(NodeId fn, NodeId body, const std::vector<NodeId> &params);
     void returnsIn(NodeId id, int &values, bool &threw) const;
+    bool virtualKeyword(NodeId fn, std::size_t arity) const;
     const Tree &t_;
     const Source &s_;
     std::vector<HealthFinding> &out_;
@@ -144,10 +145,34 @@ void Checker::statements(NodeId id) {
     for (std::uint32_t i = 0; i < parts; ++i) if (t_.node(t_.child(id, i)).kind != syntax::Kind::Lambda) statements(t_.child(id, i));
 }
 
+// cppparse's isVirtual: `virtual` written on the function's declaration (its own position, else owner::name by arity).
+bool Checker::virtualKeyword(NodeId fn, std::size_t arity) const {
+    if (typer_ == nullptr) return false;
+    const std::string &text = s_.text();
+    for (const Signature &s : typer_->functionTable()) {
+        const std::string q = s.owner.empty() ? s.name : s.owner + "::" + s.name;
+        const bool same = s.pos == t_.node(fn).loc || (name_.find("::") != std::string::npos && q.size() >= name_.size() &&
+            q.compare(q.size() - name_.size(), name_.size(), name_) == 0 && (q.size() == name_.size() || q[q.size() - name_.size() - 1] == ':'));
+        if (!same || !s.isVirtual || s.params.size() != arity || s.pos >= text.size()) continue;
+        std::size_t i = s.pos;
+        while (i > 0 && text[i - 1] != ';' && text[i - 1] != '{' && text[i - 1] != '}' &&
+               !(text[i - 1] == ':' && (i < 2 || text[i - 2] != ':') && text[i] != ':')) --i;
+        for (std::size_t k = text.find("virtual", i); k != std::string::npos && k < s.pos; k = text.find("virtual", k + 1))
+            if ((k == 0 || !(std::isalnum(static_cast<unsigned char>(text[k - 1])) || text[k - 1] == '_')) &&
+                !(std::isalnum(static_cast<unsigned char>(text[k + 7])) || text[k + 7] == '_')) return true;
+    }
+    return false;
+}
+
 // W147, W150, W151, W152 and the statements' rules for one function with a body.
 void Checker::function(NodeId fn) {
     const auto &n = t_.node(fn);
     name_ = t_.text(fn);
+    std::string written;     // an out-of-line definition's node holds `h` and points at `B::h`: cppparse's fullName
+    for (std::size_t i = n.loc; i < s_.text().size() && s_.text()[i] != '(' && s_.text()[i] != ';' && s_.text()[i] != '{'; ++i)
+        if (!std::isspace(static_cast<unsigned char>(s_.text()[i]))) written += s_.text()[i];
+    if (written.size() > name_.size() + 2 && written.compare(written.size() - name_.size() - 2, 2, "::") == 0 &&
+        written.compare(written.size() - name_.size(), name_.size(), name_) == 0) name_ = written;
     std::vector<NodeId> params;
     NodeId body;
     std::set<std::string> used;
@@ -165,11 +190,13 @@ void Checker::function(NodeId fn) {
     std::vector<NodeId> vars;
     locals(body, vars);
     const bool empty = vars.empty() && used.empty() && t_.node(body).count == 0;
+    const bool virt = !empty && bare != "main" && virtualKeyword(fn, params.size());
     if (!empty && bare != "main")
         for (NodeId p : params) {
             const std::string pn = varName(t_.text(p));     // an unnamed one's text is its type alone
             const bool unnamed = pn.empty() || varType(t_.text(p)).empty() || builtinType(pn);
-            if (!unnamed && used.count(pn) == 0) add(1, "W150", n.loc, "parameter " + pn + " of " + name_ + " is never used");
+            if (!unnamed && used.count(pn) == 0) add(virt ? 2 : 1, "W150", n.loc, "parameter " + pn + " of " + name_ + " is never used",
+                virt ? "common for virtual overrides; remove the name or cast it to void to document the intent" : "");
         }
     for (NodeId v : vars) {
         const std::string vn = varName(t_.text(v));
