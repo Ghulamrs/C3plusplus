@@ -2755,15 +2755,17 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
 }
 
 // R5 (m8r5e67): a Binary with an operand boundUnary picks a class lvalue for (`*i == *j`, __tree_equal's pair) and a function
-// template of its name that deduces for the operands: the replay requests that specialization, which nothing here asks; else empty.
+// template of its name that deduces for the operands: DeducedCall, the operands typed for requestCall; else empty.
 std::string Templates::derefDeduced(syntax::NodeId id, const Substituted &s, bool classBound) {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find("operator" + st.text(id));
     if (st.node(id).count != 2 || t == fnTemplates_.end()) return std::string();
     std::vector<const Type *> argTypes;
+    std::vector<const Type *> derefs(2);
     bool deref = false;
     for (std::uint32_t c = 0; c < 2; c++) {
         const syntax::NodeId o = st.child(id, c);
+        operandTypes_.erase(o.v);
         bool unnamed = false;
         const Type *u = boundObjectType(o, s, classBound, &unnamed);
         std::map<std::uint32_t, std::size_t> calls;
@@ -2772,7 +2774,8 @@ std::string Templates::derefDeduced(syntax::NodeId id, const Substituted &s, boo
             boundObject(st.child(o, 0), s, classBound) && boundUnary(o, s, classBound, &calls, &members).empty() && calls.count(o.v) != 0) {
             const Type *r = p_.lookup_.functions_[calls[o.v]].returns;
             u = r->isReference() && !r->isRValueReference() && r->referent()->unqualified()->isStructOrUnion() ? r->referent() : nullptr;
-            deref = u != nullptr;
+            deref = deref || u != nullptr;
+            derefs[c] = u;
         }
         if (u == nullptr || !u->unqualified()->isComplete()) return std::string();
         argTypes.push_back(p_.types_.referenceTo(u));
@@ -2782,8 +2785,9 @@ std::string Templates::derefDeduced(syntax::NodeId id, const Substituted &s, boo
         std::vector<long long> values;
         Packs packs;
         std::string ignored;
-        if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))
-            return "a binary operator over an overloaded `*`'s class lvalue a function template of that name deduces for, which the replay instantiates";
+        if (!deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored)) continue;
+        for (std::uint32_t c = 0; c < 2; c++) if (derefs[c] != nullptr) operandTypes_[st.child(id, c).v] = derefs[c];     // requestCall's operands
+        return DeducedCall;
     }
     return std::string();
 }
@@ -4763,7 +4767,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? (own.empty() && given == bodyReturns_ ? std::string()
                                                                        : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
-            if (!binary && n.kind == Kind::Binary && !(why = derefDeduced(id, s, classBound)).empty())
+            if (!binary && n.kind == Kind::Binary && (why = derefDeduced(id, s, classBound)) == DeducedCall) {     // `*i == *j`: asked once made
+                requests->push_back(id);
+                continue;
+            }
+            if (!binary && n.kind == Kind::Binary && !why.empty())
                 return "an operator, an assignment or a return over a class's object; " + why;
             if (!binary && n.kind == Kind::Binary) why = "-";
             if (binary && why == DeducedCall) {     // requestCall asks its template

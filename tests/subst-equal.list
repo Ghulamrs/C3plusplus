@@ -154,3 +154,4 @@ template-subst-local-typedef
 template-subst-minmax-class
 template-subst-unique-pointer
 template-subst-element-operator
+template-subst-deref-deduced
