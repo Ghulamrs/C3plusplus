@@ -2278,6 +2278,8 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
                 if (u != 0 && u < p_.resolvedTable_.size() && p_.resolvedTable_[u].what == Parser::Resolved::Call) symbolUsed(p_.resolvedTable_[u].symbol);
             continue;
         }
+        const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator ret = k == syntax::Kind::Return ? p_.returnBuilt_.find(id.v) : p_.returnBuilt_.end();
+        if (ret != p_.returnBuilt_.end() && !ret->second.symbol.empty()) symbolUsed(ret->second.symbol);     // `return r;`: the constructor buildReturned chose
         for (const std::string &read : readChosen(id)) symbolUsed(read);
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (k != syntax::Kind::Call || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
