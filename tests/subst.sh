@@ -106,7 +106,7 @@ census)
         probe template-subst-nontype $how "-check=templates replay (6): substituted with no replay"
         probe template-subst-bound $how "-check=templates replay (7): substituted with no replay"
         probe template-subst-fwd $how "-check=templates replay (15): substituted with no replay"
-        probe template-subst-fwdclass $how "-check=templates replay (9): substituted with no replay"
+        probe template-subst-fwdclass $how "-check=templates replay (10): substituted with no replay"
         probe template-subst-cast $how "-check=templates replay (7): substituted with no replay"
         probe template-subst-castptr $how "-check=templates replay (8): substituted with no replay"
         probe template-subst-spec $how "-check=templates replay (8): substituted with no replay"
@@ -134,7 +134,7 @@ census)
     probe template-subst-nontype check "-check=templates made (6): equal"
     probe template-subst-bound check "-check=templates made (7): equal"
     probe template-subst-fwd check "-check=templates made (15): equal"
-    probe template-subst-fwdclass check "-check=templates made (9): equal"
+    probe template-subst-fwdclass check "-check=templates made (10): equal"
     probe template-subst-cast check "-check=templates made (7): equal"
     probe value-init-member-defaults-template check "-check=templates made (3): equal"
     probe value-init-member-defaults-template check "-check=templates frame (3): equal"
@@ -152,7 +152,6 @@ census)
     probe template-subst-mcall check "-check=templates subst (1): replayed: a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for; its callee a member of a bound class through . or ->"
     probe template-subst-member check "-check=templates subst (1): replayed: a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for"
     probe template-subst-mcall check "-check=templates subst (1): replayed: a bound class's virtual member function, which the replay calls through its slot; its callee a member of a bound class through . or ->"
-    probe template-subst-fwdclass check "-check=templates subst (1): replayed: an operator, an assignment or a return over a class's object; a return by value, a local or parameter by name (NRVO when a local), its operand a reference of a bound class"
     probe template-subst-value check "-check=templates subst (2): replayed: a static local, its object the read's under the pattern's name, which the replay defines under its own"
     probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
     probe template-subst-value check "-check=templates subst (2): replayed: a 'case' in the body, its value over a parameter or a form left to the replay"
@@ -269,6 +268,8 @@ census)
         probe template-subst-bound-member-element $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-local-typedef.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-local-typedef.$arch"
         probe template-subst-local-typedef $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-minmax-class.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-minmax-class.$arch"
+        probe template-subst-minmax-class $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
     done
     # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
     rm -f "${OUT:?}"/*.made.*

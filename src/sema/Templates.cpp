@@ -873,7 +873,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
-    readReturns_ = fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator written = p_.declaredReturns_.find(read->second.v);
+    readReturns_ = written != p_.declaredReturns_.end() && written->second != nullptr ? written->second     // `const T &min(...)`: as written, not its emitted pointer
+                 : fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
     bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
     if (bodyReturns_ != nullptr && p_.dependentType(bodyReturns_)) bodyReturns_ = need(made.s, readReturns_).type;     // `basic_string<C>`
     bodyThis_ = -1;
