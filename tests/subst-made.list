@@ -380,3 +380,5 @@ template-subst-arrow-after-new x86_64-linux 1 substituted with no replay
 template-subst-arrow-after-new x86_64-windows 1 substituted with no replay
 template-subst-plain-new x86_64-linux 1 substituted with no replay
 template-subst-plain-new x86_64-windows 1 substituted with no replay
+template-subst-arrow-member-call x86_64-linux 1 substituted with no replay
+template-subst-arrow-member-call x86_64-windows 1 substituted with no replay

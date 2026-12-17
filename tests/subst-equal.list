@@ -165,3 +165,4 @@ template-subst-member-moved
 template-subst-held-new
 template-subst-arrow-after-new
 template-subst-plain-new
+template-subst-arrow-member-call

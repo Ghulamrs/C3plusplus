@@ -3150,7 +3150,14 @@ const Type *Templates::fixedObjectClass(syntax::NodeId member) const {
         overRead(r->second.type))
         return nullptr;
     const Type *c = r->second.type->isReference() ? r->second.type->referent() : r->second.type;
-    if (st.text(member).compare(0, 2, "->") == 0) c = c->isPointer() ? c->pointee() : nullptr;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    if (arrow && !c->isPointer()) {     // `q->f()`, q's operator-> hops as the read chose them ([over.ref])
+        const std::unordered_map<std::uint32_t, std::vector<std::uint32_t> >::const_iterator a = p_.arrowCalls_.find(o.v);
+        const Parser::Resolved *last = a != p_.arrowCalls_.end() && !a->second.empty() && a->second.back() < p_.resolvedTable_.size()
+                                       ? &p_.resolvedTable_[a->second.back()] : nullptr;
+        c = last != nullptr && last->what == Parser::Resolved::Call && last->type != nullptr && last->type->isFunction() ? last->type->returns() : nullptr;
+    }
+    if (arrow && c != nullptr) c = c->isPointer() ? c->pointee() : nullptr;
     const Type *u = c != nullptr ? c->unqualified() : nullptr;
     return u != nullptr && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? c : nullptr;
 }
