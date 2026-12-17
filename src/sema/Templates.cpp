@@ -4683,6 +4683,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Subscript && p_.syntaxTree_.node(u->second).count == 2 &&
             p_.syntaxTree_.child(u->second, 1).v == was.v)
             *index = 0, call = u->second;     // `at[e.label]`: its operator[]'s
+        if (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Subscript && p_.syntaxTree_.node(u->second).count == 2 &&
+            p_.syntaxTree_.child(u->second, 0).v == was.v && members->count(u->second.v) != 0)
+            *index = Passed::ByThis, call = u->second;     // `f.effects[k]`: its operator[]'s this
         return call;
     };
     for (int pass = 1; pass <= 2; pass++)
@@ -4873,6 +4876,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Type *over = n.kind == Kind::Subscript && needing_ != nullptr ? overReadObject(id, s) : nullptr;
                 if (over == nullptr && n.kind == Kind::Subscript && p_.resolutions_.count(id.v) == 0)     // `at[e.v]`: chosen at the instantiation
                     over = localSubscriptObject(id);
+                if (over == nullptr && n.kind == Kind::Subscript && n.count == 2 && p_.resolutions_.count(id.v) == 0)
+                    over = memberOperand(p_.syntaxTree_.child(id, 0), s);     // `f.effects[k]`: a bound class's member, its operator[]'s this
                 if (over != nullptr) {     // [over.sub]: `a.operator[](i)`, as memberCallOn ranks `a.size()`
                     const Type *full = nullptr;
                     std::size_t chosen = 0;
@@ -5031,6 +5036,24 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     for (std::size_t i = 0; i < ps.size(); i++)
                         if (!ps[i]->isReference() && ps[i]->unqualified()->isStructOrUnion())
                             return "a member call on a data member through implicit this, taking a class by value, whose argument's slot the replay lays";
+                    (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
+                    continue;
+                }
+                const syntax::NodeId on = callee.valid() && p_.syntaxTree_.node(callee).kind == Kind::Member && p_.syntaxTree_.node(callee).count == 1 &&
+                                          p_.syntaxTree_.text(callee).compare(0, 1, ".") == 0 ? p_.syntaxTree_.child(callee, 0) : syntax::NodeId();
+                const Type *ofMember = on.valid() ? memberOperand(on, s) : nullptr;
+                if (ofMember != nullptr) {     // `f.blocks.size()`: a bound class's class member, its member function's this
+                    const Type *full = nullptr;
+                    const std::string why = memberCallOn(id, s, *calls, ofMember, p_.syntaxTree_.text(callee).substr(1), &chosen, &full);
+                    if (!why.empty()) return why + "; its callee a member of a bound class's data member";
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;
+                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
+                        return "a member call on a bound class's data member, returning a class, whose operators the replay chooses";
+                    const std::vector<const Type *> &ps = p_.lookup_.functions_[chosen].params;
+                    for (std::size_t i = 0; i < ps.size(); i++)
+                        if (!ps[i]->isReference() && ps[i]->unqualified()->isStructOrUnion())
+                            return "a member call on a bound class's data member, taking a class by value, whose argument's slot the replay lays";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
