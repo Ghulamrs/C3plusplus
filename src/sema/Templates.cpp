@@ -1790,9 +1790,14 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
-    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar()) ||
+    const Type *cls = f.returns->isReference() ? nullptr : ret->unqualified();     // `TypeTable::id(r.type)`: the call's temporary
+    const Signature *d = cls != nullptr && cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
+    const bool byValue = cls != nullptr && cls->kind() == Kind::Struct && cls->isComplete() && !p_.dependentType(cls) &&
+                         (d == nullptr || (d->access == Access::Public && !d->deleted));
+    if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar() || byValue) ||
         !bindsAsItIs(f, argTypes))
         return "a qualified call of a function over a class, a default, or a reference that binds no local as it is";
+    if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     *chosen = best;
     return std::string();
 }
