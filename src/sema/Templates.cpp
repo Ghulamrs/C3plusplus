@@ -2312,6 +2312,7 @@ void Templates::madeUses(const std::string &symbol) {
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : b.converts) p_.noteUsed(c.second.first);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : b.arrows) p_.noteUsed(a.second.first);
     for (const std::pair<const std::uint32_t, RangeMade> &r : b.ranges) p_.noteUsed(r.second.begin), p_.noteUsed(r.second.end);
+    for (const std::pair<const std::uint32_t, std::pair<std::string, const Type *> > &r : b.returns) symbolUsed(r.second.first);     // `return a;`'s copy or move
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = b.assigns.begin(); a != b.assigns.end(); ++a)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)     // the operator= assignValue marks used
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }

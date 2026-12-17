@@ -156,3 +156,4 @@ template-subst-unique-pointer
 template-subst-element-operator
 template-subst-deref-deduced
 template-subst-return-local
+template-subst-return-param
