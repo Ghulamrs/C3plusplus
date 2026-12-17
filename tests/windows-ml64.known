@@ -106,6 +106,7 @@ template-subst-braced-plain | LNK2005: std::exception defined here and in libvcr
 template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-data-member-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-defaultheld | LNK2005: std::exception defined here and in libvcruntime
+template-subst-deref-deduced | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member-arg | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member-call | LNK2005: std::exception defined here and in libvcruntime
