@@ -3261,6 +3261,7 @@ ExprPtr Parser::postfix() {
                                    "one too - [over.ref] applies it again each "
                                    "time, so this never reaches a pointer");
                 std::vector<ExprPtr> args;
+                argsDependent_ = false;     // no arguments: not the last call's
                 const Type *objectType = n->type();
                 n = memberCallWith(std::move(n), objectType, "operator->", pos,
                                    std::move(args));

@@ -163,3 +163,4 @@ template-subst-forward-array
 template-subst-find-literal
 template-subst-member-moved
 template-subst-held-new
+template-subst-arrow-after-new
