@@ -298,3 +298,38 @@ barycentre order, arrow heads, legend and colours.
 0 of 4675 changed against main 4193650e's golden; comments 0 over; memory-gate below the baseline; exclusions --check and
 ast-residue --check pass; health.sh 2 examples, 0 failed (recorded). src/ +305 -5 (HealthChecks.cpp .h, Typing.h's one
 declaration, Driver.cpp/.h's option). Windows: owed (no box).
+
+## Slice 8 (m8health8, 2026-12-17): why Sphere is absent, Shape.cpp's refusal reduced, W126's position
+
+**Sphere is no refusal: it is a configuration.** `class Sphere` sits under `#ifdef SAMPLE_WITH_3D` (Shape.h:80), which
+neither the sample's project (Sample.vcxproj defines WIN32, _DEBUG, _CONSOLE, SAMPLE_STATIC) nor health.sh defines.
+cppparse's analyzer does not preprocess: it reads every branch but `#if 0` / `#elif 0` and tags each declaration with
+its condition (cppparse `analyzer/Parser.cpp`, `case Directive::Ifdef` and `skipDisabledRegion`), so it draws Sphere
+and reports its two W132 rows. A compiler, and clang with it, sees no Sphere. Measured: `cxx3 -DSAMPLE_WITH_3D
+--health=svg` on sample draws 9 boxes of cppparse's 14, Sphere among them, none extra. health.sh is left as it is (no
+macro the project lacks); the diagram's reachable classes are 14 - 5 templates - Sphere = 8, and all 8 agree.
+
+**Shape.cpp's refusal, reduced** (the one slice 4 suspected; it does not touch Sphere). `boxkit/m8h8-probes/p5.cpp`:
+`struct Str { Str(const char *); }; struct Named { Named(const Str &); }; struct Rect : virtual Named { Rect(); };
+Rect::Rect() : Named("rect") {}` is refused at the mem-initialiser, "'Named' is 'const struct Str &' and this is 'const
+char *'"; the same with a non-virtual base (p4) compiles, as does `std::string` with a non-virtual base (p2), so the
+fault is the virtual-base path alone. Its root is `src/parser/ParserClass.cpp:451`: a virtual base's mem-initialiser
+converts each argument by `checkAssignable` and `convert`, which take no converting constructor. **Owed to the
+parser's owner** (src/parser is not this lane's). clang not run (the Mac runs no compiler and no box here has clang);
+the program is well-formed by [over.ics.user]/[dcl.init.ref], and cxx3's own non-virtual path accepts it. Its cost here:
+Shape.cpp is refused in part, and a unit refused in part counts its bodiless declarations as defined, so cppparse's
+W132 for `util::Matrix2::rows() const` cannot fire.
+
+**W126's position: the parser's alone.** `Type::StaticMember` (filled at ParserClass.cpp:1890 and 1926) carries name,
+type, access, symbol and the folded value, no position; `TypeTable::structType(kind, tag)` takes none, so no class
+record holds its head; the syntax tree has no class node and no node for an in-class declaration without a body. W126
+needs the static member's declaration position (cppparse's `v.file, v.line`), or at least the class head's: **owed, a
+`pos` on `StaticMember` or on the class, set by the parser.** sample-bad's one W126 (Widget::s_instances) is in a unit
+cxx3 refuses anyway (E121, E110), so it would not fire before Widget's refusals are mended.
+
+**THE MEASURE:** report formats 4 of 4; false rows 0; diagram classes agreeing 8 of 14 (sample) - 8 of the 8 a
+compiler can see without the templates' pattern record; 9 of 14 under `-DSAMPLE_WITH_3D`. src/ unchanged (+0 -0).
+
+**Gates** (Linux, g++ -Werror, main b4634657, src/ as main's): make rc 0; run.sh 1554 passed, 0 failed; emit.sh 0 of
+4675 changed against b4634657's golden; comments 0 over; memory-gate below the baseline; exclusions --check and
+ast-residue --check pass; health.sh 2 examples, 0 failed. Windows: owed (no box).
