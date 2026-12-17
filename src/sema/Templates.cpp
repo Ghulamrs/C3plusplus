@@ -3874,6 +3874,8 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     const bool member = what == Parser::Resolved::Member && !deref && declared != nullptr && !declared->isReference() && !cls->nonTrivialCopy() &&
                         !cls->hasDestructor();     // `return d_;`: its bytes
     if (what != Parser::Resolved::Local && what != Parser::Resolved::This && !member) return "by value, of what is no local, parameter or `this`";
+    const bool readBuilt = readReturns_ != nullptr && readReturns_->unqualified() == cls;     // the read chose as the replay chooses
+    if (!param && !copiedLocal && readBuilt && cls->nonTrivialCopy()) return std::string();
     if (!param && !copiedLocal && cls->nonTrivialCopy())     // nrvoCandidate's: a class copied by bytes is never built in place
         return "by value, a local by name, which the replay may build in the caller's object (NRVO)";
     if (!cls->nonTrivialCopy()) return cls->hasDestructor() ? "by value, a class with a destructor copied by its bytes" : std::string();

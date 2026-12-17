@@ -320,3 +320,5 @@ template-subst-functor-class-copy x86_64-linux 2 member template: substituted wi
 template-subst-functor-class-copy x86_64-windows 2 member template: substituted with no replay
 template-subst-static-member-template x86_64-linux 2 member template: substituted with no replay
 template-subst-static-member-template x86_64-windows 2 member template: substituted with no replay
+template-subst-member-template-nrvo x86_64-linux 2 member template: substituted with no replay
+template-subst-member-template-nrvo x86_64-windows 2 member template: substituted with no replay
