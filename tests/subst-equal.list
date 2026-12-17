@@ -133,3 +133,4 @@ value-init-member-defaults-template
 template-subst-placed-value-defaults
 template-subst-function-class-result
 template-subst-functor-star-class-result
+template-subst-member-operator-member

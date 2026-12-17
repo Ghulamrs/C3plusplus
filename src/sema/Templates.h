@@ -460,7 +460,7 @@ public:
     std::string castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls, std::map<std::uint32_t, const Type *> *members,
                            const std::vector<std::uint32_t> &held);     // those asked again over the chosen calls
     bool heldUnchosen(syntax::NodeId call, const std::string &why);     // a dependent-name call held for castsAfter (m8r5e12)
-    struct Passed { std::uint32_t call, index; const Type *member; bool constObject; };
+    struct Passed { std::uint32_t call, index; const Type *member; bool constObject; static const std::uint32_t ByThis = 0xffffffffu; };
     std::vector<Passed> *passedHeld_ = nullptr;     // `std::swap(h_, o.h_)`: a class member passed to a call its requests choose
     std::string passedFits(const std::map<std::uint32_t, std::size_t> &calls, const Passed &p) const;
     std::string passedAfter(const std::map<std::uint32_t, std::size_t> &calls, const std::vector<Passed> &held) const;

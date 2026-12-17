@@ -3575,7 +3575,9 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
 std::string Templates::passedFits(const std::map<std::uint32_t, std::size_t> &calls, const Passed &p) const {
     const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(p.call);
     const Signature *f = k != calls.end() && k->second < p_.lookup_.functions_.size() ? &p_.lookup_.functions_[k->second] : nullptr;
-    const Type *t = f != nullptr && p.index < f->params.size() ? f->params[p.index] : nullptr;
+    const Type *t = f == nullptr ? nullptr
+                  : p.index == Passed::ByThis ? p_.types_.referenceTo(f->constThis ? p_.types_.withConst(p.member->unqualified()) : p.member->unqualified())
+                  : p.index < f->params.size() ? f->params[p.index] : nullptr;
     const bool fits = t != nullptr && !p_.dependentType(t) && t->isReference() && !t->isRValueReference() &&
                       t->referent()->unqualified() == p.member->unqualified() && (t->referent()->isConst() || !(p.constObject || p.member->isConst()));
     return fits ? std::string() : "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
@@ -4583,7 +4585,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::uint32_t c = 0; u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Var && c < p_.syntaxTree_.node(u->second).count; c++)
             if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `lock_guard<mutex> h(this->m_)`: its constructor's
         for (std::uint32_t c = 0; u != up.end() && operands.count(u->second.v) != 0 && c < 2; c++)
-            if (p_.syntaxTree_.child(u->second, c).v == was.v) *index = c, call = u->second;     // `a.first < b.first`: its operator's
+            if (p_.syntaxTree_.child(u->second, c).v == was.v) {     // `a.first < b.first`: its operator's, a member's object its this
+                const bool member = members->count(u->second.v) != 0;
+                *index = !member ? c : c == 0 ? Passed::ByThis : c - 1, call = u->second;
+            }
         if (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Subscript && p_.syntaxTree_.node(u->second).count == 2 &&
             p_.syntaxTree_.child(u->second, 1).v == was.v)
             *index = 0, call = u->second;     // `at[e.label]`: its operator[]'s
