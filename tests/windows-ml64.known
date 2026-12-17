@@ -159,6 +159,7 @@ template-subst-pointer-class-args | LNK2005: std::exception defined here and in 
 template-subst-pointer-prvalue-push | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-ref-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-dependent | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-for-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-library | LNK2005: std::exception defined here and in libvcruntime
 template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
