@@ -219,7 +219,8 @@ THE MEASURE: 1175 equal under -run / 1176 runnable host cases (1173 before), dif
 ## 2026-12-18, lane m8vm10: Windows wrong answers to 0
 
 THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build, tests/vm.sh JOBS=4): **0 wrong answers** (5
-before), 1011 equal / 1148 runnable at d92cb906 (974 before); x86_64-linux unchanged, 1175 / 1176, differ 0.
+before), 1015 equal / 1148 runnable at d2a60080 (974 before); x86_64-linux unchanged, 1175 / 1176, differ 0.
+Ceiling recorded: x86_64-windows 1015.
 
 - **A Microsoft data member pointer is an int**: the VM's register width for a member pointer is now the type's own size
   (4 on Microsoft, its null -1 in 4 bytes), not the word - an 8-byte store ran over the next member and a 4-byte load
@@ -231,11 +232,13 @@ before), 1011 equal / 1148 runnable at d92cb906 (974 before); x86_64-linux uncha
   fewer arguments than the callee takes ("a call of 'X' passing 1 of its 2 parameters") - a missing one read as 0.
 - Natives: `_Init_thread_header`/`_footer`/`_abort` (guard 0 unbuilt, -1 building, 1 built), `__acrt_iob_func`
   (stdin/stdout/stderr), `_purecall` in a vtable (refused if called), `set_terminate`, `?terminate@@YAXXZ`,
-  `?set_new_handler@std@@...`, `__tlregdtor`, `GetCurrentProcessId`, `SwitchToThread`.
+  `?set_new_handler@std@@...`, `?get_new_handler@std@@...`, `__tlregdtor`, `GetCurrentProcessId`, `SwitchToThread`.
+- **Microsoft's `__tls_init` runs once a thread**: it has no guard of its own (the CRT's `__tls_guard` is it), so a
+  wrapper's call of it is a `CallSite::once`; thread-local-extern built `counted` twice once `__tlregdtor` let it run.
 - `-run` with `-arch` another host's target: no longer refused as "cannot assemble" - the VM assembles nothing, so
   `cxx3 -arch x86_64-windows -run` runs a Windows image on Linux (how the four were found and fixed).
 - tests/vm.ceiling records `x86_64-windows` beside `x86_64-linux`.
-- **Left: `_CxxThrowException` (108 cases), the plan**: the translator refuses a pad of the Microsoft shape (catchpad
+- **Left: `_CxxThrowException` (112 cases), the plan**: the translator refuses a pad of the Microsoft shape (catchpad
   with a catch object, catchret, cleanupret funclets). Needed: (1) the ThrowInfo read at throw - its catchable-type
   array (each `??_R0` type descriptor, its this-displacement), the copy constructor and destructor; (2) a pad table per
   function from the IR's catchpad/cleanuppad chain with each handler's type descriptor, adjectives (reference, const)
