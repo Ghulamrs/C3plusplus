@@ -111,6 +111,7 @@ template-subst-element-member-arg | LNK2005: std::exception defined here and in 
 template-subst-element-member-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member-compare | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-of-element-by-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-operator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-elided-iterator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-erase-key-converted | ml64 A2043: a name longer than ml64 takes
 template-subst-fixed-class-temporary | LNK2005: std::exception defined here and in libvcruntime
