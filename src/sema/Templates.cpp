@@ -2606,6 +2606,31 @@ const Type *Templates::autoFrameType(const FrameEvent &d, const Substituted &s) 
     return out;
 }
 
+// `*p` of a parameter or local whose type under the binding is a pointer to a complete class: that class; else null.
+const Type *Templates::pointedClass(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    if (!(st.node(id).kind == syntax::Kind::Unary && st.text(id) == "*" && st.node(id).count == 1)) return nullptr;
+    const syntax::NodeId p = st.child(id, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(p.v);
+    if (st.node(p).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local || r->second.type == nullptr) return nullptr;
+    const Type *t = need(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && !p_.dependentType(t) && t->isPointer() && t->pointee()->unqualified()->isStructOrUnion() &&
+           t->pointee()->unqualified()->isComplete() ? t->pointee() : nullptr;
+}
+
+// A local or parameter by name whose type under the binding is an array of scalars (past a reference); else null.
+const Type *Templates::arrayLocal(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local || r->second.type == nullptr) return nullptr;
+    const Type *t = need(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    return t != nullptr && !p_.dependentType(t) && scalarArray(t->unqualified()) ? t : nullptr;
+}
+
 // A local or parameter by name whose type under the binding is a scalar but a member pointer (past a reference); else null.
 const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -2830,7 +2855,13 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     // `c.find(k) == c.end()`: two prvalues of one class, each made const the same way
     const Type *both = leftPrvalue != nullptr && l == nullptr && r == nullptr ? prvaluePair(id, s) : nullptr;
     if (both != nullptr) l = r = p_.types_.withConst(both), *prvalue = *leftPrvalue = true;
-    if ((l == nullptr) != (r == nullptr)) (l == nullptr ? l : r) = scalarLocal(st.child(id, l == nullptr ? 0 : 1), s);
+    for (std::uint32_t c = 0; c < 2 && st.node(id).count == 2; c++)
+        if ((c == 0 ? l : r) == nullptr) (c == 0 ? l : r) = pointedClass(st.child(id, c), s);     // `*from`, from bound to a class's pointer
+    if ((l == nullptr) != (r == nullptr)) {
+        const syntax::NodeId o = st.child(id, l == nullptr ? 0 : 1);
+        const Type *a = scalarLocal(o, s);
+        (l == nullptr ? l : r) = a != nullptr ? a : arrayLocal(o, s);
+    }
     if (l == nullptr || r == nullptr || !l->unqualified()->isComplete() || !r->unqualified()->isComplete())
         return "a binary operator over a class's object other than of two class lvalues by name, `*p` or `p[i]`";
     argTypes->push_back(p_.types_.referenceTo(l)), argTypes->push_back(p_.types_.referenceTo(r));
@@ -2884,6 +2915,7 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
                   (selfRef && *member && f.returns->isReference() && !f.returns->isRValueReference() && f.returns->referent()->unqualified() == l->unqualified()));
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
+        if (scalarArray(o->unqualified())) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == p_.types_.pointerTo(o->pointee()); continue; }     // decayed
         if (!o->isStructOrUnion()) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == o->unqualified(); continue; }     // by value
         exact = f.params[q]->isReference() && !f.params[q]->isRValueReference() && f.params[q]->referent()->unqualified() == o->unqualified() &&
                 (f.params[q]->referent()->isConst() || !o->isConst());
