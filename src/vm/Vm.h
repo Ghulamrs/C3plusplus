@@ -40,9 +40,11 @@ struct VInst {
 // `copyAt`: a plain class passed by value is copied by the caller into this frame offset, its address passed.
 struct ArgKind { std::uint32_t reg; std::uint8_t w, fl, sgn, object; std::uint32_t size; int copyAt; };
 // `resultAt`: the frame offset a class result comes back into, -1 none; `sret`: the caller's own result pointer passed on;
-// `pad`: an invoke's landing pad in VFunc::pads, -1 for a call that unwinds out of the frame.
+// `pad`: an invoke's landing pad in VFunc::pads, -1 for a call that unwinds out of the frame; `once`: run once a thread
+// (Microsoft's __tls_init has no guard of its own - the CRT's __tls_guard is it).
 struct CallSite {
     std::string symbol; int callee; std::vector<ArgKind> args; std::uint8_t retFl, retW, sret; int resultAt; int pad = -1;
+    bool once = false;
 };
 // An Itanium landing pad: the registers the exception and the selector arrive in, the chain's type_info addresses (0 for
 // catch (...)) with their selector indices, and whether it lands with no type matched (a cleanup, selector 0).

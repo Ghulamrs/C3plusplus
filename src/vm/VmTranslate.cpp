@@ -484,7 +484,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 if (i.k != 0 && init->second >= 0) {
                     CallSite s;
                     s.symbol = img.functions[static_cast<std::size_t>(init->second)].symbol; s.callee = init->second;
-                    s.retFl = 0; s.retW = 0; s.sret = 0; s.resultAt = -1;
+                    s.retFl = 0; s.retW = 0; s.sret = 0; s.resultAt = -1; s.once = target.microsoftNames();
                     out.calls.push_back(s);
                     VInst c; c.op = VOp::Call; c.imm = static_cast<long long>(out.calls.size()) - 1;
                     out.code.push_back(c);

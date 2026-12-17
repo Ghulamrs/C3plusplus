@@ -195,6 +195,7 @@ private:
     std::vector<std::uint64_t> mutexesHeld;                 // the mutexes locked now
     std::vector<std::pair<std::uint64_t, std::uint64_t> > ended;     // each thread run: its id and its start's result
     std::uint64_t self = 1;                          // the running thread's id, main's 1
+    std::vector<std::pair<std::uint64_t, int> > tlsRan;    // a once call's thread and callee (CallSite::once)
     long long tlsShift = 0;                          // the running thread's thread_locals: main's place plus this
     std::vector<std::string> strings(std::uint64_t v) {     // a null-ended vector of C strings, as argv and envp are
         std::vector<std::string> out;
@@ -844,7 +845,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         need(1); const long long v = std::strtoll(cString(args[0]).c_str(), nullptr, 10); ret = sym == "atoi" ? mask(static_cast<std::uint64_t>(v), 4) : static_cast<std::uint64_t>(v);
     }
     else if (sym == "_Exit" || sym == "_exit") { need(1); std::fflush(stdout); throw Stop{static_cast<int>(sext(args[0], 4)), std::string(), false}; }
-    else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate" || sym == "?terminate@@YAXXZ") terminate("std::terminate called");
+    else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate" || sym == "?terminate@@YAXXZ" || sym == "terminate") terminate("std::terminate called");
     else if (sym == "GetCurrentProcessId") ret = 4242;
     else if (sym == "SwitchToThread") ret = 0;
     else if (sym == "__tlregdtor") { need(1); threadExits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }     // Microsoft's, no argument
@@ -852,7 +853,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZSt13set_terminatePFvvE" || sym == "set_terminate") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
     else if (sym == "_ZSt14set_unexpectedPFvvE") { need(1); ret = unexpectedHandler; unexpectedHandler = args[0]; }
     else if (sym == "_ZSt15set_new_handlerPFvvE") { need(1); ret = newHandler; newHandler = args[0]; }
-    else if (sym == "_ZSt15get_new_handlerv") ret = newHandler;
+    else if (sym == "_ZSt15get_new_handlerv" || sym == "?get_new_handler@std@@YAP6AXXZXZ") ret = newHandler;
     else if (sym == "_ZSt13get_terminatev") ret = terminateHandler;
     else if (sym == "labs" || sym == "llabs") { need(1); const long long v = sext(args[0], kinds[0].w); ret = mask(static_cast<std::uint64_t>(v < 0 ? -v : v), kinds[0].w); }
     else if (sym == "trunc" || sym == "sqrt" || sym == "round" || sym == "floor" || sym == "ceil" || sym == "fabs" || sym == "log10" || sym == "log") {
@@ -1246,6 +1247,12 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             if (i.op == VOp::CallInd) {
                 callee = funcIndex(r[i.b], img.functions.size());
                 if (callee < 0) trap("a call through a pointer that is no function");
+            }
+            if (s.once) {
+                bool ran = false;
+                for (const std::pair<std::uint64_t, int> &t : tlsRan) if (t.first == self && t.second == callee) ran = true;
+                if (ran) break;
+                tlsRan.push_back(std::make_pair(self, callee));
             }
             std::vector<std::uint64_t> passed;
             for (const ArgKind &k : s.args) {
