@@ -844,8 +844,12 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         need(1); const long long v = std::strtoll(cString(args[0]).c_str(), nullptr, 10); ret = sym == "atoi" ? mask(static_cast<std::uint64_t>(v), 4) : static_cast<std::uint64_t>(v);
     }
     else if (sym == "_Exit" || sym == "_exit") { need(1); std::fflush(stdout); throw Stop{static_cast<int>(sext(args[0], 4)), std::string(), false}; }
-    else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate") terminate("std::terminate called");
-    else if (sym == "_ZSt13set_terminatePFvvE") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
+    else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate" || sym == "?terminate@@YAXXZ") terminate("std::terminate called");
+    else if (sym == "GetCurrentProcessId") ret = 4242;
+    else if (sym == "SwitchToThread") ret = 0;
+    else if (sym == "__tlregdtor") { need(1); threadExits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }     // Microsoft's, no argument
+    else if (sym == "?set_new_handler@std@@YAP6AXXZP6AXXZ@Z") { need(1); ret = newHandler; newHandler = args[0]; }
+    else if (sym == "_ZSt13set_terminatePFvvE" || sym == "set_terminate") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
     else if (sym == "_ZSt14set_unexpectedPFvvE") { need(1); ret = unexpectedHandler; unexpectedHandler = args[0]; }
     else if (sym == "_ZSt15set_new_handlerPFvvE") { need(1); ret = newHandler; newHandler = args[0]; }
     else if (sym == "_ZSt15get_new_handlerv") ret = newHandler;
