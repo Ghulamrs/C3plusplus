@@ -1939,8 +1939,8 @@ const Type *Parser::completeClass(Type *type, const std::string &tag, bool speci
         // Nested in a specialization being made: compiled where called, with the specialization's own.
         pendingBodies_.insert(pendingBodies_.end(), mine.begin(), mine.end());
     else {
+        if (!type->isSpecialization() && !insideSpecialization) tmpl_.readMemberTemplatesOf(tag);     // read before a member body uses one
         replayInlineBodies(std::move(mine));
-        if (!type->isSpecialization() && !insideSpecialization) tmpl_.readMemberTemplatesOf(tag);
     }
     return type;
 }

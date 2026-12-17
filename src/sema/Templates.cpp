@@ -1524,11 +1524,11 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     std::vector<const Type *> argTypes;
     const std::string why = binary ? operatorOperands(call, s, classBoundIn(s.to), &argTypes) : callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return why;
-    const TemplateDecl &outer = templates_[sp.name];
+    const std::map<std::string, TemplateDecl>::const_iterator outer = templates_.find(sp.name);     // none: an ordinary class's, its own
     std::vector<Shadow> undo;
     bindTemplateParameters(sp.params, sp.binding, sp.values, sp.packs, &undo);
     const std::vector<std::string> wasStack = p_.namespaceStack_;
-    if (!outer.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(outer.ns);
+    if (outer != templates_.end() && !outer->second.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(outer->second.ns);
     const std::string wasKey = p_.instantiationKey_, wasOf = p_.instantiationOf_, wasDisplay = p_.instantiationDisplay_;
     const int wasDepth = p_.instantiationDepth_;
     const bool wasInline = p_.replayingInline_;
@@ -5927,7 +5927,12 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
             } else if (door == ReadMember) {
                 const std::vector<TemplateArg> args = argumentsFromBinding(params, binding, values, Packs(params.size()));
                 const std::string display = specializationKey(decl.isConstructor ? decl.ownerLocal : decl.name, args);
+                const bool keep = substitute_ && outermost && decl.classParams.empty() && decl.classBinding.empty();     // an ordinary class's: kept as a member's
+                struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
+                if (keep) { readFrames_[decl.afterParams].clear(); p_.bodyFrames_ = &readFrames_; }
+                const std::size_t fnsHad = pattern.functions.size();
                 replayMemberTemplate(decl, display, decl.ownerTag + "::" + display, args, nullptr, false);
+                if (keep && pattern.functions.size() > fnsHad) keepRead(decl.afterParams, pattern.functions.back());
             } else if (door == ReadAlias) {
                 p_.at_ = decl.aliasAt;
                 reentered("jump: an alias's type-id");
@@ -6097,6 +6102,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                                       (raise.body ? "8)" : "10)"), true);
     }
     if (!tallied) tallyRead(door, mark, why, door != ReadAlias, at);
+    if (door == ReadMember && substitute_ && outermost && why.empty() && decl.classParams.empty() && decl.classBinding.empty() && !declRead_[ReadMember].empty())
+        readBody_[decl.afterParams] = declRead_[ReadMember].back();
 }
 
 // A function template over a type pack, read again for the pack's length in `packs`: each member a parameter of its own
@@ -11524,13 +11531,17 @@ const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<co
 std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at) {
     if (!substitute_ || checkBodies_ || mt.outOfLineBody) return std::string();
     const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(mt.ownerTag);
-    if (c == coveredClass_.end()) return "replayed: its class replayed";
+    const bool plain = mt.classParams.empty() && mt.classBinding.empty();     // an ordinary class's member template: no class binding
+    if (c == coveredClass_.end() && !plain) return "replayed: its class replayed";
     std::size_t cls = 0;
     while (cls < specializations_.size() && !(specializations_[cls].isClass && specializations_[cls].key == mt.ownerTag)) cls++;
-    if (cls == specializations_.size()) return "replayed: no specialization of its class";
+    if (cls == specializations_.size() && !plain) return "replayed: no specialization of its class";
     for (std::size_t i = 0; i < mt.params.size(); i++)
         if (mt.params[i].isPack) return "replayed: an own pack";
-    Substituted s = c->second;
+    Specialization owner;
+    owner.key = mt.ownerTag, owner.isClass = true;
+    if (cls < specializations_.size()) owner = specializations_[cls];
+    Substituted s = c != coveredClass_.end() ? c->second : Substituted();
     if (s.values.size() > mt.classParams.size()) return "replayed: class values past its parameters";
     s.values.resize(mt.classParams.size() + w.values.size(), 0);
     if (s.packs.size() > mt.classParams.size()) return "replayed: class packs past its parameters";
@@ -11549,7 +11560,7 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
     body.key = mt.isConstructor ? Parser::constructorKey(mt.ownerTag) : mt.ownerTag + "::" + p_.lookup_.functions_[at].name;
     body.which = at;
     Bound made;
-    const std::string why = memberShape(specializations_[cls], body, s, &made);
+    const std::string why = memberShape(owner, body, s, &made);
     if (why.compare(0, 8, "covered:") != 0) return why;
     bound_[p_.lookup_.functions_[at].symbol] = made;
     memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[at].symbol, made.s);

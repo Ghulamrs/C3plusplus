@@ -312,3 +312,5 @@ template-subst-functor-star-class-result x86_64-linux 30 member: substituted wit
 template-subst-functor-star-class-result x86_64-windows 30 member: substituted with no replay
 template-subst-member-operator-member x86_64-linux 6 substituted with no replay
 template-subst-member-operator-member x86_64-windows 6 substituted with no replay
+template-subst-plain-member-template x86_64-linux 4 member template: substituted with no replay
+template-subst-plain-member-template x86_64-windows 4 member template: substituted with no replay
