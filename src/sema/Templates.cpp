@@ -11429,8 +11429,8 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
     bool ownPack = false;
     for (std::size_t i = 0; i < mt.params.size(); i++) ownPack = ownPack || mt.params[i].isPack;
     const bool making = memberTemplateWhich_ != Parser::PendingBody::npos() && memberMade_.count(mt.afterParams) != 0;     // madeMember's
-    if (!memberTemplateWhy_.empty()) countWhy(MemberTemplate, memberTemplateWhy_);
-    else if (!making)
+    if (!declOnly && !memberTemplateWhy_.empty()) countWhy(MemberTemplate, memberTemplateWhy_);
+    else if (!declOnly && !making)     // a declaration alone owes its body, counted where the definition replays it
         countWhy(MemberTemplate, mt.isConstructor ? "a constructor" : ownPack ? "an own pack"
                                  : memberTemplateRead_.count(mt.afterParams) == 0 ? "a body the read did not read"
                                  : mt.classParams.empty() ? "one layer, a body read" : "two layers, a body read");
