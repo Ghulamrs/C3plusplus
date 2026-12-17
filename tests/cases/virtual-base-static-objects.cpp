@@ -11,7 +11,7 @@ W g;
 W gi(5);
 W ga[2];
 static int sum(const W &x) { return x.v + x.w; }
-static int local() { static W s(4); return sum(s); }
+int local() { static W s(4); return sum(s); }
 int main(void) {
     printf("| ");
     int l = local();
