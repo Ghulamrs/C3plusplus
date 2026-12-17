@@ -6086,3 +6086,12 @@ four fixed-point steps not run, no src/ file added).** `-run` (M8.7) **1,152 -> 
 specifications, more natives and runtime calls (m8-vm7, doc-cxx3/M8-PLAN-vm.md). 8 cases refused by name, each an honest
 limit: step cap, inexact strtold, heap limit, a chrono long double, sysconf, stat, two pthread calls. Pre-gate: identical
 0 differ on four targets plain and subst; census 2,134 unchanged; names 1,188/0; winstruct 1,152 beside clang, 0 differ.
+
+**m8-w93's wave landed, 2026-12-17 (gate m8w93g at e6e1fac6 against main b4634657: 40 passed, 0 failed, 0 rows; the
+four fixed-point steps not run, no src/ file added).** `-run` (M8.7) **1,168 -> 1,173 of 1,176**, differ 0: sysconf,
+stat, glob, posix_spawn, waitpid, realpath, pthread mutexes and pthread_create on one thread, a heap request past the
+limit throwing std::bad_alloc (m8-vm8, doc-cxx3/M8-PLAN-vm.md). 3 refused by name: the step cap, strtold inexact,
+chrono's long double. `--health` (M8.8): diagram 8 of 14 is every class a compiler sees (Sphere is #ifdef
+SAMPLE_WITH_3D; a virtual base's converting mem-initialiser and W126's position owed to src/parser) (m8-health8,
+doc-cxx3/M8-PLAN-health.md). cl /W4 found a member hidden by two locals (C4458), renamed. Pre-gate: identical 0 differ
+on four targets plain and subst; names 1,188/0; winstruct 1,152 beside clang, 0 differ.
