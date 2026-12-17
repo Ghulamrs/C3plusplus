@@ -618,7 +618,7 @@ bool Machine::posix(const std::string &sym, const std::vector<std::uint64_t> &ar
     else if (sym == "stat") {
         need(2); struct stat st;
         std::memset(&st, 0, sizeof st);
-        r = ::stat(cString(args[0]).c_str(), &st);
+        r = stat(cString(args[0]).c_str(), &st);     // unqualified: cxx3 takes `::stat(` for the struct
         if (r == 0) std::memcpy(at(args[1], sizeof st), &st, sizeof st);
     } else if (sym == "glob") {     // the paths copied into memory; the host's glob_t with the copy's vector in it
         need(4); if (args[1] != 0 || args[2] != 0) refuse("glob with flags or an error function");
