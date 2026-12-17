@@ -5,6 +5,9 @@
 #include <cstring>
 #include <map>
 #include <set>
+#if !defined(_WIN32)
+extern char **environ;
+#endif
 
 namespace vm {
 
@@ -60,6 +63,7 @@ struct Translator {
     void layInit();
     void body(const ir::Function &f, VFunc &out);
     long long stub(const std::string &sym);
+    long long environment();
     long long dataOf(const std::string &sym) {
         std::map<std::string, long long>::const_iterator it = dataAt.find(name(sym));
         return it != dataAt.end() ? it->second : known.count(sym) != 0 ? 0 : stub(sym);
@@ -70,12 +74,41 @@ void put(std::vector<std::uint8_t> &d, long long at, int size, unsigned long lon
     for (int k = 0; k < size && k < 8; k++) d[static_cast<std::size_t>(at + k)] = static_cast<std::uint8_t>(v >> (8 * k));
 }
 
+// libstdc++'s exception classes, whose vtables' three slots are natives (Machine::native): each one's base, "" for none.
+const char *runtimeBase(const std::string &name) {
+    if (name == "St8bad_cast" || name == "St13bad_exception" || name == "St9bad_alloc") return "St9exception";
+    if (name == "St20bad_array_new_length") return "St9bad_alloc";
+    return name == "St9exception" ? "" : nullptr;
+}
+
+// POSIX's environ: a word pointing at a copy of the host's environment in data, as the host-built program sees it.
+long long Translator::environment() {
+#if defined(_WIN32)
+    return 0;
+#else
+    std::map<std::string, long long>::const_iterator had = dataAt.find("environ");
+    if (had != dataAt.end()) return had->second;
+    std::vector<std::uint8_t> &d = img.data;
+    std::vector<long long> at;
+    for (char **e = environ; e != nullptr && *e != nullptr; e++) {
+        at.push_back(kDataBase + static_cast<long long>(d.size()));
+        d.insert(d.end(), *e, *e + std::strlen(*e) + 1);
+    }
+    while (d.size() % 8 != 0) d.push_back(0);
+    const long long vec = kDataBase + static_cast<long long>(d.size());
+    d.resize(d.size() + 8 * (at.size() + 2), 0);
+    for (std::size_t n = 0; n < at.size(); n++) put(d, vec - kDataBase + 8 * static_cast<long long>(n), 8, static_cast<unsigned long long>(at[n]));
+    const long long word = vec + 8 * static_cast<long long>(at.size() + 1);
+    put(d, word - kDataBase, 8, static_cast<unsigned long long>(vec));
+    return dataAt["environ"] = word;
+#endif
+}
+
 // The runtime's own data, 0 for a symbol that is none: a vtable of 16 slots, each a function the VM refuses by name; a
 // builtin's type_info (its vtable, its name); a type's name.
 long long Translator::stub(const std::string &sym) {
     const std::string name = sym.size() > 4 ? sym.substr(4) : std::string();
-    // libstdc++'s std::exception and std::bad_cast: their vtables' three slots are natives (Machine::native).
-    const bool runtime = name == "St9exception" || name == "St8bad_cast" || name == "St13bad_exception";
+    const bool runtime = runtimeBase(name) != nullptr;
     if (!(runtime && sym[3] == 'V') && sym.compare(0, 17, "_ZTVN10__cxxabiv1") != 0 && sym.compare(0, 4, "_ZTI") != 0 && sym.compare(0, 4, "_ZTS") != 0) return 0;
     if (const std::uint64_t had = img.stub(sym)) return static_cast<long long>(had);
     std::vector<std::uint8_t> &d = img.data;
@@ -101,7 +134,8 @@ long long Translator::stub(const std::string &sym) {
         std::size_t q = 1;
         unsigned flags = 0;
         for (; pointer && q < name.size() && std::strchr("KVr", name[q]) != nullptr; q++) flags |= name[q] == 'K' ? 1u : name[q] == 'V' ? 2u : 4u;
-        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0, base = name == "St8bad_cast" || name == "St13bad_exception" ? dataOf("_ZTISt9exception") : 0;
+        const char *const above = runtimeBase(name);
+        const long long pointee = pointer ? dataOf("_ZTI" + name.substr(q)) : 0, base = above != nullptr && *above != 0 ? dataOf(std::string("_ZTI") + above) : 0;
         // A class's defined elsewhere has a vtable of no kind the unwinder knows (Machine::kind), so it is refused, not guessed.
         const bool builtin = name.size() == 1 || (name.size() == 2 && name[0] == 'D');
         const long long vt = stub(pointer ? "_ZTVN10__cxxabiv119__pointer_type_infoE" : builtin ? "_ZTVN10__cxxabiv123__fundamental_type_infoE"
@@ -149,6 +183,7 @@ void Translator::layData() {
         int align = t.align(target);
         if (g.align > align) align = g.align;
         dataAt[name(g.symbol)] = place(t.size(target), align);
+        if (g.isThreadLocal) img.tls.push_back(std::make_pair(dataAt[name(g.symbol)], static_cast<long long>(t.size(target))));
     }
 }
 
@@ -285,7 +320,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
                 if (it != dataAt.end()) v.imm = it->second + i.k;     // a vtable's address point is its group's +16
-                else if ((i.sym == "_ZTVSt9exception" || i.sym == "_ZTVSt8bad_cast") && known.count(i.sym) == 0) v.imm = stub(i.sym) + i.k;
+                else if (i.sym.compare(0, 4, "_ZTV") == 0 && runtimeBase(i.sym.substr(4)) != nullptr && known.count(i.sym) == 0) v.imm = stub(i.sym) + i.k;
                 else if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a vtable this unit does not define"); continue; }
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
                     std::vector<std::uint8_t> &d = img.data;
@@ -293,6 +328,9 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     v.imm = dataAt[i.sym] = kDataBase + static_cast<long long>(d.size());
                     d.resize(d.size() + 8, 0);
                     put(d, v.imm - kDataBase, 8, kFileBase + 16 * (i.sym == "stdin" ? 0 : i.sym == "stdout" ? 1 : 2));
+                } else if (i.sym == "environ" && known.count(i.sym) == 0) {
+                    v.imm = environment();
+                    if (v.imm == 0) { refuse("'environ', which the VM has only on a POSIX host"); continue; }
                 } else if (known.count(i.sym) == 0 && stub(i.sym) != 0) v.imm = stub(i.sym) + i.k;
                 else if (known.count(i.sym) == 0 && i.sym.compare(0, 3, "_ZT") == 0) { refuse("data '" + i.sym + "', which the VM has none of"); continue; }
                 else v.imm = static_cast<long long>(funcAddress(function(i.sym)));
@@ -430,10 +468,11 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 }
                 break;
             }
-            case ir::Op::TlsAddr: {     // one thread: a thread_local is its global; its wrapper runs the defining unit's __tls_init
+            case ir::Op::TlsAddr: {     // a thread_local's address in main's copy; its wrapper runs the defining unit's __tls_init
                 const std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
                 const std::map<std::string, int>::const_iterator init = tlsInit.find(name(i.sym));
                 if (it == dataAt.end() || (i.k != 0 && init == tlsInit.end())) { refuse("thread_local through its wrapper or another unit"); continue; }
+                img.threadLocals = true;
                 if (i.k != 0 && init->second >= 0) {
                     CallSite s;
                     s.symbol = img.functions[static_cast<std::size_t>(init->second)].symbol; s.callee = init->second;
@@ -442,7 +481,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                     VInst c; c.op = VOp::Call; c.imm = static_cast<long long>(out.calls.size()) - 1;
                     out.code.push_back(c);
                 }
-                v.op = VOp::Const; v.w = 8; v.imm = it->second;
+                v.op = VOp::TlsConst; v.w = 8; v.imm = it->second;     // the running thread's copy (Machine::threads)
                 break;
             }
             // A va_list holds the address of the next word of the frame's own variadic area (Machine::call).
@@ -511,6 +550,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
     }
     if (t.funcAt.count("__cxa_bad_cast") != 0 && t.dataAt.count("_ZTVSt8bad_cast") == 0) t.stub("_ZTVSt8bad_cast");     // what it throws
     if (t.funcAt.count("__cxa_call_unexpected") != 0 && t.dataAt.count("_ZTVSt13bad_exception") == 0) t.stub("_ZTVSt13bad_exception");
+    if ((t.funcAt.count("_Znwm") != 0 || t.funcAt.count("_Znam") != 0) && t.dataAt.count("_ZTVSt9bad_alloc") == 0) t.stub("_ZTVSt9bad_alloc");
     std::map<std::string, int>::const_iterator it = t.funcAt.find("main");
     if (it != t.funcAt.end() && t.img.functions[static_cast<std::size_t>(it->second)].defined) t.img.entry = it->second;
     return t.img;

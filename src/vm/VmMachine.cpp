@@ -7,9 +7,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cstddef>
 #if !defined(_WIN32)
 #include <dirent.h>
+#include <glob.h>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -33,6 +37,13 @@ std::uint64_t mulHigh(std::uint64_t a, std::uint64_t b) {
     const std::uint64_t ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
     const std::uint64_t mid = (ll >> 32) + (lh & 0xffffffffULL) + (hl & 0xffffffffULL);
     return hh + (lh >> 32) + (hl >> 32) + (mid >> 32);
+}
+
+// Which of libstdc++'s exception classes `sym` is what() of, 5 for none (Machine::native's table).
+std::size_t whatOf(const std::string &sym) {
+    static const char *const mangled[] = {"St9exception", "St8bad_cast", "St13bad_exception", "St9bad_alloc", "St20bad_array_new_length"};
+    for (std::size_t n = 0; n < 5; n++) if (sym == std::string("_ZNK") + mangled[n] + "4whatEv") return n;
+    return 5;
 }
 
 struct Stop { int status; std::string why; bool refused; };
@@ -133,8 +144,18 @@ private:
     std::vector<void *> dirs;               // opendir's, the VM's DIR kDirBase + 16 x its index; readdir's buffer each
     std::vector<std::uint64_t> dirBuf;
     bool posix(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
+    bool threads(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
+    std::vector<std::uint64_t> held;                 // the mutexes locked now
+    std::vector<std::pair<std::uint64_t, std::uint64_t> > ended;     // each thread run: its id and its start's result
+    std::uint64_t self = 1;                          // the running thread's id, main's 1
+    long long tlsShift = 0;                          // the running thread's thread_locals: main's place plus this
+    std::vector<std::string> strings(std::uint64_t v) {     // a null-ended vector of C strings, as argv and envp are
+        std::vector<std::string> out;
+        for (std::uint64_t n = 0; v != 0 && n < 4096; n++) { const std::uint64_t p = load(v + 8 * n, 8); if (p == 0) break; out.push_back(cString(p)); }
+        return out;
+    }
     std::uint64_t errnoAt = 0;
-    std::vector<std::uint64_t> whatAt;      // what() of std::exception, std::bad_cast, std::bad_exception
+    std::vector<std::uint64_t> whatAt;      // what() of each class whatOf names
     void setErrno(int e) { if (errnoAt == 0) errnoAt = allocate(4); store(errnoAt, 4, static_cast<std::uint64_t>(static_cast<unsigned>(e))); }
     void write(FILE *to, const void *p, std::size_t n) { if (to != nullptr && n != 0) std::fwrite(p, 1, n, to); }
     bool stderrClosed = false;
@@ -175,7 +196,7 @@ private:
     bool match(std::uint64_t thrown, std::uint64_t c, std::uint64_t obj, std::uint64_t &adj);
     bool lands(const Pad &p, Exc &e, bool searching, long long &sel);
     void raise(std::size_t e, bool search);
-    bool escapes(int func, std::size_t &thrown);
+    bool escapes(int func, std::size_t &thrown, const std::uint64_t *arg, std::uint64_t *result);
     void endCatch();
     void unexpected(std::size_t e);
     void throwRuntime(const char *name);
@@ -316,12 +337,16 @@ std::uint64_t Machine::dynamicCast(std::uint64_t sub, std::uint64_t dst) {
     return found == 1 ? whole + static_cast<std::uint64_t>(at) : 0;
 }
 
-// A handler the runtime calls (new_handler, unexpected): true with the exception it let out, which no frame of its took.
-bool Machine::escapes(int func, std::size_t &thrown) {
+// A function the runtime calls (new_handler, unexpected, a thread's start): true with the exception it let out, which
+// no frame of its took; else its result in `result`, given one pointer argument where `arg` is not null.
+bool Machine::escapes(int func, std::size_t &thrown, const std::uint64_t *arg, std::uint64_t *result) {
     const std::size_t depth = frames.size(), outerFloor = floor_, outerEscape = escapeFloor_;
     escapeFloor_ = depth;
     try {
-        execute(func, std::vector<std::uint64_t>(), std::vector<ArgKind>());
+        ArgKind k = ArgKind(); k.w = 8;
+        const std::uint64_t r = arg == nullptr ? execute(func, std::vector<std::uint64_t>(), std::vector<ArgKind>())
+                                               : execute(func, std::vector<std::uint64_t>(1, *arg), std::vector<ArgKind>(1, k));
+        if (result != nullptr) *result = r;
     } catch (const Escaped &x) {
         frames.resize(depth);
         floor_ = outerFloor;
@@ -368,7 +393,7 @@ void Machine::unexpected(std::size_t e) {
     const int h = funcIndex(unexpectedHandler, img.functions.size());
     if (h < 0) trap("an unexpected handler that is not a function");
     std::size_t thrown = 0;
-    if (!escapes(h, thrown)) terminate("an unexpected handler that returned");
+    if (!escapes(h, thrown, nullptr, nullptr)) terminate("an unexpected handler that returned");
     endCatch();
     bool bad = false;
     for (const std::uint64_t t : allowed) {
@@ -557,8 +582,9 @@ long long Machine::scanFile(FILE *f, const std::vector<std::uint64_t> &args, std
 // the host's struct dirent being the layout the program was built to (the host is the target -run compiles for).
 bool Machine::posix(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
 #if defined(_WIN32)
-    if (sym == "mkdir" || sym == "rmdir" || sym == "unlink" || sym == "opendir" || sym == "readdir" || sym == "closedir")
-        refuse("'" + sym + "', which the VM has only on a POSIX host");
+    static const char *const names[] = {"mkdir", "rmdir", "unlink", "opendir", "readdir", "closedir", "sysconf", "stat",
+                                        "glob", "globfree", "posix_spawn", "posix_spawnp", "waitpid", "realpath", "getcwd"};
+    for (const char *n : names) if (sym == n) refuse("'" + sym + "', which the VM has only on a POSIX host");
     (void)args; (void)ret;
     return false;
 #else
@@ -588,6 +614,68 @@ bool Machine::posix(const std::string &sym, const std::vector<std::uint64_t> &ar
         ret = dirBuf[k];
         return true;
     } else if (sym == "closedir") { need(1); const std::size_t k = dir(args[0]); r = ::closedir(static_cast<DIR *>(dirs[k])); dirs[k] = nullptr; }
+    else if (sym == "sysconf") { need(1); const long v = ::sysconf(static_cast<int>(sext(args[0], 4))); if (v == -1) setErrno(errno); ret = static_cast<std::uint64_t>(static_cast<long long>(v)); return true; }
+    else if (sym == "stat") {
+        need(2); struct stat st;
+        std::memset(&st, 0, sizeof st);
+        r = ::stat(cString(args[0]).c_str(), &st);
+        if (r == 0) std::memcpy(at(args[1], sizeof st), &st, sizeof st);
+    } else if (sym == "glob") {     // the paths copied into memory; the host's glob_t with the copy's vector in it
+        need(4); if (args[1] != 0 || args[2] != 0) refuse("glob with flags or an error function");
+        glob_t g;
+        std::memset(&g, 0, sizeof g);
+        const int found = ::glob(cString(args[0]).c_str(), 0, nullptr, &g);
+        std::uint64_t v = 0;
+        if (g.gl_pathc != 0) v = allocate(8 * (static_cast<std::uint64_t>(g.gl_pathc) + 1));
+        for (std::size_t n = 0; n < static_cast<std::size_t>(g.gl_pathc); n++) {
+            const std::string s = g.gl_pathv[n];
+            const std::uint64_t p = allocate(s.size() + 1);
+            std::memcpy(at(p, s.size() + 1), s.c_str(), s.size() + 1);
+            store(v + 8 * n, 8, p);
+        }
+        if (v != 0) store(v + 8 * static_cast<std::uint64_t>(g.gl_pathc), 8, 0);
+        glob_t copy = g;
+        copy.gl_pathv = nullptr;
+        std::memcpy(at(args[3], sizeof copy), &copy, sizeof copy);
+        store(args[3] + offsetof(glob_t, gl_pathv), 8, v);
+        ::globfree(&g);
+        ret = mask(static_cast<std::uint64_t>(found), 4);
+        return true;
+    } else if (sym == "globfree") ret = 0;
+    else if (sym == "posix_spawn" || sym == "posix_spawnp") {     // the host's own process, its arguments read from memory
+        need(6); if (args[2] != 0 || args[3] != 0) refuse(sym + " with file actions or attributes");
+        std::vector<std::string> av = strings(args[4]), ev = strings(args[5]);
+        std::vector<char *> ap, ep;
+        for (std::size_t n = 0; n < av.size(); n++) ap.push_back(&av[n][0]);
+        for (std::size_t n = 0; n < ev.size(); n++) ep.push_back(&ev[n][0]);
+        ap.push_back(nullptr);
+        ep.push_back(nullptr);
+        std::fflush(stdout);
+        pid_t pid = 0;
+        const std::string path = cString(args[1]);
+        const int made = sym == "posix_spawn" ? ::posix_spawn(&pid, path.c_str(), nullptr, nullptr, ap.data(), ep.data())
+                                              : ::posix_spawnp(&pid, path.c_str(), nullptr, nullptr, ap.data(), ep.data());
+        if (args[0] != 0) store(args[0], 4, static_cast<std::uint64_t>(static_cast<unsigned>(pid)));
+        ret = mask(static_cast<std::uint64_t>(made), 4);
+        return true;
+    } else if (sym == "waitpid") {
+        need(3); int status = 0;
+        r = static_cast<int>(::waitpid(static_cast<pid_t>(sext(args[0], 4)), &status, static_cast<int>(sext(args[2], 4))));
+        if (r != -1 && args[1] != 0) store(args[1], 4, static_cast<std::uint64_t>(static_cast<unsigned>(status)));
+        if (r == -1) setErrno(errno);
+        ret = mask(static_cast<std::uint64_t>(r), 4);
+        return true;
+    } else if (sym == "realpath" || sym == "getcwd") {     // a path into the buffer given, or one allocated where none is
+        need(2); std::vector<char> buf(8192, 0);
+        const bool ok = sym == "realpath" ? ::realpath(cString(args[0]).c_str(), buf.data()) != nullptr
+                                          : ::getcwd(buf.data(), args[1] == 0 || args[1] > buf.size() ? buf.size() : static_cast<std::size_t>(args[1])) != nullptr;
+        if (!ok) { setErrno(errno); ret = 0; return true; }
+        const std::size_t len = std::strlen(buf.data()) + 1;
+        const std::uint64_t to = sym == "realpath" ? args[1] : args[0];
+        ret = to != 0 ? to : allocate(len);
+        std::memcpy(at(ret, len), buf.data(), len);
+        return true;
+    }
     else return false;
     if (r != 0) setErrno(errno);
     ret = mask(static_cast<std::uint64_t>(r), 4);
@@ -603,8 +691,16 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "sprintf") {
         need(2); const std::string s = format(args, kinds, 2);
         std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = s.size();
-    } else if (sym == "malloc" || sym == "_Znwm" || sym == "_Znam") {
-        need(1); if (!fits(args[0])) refuse("an allocation past the VM's heap (null or std::bad_alloc)");
+    } else if (sym == "malloc") { need(1); if (fits(args[0])) ret = allocate(args[0]); else { setErrno(ENOMEM); ret = 0; } }
+    else if (sym == "_Znwm" || sym == "_Znam") {     // [new.delete.single]/3: the handler until it clears itself, then bad_alloc
+        need(1);
+        while (!fits(args[0]) && newHandler != 0) {
+            const int h = funcIndex(newHandler, img.functions.size());
+            if (h < 0) trap("a new_handler that is not a function");
+            std::size_t thrown = 0;
+            if (escapes(h, thrown, nullptr, nullptr)) { raise(thrown, true); return true; }
+        }
+        if (!fits(args[0])) { throwRuntime("St9bad_alloc"); return true; }
         ret = allocate(args[0]);
     }
     else if (sym == "calloc") { need(2); ret = allocate(args[0] * args[1]); }
@@ -621,6 +717,10 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "strchr") {
         need(2); const std::string s = cString(args[0]); const char c = static_cast<char>(args[1] & 0xff);
         const std::size_t p = c == 0 ? s.size() : s.find(c);
+        ret = p == std::string::npos ? 0 : args[0] + p;
+    } else if (sym == "strrchr") {
+        need(2); const std::string s = cString(args[0]); const char c = static_cast<char>(args[1] & 0xff);
+        const std::size_t p = c == 0 ? s.size() : s.rfind(c);
         ret = p == std::string::npos ? 0 : args[0] + p;
     } else if (sym == "strlen") { need(1); ret = cString(args[0]).size(); }
     else if (sym == "strcmp") { need(2); const int c = std::strcmp(cString(args[0]).c_str(), cString(args[1]).c_str()); ret = mask(static_cast<std::uint64_t>(c < 0 ? -1 : c > 0), 4); }
@@ -700,7 +800,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
             const int h = funcIndex(newHandler, img.functions.size());
             if (h < 0) trap("a new_handler that is not a function");
             std::size_t thrown = 0;
-            if (escapes(h, thrown)) refuse("a new_handler that throws, under a nothrow new");
+            if (escapes(h, thrown, nullptr, nullptr)) refuse("a new_handler that throws, under a nothrow new");
         }
         ret = fits(args[0]) ? allocate(args[0]) : 0;
     }
@@ -708,12 +808,14 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZNSt9exceptionD1Ev" || sym == "_ZNSt9exceptionD2Ev" || sym == "_ZNSt9exceptionD0Ev") ret = 0;
     else if (sym == "_ZNSt8bad_castD1Ev" || sym == "_ZNSt8bad_castD2Ev" || sym == "_ZNSt8bad_castD0Ev") ret = 0;
     else if (sym == "_ZNSt13bad_exceptionD1Ev" || sym == "_ZNSt13bad_exceptionD2Ev" || sym == "_ZNSt13bad_exceptionD0Ev") ret = 0;
-    else if (sym == "_ZNKSt9exception4whatEv" || sym == "_ZNKSt8bad_cast4whatEv" || sym == "_ZNKSt13bad_exception4whatEv") {     // libstdc++'s answers
-        const int which = sym[6] == '8' ? 1 : sym[6] == '1' ? 2 : 0;
-        static const char *const what[] = {"std::exception", "std::bad_cast", "std::bad_exception"};
-        if (whatAt.empty()) whatAt.assign(3, 0);
-        std::uint64_t &held = whatAt[static_cast<std::size_t>(which)];
-        if (held == 0) { held = allocate(24); std::memcpy(at(held, std::strlen(what[which]) + 1), what[which], std::strlen(what[which]) + 1); }
+    else if (sym == "_ZNSt9bad_allocD1Ev" || sym == "_ZNSt9bad_allocD2Ev" || sym == "_ZNSt9bad_allocD0Ev") ret = 0;
+    else if (sym == "_ZNSt20bad_array_new_lengthD1Ev" || sym == "_ZNSt20bad_array_new_lengthD2Ev" || sym == "_ZNSt20bad_array_new_lengthD0Ev") ret = 0;
+    else if (whatOf(sym) < 5) {     // libstdc++'s answers
+        static const char *const what[] = {"std::exception", "std::bad_cast", "std::bad_exception", "std::bad_alloc", "std::bad_array_new_length"};
+        const std::size_t which = whatOf(sym);
+        if (whatAt.empty()) whatAt.assign(5, 0);
+        std::uint64_t &held = whatAt[which];
+        if (held == 0) { held = allocate(32); std::memcpy(at(held, std::strlen(what[which]) + 1), what[which], std::strlen(what[which]) + 1); }
         ret = held;
     } else if (sym == "__errno_location") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
     else if (sym == "fopen") {     // the host's own file, as the host-built program opens it
@@ -800,7 +902,68 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "__dynamic_cast") { need(3); ret = dynamicCast(args[0], args[2]); }
     else if (ctype(sym, args, ret)) {}
     else if (posix(sym, args, ret)) {}
+    else if (threads(sym, args, ret)) {}
     else return false;
+    return true;
+}
+
+// pthreads on one thread: a created thread runs to its end inside pthread_create, as a join at once would have it, with
+// its thread_locals fresh from the image and its own exit handlers; a mutex locked while held would wait for ever there.
+bool Machine::threads(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
+    auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
+    std::size_t k = 0;
+    if (sym.compare(0, 14, "pthread_mutex_") == 0) { need(1); while (k < held.size() && held[k] != args[0]) k++; }
+    const bool locked = k < held.size();
+    if (sym == "pthread_mutex_init" || sym == "pthread_mutex_destroy" || sym == "pthread_mutex_unlock") { if (locked) held.erase(held.begin() + static_cast<long>(k)); ret = 0; }
+    else if (sym == "pthread_mutex_lock") { if (locked) refuse("a mutex locked while it is held (the VM is one thread)"); held.push_back(args[0]); ret = 0; }
+    else if (sym == "pthread_mutex_trylock") { if (!locked) held.push_back(args[0]); ret = locked ? 16 : 0; }     // EBUSY on Linux and macOS
+    else if (sym == "pthread_attr_init" || sym == "pthread_attr_setstacksize" || sym == "pthread_attr_destroy" || sym == "pthread_detach") ret = 0;
+    else if (sym == "pthread_self") ret = self;
+    else if (sym == "pthread_create") {
+        need(4); if (img.threadLocals && img.tls.empty()) refuse("pthread_create where a thread_local has no place the VM knows");
+        const int f = funcIndex(args[2], img.functions.size());
+        if (f < 0) trap("a thread's start that is not a function");
+        const std::uint64_t id = 2 + ended.size(), had = self;
+        ended.push_back(std::make_pair(id, 0ULL));
+        const std::size_t slot = ended.size() - 1;
+        long long lo = 0, hi = 0;     // the thread's copy of the span main's thread_locals take, fresh from the image
+        for (const std::pair<long long, long long> &t : img.tls) {
+            if (lo == 0 || t.first < lo) lo = t.first;
+            if (t.first + t.second > hi) hi = t.first + t.second;
+        }
+        const long long shiftHad = tlsShift;
+        if (hi > lo) {
+            const std::uint64_t copy = allocate(static_cast<std::uint64_t>(hi - lo));
+            std::memcpy(at(copy, static_cast<std::uint64_t>(hi - lo)), &img.data[static_cast<std::size_t>(lo - kDataBase)], static_cast<std::size_t>(hi - lo));
+            tlsShift = static_cast<long long>(copy) - lo;
+        }
+        std::vector<std::pair<std::uint64_t, std::uint64_t> > creatorExits;
+        creatorExits.swap(threadExits);
+        self = id;
+        std::size_t thrown = 0;
+        std::uint64_t r = 0;
+        if (escapes(f, thrown, &args[3], &r)) terminate("an exception out of a thread's start");
+        while (!threadExits.empty()) {     // [basic.start.term]/1: the thread's own thread_locals, last made first gone
+            const std::pair<std::uint64_t, std::uint64_t> e = threadExits.back();
+            threadExits.pop_back();
+            const int handler = funcIndex(e.first, img.functions.size());
+            if (handler < 0) trap("an exit handler that is not a function");
+            const std::uint64_t a = e.second & ~(1ULL << 63);
+            if (escapes(handler, thrown, (e.second >> 63) != 0 ? &a : nullptr, nullptr)) terminate("an exception out of a thread_local's destructor");
+        }
+        threadExits.swap(creatorExits);
+        tlsShift = shiftHad;
+        self = had;
+        ended[slot].second = r;
+        store(args[0], 8, id);
+        ret = 0;
+    } else if (sym == "pthread_join") {
+        need(1); std::size_t n = 0;
+        while (n < ended.size() && ended[n].first != args[0]) n++;
+        if (n == ended.size()) refuse("pthread_join of a thread pthread_create did not make");
+        if (args.size() > 1 && args[1] != 0) store(args[1], 8, ended[n].second);
+        ret = 0;
+    } else return false;
     return true;
 }
 
@@ -834,6 +997,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         const VInst &i = f.code[static_cast<std::size_t>(fr.pc++)];
         std::vector<std::uint64_t> &r = fr.regs;
         switch (i.op) {
+        case VOp::TlsConst: r[i.a] = static_cast<std::uint64_t>(i.imm + tlsShift); break;
         case VOp::Const: r[i.a] = i.w == 8 ? static_cast<std::uint64_t>(i.imm) : mask(static_cast<std::uint64_t>(i.imm), i.w); break;
         case VOp::FrameAddr: r[i.a] = static_cast<std::uint64_t>(fr.base + i.imm); break;
         case VOp::Load: {

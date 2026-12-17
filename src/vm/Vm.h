@@ -25,7 +25,7 @@ inline int funcIndex(std::uint64_t p, std::size_t count) {
 enum class VOp : std::uint8_t {
     Const, FrameAddr, Load, Store, Memcpy, Memset, Copy, Bin, ICmp, FCmp, FBin, FNeg, Neg, Not,
     Trunc, SExt, FToI, IToF, FTrunc, AddImm, Select, CondJump, Switch, Edge, Call, CallInd, Ret, RetVoid, Refuse, Trap,
-    VaStart, VaArg
+    VaStart, VaArg, TlsConst
 };
 
 // One instruction: registers a, b, c; `w` an operand's width in bytes, `fl` a float's width, `op2` the ir::Op or ir::Cmp.
@@ -77,6 +77,8 @@ struct Image {
     std::vector<int> inits;                  // each unit's dynamic initialisation, in the units' order
     int word = 8;
     bool vaListArray = false;                // System V's va_list, an array of one tag: a call passes its address
+    bool threadLocals = false;               // a thread_local is read through its wrapper or its address
+    std::vector<std::pair<long long, long long> > tls;     // each thread_local's address and size: a thread's own copy
     std::string refused;                    // the image could not be made at all, and why
     // The C++ runtime's data the unit names and does not define (a type_info's vtable, a builtin's type_info): stubs, by symbol.
     std::vector<std::pair<std::string, std::uint64_t> > stubs;
