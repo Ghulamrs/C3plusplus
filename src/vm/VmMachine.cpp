@@ -145,7 +145,7 @@ private:
     std::vector<std::uint64_t> dirBuf;
     bool posix(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
     bool threads(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
-    std::vector<std::uint64_t> held;                 // the mutexes locked now
+    std::vector<std::uint64_t> mutexesHeld;                 // the mutexes locked now
     std::vector<std::pair<std::uint64_t, std::uint64_t> > ended;     // each thread run: its id and its start's result
     std::uint64_t self = 1;                          // the running thread's id, main's 1
     long long tlsShift = 0;                          // the running thread's thread_locals: main's place plus this
@@ -912,11 +912,11 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
 bool Machine::threads(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
     auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
     std::size_t k = 0;
-    if (sym.compare(0, 14, "pthread_mutex_") == 0) { need(1); while (k < held.size() && held[k] != args[0]) k++; }
-    const bool locked = k < held.size();
-    if (sym == "pthread_mutex_init" || sym == "pthread_mutex_destroy" || sym == "pthread_mutex_unlock") { if (locked) held.erase(held.begin() + static_cast<long>(k)); ret = 0; }
-    else if (sym == "pthread_mutex_lock") { if (locked) refuse("a mutex locked while it is held (the VM is one thread)"); held.push_back(args[0]); ret = 0; }
-    else if (sym == "pthread_mutex_trylock") { if (!locked) held.push_back(args[0]); ret = locked ? 16 : 0; }     // EBUSY on Linux and macOS
+    if (sym.compare(0, 14, "pthread_mutex_") == 0) { need(1); while (k < mutexesHeld.size() && mutexesHeld[k] != args[0]) k++; }
+    const bool locked = k < mutexesHeld.size();
+    if (sym == "pthread_mutex_init" || sym == "pthread_mutex_destroy" || sym == "pthread_mutex_unlock") { if (locked) mutexesHeld.erase(mutexesHeld.begin() + static_cast<long>(k)); ret = 0; }
+    else if (sym == "pthread_mutex_lock") { if (locked) refuse("a mutex locked while it is held (the VM is one thread)"); mutexesHeld.push_back(args[0]); ret = 0; }
+    else if (sym == "pthread_mutex_trylock") { if (!locked) mutexesHeld.push_back(args[0]); ret = locked ? 16 : 0; }     // EBUSY on Linux and macOS
     else if (sym == "pthread_attr_init" || sym == "pthread_attr_setstacksize" || sym == "pthread_attr_destroy" || sym == "pthread_detach") ret = 0;
     else if (sym == "pthread_self") ret = self;
     else if (sym == "pthread_create") {
