@@ -5135,12 +5135,19 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Signature *dc = u != nullptr && n.count == 0 ? p_.classes_.defaultConstructorOf(u) : nullptr;
                 const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && dc->params.empty())) && !u->isArray() &&
                                    p_.constructedClass(*m) != nullptr;
-                // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes
+                // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes, or moved
+                // from one by a static_cast to its rvalue reference (pair's `second(static_cast<T2 &&>(b))`)
                 const syntax::NodeId a = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = a.valid() ? p_.resolutions_.find(a.v) : p_.resolutions_.end();
-                const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && r != p_.resolutions_.end() &&
-                                    p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local && r->second.type != nullptr &&
-                                    boundTo(need(s, r->second.type).type) == u;
+                const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator moveCast =
+                    a.valid() && p_.syntaxTree_.node(a).kind == Kind::Cast && p_.syntaxTree_.node(a).count == 1 ? p_.refCastTypes_.find(a.v) : p_.refCastTypes_.end();
+                const bool moved = moveCast != p_.refCastTypes_.end() && castUnder(s, moveCast->second).first->unqualified() == u;
+                const syntax::NodeId copiedFrom = moved ? p_.syntaxTree_.child(a, 0) : a;
+                std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator rc = r;
+                if (moved) rc = p_.resolutions_.find(copiedFrom.v);
+                const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && rc != p_.resolutions_.end() &&
+                                    p_.syntaxTree_.node(copiedFrom).kind == Kind::Name && rc->second.what == Parser::Resolved::Local &&
+                                    rc->second.type != nullptr && boundTo(need(s, rc->second.type).type) == u;
                 // or such a class copied from a member of a local or parameter, `: h_(o.h_)` (__hash_table's copy), as memberInits copies it
                 bool fromMember = false;
                 if (u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && a.valid() && p_.syntaxTree_.node(a).kind == Kind::Member &&

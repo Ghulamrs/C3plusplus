@@ -342,3 +342,5 @@ template-subst-member-template-this-call x86_64-linux 8 member template: substit
 template-subst-member-template-this-call x86_64-windows 8 member template: substituted with no replay
 template-subst-pair-of-pairs-less x86_64-linux 5 substituted with no replay
 template-subst-pair-of-pairs-less x86_64-windows 5 substituted with no replay
+template-subst-meminit-moved-aggregate x86_64-linux 1 member: substituted with no replay
+template-subst-meminit-moved-aggregate x86_64-windows 1 member: substituted with no replay
