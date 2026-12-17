@@ -61,6 +61,8 @@ struct Translator {
     }
 
     void layData();
+    void layThrows();
+    long long descriptorAt(const std::string &sym);
     void layInit();
     void body(const ir::Function &f, VFunc &out);
     long long stub(const std::string &sym);
@@ -188,6 +190,43 @@ void Translator::layData() {
     }
 }
 
+// A Microsoft type descriptor's identity: eight bytes of data of its own, one per name across the units.
+long long Translator::descriptorAt(const std::string &sym) {
+    std::map<std::string, long long>::const_iterator it = dataAt.find(sym);
+    if (it != dataAt.end()) return it->second;
+    std::vector<std::uint8_t> &d = img.data;
+    while (d.size() % 8 != 0) d.push_back(0);
+    const long long at = kDataBase + static_cast<long long>(d.size());
+    d.resize(d.size() + 8, 0);
+    return dataAt[sym] = at;
+}
+
+// Each ThrowInfo `_TI...` in the VM's own shape (Machine::msThrown reads it): const 4, count 4, destructor 8, then per
+// catchable type its descriptor 8, simple 4, mdisp 4, size 8, copy constructor 8.
+void Translator::layThrows() {
+    for (const MicrosoftThrow &n : m->data.msThrows) {
+        for (const MicrosoftThrow::Catchable &c : n.catchables) descriptorAt(c.descriptor);
+        if (!n.thrown || dataAt.count(n.info) != 0) continue;
+        std::vector<std::uint8_t> &d = img.data;
+        while (d.size() % 8 != 0) d.push_back(0);
+        const long long at = kDataBase + static_cast<long long>(d.size()), base = at - kDataBase;
+        d.resize(d.size() + 16 + 32 * n.catchables.size(), 0);
+        put(d, base, 4, n.isConst ? 1 : 0);
+        put(d, base + 4, 4, n.catchables.size());
+        if (!n.destructor.empty()) put(d, base + 8, 8, funcAddress(function(n.destructor)));
+        for (std::size_t k = 0; k < n.catchables.size(); k++) {
+            const MicrosoftThrow::Catchable &c = n.catchables[k];
+            const long long e = base + 16 + 32 * static_cast<long long>(k);
+            put(d, e, 8, static_cast<unsigned long long>(descriptorAt(c.descriptor)));
+            put(d, e + 8, 4, c.simple ? 1 : 0);
+            put(d, e + 12, 4, static_cast<unsigned long long>(static_cast<unsigned>(c.mdisp)));
+            put(d, e + 16, 8, static_cast<unsigned long long>(c.size));
+            if (!c.copyCtor.empty()) put(d, e + 24, 8, funcAddress(function(c.copyCtor)));
+        }
+        dataAt[n.info] = at;
+    }
+}
+
 // Each global's pieces, once every unit's data is laid: one unit may name another's.
 void Translator::layInit() {
     std::vector<std::uint8_t> &d = img.data;
@@ -256,9 +295,54 @@ void Translator::body(const ir::Function &f, VFunc &out) {
     };
     // Each Itanium landing pad: its catchpad's or cleanuppad's chain, which the unwinder reads to choose the selector.
     std::map<std::uint32_t, int> padOf;
+    const bool ms = target.microsoftNames();
+    std::map<std::uint32_t, std::uint32_t> handlerOf, dispatchUp;     // a handler block's dispatch; a dispatch's enclosing block
+    auto firstOf = [&](const ir::Block &blk) { return blk.insts.empty() ? nullptr : &f.inst(blk.insts[0]); };
+    for (const ir::BlockId b : f.blocks) {
+        const ir::Block &blk = f.block(b);
+        const ir::Inst *first = firstOf(blk);
+        if (!ms || !blk.pad || first == nullptr || first->op != ir::Op::CatchPad || first->k != -1 || !blk.term.valid()) continue;
+        const ir::Inst &cs = f.inst(blk.term);
+        dispatchUp[b.v] = cs.op == ir::Op::CatchSwitch ? static_cast<std::uint32_t>(cs.k) : 0;
+        for (const ir::Succ &s : cs.succ) handlerOf[s.block.v] = b.v;
+    }
+    // The handler blocks a block sits inside: its funclet's chain, a handler going on through its try's dispatch.
+    auto around = [&](std::uint32_t b) {
+        std::vector<std::uint32_t> out;
+        std::uint32_t at = f.block(ir::BlockId(b)).funclet;
+        for (int n = 0; at != 0 && n < 64; n++) {
+            const std::map<std::uint32_t, std::uint32_t>::const_iterator h = handlerOf.find(at);
+            if (h != handlerOf.end()) { out.push_back(at); at = f.block(ir::BlockId(h->second)).funclet; }
+            else at = f.block(ir::BlockId(at)).funclet;
+        }
+        return out;
+    };
     for (const ir::BlockId b : f.blocks) {
         const ir::Block &blk = f.block(b);
         if (!blk.pad) continue;
+        if (ms) {
+            const ir::Inst *first = firstOf(blk);
+            if (handlerOf.count(b.v) != 0) continue;     // a handler: its dispatch's pad jumps to it
+            Pad p = Pad();
+            p.pc = b.v; p.ms = true; p.cleanup = first != nullptr && first->op == ir::Op::CleanupPad; p.next = -2;
+            if (blk.params.size() == 2) { p.ptr = blk.params[0].v; p.sel = blk.params[1].v; }
+            p.around = around(b.v);
+            if (!p.cleanup && dispatchUp.count(b.v) == 0) p.refused = "exceptions: a Microsoft pad of no shape the VM knows";
+            if (!p.cleanup && p.refused.empty()) {
+                for (const ir::Succ &s : f.inst(blk.term).succ) {
+                    const ir::Inst *hp = firstOf(f.block(s.block));
+                    if (hp == nullptr || hp->op != ir::Op::CatchPad || hp->syms.empty()) { p.refused = "exceptions: a Microsoft handler with no catchpad"; break; }
+                    MsHandler h = MsHandler();
+                    h.block = s.block.v; h.pc = s.block.v; h.bits = static_cast<std::uint8_t>(hp->bits);
+                    h.desc = hp->syms[0].empty() ? 0 : static_cast<std::uint64_t>(descriptorAt(hp->syms[0]));
+                    h.slot = hp->count != 0 ? f.operand(*hp, 0).v : 0;
+                    p.handlers.push_back(h);
+                }
+            }
+            padOf[b.v] = static_cast<int>(out.pads.size());
+            out.pads.push_back(p);
+            continue;
+        }
         Pad p = Pad();
         p.pc = b.v;
         const ir::Inst *first = blk.insts.empty() ? nullptr : &f.inst(blk.insts[0]);
@@ -292,10 +376,22 @@ void Translator::body(const ir::Function &f, VFunc &out) {
         padOf[b.v] = static_cast<int>(out.pads.size());
         out.pads.push_back(p);
     }
+    // A Microsoft pad's block, or a handler's (where that handler unwinds: its try's enclosing pad), as a pad: -1 none.
+    auto resolve = [&](std::uint32_t b) -> long long {
+        for (int n = 0; n < 64; n++) {
+            if (b == 0) return -1;
+            const std::map<std::uint32_t, std::uint32_t>::const_iterator h = handlerOf.find(b);
+            if (h != handlerOf.end()) { b = dispatchUp[h->second]; continue; }
+            const std::map<std::uint32_t, int>::const_iterator p = padOf.find(b);
+            return p == padOf.end() ? -2 : p->second;
+        }
+        return -2;
+    };
+    for (Pad &p : out.pads) if (p.ms && !p.cleanup && p.refused.empty()) p.next = resolve(dispatchUp[static_cast<std::uint32_t>(p.pc)]);
     for (const ir::BlockId b : f.blocks) {
         blockPc[b.v] = static_cast<long long>(out.code.size());
         const ir::Block &blk = f.block(b);
-        if (blk.pad && !out.pads[static_cast<std::size_t>(padOf[b.v])].refused.empty()) { refuse(out.pads[static_cast<std::size_t>(padOf[b.v])].refused); continue; }
+        if (blk.pad && padOf.count(b.v) != 0 && !out.pads[static_cast<std::size_t>(padOf[b.v])].refused.empty()) { refuse(out.pads[static_cast<std::size_t>(padOf[b.v])].refused); continue; }
         std::vector<ir::InstId> all = blk.insts;
         if (blk.term.valid() && (all.empty() || all.back().v != blk.term.v)) all.push_back(blk.term);
         for (const ir::InstId id : all) {
@@ -435,6 +531,19 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 break;
             case ir::Op::Unreachable: case ir::Op::Trap: v.op = VOp::Trap; break;
             case ir::Op::CatchPad: case ir::Op::CleanupPad: continue;     // the unwinder reads them (padOf)
+            case ir::Op::CatchRet:
+                if (!ms || i.succ.empty()) { refuse("exceptions: a catchret off the Microsoft shape"); continue; }
+                v.op = VOp::CatchRet; v.imm = edge(i.succ[0]);
+                break;
+            case ir::Op::CleanupRet: {     // ends its cleanup's funclet: the unwinding goes on at the pad it names
+                const ir::Inst *head = firstOf(blk);
+                const std::uint32_t owner = blk.pad && head != nullptr && head->op == ir::Op::CleanupPad ? b.v : blk.funclet;
+                if (!ms || padOf.count(owner) == 0) { refuse("exceptions: a cleanupret of no cleanup the VM found"); continue; }
+                v.op = VOp::CleanupRet;
+                v.imm = !i.succ.empty() ? resolve(i.succ[0].block.v) : i.k > 0 ? resolve(static_cast<std::uint32_t>(i.k)) : -1;
+                out.pads[static_cast<std::size_t>(padOf[owner])].next = v.imm;
+                break;
+            }
             case ir::Op::Call: case ir::Op::Invoke: {
                 const ir::CallInfo &c = f.calls[i.call];
                 if (i.type.valid() && T(i.type).isStructOrUnion()) { refuse("a call returning a class by value"); continue; }
@@ -505,7 +614,10 @@ void Translator::body(const ir::Function &f, VFunc &out) {
         }
     }
     for (EdgeMove &e : out.edges) e.target = blockPc[static_cast<std::uint32_t>(e.target)];
-    for (Pad &p : out.pads) p.pc = blockPc[static_cast<std::uint32_t>(p.pc)];
+    for (Pad &p : out.pads) {
+        p.pc = blockPc[static_cast<std::uint32_t>(p.pc)];
+        for (MsHandler &h : p.handlers) h.pc = blockPc[h.block];
+    }
     out.frameBytes = (out.frameBytes + 15) / 16 * 16;
 }
 
@@ -523,6 +635,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
     for (int u = 0; u < count; u++) {
         t.enter(units[static_cast<std::size_t>(u)], u);
         t.layData();
+        if (target.microsoftNames()) t.layThrows();
         for (const TlsWrapper &w : t.m->data.tlsWrappers)
             if (w.definedHere) t.tlsInit[t.name(w.symbol)] = w.dynamicInit && !t.m->data.tlsInitFunction.empty() ? t.function(t.m->data.tlsInitFunction) : -1;
     }

@@ -25,7 +25,7 @@ inline int funcIndex(std::uint64_t p, std::size_t count) {
 enum class VOp : std::uint8_t {
     Const, FrameAddr, Load, Store, Memcpy, Memset, Copy, Bin, ICmp, FCmp, FBin, FNeg, Neg, Not,
     Trunc, SExt, FToI, IToF, FTrunc, AddImm, Select, CondJump, Switch, Edge, Call, CallInd, Ret, RetVoid, Refuse, Trap,
-    VaStart, VaArg, TlsConst
+    VaStart, VaArg, TlsConst, CatchRet, CleanupRet
 };
 
 // One instruction: registers a, b, c; `w` an operand's width in bytes, `fl` a float's width, `op2` the ir::Op or ir::Cmp.
@@ -49,9 +49,15 @@ struct CallSite {
 // An Itanium landing pad: the registers the exception and the selector arrive in, the chain's type_info addresses (0 for
 // catch (...)) with their selector indices, and whether it lands with no type matched (a cleanup, selector 0).
 // `allowed`: a throw(...) filter's type_infos where its index is below 0, which lands on a type none of them catches.
+// A Microsoft handler: its block and pc, its type descriptor (0 for catch (...)), flags (1 by reference, 2 const), the
+// register holding its catch object's slot (0 for none).
+struct MsHandler { std::uint32_t block; long long pc; std::uint64_t desc; std::uint8_t bits; std::uint32_t slot; };
 struct Pad {
     long long pc; std::uint32_t ptr, sel; std::vector<std::uint64_t> types; std::vector<long long> indices; bool cleanup;
     std::string refused; std::vector<std::vector<std::uint64_t> > allowed;
+    // Microsoft: a try's dispatch (`handlers`) or a cleanup; `next` the pad it goes on to in this frame (-1 the caller,
+    // -2 not found); `around` the handler blocks it sits inside, whose catches stay begun when it lands.
+    bool ms = false; long long next = -1; std::vector<std::uint32_t> around; std::vector<MsHandler> handlers;
 };
 struct EdgeMove { std::vector<std::uint32_t> to, from; long long target; };
 struct SwitchTable { std::vector<long long> values, targets; long long deflt; };

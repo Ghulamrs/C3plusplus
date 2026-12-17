@@ -248,6 +248,21 @@ private:
     void endCatch();
     void unexpected(std::size_t e);
     void throwRuntime(const char *name);
+    // Microsoft's C++ exceptions: each catch begun (its frame, handler block, exception), the exceptions whose cleanup
+    // runs, the stack kept below a frame while a thrown object lives in a popped frame, the handler phase one chose.
+    struct MsCatch { std::size_t frame; std::uint32_t handler; std::size_t exc; };
+    std::vector<MsCatch> msCatches;
+    std::vector<std::size_t> msFlight;
+    long long keep_ = 0;
+    std::vector<long long> excKeep;
+    std::vector<std::pair<std::size_t, long long> > excTarget;     // by exception: the frame and handler pc phase one chose
+    long long callPad(std::size_t k);
+    bool msMatch(std::size_t e, const MsHandler &h, std::uint64_t &entry);
+    void msBuild(std::size_t e, const MsHandler &h, std::uint64_t entry, std::size_t k);
+    void msThrow(std::size_t e);
+    void msUnwind(std::size_t e, std::size_t k, long long idx);
+    void msAbandon(std::size_t k, const std::vector<std::uint32_t> *around);
+    void msEnd(const MsCatch &c, bool abandoned);
     long long scanFile(FILE *f, const std::vector<std::uint64_t> &args, std::size_t from);
     std::size_t exception(std::uint64_t obj) {
         for (std::size_t n = excs.size(); n-- > 0; ) if (excs[n].obj == obj) return n;
@@ -419,6 +434,129 @@ void Machine::endCatch() {
     execute(dtor, std::vector<std::uint64_t>(1, done.obj), std::vector<ArgKind>(1, k));
 }
 
+// The pad of the call frame `k` stands at, -1 for none.
+long long Machine::callPad(std::size_t k) {
+    const VFunc &f = img.functions[static_cast<std::size_t>(frames[k].func)];
+    if (frames[k].pc < 1) return -1;
+    const VInst &i = f.code[static_cast<std::size_t>(frames[k].pc - 1)];
+    return i.op != VOp::Call && i.op != VOp::CallInd ? -1 : f.calls[static_cast<std::size_t>(i.imm)].pad;
+}
+
+// A Microsoft handler takes the exception where its descriptor is one of the ThrowInfo's catchable types (Translator::
+// layThrows) and a const thrown pointer meets a const handler; `entry` the catchable type matched, 0 for catch (...).
+bool Machine::msMatch(std::size_t e, const MsHandler &h, std::uint64_t &entry) {
+    entry = 0;
+    if (h.desc == 0) return true;
+    const std::uint64_t info = excs[e].tinfo, count = load(info + 4, 4);
+    for (std::uint64_t n = 0; n < count; n++) {
+        const std::uint64_t at = info + 16 + 32 * n;
+        if (load(at, 8) != h.desc) continue;
+        if ((load(info, 4) & 1) != 0 && (h.bits & 2) == 0) return false;
+        entry = at;
+        return true;
+    }
+    return false;
+}
+
+// The catch object built in frame k's slot, as the CRT's __BuildCatchObject: a reference's address, a scalar's bytes
+// (a pointer adjusted to its base), a class by its copy constructor or its bytes.
+void Machine::msBuild(std::size_t e, const MsHandler &h, std::uint64_t entry, std::size_t k) {
+    if (h.slot == 0 || entry == 0) return;
+    const std::uint64_t slot = frames[k].regs[h.slot], obj = excs[e].obj;
+    const std::uint64_t disp = static_cast<std::uint64_t>(sext(load(entry + 12, 4), 4)), size = load(entry + 16, 8);
+    if ((h.bits & 1) != 0) { store(slot, 8, obj + disp); return; }
+    if (load(entry + 8, 4) != 0) {
+        std::memmove(at(slot, size), at(obj, size), static_cast<std::size_t>(size));
+        if (size == 8 && load(slot, 8) != 0) store(slot, 8, load(slot, 8) + disp);
+        return;
+    }
+    const int copy = funcIndex(load(entry + 24, 8), img.functions.size());
+    if (load(entry + 24, 8) == 0) { std::memmove(at(slot, size), at(obj + disp, size), static_cast<std::size_t>(size)); return; }
+    if (copy < 0) trap("a copy constructor that is not a function");
+    ArgKind w = ArgKind(); w.w = 8;
+    std::vector<std::uint64_t> a;
+    a.push_back(slot); a.push_back(obj + disp);
+    execute(copy, a, std::vector<ArgKind>(2, w));
+}
+
+// Phase one: the first handler that takes it, frame by frame along each frame's pads; its catch object is built now,
+// before any frame unwinds, as the CRT builds it. Then phase two.
+void Machine::msThrow(std::size_t e) {
+    for (std::size_t k = frames.size(); k-- > floor_; ) {
+        long long idx = callPad(k);
+        for (int n = 0; idx >= 0 && n < 256; n++) {
+            const Pad &p = img.functions[static_cast<std::size_t>(frames[k].func)].pads[static_cast<std::size_t>(idx)];
+            if (!p.refused.empty()) refuse(p.refused);
+            if (!p.ms) refuse("exceptions: a Microsoft throw reaching a pad of the Itanium shape");
+            std::uint64_t entry = 0;
+            for (const MsHandler &h : p.handlers) {
+                if (!msMatch(e, h, entry)) continue;
+                if (excTarget.size() < excs.size()) excTarget.resize(excs.size(), std::make_pair(static_cast<std::size_t>(0), -1LL));
+                excTarget[e] = std::make_pair(k, h.pc);
+                msBuild(e, h, entry, k);
+                msUnwind(e, frames.size() - 1, -3);
+                return;
+            }
+            idx = p.next;
+        }
+        if (idx == -2) refuse("exceptions: a Microsoft pad whose way on the VM did not find");
+    }
+    if (floor_ == escapeFloor_) throw Escaped{e};
+    terminate("exceptions: an exception no handler catches");
+}
+
+// Phase two from frame k at pad `idx` (-3 the frame's call's own): a cleanup lands and runs to its cleanupret, the
+// handler phase one chose lands; frames with neither are popped.
+void Machine::msUnwind(std::size_t e, std::size_t k, long long idx) {
+    for (;; k--) {
+        if (idx == -3) idx = callPad(k);
+        for (int n = 0; idx >= 0 && n < 256; n++) {
+            const Pad &p = img.functions[static_cast<std::size_t>(frames[k].func)].pads[static_cast<std::size_t>(idx)];
+            const MsHandler *chosen = nullptr;
+            for (const MsHandler &h : p.handlers) if (e < excTarget.size() && k == excTarget[e].first && h.pc == excTarget[e].second) chosen = &h;
+            if (p.cleanup || chosen != nullptr) {
+                frames.resize(k + 1);
+                msAbandon(k, &p.around);
+                Frame &fr = frames[k];
+                if (p.ptr != 0) { fr.regs[p.ptr] = excs[e].obj; fr.regs[p.sel] = 0; }
+                fr.pc = chosen != nullptr ? chosen->pc : p.pc;
+                if (chosen != nullptr) { const MsCatch c = {k, chosen->block, e}; msCatches.push_back(c); excs[e].rethrown = false; excTarget[e].second = -1; }
+                else msFlight.push_back(e);
+                unwound = true;
+                return;
+            }
+            idx = p.next;
+        }
+        if (idx == -2) refuse("exceptions: a Microsoft pad whose way on the VM did not find");
+        if (k <= floor_) refuse("exceptions: an exception unwound out of the runtime's own call");
+        idx = -3;
+    }
+}
+
+// The catches an exception leaves as it lands in frame k inside the handlers `around` (null: none), innermost first.
+void Machine::msAbandon(std::size_t k, const std::vector<std::uint32_t> *around) {
+    while (!msCatches.empty()) {
+        const MsCatch c = msCatches.back();
+        bool inside = false;
+        for (std::size_t n = 0; around != nullptr && c.frame == k && n < around->size(); n++) inside = inside || (*around)[n] == c.handler;
+        if (c.frame < k || inside) return;
+        msCatches.pop_back();
+        msEnd(c, true);
+    }
+}
+
+// A catch ended: the thrown object destroyed by the ThrowInfo's destructor, unless it was rethrown and goes on.
+void Machine::msEnd(const MsCatch &c, bool abandoned) {
+    const Exc done = excs[c.exc];
+    if (abandoned && done.rethrown) return;
+    if (!abandoned) keep_ = excKeep[c.exc];
+    if (done.dtor == 0) return;
+    const int dtor = funcIndex(done.dtor, img.functions.size());
+    if (dtor < 0) trap("an exception's destructor that is not a function");
+    ArgKind w = ArgKind(); w.w = 8;
+    execute(dtor, std::vector<std::uint64_t>(1, done.obj), std::vector<ArgKind>(1, w));
+}
+
 // libstdc++'s std::bad_cast or std::bad_exception thrown: an object of one word, its vtable and type_info the image's stubs.
 void Machine::throwRuntime(const char *name) {
     const std::uint64_t vt = img.stub(std::string("_ZTV") + name), ti = img.stub(std::string("_ZTI") + name);
@@ -469,6 +607,7 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
     fr.func = func; fr.pc = 0; fr.result = result; fr.hidden = hidden;
     fr.extra = args.size() > f.params.size() ? 8 * static_cast<long long>(args.size() - f.params.size()) : 0;
     fr.base = frames.empty() ? stackTop : frames.back().base + img.functions[static_cast<std::size_t>(frames.back().func)].frameBytes + frames.back().extra;
+    if (fr.base < keep_) fr.base = keep_;     // a thrown Microsoft object lives in a frame already popped
     fr.base = (fr.base + f.frameAlign - 1) / f.frameAlign * f.frameAlign;
     if (fr.base + f.frameBytes + fr.extra > stackEnd) trap("the stack is exhausted");
     for (std::size_t n = f.params.size(); n < args.size(); n++) {
@@ -815,6 +954,22 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         need(3); const Exc e = {args[0], args[1], args[2], args[0], 0, false};
         excs.push_back(e);
         raise(excs.size() - 1, true);
+    } else if (sym == "_CxxThrowException") {     // (object, ThrowInfo); (0, 0) rethrows the innermost exception caught
+        need(2);
+        if (args[0] == 0 && args[1] == 0) {
+            if (msCatches.empty()) refuse("exceptions: a rethrow with no exception caught (std::terminate)");
+            excs[msCatches.back().exc].rethrown = true;
+            msThrow(msCatches.back().exc);
+        } else {
+            const Exc e = {args[0], args[1], load(args[1] + 8, 8), args[0], 0, false};
+            excs.push_back(e);
+            excKeep.resize(excs.size(), 0);
+            excKeep.back() = keep_;
+            const Frame &top = frames.back();
+            const long long end = top.base + img.functions[static_cast<std::size_t>(top.func)].frameBytes + top.extra;
+            if (end > keep_) keep_ = end;
+            msThrow(excs.size() - 1);
+        }
     } else if (sym == "__cxa_bad_cast") throwRuntime("St8bad_cast");
     else if (sym == "__cxa_call_unexpected") { need(1); unexpected(exception(args[0])); }
     else if (sym == "__cxa_rethrow") {
@@ -1290,6 +1445,31 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             if (i.fl == 4) refuse("va_arg of a float");
             r[i.a] = v;
             store(r[i.b], 8, p + 8);
+            break;
+        }
+        case VOp::CatchRet: {     // the catch ends, its object destroyed, then the edge out
+            if (msCatches.empty() || msCatches.back().frame + 1 != frames.size()) refuse("exceptions: a catchret with no catch of its frame begun");
+            const MsCatch c = msCatches.back();
+            const long long e = i.imm;
+            const std::size_t depthNow = frames.size();
+            msCatches.pop_back();
+            msEnd(c, false);
+            if (frames.size() != depthNow) refuse("exceptions: a thrown object's destructor that did not return");
+            const EdgeMove &m = f.edges[static_cast<std::size_t>(e)];
+            Frame &now = frames.back();
+            std::vector<std::uint64_t> held;
+            for (const std::uint32_t from : m.from) held.push_back(now.regs[from]);
+            for (std::size_t n = 0; n < m.to.size(); n++) now.regs[m.to[n]] = held[n];
+            now.pc = m.target;
+            break;
+        }
+        case VOp::CleanupRet: {     // the cleanup's funclet ends: the exception goes on at the pad it names
+            if (msFlight.empty()) refuse("exceptions: a cleanupret with no exception unwinding");
+            if (i.imm == -2) refuse("exceptions: a cleanupret to a pad the VM did not find");
+            const std::size_t e = msFlight.back();
+            msFlight.pop_back();
+            msUnwind(e, frames.size() - 1, i.imm);
+            unwound = false;
             break;
         }
         case VOp::Refuse: refuse(f.refusals[static_cast<std::size_t>(i.imm)]);
