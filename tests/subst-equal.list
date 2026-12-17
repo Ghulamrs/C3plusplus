@@ -150,3 +150,4 @@ template-subst-pair-of-pairs-less
 template-subst-meminit-moved-aggregate
 template-subst-meminit-member-copy
 template-subst-bound-member-element
+template-subst-local-typedef

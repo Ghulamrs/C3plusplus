@@ -5211,6 +5211,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
             }
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
+            case Kind::Typedef: continue;     // `typedef typename D::rep rep;`: its uses carry the read's type, the lowering lays nothing
             case Kind::Throw:     // `throw E(a)` of a class no binding changes: the read's copy into the exception object (Typer::memberBuilt)
                 if (n.count == 1 && (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) {
                     const std::size_t copy = thrownCopy(id);
