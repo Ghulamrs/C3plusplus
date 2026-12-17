@@ -5150,7 +5150,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                     rc->second.type != nullptr && boundTo(need(s, rc->second.type).type) == u;
                 // or such a class copied from a member of a local or parameter, `: h_(o.h_)` (__hash_table's copy), as memberInits copies it
                 bool fromMember = false;
-                if (u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && a.valid() && p_.syntaxTree_.node(a).kind == Kind::Member &&
+                // or by its copy constructor (pair's `first(p.first)`), which binds that member by reference
+                if (u != nullptr && u->isStructOrUnion() && !m->type->isReference() && a.valid() && p_.syntaxTree_.node(a).kind == Kind::Member &&
                     p_.syntaxTree_.node(a).count == 1) {
                     const std::string &spelt = p_.syntaxTree_.text(a);
                     const bool arrow = spelt.compare(0, 2, "->") == 0;
@@ -5163,8 +5164,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Member *om = ot != nullptr && !p_.dependentType(ot) && ot->unqualified()->isStructOrUnion() && ot->isComplete()
                                        ? ot->unqualified()->findMember(spelt.substr(arrow ? 2 : 1)) : nullptr;
                     fromMember = om != nullptr && om->type != nullptr && !om->type->isReference() && om->type->unqualified() == u &&
-                                 p_.constructedClass(*m) == nullptr;
-                    if (fromMember) assigned.push_back(a.v);     // reached, its bytes copied by the meminit
+                                 (built || p_.constructedClass(*m) == nullptr);
+                    if (fromMember) assigned.push_back(a.v);     // reached, its bytes copied by the meminit or bound by its copy
                 }
                 // or a reference member bound to a local or parameter of its referent's type, its address stored (memberInits)
                 const Type *lt = r != p_.resolutions_.end() && r->second.type != nullptr ? need(s, r->second.type).type : nullptr;

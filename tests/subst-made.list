@@ -344,3 +344,7 @@ template-subst-pair-of-pairs-less x86_64-linux 5 substituted with no replay
 template-subst-pair-of-pairs-less x86_64-windows 5 substituted with no replay
 template-subst-meminit-moved-aggregate x86_64-linux 1 member: substituted with no replay
 template-subst-meminit-moved-aggregate x86_64-windows 1 member: substituted with no replay
+template-subst-meminit-member-copy x86_64-linux 29 member: substituted with no replay
+template-subst-meminit-member-copy x86_64-linux 1 member template: substituted with no replay
+template-subst-meminit-member-copy x86_64-windows 29 member: substituted with no replay
+template-subst-meminit-member-copy x86_64-windows 1 member template: substituted with no replay
