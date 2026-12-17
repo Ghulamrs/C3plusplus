@@ -6104,3 +6104,13 @@ layout x4, return-virtual-base-reference); no Windows ceiling recorded. `--healt
 on Windows, W150 on a virtual function is info, the 23 sample rows accounted (2 agree, 20 unreachable, 1 owed to
 src/parser) (m8-health9, doc-cxx3/M8-PLAN-health.md). Pre-gate: identical 0 differ on four targets plain and subst;
 census falling back 2,134 -> 2,135. winpass 39/17/17 minutes (w93 59/39/39).
+
+**m8-w95's wave landed, 2026-12-18** (gate m8w95g at 00d3b7db against main 003449df: 40 passed, 0 failed, wall 81
+minutes; 15 wave-expected rows: virtual-base-static-objects, new, on four targets, and return-virtual-base-reference
+x86_64-windows, the most-derived flag). `-run` (M8.7) on the x86_64-windows target: wrong answers 5 -> 0, equal 974 ->
+1,119 of 1,148 runnable - Microsoft data member pointers at their own width, the Windows CRT natives (_Init_thread_*,
+__acrt_iob_func, _purecall, set_terminate, new handlers, __tls_init once a thread), and Microsoft C++ exceptions
+(_CxxThrowException, throw-info matching, catch objects, cleanup and catch pads, rethrow, terminate on a throwing
+destructor during unwinding and on leaving a noexcept function) (m8-vm10, m8-vm11, doc-cxx3/M8-PLAN-vm.md); x86_64-linux
+unchanged at 1,175 of 1,176, differ 0. src/ir: cl's most-derived flag on a static object's constructor (m8-irvb).
+Pre-gate: identical only those 15 rows; census falling back 2,135. winpass 41/16/16 minutes. wave-expected emptied.

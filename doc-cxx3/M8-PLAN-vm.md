@@ -275,3 +275,11 @@ runnable, 0 wrong** (1015 at vm10); `_CxxThrowException` no longer refused. x86_
   Block::funclet, which for a pad inside a handler seems not to name it - refused, never answered); __std_exception_copy
   5, __RTtypeid 2, __RTDynamicCast/__RTCastToVoid 1 each, QueryPerformanceCounter 2, a tail of single Windows calls; the
   src/ir most-derived-flag defect (m8vm10).
+
+**m8-irvb, 2026-12-18 (landed in w95)**: the lowering of a static object's constructor passes cl's most-derived flag on
+x86_64-windows - a global (edx=1), a global with arguments (r8d=1), a static local (r8d=1), a global array's elements
+(through ??_J); a global array of a class with a virtual base, refused on every target before, builds. New case
+virtual-base-static-objects runs natively on winride in both spellings as cl's build does. Emit: one file changed,
+return-virtual-base-reference.x86_64-windows (the flag before ??0W) - the case -run refuses by name may be un-refused.
+Left, refused by name: `const W &r = W(3)` (constructedClass/destroyedClass exclude a virtual base) and a local array of
+such a class (the flag is in place for it).
