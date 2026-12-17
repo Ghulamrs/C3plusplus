@@ -1,8 +1,8 @@
 #!/bin/sh
 # winbuild.sh <tree> <name>: ship a git tree's tracked files to <work>\<name> on the Windows box and build cxx3-msvc.exe
 # there (msvc\build.cmd, cl /W4 /WX) under /affinity 3FF; prints cl's warnings and errors. Capped at 9 minutes.
-# WINDOWS_BOX (default windows) and CXX1_WINDOWS_WORK (default C:\Users\GRA\work) name the box and its folder.
-T=$1; N=$2; B=${WINDOWS_BOX:-windows}; W=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; WF=$(printf '%s' "$W" | tr '\\' '/')
+# WINDOWS_BOX (default winride) and CXX1_WINDOWS_WORK (default C:\Users\GRA\work) name the box and its folder.
+T=$1; N=$2; B=${WINDOWS_BOX:-winride}; W=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; WF=$(printf '%s' "$W" | tr '\\' '/')
 L=$(mktemp -d); trap 'rm -rf "$L"' EXIT
 (cd "$T" && git ls-files -z | COPYFILE_DISABLE=1 tar --null -T - -czf "$L/t.tgz") || exit 1   # one tar: xargs split the list
 scp -q -o BatchMode=yes "$L/t.tgz" "$B:$WF/wb-$N.tgz" || exit 1

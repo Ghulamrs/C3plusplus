@@ -9,7 +9,7 @@ REM Run it by its full path and with NO `cmd /c` in front - the ssh shell on
 REM that box is already cmd, and the prefix nests one inside the other, strips
 REM the outer quotes, and leaks a quote into %1.
 REM
-REM     ssh windows "C:\Users\GRA\source\Compiler-Cpp\msvc\build.cmd"
+REM     ssh winride "C:\Users\GRA\source\Compiler-Cpp\msvc\build.cmd"
 REM
 REM compat\ goes on the include path ahead of everything so that <unistd.h>
 REM resolves to the three-line shim beside this file and nothing in src\ has

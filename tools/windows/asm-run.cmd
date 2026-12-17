@@ -10,8 +10,8 @@ rem  fifteen-second one while the Microsoft unwind schedule was being measured.
 rem
 rem  From the Mac:
 rem    ./cxx3.exe -S -arch x86_64-windows p.cpp -o p.asm
-rem    scp p.asm windows:C:/Users/GRA/work/fast/
-rem    ssh windows "C:\Users\GRA\work\fast\asm-run.cmd p"
+rem    scp p.asm winride:C:/Users/GRA/work/fast/
+rem    ssh winride "C:\Users\GRA\work\fast\asm-run.cmd p"
 rem
 rem  Use verify-three for the suites and before committing; use this while
 rem  chasing one answer.

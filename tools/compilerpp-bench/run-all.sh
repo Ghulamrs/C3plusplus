@@ -15,7 +15,7 @@ ROOT=$(cd "$HERE/../.." && pwd)
 CXXSRC=${CXXSRC:-$ROOT/../Compiler++/Compiler++}
 LINUX_BOX=${LINUX_BOX:-ec2-user@52.202.164.123}
 LINUX_KEY=${LINUX_KEY:-$HOME/Documents/Claude/myMorningWalk.pem}
-WIN_BOX=${WIN_BOX:-windows}
+WIN_BOX=${WIN_BOX:-winride}
 N=${N:-2000}
 [ -f "$CXXSRC/main.cpp" ] || { echo "run-all.sh: no Compiler++ sources at $CXXSRC - set CXXSRC"; exit 2; }
 

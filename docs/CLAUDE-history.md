@@ -15644,3 +15644,10 @@ and tms6747 at -O0 and -O2: 0 reports. This container's g++ 13.3 refuses `Masm.c
 the warning is not this change's.
 Measured again over the merge with c3-on-w89's e7c81e0b (77 later commits): identical.sh against e7c81e0b's binary 11,925 and
 7,950 compared, 0 differ; the UBSan build over its 1,710 cases on the four targets, 0 reports.
+
+## The Windows box is `ssh winride`, 2026-12-17
+
+The user's SSH alias for the Windows box (`xrotrxt@192.168.100.84`) is `winride`, not `windows`. Every script's
+default box (`WINDOWS_BOX`, `WIN_BOX`, o2run's `host`) and the usage lines in `msvc/build.cmd`, `ide/build-vs.cmd`
+and `tools/windows/*-run.cmd` now say `winride`; `WINDOWS_BOX=windows` still reaches a box under the old name.
+The box role `windows` (o2run's keys, verify-three's leg name) and the sections above are unchanged.

@@ -30,7 +30,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 KEY=${CXX1_LINUX_KEY:-$HOME/Documents/Claude/myMorningWalk.pem}
 LINUX=${CXX1_LINUX:-ec2-user@52.202.164.123}
-WINDOWS=${WINDOWS_BOX:-windows}
+WINDOWS=${WINDOWS_BOX:-winride}
 WREMOTE='C:\Users\GRA\work\c6747-run'
 LREMOTE='c6747-run'
 BOXES="windows-ccs74-vm windows-ccs55 linux-ccs55 windows-ccs55-cpp11 linux-ccs55-cpp11"

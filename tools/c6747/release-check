@@ -28,7 +28,7 @@
 #   ASM6X_WIN=... VM6747_WIN=... tools/c6747/release-check   (and a tree at 2a09fe6)
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-WINDOWS=${WINDOWS_BOX:-windows}
+WINDOWS=${WINDOWS_BOX:-winride}
 WTREE='C:\Users\GRA\work\release-check-tree'
 ASM6X_WIN=${ASM6X_WIN:-'C:\Users\GRA\work\ti6x\ASM6x\build\ASM6x.exe'}
 VM6747_WIN=${VM6747_WIN:-'C:\Users\GRA\work\ti6x\VM6747\vm6747.exe'}
