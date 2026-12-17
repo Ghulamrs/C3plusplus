@@ -127,8 +127,8 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
         src_.fail(mt.pos, std::string("a ") + (mt.isConstructor ? "constructor template" :
                           "member function template of a class template") + " declared inside "
                           "its class must be defined there too - an out-of-line one is not supported yet");
-    // Declared only: the definition at namespace scope fills it in, and lacks this `static`.
-    for (std::size_t i = mt.afterParams; !mt.defined && !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
+    // Its `static`, which a definition at namespace scope does not repeat.
+    for (std::size_t i = mt.afterParams; !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
         if (tokens_[i].is("static")) mt.staticMember = true;
     if (!mt.defined) mt.declaredAt = mt.afterParams;
     // The pattern Itanium spells, read once here under the class's binding: its own parameters stand for themselves (M8.2).
@@ -141,10 +141,10 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     mt.pattern = readTemplateDeclaration(mt, self, std::vector<long long>(self.size(), 0), &patternName);
     mt.patternConst = patternQuals_.isConst;
     mt.patternRef = patternQuals_.ref;
-    mt.patternPlain = !patternQuals_.other && !mt.staticMember;     // [temp.mem]/2: no local class has one
+    mt.patternPlain = !patternQuals_.other;     // [temp.mem]/2: no local class has one
     for (std::size_t i = 0; i < pendingDefaults_.size(); i++) mt.patternPlain = mt.patternPlain && pendingDefaults_[i] == 0;
     for (std::size_t i = mt.afterParams; mt.patternPlain && !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
-        mt.patternPlain = !tokens_[i].is("constexpr") && !tokens_[i].is("static");
+        mt.patternPlain = !tokens_[i].is("constexpr");
     memberDefaultsRead(mt, self);
     tmpl_.memberTemplates_[tag + "::" + mname].push_back(mt);
 }

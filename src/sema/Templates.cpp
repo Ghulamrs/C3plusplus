@@ -11487,7 +11487,7 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
     p_.pendingDefaults_.clear();
     const std::size_t at = p_.lookup_.functions_.size();
     p_.declareMemberSpecialization(mt.ownerTag, owner, mt.name, formed->returns(), formed->params(), formed->isVariadicFn(),
-                                   mt.patternConst, mt.patternRef, false, w.pos);
+                                   mt.patternConst, mt.patternRef, mt.staticMember, w.pos);
     memberTemplateMade_[made] = at;
     if (mt.isExplicit) p_.lookup_.functions_[at].isExplicit = true;     // as instantiateMemberTemplate marks it
     if (!owe) return &p_.lookup_.functions_[at];
