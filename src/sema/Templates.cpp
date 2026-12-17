@@ -942,7 +942,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
 // The requests in the replay's order: a call's node is noted as its door fires, after its arguments, so the read's node
 // order is the doors' - an argument that is a call is asked, and recorded, before the call it is passed to.
 std::string Templates::requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
-                                  std::map<std::uint32_t, std::size_t> *calls, Needing *needing) {
+                                  std::map<std::uint32_t, std::size_t> *calls, Needing *needing,
+                                  std::map<std::uint32_t, const Type *> *members) {
     std::vector<std::uint32_t> order;
     for (std::size_t q = 0; q < requests->size(); q++) order.push_back((*requests)[q].v);
     std::sort(order.begin(), order.end());
@@ -951,10 +952,14 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
         const syntax::NodeId call(order[q]);
         std::size_t chosen = 0;
         if (needing != nullptr) needing_ = needing;
-        const std::string asked = requestCall(outer, call, s, *calls, &chosen);
+        const std::vector<TemplateDecl> *own = members != nullptr ? ownMemberTemplates(call) : nullptr;
+        const Type *full = nullptr;
+        const std::string asked = own != nullptr ? ownMemberTemplateCall(*own, call, s, *calls, &chosen, &full)
+                                                 : requestCall(outer, call, s, *calls, &chosen);
         needing_ = outerNeeding;
         if (!asked.empty()) return asked;
         (*calls)[call.v] = chosen;
+        if (full != nullptr) (*members)[call.v] = (*members)[p_.syntaxTree_.child(call, 0).v] = full;
         if (p_.syntaxTree_.node(call).kind != syntax::Kind::Binary) (*calls)[p_.syntaxTree_.child(call, 0).v] = chosen;     // an operand is no callee
     }
     return std::string();
@@ -1499,6 +1504,75 @@ static std::string unboundShape(const Signature &f, const std::vector<const Type
         return arg + (p->isRValueReference() ? " bound by `&&`" : p->referent()->isConst() ? " bound by `const &`" : " bound by `&`");
     }
     return "no parameter";
+}
+
+// A dependent-name call by its bare name of a member template of the ordinary class whose member template's body is made:
+// `this->f(...)`, as Parser::memberTemplateCall reads it ([temp.dep]/1), where no ordinary member of the name stands beside it.
+const std::vector<TemplateDecl> *Templates::ownMemberTemplates(syntax::NodeId call) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (bodyOwner_ == nullptr || st.node(call).kind != syntax::Kind::Call || st.node(call).count == 0) return nullptr;
+    const syntax::NodeId callee = st.child(call, 0);
+    const std::string name = st.text(callee);
+    if (st.node(callee).kind != syntax::Kind::Name || (st.node(callee).marks & syntax::DependentName) == 0 || name.find_first_of(":<~ ") != std::string::npos)
+        return nullptr;
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator m = memberTemplates_.find(bodyOwner_->tag() + "::" + name);
+    if (m == memberTemplates_.end() || m->second.empty()) return nullptr;
+    const Type *ordinary = p_.lookup_.findMemberOwner(bodyOwner_, name);
+    if (ordinary != nullptr && ordinary->unqualified() != bodyOwner_) return nullptr;
+    if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(bodyOwner_->tag() + "::" + name))
+        for (std::size_t k = 0; k < set->size(); k++)
+            if (!p_.lookup_.functions_[(*set)[k]].fromTemplate) return nullptr;
+    return &m->second;
+}
+
+// Its specialization as the replay's memberTemplateCall forms it: the one template the arguments deduce, instantiated, `this` the
+// made body's own (a static body's none); void or scalar returns over scalars or references bound as they are.
+std::string Templates::ownMemberTemplateCall(const std::vector<TemplateDecl> &set, syntax::NodeId call, const Substituted &s,
+                                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen, const Type **full) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    std::vector<const Type *> argTypes;
+    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    if (!why.empty()) return "an own member template's call: " + why;
+    std::size_t fit = set.size();
+    std::vector<const Type *> binding;
+    std::vector<long long> values;
+    Packs packs;
+    for (std::size_t t = 0; t < set.size(); t++) {
+        std::vector<const Type *> b;
+        std::vector<long long> v;
+        Packs k;
+        std::string no;
+        if (!set[t].classParams.empty() || !set[t].classBinding.empty()) return "an own member template of a class with a binding";
+        if (!deduceTemplateArguments(set[t], argTypes, &b, &v, &k, &no)) continue;
+        if (fit != set.size()) return "an own member template's call two templates deduce";
+        fit = t, binding = b, values = v, packs = k;
+    }
+    if (fit == set.size()) return "an own member template's call no template deduces";
+    const TemplateDecl &mt = set[fit];
+    for (std::size_t i = 0; i < mt.params.size(); i++)
+        if (mt.params[i].isPack || i >= binding.size() || binding[i] == nullptr || p_.dependentType(binding[i]))
+            return "an own member template's call over a pack or a parameter left unbound";
+    const Type *wasOwner = bodyOwner_, *wasRead = readReturns_, *wasBody = bodyReturns_;
+    const int wasThis = bodyThis_;
+    const Signature *made = instantiateMemberTemplate(mt, binding, values, argumentsFromBinding(mt.params, binding, values, packs),
+                                                      st.node(st.child(call, 0)).loc);
+    bodyOwner_ = wasOwner, readReturns_ = wasRead, bodyReturns_ = wasBody, bodyThis_ = wasThis;
+    if (made == nullptr) return "an own member template's call the instantiation answers with nothing";
+    const std::size_t at = static_cast<std::size_t>(made - &p_.lookup_.functions_[0]);
+    const Signature f = *made;
+    if (f.variadic || f.params.size() != argTypes.size() || f.refThis != RefQual::None) return "an own member template's call by a default, an ellipsis or a ref-qualifier";
+    if (!f.isStaticMember && (bodyThis_ < 0 || (bodyThis_ == 1 && !f.constThis))) return "an own member template's call needing a `this` the body has not";
+    if (!(f.returns->isVoid() || f.returns->isScalar())) return "an own member template's call returning a class or a reference";
+    for (std::size_t q = 0; q < f.params.size(); q++)
+        if (!f.params[q]->isScalar() && !f.params[q]->isReference()) return "an own member template's call over a class by value";
+    if (!bindsAsItIs(f, argTypes)) return "an own member template's call over a reference that binds no lvalue of its type as it is";
+    if (!f.used) p_.noteUsed(at);
+    *chosen = at;
+    if (f.isStaticMember) return std::string();
+    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(wasOwner) : wasOwner));
+    params.insert(params.end(), f.params.begin(), f.params.end());
+    *full = p_.types_.functionType(f.returns, params, false);
+    return std::string();
 }
 
 // The specialization a deduced call asks for, requested where and as the replay's call door does (instantiateViableTemplates
@@ -4842,6 +4916,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     continue;
                 }
                 if (nondependentCall(id).empty()) continue;
+                if (ownMemberTemplates(id) != nullptr) { requests->push_back(id); continue; }
                 if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
                 if (functorCallee(callee, s)) {
                     if (overScopedCall(id)) { functors.push_back(id.v); continue; }
@@ -11140,10 +11215,11 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
     for (std::size_t q = 0; q < requests.size(); q++)
-        if (own == nullptr || !own->isStructOrUnion() || classDeclares(own, p_.syntaxTree_.text(p_.syntaxTree_.child(requests[q], 0))))
+        if (ownMemberTemplates(requests[q]) == nullptr &&
+            (own == nullptr || !own->isStructOrUnion() || classDeclares(own, p_.syntaxTree_.text(p_.syntaxTree_.child(requests[q], 0)))))
             return "replayed: a function template's call its class's member of the name may hide";
     plainsHeld_ = &made->plains;
-    const std::string asked = requestAll(cls, &requests, s, &made->calls, &needing);
+    const std::string asked = requestAll(cls, &requests, s, &made->calls, &needing, &made->members);
     plainsHeld_ = outerPlains;
     if (!asked.empty()) return "replayed: under the class's binding, " + asked;
     // A noexcept member's requested call that may throw: the replay's [except.spec]/9 wrap, which madeWithoutReplay lays (Itanium).
@@ -11576,7 +11652,10 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
     body.key = mt.isConstructor ? Parser::constructorKey(mt.ownerTag) : mt.ownerTag + "::" + p_.lookup_.functions_[at].name;
     body.which = at;
     Bound made;
+    const Type *wasOwner = bodyOwner_;
+    bodyOwner_ = plain ? p_.lookup_.findTypedef(mt.ownerTag) : nullptr;
     const std::string why = memberShape(owner, body, s, &made);
+    bodyOwner_ = wasOwner;
     if (why.compare(0, 8, "covered:") != 0) return why;
     bound_[p_.lookup_.functions_[at].symbol] = made;
     memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[at].symbol, made.s);

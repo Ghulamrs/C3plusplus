@@ -144,3 +144,5 @@ template-subst-qualified-static-call
 template-subst-qualified-call-class-return
 template-subst-out-of-line-member-template
 template-subst-member-template-owed-made
+template-subst-member-template-dependent-call
+template-subst-member-template-this-call

@@ -256,7 +256,7 @@ census)
         probe template-subst-range-for-member $arch "-check=templates declarations: functions=47 read=47 unread=0 same=0 text=2 shape=0 unreplayed=45"
         probe template-subst-range-for-member $arch "-check=templates declarations member-templates: bodies=8 read=8 unread=0 same=0 text=1 shape=0 unreplayed=7"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-template-dependent-call.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-template-dependent-call.$arch"
-        probe template-subst-member-template-dependent-call $arch "-check=templates falling back=1 classes=0 functions=0 members=0 member-templates=1 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        probe template-subst-member-template-dependent-call $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-template-declared-first.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-template-declared-first.$arch"
         probe template-subst-member-template-declared-first $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
     done

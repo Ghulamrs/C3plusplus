@@ -445,6 +445,7 @@ public:
     std::string dependentMemberCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     std::size_t *chosen, const Type **full);     // why such a `f(t)` replays, or empty (R5-c step 12)
     int bodyThis_ = -1;     // the made member body's `this`: 1 const, 0 not, -1 no member body (R5-c step 12)
+    const Type *bodyOwner_ = nullptr;     // an ordinary class whose member template's body is made (madeMemberTemplate)
     std::string valueCast(syntax::NodeId id, const Substituted &s,
                           const std::map<std::uint32_t, std::size_t> *calls = nullptr);     // why a cast to no reference replays, or empty
     std::vector<std::uint32_t> *castsHeld_ = nullptr;     // R5-h step 30: `(T *)f(n)` held until f is chosen (R5-e: `T(f(n))` too)
@@ -521,7 +522,11 @@ public:
     std::map<std::uint32_t, const Type *> ownLosers_;     // by callee: that class, whose slot the replay lays (layFrame's 'T')
     struct Needing;
     std::string requestAll(const Specialization outer, std::vector<syntax::NodeId> *requests, const Substituted &s,
-                           std::map<std::uint32_t, std::size_t> *calls, Needing *needing);     // each requestCall, in the doors' order
+                           std::map<std::uint32_t, std::size_t> *calls, Needing *needing,
+                           std::map<std::uint32_t, const Type *> *members = nullptr);     // each requestCall, in the doors' order
+    const std::vector<TemplateDecl> *ownMemberTemplates(syntax::NodeId call) const;
+    std::string ownMemberTemplateCall(const std::vector<TemplateDecl> &set, syntax::NodeId call, const Substituted &s,
+                                      const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen, const Type **full);
     // `calls` the body's records so far, null before any is asked: an argument that is a call then waits for its request.
     std::string callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
                              std::vector<const Type *> *argTypes, std::uint32_t first = 1, bool temporaries = false,
