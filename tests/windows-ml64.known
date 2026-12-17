@@ -138,6 +138,7 @@ template-subst-member-aggregate-temporary | LNK2005: std::exception defined here
 template-subst-member-call-moved | ml64 A2043: a name longer than ml64 takes
 template-subst-member-copied-from-member | ml64 A2043: a name longer than ml64 takes
 template-subst-member-operand | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-operator-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-to-requested-call | ml64 A2043: a name longer than ml64 takes
 template-subst-member-value-initialised | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-defaultargs | LNK2005: std::exception defined here and in libvcruntime
