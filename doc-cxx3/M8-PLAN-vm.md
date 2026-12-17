@@ -248,7 +248,9 @@ Ceiling recorded: x86_64-windows 1015.
 
 ## 2026-12-18, lane m8vm11: Microsoft C++ exceptions under -run
 
-THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, tests/vm.sh JOBS=4): WINMEASURE.
+THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, tests/vm.sh JOBS=4): **1119 equal / 1148
+runnable, 0 wrong** (1015 at vm10); `_CxxThrowException` no longer refused. x86_64-linux unchanged, 1175 / 1176, differ
+0. Ceiling recorded: x86_64-windows 1119.
 
 - **`_CxxThrowException` is a native**: `(object, ThrowInfo)` makes an exception; `(0, 0)` rethrows the innermost
   caught. The translator lays each unit's `MicrosoftThrow` (UnitData::msThrows) at its `_TI...` symbol in the VM's own
@@ -264,4 +266,12 @@ THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, te
   destroying the thrown object by the ThrowInfo's destructor.
 - **The thrown object lives in the thrower's frame**, popped before the handler runs: the machine keeps the stack below
   that frame's end (`keep_`) from the throw to its catchret, so no call made meanwhile writes over it.
-- Left: WINLEFT
+- **[except.terminate] on Microsoft**: an exception the search finds leaving a frame whose cleanup funclet is running
+  (a destructor that throws while the stack unwinds) or leaving a `noexcept` function (ir::Function::noexcept_, cl's
+  EHFlags 4: the CRT terminates in its search, before any cleanup) ends the program, as cl's does.
+- A cleanup whose cleanupret names a handler sits inside that handler: the catch stays begun while it runs, so the
+  thrown object is destroyed after the handler's locals (ssa-handler-exits' throwOut).
+- Left: 8 cases refused "a catchret with no catch of its frame begun" (a catch ended early: `around` reads
+  Block::funclet, which for a pad inside a handler seems not to name it - refused, never answered); __std_exception_copy
+  5, __RTtypeid 2, __RTDynamicCast/__RTCastToVoid 1 each, QueryPerformanceCounter 2, a tail of single Windows calls; the
+  src/ir most-derived-flag defect (m8vm10).
