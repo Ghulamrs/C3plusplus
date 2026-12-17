@@ -810,6 +810,8 @@ static bool unnotedOperand(const DepExpr *e) {
     return false;
 }
 
+static bool scalarArray(const Type *t) { return t->isArray() && t->pointee()->unqualified()->isScalar(); }
+
 // Slice 1 covers a free function template over type parameters whose read body makes no call, member access or object:
 // nothing in it waits on [temp.dep.candidate]'s lookup (M8rev M7). Its build is owed; a covered body replays and is counted.
 bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
@@ -838,14 +840,14 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         // object of it is built, copied or destroyed - reached by reference or pointer alone (boundObject, in substShape).
         const Type &bt = *p_.types_.type(b.types[q])->unqualified();
         const Type *to = bt.isReference() && !bt.isRValueReference() ? bt.referent()->unqualified() : nullptr;   // `T &&` from an lvalue
-        const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
+        const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) || scalarArray(to != nullptr ? to : &bt) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
         if (!plain.empty()) return *why = "replayed: a type parameter bound to " + plain, false;
     }
     for (std::size_t q = 0; at != sp.start && q < sp.params.size(); q++)
         for (std::size_t m = 0; sp.params[q].isPack && m < sp.packs[q].size(); m++) {
             const Type &bt = *sp.packs[q][m]->unqualified();
             const Type *to = bt.isReference() && !bt.isRValueReference() ? bt.referent()->unqualified() : nullptr;
-            const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
+            const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) || scalarArray(to != nullptr ? to : &bt) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
             if (!plain.empty()) return *why = "replayed: a pack member bound to " + plain, false;
         }
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(at);
