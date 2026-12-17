@@ -2147,6 +2147,7 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
         // parameters worked out from their types, [temp.deduct.call].
         expect("(");
         parseArguments(deducedArgs);
+        if (patternBody_ && argsDependent_) return zeroOf(dependentResult());     // as the free path: substitution's to bind
         deduced = true;
         std::vector<const Type *> argTypes;
         for (std::size_t i = 0; i < deducedArgs.size(); i++)
