@@ -168,6 +168,11 @@ bool Checker::virtualKeyword(NodeId fn, std::size_t arity) const {
 void Checker::function(NodeId fn) {
     const auto &n = t_.node(fn);
     name_ = t_.text(fn);
+    std::string written;     // an out-of-line definition's node holds `h` and points at `B::h`: cppparse's fullName
+    for (std::size_t i = n.loc; i < s_.text().size() && s_.text()[i] != '(' && s_.text()[i] != ';' && s_.text()[i] != '{'; ++i)
+        if (!std::isspace(static_cast<unsigned char>(s_.text()[i]))) written += s_.text()[i];
+    if (written.size() > name_.size() + 2 && written.compare(written.size() - name_.size() - 2, 2, "::") == 0 &&
+        written.compare(written.size() - name_.size(), name_.size(), name_) == 0) name_ = written;
     std::vector<NodeId> params;
     NodeId body;
     std::set<std::string> used;
