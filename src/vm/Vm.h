@@ -46,12 +46,11 @@ struct CallSite {
     std::string symbol; int callee; std::vector<ArgKind> args; std::uint8_t retFl, retW, sret; int resultAt; int pad = -1;
     bool once = false;
 };
+// A Microsoft handler: block, pc, type descriptor (0: catch (...)), flags (1 reference, 2 const), its slot's register.
+struct MsHandler { std::uint32_t block; long long pc; std::uint64_t desc; std::uint8_t bits; std::uint32_t slot; };
 // An Itanium landing pad: the registers the exception and the selector arrive in, the chain's type_info addresses (0 for
 // catch (...)) with their selector indices, and whether it lands with no type matched (a cleanup, selector 0).
 // `allowed`: a throw(...) filter's type_infos where its index is below 0, which lands on a type none of them catches.
-// A Microsoft handler: its block and pc, its type descriptor (0 for catch (...)), flags (1 by reference, 2 const), the
-// register holding its catch object's slot (0 for none).
-struct MsHandler { std::uint32_t block; long long pc; std::uint64_t desc; std::uint8_t bits; std::uint32_t slot; };
 struct Pad {
     long long pc; std::uint32_t ptr, sel; std::vector<std::uint64_t> types; std::vector<long long> indices; bool cleanup;
     std::string refused; std::vector<std::vector<std::uint64_t> > allowed;

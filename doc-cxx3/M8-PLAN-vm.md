@@ -245,3 +245,23 @@ Ceiling recorded: x86_64-windows 1015.
   and catch-object slot; (3) a funclet run as a call on the frame it belongs to, catchret continuing at its target and
   cleanupret unwinding on; (4) `__std_exception_copy`/`_destroy` and `__RTtypeid`/`__RTDynamicCast`/`__RTCastToVoid` on
   the `??_R4` locator. A slice of its own (about an hour).
+
+## 2026-12-18, lane m8vm11: Microsoft C++ exceptions under -run
+
+THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, tests/vm.sh JOBS=4): WINMEASURE.
+
+- **`_CxxThrowException` is a native**: `(object, ThrowInfo)` makes an exception; `(0, 0)` rethrows the innermost
+  caught. The translator lays each unit's `MicrosoftThrow` (UnitData::msThrows) at its `_TI...` symbol in the VM's own
+  shape (const, count, destructor, then per catchable type its descriptor, simple, mdisp, size, copy constructor); a
+  type descriptor `??_R0...` is eight bytes of data of its own, one per name, so a handler matches by address.
+- **The Microsoft pads run in place**, as the Itanium ones do: a try's dispatch pad (CatchPad k -1, its CatchSwitch's
+  handlers) and a cleanup pad are `Pad`s with `ms`; `next` is where the unwinding goes on in the frame (a CatchSwitch's
+  parent, a cleanupret's target; a handler block named there is where that handler unwinds - its try's parent), and
+  `around` the handler blocks the pad sits in (Block::funclet's chain). Phase one finds the handler and builds its
+  catch object then, before any frame unwinds, as the CRT does (a reference's address, a scalar's bytes with a pointer
+  adjusted by mdisp, a class by its copy constructor); phase two lands each cleanup (VOp::CleanupRet goes on) and then
+  the chosen handler. A catch landed past is ended (its object destroyed unless rethrown); VOp::CatchRet ends the catch,
+  destroying the thrown object by the ThrowInfo's destructor.
+- **The thrown object lives in the thrower's frame**, popped before the handler runs: the machine keeps the stack below
+  that frame's end (`keep_`) from the throw to its catchret, so no call made meanwhile writes over it.
+- Left: WINLEFT

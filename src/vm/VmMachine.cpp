@@ -252,7 +252,7 @@ private:
     // runs, the stack kept below a frame while a thrown object lives in a popped frame, the handler phase one chose.
     struct MsCatch { std::size_t frame; std::uint32_t handler; std::size_t exc; };
     std::vector<MsCatch> msCatches;
-    std::vector<std::size_t> msFlight;
+    std::vector<std::pair<std::size_t, std::size_t> > msFlight;     // an exception and the frame its cleanup runs in
     long long keep_ = 0;
     std::vector<long long> excKeep;
     std::vector<std::pair<std::size_t, long long> > excTarget;     // by exception: the frame and handler pc phase one chose
@@ -483,6 +483,8 @@ void Machine::msBuild(std::size_t e, const MsHandler &h, std::uint64_t entry, st
 // before any frame unwinds, as the CRT builds it. Then phase two.
 void Machine::msThrow(std::size_t e) {
     for (std::size_t k = frames.size(); k-- > floor_; ) {
+        for (const std::pair<std::size_t, std::size_t> &c : msFlight)     // [except.terminate]: out of a running cleanup
+            if (c.second == k) terminate("exceptions: a destructor that threw while the stack unwound");
         long long idx = callPad(k);
         for (int n = 0; idx >= 0 && n < 256; n++) {
             const Pad &p = img.functions[static_cast<std::size_t>(frames[k].func)].pads[static_cast<std::size_t>(idx)];
@@ -521,7 +523,7 @@ void Machine::msUnwind(std::size_t e, std::size_t k, long long idx) {
                 if (p.ptr != 0) { fr.regs[p.ptr] = excs[e].obj; fr.regs[p.sel] = 0; }
                 fr.pc = chosen != nullptr ? chosen->pc : p.pc;
                 if (chosen != nullptr) { const MsCatch c = {k, chosen->block, e}; msCatches.push_back(c); excs[e].rethrown = false; excTarget[e].second = -1; }
-                else msFlight.push_back(e);
+                else msFlight.push_back(std::make_pair(e, k));
                 unwound = true;
                 return;
             }
@@ -1466,7 +1468,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         case VOp::CleanupRet: {     // the cleanup's funclet ends: the exception goes on at the pad it names
             if (msFlight.empty()) refuse("exceptions: a cleanupret with no exception unwinding");
             if (i.imm == -2) refuse("exceptions: a cleanupret to a pad the VM did not find");
-            const std::size_t e = msFlight.back();
+            const std::size_t e = msFlight.back().first;
             msFlight.pop_back();
             msUnwind(e, frames.size() - 1, i.imm);
             unwound = false;
