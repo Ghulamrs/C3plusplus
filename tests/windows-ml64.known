@@ -101,6 +101,7 @@ template-subst-auto-call | LNK2005: std::exception defined here and in libvcrunt
 template-subst-auto-member-arg | LNK2005: std::exception defined here and in libvcruntime
 template-subst-autodtor | LNK2005: std::exception defined here and in libvcruntime
 template-subst-bound-member-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-bound-member-element | LNK2005: std::exception defined here and in libvcruntime
 template-subst-braced-plain | LNK2005: std::exception defined here and in libvcruntime
 template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-data-member-call | LNK2005: std::exception defined here and in libvcruntime
