@@ -6095,3 +6095,12 @@ chrono's long double. `--health` (M8.8): diagram 8 of 14 is every class a compil
 SAMPLE_WITH_3D; a virtual base's converting mem-initialiser and W126's position owed to src/parser) (m8-health8,
 doc-cxx3/M8-PLAN-health.md). cl /W4 found a member hidden by two locals (C4458), renamed. Pre-gate: identical 0 differ
 on four targets plain and subst; names 1,188/0; winstruct 1,152 beside clang, 0 differ.
+
+**m8-w94's wave landed, 2026-12-18** (gate m8w94g at 50e007e2 against main 745c7692: 40 passed, 0 failed, wall 81
+minutes). `-run` (M8.7) 1,173 -> 1,175 of 1,176 on x86_64-linux, differ 0: long double exact through the host's 80-bit
+type, vm.sh strips CRLF, Microsoft new/delete natives; the one step-cap case is algorithm-sort-large, the program's own
+work (m8-vm9, doc-cxx3/M8-PLAN-vm.md). The Windows target under `-run` is 974/1,148 with 5 wrong owed (member-pointer
+layout x4, return-virtual-base-reference); no Windows ceiling recorded. `--health` (M8.8): 4/4 formats byte-identical
+on Windows, W150 on a virtual function is info, the 23 sample rows accounted (2 agree, 20 unreachable, 1 owed to
+src/parser) (m8-health9, doc-cxx3/M8-PLAN-health.md). Pre-gate: identical 0 differ on four targets plain and subst;
+census falling back 2,134 -> 2,135. winpass 39/17/17 minutes (w93 59/39/39).
