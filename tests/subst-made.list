@@ -322,3 +322,5 @@ template-subst-static-member-template x86_64-linux 2 member template: substitute
 template-subst-static-member-template x86_64-windows 2 member template: substituted with no replay
 template-subst-member-template-nrvo x86_64-linux 2 member template: substituted with no replay
 template-subst-member-template-nrvo x86_64-windows 2 member template: substituted with no replay
+template-subst-fixed-member-assign x86_64-linux 2 member template: substituted with no replay
+template-subst-fixed-member-assign x86_64-windows 2 member template: substituted with no replay

@@ -4754,6 +4754,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (m != nullptr && m->type->unqualified()->isStructOrUnion()) to[c] = k->isConst() ? p_.types_.withConst(m->type) : m->type;
                 }
                 if (to[0] == nullptr && to[1] == nullptr) continue;
+                if (to[0] == nullptr && n.count == 2) to[0] = fixedLvalueClass(p_.syntaxTree_.child(id, 0));     // `out.m = b.m`, out fixed
                 if (p_.syntaxTree_.text(id) != "=" || to[0] == nullptr || to[1] == nullptr || to[0]->unqualified() != to[1]->unqualified() ||
                     to[0]->isConst())
                     return "an assignment over a bound class's class-typed member other than `a.m = b.m` of one class, which the replay converts";
