@@ -189,3 +189,29 @@ g++, tests/vm.sh JOBS=2 at 9a5c4b61 + the stat call unqualified; ceiling recorde
 Left (honest): the step cap, strtold inexact, chrono-clocks' long double (the VM's long double is a double). Owed:
 Windows (cl /W4 build of src/vm, the POSIX block under #if !defined(_WIN32)); a program whose second thread waits on the
 first would meet the step cap, not a wrong answer.
+
+## 2026-12-17, lane m8vm9: the x87 long double exact, the step cap named, Windows measured
+
+THE MEASURE: 1175 equal under -run / 1176 runnable host cases (1173 before), differ 0, 1 refused - the step cap
+(x86_64-linux, g++, tests/vm.sh JOBS=2 at dfb7bc69 and again at d6ac1851; ceiling recorded 1175).
+
+- **An x87 long double is exact**: a long double register holds an index into the machine's own values (index 0 is
+  0.0L; past 8 million made, refused by name). Where the host's long double is x87's (64 bits of significand: g++ on
+  x86_64) the value is the host's, its ten bytes moved as they are, and + - * /, compare, negate, the conversions to and
+  from integers, float and double, strtold and printf's %L are the host's x87 answers. On a host without one (cl,
+  arm64) the value is a double and every step still refuses where the double is not exact. A target whose long double
+  is a double (Microsoft, arm64-darwin) never makes one: its long double is fl 8. A native takes a long double only as
+  printf's argument and gives one only as strtold's result; anything else is refused by name. string-stoi
+  (`stold`) and chrono-clocks (`duration_cast` through long double) now run equal. Not done: software x87 arithmetic,
+  so a Windows-hosted -run of an x86_64-linux image refuses its long doubles.
+- **The step cap is the program's own work**: algorithm-sort-large sorts 200,000 ints seven ways; at -O0 the first
+  sort alone passes 50 million VM steps (nothing printed), and the VM runs those 50 million in 0.58 s on the Linux box -
+  a loop the program means, not a slow VM. The cap is kept.
+- **Windows measured** (winride, cl /W4 /WX build of every source clean, tests/vm.sh under Git's sh, JOBS=4,
+  /belownormal /affinity F, target x86_64-windows, at d6ac1851): **974 equal / 1148 runnable** (913 before the Microsoft
+  operator new/delete natives `??2`, `??_U`, `??3`, `??_V`); vm.sh now strips Windows' CRLF from the program's stdout (916 cases differed on line ends alone). **5 wrong
+  answers on Windows, owed**: member-pointer, member-pointer-null-neighbours, memptr-value-initialised,
+  ssa-data-member-pointer (stdout: the Microsoft member-pointer shape), return-virtual-base-reference (trapped in
+  `?fromGlobal@@YAAEAUV@@XZ`). Refused there by name: _CxxThrowException 105 (Microsoft EH), _Init_thread_header 18,
+  __acrt_iob_func 10, _purecall data 9, set_terminate 5, __std_exception_copy 5 and a tail of runtime calls. No Windows
+  ceiling is recorded while 5 differ.
