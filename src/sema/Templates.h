@@ -513,6 +513,15 @@ public:
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
                            std::size_t *chosen, const Ranking &how = Ranking());     // Overload::bestViable, or why not
     bool readConstructs(const Type *plain, const RankedArgument &a);     // Parser::convertingConstructor's answer, for a scalar
+    struct AskedConstructs {     // RankedArgument::constructs: a class argument's constructor templates made first, as convertingConstructor makes them
+        AskedConstructs(Templates *t, const Type *given, const RankedArgument &a, bool always, bool *seen);
+        bool operator()(const Type *to) const;
+        Templates *t;
+        const Type *given;
+        TypeId type;
+        bool lvalue, nullConstant, always;
+        bool *seen;
+    };
     bool noOneArgumentTemplate(const Type *c, bool scalar = false) const;     // true: none takes one argument (a scalar one)
     bool copiesOwnClass(std::size_t fn) const;     // a copy or move constructor of the class its parameter names
     bool noConversion(const Type *g, const Type *c) const;     // true: no user-defined conversion makes a class c of a class g

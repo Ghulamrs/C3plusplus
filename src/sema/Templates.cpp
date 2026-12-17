@@ -1706,16 +1706,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             a.type = given[q]->id();
             a.lvalue = argTypes[q]->isReference();
             a.nullConstant = how.nulls != nullptr && (*how.nulls)[q];     // [conv.ptr]/1, as isNullConstant reads the replay's
-            const RankedArgument bare = a;
-            const Type *g = given[q];
-            a.constructs = [this, bare, g, &constructs](const Type *to) {
-                // the replay's convertingConstructor makes the constructor templates that deduce for a class argument first
-                if (g->unqualified()->isStructOrUnion() && returnsConverted_ != nullptr)
-                    instantiateConstructorTemplates(to->unqualified(), std::vector<const Type *>(1, g), 0);
-                const bool r = readConstructs(to, bare);
-                constructs = constructs || r;
-                return r;
-            };
+            a.constructs = AskedConstructs(this, given[q], a, false, &constructs);
             rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
         }
         if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank), built.push_back(constructs);
@@ -1819,6 +1810,19 @@ bool Templates::noConversionFunction(const Type *g, const Type *c) const {
         if (at != std::string::npos && tags.count(it->first.substr(0, at)) != 0 && Parser::isConversionName(it->first.substr(at + 2))) return false;
     }
     return true;
+}
+
+Templates::AskedConstructs::AskedConstructs(Templates *t, const Type *given, const RankedArgument &a, bool always, bool *seen)
+    : t(t), given(given), type(a.type), lvalue(a.lvalue), nullConstant(a.nullConstant), always(always), seen(seen) {}
+
+bool Templates::AskedConstructs::operator()(const Type *to) const {
+    if (given->unqualified()->isStructOrUnion() && (always || t->returnsConverted_ != nullptr))
+        t->instantiateConstructorTemplates(to->unqualified(), std::vector<const Type *>(1, given), 0);
+    RankedArgument bare;
+    bare.type = type, bare.lvalue = lvalue, bare.nullConstant = nullConstant;
+    const bool r = t->readConstructs(to, bare);
+    if (seen != nullptr) *seen = *seen || r;
+    return r;
 }
 
 // Parser::convertingConstructor for a scalar argument, its constructor templates none that takes one: the non-explicit constructor, not the
@@ -2829,6 +2833,8 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
     a.lvalue = !leftPrvalue, b.lvalue = !rightPrvalue;
+    a.constructs = AskedConstructs(this, l, a, true, nullptr);
+    b.constructs = AskedConstructs(this, r, b, true, nullptr);
     std::string ambiguous;
     const OperatorChoice choice = p_.overload_.chooseOperator(name, a, !leftPrvalue, &b, chosen, &ambiguous);
     if (choice == OperatorChoice::None || !ambiguous.empty()) return "a binary operator over a class's object no one operator answers, which the replay refuses";
@@ -3249,8 +3255,7 @@ const Type *Templates::namedObjectClass(syntax::NodeId member, const Substituted
 }
 
 // R5: `o.m` of a bound or named class (boundObjectClass, namedObjectClass), m its public data member of a complete class -
-// pair's `a.first < b.first` over strings, an operand its operator binds by reference, of another template than its object's (a
-// pair of pairs' ranking declares a converting constructor the replay does not): m's type at its object's cv; else null.
+// pair's `a.first < b.first` over strings or pairs, an operand its operator binds by reference: m's type at its object's cv; else null.
 const Type *Templates::memberOperand(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
@@ -3263,8 +3268,11 @@ const Type *Templates::memberOperand(syntax::NodeId id, const Substituted &s) {
     if (m == nullptr || m->access != Access::Public || m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous || m->isVolatile ||
         m->isBitField() || m->type->isReference() || !m->type->unqualified()->isStructOrUnion() || !m->type->unqualified()->isComplete())
         return nullptr;
-    const Type *mc = m->type->unqualified(), *oc = c->unqualified();
-    if (mc->isSpecialization() && oc->isSpecialization() && mc->templateName() == oc->templateName()) return nullptr;
+    const Type *oc = c->unqualified();
+    const auto ownTemplate = [oc](const Type *t) { return t != nullptr && t->unqualified()->isSpecialization() && oc->isSpecialization() && t->unqualified()->templateName() == oc->templateName(); };
+    int own = 0;     // two of its own template's members: a made specialization the replay ranks after one converts between them
+    for (const Member &o : oc->members()) own += ownTemplate(o.type);
+    if (ownTemplate(m->type) && own > 1) return nullptr;
     return c->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
 }
 
