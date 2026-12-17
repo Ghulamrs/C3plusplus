@@ -166,3 +166,26 @@ g++, tests/vm.sh at d347ab8d; ceiling recorded 1168).
 Left (honest): posix-headers' stat (then glob, posix_spawn, waitpid, realpath), sysconf and pthread_* 3,
 the step cap, heap past (new-header's bad_alloc), strtold inexact, chrono-clocks' long double. Owed: Windows (cl's
 /W4 build of src/vm).
+
+## 2026-12-17, lane m8vm8: bad_alloc, the POSIX block, threads on one thread
+
+THE MEASURE: 1173 equal under -run / 1176 runnable host cases (1168 before), differ 0, 3 refused by reason (x86_64-linux,
+g++, tests/vm.sh JOBS=2 at 9a5c4b61 + the stat call unqualified; ceiling recorded 1173).
+
+- **A heap request past the limit throws**: `_Znwm`/`_Znam` call the new_handler until it clears itself or the request
+  fits (a handler's exception goes on from the call), then throw libstdc++'s std::bad_alloc through `throwRuntime`.
+  bad_alloc and bad_array_new_length are runtime stubs as std::bad_cast is (`runtimeBase` names each one's base, what()
+  libstdc++'s string); malloc past the limit is null with ENOMEM.
+- POSIX only (refused by name on Windows): sysconf (the host's answer), stat (the host's struct copied whole), glob
+  (flags 0, the paths copied into memory), posix_spawn/posix_spawnp (no file actions or attributes; stdout flushed
+  first), waitpid, realpath, getcwd; `environ` is a copy of the host's environment laid in data. strrchr. posix-headers
+  now runs its rmdir, so /tmp/cxx3-posix-4242 is gone after each run.
+- **Threads on one thread**: pthread_create runs the start to its end at once (as a join at once would), its result
+  kept for pthread_join; its thread_locals are a fresh copy of main's span from the image, reached through
+  `VOp::TlsConst` (address + the running thread's shift), and its own `__cxa_thread_atexit` handlers run at its end.
+  A mutex is a held list: lock of a held mutex refused (it would wait for ever), trylock answers EBUSY.
+- cxx3 takes `::stat(` for the struct (a refusal in self-host stage 0): the call is unqualified.
+
+Left (honest): the step cap, strtold inexact, chrono-clocks' long double (the VM's long double is a double). Owed:
+Windows (cl /W4 build of src/vm, the POSIX block under #if !defined(_WIN32)); a program whose second thread waits on the
+first would meet the step cap, not a wrong answer.
