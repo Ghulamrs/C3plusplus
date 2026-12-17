@@ -3114,15 +3114,8 @@ const Type *Templates::castObjectClass(syntax::NodeId member, const Substituted 
     return c->unqualified()->isStructOrUnion() && c->unqualified()->isComplete() ? c : nullptr;
 }
 
-static const char ClassThroughStar[] = "a function object called through `*` returning a class, whose result the replay keeps in a slot no local names";
-
 // R5-o: `(*static_cast<F *>(p))(a...)` or `(*p)(a)`: [over.call.object] on the class the pointer points at under the binding,
 // its own operator() - functional:32's model; else null.
-bool Templates::classReturned(std::size_t f) const {
-    const Type *r = p_.lookup_.functions_[f].returns;
-    return !r->isVoid() && !r->isReference() && !r->unqualified()->isScalar();
-}
-
 const Type *Templates::derefFunctor(syntax::NodeId callee, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     if (!callee.valid()) return nullptr;
@@ -3554,7 +3547,6 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         if (bound) why = boundMemberCall(id, s, *calls, &chosen, &full);
         else if (deref != nullptr) why = memberCallOn(id, s, *calls, deref, "operator()", &chosen, &full);
         else if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
-        if (deref != nullptr && why.empty() && classReturned(chosen)) why = ClassThroughStar;
         if (why == DeducedCall) why = "a call a function template answers over a call the walk held, which its requests have passed";
         if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
         if (chosen == static_cast<std::size_t>(-1)) continue;     // a plain class's temporary (plainsHeld_)
@@ -4852,7 +4844,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const std::string why = memberCallOn(id, s, *calls, obj, "operator()", &chosen, &full);
                     if (!why.empty() && why.back() == ')' && heldUnchosen(id, why.substr(0, why.size() - 1))) continue;     // `(*f)(std::forward<A>(a)...)`
                     if (!why.empty()) return why + "; its callee a function object through `*`";
-                    if (classReturned(chosen)) return std::string(ClassThroughStar);
                     (*calls)[id.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = full;
                     continue;
@@ -5235,7 +5226,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = obj != nullptr ? memberCallOn(syntax::NodeId(functors[q]), s, *calls, obj, "operator()", &chosen, &full)
                                                : functorCall(syntax::NodeId(functors[q]), s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(functors[q]), s);
-        if (obj != nullptr && classReturned(chosen)) return ClassThroughStar;
         (*calls)[functors[q]] = chosen, (*members)[functors[q]] = full;
     }
     std::sort(heldMembers.begin(), heldMembers.end());
@@ -6571,9 +6561,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             for (std::size_t q = 0; f != nullptr && q < f->params().size(); q++)
                 if (f->params()[q]->isStructOrUnion()) bound.push_back(f->params()[q]);
             const std::map<std::uint32_t, std::size_t>::const_iterator by = b != nullptr ? b->calls.find(call.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
-            if (f == nullptr && b != nullptr && by != b->calls.end() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind != syntax::Kind::Name)
-                for (const Type *q : p_.lookup_.functions_[by->second].params)     // a function object's call through `*`: its classes by value
+            if (f == nullptr && b != nullptr && by != b->calls.end() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind != syntax::Kind::Name) {
+                syntax::NodeId c = p_.syntaxTree_.child(call, 0);
+                while (p_.syntaxTree_.node(c).kind == syntax::Kind::Paren && p_.syntaxTree_.node(c).count == 1) c = p_.syntaxTree_.child(c, 0);
+                if (p_.syntaxTree_.node(c).kind == syntax::Kind::Unary && p_.syntaxTree_.text(c) == "*" &&
+                    p_.lookup_.functions_[by->second].returns->isStructOrUnion()) bound.push_back(p_.lookup_.functions_[by->second].returns);
+                for (const Type *q : p_.lookup_.functions_[by->second].params)     // a function object's call through `*`: its result, its classes by value
                     if (q->isStructOrUnion()) bound.push_back(q);
+            }
             if (bound.empty()) continue;
             r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
             bound.erase(bound.begin());
@@ -11099,8 +11094,6 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     returnsConverted_ = outerReturned;
     arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!shape.empty()) return "replayed: " + shape;
-    const std::string inPlace = inPlaceReturns(read->second, s, made);
-    if (!inPlace.empty()) return "replayed: " + inPlace;
     const std::string ranged = rangesMade(read->second, s, made);
     if (!ranged.empty()) return "replayed: " + ranged;
     const auto unmade = [&](const Type *t) -> bool {     // a class the read named over the parameter the walk did not make
@@ -11143,6 +11136,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!cast.empty()) return "replayed: " + cast;
     const std::string pass = passedAfter(made->calls, passes);
     if (!pass.empty()) return "replayed: " + pass;
+    const std::string inPlace = inPlaceReturns(read->second, s, made);     // after castsAfter: a held call's choice made
+    if (!inPlace.empty()) return "replayed: " + inPlace;
     made->s.needed.insert(made->s.needed.end(), needing.made.begin(), needing.made.end());     // the made classes the body is typed and checked by, as the function door's
     for (const std::pair<const std::uint32_t, Type::StaticMember> &m : made->statics)     // [temp.inst]/3: defined where it is named
         if (!m.second.folded) p_.usedStaticMembers_.insert(m.second.symbol);

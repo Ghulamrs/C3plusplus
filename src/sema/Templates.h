@@ -385,7 +385,6 @@ public:
     const Type *heldMemberObject(syntax::NodeId member, const Substituted &s) const;     // `m.f`, m a data member through implicit this
     const Type *thisObjectClass(syntax::NodeId member, const Substituted &s) const;     // `this->m`'s (R5-b)
     const Type *derefFunctor(syntax::NodeId callee, const Substituted &s);
-    bool classReturned(std::size_t f) const;     // `(*p)(x)`: p's class under the binding (R5-o)
     const Type *castObjectClass(syntax::NodeId member, const Substituted &s);     // `static_cast<N<V> *>(p)->m`'s, made at need (R5-b)
     bool constThisCast(syntax::NodeId member) const;     // `const_cast<C *>(this)->m` (m8r5e78)
     const Type *arrowObjectClass(syntax::NodeId member, const Substituted &s);
