@@ -270,6 +270,8 @@ census)
         probe template-subst-local-typedef $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-minmax-class.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-minmax-class.$arch"
         probe template-subst-minmax-class $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-unique-pointer.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-unique-pointer.$arch"
+        probe template-subst-unique-pointer $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
     done
     # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
     rm -f "${OUT:?}"/*.made.*

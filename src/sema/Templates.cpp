@@ -2425,7 +2425,19 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     const syntax::Node n = st.node(id);
     if (n.kind == syntax::Kind::Paren && n.count == 1) return boundObjectType(st.child(id, 0), s, classBound, unnamed);
     const bool deref = (n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2);
-    const syntax::NodeId named = deref ? st.child(id, 0) : id;
+    syntax::NodeId named = deref ? st.child(id, 0) : id;
+    if (deref && n.kind == syntax::Kind::Unary) {     // `*++p`, `*p++`: p's own element, p a pointer under the binding
+        syntax::NodeId o = named;
+        while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        const syntax::Node on = st.node(o);
+        const syntax::NodeId p = (on.kind == syntax::Kind::Unary || on.kind == syntax::Kind::Postfix) && on.count == 1 &&
+                                 (st.text(o) == "++" || st.text(o) == "--") ? st.child(o, 0) : syntax::NodeId();
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator pr = p.valid() ? p_.resolutions_.find(p.v) : p_.resolutions_.end();
+        const Type *pt = p.valid() && st.node(p).kind == syntax::Kind::Name && pr != p_.resolutions_.end() && pr->second.type != nullptr
+                         ? substitute(s, pr->second.type).type : nullptr;
+        if (pt != nullptr && pt->isReference()) pt = pt->referent();
+        if (pt != nullptr && !p_.dependentType(pt) && pt->isPointer()) named = p;
+    }
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(named.v);
     // R5-c: `*f()` or `f()[i]`, f returning a pointer to no class under the binding (basic_string's `p()[i]`): no class's object.
     const Type *f = deref && st.node(named).kind == syntax::Kind::Call && r != p_.resolutions_.end() && r->second.type != nullptr &&

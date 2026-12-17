@@ -354,3 +354,5 @@ template-subst-local-typedef x86_64-linux 2 substituted with no replay
 template-subst-local-typedef x86_64-windows 2 substituted with no replay
 template-subst-minmax-class x86_64-linux 2 substituted with no replay
 template-subst-minmax-class x86_64-windows 2 substituted with no replay
+template-subst-unique-pointer x86_64-linux 2 substituted with no replay
+template-subst-unique-pointer x86_64-windows 2 substituted with no replay
