@@ -11454,6 +11454,7 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
 
 // The specializations a call declared before this definition: each body replayed now, under the name it has.
 void Templates::definedOutOfLine(const TemplateDecl &mt) {
+    if (mt.classParams.empty() && mt.classBinding.empty()) readDeclaration(mt, ReadMember);     // an ordinary class's, read where it is defined
     const std::map<std::string, std::vector<Owed> >::iterator o =
         owedBodies_.find(mt.ownerTag + "::" + mt.name + "@" + std::to_string(mt.declaredAt));
     if (o == owedBodies_.end()) return;
@@ -11521,7 +11522,7 @@ struct Diagnosed {
 // R5: a member template's signature under its class's binding and its own, as a formed trial substitutes it; null where it
 // holds what the substitution does not carry, or the made path does not take it (madeMemberTemplate's limits).
 const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values) {
-    if (!substitute_ || checkBodies_ || p_.patternUses_ || !mt.patternPlain || mt.outOfLineBody || mt.layered || mt.pattern == nullptr) return nullptr;
+    if (!substitute_ || checkBodies_ || p_.patternUses_ || !mt.patternPlain || mt.layered || mt.pattern == nullptr) return nullptr;
     for (std::size_t i = 0; i < mt.params.size(); i++)
         if (mt.params[i].isPack || i >= binding.size() || binding[i] == nullptr || p_.dependentType(binding[i])) return nullptr;
     for (std::size_t k = 0; k < mt.classBinding.size(); k++) {
@@ -11539,7 +11540,7 @@ const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<co
 // R5: a formed specialization's body typed as the member door types a member's (memberShape) under its class's binding and its
 // own, the own parameters the read's past the class's; covered, madeMember makes it where its replay would stand. Else why not.
 std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at) {
-    if (!substitute_ || checkBodies_ || mt.outOfLineBody) return std::string();
+    if (!substitute_ || checkBodies_) return std::string();
     const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(mt.ownerTag);
     const bool plain = mt.classParams.empty() && mt.classBinding.empty();     // an ordinary class's member template: no class binding
     if (c == coveredClass_.end() && !plain) return "replayed: its class replayed";
@@ -11835,8 +11836,8 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
             return;
         }
         // R5 step 3: a formed one is declared from that signature, its body owed until chosen; under the check the replay runs.
-        const Signature *made = formed != nullptr && !checkBodies_ && !p_.patternUses_ && mt.patternPlain && mt.defined &&
-                                !mt.outOfLineBody ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
+        const Signature *made = formed != nullptr && !checkBodies_ && !p_.patternUses_ && mt.patternPlain && mt.defined
+                                ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed) : nullptr;
         if (made == nullptr) {
             countWhy(SfinaeTrial, "a member template, " + shape);
             counted = true;

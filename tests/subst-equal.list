@@ -142,3 +142,4 @@ template-subst-member-template-nrvo
 template-subst-fixed-member-assign
 template-subst-qualified-static-call
 template-subst-qualified-call-class-return
+template-subst-out-of-line-member-template
