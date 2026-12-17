@@ -1464,7 +1464,7 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
 // with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
 static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false, bool copies = false,
-                        const std::vector<std::size_t> *moved = nullptr) {
+                        const std::vector<std::size_t> *moved = nullptr, bool built = false) {
     for (std::size_t k = 0; k < f.params.size() && k < argTypes.size(); k++) {
         const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
         // a class's xvalue by value of its own class, moved into the parameter by its move constructor
@@ -1478,7 +1478,7 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
             continue;
         // a class prvalue by value of its own trivially copied class: the parameter is that object ([class.copy]/31)
         if (!argTypes[k]->isReference() && !f.params[k]->isReference() && f.params[k]->unqualified() == given && given->isStructOrUnion() &&
-            given->isComplete() && !given->polymorphic() && !given->hasVirtualBase() && !given->hasDestructor() && !given->nonTrivialCopy())
+            given->isComplete() && !given->polymorphic() && !given->hasVirtualBase() && ((built && given->nonTrivialCopy()) || (!given->hasDestructor() && !given->nonTrivialCopy())))
             continue;
         // R5 (m8r5e39): a class prvalue (callArgTypes' temporaries) bound by the temporary it is, [dcl.init.ref]/5.2.1.1
         if (!argTypes[k]->isReference() && given->isStructOrUnion() && f.params[k]->isReference() &&
@@ -4307,10 +4307,11 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         for (std::size_t q = 0; scalars && q < f.params.size(); q++) {
             const Type *to = f.params[q]->isReference() ? f.params[q]->referent()->unqualified() : nullptr;     // `C &&`: m8r5e39's
             scalars = f.params[q]->isScalar() || to != nullptr ||     // a scalar's `T &&` ranked by rankedBest, bound as it is or refused,
-                      (f.params[q]->isStructOrUnion() && !f.params[q]->nonTrivialCopy() && p_.destructorOf(f.params[q]) == nullptr);     // or a class copied as bytes
+                      (f.params[q]->isStructOrUnion() && ((!f.params[q]->nonTrivialCopy() && p_.destructorOf(f.params[q]) == nullptr) ||
+                                                          (q < argTypes.size() && !argTypes[q]->isReference() && f.params[q]->nonTrivialCopy())));     // or a class copied as bytes, or built by its constructor
             refs = refs || !f.params[q]->isScalar();
             if (f.params[q]->isStructOrUnion() && q < argTypes.size() && !argTypes[q]->isReference() &&
-                std::find(moved.begin(), moved.end(), q) == moved.end())
+                std::find(moved.begin(), moved.end(), q) == moved.end() && !f.params[q]->nonTrivialCopy())
                 return "a member call on a bound class over a class's prvalue copied by value, whose temporary the replay lays first";
         }
         if (!scalars)
@@ -4340,7 +4341,18 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
-    if (refs && !bindsAsItIs(f, argTypes, true, copies)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
+    if (refs && !bindsAsItIs(f, argTypes, true, copies, nullptr, true)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
+    for (std::size_t q = 0; q < f.params.size() && q < argTypes.size(); q++) {     // `g.add(P(e))`: P's move or copy constructor the replay calls
+        const Type *pc = f.params[q]->isStructOrUnion() && !argTypes[q]->isReference() && std::find(moved.begin(), moved.end(), q) == moved.end()
+                         ? f.params[q]->unqualified() : nullptr;
+        if (pc == nullptr || !pc->nonTrivialCopy()) continue;
+        const Signature *mv = p_.classes_.moveConstructorOf(pc), *use = mv != nullptr ? mv : p_.classes_.copyConstructorOf(pc);
+        const Signature *d = p_.destructorOf(pc);
+        if (use == nullptr || use->deleted || use->fromTemplate || use->access != Access::Public || (d != nullptr && (d->deleted || d->access != Access::Public)))
+            return "a member call on a bound class over a class's prvalue by value whose move or copy constructor or destructor is not public";
+        if (!use->used) p_.noteUsed(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]));
+        if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+    }
     for (std::size_t q = 0; q < moved.size(); q++)
         if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
             return "a member call on a bound class over a class's xvalue its parameter does not bind as `T &&`";
