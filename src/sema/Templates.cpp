@@ -2504,6 +2504,22 @@ bool Templates::scalarElement(syntax::NodeId id, const Substituted &s, const std
     return (rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar();
 }
 
+// `a[i]` as scalarElement's, its operator[] giving an lvalue of a complete class (vector's `==` over `a[i] == b[i]` of a struct): that class.
+const Type *Templates::classElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    if (st.node(id).kind != syntax::Kind::Subscript || st.node(id).count != 2) return nullptr;
+    const Type *over = needing_ != nullptr ? overReadObject(id, s) : nullptr;
+    if (over == nullptr && p_.resolutions_.count(id.v) == 0) over = localSubscriptObject(id);
+    const Type *full = nullptr;
+    std::size_t chosen = 0;
+    if (over == nullptr || !memberCallOn(id, s, calls, over, "operator[]", &chosen, &full).empty() || full == nullptr) return nullptr;
+    const Type *rt = p_.lookup_.functions_[chosen].returns;
+    if (!rt->isReference() || rt->isRValueReference()) return nullptr;
+    const Type *e = rt->referent();
+    return e->unqualified()->isStructOrUnion() && e->unqualified()->isComplete() ? e : nullptr;
+}
+
 // `*it` or `it[i]` of a class by value or reference: its operator's object, which no assignment here reaches (`*out = v`).
 bool Templates::classDeref(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -4652,6 +4668,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> elided;     // a local of a fixed class from a dependent call, the call's result once it is chosen
     std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
     std::vector<std::uint32_t> memberOperators;     // `s[j].label == t`: its operator asked once `s[j]` is chosen
+    std::vector<std::uint32_t> elementOperators;    // `a[i] == b[i]` of a struct: its operator asked once each operator[] is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
         while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
@@ -4758,6 +4775,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             if (named && why.empty()) operands.insert(id.v);
+            if (!binary && n.kind == Kind::Binary && n.count == 2 && why == "-" &&
+                (classElement(p_.syntaxTree_.child(id, 0), s, *calls) != nullptr || classElement(p_.syntaxTree_.child(id, 1), s, *calls) != nullptr)) {
+                elementOperators.push_back(id.v);
+                continue;
+            }
             if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
                 if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) ||
@@ -4908,7 +4930,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *ref = dv != p_.declaredTypes_.end() ? need(s, dv->second).type : nullptr;
                     const bool named = ref != nullptr && ref->isReference() && !ref->isRValueReference() && rt->isReference() && !rt->isRValueReference() &&
                                        ref->referent()->unqualified() == rt->referent()->unqualified() && (ref->referent()->isConst() || !rt->referent()->isConst());
-                    if (!reached && !named && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())     // `const E &e = s[k]`: bound, not copied
+                    const bool operand = u != up.end() && std::find(elementOperators.begin(), elementOperators.end(), u->second.v) != elementOperators.end();
+                    if (!reached && !named && !operand && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())     // `const E &e = s[k]`: bound, not copied
                         return "a subscript of a class the read named over its parameter, its element a class, whose operators the replay chooses";
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     continue;
@@ -5399,6 +5422,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
         (*calls)[results[q]] = (*calls)[callee.v] = chosen;
         if (full != nullptr) (*members)[results[q]] = (*members)[callee.v] = full;
+    }
+    for (std::size_t q = 0; q < elementOperators.size(); q++) {
+        const syntax::NodeId id(elementOperators[q]);
+        for (std::uint32_t c = 0; c < 2; c++) {
+            operandTypes_.erase(p_.syntaxTree_.child(id, c).v);
+            const Type *e = classElement(p_.syntaxTree_.child(id, c), s, *calls);
+            if (e != nullptr) operandTypes_[p_.syntaxTree_.child(id, c).v] = e;
+        }
+        std::string why = boundOperator(id, s, classBound, calls, members);
+        if (why == DeducedCall) requests->push_back(id), why.clear();
+        if (!why.empty()) return "an operator over a class element of a class the read named over its parameter; " + why;
     }
     for (std::size_t q = 0; q < memberOperators.size(); q++) {
         const syntax::NodeId id(memberOperators[q]);
