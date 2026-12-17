@@ -135,3 +135,4 @@ template-subst-function-class-result
 template-subst-functor-star-class-result
 template-subst-member-operator-member
 template-subst-plain-member-template
+template-subst-member-call-class-copy

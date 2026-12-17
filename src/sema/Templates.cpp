@@ -4096,7 +4096,7 @@ bool Templates::templatesUndeduced(syntax::NodeId call, const Substituted &s, co
 }
 
 std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                    const Type *obj, const std::string &name, std::size_t *chosen, const Type **full) {
+                                    const Type *obj, const std::string &name, std::size_t *chosen, const Type **full, bool copies) {
     const Type *plain = obj->unqualified();
     const Type *templated = name.empty() ? nullptr : p_.memberTemplateOwner(plain, name);
     if (name.empty() || name.find_first_of(":~<> ") != std::string::npos || (templated != nullptr && !templatesUndeduced(call, s, calls, templated, name)))
@@ -4169,7 +4169,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
     const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
-    if (refs && !bindsAsItIs(f, argTypes, true)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
+    if (refs && !bindsAsItIs(f, argTypes, true, copies)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
     for (std::size_t q = 0; q < moved.size(); q++)
         if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
             return "a member call on a bound class over a class's xvalue its parameter does not bind as `T &&`";
@@ -4903,7 +4903,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (fixed != nullptr) {     // [temp.nondep]: `live.join(x)`, `live` of a class no binding changes
                     const Type *full = nullptr;
                     const std::string &t = p_.syntaxTree_.text(callee);
-                    const std::string why = memberCallOn(id, s, *calls, fixed, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+                    const std::string why = memberCallOn(id, s, *calls, fixed, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full, true);
                     if (!why.empty()) return why + "; its callee a member of a class no binding changes";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
