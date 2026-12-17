@@ -4942,7 +4942,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const bool named = ref != nullptr && ref->isReference() && !ref->isRValueReference() && rt->isReference() && !rt->isRValueReference() &&
                                        ref->referent()->unqualified() == rt->referent()->unqualified() && (ref->referent()->isConst() || !rt->referent()->isConst());
                     const bool operand = u != up.end() && std::find(elementOperators.begin(), elementOperators.end(), u->second.v) != elementOperators.end();
-                    if (!reached && !named && !operand && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())     // `const E &e = s[k]`: bound, not copied
+                    const bool arrowed = u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Member &&     // `a[i]->f()`: its operator->, asked once chosen
+                                         p_.syntaxTree_.text(u->second).compare(0, 2, "->") == 0 && rt->isReference() && !rt->isRValueReference() &&
+                                         rt->referent()->unqualified()->isStructOrUnion() &&
+                                         p_.lookup_.findMemberOwner(rt->referent()->unqualified(), "operator->") == rt->referent()->unqualified();
+                    if (!reached && !named && !operand && !arrowed && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar())     // `const E &e = s[k]`: bound, not copied
                         return "a subscript of a class the read named over its parameter, its element a class, whose operators the replay chooses";
                     (*calls)[id.v] = chosen, (*members)[id.v] = full;
                     continue;
@@ -5422,9 +5426,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *full = nullptr;
         const syntax::NodeId call(results[q]), callee = p_.syntaxTree_.child(call, 0);
         bool temporary = false;
-        const Type *obj = resultClass(callee, resultOf(callee), s, *calls, *members, &temporary);
-        const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
         const std::string &t = p_.syntaxTree_.text(callee);
+        const Type *obj = resultClass(callee, resultOf(callee), s, *calls, *members, &temporary);
+        if (obj == nullptr && t.compare(0, 2, "->") == 0 && (obj = resultClass(callee, resultOf(callee), s, *calls, *members, &temporary, false)) != nullptr)
+            obj = temporary ? nullptr : arrowAnswer(obj, p_.syntaxTree_.child(callee, 0));     // `a[i]->f()`: the lvalue's own operator->
+        const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
         const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
                               : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                                : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);

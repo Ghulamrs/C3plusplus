@@ -364,3 +364,5 @@ template-subst-return-local x86_64-linux 3 substituted with no replay
 template-subst-return-local x86_64-windows 3 substituted with no replay
 template-subst-return-param x86_64-linux 2 substituted with no replay
 template-subst-return-param x86_64-windows 2 substituted with no replay
+template-subst-element-arrow x86_64-linux 2 substituted with no replay
+template-subst-element-arrow x86_64-windows 2 substituted with no replay
