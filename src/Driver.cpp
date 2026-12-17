@@ -1365,8 +1365,8 @@ bool Driver::parseArguments(int argc, char **argv) {
     }
 
     // A -c for x86_64-windows in the MASM spelling is assembled in process on any host (M4.2); a link still wants the
-    // host's linker and libraries.
-    if (backend_ != &defaultBackend() && !targetIsTi() && !(objectOnly_ && assemblesInProcess())) {
+    // host's linker and libraries. -run assembles nothing: the VM runs any target's image on any host.
+    if (backend_ != &defaultBackend() && !targetIsTi() && !run_ && !(objectOnly_ && assemblesInProcess())) {
         std::fprintf(stderr,
             "%s: cannot assemble %s code on this machine, which is %s - use -S "
             "to write the assembly and take it there\n",

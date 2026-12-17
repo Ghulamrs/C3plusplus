@@ -45,6 +45,7 @@ struct Translator {
         if (t.isVoid()) return 0;
         if (t.isBool()) return 1;
         if (t.isInteger() || t.isFloating()) return t.size(target);
+        if (t.isMemberPointer()) return t.size(target);     // Microsoft's data member pointer is an int, its null -1
         return word;
     }
     bool isSigned(TypeId id) const { return id.valid() && T(id).isInteger() && T(id).isSigned(target); }
@@ -199,7 +200,7 @@ void Translator::layInit() {
             if (!p.symbol.empty()) {
                 std::map<std::string, long long>::const_iterator it = dataAt.find(name(p.symbol));
                 if (it != dataAt.end()) v += static_cast<unsigned long long>(it->second);
-                else if (known.count(p.symbol) != 0 || p.symbol == "__cxa_pure_virtual") v += funcAddress(function(p.symbol));
+                else if (known.count(p.symbol) != 0 || p.symbol == "__cxa_pure_virtual" || p.symbol == "_purecall") v += funcAddress(function(p.symbol));
                 else if (const long long s = stub(p.symbol)) v += static_cast<unsigned long long>(s);
                 else { img.refused = "static data naming '" + p.symbol + "', which the VM has no data for"; return; }
             }

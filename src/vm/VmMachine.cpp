@@ -474,6 +474,9 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
         if (kinds[n].object || kinds[n].fl == 16) refuse("a class or a long double passed through '...'");
         store(static_cast<std::uint64_t>(fr.base + f.frameBytes) + 8 * (n - f.params.size()), 8, args[n]);
     }
+    // A missing argument would read as 0: the Microsoft static initialiser's call of a constructor with a virtual base, no flag.
+    if (args.size() < f.params.size())
+        refuse("a call of '" + f.symbol + "' passing " + std::to_string(args.size()) + " of its " + std::to_string(f.params.size()) + " parameters");
     std::memset(&mem[static_cast<std::size_t>(fr.base)], 0, static_cast<std::size_t>(f.frameBytes));
     fr.regs.assign(static_cast<std::size_t>(f.registers), 0);
     if (f.sretReg != 0) {
@@ -800,6 +803,12 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "__cxa_guard_acquire") { need(1); ret = load(args[0], 1) == 0 ? 1 : 0; }
     else if (sym == "__cxa_guard_release") { need(1); store(args[0], 1, 1); ret = 0; }
     else if (sym == "__cxa_guard_abort" || sym == "__cxa_free_exception") ret = 0;
+    // Microsoft's guard: 0 unbuilt, -1 while the header lets this pass build, positive (an epoch) once the footer ran.
+    else if (sym == "_Init_thread_header") { need(1); if (load(args[0], 4) == 0) store(args[0], 4, 0xffffffffULL); ret = 0; }
+    else if (sym == "_Init_thread_footer") { need(1); store(args[0], 4, 1); ret = 0; }
+    else if (sym == "_Init_thread_abort") { need(1); store(args[0], 4, 0); ret = 0; }
+    else if (sym == "__acrt_iob_func") { need(1); if ((args[0] & 0xffffffffULL) > 2) refuse("__acrt_iob_func past stderr"); ret = kFileBase + 16 * (args[0] & 3); }
+    else if (sym == "_purecall") refuse("a pure virtual function called (_purecall)");
     else if (sym == "__cxa_allocate_exception") { need(1); ret = allocate(args[0]); }
     else if (sym == "__cxa_throw") {
         need(3); const Exc e = {args[0], args[1], args[2], args[0], 0, false};
