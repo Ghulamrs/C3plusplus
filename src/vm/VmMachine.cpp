@@ -502,6 +502,7 @@ void Machine::msThrow(std::size_t e) {
             idx = p.next;
         }
         if (idx == -2) refuse("exceptions: a Microsoft pad whose way on the VM did not find");
+        if (img.functions[static_cast<std::size_t>(frames[k].func)].msNoexcept) terminate("exceptions: an exception leaving a noexcept function");
     }
     if (floor_ == escapeFloor_) throw Escaped{e};
     terminate("exceptions: an exception no handler catches");

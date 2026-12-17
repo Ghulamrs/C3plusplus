@@ -75,6 +75,7 @@ struct VFunc {
     std::vector<Pad> pads;
     std::vector<std::string> refusals;      // a Refuse instruction's imm indexes here
     bool defined = false;
+    bool msNoexcept = false;                 // Microsoft: an exception leaving it ends the program in the search (EHFlags 4)
 };
 
 struct Image {

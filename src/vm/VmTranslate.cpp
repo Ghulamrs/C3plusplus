@@ -250,6 +250,7 @@ void Translator::layInit() {
 
 void Translator::body(const ir::Function &f, VFunc &out) {
     out.defined = true;
+    out.msNoexcept = target.microsoftNames() && f.noexcept_;
     out.registers = static_cast<int>(f.values.size());
     auto refuse = [&](const std::string &why) {
         VInst r; r.op = VOp::Refuse; r.imm = static_cast<long long>(out.refusals.size());
@@ -541,7 +542,13 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 if (!ms || padOf.count(owner) == 0) { refuse("exceptions: a cleanupret of no cleanup the VM found"); continue; }
                 v.op = VOp::CleanupRet;
                 v.imm = !i.succ.empty() ? resolve(i.succ[0].block.v) : i.k > 0 ? resolve(static_cast<std::uint32_t>(i.k)) : -1;
-                out.pads[static_cast<std::size_t>(padOf[owner])].next = v.imm;
+                Pad &mine = out.pads[static_cast<std::size_t>(padOf[owner])];
+                mine.next = v.imm;
+                if (i.succ.empty() && handlerOf.count(static_cast<std::uint32_t>(i.k)) != 0) {     // inside that handler
+                    const std::uint32_t h = static_cast<std::uint32_t>(i.k);
+                    mine.around = around(handlerOf[h]);
+                    mine.around.insert(mine.around.begin(), h);
+                } else if (v.imm >= 0) mine.around = out.pads[static_cast<std::size_t>(v.imm)].around;
                 break;
             }
             case ir::Op::Call: case ir::Op::Invoke: {
