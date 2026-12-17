@@ -118,6 +118,7 @@ template-subst-forward-class-ref | LNK2005: std::exception defined here and in l
 template-subst-function-class-result | LNK2005: std::exception defined here and in libvcruntime
 template-subst-functor-class-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-functor-result-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-functor-star-class-result | LNK2005: std::exception defined here and in libvcruntime
 template-subst-guard-destructor-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-hashcall | LNK2005: std::exception defined here and in libvcruntime
 template-subst-held-iterator-delete | ml64 A2043: a name longer than ml64 takes
