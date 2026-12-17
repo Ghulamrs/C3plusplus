@@ -316,3 +316,5 @@ template-subst-plain-member-template x86_64-linux 4 member template: substituted
 template-subst-plain-member-template x86_64-windows 4 member template: substituted with no replay
 template-subst-member-call-class-copy x86_64-linux 2 member template: substituted with no replay
 template-subst-member-call-class-copy x86_64-windows 2 member template: substituted with no replay
+template-subst-functor-class-copy x86_64-linux 2 member template: substituted with no replay
+template-subst-functor-class-copy x86_64-windows 2 member template: substituted with no replay

@@ -3986,7 +3986,7 @@ std::string Templates::functorCall(syntax::NodeId call, const Substituted &s, co
     if (obj != nullptr && obj->isReference()) obj = obj->referent();
     if (obj == nullptr || p_.dependentType(obj) || !obj->unqualified()->isStructOrUnion() || p_.lookup_.findMemberOwner(obj->unqualified(), "operator()") != obj->unqualified())
         return "a function object called by name whose class the binding does not make, or whose operator() a base declares";
-    return memberCallOn(call, s, calls, obj, "operator()", chosen, full);
+    return memberCallOn(call, s, calls, obj, "operator()", chosen, full, true);
 }
 
 bool Templates::functorCallee(syntax::NodeId callee, const Substituted &s) const {
