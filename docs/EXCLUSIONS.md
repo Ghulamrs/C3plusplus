@@ -581,7 +581,6 @@ ternary comes back with both arms joined.
 <...>of a base whose own copy the parser recorded none of
 <...>of a class whose destructor the parser recorded none for
 <...>of a class with a bit-field or reference member
-<...>of a class with a virtual base
 <...>of a class with a virtual base on the Microsoft ABI
 <...>of a class with an array member of no length
 <...>of a member whose own copy the parser recorded none of

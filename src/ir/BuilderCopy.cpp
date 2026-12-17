@@ -194,7 +194,6 @@ void Builder::vectorLoop(const FunctionFacts &facts, bool constructs) {
     if (l.this_.valid() || facts.paramTypes.size() != 2 || facts.paramCount != 2 || !l.T(facts.paramTypes[0]).isPointer() || !l.T(l.returns_).isVoid())
         l.outside(what + " with parameters it does not take");
     const Type &cls = *l.T(facts.paramTypes[0]).pointee()->unqualified();
-    if (cls.hasVirtualBase()) l.outside(what + " of a class with a virtual base");
     const ValueId base = l.param(l.F().entry, facts.paramTypes[0]), n = l.param(l.F().entry, facts.paramTypes[1]);
     l.F().params.push_back(base);
     l.F().params.push_back(n);
@@ -238,7 +237,8 @@ void Builder::vectorLoop(const FunctionFacts &facts, bool constructs) {
     if (defaulted) { l.openFull(); l.argumentList(l.T(sig), 1, false, args, false, ops); }
     // The Ast.h path leaves such a temporary to the caller's full expression, in this frame's slot: tests/open/vector-default-temporary.
     if (l.live_.size() != alive) l.outside(what + " whose default argument makes a temporary with a destructor");
-    l.directCall(symbol, sig, ops);
+    const TypeId called = constructs ? l.msFlagged(symbol, sig, ops, 1) : sig;     // a complete element: cl's flag set
+    l.directCall(symbol, called, ops);
     if (defaulted) l.closeFull();
     if (constructs) l.store(i, l.op2(Op::Add, intT, now, l.iconst(intT, 1)));
     l.br(cond);

@@ -1494,7 +1494,7 @@ void Lowering::staticConstruction(sema::TypedId var, const std::string &symbol, 
         } else if (ft.params().size() != 1) {
             outside("a static local's default constructor of parameters");
         }
-        directCall(g.ctor, g.ctorSig, ops);
+        directCall(g.ctor, msFlagged(g.ctor, g.ctorSig, ops, 1), ops);     // a complete object: cl's most-derived flag set
     } else if (plainClass(c) && !(v.count == 1 && objectNode(child(var, 0)))) {
         std::vector<sema::TypedId> parts;     // [stmt.dcl]/4: `static P p = { g(x), 1 };`, placed leaf by leaf
         for (std::uint32_t i = 0; i < v.count; i++) parts.push_back(child(var, i));
@@ -4054,7 +4054,7 @@ void Lowering::builtArrayLocal(sema::TypedId var, ValueId slot, const Type &et, 
         std::vector<ValueId> ops(1, result(add(Op::Bitcast, tid(*T(sig).params()[0]), std::vector<ValueId>(1, elementAt(first, now, et)))));
         openFull();     // each element's defaults a full expression of their own
         argumentList(T(sig), 1, false, defaults, false, ops);
-        directCall(symbol, sig, ops);
+        directCall(symbol, msFlagged(symbol, sig, ops, 1), ops);
         closeFull();
         store(i, op2(Op::Add, intT, now, iconst(intT, 1)));
         br(cond);
@@ -4064,12 +4064,15 @@ void Lowering::builtArrayLocal(sema::TypedId var, ValueId slot, const Type &et, 
     for (long long k = 0; k < elems; k++) {
         const InstId g = add(Op::Gep, self, std::vector<ValueId>(1, slot));
         at(g).k = k * et.size(target_);
-        if (built && defaults.empty()) directCall(symbol, sig, std::vector<ValueId>(1, result(g)));
+        if (built && defaults.empty()) {
+            std::vector<ValueId> ops(1, result(g));
+            directCall(symbol, msFlagged(symbol, sig, ops, 1), ops);
+        }
         if (built && !defaults.empty()) {
             openFull();     // each element's defaults a full expression of their own, their temporaries gone before the next
             std::vector<ValueId> ops(1, result(add(Op::Bitcast, tid(*T(sig).params()[0]), std::vector<ValueId>(1, result(g)))));
             argumentList(T(sig), 1, false, defaults, false, ops);
-            directCall(symbol, sig, ops);
+            directCall(symbol, msFlagged(symbol, sig, ops, 1), ops);
             closeFull();
         }
         if (dies) guard(result(g), et, dtor);
