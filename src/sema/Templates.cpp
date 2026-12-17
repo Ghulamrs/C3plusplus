@@ -5250,8 +5250,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = a.valid() ? p_.resolutions_.find(a.v) : p_.resolutions_.end();
                 const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator moveCast =
                     a.valid() && p_.syntaxTree_.node(a).kind == Kind::Cast && p_.syntaxTree_.node(a).count == 1 ? p_.refCastTypes_.find(a.v) : p_.refCastTypes_.end();
-                const bool moved = moveCast != p_.refCastTypes_.end() && castUnder(s, moveCast->second).first->unqualified() == u;
-                const syntax::NodeId copiedFrom = moved ? p_.syntaxTree_.child(a, 0) : a;
+                const bool movedCall = a.valid() && p_.syntaxTree_.node(a).kind == Kind::Call && p_.syntaxTree_.node(a).count == 2 &&
+                                       p_.syntaxTree_.text(p_.syntaxTree_.child(a, 0)) == "std::move";     // `f(std::move(g))`
+                const bool moved = movedCall || (moveCast != p_.refCastTypes_.end() && castUnder(s, moveCast->second).first->unqualified() == u);
+                syntax::NodeId copiedFrom = a;
+                if (moved) copiedFrom = p_.syntaxTree_.child(a, movedCall ? 1 : 0);
                 std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator rc = r;
                 if (moved) rc = p_.resolutions_.find(copiedFrom.v);
                 const bool copied = u != nullptr && u->isStructOrUnion() && !m->type->isReference() && !built && rc != p_.resolutions_.end() &&

@@ -372,3 +372,5 @@ template-subst-forward-array x86_64-linux 2 substituted with no replay
 template-subst-forward-array x86_64-windows 2 substituted with no replay
 template-subst-find-literal x86_64-linux 5 substituted with no replay
 template-subst-find-literal x86_64-windows 5 substituted with no replay
+template-subst-member-moved x86_64-linux 2 substituted with no replay
+template-subst-member-moved x86_64-windows 2 substituted with no replay
