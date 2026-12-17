@@ -252,6 +252,9 @@ census)
         $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-memberargs.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-memberargs.$arch"
         probe template-subst-memberargs $arch "-check=templates declarations class-members: bodies=1 read=1 unread=0 same=0 text=1 shape=0 unreplayed=0"
         probe template-subst-memberargs $arch "-check=templates declarations member-templates: bodies=1 read=1 unread=0 same=0 text=1 shape=0 unreplayed=0"
+        $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-range-for-member.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-range-for-member.$arch"
+        probe template-subst-range-for-member $arch "-check=templates declarations: functions=47 read=47 unread=0 same=0 text=2 shape=0 unreplayed=45"
+        probe template-subst-range-for-member $arch "-check=templates declarations member-templates: bodies=8 read=8 unread=0 same=0 text=1 shape=0 unreplayed=7"
     done
     # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
     rm -f "${OUT:?}"/*.made.*

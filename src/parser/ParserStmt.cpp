@@ -870,7 +870,10 @@ Kept Parser::rangeForStatement() {
     expect(")");
 
     const Type *rt = range->type();
-    if (patternBody_ && !braced && dependentType(rt) && !rt->isArray() && isGlvalue(*range) && !tmpl_.mentionsDeduced(d.type))
+    const syntax::NodeId rs = range->syntax();     // `r.v`, `p->v` over a dependent object: a named object's member, an lvalue
+    const bool namedMember = rs.valid() && syntaxTree_.node(rs).kind == syntax::Kind::Member && syntaxTree_.node(rs).count > 0 &&
+                             (syntaxTree_.text(rs) == "->" || syntaxTree_.node(syntaxTree_.child(rs, 0)).kind == syntax::Kind::Name);
+    if (patternBody_ && !braced && dependentType(rt) && !rt->isArray() && (isGlvalue(*range) || namedMember) && !tmpl_.mentionsDeduced(d.type))
         return dependentRangeFor(d, quals, rt, range->syntax(), rpos);
     // `auto &&` deduces `T &` from the lvalue `*__b`; a `T &&` written out cannot bind one.
     if (d.type->kind() == Kind::RValueRef && !tmpl_.mentionsDeduced(d.type))
