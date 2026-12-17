@@ -215,3 +215,30 @@ THE MEASURE: 1175 equal under -run / 1176 runnable host cases (1173 before), dif
   `?fromGlobal@@YAAEAUV@@XZ`). Refused there by name: _CxxThrowException 105 (Microsoft EH), _Init_thread_header 18,
   __acrt_iob_func 10, _purecall data 9, set_terminate 5, __std_exception_copy 5 and a tail of runtime calls. No Windows
   ceiling is recorded while 5 differ.
+
+## 2026-12-18, lane m8vm10: Windows wrong answers to 0
+
+THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build, tests/vm.sh JOBS=4): **0 wrong answers** (5
+before), 1011 equal / 1148 runnable at d92cb906 (974 before); x86_64-linux unchanged, 1175 / 1176, differ 0.
+
+- **A Microsoft data member pointer is an int**: the VM's register width for a member pointer is now the type's own size
+  (4 on Microsoft, its null -1 in 4 bytes), not the word - an 8-byte store ran over the next member and a 4-byte load
+  never compared equal to the 8-byte -1. member-pointer, member-pointer-null-neighbours, memptr-value-initialised and
+  ssa-data-member-pointer run equal.
+- **return-virtual-base-reference is refused by name, the cause a lowering defect (owed, src/ir, not this lane's
+  file)**: `_GLOBAL__sub_I_...` calls `??0W@@QEAA@XZ(this)` with no most-derived flag, so the constructor skips its
+  vbptr; the native program passes only because rdx happens to be nonzero. The VM now refuses any call that passes
+  fewer arguments than the callee takes ("a call of 'X' passing 1 of its 2 parameters") - a missing one read as 0.
+- Natives: `_Init_thread_header`/`_footer`/`_abort` (guard 0 unbuilt, -1 building, 1 built), `__acrt_iob_func`
+  (stdin/stdout/stderr), `_purecall` in a vtable (refused if called), `set_terminate`, `?terminate@@YAXXZ`,
+  `?set_new_handler@std@@...`, `__tlregdtor`, `GetCurrentProcessId`, `SwitchToThread`.
+- `-run` with `-arch` another host's target: no longer refused as "cannot assemble" - the VM assembles nothing, so
+  `cxx3 -arch x86_64-windows -run` runs a Windows image on Linux (how the four were found and fixed).
+- tests/vm.ceiling records `x86_64-windows` beside `x86_64-linux`.
+- **Left: `_CxxThrowException` (108 cases), the plan**: the translator refuses a pad of the Microsoft shape (catchpad
+  with a catch object, catchret, cleanupret funclets). Needed: (1) the ThrowInfo read at throw - its catchable-type
+  array (each `??_R0` type descriptor, its this-displacement), the copy constructor and destructor; (2) a pad table per
+  function from the IR's catchpad/cleanuppad chain with each handler's type descriptor, adjectives (reference, const)
+  and catch-object slot; (3) a funclet run as a call on the frame it belongs to, catchret continuing at its target and
+  cleanupret unwinding on; (4) `__std_exception_copy`/`_destroy` and `__RTtypeid`/`__RTDynamicCast`/`__RTCastToVoid` on
+  the `??_R4` locator. A slice of its own (about an hour).
