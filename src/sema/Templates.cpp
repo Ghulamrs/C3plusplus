@@ -11484,8 +11484,13 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
     const Type *owner = p_.lookup_.findTypedef(mt.ownerTag);
     if (owner == nullptr || !owner->isStructOrUnion()) return nullptr;
     if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key))
-        for (std::size_t k = 0; k < set->size(); k++)
-            if (p_.lookup_.functions_[(*set)[k]].fromTemplate) return nullptr;
+        for (std::size_t k = 0; k < set->size(); k++) {
+            const Signature &d = p_.lookup_.functions_[(*set)[k]];
+            if (!d.fromTemplate) continue;
+            if (owe || d.defined || d.params != formed->params() || d.returns != formed->returns()) return nullptr;
+            memberTemplateMade_[made] = (*set)[k];     // a call before the definition declared it (definedOutOfLine's owed)
+            return &d;
+        }
     struct Back {
         Parser *p; std::string name; std::vector<TemplateArg> args; Access access; const Type *pattern; std::vector<std::size_t> defaults;
         ~Back() { p->memberTemplateName_ = name; p->memberTemplateArgs_ = args; p->memberTemplateAccess_ = access;

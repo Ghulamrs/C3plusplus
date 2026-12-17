@@ -334,3 +334,5 @@ template-subst-qualified-call-class-return x86_64-windows 1 member template: sub
 template-subst-qualified-call-class-return x86_64-windows 1 substituted with no replay
 template-subst-out-of-line-member-template x86_64-linux 2 member template: substituted with no replay
 template-subst-out-of-line-member-template x86_64-windows 2 member template: substituted with no replay
+template-subst-member-template-owed-made x86_64-linux 2 member template: substituted with no replay
+template-subst-member-template-owed-made x86_64-windows 2 member template: substituted with no replay
