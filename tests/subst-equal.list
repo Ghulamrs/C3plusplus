@@ -159,3 +159,4 @@ template-subst-return-local
 template-subst-return-param
 template-subst-element-arrow
 template-subst-array-bound
+template-subst-forward-array

@@ -1392,7 +1392,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const bool valueInit = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 0 && u->isStructOrUnion();
         const bool converted = temporaries && !u->hasDestructor() && classCastTarget(a, s) == u;     // `C(e)`'s, the same
         const bool xvalue = xvalues != nullptr && !xvalues->empty() && xvalues->back() == argTypes->size();     // `std::move(v)`, marked above
-        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !valueInit && !converted && !xvalue)
+        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !(scalarArray(u) && t->isReference() && !t->isRValueReference()) && !valueInit && !converted && !xvalue)
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
     }
@@ -1656,7 +1656,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     const bool moved = f.returns->isReference() && ret->unqualified()->isStructOrUnion() && f.params.size() == 1 &&
                        f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
-                   (f.returns->isVoid() || ret->isScalar() || moved);
+                   (f.returns->isVoid() || ret->isScalar() || moved || (scalarArray(ret->unqualified()) && f.returns->isReference() && !f.returns->isRValueReference()));
     bool fixed = true;     // no dependent part: the read laid the temporary a scalar prvalue binds (`&r`), as the replay does
     for (std::uint32_t c = 1; c < st.node(call).count; c++) fixed = fixed && (st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
     if (!scalars || !bindsAsItIs(f, argTypes, fixed, true)) {
