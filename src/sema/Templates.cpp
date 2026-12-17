@@ -1777,9 +1777,11 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
                                      std::size_t *chosen) {
     const Parser::QualifiedFound &q = p_.qualifiedFound_.at(p_.syntaxTree_.child(call, 0).v);
     if (q.functions.empty()) return "a qualified call whose name finds no function at the definition, which the replay resolves";
-    for (std::size_t k = 0; k < q.functions.size(); k++)
-        if (p_.lookup_.functions_[q.functions[k]].fromTemplate || !p_.lookup_.functions_[q.functions[k]].owner.empty())
+    for (std::size_t k = 0; k < q.functions.size(); k++) {
+        const Signature &g = p_.lookup_.functions_[q.functions[k]];
+        if (g.fromTemplate || (!g.owner.empty() && (!g.isStaticMember || g.access != Access::Public)))     // a public static member: no `this`
             return "a qualified call whose name finds a member or a specialization, which the replay resolves";
+    }
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a qualified call: " + why;
