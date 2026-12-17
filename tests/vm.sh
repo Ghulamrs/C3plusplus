@@ -35,6 +35,8 @@ one() {
   fi
   [ $st = 125 ] && { echo "nocompile" > "$OUT/$base.verdict"; return; }
   tr -d '\r' < "tests/cases/$base.expected" > "$OUT/$base.want"
+  # Windows' text-mode stdout writes CRLF, as the host-built program's does; the .expected is read without its CRs.
+  if [ "$HOST" = x86_64-windows ]; then tr -d '\r' < "$OUT/$base.out" > "$OUT/$base.lf" && mv "$OUT/$base.lf" "$OUT/$base.out"; fi
   if ! diff -q "$OUT/$base.want" "$OUT/$base.out" > /dev/null; then echo "differ stdout" > "$OUT/$base.verdict"; return; fi
   if [ -x "tests/out-run/$base" ]; then
     { "tests/out-run/$base" > /dev/null 2>&1 < /dev/null; } 2>/dev/null; nst=$?

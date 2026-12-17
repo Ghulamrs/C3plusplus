@@ -751,8 +751,13 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         if (!fits(args[0])) { throwRuntime("St9bad_alloc"); return true; }
         ret = allocate(args[0]);
     }
+    else if (sym == "??2@YAPEAX_K@Z" || sym == "??_U@YAPEAX_K@Z") {     // the Microsoft names; past the heap, no std::bad_alloc of its shape
+        need(1); if (!fits(args[0])) refuse("operator new past the heap on the Microsoft ABI");
+        ret = allocate(args[0]);
+    }
     else if (sym == "calloc") { need(2); ret = allocate(args[0] * args[1]); }
     else if (sym == "free" || sym == "_ZdlPv" || sym == "_ZdaPv" || sym == "_ZdlPvm" || sym == "_ZdaPvm") ret = 0;
+    else if (sym == "??3@YAXPEAX@Z" || sym == "??_V@YAXPEAX@Z" || sym == "??3@YAXPEAX_K@Z" || sym == "??_V@YAXPEAX_K@Z") ret = 0;
     else if (sym == "snprintf") {
         need(3); const std::string s = format(args, kinds, 3);
         if (args[1] != 0) {
