@@ -79,6 +79,7 @@ struct Image {
     bool vaListArray = false;                // System V's va_list, an array of one tag: a call passes its address
     bool threadLocals = false;               // a thread_local is read through its wrapper or its address
     std::vector<std::pair<long long, long long> > tls;     // each thread_local's address and size: a thread's own copy
+    std::vector<std::pair<std::uint64_t, unsigned> > longs;    // each x87 constant's significand and sign-exponent
     std::string refused;                    // the image could not be made at all, and why
     // The C++ runtime's data the unit names and does not define (a type_info's vtable, a builtin's type_info): stubs, by symbol.
     std::vector<std::pair<std::string, std::uint64_t> > stubs;
@@ -92,7 +93,8 @@ const long long kDataBase = 4096;
 // The C library's stdin, stdout and stderr: a word of data each holding kFileBase + 16 x (0, 1, 2), never in memory.
 const std::uint64_t kFileBase = 0x7e000000ULL;
 
-// A long double (x87's 80 bits on x86_64-linux) is held as a double: false where the double would not be it exactly.
+// An x87 long double: its register holds an index into the machine's values, the host's own x87 value where the host
+// has one, else a double - false where the double would not be it exactly (the answer is then refused).
 bool x87ToDouble(std::uint64_t significand, unsigned signExp, double &out);
 void doubleToX87(double d, std::uint64_t &significand, unsigned &signExp);
 

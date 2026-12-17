@@ -23,6 +23,34 @@ namespace {
 
 // a call, not sizeof in the condition: cl /W4 calls a constant condition C4127
 bool hostLongDoubleIsDouble() { return sizeof(long double) <= 8; }
+// The host's long double is x87's own (64 bits of significand, the ten bytes in memory as the target lays them).
+bool hostX87() {
+    const long double one = 1, tiny = one / 9223372036854775808.0L;
+    return !hostLongDoubleIsDouble() && one + tiny != one && one + tiny / 2 == one;
+}
+bool fromX87(std::uint64_t significand, unsigned signExp, long double &out) {
+    if (hostX87()) {
+        unsigned char b[32] = {};
+        const std::uint16_t se = static_cast<std::uint16_t>(signExp);
+        std::memcpy(b, &significand, 8);
+        std::memcpy(b + 8, &se, 2);
+        std::memcpy(&out, b, sizeof(long double));
+        return true;
+    }
+    double d = 0;
+    if (!x87ToDouble(significand, signExp, d)) return false;
+    out = d;
+    return true;
+}
+void toX87(long double v, std::uint64_t &significand, unsigned &signExp) {
+    if (!hostX87()) { doubleToX87(static_cast<double>(v), significand, signExp); return; }
+    unsigned char b[32] = {};
+    std::uint16_t se = 0;
+    std::memcpy(b, &v, sizeof(long double));
+    std::memcpy(&significand, b, 8);
+    std::memcpy(&se, b + 8, 2);
+    signExp = se;
+}
 std::uint64_t mask(std::uint64_t v, int w) { return w >= 8 || w <= 0 ? v : v & ((1ULL << (8 * w)) - 1); }
 long long sext(std::uint64_t v, int w) {
     if (w >= 8 || w <= 0) return static_cast<long long>(v);
@@ -104,6 +132,25 @@ private:
     std::vector<std::uint8_t> mem;
     long long stackTop, stackEnd, heapTop;
     long long steps = 0;
+    std::vector<long double> longs = std::vector<long double>(1, 0.0L);     // a long double register's values; 0 is 0
+    std::uint64_t newLong(long double v) {
+        if (longs.size() >= 8u * 1000 * 1000) refuse("more than 8 million long double values made");
+        longs.push_back(v);
+        return longs.size() - 1;
+    }
+    long double asLong(std::uint64_t reg) const { return reg < longs.size() ? longs[static_cast<std::size_t>(reg)] : 0.0L; }
+    std::uint64_t longBin(long double a, long double b, ir::Op op) {     // the host's x87, else a double where exact
+        const long double v = op == ir::Op::FAdd ? a + b : op == ir::Op::FSub ? a - b : op == ir::Op::FMul ? a * b : a / b;
+        if (!hostX87() && !exactLong(static_cast<double>(a), static_cast<double>(b), static_cast<double>(v), op))
+            refuse("a long double a double cannot hold, on a host with no x87 long double");
+        return newLong(v);
+    }
+    // A native takes an x87 long double only as printf's argument and gives one only as strtold's result.
+    void nativeLongs(const std::string &sym, const CallSite &s) {
+        const bool prints = sym == "printf" || sym == "fprintf" || sym == "sprintf" || sym == "snprintf";
+        for (const ArgKind &k : s.args) if (k.fl == 16 && !prints) refuse("a long double passed to '" + sym + "'");
+        if ((s.retFl == 16) != (sym == "strtold")) refuse("a long double from '" + sym + "', or strtold where a long double is a double");
+    }
     std::vector<Frame> frames;
     std::vector<std::pair<std::uint64_t, std::uint64_t> > exits, threadExits;    // atexit's function and argument; the thread's
     // An exception: its object, type_info and destructor, the handler's adjusted pointer, its catches begun.
@@ -482,7 +529,8 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
             if (kinds[a].fl == 0) refuse("printf of a float conversion given an integer");
             if ((len == 16) != (kinds[a].fl == 16) || (len == 16 && (c == 'a' || c == 'A')))
                 refuse("printf's %L given no long double, a long double without it, or %La (x87's own digits)");
-            n = std::snprintf(buf, sizeof buf, (spec + c).c_str(), asD(args[a]));
+            if (len == 16) n = std::snprintf(buf, sizeof buf, (spec + "L" + c).c_str(), asLong(args[a]));
+            else n = std::snprintf(buf, sizeof buf, (spec + c).c_str(), asD(args[a]));
         } else if (c == 's') {
             const std::string s = cString(args[arg()]);
             const int need = std::snprintf(nullptr, 0, (spec + "s").c_str(), s.c_str());
@@ -843,12 +891,14 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         ret = sym == "strtoll" ? static_cast<std::uint64_t>(std::strtoll(s.c_str(), &end, base)) : std::strtoull(s.c_str(), &end, base);
         if (errno != 0) setErrno(errno);
         if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
-    } else if (sym == "strtold") {     // a long double result: the host's own x87 parse, refused where a double is not it
+    } else if (sym == "strtold") {     // the host's own x87 parse; with none, refused where the host's answer may not be x87's
         need(2); const std::string s = cString(args[0]);
         char *end = nullptr;
+        errno = 0;
         const long double v = std::strtold(s.c_str(), &end);
-        if (hostLongDoubleIsDouble() || static_cast<long double>(static_cast<double>(v)) != v) refuse("strtold of a value a double cannot hold");
-        ret = ofD(static_cast<double>(v));
+        if (!hostX87()) refuse("strtold on a host with no x87 long double");
+        if (errno != 0) setErrno(errno);
+        ret = newLong(v);
         if (args[1] != 0) store(args[1], 8, args[0] + static_cast<std::uint64_t>(end - s.c_str()));
     } else if (sym == "pow" || sym == "fmod") {
         need(2); if (kinds[0].fl != 8 || kinds[1].fl != 8) refuse(sym + " of a value not a double");
@@ -998,13 +1048,22 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         std::vector<std::uint64_t> &r = fr.regs;
         switch (i.op) {
         case VOp::TlsConst: r[i.a] = static_cast<std::uint64_t>(i.imm + tlsShift); break;
-        case VOp::Const: r[i.a] = i.w == 8 ? static_cast<std::uint64_t>(i.imm) : mask(static_cast<std::uint64_t>(i.imm), i.w); break;
+        case VOp::Const:
+            if (i.fl == 16) {
+                const std::pair<std::uint64_t, unsigned> &k = img.longs[static_cast<std::size_t>(i.imm)];
+                long double v = 0;
+                if (!fromX87(k.first, k.second, v)) refuse("a long double a double cannot hold, on a host with no x87 long double");
+                r[i.a] = newLong(v);
+                break;
+            }
+            r[i.a] = i.w == 8 ? static_cast<std::uint64_t>(i.imm) : mask(static_cast<std::uint64_t>(i.imm), i.w); break;
         case VOp::FrameAddr: r[i.a] = static_cast<std::uint64_t>(fr.base + i.imm); break;
         case VOp::Load: {
             if (i.fl == 16) {
-                double d = 0;
-                if (!x87ToDouble(load(r[i.b], 8), static_cast<unsigned>(load(r[i.b] + 8, 2)), d)) refuse("a long double a double cannot hold");
-                r[i.a] = ofD(d);
+                long double v = 0;
+                if (!fromX87(load(r[i.b], 8), static_cast<unsigned>(load(r[i.b] + 8, 2)), v))
+                    refuse("a long double a double cannot hold, on a host with no x87 long double");
+                r[i.a] = newLong(v);
                 break;
             }
             const std::uint64_t v = load(r[i.b], i.w);
@@ -1017,7 +1076,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             else if (i.fl == 16) {     // fstpt's ten bytes; the padding is left as it was
                 std::uint64_t s = 0;
                 unsigned se = 0;
-                doubleToX87(asD(r[i.b]), s, se);
+                toX87(asLong(r[i.b]), s, se);
                 store(r[i.a], 8, s);
                 store(r[i.a] + 8, 2, se);
             } else store(r[i.a], i.w, r[i.b]);
@@ -1089,6 +1148,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             break;
         }
         case VOp::FBin: {
+            if (i.fl == 16) { r[i.a] = longBin(asLong(r[i.b]), asLong(r[i.c]), static_cast<ir::Op>(i.op2)); break; }
             const double a = asD(r[i.b]), b = asD(r[i.c]);
             double v = 0;
             switch (static_cast<ir::Op>(i.op2)) {
@@ -1097,13 +1157,12 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             case ir::Op::FMul: v = a * b; break;
             default: v = a / b; break;
             }
-            if (i.fl == 16 && !exactLong(a, b, v, static_cast<ir::Op>(i.op2))) refuse("a long double a double cannot hold");
             r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(v)) : v);
             break;
         }
-        case VOp::FNeg: r[i.a] = ofD(-asD(r[i.b])); break;
+        case VOp::FNeg: r[i.a] = i.fl == 16 ? newLong(-asLong(r[i.b])) : ofD(-asD(r[i.b])); break;
         case VOp::FCmp: {
-            const double a = asD(r[i.b]), b = asD(r[i.c]);
+            const long double a = i.fl == 16 ? asLong(r[i.b]) : asD(r[i.b]), b = i.fl == 16 ? asLong(r[i.c]) : asD(r[i.c]);
             bool v = false;
             switch (static_cast<ir::Cmp>(i.op2)) {
             case ir::Cmp::Oeq: v = a == b; break;
@@ -1120,20 +1179,31 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
         case VOp::Trunc: r[i.a] = mask(r[i.b], i.w); break;
         case VOp::SExt: r[i.a] = mask(static_cast<std::uint64_t>(sext(r[i.b], i.w)), i.w2); break;
         case VOp::FToI: {
-            const double d = asD(r[i.b]);
-            if (std::isnan(d) || d >= 18446744073709551616.0 || d <= -9223372036854775808.0) trap("a float out of an integer's range");
+            const long double d = i.fl == 16 ? asLong(r[i.b]) : asD(r[i.b]);
+            if (d != d || d >= 18446744073709551616.0L || d <= -9223372036854775808.0L) trap("a float out of an integer's range");
             r[i.a] = mask(i.sgn || d < 0 ? static_cast<std::uint64_t>(static_cast<long long>(d)) : static_cast<std::uint64_t>(d), i.w);
             break;
         }
         case VOp::IToF: {
+            if (i.fl == 16) {
+                const long double x = i.sgn ? static_cast<long double>(sext(r[i.b], i.w)) : static_cast<long double>(mask(r[i.b], i.w));
+                if (!hostX87() && !(i.sgn ? x < 9223372036854775808.0L && static_cast<long long>(x) == sext(r[i.b], i.w)
+                                          : x < 18446744073709551616.0L && static_cast<std::uint64_t>(x) == mask(r[i.b], i.w)))
+                    refuse("a long double a double cannot hold, on a host with no x87 long double");
+                r[i.a] = newLong(x);
+                break;
+            }
             const double d = i.sgn ? static_cast<double>(sext(r[i.b], i.w)) : static_cast<double>(mask(r[i.b], i.w));
-            if (i.fl == 16 && !(i.sgn ? d < 9223372036854775808.0 && static_cast<long long>(d) == sext(r[i.b], i.w)
-                                      : d < 18446744073709551616.0 && static_cast<std::uint64_t>(d) == mask(r[i.b], i.w)))
-                refuse("a long double a double cannot hold");
             r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(d)) : d);
             break;
         }
-        case VOp::FTrunc: r[i.a] = ofD(static_cast<double>(static_cast<float>(asD(r[i.b])))); break;
+        case VOp::FTrunc:     // between float, double and long double: `w` the source's width, `fl` the result's
+            if (i.fl == 16) r[i.a] = i.w == 16 ? r[i.b] : newLong(asD(r[i.b]));
+            else if (i.w == 16) {
+                const long double x = asLong(r[i.b]);
+                r[i.a] = ofD(i.fl == 4 ? static_cast<double>(static_cast<float>(x)) : static_cast<double>(x));
+            } else r[i.a] = ofD(static_cast<double>(static_cast<float>(asD(r[i.b]))));
+            break;
         case VOp::Select: r[i.a] = (r[i.b] & 1) != 0 ? r[i.c] : r[static_cast<std::size_t>(i.imm)]; break;
         case VOp::Edge: case VOp::CondJump: case VOp::Switch: {
             long long e = i.imm;
@@ -1170,6 +1240,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
                 passed.push_back(a);
             }
             const std::uint64_t hidden = s.sret ? r[f.sretReg] : s.resultAt >= 0 ? static_cast<std::uint64_t>(fr.base + s.resultAt) : 0;
+            if (!img.functions[static_cast<std::size_t>(callee)].defined) nativeLongs(img.functions[static_cast<std::size_t>(callee)].symbol, s);
             call(callee, passed, s.args, i.a, hidden);
             break;
         }

@@ -310,8 +310,12 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 break;
             case ir::Op::FConst: {
                 double d = 0;
-                if (T(i.type).isX87(target)) { if (!x87ToDouble(i.bits, static_cast<unsigned>(i.k), d)) { refuse("a long double a double cannot hold"); continue; } }
-                else if (rw == 4) { float x; const std::uint32_t bits = static_cast<std::uint32_t>(i.bits); std::memcpy(&x, &bits, 4); d = x; }
+                if (T(i.type).isX87(target)) {     // its ten bytes kept; the machine makes the value
+                    img.longs.push_back(std::make_pair(i.bits, static_cast<unsigned>(i.k)));
+                    v.op = VOp::Const; v.w = 8; v.fl = 16; v.imm = static_cast<long long>(img.longs.size()) - 1;
+                    break;
+                }
+                if (rw == 4) { float x; const std::uint32_t bits = static_cast<std::uint32_t>(i.bits); std::memcpy(&x, &bits, 4); d = x; }
                 else std::memcpy(&d, &i.bits, 8);
                 v.op = VOp::Const; v.w = 8; std::memcpy(&v.imm, &d, 8);
                 break;
@@ -383,9 +387,10 @@ void Translator::body(const ir::Function &f, VFunc &out) {
             case ir::Op::FAdd: case ir::Op::FSub: case ir::Op::FMul: case ir::Op::FDiv:
                 v.op = VOp::FBin; v.op2 = static_cast<std::uint8_t>(i.op); v.b = opnd(0); v.c = opnd(1); v.fl = static_cast<std::uint8_t>(rw);
                 break;
-            case ir::Op::FNeg: v.op = VOp::FNeg; v.b = opnd(0); break;
+            case ir::Op::FNeg: v.op = VOp::FNeg; v.b = opnd(0); v.fl = static_cast<std::uint8_t>(rw); break;
             case ir::Op::FCmp:
                 v.op = VOp::FCmp; v.op2 = static_cast<std::uint8_t>(i.cc); v.b = opnd(0); v.c = opnd(1);
+                v.fl = static_cast<std::uint8_t>(width(opType(0)));
                 break;
             case ir::Op::Trunc: case ir::Op::ZExt: case ir::Op::PtrToInt: case ir::Op::IntToPtr: case ir::Op::Bitcast:
                 if (isFloat(i.type) != isFloat(opType(0))) { refuse("a bitcast between a float and an integer"); continue; }
@@ -396,13 +401,15 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 break;
             case ir::Op::FpToSi: case ir::Op::FpToUi:
                 v.op = VOp::FToI; v.b = opnd(0); v.w = static_cast<std::uint8_t>(rw); v.sgn = i.op == ir::Op::FpToSi;
+                v.fl = static_cast<std::uint8_t>(width(opType(0)));
                 break;
             case ir::Op::SiToFp: case ir::Op::UiToFp:
                 v.op = VOp::IToF; v.b = opnd(0); v.w = static_cast<std::uint8_t>(width(opType(0))); v.sgn = i.op == ir::Op::SiToFp;
                 v.fl = static_cast<std::uint8_t>(rw);
                 break;
             case ir::Op::FpExt: case ir::Op::FpTrunc:
-                v.op = rw == 4 ? VOp::FTrunc : VOp::Copy; v.b = opnd(0);
+                v.op = rw == 4 || rw == 16 || width(opType(0)) == 16 ? VOp::FTrunc : VOp::Copy; v.b = opnd(0);
+                v.w = static_cast<std::uint8_t>(width(opType(0))); v.fl = static_cast<std::uint8_t>(rw);
                 break;
             case ir::Op::Select:
                 v.op = VOp::Select; v.b = opnd(0); v.c = opnd(1); v.imm = opnd(2);
