@@ -1,0 +1,2 @@
+x86_64-linux  a static local named by its function's symbol and its own, `f.n`, where clang writes _ZZ/_ZGVZ or ?$TSS (docs/CLAUDE-history.md, "A function-local static is named `f.n`, where Itanium writes `_ZZ1fvE1n`") - 4 names, e.g. <_Z5localv.s >_ZZ5localvE1s (m8irvb, names.sh on winride beside clang, 2026-12-18)
+x86_64-windows  the same static local, ?s@?1??local@@YAHXZ@4UW@@A and its guard ?$TSS0@?1??local@@YAHXZ@4HA in clang's spelling - 2 names (m8irvb, names.sh on winride beside clang, 2026-12-18)
