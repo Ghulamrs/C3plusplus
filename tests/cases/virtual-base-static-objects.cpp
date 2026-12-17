@@ -15,6 +15,6 @@ static int local() { static W s(4); return sum(s); }
 int main(void) {
     printf("| ");
     int l = local();
-    printf("\n%d %d %d %d %d\n", sum(g), sum(gi), sum(ga[0]), sum(ga[1]), l);
+    printf("|\n%d %d %d %d %d\n", sum(g), sum(gi), sum(ga[0]), sum(ga[1]), l);
     return 0;
 }
