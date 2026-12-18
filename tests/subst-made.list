@@ -398,3 +398,5 @@ template-subst-erase-range x86_64-linux 60 member: substituted with no replay
 template-subst-erase-range x86_64-windows 60 member: substituted with no replay
 template-subst-deque-scalar-element x86_64-linux 39 member: substituted with no replay
 template-subst-deque-scalar-element x86_64-windows 39 member: substituted with no replay
+template-subst-deque-scalar-pop x86_64-linux 42 member: substituted with no replay
+template-subst-deque-scalar-pop x86_64-windows 42 member: substituted with no replay

@@ -5563,6 +5563,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
         if (c == nullptr && t.compare(0, 2, "->") == 0 && (c = resultClass(id, resultOf(id), s, *calls, *members, &temporary, false)) != nullptr)
             c = temporary ? arrowAnswer(c, p_.syntaxTree_.child(id, 0)) : nullptr, temporary = false;
+        if (c == nullptr && t.compare(0, 2, ".~") == 0) {     // deque<int>'s `back().~T()`: a scalar lvalue's pseudo-destructor, nothing done
+            const std::map<std::uint32_t, const Type *>::const_iterator fm = members->find(resultOf(id).v);
+            const std::map<std::uint32_t, std::size_t>::const_iterator fc = calls->find(resultOf(id).v);
+            const Type *rt = fm != members->end() && fm->second != nullptr && fm->second->isFunction() ? fm->second->returns()
+                           : fc != calls->end() ? p_.lookup_.functions_[fc->second].returns : nullptr;
+            if (rt != nullptr && rt->isReference() && !rt->isRValueReference() && rt->referent()->isScalar() && !p_.dependentType(rt)) continue;
+        }
         if (c != nullptr && !temporary && t.compare(0, 2, ".~") == 0) {     // `back().~T()`: the lvalue's destructor, as `p[i].~T()`'s
             const Type *d = c->unqualified();
             if (d->isScalar() || (d->isStructOrUnion() && d->isComplete() && !d->hasDestructor())) continue;
