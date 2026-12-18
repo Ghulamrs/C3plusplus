@@ -402,3 +402,5 @@ template-subst-deque-scalar-pop x86_64-linux 42 member: substituted with no repl
 template-subst-deque-scalar-pop x86_64-windows 42 member: substituted with no replay
 template-subst-empty-comparator x86_64-linux 56 member: substituted with no replay
 template-subst-empty-comparator x86_64-windows 56 member: substituted with no replay
+template-subst-pair-member-copy x86_64-linux 67 member: substituted with no replay
+template-subst-pair-member-copy x86_64-windows 67 member: substituted with no replay

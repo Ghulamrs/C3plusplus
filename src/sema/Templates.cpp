@@ -7744,6 +7744,12 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
+    bool nested = false;     // a member whose own constructor template the replay's trial makes: `pair<pair<A, B>, C>`'s, still replayed
+    for (const Member &n : mc->members()) {
+        const Type *nc = n.declaredIn == nullptr && !n.type->isArray() ? p_.constructedClass(n) : nullptr;
+        nested = nested || (nc != nullptr && templateDeduces(Parser::constructorKey(nc->tag()), {p_.types_.referenceTo(p_.types_.withConst(nc))}));
+    }
+    if (!nested && (*chosen = constCopy(mc, argTypes)) != nullptr) return std::string();     // `: first(p.first)` of a const pair: its copy, no template's trial
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, init, 0);
     // A loser a converting constructor template reaches (`pair<K, V>`'s beside `pair<const K, V>`'s copy) is ranked with its templates
     // made, as the replay's constructMember makes them; a winner that needs one still replays (rankedBest).
