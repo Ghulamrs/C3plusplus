@@ -406,3 +406,5 @@ template-subst-pair-member-copy x86_64-linux 67 member: substituted with no repl
 template-subst-pair-member-copy x86_64-windows 67 member: substituted with no replay
 template-subst-function-assign x86_64-linux 6 member: substituted with no replay
 template-subst-function-assign x86_64-windows 6 member: substituted with no replay
+template-subst-duration-convert x86_64-linux 2 member template: substituted with no replay
+template-subst-duration-convert x86_64-windows 2 member template: substituted with no replay

@@ -178,3 +178,4 @@ template-subst-deque-scalar-pop
 template-subst-empty-comparator
 template-subst-pair-member-copy
 template-subst-function-assign
+template-subst-duration-convert

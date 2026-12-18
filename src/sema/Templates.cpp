@@ -1657,8 +1657,9 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
     const bool moved = f.returns->isReference() && ret->unqualified()->isStructOrUnion() && f.params.size() == 1 &&
                        f.params[0]->isReference() && !f.params[0]->isRValueReference() && f.params[0]->referent() == ret;
+    const bool temporary = !f.returns->isReference() && ret->isStructOrUnion() && ret->isComplete() && ret->kind() != Kind::Union && !ret->hasDestructor();
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
-                   (f.returns->isVoid() || ret->isScalar() || moved || (scalarArray(ret->unqualified()) && f.returns->isReference() && !f.returns->isRValueReference()));
+                   (f.returns->isVoid() || ret->isScalar() || moved || temporary || (scalarArray(ret->unqualified()) && f.returns->isReference() && !f.returns->isRValueReference()));
     bool fixed = true;     // no dependent part: the read laid the temporary a scalar prvalue binds (`&r`), as the replay does
     for (std::uint32_t c = 1; c < st.node(call).count; c++) fixed = fixed && (st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
     if (!scalars || !bindsAsItIs(f, argTypes, fixed, true)) {
@@ -5540,8 +5541,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::sort(results.begin(), results.end());     // `f().g().h()`: the inner call on a result before the outer
     for (std::size_t q = 0; q < results.size(); q++) {
         const syntax::NodeId call(results[q]), callee = p_.syntaxTree_.child(call, 0);
-        bool held = false;     // `function(std::move(f)).swap(*this)`: its temporary held for std::move's request, and so the call on it
-        for (std::size_t k = 0; castsHeld_ != nullptr && k < castsHeld_->size(); k++) held = held || (*castsHeld_)[k] == resultOf(callee).v;
+        // `function(std::move(f)).swap(*this)`, `duration_cast<D>(d).count()`: a result held or requested, and so the call on it
+        const std::uint32_t r = resultOf(callee).v;
+        bool held = castsHeld_ != nullptr && std::find(castsHeld_->begin(), castsHeld_->end(), r) != castsHeld_->end();
+        for (std::size_t k = 0; castsHeld_ != nullptr && k < requests->size(); k++) held = held || (*requests)[k].v == r;
         if (held) { castsHeld_->push_back(call.v); continue; }
         const std::string why = resultMemberCall(call, resultOf(callee), s, calls, members);
         if (!why.empty()) return why;
