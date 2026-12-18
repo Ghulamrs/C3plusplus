@@ -932,6 +932,8 @@ private:
             e->setSyntax(syntaxTree_.add(kind, text, pos, children));
         }
         if (e) noteResolved(e->syntax(), e.get());
+        if (kind == syntax::Kind::Binary && patternBody_ && e && children.size() == 2 && dependentOperand(e->type()))
+            logFrame('O', nullptr, 0, frameSize_, static_cast<int>(e->syntax().v));     // a dependent binary operator: layFrame's 'O'
         if (kind == syntax::Kind::Call) {
             if (const Call *c = dynamic_cast<const Call *>(e.get())) noteCallSlots(*c);
             else noteTemporarySlot(e.get());

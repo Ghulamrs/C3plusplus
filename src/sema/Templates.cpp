@@ -888,7 +888,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         depth += p_.tokens_[bodyAt].is("(") ? 1 : p_.tokens_[bodyAt].is(")") ? -1 : 0;
         trailing = trailing || (depth == 0 && p_.tokens_[bodyAt].is("->"));
     }
-    const std::string copies = classByValue ? returnsCopied(read->second, made.s) : std::string();
+    std::vector<std::uint32_t> returnedOperators;
+    const std::string copies = classByValue ? returnsCopied(read->second, made.s, &returnedOperators) : std::string();
     if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
     bodyOpen_ = bodyAt;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
@@ -938,6 +939,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     const std::string pass = passedAfter(made.calls, passes);
     if (!pass.empty()) return *why = "replayed: " + pass, false;
+    for (std::uint32_t o : returnedOperators) {
+        const std::map<std::uint32_t, std::size_t>::const_iterator c = made.calls.find(o);
+        if (c == made.calls.end() || made.members.count(o) != 0 || p_.lookup_.functions_[c->second].returns->unqualified() != bodyReturns_->unqualified())
+            return *why = "replayed: a returned operator other than a function's returning the function's class, which its copy would build", false;
+    }
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
@@ -2725,6 +2731,9 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
     const Type *l = argTypes[0]->referent(), *r = argTypes[1]->referent();
     const std::string name = "operator" + st.text(id);
     const Type *declaring = l->unqualified()->isStructOrUnion() ? p_.declaringClassOf(l->unqualified(), name) : nullptr;
+    bool binaryMember = declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0;     // a member of two operands
+    if (const std::vector<std::size_t> *set = declaring != nullptr ? p_.lookup_.overloadsOf(declaring->tag() + "::" + name) : nullptr)
+        for (std::size_t f : *set) binaryMember = binaryMember || p_.lookup_.functions_[f].isStaticMember || !p_.lookup_.functions_[f].params.empty();
     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(name);
     for (std::size_t k = 0; t != fnTemplates_.end() && k < t->second.size(); k++) {
         std::vector<const Type *> binding;
@@ -2733,7 +2742,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         std::string ignored;
         if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))     // step 3: asked as a call's (requestCall)
             return prvalue && !leftPrvalue ? "a binary operator over a class's object and a call's class by value a function template of that name deduces for"
-                 : declaring == nullptr ? std::string(DeducedCall)
+                 : !binaryMember ? std::string(DeducedCall)
                                         : "a binary operator over a class's object a function template of that name deduces for beside a member operator";
     }
     if (declaring != nullptr && memberTemplates_.count(declaring->tag() + "::" + name) != 0)
@@ -2938,7 +2947,8 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     const Signature &f = p_.lookup_.functions_[*chosen];
     *member = choice == OperatorChoice::Member;
     bool exact = f.params.size() == (*member ? 1u : 2u) && !f.variadic && !f.deleted && (requested || !f.fromTemplate) &&
-                 (f.returns->isVoid() || f.returns->isScalar() ||     // `r += b`'s member returning `*this` by reference (selfRef)
+                 (f.returns->isVoid() || f.returns->isScalar() ||
+                  (requested && !*member && f.returns->isStructOrUnion() && !f.returns->hasDestructor() && !f.returns->nonTrivialCopy()) ||     // its slot layFrame's 'O'
                   (selfRef && *member && f.returns->isReference() && !f.returns->isRValueReference() && f.returns->referent()->unqualified() == l->unqualified()));
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
@@ -4142,7 +4152,7 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
 }
 
 // The function door's `T f(...)`, T bound to a class: every `return e;` one returnCopy takes, else the replay's.
-std::string Templates::returnsCopied(syntax::NodeId body, const Substituted &s) {
+std::string Templates::returnsCopied(syntax::NodeId body, const Substituted &s, std::vector<std::uint32_t> *operators) {
     const syntax::Tree &st = p_.syntaxTree_;
     const bool classBound = classBoundIn(s.to);
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
@@ -4154,6 +4164,10 @@ std::string Templates::returnsCopied(syntax::NodeId body, const Substituted &s) 
         while (e.valid() && st.node(e).kind == syntax::Kind::Paren && st.node(e).count == 1) e = st.child(e, 0);
         const Type *made = e.valid() ? classCastTarget(e, s) : nullptr;     // `return To(r);`: a prvalue of the returned class, copied as bytes
         if (made != nullptr && bodyReturns_ != nullptr && made == bodyReturns_->unqualified() && !made->hasDestructor()) { returnedCasts_.insert(e.v); continue; }
+        if (e.valid() && st.node(e).kind == syntax::Kind::Binary && bodyReturns_ != nullptr && !bodyReturns_->hasDestructor() && !bodyReturns_->nonTrivialCopy()) {
+            operators->push_back(e.v);     // `return a.f() - b.f();`: the chosen operator's class by bytes, asked once chosen
+            continue;
+        }
         if (st.node(id).count != 1 || !boundObject(st.child(id, 0), s, classBound)) return "a bound class returned by value, which its copy would build";
     }
     return std::string();
@@ -6955,6 +6969,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (bound.empty()) continue;
             r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
             bound.erase(bound.begin());
+        }
+        if (r.kind == 'O') {     // a read's dependent binary operator: completeCall's result slot where the bound operator returns a class
+            const std::map<std::uint32_t, std::size_t>::const_iterator c = b != nullptr ? b->calls.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, std::size_t>::const_iterator();
+            if (b == nullptr || c == b->calls.end() || !p_.lookup_.functions_[c->second].returns->isStructOrUnion()) continue;
+            r.kind = 'a', r.type = p_.lookup_.functions_[c->second].returns->unqualified(), r.serial = 0, castOf = nullptr;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
             const std::map<std::uint32_t, std::pair<std::size_t, const Type *> >::const_iterator cv =

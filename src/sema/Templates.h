@@ -408,7 +408,7 @@ public:
     const std::vector<FrameEvent> *returnFrames_ = nullptr;
     std::size_t bodyOpen_ = static_cast<std::size_t>(-1);     // the function door's body `{` while its walk runs, else -1
     const Type *readReturns_ = nullptr;     // that body's return type as the read declared it, before the binding
-    std::string returnsCopied(syntax::NodeId body, const Substituted &s);     // the function door's: why a by-value class replays
+    std::string returnsCopied(syntax::NodeId body, const Substituted &s, std::vector<std::uint32_t> *operators);     // the function door's: why a by-value class replays
     std::set<std::uint32_t> returnedCasts_;     // `return To(r)`'s casts returnsCopied let through: layFrame's 'P' lays their temporaries
     std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
