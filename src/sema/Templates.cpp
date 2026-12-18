@@ -3676,6 +3676,14 @@ std::string Templates::xvalueConstructor(const Type *u, const Type *xr, const Si
             if (converts(k->bases()[b].type->unqualified())) return true;
         return false;
     };
+    if (v == u) {     // [over.ics.rank]/3.2.3: T's own `T(T &&)` over its `T(const T &)`; any other constructor needs a conversion
+        const bool rvalue = xr->isRValueReference() && !xr->referent()->isConst();
+        const Signature *mv = rvalue ? p_.classes_.moveConstructorOf(u) : nullptr;
+        const Signature *cp = mv == nullptr ? p_.classes_.copyConstructorOf(u) : nullptr;
+        *chosen = mv != nullptr ? mv : cp != nullptr && cp->params.size() == 1 && cp->params[0]->referent()->isConst() ? cp : nullptr;
+        if (*chosen == nullptr || (*chosen)->params.size() != 1 || (*chosen)->access != Access::Public || (*chosen)->deleted) return "a 'new' from an xvalue: no constructor binds it";
+        return std::string();
+    }
     const Signature *moves = nullptr, *copies = nullptr;
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &g = p_.lookup_.functions_[(*set)[k]];
