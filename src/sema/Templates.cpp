@@ -976,6 +976,19 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
         if (full != nullptr) (*members)[call.v] = (*members)[p_.syntaxTree_.child(call, 0).v] = full;
         if (p_.syntaxTree_.node(call).kind != syntax::Kind::Binary) (*calls)[p_.syntaxTree_.child(call, 0).v] = chosen;     // an operand is no callee
     }
+    // A replay beside the body runs after these, so each operator is asked again over the specializations the others made, its choice the same.
+    std::vector<syntax::NodeId> operators;
+    for (std::size_t q = 0; q < order.size(); q++)
+        if (p_.syntaxTree_.node(syntax::NodeId(order[q])).kind == syntax::Kind::Binary && (members == nullptr || ownMemberTemplates(syntax::NodeId(order[q])) == nullptr))
+            operators.push_back(syntax::NodeId(order[q]));
+    for (std::size_t q = 0; operators.size() > 1 && q < operators.size(); q++) {
+        std::size_t again = 0;
+        if (needing != nullptr) needing_ = needing;
+        const std::string asked = requestCall(outer, operators[q], s, *calls, &again);
+        needing_ = outerNeeding;
+        if (!asked.empty()) return asked;
+        if (again != (*calls)[operators[q].v]) return "a deduced operator another one's specialization answers once made, which the replay ranks after it";
+    }
     return std::string();
 }
 
@@ -3398,11 +3411,6 @@ const Type *Templates::memberOperand(syntax::NodeId id, const Substituted &s) {
     if (m == nullptr || m->access != Access::Public || m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous || m->isVolatile ||
         m->isBitField() || m->type->isReference() || !m->type->unqualified()->isStructOrUnion() || !m->type->unqualified()->isComplete())
         return nullptr;
-    const Type *oc = c->unqualified();
-    const auto ownTemplate = [oc](const Type *t) { return t != nullptr && t->unqualified()->isSpecialization() && oc->isSpecialization() && t->unqualified()->templateName() == oc->templateName(); };
-    int own = 0;     // two of its own template's members: a made specialization the replay ranks after one converts between them
-    for (const Member &o : oc->members()) own += ownTemplate(o.type);
-    if (ownTemplate(m->type) && own > 1) return nullptr;
     return c->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
 }
 
