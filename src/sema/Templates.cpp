@@ -1605,7 +1605,9 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     if (scope.compare(0, 2, "::") == 0) scope.erase(0, 2);
     if (!binary && cut == std::string::npos && functionHidesTemplates(name)) return "a call an ordinary function hides the templates of";
     std::vector<const Type *> argTypes;
-    const std::string why = binary ? operatorOperands(call, s, classBoundIn(s.to), &argTypes) : callArgTypes(call, s, &calls, &argTypes);
+    bool prvalue = false, leftPrvalue = false;     // `a.base() != b.base()`: two prvalues of one class (prvaluePair)
+    const std::string why = binary ? operatorOperands(call, s, classBoundIn(s.to), &argTypes, &prvalue, &leftPrvalue) : callArgTypes(call, s, &calls, &argTypes);
+    if (prvalue != leftPrvalue) return "a deduced operator over a class's object and a prvalue of its class";
     if (!why.empty()) return why;
     const std::map<std::string, TemplateDecl>::const_iterator outer = templates_.find(sp.name);     // none: an ordinary class's, its own
     std::vector<Shadow> undo;
@@ -1629,7 +1631,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     if (binary) {     // Overload::resolveOperator's instantiation, then its ranking (operatorChosen), where the replay's door asks them
         instantiateViableTemplates(operatorTemplates(name, given), argTypes, st.node(call).loc);
         requesting_ = wasRequesting;
-        chose = operatorChosen(name, given[0], given[1], true, chosen, &member);
+        chose = operatorChosen(name, given[0], given[1], true, chosen, &member, prvalue, leftPrvalue);
     } else {
         const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
         instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc, listed ? &explicitTypes : nullptr, listed ? &made : nullptr);
@@ -2730,7 +2732,7 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         Packs packs;
         std::string ignored;
         if (deduceTemplateArguments(t->second[k], argTypes, &binding, &values, &packs, &ignored))     // step 3: asked as a call's (requestCall)
-            return prvalue ? "a binary operator over a class's object and a call's class by value a function template of that name deduces for"
+            return prvalue && !leftPrvalue ? "a binary operator over a class's object and a call's class by value a function template of that name deduces for"
                  : declaring == nullptr ? std::string(DeducedCall)
                                         : "a binary operator over a class's object a function template of that name deduces for beside a member operator";
     }
@@ -2906,6 +2908,9 @@ const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
         boundObjectClass(callee, s) != nullptr && !boundMemberCall(id, s, std::map<std::uint32_t, std::size_t>(), &chosen, &f).empty())
         f = nullptr;
     const Type *ret = f != nullptr && f->isFunction() && !p_.dependentType(f->returns()) ? f->returns() : nullptr;
+    const Type *over = ret == nullptr && st.node(callee).kind == syntax::Kind::Member && needing_ != nullptr ? overReadObject(callee, s) : nullptr;
+    if (over != nullptr && memberCallOn(id, s, std::map<std::uint32_t, std::size_t>(), over, st.text(callee).substr(1), &chosen, &f).empty())
+        ret = p_.lookup_.functions_[chosen].returns;     // `a.base()`, `a` of a class the read named over its parameter
     if (ret == nullptr || ret->isReference() || !ret->unqualified()->isStructOrUnion() || !ret->unqualified()->isComplete()) return nullptr;
     return ret->unqualified()->hasDestructor() ? nullptr : ret->unqualified();
 }
@@ -5214,8 +5219,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *full = nullptr;
                     const std::string why = memberCallOn(id, s, *calls, over, p_.syntaxTree_.text(callee).substr(1), &chosen, &full);
                     if (!why.empty()) return why + "; its callee a member of a class the read named over its parameter";
-                    const Type *rt = p_.lookup_.functions_[chosen].returns;     // `a.base() != b.base()`: a class's operators, unchosen
-                    if (!(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
+                    const Type *rt = p_.lookup_.functions_[chosen].returns;
+                    syntax::NodeId at = id;
+                    std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+                    while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) at = u->second, u = up.find(at.v);
+                    const bool paired = u != up.end() && prvaluePair(u->second, s) != nullptr;     // `a.base() != b.base()`: boundOperator's pair
+                    if (!paired && !(rt->isReference() ? rt->referent() : rt)->unqualified()->isScalar() && !rt->isVoid())
                         return "a member call on a class the read named over its parameter, returning a class, whose operators the replay chooses";
                     const std::vector<const Type *> &ps = p_.lookup_.functions_[chosen].params;     // `a.compare(b)`: b's slot as the replay lays it
                     for (std::size_t i = 0; i < ps.size(); i++)
