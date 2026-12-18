@@ -1217,14 +1217,19 @@ bool Machine::msRtti(const std::string &sym, const std::vector<std::uint64_t> &a
 bool Machine::threads(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
     auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
     std::size_t k = 0;
-    if (sym.compare(0, 14, "pthread_mutex_") == 0) { need(1); while (k < mutexesHeld.size() && mutexesHeld[k] != args[0]) k++; }
+    const bool srw = sym == "AcquireSRWLockExclusive" || sym == "ReleaseSRWLockExclusive" || sym == "TryAcquireSRWLockExclusive";
+    if (sym.compare(0, 14, "pthread_mutex_") == 0 || srw) { need(1); while (k < mutexesHeld.size() && mutexesHeld[k] != args[0]) k++; }
     const bool locked = k < mutexesHeld.size();
-    if (sym == "pthread_mutex_init" || sym == "pthread_mutex_destroy" || sym == "pthread_mutex_unlock") { if (locked) mutexesHeld.erase(mutexesHeld.begin() + static_cast<long>(k)); ret = 0; }
-    else if (sym == "pthread_mutex_lock") { if (locked) refuse("a mutex locked while it is held (the VM is one thread)"); mutexesHeld.push_back(args[0]); ret = 0; }
+    if (sym == "pthread_mutex_init" || sym == "pthread_mutex_destroy" || sym == "pthread_mutex_unlock" || sym == "ReleaseSRWLockExclusive") { if (locked) mutexesHeld.erase(mutexesHeld.begin() + static_cast<long>(k)); ret = 0; }
+    else if (sym == "pthread_mutex_lock" || sym == "AcquireSRWLockExclusive") { if (locked) refuse("a mutex locked while it is held (the VM is one thread)"); mutexesHeld.push_back(args[0]); ret = 0; }
     else if (sym == "pthread_mutex_trylock") { if (!locked) mutexesHeld.push_back(args[0]); ret = locked ? 16 : 0; }     // EBUSY on Linux and macOS
+    else if (sym == "TryAcquireSRWLockExclusive") { if (!locked) mutexesHeld.push_back(args[0]); ret = locked ? 0 : 1; }
+    else if (sym == "GetActiveProcessorCount") ret = 1;     // the VM is one thread
+    else if (sym == "WaitForSingleObject") ret = 0;     // a thread ran to its end inside CreateThread
+    else if (sym == "CloseHandle") ret = 1;
     else if (sym == "pthread_attr_init" || sym == "pthread_attr_setstacksize" || sym == "pthread_attr_destroy" || sym == "pthread_detach") ret = 0;
     else if (sym == "pthread_self") ret = self;
-    else if (sym == "pthread_create") {
+    else if (sym == "pthread_create" || sym == "CreateThread") {     // CreateThread's start and parameter sit where pthread's do
         need(4); if (img.threadLocals && img.tls.empty()) refuse("pthread_create where a thread_local has no place the VM knows");
         const int f = funcIndex(args[2], img.functions.size());
         if (f < 0) trap("a thread's start that is not a function");
@@ -1260,8 +1265,8 @@ bool Machine::threads(const std::string &sym, const std::vector<std::uint64_t> &
         tlsShift = shiftHad;
         self = had;
         ended[slot].second = r;
-        store(args[0], 8, id);
-        ret = 0;
+        if (sym == "CreateThread") { if (args.size() > 5 && args[5] != 0) store(args[5], 4, id); ret = id; }     // the handle is the id
+        else { store(args[0], 8, id); ret = 0; }
     } else if (sym == "pthread_join") {
         need(1); std::size_t n = 0;
         while (n < ended.size() && ended[n].first != args[0]) n++;
