@@ -107,6 +107,8 @@ template-subst-braced-plain | LNK2005: std::exception defined here and in libvcr
 template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-data-member-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-defaultheld | LNK2005: std::exception defined here and in libvcruntime
+template-subst-deque-scalar-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-deque-scalar-pop | LNK2005: std::exception defined here and in libvcruntime
 template-subst-deref-deduced | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-arrow | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-member | LNK2005: std::exception defined here and in libvcruntime
@@ -116,7 +118,10 @@ template-subst-element-member-compare | LNK2005: std::exception defined here and
 template-subst-element-of-element-by-reference | LNK2005: std::exception defined here and in libvcruntime
 template-subst-element-operator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-elided-iterator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-empty-comparator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-erase-iterator | LNK2005: std::exception defined here and in libvcruntime
 template-subst-erase-key-converted | ml64 A2043: a name longer than ml64 takes
+template-subst-erase-range | LNK2005: std::exception defined here and in libvcruntime
 template-subst-find-literal | LNK2005: std::exception defined here and in libvcruntime
 template-subst-fixed-class-temporary | LNK2005: std::exception defined here and in libvcruntime
 template-subst-fixed-member-assign | LNK2005: std::exception defined here and in libvcruntime
