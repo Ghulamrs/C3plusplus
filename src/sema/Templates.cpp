@@ -4875,6 +4875,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                        p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).kind == Kind::Call && p_.localBuilt_.count(id.v) != 0 &&
                        p_.localBuilt_.at(id.v).symbol.compare(0, 9, "$pattern$") == 0) {
                 elided.push_back(id.v);     // `const Control c = controlOf(e.ins)`: the read's guess at a constructor, asked once the call is chosen
+            } else if (by != nullptr && !array && by->unqualified()->isStructOrUnion() && !p_.dependentType(by) && p_.localBuilt_.count(id.v) != 0 &&
+                       p_.localBuilt_.at(id.v).symbol.compare(0, 9, "$pattern$") == 0) {
+                // `Holder h(g, k)` over a dependent `g`: the read's guess at the constructor, chosen under the binding (ownedLocal)
+                const auto dl = p_.declaredLocals_.find(id.v);
+                const std::string why = dl == p_.declaredLocals_.end() || dl->second.isParameter ? std::string("a declarator the read recorded no local for")
+                                                                                              : ownedShape(id, by->unqualified(), false, false);
+                if (!why.empty()) return "a local of a class over the parameters, which the read's guess at its constructor builds: " + why;
+                owned.push_back(id.v);
             }
         }
         if (pass == 1) {
