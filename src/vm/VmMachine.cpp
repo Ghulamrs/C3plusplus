@@ -1006,6 +1006,22 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate" || sym == "?terminate@@YAXXZ" || sym == "terminate") terminate("std::terminate called");
     else if (sym == "GetCurrentProcessId") ret = 4242;
     else if (sym == "SwitchToThread") ret = 0;
+    else if (sym == "QueryPerformanceFrequency") { need(1); store(args[0], 8, 10000000ULL); ret = 1; }     // 100 ns ticks
+    else if (sym == "QueryPerformanceCounter") {
+        need(1); store(args[0], 8, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 100)); ret = 1;
+    }
+    // vcruntime's __std_exception_data {const char *what; bool doFree}: a what() the source owns is copied, else shared.
+    else if (sym == "__std_exception_copy") {
+        need(2); const std::uint64_t what = load(args[0], 8);
+        if (load(args[0] + 8, 1) == 0 || what == 0) { store(args[1], 8, what); store(args[1] + 8, 1, 0); }
+        else {
+            const std::string s = cString(what);
+            const std::uint64_t copy = allocate(s.size() + 1);
+            std::memmove(at(copy, s.size() + 1), s.c_str(), s.size() + 1);
+            store(args[1], 8, copy); store(args[1] + 8, 1, 1);
+        }
+        ret = 0;
+    } else if (sym == "__std_exception_destroy") { need(1); store(args[0], 8, 0); store(args[0] + 8, 1, 0); ret = 0; }
     else if (sym == "__tlregdtor") { need(1); threadExits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }     // Microsoft's, no argument
     else if (sym == "?set_new_handler@std@@YAP6AXXZP6AXXZ@Z") { need(1); ret = newHandler; newHandler = args[0]; }
     else if (sym == "_ZSt13set_terminatePFvvE" || sym == "set_terminate") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
