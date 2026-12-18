@@ -2092,6 +2092,7 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     if (t == nullptr) return false;
     const Type *cls = t->unqualified();
     std::vector<const Type *> argTypes;
+    std::vector<std::size_t> moved;
     const std::vector<bool> zeros = zeroLiterals(st, call, 1);
     const Signature *f = nullptr;
     const bool injected = st.text(st.child(call, 0)) == injectedName(cls->tag());
@@ -2109,15 +2110,20 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
         *chosen = static_cast<std::size_t>(-1);
         return true;
     }
-    else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true)).empty()) *why = "a class temporary of a member type: " + *why;
+    else if (!(*why = callArgTypes(call, s, &calls, &argTypes, 1, true, &moved)).empty()) *why = "a class temporary of a member type: " + *why;
     else if (st.text(call) == "{}" && plainsHeld_ != nullptr && plainTemporaryClass(cls) && listedExactly(cls, argTypes)) {     // `P{a, b}`
         (*plainsHeld_)[call.v] = (*plainsHeld_)[st.child(call, 0).v] = cls;
         *chosen = static_cast<std::size_t>(-1);
         return true;
     }
     else if (injected && (f = constCopy(cls, argTypes)) != nullptr) {}     // no template's trial: [over.match.best]/1.6
-    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, convertingRanking(cls, argTypes, call, zeros))).empty() && f == nullptr)
+    else if ((*why = constructorFor(cls, argTypes, "a class temporary of a member type", &f, convertingRanking(cls, argTypes, call, zeros).withMoved(&moved))).empty() && f == nullptr)
         *why = "a class temporary of a member type copied as bytes";
+    for (std::size_t q = 0; why->empty() && f != nullptr && q < moved.size(); q++) {     // `function(std::move(f))`: F's bytes alone
+        const Type *pc = moved[q] < f->params.size() && !f->params[moved[q]]->isReference() ? f->params[moved[q]]->unqualified() : nullptr;
+        if (pc != nullptr && (pc->nonTrivialCopy() || p_.destructorOf(pc) != nullptr))
+            *why = "a class temporary of a member type over a class's xvalue by value, whose move the read records no copy of";
+    }
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
         p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
@@ -3705,6 +3711,29 @@ bool Templates::heldUnchosen(syntax::NodeId call, const std::string &why) {
     return true;
 }
 
+// `f().g()`: a member call on a call's result, chosen over the class the binding gives that result, recorded as the call's.
+std::string Templates::resultMemberCall(syntax::NodeId call, syntax::NodeId inner, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
+                                        std::map<std::uint32_t, const Type *> *members) {
+    std::size_t chosen = 0;
+    const Type *full = nullptr;
+    const syntax::NodeId callee = p_.syntaxTree_.child(call, 0);
+    bool temporary = false;
+    const std::string &t = p_.syntaxTree_.text(callee);
+    const Type *obj = resultClass(callee, inner, s, *calls, *members, &temporary);
+    if (obj == nullptr && t.compare(0, 2, "->") == 0 && (obj = resultClass(callee, inner, s, *calls, *members, &temporary, false)) != nullptr)
+        obj = temporary ? nullptr : arrowAnswer(obj, p_.syntaxTree_.child(callee, 0));     // `a[i]->f()`: the lvalue's own operator->
+    const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
+    const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
+                          : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
+                                           : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
+    if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
+    if (full == nullptr && temporary)     // the lowering's staticThrough takes an lvalue or a pointer, never a prvalue
+        return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
+    (*calls)[call.v] = (*calls)[callee.v] = chosen;
+    if (full != nullptr) (*members)[call.v] = (*members)[callee.v] = full;
+    return std::string();
+}
+
 std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                                   std::map<std::uint32_t, const Type *> *members, const std::vector<std::uint32_t> &held) {
     for (std::size_t q = 0; q < held.size(); q++) {
@@ -3722,6 +3751,13 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         const Type *full = nullptr;
         // R5 (m8r5e12): a dependent-name call over a call the walk had not chosen, asked as the walk would (heldUnchosen).
         const bool member = p_.syntaxTree_.node(callee).kind == syntax::Kind::Name && (p_.syntaxTree_.node(callee).marks & syntax::DependentName) != 0 && foundMembers(callee);
+        syntax::NodeId inner = p_.syntaxTree_.node(callee).kind == syntax::Kind::Member && p_.syntaxTree_.node(callee).count == 1 ? p_.syntaxTree_.child(callee, 0) : syntax::NodeId();
+        while (inner.valid() && p_.syntaxTree_.node(inner).kind == syntax::Kind::Paren && p_.syntaxTree_.node(inner).count == 1) inner = p_.syntaxTree_.child(inner, 0);
+        if (inner.valid() && boundObjectClass(callee, s) == nullptr && p_.syntaxTree_.node(inner).kind == syntax::Kind::Call) {
+            why = resultMemberCall(id, inner, s, calls, members);     // the call on a held temporary (memberShape's results)
+            if (!why.empty()) return why;
+            continue;
+        }
         const bool bound = p_.syntaxTree_.node(callee).kind == syntax::Kind::Member && boundObjectClass(callee, s) != nullptr;
         const Type *deref = bound ? nullptr : derefFunctor(callee, s);
         if (bound) why = boundMemberCall(id, s, *calls, &chosen, &full);
@@ -5503,23 +5539,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     }
     std::sort(results.begin(), results.end());     // `f().g().h()`: the inner call on a result before the outer
     for (std::size_t q = 0; q < results.size(); q++) {
-        std::size_t chosen = 0;
-        const Type *full = nullptr;
         const syntax::NodeId call(results[q]), callee = p_.syntaxTree_.child(call, 0);
-        bool temporary = false;
-        const std::string &t = p_.syntaxTree_.text(callee);
-        const Type *obj = resultClass(callee, resultOf(callee), s, *calls, *members, &temporary);
-        if (obj == nullptr && t.compare(0, 2, "->") == 0 && (obj = resultClass(callee, resultOf(callee), s, *calls, *members, &temporary, false)) != nullptr)
-            obj = temporary ? nullptr : arrowAnswer(obj, p_.syntaxTree_.child(callee, 0));     // `a[i]->f()`: the lvalue's own operator->
-        const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
-        const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
-                              : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
-                                               : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
-        if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
-        if (full == nullptr && temporary)     // the lowering's staticThrough takes an lvalue or a pointer, never a prvalue
-            return std::string("a bound class's static member function called through a call's class temporary; its callee ") + calleeShape(call, s);
-        (*calls)[results[q]] = (*calls)[callee.v] = chosen;
-        if (full != nullptr) (*members)[results[q]] = (*members)[callee.v] = full;
+        bool held = false;     // `function(std::move(f)).swap(*this)`: its temporary held for std::move's request, and so the call on it
+        for (std::size_t k = 0; castsHeld_ != nullptr && k < castsHeld_->size(); k++) held = held || (*castsHeld_)[k] == resultOf(callee).v;
+        if (held) { castsHeld_->push_back(call.v); continue; }
+        const std::string why = resultMemberCall(call, resultOf(callee), s, calls, members);
+        if (!why.empty()) return why;
     }
     for (std::size_t q = 0; q < elementOperators.size(); q++) {
         const syntax::NodeId id(elementOperators[q]);
