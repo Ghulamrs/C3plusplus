@@ -390,3 +390,5 @@ template-subst-braced-assign x86_64-linux 40 member: substituted with no replay
 template-subst-braced-assign x86_64-windows 40 member: substituted with no replay
 template-subst-returned-prvalue x86_64-linux 46 member: substituted with no replay
 template-subst-returned-prvalue x86_64-windows 46 member: substituted with no replay
+template-subst-member-typedef-cast x86_64-linux 54 member: substituted with no replay
+template-subst-member-typedef-cast x86_64-windows 54 member: substituted with no replay

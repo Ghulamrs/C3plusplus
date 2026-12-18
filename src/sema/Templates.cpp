@@ -2029,7 +2029,9 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     if (!own->unqualified()->isStructOrUnion()) return nullptr;
     // R5 (m8r5e15): the injected-class-name, `function(o)` in a member of function<R(Args...)> ([temp.local]/1): the class itself.
     if (st.text(callee) == injectedName(own->unqualified()->tag())) return own->unqualified();
-    return st.foundSymbols(callee).empty() ? p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee)) : nullptr;
+    for (const std::string &f : st.foundSymbols(callee))     // a member typedef hides a namespace template the read found ([basic.lookup.unqual])
+        if (!f.empty()) return nullptr;
+    return p_.lookup_.findTypedef(own->unqualified()->tag() + "::" + st.text(callee));
 }
 
 // A temporary's ranking: a constructor template that deduces for the arguments (`const_iterator(at)` over `iterator`) made
@@ -6819,7 +6821,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                     for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
                         if (p_.syntaxTree_.node(syntax::NodeId(c.first)).count != 0 && p_.syntaxTree_.child(syntax::NodeId(c.first), 0).v == callee.v &&
                             boundTemporary(c.second) == r.type) bound = prvaluesBound(syntax::NodeId(c.first), c.second, *b);
-                if (bound.empty() && b != nullptr && by != b->calls.end() && b->members.count(callee.v) != 0)     // dependentMemberCall's
+                if (bound.empty() && b != nullptr && by != b->calls.end() && (b->members.count(callee.v) != 0 ||     // dependentMemberCall's,
+                                                                              p_.lookup_.functions_[by->second].owner == r.type->tag()))     // or its constructor's:
                     for (const Type *p : p_.lookup_.functions_[by->second].params)     // class prvalues by value, copied after its result
                         if (p->isStructOrUnion()) bound.push_back(p->unqualified());
             }
