@@ -2463,6 +2463,7 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     if (deref && classBound) {     // `m[i][j]`, `*p[i]`: an element of an element
         const Type *e = pointedThrough(named, s);
         if (e != nullptr && e->isPointer() && e->pointee()->unqualified()->isStructOrUnion()) return e->pointee();
+        if (e != nullptr && e->isPointer() && e->pointee()->isScalar()) return nullptr;     // deque<int>'s `map_[b][i]`: a scalar element
     }
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
