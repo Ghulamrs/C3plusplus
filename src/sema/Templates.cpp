@@ -3792,7 +3792,10 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         }
         const bool bound = p_.syntaxTree_.node(callee).kind == syntax::Kind::Member && boundObjectClass(callee, s) != nullptr;
         const Type *deref = bound ? nullptr : derefFunctor(callee, s);
-        if (bound) why = boundMemberCall(id, s, *calls, &chosen, &full);
+        const Type *fixed = !bound && deref == nullptr && p_.syntaxTree_.node(callee).kind == syntax::Kind::Member ? fixedObjectClass(callee) : nullptr;
+        const std::string &spelt = p_.syntaxTree_.text(callee);
+        if (fixed != nullptr) why = memberCallOn(id, s, *calls, fixed, spelt.substr(spelt.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full, true);
+        else if (bound) why = boundMemberCall(id, s, *calls, &chosen, &full);
         else if (deref != nullptr) why = memberCallOn(id, s, *calls, deref, "operator()", &chosen, &full);
         else if (!memberTypeTemporary(id, s, *calls, &chosen, &why)) why = member ? dependentMemberCall(id, s, *calls, &chosen, &full) : dependentCall(id, s, *calls, &chosen);
         if (why == DeducedCall) why = "a call a function template answers over a call the walk held, which its requests have passed";
@@ -5209,6 +5212,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const Type *full = nullptr;
                     const std::string &t = p_.syntaxTree_.text(callee);
                     const std::string why = memberCallOn(id, s, *calls, fixed, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full, true);
+                    if (!why.empty() && why.back() == ')' && heldUnchosen(id, why.substr(0, why.size() - 1))) continue;     // `out.push_back(a[i]->f())`: asked once the argument's call is chosen (castsAfter)
                     if (!why.empty()) return why + "; its callee a member of a class no binding changes";
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
@@ -6946,6 +6950,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 for (const Type *q : p_.lookup_.functions_[by->second].params)     // a function object's call through `*`: its result, its classes by value
                     if (q->isStructOrUnion()) bound.push_back(q);
             }
+            if (f == nullptr && b != nullptr && by != b->calls.end() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == syntax::Kind::Member)
+                for (const Type *q : prvaluesBound(call, by->second, *b)) bound.push_back(q);     // `out.push_back(a[i]->f())`: each scalar prvalue a reference binds
             if (bound.empty()) continue;
             r.kind = 'a', r.type = bound.front(), r.serial = 0, castOf = nullptr;
             bound.erase(bound.begin());
