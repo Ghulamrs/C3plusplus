@@ -7859,7 +7859,7 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(init, s, &b.calls, &argTypes, 0);
     if (!why.empty()) return "a class member's mem-initialiser: " + why;
-    bool nested = false;     // a member whose own constructor template the replay's trial makes: `pair<pair<A, B>, C>`'s, still replayed
+    bool nested = false;     // a member whose own constructor template the replay's trial makes: `pair<pair<A, B>, C>`'s, made first as its resolution makes them
     for (const Member &n : mc->members()) {
         const Type *nc = n.declaredIn == nullptr && !n.type->isArray() ? p_.constructedClass(n) : nullptr;
         nested = nested || (nc != nullptr && templateDeduces(Parser::constructorKey(nc->tag()), {p_.types_.referenceTo(p_.types_.withConst(nc))}));
@@ -7870,7 +7870,8 @@ std::string Templates::memberConstructor(syntax::NodeId init, const Type *mc, co
     // made, as the replay's constructMember makes them; a winner that needs one still replays (rankedBest).
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > none, *const outerReturned = returnsConverted_;
     if (returnsConverted_ == nullptr) returnsConverted_ = &none;
-    const std::string ranked = constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, Ranking::over(&zeros));
+    if (nested) instantiateConstructorTemplates(mc, argTypes, p_.syntaxTree_.node(init).loc);
+    const std::string ranked = constructorFor(mc, argTypes, "a class member's mem-initialiser", chosen, Ranking::over(&zeros).withTemplatesMade(nested));
     returnsConverted_ = outerReturned;
     return ranked;
 }

@@ -1104,7 +1104,7 @@ void Parser::topLevel(Program &program) {
     std::map<std::string, std::vector<Temporary> > memberTemps;
     std::map<std::string, std::size_t> where;
     // The members written `: m()`, and for one with a constructor the index of the one
-    // to run; lookup_.functions_.size() says there is none. Out here with the other two: the
+    // to run; npos says there is none (the table's size would name the instance a later entry lays). Out here with the other two: the
     // declaration-order walk below reads all three from outside that block.
     std::map<std::string, std::size_t> valueInit;
     const bool isCtor = memberOf != nullptr && d.name == localOf(d.qualifier);
@@ -1304,7 +1304,7 @@ void Parser::topLevel(Program &program) {
                     const Type *mc = mt;
                     while (mc->isArray()) mc = mc->pointee();
                     mc = mc->isStructOrUnion() ? mc->unqualified() : nullptr;
-                    std::size_t ctorIndex = lookup_.functions_.size();
+                    std::size_t ctorIndex = std::string::npos;
                     if (mc != nullptr && !mc->tag().empty() &&
                         hasConstructors(mc->tag())) {
                         if (mt->isArray())
@@ -1483,7 +1483,7 @@ void Parser::topLevel(Program &program) {
             if (vi != valueInit.end()) {
                 const Type *mt = m->type->unqualified();
                 if (patternBody_ && dependentType(mt)) logFrame('Q', mt, 0, 0, 0, &m->name);
-                const bool hasCtor = vi->second != lookup_.functions_.size();
+                const bool hasCtor = vi->second != std::string::npos;
                 // The zeroing first, cloned from the member's own access so
                 // every store lands on the member; then the constructor, on
                 // the member's address, when there is one to run.

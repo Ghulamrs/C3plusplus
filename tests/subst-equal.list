@@ -187,3 +187,4 @@ template-subst-duration-cast-return
 template-subst-member-result-compare
 template-subst-push-back-unchosen-call
 template-subst-returned-deduced-operator
+template-subst-nested-pair-key
