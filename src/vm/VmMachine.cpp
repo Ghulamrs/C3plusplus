@@ -1008,6 +1008,15 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate" || sym == "?terminate@@YAXXZ" || sym == "terminate") terminate("std::terminate called");
     else if (sym == "GetCurrentProcessId") ret = 4242;
     else if (sym == "SwitchToThread") ret = 0;
+    else if (sym == "GetSystemTimePreciseAsFileTime") {     // 100 ns ticks since 1601
+        need(1); store(args[0], 8, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count() / 100) + 116444736000000000ULL); ret = 0;
+    } else if (sym == "Sleep") {     // the milliseconds asked, waited out on the host's monotonic clock
+        need(1); const std::uint64_t ms = mask(args[0], 4);
+        if (ms > 10000) refuse("Sleep past 10 seconds");
+        const std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(ms));
+        while (std::chrono::steady_clock::now() < until) {}
+        ret = 0;
+    }
     else if (sym == "QueryPerformanceFrequency") { need(1); store(args[0], 8, 10000000ULL); ret = 1; }     // 100 ns ticks
     else if (sym == "QueryPerformanceCounter") {
         need(1); store(args[0], 8, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 100)); ret = 1;
@@ -1038,7 +1047,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         const double d = asD(args[0]);
         ret = ofD(sym == "trunc" ? std::trunc(d) : sym == "sqrt" ? std::sqrt(d) : sym == "round" ? std::round(d) : sym == "floor" ? std::floor(d)
                   : sym == "ceil" ? std::ceil(d) : sym == "log10" ? std::log10(d) : sym == "log" ? std::log(d) : std::fabs(d));
-    } else if (sym == "_ZnwmRKSt9nothrow_t" || sym == "_ZnamRKSt9nothrow_t") {
+    } else if (sym == "_ZnwmRKSt9nothrow_t" || sym == "_ZnamRKSt9nothrow_t" || sym == "??2@YAPEAX_KAEBUnothrow_t@std@@@Z" || sym == "??_U@YAPEAX_KAEBUnothrow_t@std@@@Z") {
         need(1);
         while (!fits(args[0]) && newHandler != 0) {     // [new.delete.single]/7: the handler, until it clears itself
             const int h = funcIndex(newHandler, img.functions.size());
@@ -1061,7 +1070,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         std::uint64_t &held = whatAt[which];
         if (held == 0) { held = allocate(32); std::memcpy(at(held, std::strlen(what[which]) + 1), what[which], std::strlen(what[which]) + 1); }
         ret = held;
-    } else if (sym == "__errno_location") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
+    } else if (sym == "__errno_location" || sym == "_errno") { if (errnoAt == 0) setErrno(0); ret = errnoAt; }
     else if (sym == "fopen") {     // the host's own file, as the host-built program opens it
         need(2); FILE *f = std::fopen(cString(args[0]).c_str(), cString(args[1]).c_str());
         if (f == nullptr) { setErrno(errno); ret = 0; }
@@ -1116,11 +1125,11 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         if (c == EOF && s.empty()) ret = 0;
         else { std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = args[0]; }
     } else if (sym == "vsnprintf") {     // the va_list's words as '...' would have passed them, a double's bits as a word
-        need(4); if (!img.vaListArray) refuse("vsnprintf of a va_list that is a pointer");
+        need(4);
         std::vector<std::uint64_t> va(args.begin(), args.begin() + 3);
         std::vector<ArgKind> vk(kinds.begin(), kinds.begin() + 3);
         ArgKind word = ArgKind(); word.w = 8; word.fl = 8;
-        const std::uint64_t p = load(args[3], 8);
+        const std::uint64_t p = img.vaListArray ? load(args[3], 8) : args[3];     // Microsoft's va_list is the words' address
         for (std::uint64_t n = 0; n < 64 && p + 8 * n + 8 <= static_cast<std::uint64_t>(kMemory); n++) { va.push_back(load(p + 8 * n, 8)); vk.push_back(word); }
         const std::string s = format(va, vk, 3);
         if (args[1] != 0) {
