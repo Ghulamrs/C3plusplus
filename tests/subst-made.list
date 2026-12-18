@@ -414,3 +414,5 @@ template-subst-make-shared-explicit x86_64-linux 5 substituted with no replay
 template-subst-make-shared-explicit x86_64-windows 5 substituted with no replay
 template-subst-make-shared-moved x86_64-linux 3 substituted with no replay
 template-subst-make-shared-moved x86_64-windows 3 substituted with no replay
+template-subst-static-cast-fixed x86_64-linux 4 substituted with no replay
+template-subst-static-cast-fixed x86_64-windows 4 substituted with no replay
