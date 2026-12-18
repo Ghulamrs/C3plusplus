@@ -500,10 +500,10 @@ public:
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     // How a set is ranked: `nulls`, which arguments are a literal 0; converting, another class's object goes to the constructors;
     // losersBuilt, a loser a converting constructor makes viable needs no slot; ownLoser, one over its own class gets one;
-    // templatesMade, a constructor template's instance is ranked as made.
+    // templatesMade, a constructor template's instance is ranked as made; copies, a trivially copied class lvalue binds a by-value parameter.
     struct Ranking {
         const std::vector<bool> *nulls;
-        bool converting, losersBuilt, ownLoser, templatesMade, defaults;
+        bool converting, losersBuilt, ownLoser, templatesMade, defaults, copies;
         const std::vector<std::size_t> *moved;     // the arguments that are a class's xvalue, which a by-value parameter moves
         static Ranking over(const std::vector<bool> *z) { Ranking r = Ranking(); r.nulls = z; return r; }
         Ranking withMoved(const std::vector<std::size_t> *m) const { Ranking r = *this; r.moved = m; return r; }
@@ -511,6 +511,7 @@ public:
         Ranking withLosersBuilt() const { Ranking r = *this; r.losersBuilt = true; return r; }
         Ranking withOwnLoser() const { Ranking r = *this; r.ownLoser = true; return r; }
         Ranking withTemplatesMade(bool made) const { Ranking r = *this; r.templatesMade = made; return r; }
+        Ranking withCopies(bool c) const { Ranking r = *this; r.copies = c; return r; }
         Ranking withDefaults() const { Ranking r = *this; r.defaults = true; return r; }     // R5: a candidate past the given by its defaults
     };
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
@@ -736,6 +737,7 @@ public:
     std::map<std::size_t, DefaultsRead> defaultsRead_;
     const DefaultsRead *defaultsOf(std::size_t f, const Type *cls);
     const Signature *defaultedDefault(const Type *cls, std::vector<const Type *> *slots = nullptr);
+    bool argumentSlotRead(syntax::NodeId a) const;     // completeCall laid argument a's own slot in a read
     const Type *paramHeld(const FrameEvent &r, const Type *t) const;     // R5 (m8r5e80): a 'd' parameter Itanium passes by address, as its reference
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;

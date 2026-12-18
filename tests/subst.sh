@@ -302,6 +302,8 @@ census)
         probe template-subst-member-prvalue-arg $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-defaulted.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-defaulted.$arch"
         probe template-subst-member-defaulted $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-braced-assign.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-braced-assign.$arch"
+        probe template-subst-braced-assign $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
     done
     # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
     rm -f "${OUT:?}"/*.made.*

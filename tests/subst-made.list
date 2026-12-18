@@ -386,3 +386,5 @@ template-subst-member-prvalue-arg x86_64-linux 1 substituted with no replay
 template-subst-member-prvalue-arg x86_64-windows 1 substituted with no replay
 template-subst-member-defaulted x86_64-linux 48 member: substituted with no replay
 template-subst-member-defaulted x86_64-windows 48 member: substituted with no replay
+template-subst-braced-assign x86_64-linux 40 member: substituted with no replay
+template-subst-braced-assign x86_64-windows 40 member: substituted with no replay

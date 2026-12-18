@@ -2219,8 +2219,12 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
         for (const Type *t : argTypes) scalars = scalars && (t->isReference() ? t->referent() : t)->unqualified()->isScalar();
         const bool made = scalars && returnsConverted_ != nullptr && templateDeduces(Parser::constructorKey(cls->tag()), argTypes);
         if (made) instantiateConstructorTemplates(cls, argTypes, p_.syntaxTree_.node(var).loc);
+        bool copies = true;     // a trivially copied class lvalue copied as its bytes, where the read laid its slot
+        for (std::size_t q = 0; copies && q < argTypes.size(); q++)
+            if (argTypes[q]->isReference() && argTypes[q]->referent()->unqualified()->isStructOrUnion())
+                copies = argumentSlotRead(p_.syntaxTree_.child(var, static_cast<std::uint32_t>(q)));
         if ((f = constCopy(cls, argTypes)) == nullptr &&     // `T keep(v)` of a const lvalue: its copy constructor, no template's trial
-            !(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made))).empty())
+            !(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made).withCopies(copies))).empty())
             return why;
     }
     *chosen = static_cast<std::size_t>(-1);     // copied as bytes, as the lowering's classLocal copies it: nothing recorded
@@ -7740,7 +7744,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string ranked = rankedBest(*set, argTypes, what, &best, how);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    if (f.access != Access::Public || f.deleted || (!how.defaults && p_.overload_.leastArguments(f) != f.params.size()) || !bindsAsItIs(f, argTypes, true, false, how.moved))
+    if (f.access != Access::Public || f.deleted || (!how.defaults && p_.overload_.leastArguments(f) != f.params.size()) || !bindsAsItIs(f, argTypes, true, how.copies, how.moved))
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();
@@ -12269,6 +12273,13 @@ const Type *Templates::temporarySignature(std::size_t f) const {
     std::vector<const Type *> ps(1, p_.types_.pointerTo(boundTemporary(f)));
     ps.insert(ps.end(), s.params.begin(), s.params.end());
     return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
+}
+
+bool Templates::argumentSlotRead(syntax::NodeId a) const {
+    for (const std::pair<const std::size_t, std::vector<FrameEvent> > &f : readFrames_)
+        for (const FrameEvent &e : f.second)
+            if (e.kind == 'a' && e.argument && e.node == a.v) return true;
+    return false;
 }
 
 bool Templates::astTarget() const { return std::string(p_.target_.name()) == "tms6747"; }
