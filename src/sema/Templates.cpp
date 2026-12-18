@@ -1775,6 +1775,7 @@ bool Templates::noOneArgumentTemplate(const Type *c, bool scalar) const {
         if (first != nullptr && first->isReference()) first = first->referent();
         // [temp.deduct.call]/4: a class template-id parameter deduces from a class argument alone, never from a scalar.
         if (scalar && first != nullptr && first->unqualified()->isStructOrUnion()) continue;
+        if (scalar && mt.isExplicit) continue;     // [over.match.copy]/1.1: an explicit one converts no scalar a parameter is copy-initialised from
         if (mt.pattern->params().size() < 2) return false;
     }
     return true;

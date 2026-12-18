@@ -326,6 +326,8 @@ census)
         probe template-subst-duration-convert $arch "-check=templates falling back=6 classes=0 functions=2 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=4"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-shared-count-new.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-shared-count-new.$arch"
         probe template-subst-shared-count-new $arch "-check=templates falling back=2 classes=0 functions=0 members=0 member-templates=1 sfinae-trials=1 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-make-shared-explicit.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-make-shared-explicit.$arch"
+        probe template-subst-make-shared-explicit $arch "-check=templates falling back=1 classes=0 functions=1 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
     done
     # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
     rm -f "${OUT:?}"/*.made.*
