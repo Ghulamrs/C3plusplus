@@ -183,3 +183,4 @@ template-subst-shared-count-new
 template-subst-make-shared-explicit
 template-subst-make-shared-moved
 template-subst-static-cast-fixed
+template-subst-duration-cast-return

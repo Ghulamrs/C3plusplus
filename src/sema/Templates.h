@@ -409,6 +409,7 @@ public:
     std::size_t bodyOpen_ = static_cast<std::size_t>(-1);     // the function door's body `{` while its walk runs, else -1
     const Type *readReturns_ = nullptr;     // that body's return type as the read declared it, before the binding
     std::string returnsCopied(syntax::NodeId body, const Substituted &s);     // the function door's: why a by-value class replays
+    std::set<std::uint32_t> returnedCasts_;     // `return To(r)`'s casts returnsCopied let through: layFrame's 'P' lays their temporaries
     std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
@@ -790,7 +791,7 @@ public:
                              std::size_t *chosen, std::string *why);     // R5-e: `T(args)` of the bound class's member type T
     Ranking convertingRanking(const Type *cls, const std::vector<const Type *> &argTypes, syntax::NodeId at, const std::vector<bool> &zeros);
     const Type *boundTemporary(std::size_t f) const;     // R5-e: the class function `f` constructs, or null
-    std::vector<const Type *> prvaluesBound(syntax::NodeId call, std::size_t f, const Bound &b) const;     // m8r5e42: layFrame's slots past it
+    std::vector<const Type *> prvaluesBound(syntax::NodeId call, std::size_t f, const Bound &b, std::uint32_t first = 1) const;     // m8r5e42: layFrame's slots past it
     bool returnsValue(syntax::NodeId a, const Bound &b) const;
     syntax::NodeId callOf(syntax::NodeId callee, const Bound &b) const;
     bool valueInitBound(syntax::NodeId a, const Type *param) const;     // m8r5e81: `V()` bound by a `const V &` or `V &&`

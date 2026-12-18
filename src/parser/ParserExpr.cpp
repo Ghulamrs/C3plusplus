@@ -707,6 +707,8 @@ ExprPtr Parser::functionalCast(const Type *to, std::size_t pos) {
     }();
     r->setDeclCategory(Expr::Category::Prvalue);
     ExprPtr made = noteCast(std::move(r), to->isVoid() ? to : types_.withoutConst(to), to->describe(), pos, operand, more);
+    if (patternBody_ && dependentType(to) && !empty && made && made->syntax().valid())
+        logFrame('P', nullptr, 0, frameSize_, static_cast<int>(made->syntax().v));     // `To(x)`: the replay's temporary, if bound to a class
     // `T()` of a scalar is a zero ([dcl.init]/8), recorded as folded so the typed tree tells it from an operand unnoted.
     if (empty && made && made->syntax().valid() && to->isScalar()) keywordValues_[made->syntax().v] = std::make_pair(0LL, types_.withoutConst(to));
     return made;
