@@ -169,3 +169,4 @@ template-subst-arrow-member-call
 template-subst-member-prvalue-arg
 template-subst-member-defaulted
 template-subst-braced-assign
+template-subst-returned-prvalue
