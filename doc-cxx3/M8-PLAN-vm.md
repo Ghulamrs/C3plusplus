@@ -283,3 +283,52 @@ virtual-base-static-objects runs natively on winride in both spellings as cl's b
 return-virtual-base-reference.x86_64-windows (the flag before ??0W) - the case -run refuses by name may be un-refused.
 Left, refused by name: `const W &r = W(3)` (constructedClass/destroyedClass exclude a virtual base) and a local array of
 such a class (the flag is in place for it).
+
+## 2026-12-18, lane m8vm12: the Windows tail, and M8.7 closed
+
+THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, tests/vm.sh JOBS=4): **WINEQ equal / WINRUN
+runnable, 0 wrong** (1119 / 1148 at vm11). x86_64-linux 1176 / 1177 (the new virtual-base-static-objects runs), differ 0.
+Ceilings recorded: x86_64-linux 1176, x86_64-windows WINEQ.
+
+- **The 8 "catchret with no catch of its frame begun"**: a try inside a handler has a dispatch block whose Block::funclet
+  is 0, so `around` never named the handler and the inner exception's landing ended the outer catch early. A pad's parent
+  is now, where funclet is 0, its catchswitch's parent (the `unwind ^h` of the dispatch) or its cleanupret's (the handler
+  or pad it unwinds to); the chain walks those. goto-out-of-handler, handler-exit-end-catch, microsoft-shapes-builder,
+  ms-handler-reads-body, nested-handler-exits, ssa-try-catch, ssa-try-in-handler, try-in-handler run equal.
+- **Microsoft RTTI**: each class of UnitData::rtti gets a locator in the VM's shape (its descriptor, then its chain of
+  descriptors up the single-inheritance line), laid in the word in front of its vftable (Global::prefixWord); a type
+  descriptor is a type_info (vftable 0, the undecorated cache, the decorated name), and `addr @??_R0...` names it.
+  Natives: `__RTtypeid`, `__RTCastToVoid`, `__RTDynamicCast` (a failed cast to a reference refused as std::bad_cast;
+  a vfdelta not 0 refused), `__std_type_info_compare/hash/name` (name undecorates the builtins and `struct X`/`class X`,
+  else refused by name). typeid-ms, ssa-flow-shapes, dynamic-cast, dynamic-cast-void run equal.
+- Natives: `__std_exception_copy`/`_destroy` (vcruntime's {what, doFree}), QueryPerformanceCounter/Frequency (100 ns),
+  GetSystemTimePreciseAsFileTime, Sleep, `_errno`, the Microsoft nothrow `new`/`new[]`, vsnprintf over Microsoft's
+  pointer va_list; threads on one thread as pthreads are - CreateThread runs its start at once, SRW locks are held
+  mutexes, WaitForSingleObject, CloseHandle, GetActiveProcessorCount 1.
+- return-virtual-base-reference runs equal: w95's most-derived flag (m8-irvb) passes the second parameter, so the VM's
+  "a call passing 1 of its 2 parameters" no longer fires. Nothing to un-refuse in src/vm.
+
+### Open question 1, decided
+
+**`-run` runs the whole of the language cxx3 compiles, at -O0, from the SSA, on both ABIs**, with the C and C++ runtime as
+natives inside the VM: what a case does is answered, or refused by name - never guessed.
+
+- **Runs**: classes by value (sret, by-value copies), virtual dispatch, virtual bases, member pointers (Microsoft's int
+  data member pointer), exceptions on both ABIs - Itanium's invoke and landing pads (type match through si/vmi
+  type_info, void *, virtual bases, throw(...) filters, std::terminate and set_unexpected) and Microsoft's dispatch and
+  cleanup funclets (catch objects built before unwinding, nested trys in handlers, noexcept and destructor-throws
+  terminate); RTTI (`__dynamic_cast`; Microsoft's locators), thread_local through either ABI's wrapper, varargs (System V
+  and Microsoft va_list), dynamic initialisation and atexit/`__cxa_atexit` in order, function-local statics on both
+  guards, x87 long double exact on an x87 host, two translation units linked by symbol, threads run one at a time.
+- **Natives**: 185 named symbols plus the `<ctype.h>` twelve - stdio, the heap and operator new/delete in both
+  manglings, string.h, math, strto*, the C++ runtime's exception, guard and RTTI entries, POSIX's block (files,
+  directories, stat, glob, posix_spawn, waitpid, pthreads), and 40 of Microsoft's (the CRT, vcruntime, Win32's clocks,
+  threads and locks).
+- **Refused by name, and why**: the 50-million-step cap (algorithm-sort-large: the program's own 50 million steps at
+  -O0); a long double the host cannot hold exactly (string-stoi's strtold and long-double-values' %L on a host whose
+  long double is a double - software x87 not built); operator new past the heap on the Microsoft ABI (new-header: no
+  Microsoft std::bad_alloc of its shape); a native the VM lacks, a pad of no known shape, multiple-inheritance RTTI.
+  typeid.cpp traps when cross-run as x86_64-windows on Linux; it is .notarget there (its own Itanium type_info).
+
+**M8.7 closed, the measures**: x86_64-linux 1176 / 1177 equal, differ 0, the one refusal the step cap; x86_64-windows
+WINEQ / WINRUN equal, 0 wrong. tests/vm.ceiling holds both.

@@ -1013,7 +1013,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     } else if (sym == "Sleep") {     // the milliseconds asked, waited out on the host's monotonic clock
         need(1); const std::uint64_t ms = mask(args[0], 4);
         if (ms > 10000) refuse("Sleep past 10 seconds");
-        const std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<long long>(ms));
+        const std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + std::chrono::nanoseconds(static_cast<long long>(ms) * 1000000LL);
         while (std::chrono::steady_clock::now() < until) {}
         ret = 0;
     }
