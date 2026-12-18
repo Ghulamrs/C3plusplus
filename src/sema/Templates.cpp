@@ -5263,7 +5263,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too by a default
                 // taking no defaults, an implicit one's member zeroed first ([dcl.init]/8, recorded as the replay's `zeroed`)
                 const Signature *dc = u != nullptr && n.count == 0 ? p_.classes_.defaultConstructorOf(u) : nullptr;
-                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && dc->params.empty())) && !u->isArray() &&
+                const bool built = u != nullptr && (n.count >= 1 || (dc != nullptr && (dc->params.empty() || defaultedDefault(u) != nullptr))) && !u->isArray() &&
                                    p_.constructedClass(*m) != nullptr;
                 // or a class with no constructor copied from a local of its own type, which memberInits copies as its bytes, or moved
                 // from one by a static_cast to its rvalue reference (pair's `second(static_cast<T2 &&>(b))`)
@@ -6864,6 +6864,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             r.kind = 'a', r.type = slots.front(), r.serial = 0, r.block = 0, castOf = nullptr;
             bound.assign(slots.begin() + 1, slots.end());
         }
+        if (r.kind == 'Q') {     // a read's `: m()` of a dependent member: the temporaries of the defaults its bound default constructor takes
+            const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
+            if (u == nullptr || p_.dependentType(u)) return "a value-initialised member: a type the binding does not carry";
+            std::vector<const Type *> slots;
+            if (!u->unqualified()->isStructOrUnion() || defaultedDefault(u->unqualified(), &slots) == nullptr || slots.empty()) continue;
+            r.kind = 'a', r.type = slots.front(), r.serial = 0, r.block = 0, castOf = nullptr;
+            bound.assign(slots.begin() + 1, slots.end());
+        }
         if (r.kind == 'H') {     // its block's end: wrapCleanups' exception pointer, where a guard there was bound (wrapMsCleanups lays none)
             if (guardedBlocks.count(r.serial) == 0 || p_.target_.microsoftNames()) continue;
             r.kind = 'a', r.serial = 0, guardSlotAt = k;
@@ -7390,7 +7398,7 @@ bool Templates::madeMember(const PendingBody &body) {
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s, &pads);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
         p_.noteChosen(built[q].second.symbol);
-        p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, false, built[q].second.zeroed });
+        p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, built[q].second.defaulted, built[q].second.zeroed });
     }
     const bool memberTemplate = p_.lookup_.functions_[body.which].fromTemplate;     // madeMemberTemplate's, its door's count
     if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
@@ -7569,7 +7577,9 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         const std::map<std::string, syntax::NodeId>::const_iterator e = named.find(m.name);
         const Signature *c = e != named.end() ? nullptr : p_.classes_.defaultConstructorOf(mc);
         std::string key = symbol + "|" + m.name + "|0";
-        if (e != named.end()) {
+        const Signature *defaulted = e != named.end() && st.node(e->second).count == 0 ? defaultedDefault(mc) : nullptr;
+        if (defaulted != nullptr) c = defaulted;
+        else if (e != named.end()) {
             const std::string why = memberConstructor(e->second, mc, s, b->second, &c);
             if (!why.empty()) return why;
             if (st.node(e->second).count != 0) key = symbol + "|" + m.name + "|" + std::to_string(st.node(e->second).loc);     // `: m()` as none
@@ -7586,11 +7596,13 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (d != nullptr && pads != nullptr) pads->push_back(d->symbol);
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
-            out->push_back(std::make_pair(key, BuiltBy{ "$bytes", m.type, false }));
+            out->push_back(std::make_pair(key, BuiltBy{ "$bytes", m.type, false, false }));
             continue;
         }
         ps.insert(ps.end(), c->params.begin(), c->params.end());
-        out->push_back(std::make_pair(key, BuiltBy{ c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), zeroed }));
+        out->push_back(std::make_pair(key, BuiltBy{ c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), zeroed, defaulted != nullptr }));
+        if (defaulted != nullptr)
+            p_.memberDefaults_[symbol + "|^." + m.name] = defaultsOf(static_cast<std::size_t>(defaulted - &p_.lookup_.functions_[0]), mc)->group;
     }
     return std::string();
 }
@@ -7634,12 +7646,12 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
         ps.insert(ps.end(), dc->params.begin(), dc->params.end());
         const Type *self = ps[0], *sig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, self), false);
         out->push_back(std::make_pair(symbol + "|^" + base->tag() + "|0",
-                                      BuiltBy{ p_.linkage_.baseConstructorSymbol(*dc, base), p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), false }));
+                                      BuiltBy{ p_.linkage_.baseConstructorSymbol(*dc, base), p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), false, false }));
         const Signature *d = p_.destructorOf(base);
         if (d == nullptr) continue;
         std::string dtor = d->symbol;
         if (!p_.target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
-        out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", BuiltBy{ dtor, sig, false }));
+        out->push_back(std::make_pair(symbol + "|~" + base->tag() + "|0", BuiltBy{ dtor, sig, false, false }));
         if (guardOwed(base, read != nullptr && q < read->bases().size() ? read->bases()[q].type : nullptr)) guards->push_back(d->symbol);
         if (pads != nullptr) pads->push_back(d->symbol);
     }
@@ -7818,7 +7830,7 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
         std::size_t q = 0;
         while (q < own.size() && own[q].first != i->first) q++;
         if (q == own.size()) return "member '" + member + "' built by a constructor the read records none of";
-        if (own[q].second.symbol != i->second.symbol || own[q].second.signature != i->second.signature || i->second.defaulted ||
+        if (own[q].second.symbol != i->second.symbol || own[q].second.signature != i->second.signature || own[q].second.defaulted != i->second.defaulted ||
             own[q].second.zeroed != i->second.zeroed)
             return "member '" + member + "' built by a constructor other than the replay's";
         seen++;
@@ -12210,6 +12222,29 @@ const Templates::DefaultsRead *Templates::defaultsOf(std::size_t f, const Type *
         d = defaultsRead_.insert(std::make_pair(f, r)).first;
     }
     return d->second.group.valid() ? &d->second : nullptr;
+}
+
+// `: m()` by a default constructor of `cls` taking defaults only, public, read once beside the program, none of their temporaries destroyed.
+// `slots`: the temporaries their reading lays, less the temporary of `cls` itself and its flag.
+const Signature *Templates::defaultedDefault(const Type *cls, std::vector<const Type *> *slots) {
+    const Signature *dc = p_.classes_.defaultConstructorOf(cls);
+    if (dc == nullptr || dc->params.empty() || dc->access != Access::Public || dc->deleted || dc->fromTemplate || p_.overload_.leastArguments(*dc) != 0) return nullptr;
+    const DefaultsRead *d = defaultsOf(static_cast<std::size_t>(dc - &p_.lookup_.functions_[0]), cls);
+    if (d == nullptr) return nullptr;
+    std::vector<const Type *> own;
+    bool skipped = false;
+    for (std::size_t q = 0; q < d->slots.size(); q++) {
+        if (!skipped && d->slots[q] == cls->unqualified()) {
+            skipped = true;
+            q += q + 1 < d->slots.size() && p_.destructorOf(d->slots[q]) != nullptr;
+            continue;
+        }
+        if (d->slots[q]->isStructOrUnion() && p_.destructorOf(d->slots[q]) != nullptr) return nullptr;
+        own.push_back(d->slots[q]);
+    }
+    if (!skipped) return nullptr;
+    if (slots != nullptr) slots->swap(own);
+    return dc;
 }
 
 // m8r5e81: `V()` of no operand bound by a `const V &` or (m8r5e83) a `V &&` (pair's `T2 &&`, utility:27) of a class - its

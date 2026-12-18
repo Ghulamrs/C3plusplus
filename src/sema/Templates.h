@@ -735,6 +735,7 @@ public:
     struct DefaultsRead { syntax::NodeId group; std::vector<const Type *> slots; };
     std::map<std::size_t, DefaultsRead> defaultsRead_;
     const DefaultsRead *defaultsOf(std::size_t f, const Type *cls);
+    const Signature *defaultedDefault(const Type *cls, std::vector<const Type *> *slots = nullptr);
     const Type *paramHeld(const FrameEvent &r, const Type *t) const;     // R5 (m8r5e80): a 'd' parameter Itanium passes by address, as its reference
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;
@@ -763,7 +764,7 @@ public:
     bool astTarget() const;     // a target whose generator may walk the Ast body: a made member replays there
     std::string foldsHeld(const std::string &symbol, std::vector<std::string> *held = nullptr) const;     // why a fold makes a held body ahead
     bool heldBody(const std::string &symbol) const;     // a class specialization's member body still held for its batch
-    struct BuiltBy { std::string symbol; const Type *signature; bool zeroed; };     // zeroed: `: m()` by an implicit constructor
+    struct BuiltBy { std::string symbol; const Type *signature; bool zeroed; bool defaulted; };     // zeroed: `: m()` by an implicit constructor
     typedef std::vector<std::pair<std::string, BuiltBy> > Built;     // by memberBuilt_ keys
     std::string membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
                              const Substituted &s, std::vector<std::string> *pads = nullptr);     // what the read builds members by

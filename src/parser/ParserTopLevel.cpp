@@ -1482,6 +1482,7 @@ void Parser::topLevel(Program &program) {
                 valueInit.find(m->name);
             if (vi != valueInit.end()) {
                 const Type *mt = m->type->unqualified();
+                if (patternBody_ && dependentType(mt)) logFrame('Q', mt, 0, 0, 0, &m->name);
                 const bool hasCtor = vi->second != lookup_.functions_.size();
                 // The zeroing first, cloned from the member's own access so
                 // every store lands on the member; then the constructor, on
