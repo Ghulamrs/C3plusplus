@@ -241,7 +241,7 @@ census)
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-makeowned.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-makeowned.$arch"
         probe template-subst-makeowned $arch "-check=templates replay (4): substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-rangeinsert.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-rangeinsert.$arch"
-        probe template-subst-rangeinsert $arch "-check=templates replay (3): member template: substituted with no replay"
+        probe template-subst-rangeinsert $arch "-check=templates replay (4): member template: substituted with no replay"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-enableifdefault.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-enableifdefault.$arch"
         probe template-subst-enableifdefault $arch "-check=templates default (3): made: a type, deduced"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-elementarg.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-elementarg.$arch"
@@ -348,6 +348,8 @@ census)
         probe template-subst-placement-new-at $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-own-pack.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-own-pack.$arch"
         probe template-subst-member-own-pack $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-range-converted.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-range-converted.$arch"
+        probe template-subst-range-converted $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
     done
     # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
     rm -f "${OUT:?}"/*.made.*

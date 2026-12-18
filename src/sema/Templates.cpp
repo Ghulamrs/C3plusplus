@@ -1490,7 +1490,8 @@ static bool classBoundIn(const std::vector<const Type *> &to) {
 }
 
 // Each parameter of `f` a scalar by value, or a reference binding its lvalue argument of the same type as it is - a class's by `&`;
-// with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1).
+// with `temporaries`, a `const T &` or `T &&` binding a scalar prvalue of T by the temporary it makes ([dcl.init.ref]/5.2.1.1), or
+// an arithmetic value of another type by the temporary its conversion makes ([dcl.init.ref]/5.4.2).
 static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &argTypes, bool temporaries = false, bool copies = false,
                         const std::vector<std::size_t> *moved = nullptr, bool built = false) {
     for (std::size_t k = 0; k < f.params.size() && k < argTypes.size(); k++) {
@@ -1514,6 +1515,10 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
             continue;
         if (temporaries && !argTypes[k]->isReference() && given->isScalar() && f.params[k]->isReference() &&
             (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && f.params[k]->referent()->unqualified() == given)
+            continue;
+        const Type *to = f.params[k]->isReference() ? f.params[k]->referent()->unqualified() : nullptr;
+        if (temporaries && to != nullptr && (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && to != given &&
+            to->isArithmetic() && !to->isEnumeration() && given->isArithmetic() && !given->isEnumeration())
             continue;
         if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
                                              (!given->isScalar() && f.params[k]->isRValueReference())
@@ -4637,7 +4642,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
             (f.params[q]->unqualified() != (argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified() ||
              (argTypes[q]->isReference() && (f.params[q]->nonTrivialCopy() || p_.destructorOf(f.params[q]) != nullptr))))
             return "a dependent-name call of a member over a class argument other than a prvalue of its own class";
-    if (!bindsAsItIs(f, argTypes, false, true)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
+    if (!bindsAsItIs(f, argTypes, true, true)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
     *full = p_.types_.functionType(f.returns, params, f.variadic);
