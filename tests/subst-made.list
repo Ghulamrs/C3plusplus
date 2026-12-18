@@ -430,3 +430,5 @@ template-subst-placement-new-pack x86_64-linux 7 substituted with no replay
 template-subst-placement-new-pack x86_64-windows 7 substituted with no replay
 template-subst-placement-new-at x86_64-linux 3 substituted with no replay
 template-subst-placement-new-at x86_64-windows 3 substituted with no replay
+template-subst-member-own-pack x86_64-linux 4 member template: substituted with no replay
+template-subst-member-own-pack x86_64-windows 4 member template: substituted with no replay

@@ -239,6 +239,10 @@ public:
     void tallyRead(ReadDoor door, std::size_t mark, std::string why, bool wantsBody, std::size_t at);
     // The class door's member templates, each read over its own parameters numbered past the class's `outer`.
     void readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern, bool keep);
+    void readMemberTemplate(const TemplateDecl &mt, std::size_t outer, Program *pattern, bool keep, const Packs *members, std::size_t key);
+    // A class template's member template over one type pack of its own, read for each length below this as readArity reads a function's.
+    static const std::size_t ownPackLengths = 5;
+    static std::size_t ownPack(const TemplateDecl &mt);
     // A class's own member templates, once the class is complete: each read as a function template is.
     void readMemberTemplatesOf(const std::string &tag);
     std::vector<TemplateDecl> memberTemplatesUnder(const std::string &tag) const;
@@ -838,7 +842,7 @@ private:
     struct OwedFormed { TemplateDecl mt; Owed w; std::size_t at; std::string made; };
     std::vector<OwedFormed> owedFormed_;
     const Signature *declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed, bool owe = true);
-    const Type *formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values);
+    const Type *formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values, const Packs &packs);
 public:
     std::string madeMemberTemplate(const TemplateDecl &mt, const Owed &w, std::size_t at);
     void replayOwedMembers();     // [temp.point]: the owed bodies of those chosen, at the unit's end
