@@ -102,6 +102,7 @@ template-subst-auto-member-arg | LNK2005: std::exception defined here and in lib
 template-subst-autodtor | LNK2005: std::exception defined here and in libvcruntime
 template-subst-bound-member-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-bound-member-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-braced-assign | LNK2005: std::exception defined here and in libvcruntime
 template-subst-braced-plain | LNK2005: std::exception defined here and in libvcruntime
 template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-data-member-call | LNK2005: std::exception defined here and in libvcruntime
@@ -145,10 +146,12 @@ template-subst-member-aggregate-temporary | LNK2005: std::exception defined here
 template-subst-member-call-class-copy | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-call-moved | ml64 A2043: a name longer than ml64 takes
 template-subst-member-copied-from-member | ml64 A2043: a name longer than ml64 takes
+template-subst-member-defaulted | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-operand | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-operator-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-template-nrvo | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-to-requested-call | ml64 A2043: a name longer than ml64 takes
+template-subst-member-typedef-cast | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-value-initialised | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-defaultargs | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-member-copy | LNK2005: std::exception defined here and in libvcruntime
@@ -179,6 +182,7 @@ template-subst-result-member-operator | LNK2005: std::exception defined here and
 template-subst-return-local | LNK2005: std::exception defined here and in libvcruntime
 template-subst-return-param | LNK2005: std::exception defined here and in libvcruntime
 template-subst-return-plain-local | LNK2005: std::exception defined here and in libvcruntime
+template-subst-returned-prvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-scalar-meminit-with-base | LNK2005: std::exception defined here and in libvcruntime
 template-subst-static-folded-under-binding | LNK2005: std::exception defined here and in libvcruntime
 template-subst-subscript-class | LNK2005: std::exception defined here and in libvcruntime
