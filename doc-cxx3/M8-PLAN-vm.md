@@ -286,9 +286,9 @@ such a class (the flag is in place for it).
 
 ## 2026-12-18, lane m8vm12: the Windows tail, and M8.7 closed
 
-THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, tests/vm.sh JOBS=4): **WINEQ equal / WINRUN
-runnable, 0 wrong** (1119 / 1148 at vm11). x86_64-linux 1176 / 1177 (the new virtual-base-static-objects runs), differ 0.
-Ceilings recorded: x86_64-linux 1176, x86_64-windows WINEQ.
+THE MEASURE: Windows (winride, target x86_64-windows, cl /W4 /WX build clean, tests/vm.sh JOBS=4, at 10ced295): **1145 equal
+/ 1149 runnable, 0 wrong** (1119 / 1148 at vm11). x86_64-linux 1176 / 1177 (the new virtual-base-static-objects runs),
+differ 0. Ceilings recorded: x86_64-linux 1176, x86_64-windows 1145.
 
 - **The 8 "catchret with no catch of its frame begun"**: a try inside a handler has a dispatch block whose Block::funclet
   is 0, so `around` never named the handler and the inner exception's landing ended the outer catch early. A pad's parent
@@ -320,15 +320,16 @@ natives inside the VM: what a case does is answered, or refused by name - never 
   terminate); RTTI (`__dynamic_cast`; Microsoft's locators), thread_local through either ABI's wrapper, varargs (System V
   and Microsoft va_list), dynamic initialisation and atexit/`__cxa_atexit` in order, function-local statics on both
   guards, x87 long double exact on an x87 host, two translation units linked by symbol, threads run one at a time.
-- **Natives**: 185 named symbols plus the `<ctype.h>` twelve - stdio, the heap and operator new/delete in both
-  manglings, string.h, math, strto*, the C++ runtime's exception, guard and RTTI entries, POSIX's block (files,
-  directories, stat, glob, posix_spawn, waitpid, pthreads), and 40 of Microsoft's (the CRT, vcruntime, Win32's clocks,
-  threads and locks).
-- **Refused by name, and why**: the 50-million-step cap (algorithm-sort-large: the program's own 50 million steps at
-  -O0); a long double the host cannot hold exactly (string-stoi's strtold and long-double-values' %L on a host whose
-  long double is a double - software x87 not built); operator new past the heap on the Microsoft ABI (new-header: no
-  Microsoft std::bad_alloc of its shape); a native the VM lacks, a pad of no known shape, multiple-inheritance RTTI.
-  typeid.cpp traps when cross-run as x86_64-windows on Linux; it is .notarget there (its own Itanium type_info).
+- **Natives**: 192 named symbols in VmMachine.cpp's `sym ==` tests plus the `<ctype.h>` twelve - stdio, the heap and
+  operator new/delete in both manglings, string.h, math, strto*, the C++ runtime's exception, guard and RTTI entries,
+  POSIX's block (files, directories, stat, glob, posix_spawn, waitpid, pthreads), and 47 of Microsoft's (the CRT,
+  vcruntime, Win32's clocks, threads and locks).
+- **Refused by name, and why** (Windows' four): the 50-million-step cap (algorithm-sort-large: the program's own 50
+  million steps at -O0, on both hosts); long-double-values' `%L` (a long double the host cannot hold exactly - software
+  x87 not built); new-header (operator new past the heap on the Microsoft ABI: no Microsoft std::bad_alloc of its shape);
+  windows-unwind-api (RtlCaptureContext: a CPU context the VM has no registers for). Beyond the suite: a native the VM
+  lacks, a pad of no known shape, multiple-inheritance RTTI, a failed dynamic_cast to a reference. Cross-run on Linux
+  as x86_64-windows, string-stoi's strtold also refuses, and typeid.cpp (.notarget there: its own Itanium type_info) traps.
 
 **M8.7 closed, the measures**: x86_64-linux 1176 / 1177 equal, differ 0, the one refusal the step cap; x86_64-windows
-WINEQ / WINRUN equal, 0 wrong. tests/vm.ceiling holds both.
+1145 / 1149 equal, 0 wrong, four refused by name. tests/vm.ceiling holds both.
