@@ -4529,9 +4529,11 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         return "a dependent-name call of a member returning a union or a class the binding does not complete";
     if (!lref && rt->isStructOrUnion() && p_.destructorOf(rt) != nullptr) return "a dependent-name call of a member returning a class with a destructor";
     for (std::size_t q = 0; q < f.params.size(); q++)
-        if (!f.params[q]->isScalar() && !f.params[q]->isReference() && (argTypes[q]->isReference() || f.params[q]->unqualified() != argTypes[q]->unqualified()))
+        if (!f.params[q]->isScalar() && !f.params[q]->isReference() &&
+            (f.params[q]->unqualified() != (argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified() ||
+             (argTypes[q]->isReference() && (f.params[q]->nonTrivialCopy() || p_.destructorOf(f.params[q]) != nullptr))))
             return "a dependent-name call of a member over a class argument other than a prvalue of its own class";
-    if (!bindsAsItIs(f, argTypes)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
+    if (!bindsAsItIs(f, argTypes, false, true)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
     *full = p_.types_.functionType(f.returns, params, f.variadic);

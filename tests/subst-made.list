@@ -394,3 +394,5 @@ template-subst-member-typedef-cast x86_64-linux 54 member: substituted with no r
 template-subst-member-typedef-cast x86_64-windows 54 member: substituted with no replay
 template-subst-erase-iterator x86_64-linux 49 member: substituted with no replay
 template-subst-erase-iterator x86_64-windows 49 member: substituted with no replay
+template-subst-erase-range x86_64-linux 60 member: substituted with no replay
+template-subst-erase-range x86_64-windows 60 member: substituted with no replay
