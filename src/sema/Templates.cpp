@@ -411,9 +411,10 @@ Templates::Substitution Templates::substituteIn(const Substituted &s, const Type
     if (t->kind() == Kind::DependentMember) {     // `X<T>::m`: X<U> by its key (a cleared shallow by its kept id), m as memberTypeWalk finds it
         const bool id = readId(t->pointee(), nullptr, nullptr);
         const Substitution o = substituteIn(s, t->pointee(), id ? (ids == Made ? Made : Declared) : below, maker, pos);
-        // R5 (m8r5e28): a pattern's `enable_if<C<F, X<T> >::value>::type` over its own parameters stays a member of the id Pattern lays
+        // R5 (m8r5e28): a pattern's `enable_if<C<F, X<T> >::value>::type` over its own parameters stays a member of the id Pattern lays,
+        // as does `ratio_divide<Period2, Period>::type` the binding's step leaves over them (chrono:52)
         const Substitution k = ids == Pattern && id && !o.carried() ? substituteIn(s, t->pointee(), Pattern, maker, pos) : o;
-        if (ids == Pattern && id && !o.carried() && k.carried() && k.type != nullptr && p_.dependentType(k.type))
+        if (ids == Pattern && id && k.carried() && k.type != nullptr && p_.dependentType(k.type))
             return Substitution{ p_.types_.dependentMember(k.type, t->tag()), nullptr, nullptr };
         const Type *m = (id && !o.carried()) || o.type == nullptr || p_.dependentType(o.type) || !o.type->isStructOrUnion()
                         ? nullptr : p_.lookup_.lookupInClass(o.type, t->tag());
@@ -707,6 +708,9 @@ bool Templates::argsUnder(const Substituted &s, const Type *o, const std::string
 
 // One argument's type under `s`: the map's (Mapped), or at Made as the recursion carries it - false there where it is not carried.
 bool Templates::argTypeUnder(const Substituted &s, const Type **t, Templates *maker, std::size_t pos) const {
+    if (maker != nullptr && (*t)->isSpecialization() && (*t)->isStructOrUnion() && readIds_.count(*t) == 0 && !p_.dependentType(*t) &&
+        p_.lookup_.findTypedef((*t)->tag()) == *t && !overParameters((*t)->tag()))
+        return true;     // `ratio<1, 1000>`, the program's class a pattern's id carries (chrono:52's ratio_divide<Period2, Period>)
     const Substitution r = substituteIn(s, *t, maker != nullptr ? Made : Mapped, maker, pos);
     *t = r.type;
     return maker == nullptr || r.carried();

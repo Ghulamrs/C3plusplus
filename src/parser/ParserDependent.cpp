@@ -49,7 +49,7 @@ bool Parser::readTypedef(std::size_t k) const {
 }
 
 // A layout read's `X<...>::name` at `k` tokens ahead, X a class template (`named`: the caller found it) and name no template, scope or call.
-bool Parser::readMemberAhead(std::size_t k, bool named) const {
+bool Parser::readMemberAhead(std::size_t k, bool named, bool chain) const {
     if (peekAt(k).kind != TokenKind::Ident || !peekAt(k + 1).is("<") || (!named && findTemplate(peekAt(k).text) == tmpl_.templates_.end())) return false;
     std::size_t j = k + 2;
     for (std::size_t depth = 1; depth > 0 && peekAt(j).kind != TokenKind::End; j++) {
@@ -57,6 +57,7 @@ bool Parser::readMemberAhead(std::size_t k, bool named) const {
         else if (peekAt(j).is(">")) depth--;
         else if (peekAt(j).is(">>") || peekAt(j).is(";")) return false;
     }
+    while (chain && peekAt(j).is("::") && peekAt(j + 1).kind == TokenKind::Ident && peekAt(j + 2).is("::")) j += 2;
     return peekAt(j).is("::") && peekAt(j + 1).kind == TokenKind::Ident && !peekAt(j + 2).is("<") && !peekAt(j + 2).is("::") &&
            !peekAt(j + 2).is("(");
 }
@@ -472,11 +473,12 @@ const DepExpr *Parser::depPrimary(bool angle) {
     std::size_t q = 0;     // R5: or vector's `std::is_integral<It>::value`, the class template named with its namespace
     std::string qn = tok.text;
     for (; tok.kind == TokenKind::Ident && peekAt(q + 1).is("::") && peekAt(q + 2).kind == TokenKind::Ident; q += 2) qn += "::" + peekAt(q + 2).text;
-    if ((readLayout_ || defaultRead_) && patternOnly_ && (q == 0 ? readMemberAhead(0) : isClassTemplate(qn) && readMemberAhead(q, true))) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
+    if ((readLayout_ || defaultRead_) && patternOnly_ && (q == 0 ? readMemberAhead(0, false, defaultRead_) : isClassTemplate(qn) && readMemberAhead(q, true, defaultRead_))) {     // 3R-f: decay's `IsPtr<U>::value`, folded under the binding
         const std::size_t from = at_;
         at_ += q + 1;
         const Type *cls = tmpl_.instantiateClass(findTemplate(qn)->second, pos);
         if (cls != nullptr && cls->isStructOrUnion() && dependentType(cls) && peek().is("::")) {
+            for (; peekAt(2).is("::"); at_ += 2) cls = types_.dependentMember(cls, peekAt(1).text);     // `ratio_divide<P2, P>::type::den` (chrono:52)
             n.op = DepExpr::QualifiedParamName;
             n.type = cls;
             n.name = peekAt(1).text;
