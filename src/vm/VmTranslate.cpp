@@ -62,6 +62,7 @@ struct Translator {
 
     void layData();
     void layThrows();
+    void layLocators();
     long long descriptorAt(const std::string &sym);
     void layInit();
     void body(const ir::Function &f, VFunc &out);
@@ -185,20 +186,51 @@ void Translator::layData() {
         const Type &t = T(g.type);
         int align = t.align(target);
         if (g.align > align) align = g.align;
+        if (!g.prefixWord.empty()) { if (align < 8) align = 8; place(8, align); }     // a vftable's locator word, before it
         dataAt[name(g.symbol)] = place(t.size(target), align);
         if (g.isThreadLocal) img.tls.push_back(std::make_pair(dataAt[name(g.symbol)], static_cast<long long>(t.size(target))));
     }
 }
 
-// A Microsoft type descriptor's identity: eight bytes of data of its own, one per name across the units.
+// A Microsoft type descriptor, one per name across the units: a type_info's shape - vftable 0, the undecorated name's
+// cache, then the decorated name (`??_R0?AUD@@@8` is `.?AUD@@`).
 long long Translator::descriptorAt(const std::string &sym) {
     std::map<std::string, long long>::const_iterator it = dataAt.find(sym);
     if (it != dataAt.end()) return it->second;
     std::vector<std::uint8_t> &d = img.data;
     while (d.size() % 8 != 0) d.push_back(0);
     const long long at = kDataBase + static_cast<long long>(d.size());
-    d.resize(d.size() + 8, 0);
+    const std::string decorated = sym.size() > 7 ? "." + sym.substr(5, sym.size() - 7) : std::string();
+    d.resize(d.size() + 16, 0);
+    d.insert(d.end(), decorated.begin(), decorated.end());
+    d.push_back(0);
     return dataAt[sym] = at;
+}
+
+// Each class's Complete Object Locator in the VM's shape (Machine::msLocator reads it): its descriptor 8, then the
+// address of its chain - its own descriptor and each base's up the single-inheritance line, 0 ended. Registered as a stub.
+void Translator::layLocators() {
+    for (const TypeId id : m->data.rtti)
+        for (const Type *k = types->type(id); k != nullptr; k = k->base()) {
+            MicrosoftRtti n;
+            std::string why;
+            if (!microsoftClassRttiNames(k, &n, &why) || dataAt.count(n.locator) != 0) continue;
+            std::vector<long long> chain;
+            for (const Type *b = k; b != nullptr; b = b->base()) {
+                MicrosoftRtti bn;
+                if (!microsoftClassRttiNames(b, &bn, &why)) break;
+                chain.push_back(descriptorAt(bn.descriptor));
+            }
+            std::vector<std::uint8_t> &d = img.data;
+            while (d.size() % 8 != 0) d.push_back(0);
+            const long long at = kDataBase + static_cast<long long>(d.size());
+            d.resize(d.size() + 16 + 8 * (chain.size() + 1), 0);
+            put(d, at - kDataBase, 8, static_cast<unsigned long long>(chain[0]));
+            put(d, at - kDataBase + 8, 8, static_cast<unsigned long long>(at + 16));
+            for (std::size_t c = 0; c < chain.size(); c++) put(d, at - kDataBase + 16 + 8 * static_cast<long long>(c), 8, static_cast<unsigned long long>(chain[c]));
+            dataAt[n.locator] = at;
+            img.stubs.push_back(std::make_pair(n.locator, static_cast<std::uint64_t>(at)));
+        }
 }
 
 // Each ThrowInfo `_TI...` in the VM's own shape (Machine::msThrown reads it): const 4, count 4, destructor 8, then per
@@ -234,6 +266,8 @@ void Translator::layInit() {
         const Global &g = m->data.globals[n];
         if (!laid[static_cast<std::size_t>(unit)][n]) continue;
         const long long base = dataAt[name(g.symbol)] - kDataBase;
+        const std::map<std::string, long long>::const_iterator loc = dataAt.find(g.prefixWord);
+        if (!g.prefixWord.empty() && loc != dataAt.end()) put(d, base - 8, 8, static_cast<unsigned long long>(loc->second));
         for (const GlobalPiece &p : g.init) {
             unsigned long long v = static_cast<unsigned long long>(p.value);
             if (!p.symbol.empty()) {
@@ -437,6 +471,7 @@ void Translator::body(const ir::Function &f, VFunc &out) {
                 v.op = VOp::Const; v.w = 8;
                 std::map<std::string, long long>::const_iterator it = dataAt.find(name(i.sym));
                 if (it != dataAt.end()) v.imm = it->second + i.k;     // a vtable's address point is its group's +16
+                else if (target.microsoftNames() && i.sym.compare(0, 5, "??_R0") == 0) v.imm = descriptorAt(i.sym) + i.k;
                 else if (i.sym.compare(0, 4, "_ZTV") == 0 && runtimeBase(i.sym.substr(4)) != nullptr && known.count(i.sym) == 0) v.imm = stub(i.sym) + i.k;
                 else if (i.sym.compare(0, 4, "_ZTV") == 0 || i.sym.compare(0, 4, "_ZTT") == 0) { refuse("a vtable this unit does not define"); continue; }
                 else if (i.sym == "stdin" || i.sym == "stdout" || i.sym == "stderr") {
@@ -657,7 +692,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
     for (int u = 0; u < count; u++) {
         t.enter(units[static_cast<std::size_t>(u)], u);
         t.layData();
-        if (target.microsoftNames()) t.layThrows();
+        if (target.microsoftNames()) { t.layThrows(); t.layLocators(); }
         for (const TlsWrapper &w : t.m->data.tlsWrappers)
             if (w.definedHere) t.tlsInit[t.name(w.symbol)] = w.dynamicInit && !t.m->data.tlsInitFunction.empty() ? t.function(t.m->data.tlsInitFunction) : -1;
     }

@@ -192,6 +192,8 @@ private:
     std::vector<std::uint64_t> dirBuf;
     bool posix(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
     bool threads(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
+    bool msRtti(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret);
+    std::uint64_t msLocator(std::uint64_t obj);
     std::vector<std::uint64_t> mutexesHeld;                 // the mutexes locked now
     std::vector<std::pair<std::uint64_t, std::uint64_t> > ended;     // each thread run: its id and its start's result
     std::uint64_t self = 1;                          // the running thread's id, main's 1
@@ -1022,6 +1024,7 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         }
         ret = 0;
     } else if (sym == "__std_exception_destroy") { need(1); store(args[0], 8, 0); store(args[0] + 8, 1, 0); ret = 0; }
+    else if (msRtti(sym, args, ret)) {}
     else if (sym == "__tlregdtor") { need(1); threadExits.push_back(std::make_pair(args[0], 0ULL)); ret = 0; }     // Microsoft's, no argument
     else if (sym == "?set_new_handler@std@@YAP6AXXZP6AXXZ@Z") { need(1); ret = newHandler; newHandler = args[0]; }
     else if (sym == "_ZSt13set_terminatePFvvE" || sym == "set_terminate") { need(1); ret = terminateHandler; terminateHandler = args[0]; }
@@ -1147,6 +1150,56 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (posix(sym, args, ret)) {}
     else if (threads(sym, args, ret)) {}
     else return false;
+    return true;
+}
+
+// A polymorphic object's locator, the word in front of its vftable (Translator::layLocators); one the VM did not lay refused.
+std::uint64_t Machine::msLocator(std::uint64_t obj) {
+    const std::uint64_t loc = load(load(obj, 8) - 8, 8);
+    for (const std::pair<std::string, std::uint64_t> &s : img.stubs) if (s.second == loc && s.first.compare(0, 5, "??_R4") == 0) return loc;
+    refuse("Microsoft RTTI: a vftable with no locator the VM laid");
+}
+
+// Microsoft RTTI over the VM's locators and descriptors (a descriptor is a type_info: its _Data at +8, the decorated name
+// at +16). Single inheritance only, as the generators lay it: every subobject with a vfptr starts the complete object.
+bool Machine::msRtti(const std::string &sym, const std::vector<std::uint64_t> &args, std::uint64_t &ret) {
+    auto need = [&](std::size_t n) { if (args.size() < n) refuse("a call to '" + sym + "' with too few arguments"); };
+    if (sym == "__RTtypeid") {
+        need(1); if (args[0] == 0) refuse("typeid of a null pointer (std::bad_typeid)");
+        ret = load(msLocator(args[0]), 8);
+    } else if (sym == "__RTCastToVoid") {
+        need(1); ret = args[0];
+        if (args[0] != 0) msLocator(args[0]);
+    }
+    else if (sym == "__RTDynamicCast") {     // (object, vfdelta, source, target, isReference)
+        need(5); ret = 0;
+        if (args[0] == 0) return true;
+        if (mask(args[1], 4) != 0) refuse("__RTDynamicCast with a vfptr not at the subobject's start");
+        for (std::uint64_t c = load(msLocator(args[0]) + 8, 8); load(c, 8) != 0 && ret == 0; c += 8) if (load(c, 8) == args[3]) ret = args[0];
+        if (ret == 0 && mask(args[4], 4) != 0) refuse("a dynamic_cast to a reference that fails (std::bad_cast)");
+    } else if (sym == "__std_type_info_compare") {
+        need(2); ret = args[0] == args[1] ? 0 : mask(static_cast<std::uint64_t>(static_cast<long long>(std::strcmp(cString(args[0] + 9).c_str(), cString(args[1] + 9).c_str()))), 4);
+    } else if (sym == "__std_type_info_hash") {     // FNV-1a over the decorated name past its dot
+        need(1); std::uint64_t h = 14695981039346656037ULL;
+        for (const char c : cString(args[0] + 9)) { h ^= static_cast<unsigned char>(c); h *= 1099511628211ULL; }
+        ret = h;
+    } else if (sym == "__std_type_info_name") {     // undecorated as cl's runtime has it, cached in _Data's first word
+        need(1);
+        if (load(args[0], 8) != 0) { ret = load(args[0], 8); return true; }
+        static const char *const builtin[][2] = {{".C", "signed char"}, {".D", "char"}, {".E", "unsigned char"}, {".F", "short"},
+            {".G", "unsigned short"}, {".H", "int"}, {".I", "unsigned int"}, {".J", "long"}, {".K", "unsigned long"}, {".M", "float"},
+            {".N", "double"}, {".O", "long double"}, {".X", "void"}, {"._N", "bool"}, {"._J", "__int64"}, {"._K", "unsigned __int64"}, {"._W", "wchar_t"}};
+        const std::string dec = cString(args[0] + 8);
+        std::string out;
+        for (std::size_t n = 0; n < sizeof builtin / sizeof builtin[0]; n++) if (dec == builtin[n][0]) out = builtin[n][1];
+        const std::size_t pos = dec.find('@');
+        if (out.empty() && dec.size() > 6 && (dec.compare(0, 4, ".?AU") == 0 || dec.compare(0, 4, ".?AV") == 0) && pos + 2 == dec.size() && dec.compare(pos, 2, "@@") == 0)
+            out = std::string(dec[3] == 'U' ? "struct " : "class ") + dec.substr(4, pos - 4);
+        if (out.empty()) refuse("type_info::name() of '" + dec + "', which the VM does not undecorate");
+        ret = allocate(out.size() + 1);
+        std::memmove(at(ret, out.size() + 1), out.c_str(), out.size() + 1);
+        store(args[0], 8, ret);
+    } else return false;
     return true;
 }
 
