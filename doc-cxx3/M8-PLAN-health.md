@@ -390,3 +390,68 @@ emit.sh 0 of 4675 changed against 745c7692's golden; comments 0 over; memory-gat
 and ast-residue --check pass; health.sh 2 examples, 0 failed (records unchanged). Windows (winride, bfaa484e): cl /W4
 /WX clean; the four formats on both examples equal to Linux's at `-arch x86_64-linux`. names.sh: no case added.
 
+## 2026-12-18 (m8health10): open question 4 decided; M8.8 closed
+
+Documentation only: no number below was measured this slice; each is cited to where it was recorded.
+
+**Open question 4, decided: the first recorded number is the baseline.** R1.2 asks for "`--health` findings on the
+examples" at or above a target the design never states (M8-PLAN, "What the design asks"), so M8.8's row takes the
+first recorded measure as the baseline, and a later run is judged against it. The baseline, as `tests/health.sh`'s
+records hold it (`tests/health/<example>.{txt,html,pdf,svg}`, the text and HTML last re-recorded at 30aff404, slice 6,
+the SVG added at 7458503e, slice 7; unchanged by slices 8 and 9, whose gates ran health.sh "2 examples, 0 failed
+(records unchanged)" at b4634657 and at 745c7692 + bfaa484e):
+
+| measure | baseline | where recorded |
+|---------|----------|----------------|
+| findings, `examples/sample` | 2 (E100 `src/main.cpp(9)`, W151 `src/main.cpp(25)`) | `tests/health/sample.txt`; slices 1, 2, 9 |
+| findings, `sample-bad` | 2 (E100 `Widget.h(4)`, W125 `Base` `Widget.h(13)`) | `tests/health/sample-bad.txt`; slice 5 |
+| report formats | 4 of 4 (text, HTML, PDF, SVG); byte-identical on Windows at `-arch x86_64-linux` | slices 7 and 9 |
+| false rows (a row cppparse does not write) | 0 | slices 5 (1 -> 0) to 9 |
+| rules ported | 17 | slices 4-7; M6-PLAN's m8-w90 landing |
+| sample rows agreeing with cppparse's 23 | 2 of 23: 2 agree, 20 not reachable, 1 owed | slice 9's table |
+| diagram classes (sample / sample-bad) | 8 of 14 / 5 of 9, none extra | slices 7 and 8 |
+
+The 20 not reachable are T190 x18 (cppparse's own compiler declining a body; no cxx3 counterpart) and W132 x2 on
+`geom::Sphere` (under `#ifdef SAMPLE_WITH_3D`, which neither Sample.vcxproj nor health.sh defines); the 1 owed is W132
+`Container.h(90)` `util::Matrix2::rows() const` (slice 9, rows 3-23).
+
+**M8.8 closed** - the row's criteria (M8-PLAN, the M8.8 row) against what landed:
+
+- *`sema::Checks` runs cppparse's rules over the typed tree after Sema, under `-keep-going`.* Landed as
+  `src/sema/HealthChecks.{h,cpp}` (the name the tree took) with `Typer`'s read-only members in `Typing.h`: 17 rules
+  (slices 1-7), `--health` under `-keep-going` (slice 1), the class and member rules from the function table and
+  TypeTable, src/parser untouched (slices 3-4).
+- *Open question 3 settled by measuring each code against what cxx3 refuses, the split recorded.* Slice 1 ("Open
+  question 3, measured": the refused E codes stay the compiler's errors on stderr, never relabelled; E100 a row; E121
+  an over-acceptance owed), slice 3 (W132, W140, W141), slice 4 (W125, W128, I127), slice 9 (T190: neither).
+- *Text, then HTML, PDF and SVG in cppparse's shapes.* Slices 1, 4-5, 6, 7: 4 of 4, each held against cppparse's own
+  output on the sample and recorded in `tests/health/`; on Windows byte-identical at the same target (slice 9).
+- *`tests/health.sh` over the examples, the findings recorded as R1.2's measure.* The table above (open question 4).
+- *Acceptance: the report agrees with cppparse's on the shared rows for its own example.* The shared rows are 3 of
+  cppparse's 23: E100 `src/main.cpp(9)` and W151 `src/main.cpp(25)` agree in file, line, code, severity, message and
+  detail (slices 2, 6, 9); W132 `Matrix2::rows` is shared but not producible until the parser's owner records a class
+  template's members and mends Shape.cpp:82's refusal (below). The other 20 are not shared: T190 is a fact about
+  cppparse's back end, not the program, and the two Sphere rows exist only where `#if` is not evaluated, which cxx3's
+  preprocessor always does (slices 2, 8, 9). No row is written that cppparse lacks. **2 of 3 shared rows agree, 0
+  false**; the third is owed, not blocking.
+- *Acceptance: `make test` green with `health.sh`.* `health.sh` joined `make test` at bf3dca50 (slice 2; Makefile's
+  `./tests/health.sh` line) and reached main with m8-w90's wave (gate m8w90g, 44 passed, 0 failed - M6-PLAN's landing
+  entry of 2026-12-16); every wave gate since, m8w91g to m8w95g (main 64d43f2c), passed with 0 failed (M6-PLAN's
+  entries), and each slice's own gate gave health.sh "2 examples, 0 failed" (slices 5-9).
+
+**Open questions 3-5, where each is answered:** 3 - slice 1's "Open question 3, measured", completed for the later
+rules in slices 3, 4 and 9; 4 - this entry; 5 - slice 2's "Open question 5, decided" (every input of one run is one
+project and one report).
+
+**Owed outside this file's code, not blocking M8.8** (each by the parser's or the templates' owner; health took no
+src/parser edit under the split):
+- the virtual-base mem-initialiser refusal: a converting constructor not taken for a virtual base's argument,
+  `src/parser/ParserClass.cpp:451` (slice 8, `boxkit/m8h8-probes/p5.cpp`; `examples/sample/src/Shape.cpp:82`) - a wrong
+  refusal, owed to `tests/open`;
+- W126's position: a `pos` on `Type::StaticMember` or on the class head, set by the parser (slice 8);
+- `util::Matrix2::rows() const`: a record of a class template's member declarations at the template
+  (src/parser / `src/sema/Templates*`, slices 3 and 9) - with the refusal above, it would make the third shared row;
+- on x86_64-windows: the Microsoft-ABI layout refusals (a non-first polymorphic base, a polymorphic virtual base) and
+  `class __declspec(dllexport) X` read as "expected ';'" (slice 9);
+- E121 accepted (`struct A : B, B {}`, [class.mi]/3), a compiler over-acceptance (slices 1, 5).
+
