@@ -308,13 +308,28 @@ void Translator::body(const ir::Function &f, VFunc &out) {
         for (const ir::Succ &s : cs.succ) handlerOf[s.block.v] = b.v;
     }
     // The handler blocks a block sits inside: its funclet's chain, a handler going on through its try's dispatch.
+    std::map<std::uint32_t, std::uint32_t> cleanupUp;     // a cleanup's handler, or the pad its cleanupret unwinds to
+    for (const ir::BlockId b : f.blocks) {
+        const ir::Block &blk = f.block(b);
+        if (!ms || !blk.term.valid() || f.inst(blk.term).op != ir::Op::CleanupRet) continue;
+        const ir::Inst &cr = f.inst(blk.term), *head = firstOf(blk);
+        const std::uint32_t owner = blk.pad && head != nullptr && head->op == ir::Op::CleanupPad ? b.v : blk.funclet;
+        cleanupUp[owner] = !cr.succ.empty() ? cr.succ[0].block.v : cr.k > 0 ? static_cast<std::uint32_t>(cr.k) : 0;
+    }
+    // A pad's funclet is its catchswitch's or cleanupret's parent, which Block::funclet leaves 0 for a try in a handler.
+    auto parent = [&](std::uint32_t b) {
+        const std::uint32_t at = f.block(ir::BlockId(b)).funclet;
+        if (at != 0) return at;
+        const std::map<std::uint32_t, std::uint32_t>::const_iterator up = dispatchUp.find(b), cl = cleanupUp.find(b);
+        return up != dispatchUp.end() ? up->second : cl != cleanupUp.end() ? cl->second : 0u;
+    };
     auto around = [&](std::uint32_t b) {
         std::vector<std::uint32_t> out;
-        std::uint32_t at = f.block(ir::BlockId(b)).funclet;
+        std::uint32_t at = parent(b);
         for (int n = 0; at != 0 && n < 64; n++) {
             const std::map<std::uint32_t, std::uint32_t>::const_iterator h = handlerOf.find(at);
-            if (h != handlerOf.end()) { out.push_back(at); at = f.block(ir::BlockId(h->second)).funclet; }
-            else at = f.block(ir::BlockId(at)).funclet;
+            if (h != handlerOf.end()) { out.push_back(at); at = parent(h->second); }
+            else at = parent(at);
         }
         return out;
     };
