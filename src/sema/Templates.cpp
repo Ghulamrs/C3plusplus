@@ -3579,7 +3579,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     const syntax::Node n = p_.syntaxTree_.node(id);
     // m8r5e68: `new (p) T()` too (vector:79, :215) - one part, value-initialised ([dcl.init]/8): valuePlaced.
     const bool value = n.count == 1 && i != p_.newFacts_.end() && i->second.init == 1;
-    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || (n.count != 2 && !value)) return false;
+    if (i == p_.newFacts_.end() || i->second.made == nullptr || n.kind != syntax::Kind::New || (n.count < 2 && !value)) return false;
     const Parser::NewFacts &f = i->second;
     if ((f.userArgs != 1 && !f.placed) || f.array || f.nothrow || (f.init != 2 && !value) || !f.why.empty() || f.symbol.empty() ||
         !f.ctor.empty() || !f.vectorLoop.empty())
@@ -3595,7 +3595,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 1);
     const Signature *c = nullptr;
     // R5-c step 27: `T(std::move(v))`, a chosen call returning `T &&` - an xvalue of T, built by its move constructor (movedConstructor).
-    const std::map<std::uint32_t, std::size_t>::const_iterator x = calls.find(p_.syntaxTree_.child(id, 1).v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator x = n.count == 2 ? calls.find(p_.syntaxTree_.child(id, 1).v) : calls.end();
     const Type *xr = x != calls.end() ? p_.lookup_.functions_[x->second].returns : nullptr;
     if (xr != nullptr && xr->isRValueReference() && xr->referent() == u) {     // a const xvalue's copy replays
         const bool trivial = p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr;
