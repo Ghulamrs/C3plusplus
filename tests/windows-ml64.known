@@ -167,6 +167,7 @@ template-subst-meminit-member-copy | LNK2005: std::exception defined here and in
 template-subst-meminit-moved-pairkey | ml64 A2043: a name longer than ml64 takes
 template-subst-meminit-pair-copy | LNK2005: std::exception defined here and in libvcruntime
 template-subst-movepod | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nested-pair-key | ml64 A2043: a name longer than ml64 takes
 template-subst-nondependent-arrow-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-class-object | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-operator-used | LNK2005: std::exception defined here and in libvcruntime
