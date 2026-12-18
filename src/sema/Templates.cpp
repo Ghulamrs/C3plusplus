@@ -5493,6 +5493,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 bool held = n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call;
                 for (std::uint32_t c = 0; n.kind == Kind::New && nf != p_.newFacts_.end() && nf->second.userArgs == 0 && c < n.count; c++)
                     held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call;     // `new T(f(a), b)`
+                for (std::uint32_t c = 1; n.kind == Kind::New && nf != p_.newFacts_.end() && (nf->second.userArgs == 1 || nf->second.placed) && c < n.count; c++)
+                    held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call;     // `new (p) T(f(a), g(b))`
                 if (held) {
                     (*deletes)[id.v] = Deleted();     // `new (p) T(f(v))`, `new T(f(v))`: asked again once the requests chose f (placedAfter)
                     continue;

@@ -428,3 +428,5 @@ template-subst-nested-pair-key x86_64-linux 80 member: substituted with no repla
 template-subst-nested-pair-key x86_64-windows 80 member: substituted with no replay
 template-subst-placement-new-pack x86_64-linux 7 substituted with no replay
 template-subst-placement-new-pack x86_64-windows 7 substituted with no replay
+template-subst-placement-new-at x86_64-linux 3 substituted with no replay
+template-subst-placement-new-at x86_64-windows 3 substituted with no replay

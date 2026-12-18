@@ -189,3 +189,4 @@ template-subst-push-back-unchosen-call
 template-subst-returned-deduced-operator
 template-subst-nested-pair-key
 template-subst-placement-new-pack
+template-subst-placement-new-at
