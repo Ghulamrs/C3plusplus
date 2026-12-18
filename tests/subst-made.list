@@ -392,3 +392,5 @@ template-subst-returned-prvalue x86_64-linux 46 member: substituted with no repl
 template-subst-returned-prvalue x86_64-windows 46 member: substituted with no replay
 template-subst-member-typedef-cast x86_64-linux 54 member: substituted with no replay
 template-subst-member-typedef-cast x86_64-windows 54 member: substituted with no replay
+template-subst-erase-iterator x86_64-linux 49 member: substituted with no replay
+template-subst-erase-iterator x86_64-windows 49 member: substituted with no replay

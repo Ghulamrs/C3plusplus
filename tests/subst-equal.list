@@ -171,3 +171,4 @@ template-subst-member-defaulted
 template-subst-braced-assign
 template-subst-returned-prvalue
 template-subst-member-typedef-cast
+template-subst-erase-iterator

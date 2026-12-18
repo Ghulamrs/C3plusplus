@@ -4303,6 +4303,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         given.push_back((argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified());
         refs = refs || !given.back()->isScalar();
     }
+    bool copied = copiesRead(call);     // the read's 'I' lays each copy by value after the result, where no argument's own slot was read
+    for (std::uint32_t q = 1; copied && q < p_.syntaxTree_.node(call).count; q++) copied = !argumentSlotRead(p_.syntaxTree_.child(call, q));
     std::vector<std::size_t> viable, cands;
     std::vector<std::vector<Rank> > ranks;
     for (std::size_t k = 0; k < set->size(); k++) {
@@ -4319,7 +4321,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
                                                           (q < argTypes.size() && !argTypes[q]->isReference() && f.params[q]->nonTrivialCopy())));     // or a class copied as bytes, or built by its constructor
             refs = refs || !f.params[q]->isScalar();
             if (f.params[q]->isStructOrUnion() && q < argTypes.size() && !argTypes[q]->isReference() &&
-                std::find(moved.begin(), moved.end(), q) == moved.end() && !f.params[q]->nonTrivialCopy())
+                std::find(moved.begin(), moved.end(), q) == moved.end() && !f.params[q]->nonTrivialCopy() && !copied)
                 return "a member call on a bound class over a class's prvalue copied by value, whose temporary the replay lays first";
         }
         if (!scalars)
@@ -6857,8 +6859,19 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 bound.push_back(boundTemporary(cv->second.first));     // temporary (returnsConverted_'s), laid after the call's slot
             if (b == nullptr || b->members.count(static_cast<std::uint32_t>(r.serial)) == 0) continue;
             const Type *fn = b->members.at(static_cast<std::uint32_t>(r.serial));
-            if (fn == nullptr || !fn->isFunction() || !fn->returns()->isStructOrUnion()) continue;
-            r.kind = 'a', r.type = fn->returns(), r.serial = 0;
+            if (fn == nullptr || !fn->isFunction()) continue;
+            const syntax::NodeId call(static_cast<std::uint32_t>(r.serial));
+            std::vector<const Type *> slots;     // `t_.erase(const_iterator(at))`: its cast's temporary, before the result's (the 'I' lays the copy)
+            for (std::size_t q = 0; q < fn->params().size() && q < p_.syntaxTree_.node(call).count; q++) {
+                const Type *p = fn->params()[q];
+                const syntax::NodeId a = p_.syntaxTree_.child(call, static_cast<std::uint32_t>(q));
+                if (p->isStructOrUnion() && p_.syntaxTree_.node(a).kind == syntax::Kind::Cast && b->calls.count(a.v) != 0 &&
+                    p_.lookup_.functions_[b->calls.at(a.v)].owner == p->unqualified()->tag()) slots.push_back(p->unqualified());
+            }
+            if (fn->returns()->isStructOrUnion()) slots.push_back(fn->returns());
+            if (slots.empty()) continue;
+            r.kind = 'a', r.type = slots.front(), r.serial = 0;
+            bound.insert(bound.end(), slots.begin() + 1, slots.end());
         }
         if (r.kind == 'G') {     // step 31a: a read's `new (p) T(x)`: guardFlag's int where the bound constructor arms the guard
             const std::map<std::uint32_t, Deleted>::const_iterator g = b != nullptr ? b->deletes.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, Deleted>::const_iterator();
@@ -12278,6 +12291,13 @@ const Type *Templates::temporarySignature(std::size_t f) const {
     std::vector<const Type *> ps(1, p_.types_.pointerTo(boundTemporary(f)));
     ps.insert(ps.end(), s.params.begin(), s.params.end());
     return p_.types_.functionType(p_.types_.get(Kind::Void), ps, false);
+}
+
+bool Templates::copiesRead(syntax::NodeId call) const {
+    for (const std::pair<const std::size_t, std::vector<FrameEvent> > &f : readFrames_)
+        for (const FrameEvent &e : f.second)
+            if (e.kind == 'I' && e.serial == static_cast<int>(call.v)) return true;
+    return false;
 }
 
 bool Templates::argumentSlotRead(syntax::NodeId a) const {

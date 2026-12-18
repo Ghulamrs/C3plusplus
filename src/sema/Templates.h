@@ -738,6 +738,7 @@ public:
     const DefaultsRead *defaultsOf(std::size_t f, const Type *cls);
     const Signature *defaultedDefault(const Type *cls, std::vector<const Type *> *slots = nullptr);
     bool argumentSlotRead(syntax::NodeId a) const;     // completeCall laid argument a's own slot in a read
+    bool copiesRead(syntax::NodeId call) const;     // a read logged the call's copies by value (its 'I')
     const Type *paramHeld(const FrameEvent &r, const Type *t) const;     // R5 (m8r5e80): a 'd' parameter Itanium passes by address, as its reference
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;
