@@ -179,3 +179,4 @@ template-subst-empty-comparator
 template-subst-pair-member-copy
 template-subst-function-assign
 template-subst-duration-convert
+template-subst-shared-count-new

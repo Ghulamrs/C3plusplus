@@ -3517,7 +3517,10 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::
     const syntax::Node n = p_.syntaxTree_.node(id);
     const Type *at = f.userArgs == 1 && n.kind == syntax::Kind::New && n.count != 0 ? addressUnder(p_.syntaxTree_.child(id, 0), s) : nullptr;
     const bool placed = f.placed || (at != nullptr && at->isPointer() && !f.array);
-    if (m == nullptr || p_.dependentType(m) || !m->unqualified()->isScalar() || !f.why.empty() || f.symbol.empty() || f.nothrow ||
+    const Type *u = m != nullptr ? m->unqualified() : nullptr;     // `new __shared_count`: a class the read typed as the binding does, nothing to build
+    const bool bare = u != nullptr && f.init == 0 && !placed && !f.array && u == f.made->unqualified() && !p_.dependentType(f.made) && u->isStructOrUnion() &&
+                      u->isComplete() && !u->hasDestructor() && !u->hasVptr() && !p_.hasConstructors(u->tag()) && p_.classAllocator(u, "operatornew") == nullptr;
+    if (m == nullptr || p_.dependentType(m) || (!u->isScalar() && !bare) || !f.why.empty() || f.symbol.empty() || f.nothrow ||
         (f.userArgs != 0 && !placed) || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
         return false;
     const std::uint32_t parts = n.kind == syntax::Kind::Delete ? 1u : (placed ? 1u : 0u) + (f.array ? 1u : 0u) + (f.init >= 2 ? 1u : 0u);
@@ -4608,6 +4611,11 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
     if (b != nullptr && b->isArray()) b = p_.types_.pointerTo(b->pointee());
     switch (n.kind) {
     case SK::Paren: *lvalue = la; return n.count == 1 ? a : nullptr;
+    case SK::New: {     // `p ? new C : 0`: the pointer the new makes, the new itself asked where the walk meets it
+        const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator f = p_.newFacts_.find(arm.v);
+        const Type *t = f != p_.newFacts_.end() && f->second.made != nullptr ? substitute(s, f->second.made).type : nullptr;
+        return t != nullptr && !p_.dependentType(t) ? p_.types_.pointerTo(t) : nullptr;
+    }
     case SK::IntLit: case SK::CharLit: case SK::FloatLit: return p_.literalType(arm);     // the parser's, by its token
     case SK::WordLit: return op == "true" || op == "false" ? p_.types_.get(Kind::Bool) : nullptr;
     case SK::Name: case SK::Member: case SK::This: {
