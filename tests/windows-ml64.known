@@ -168,6 +168,7 @@ template-subst-nondependent-class-object | LNK2005: std::exception defined here 
 template-subst-nondependent-operator-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-own-subscript-through-this | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pack-forward-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pair-member-copy | ml64 A2043: a name longer than ml64 takes
 template-subst-placed-at-call | LNK2005: std::exception defined here and in libvcruntime
 template-subst-placed-value-defaults | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-class-args | LNK2005: std::exception defined here and in libvcruntime
