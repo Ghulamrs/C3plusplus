@@ -144,6 +144,8 @@ template-subst-local-map-bound-key | LNK2005: std::exception defined here and in
 template-subst-local-map-class-key | LNK2005: std::exception defined here and in libvcruntime
 template-subst-local-map-element | LNK2005: std::exception defined here and in libvcruntime
 template-subst-local-prvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-make-shared-explicit | LNK2005: std::exception defined here and in libvcruntime
+template-subst-make-shared-moved | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapclassvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapdtorvalue | LNK2005: std::exception defined here and in libvcruntime
 template-subst-mapindex | LNK2005: std::exception defined here and in libvcruntime
