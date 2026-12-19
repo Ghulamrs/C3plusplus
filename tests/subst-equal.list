@@ -199,3 +199,4 @@ template-subst-nondep-template-call
 template-subst-nested-member-argument
 template-subst-member-vector-element-member
 template-subst-member-vector-element-assign
+template-subst-assign-fixed-prvalue

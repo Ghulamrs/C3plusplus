@@ -2737,7 +2737,10 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator tr = v.valid() ? p_.resolutions_.find(v.v) : p_.resolutions_.end();
-    const bool valueInit = from == nullptr && to != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 1 && tr != p_.resolutions_.end() &&
+    bool fixedArgs = v.valid() && st.node(v).kind == syntax::Kind::Call;     // `id_ = id(n)`: a prvalue the read built whole
+    for (std::uint32_t c = 1; fixedArgs && c < st.node(v).count; c++)
+        fixedArgs = (st.node(st.child(v, c)).marks & (syntax::TypeDependent | syntax::DependentName | syntax::ValueDependent)) == 0;
+    const bool valueInit = from == nullptr && to != nullptr && fixedArgs && tr != p_.resolutions_.end() &&
                            tr->second.what == Parser::Resolved::Temporary && tr->second.type != nullptr && !p_.dependentType(tr->second.type) &&
                            tr->second.type->unqualified() == to->unqualified();     // `cur = Block();`: a prvalue its move assignment takes
     if (valueInit) from = tr->second.type->unqualified(), moved = true;
