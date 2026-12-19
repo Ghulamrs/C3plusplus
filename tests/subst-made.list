@@ -470,3 +470,5 @@ template-subst-local-bound-prvalue x86_64-linux 4 substituted with no replay
 template-subst-local-bound-prvalue x86_64-windows 4 substituted with no replay
 template-subst-lambda-member x86_64-linux 2 lambda: substituted with no replay
 template-subst-lambda-member x86_64-windows 2 lambda: substituted with no replay
+template-subst-lambda-class-read-again x86_64-linux 2 lambda: substituted with no replay
+template-subst-lambda-class-read-again x86_64-windows 2 lambda: substituted with no replay

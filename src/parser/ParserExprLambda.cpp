@@ -194,7 +194,7 @@ ExprPtr Parser::lambdaExpression() {
     // another object of the one class rather than making a second.
     std::map<std::pair<std::string, std::size_t>, MadeLambda>::const_iterator had =
         lambdaAt_.find(std::make_pair(currentFunction_, lamAt));
-    if (had != lambdaAt_.end()) {
+    if (had != lambdaAt_.end() && !earlierReads(had->second.type->tag())) {
         at_ = had->second.end;
         lambdaBodies_ = had->second.bodies;
         return buildClosure(had->second, pos);
@@ -400,7 +400,7 @@ ExprPtr Parser::lambdaExpression() {
         for (int n = 2; ; n++) {
             std::map<std::string, std::string>::const_iterator had =
                 localClassOwner_.find(tag);
-            if (had == localClassOwner_.end() || had->second == currentFunction_)
+            if (had == localClassOwner_.end() || (had->second == currentFunction_ && !earlierReads(tag)))
                 break;
             tag = owner + "$" + std::to_string(n) + "::" + local;
         }
@@ -816,6 +816,16 @@ const Type *Parser::closureOuterClass() const {
     if (currentClass_ == nullptr) return nullptr;
     std::map<std::string, const Type *>::const_iterator outer = closureOuter_.find(currentClass_->unqualified()->tag());
     return outer == closureOuter_.end() ? nullptr : outer->second;
+}
+
+// A read's closure `tag` written in another class than this one: an earlier read's of a class read again since
+// (Templates::makeWanted), whose function keeps its name where the ABI mangles the pattern's.
+bool Parser::earlierReads(const std::string &tag) const {
+    if (!patternBody_) return false;
+    const std::map<std::string, const Type *>::const_iterator in = closureScope_.find(tag);
+    const Type *scope = lambdaScope();
+    if (scope == nullptr && currentClass_ != nullptr) scope = currentClass_->unqualified();
+    return in != closureScope_.end() && in->second != scope;
 }
 
 // The class whose scope the body being parsed is in, when that body is a
