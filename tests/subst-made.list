@@ -438,3 +438,5 @@ template-subst-new-defaults-given x86_64-linux 3 substituted with no replay
 template-subst-new-defaults-given x86_64-windows 3 substituted with no replay
 template-subst-new-converted-argument x86_64-linux 13 substituted with no replay
 template-subst-new-converted-argument x86_64-windows 13 substituted with no replay
+template-subst-range-bound-member x86_64-linux 1 member template: substituted with no replay
+template-subst-range-bound-member x86_64-windows 1 member template: substituted with no replay

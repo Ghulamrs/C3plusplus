@@ -4328,13 +4328,26 @@ const Type *Templates::resultClass(syntax::NodeId member, syntax::NodeId inner, 
     return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() && t->unqualified()->kind() != Kind::Union ? t : nullptr;
 }
 
+// `for (x : o.m)`, `o` a name of a bound class: the member's class, cv of the object's and the member's ([expr.ref]/4); else null.
+const Type *Templates::boundMemberRange(syntax::NodeId range, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(range).kind != syntax::Kind::Member || st.text(range).compare(0, 1, ".") != 0) return nullptr;
+    const Type *k = boundObjectClass(range, s);
+    const std::string name = st.text(range).substr(1);
+    const Member *m = k != nullptr && name.find_first_of(":~< ") == std::string::npos ? k->unqualified()->findMember(name) : nullptr;
+    if (m == nullptr || m->type == nullptr || m->type->isReference() || m->isBitField() || m->isVolatile ||
+        !m->type->unqualified()->isStructOrUnion() || !m->type->unqualified()->isComplete()) return nullptr;
+    return k->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
+}
+
 // R5: a read's range-for over the dependent object named by `range` (Parser::dependentRangeFor): under `s` a class whose own
 // begin and end, chosen as `range.begin()` would be, return one pointer - std::vector's iterators - else why not.
 std::string Templates::rangeEnds(syntax::NodeId range, const Substituted &s, RangeMade *out) {
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(range.v);
-    if (p_.syntaxTree_.node(range).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr)
-        return "a range-based 'for' over a dependent range other than a name";
-    const Type *c = need(s, r->second.type).type;
+    const Type *c = boundMemberRange(range, s);
+    if (c == nullptr && (p_.syntaxTree_.node(range).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr))
+        return "a range-based 'for' over a dependent range other than a name or a bound class's member";
+    if (c == nullptr) c = need(s, r->second.type).type;
     if (c != nullptr && c->isReference()) c = c->referent();
     if (c == nullptr || p_.dependentType(c) || !c->unqualified()->isStructOrUnion() || !c->unqualified()->isComplete())
         return "a range-based 'for' over a dependent range the binding makes no complete class";
@@ -4895,11 +4908,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::unordered_map<std::uint32_t, syntax::NodeId> up;     // each node's parent, set as the walk pushes it
     // R5-d step 4: a class-typed member reached, not copied - `&o.m`, or `return o.m;` by a reference to its class.
     const auto reachedOnly = [&](syntax::NodeId at, const Type *m, bool constObject) {
+        syntax::NodeId was = at;
         std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
-        while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) u = up.find(u->second.v);
+        while (u != up.end() && p_.syntaxTree_.node(u->second).kind == Kind::Paren) was = u->second, u = up.find(u->second.v);
         if (u == up.end() || !m->unqualified()->isStructOrUnion() || !m->unqualified()->isComplete()) return false;
         const syntax::Node pn = p_.syntaxTree_.node(u->second);
         if (pn.kind == Kind::Unary) return p_.syntaxTree_.text(u->second) == "&";
+        if (pn.kind == Kind::For && pn.count == 3 && p_.syntaxTree_.child(u->second, 0).v == was.v &&
+            p_.syntaxTree_.node(p_.syntaxTree_.child(u->second, 1)).kind == Kind::Var)
+            return true;     // `for (x : o.m)`: [stmt.ranged]/1 binds `auto &&__range = o.m`
         const Type *rt = bodyReturns_;
         return pn.kind == Kind::Return && rt != nullptr && !p_.dependentType(rt) && rt->isReference() && !rt->isRValueReference() &&
                rt->referent()->unqualified() == m->unqualified() && (rt->referent()->isConst() || !(constObject || m->isConst()));
@@ -7161,6 +7178,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         const Type *t = byValue;
         if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && autoFrameType(r, s) != nullptr) t = autos[r.serial] = autoFrameType(r, s);     // m8r5k47
         if (t != nullptr && p_.dependentType(t) && r.kind == 'f' && autos.count(r.serial) != 0) t = autos[r.serial];
+        if (t != nullptr && p_.dependentType(t) && r.kind == 'd' && r.name.compare(0, 3, ".rr") == 0 && k + 1 < read.size() && read[k + 1].node != 0) {
+            const Type *c = boundMemberRange(syntax::NodeId(read[k + 1].node), s);     // `for (x : o.m)`'s `.rr`, by its ends' range
+            if (c != nullptr) t = ranged[r.serial] = p_.types_.pointerTo(c);
+        }
         if (r.kind == 'd' && r.node != 0) {     // a dependent range's end: its class's iterator (rangeEnds)
             RangeMade m;
             if (!rangeEnds(syntax::NodeId(r.node), s, &m).empty()) return step + ": a range-based 'for''s end the binding does not type";
