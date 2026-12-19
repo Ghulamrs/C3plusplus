@@ -7041,6 +7041,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     std::map<int, const Type *> autos;     // m8r5k47: an `auto` local's class by its serial (autoFrameType), for its 'f'
     std::map<int, const Type *> ranged;     // a dependent range's ends by serial, for their 'f'
     std::vector<int> laid(read.size(), 0);
+    std::map<int, std::uint32_t> chosenLocals;     // by serial: a class local built by a constructor the binding chose, not the read's own
+    if (b != nullptr)
+        for (const std::pair<const std::uint32_t, std::size_t> &c : b->calls)
+            if (p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var && p_.declaredLocals_.count(c.first) != 0 &&
+                (p_.localBuilt_.count(c.first) == 0 || p_.localBuilt_.at(c.first).symbol != p_.lookup_.functions_[c.second].symbol))
+                chosenLocals[p_.declaredLocals_.at(c.first).serial] = c.first;
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
     const Type *castOf = nullptr;     // the class a 'T' just laid, whose cast the read laid a slot for as well
@@ -7382,6 +7388,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
         if (held && at != y.offset) return step + ": its offset";
+        const std::map<int, std::uint32_t>::const_iterator local = r.kind == 'd' && !r.param ? chosenLocals.find(r.serial) : chosenLocals.end();
+        if (local != chosenLocals.end() && p_.declaredLocals_.at(local->second).name == r.name)     // its constructor's scalar prvalues bound by reference
+            bound = prvaluesBound(syntax::NodeId(local->second), b->calls.at(local->second), *b, 0);
         if (flagged) bound.insert(bound.begin(), p_.types_.intType());     // the guard flag first, then bindReference's temporaries
         for (std::size_t e = 0; e < bound.size(); e++) {
             now.size = alignTo(now.size + bound[e]->size(p_.target_), objectAlign(bound[e], p_.target_));

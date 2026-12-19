@@ -466,3 +466,5 @@ template-subst-local-elided-call x86_64-linux 35 member: substituted with no rep
 template-subst-local-elided-call x86_64-windows 35 member: substituted with no replay
 template-subst-read-nested-frame x86_64-linux 36 member: substituted with no replay
 template-subst-read-nested-frame x86_64-windows 36 member: substituted with no replay
+template-subst-local-bound-prvalue x86_64-linux 4 substituted with no replay
+template-subst-local-bound-prvalue x86_64-windows 4 substituted with no replay
