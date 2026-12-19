@@ -6133,3 +6133,13 @@ algorithm-sort-large stays refused by the step cap (over 2e9 steps, past vm.sh's
 and wselfc (winride is one processor from 2026-12-19; identwin 7,134 compared, 0 differ), and the C6000 tms, sim, asm and
 cycles steps (identical 3,567 compared, 0 differ; Linux's ~/ti6x, ~/ti and ~/c6747-lib were gone at this gate). The full
 Windows -run census is owed: 1,148 is 1,145 plus the three cases, with 62 sampled cases equal.
+
+**m8-w98's wave landed, 2026-12-20 - the VM five times faster, -run whole on both targets** (gate m8w98g at 99a5105b
+against main 35957632: 30 passed, 0 failed, 14 not run with reasons). `-run` x86_64-linux 1,177 of 1,177 and
+x86_64-windows 1,149 of 1,149 (the full census on winride, three processors), wrong 0, nothing refused: the interpreter's
+hot path without per-step allocation (reused register files, argument lists and edge moves; fixed-width loads and
+stores; the frame looked up again only after a call, return or funclet's end), ~64 to ~310 million steps a second, so
+the step cap is 4,000 million and algorithm-sort-large runs equal in 8.1 s (m8-vm14). Every bounds, null and end-of-code
+trap kept. The C6000 steps ran again on Linux's rebuilt ~/ti6x: tms -O0/-O1/-O2 and sim 1,136 passed each, asm 1,155,
+cycles held. wbuild's cl /W4 /WX was clean; judged FAIL only for winride's disk at 72% over the then 70% limit, landed
+on the user's word. From this wave the disk limit is 85% (the user, 2026-12-20; tools/wave-gate).

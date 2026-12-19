@@ -22,7 +22,7 @@
 # concatenated); `idle` steps (the -S comparisons) go to whichever leg asks first after its own, and say so.
 # `-B step=box` (or WAVEGATE_BOXES) overrides a row for one run. `-t` ships that commit's tree, not HEAD's;
 # `-p` prints each box's list and runs nothing. WAVEGATE_HALVES=1 with `-b <box>` (and -k) runs that box's half alone.
-# A verdict is FAIL when its box's disk is above 70% (the user's limit) as it is written.
+# A verdict is FAIL when its box's disk is above 85% (the user's limit, 70% until 2026-12-20) as it is written.
 # tms<L>: tests/tms6747.sh at -O<L>, six shards, SIM=0 (the walker and its wtms legs went at M6d);
 # -O1 is R107's leg. **The wave's base (`-w <commit>`, main at the wave's start)** is built by `build` beside the
 # gated tree, on Linux: identical (tms6747), identlnx, identwin, identa64 are tools/identical.sh at -O0, -O1, -O2
@@ -122,9 +122,9 @@ if [ "${1:-}" = --box ]; then
     export PATH=$X/ASM6x/build:$X/LNK6x/build:$X/VM6747:$X/SIM6747:$PATH SIM6747=$X/SIM6747/sim6747.exe \
         VM=$X/VM6747/vm6747.exe ASM6X=$X/ASM6x/build/asm6x.exe LNK6X=$X/LNK6x/build/lnk6x.exe \
         C6XDIFF=$X/ASM6x/tests/c6xdiff.py
-    # the user's disk limit: a PASS written while the box is above 70% is a FAIL
+    # the user's disk limit: a PASS written while the box is above 85% is a FAIL
     verdict() { u=$(df -P . | awk 'NR == 2 { sub("%", "", $5); print $5 }'); set -- "$1" "$2" "$3"
-        [ "$2" = PASS ] && [ "${u:-0}" -gt 70 ] && set -- "$1" FAIL "disk $u% on this box, over 70%; $3"
+        [ "$2" = PASS ] && [ "${u:-0}" -gt 85 ] && set -- "$1" FAIL "disk $u% on this box, over 85%; $3"
         printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$V"; printf 'VERDICT\t%s\t%s\t%s\n' "$1" "$2" "$3"; echo "$1: $2 - $3 ($(date +%H:%M))"; }
     capnote() { [ "$1" -eq 124 ] && echo " (cut at its cap)"; }
     # one suite, one box job: $1 step, $2 the line that carries its count, the rest the command
@@ -323,8 +323,8 @@ verdict() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$OUT/$4.verdicts"; }
 capped() { c=$1; shift; perl -e 'alarm shift; exec @ARGV' "$c" "$@"; }
 lssh() { ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=20 "$LINUX" "$@"; }
 wdisk() { capped 60 ssh -o BatchMode=yes "$WINDOWS" 'powershell -NoProfile -Command "$d = Get-PSDrive C; [int](100 * $d.Used / ($d.Used + $d.Free))"' 2>/dev/null | tr -dc 0-9; }
-# a Windows verdict written here: a PASS while the box is above 70% full is a FAIL (the user's limit)
-wverdict() { u=$(wdisk); if [ "$2" = PASS ] && [ "${u:-0}" -gt 70 ]; then verdict "$1" FAIL "disk $u% on the Windows box, over 70%; $3" windows; else verdict "$1" "$2" "$3" windows; fi; }
+# a Windows verdict written here: a PASS while the box is above 85% full is a FAIL (the user's limit)
+wverdict() { u=$(wdisk); if [ "$2" = PASS ] && [ "${u:-0}" -gt 85 ]; then verdict "$1" FAIL "disk $u% on the Windows box, over 85%; $3" windows; else verdict "$1" "$2" "$3" windows; fi; }
 # an idle step for box $1: the first unclaimed one, claimed by an atomic mkdir; cycles waits for both halves of tms2
 claim() { for s in $(group idle); do
         [ -z "$(why $s)" ] && ! done_ $s && mkdir "$OUT/claim/$s" 2>/dev/null && { echo "$s $1" >> "$OUT/chose"; echo $s; return; }; done; }
