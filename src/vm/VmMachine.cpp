@@ -152,6 +152,19 @@ private:
         if ((s.retFl == 16) != (sym == "strtold")) refuse("a long double from '" + sym + "', or strtold where a long double is a double");
     }
     std::vector<Frame> frames;
+    std::vector<std::vector<std::uint64_t> > spare_;     // popped frames' register files, reused by the next calls
+    std::vector<std::vector<std::uint64_t> > argSpare_;  // calls' argument lists, reused
+    std::vector<std::uint64_t> held_;                    // an edge's parallel move, reused by every edge
+    void edge(Frame &fr, const EdgeMove &m) {
+        held_.clear();
+        for (const std::uint32_t from : m.from) held_.push_back(fr.regs[from]);
+        for (std::size_t n = 0; n < m.to.size(); n++) fr.regs[m.to[n]] = held_[n];
+        fr.pc = m.target;
+    }
+    void popFrame() {
+        if (spare_.size() < 256) spare_.push_back(std::move(frames.back().regs));
+        frames.pop_back();
+    }
     std::vector<std::pair<std::uint64_t, std::uint64_t> > exits, threadExits;    // atexit's function and argument; the thread's
     // An exception: its object, type_info and destructor, the handler's adjusted pointer, its catches begun.
     struct Exc { std::uint64_t obj, tinfo, dtor, adjusted; int count; bool rethrown; };
@@ -171,8 +184,27 @@ private:
         if (a < 4096 || a + n > static_cast<std::uint64_t>(kMemory) || a + n < a) trap("an access outside memory");
         return &mem[static_cast<std::size_t>(a)];
     }
-    std::uint64_t load(std::uint64_t a, int w) { std::uint64_t v = 0; std::memcpy(&v, at(a, static_cast<std::uint64_t>(w)), static_cast<std::size_t>(w)); return v; }
-    void store(std::uint64_t a, int w, std::uint64_t v) { std::memcpy(at(a, static_cast<std::uint64_t>(w)), &v, static_cast<std::size_t>(w)); }
+    // A width of 1, 2, 4 or 8 is a fixed-size copy the host compiler makes one move (the hot path); others are memcpy's.
+    std::uint64_t load(std::uint64_t a, int w) {
+        const std::uint8_t *p = at(a, static_cast<std::uint64_t>(w));
+        switch (w) {
+        case 1: return *p;
+        case 2: { std::uint16_t v; std::memcpy(&v, p, 2); return v; }
+        case 4: { std::uint32_t v; std::memcpy(&v, p, 4); return v; }
+        case 8: { std::uint64_t v; std::memcpy(&v, p, 8); return v; }
+        default: { std::uint64_t v = 0; std::memcpy(&v, p, static_cast<std::size_t>(w)); return v; }
+        }
+    }
+    void store(std::uint64_t a, int w, std::uint64_t v) {
+        std::uint8_t *p = at(a, static_cast<std::uint64_t>(w));
+        switch (w) {
+        case 1: *p = static_cast<std::uint8_t>(v); break;
+        case 2: { const std::uint16_t x = static_cast<std::uint16_t>(v); std::memcpy(p, &x, 2); break; }
+        case 4: { const std::uint32_t x = static_cast<std::uint32_t>(v); std::memcpy(p, &x, 4); break; }
+        case 8: std::memcpy(p, &v, 8); break;
+        default: std::memcpy(p, &v, static_cast<std::size_t>(w)); break;
+        }
+    }
     std::string cString(std::uint64_t a) {
         std::string s;
         for (;; a++) { const char c = static_cast<char>(*at(a, 1)); if (c == 0) break; s += c; }
@@ -639,6 +671,7 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
     if (args.size() < f.params.size())
         refuse("a call of '" + f.symbol + "' passing " + std::to_string(args.size()) + " of its " + std::to_string(f.params.size()) + " parameters");
     std::memset(&mem[static_cast<std::size_t>(fr.base)], 0, static_cast<std::size_t>(f.frameBytes));
+    if (!spare_.empty()) { fr.regs.swap(spare_.back()); spare_.pop_back(); }
     fr.regs.assign(static_cast<std::size_t>(f.registers), 0);
     if (f.sretReg != 0) {
         if (hidden == 0) refuse("a class result with no place given for it");
@@ -653,7 +686,7 @@ void Machine::call(int func, const std::vector<std::uint64_t> &args, const std::
         }
         fr.regs[f.params[n]] = v;
     }
-    frames.push_back(fr);
+    frames.push_back(std::move(fr));
 }
 
 std::string Machine::format(const std::vector<std::uint64_t> &args, const std::vector<ArgKind> &kinds, std::size_t from) {
@@ -1510,11 +1543,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
                 for (std::size_t n = 0; n < t.values.size(); n++)
                     if (mask(static_cast<std::uint64_t>(t.values[n]), i.w) == v) { e = t.targets[n]; break; }
             }
-            const EdgeMove &m = f.edges[static_cast<std::size_t>(e)];
-            std::vector<std::uint64_t> held;
-            for (const std::uint32_t from : m.from) held.push_back(r[from]);
-            for (std::size_t n = 0; n < m.to.size(); n++) r[m.to[n]] = held[n];
-            fr.pc = m.target;
+            edge(fr, f.edges[static_cast<std::size_t>(e)]);
             break;
         }
         case VOp::Call: case VOp::CallInd: {
@@ -1531,6 +1560,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
                 tlsRan.push_back(std::make_pair(self, callee));
             }
             std::vector<std::uint64_t> passed;
+            if (!argSpare_.empty()) { passed.swap(argSpare_.back()); argSpare_.pop_back(); passed.clear(); }
             for (const ArgKind &k : s.args) {
                 std::uint64_t a = r[k.reg];
                 if (k.object && k.copyAt >= 0) {
@@ -1543,6 +1573,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             const std::uint64_t hidden = s.sret ? r[f.sretReg] : s.resultAt >= 0 ? static_cast<std::uint64_t>(fr.base + s.resultAt) : 0;
             if (!img.functions[static_cast<std::size_t>(callee)].defined) nativeLongs(img.functions[static_cast<std::size_t>(callee)].symbol, s);
             call(callee, passed, s.args, i.a, hidden);
+            if (argSpare_.size() < 64) argSpare_.push_back(std::move(passed));
             break;
         }
         case VOp::Ret: case VOp::RetVoid: {
@@ -1554,7 +1585,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             }
             if (fr.hidden != 0) v = fr.hidden;
             const std::uint32_t into = fr.result;
-            frames.pop_back();
+            popFrame();
             if (frames.size() > depth && into != 0) frames.back().regs[into] = v;
             last = v;
             break;
@@ -1576,12 +1607,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             msCatches.pop_back();
             msEnd(c, false);
             if (frames.size() != depthNow) refuse("exceptions: a thrown object's destructor that did not return");
-            const EdgeMove &m = f.edges[static_cast<std::size_t>(e)];
-            Frame &now = frames.back();
-            std::vector<std::uint64_t> held;
-            for (const std::uint32_t from : m.from) held.push_back(now.regs[from]);
-            for (std::size_t n = 0; n < m.to.size(); n++) now.regs[m.to[n]] = held[n];
-            now.pc = m.target;
+            edge(frames.back(), f.edges[static_cast<std::size_t>(e)]);
             break;
         }
         case VOp::CleanupRet: {     // the cleanup's funclet ends: the exception goes on at the pad it names
