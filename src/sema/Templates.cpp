@@ -6413,14 +6413,17 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 p_.topLevel(pattern);
                 if (substitute_ && outermost && !pattern.functions.empty()) keepRead(key, pattern.functions.back());     // the definition: what else the read writes is data
             } else if (door == ReadMember) {
-                const std::vector<TemplateArg> args = argumentsFromBinding(params, binding, values, Packs(params.size()));
+                const std::vector<TemplateArg> args = argumentsFromBinding(params, binding, values, arity_ != nullptr ? *arity_ : Packs(params.size()));
                 const std::string display = specializationKey(decl.isConstructor ? decl.ownerLocal : decl.name, args);
                 const bool keep = substitute_ && outermost && decl.classParams.empty() && decl.classBinding.empty();     // an ordinary class's: kept as a member's
                 struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
-                if (keep) { readFrames_[decl.afterParams].clear(); p_.bodyFrames_ = &readFrames_; }
+                std::map<std::size_t, std::vector<FrameEvent> > shifted;     // its own pack's length's: logged at the body, kept at its key
+                if (keep && readShift_ != 0) { shifted[decl.afterParams]; p_.bodyFrames_ = &shifted; }
+                else if (keep) { readFrames_[decl.afterParams].clear(); p_.bodyFrames_ = &readFrames_; }
                 const std::size_t fnsHad = pattern.functions.size();
                 replayMemberTemplate(decl, display, decl.ownerTag + "::" + display, args, nullptr, false);
-                if (keep && pattern.functions.size() > fnsHad) keepRead(decl.afterParams, pattern.functions.back());
+                if (keep && pattern.functions.size() > fnsHad) keepRead(decl.afterParams + readShift_, pattern.functions.back());
+                if (keep && readShift_ != 0) readFrames_[decl.afterParams + readShift_].swap(shifted[decl.afterParams]);
             } else if (door == ReadAlias) {
                 p_.at_ = decl.aliasAt;
                 reentered("jump: an alias's type-id");
@@ -6584,14 +6587,14 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
     }
     const std::size_t at = door == ReadPartial ? decl.partials[which].bodyAt + readShift_ : door == ReadOutOfLine ? decl.outOfLine[which].start :
                            door == ReadAlias ? decl.aliasAt : decl.afterParams + readShift_;
-    if (raise.lookup) {     // inside an outer read, that read's to raise; at top level the program's error
+    if (raise.lookup && arity_ == nullptr) {     // inside an outer read, that read's to raise; at top level the program's error; a length's read raises none
         readRaised_++;
         p_.src_.failLookup(raise.pos, raise.why + " (in the definition of the template '" + decl.name + "', [temp.res]/" +
                                       (raise.body ? "8)" : "10)"), true);
     }
     if (!tallied) tallyRead(door, mark, why, door != ReadAlias, at);
     if (door == ReadMember && substitute_ && outermost && why.empty() && decl.classParams.empty() && decl.classBinding.empty() && !declRead_[ReadMember].empty())
-        readBody_[decl.afterParams] = declRead_[ReadMember].back();
+        readBody_[at] = declRead_[ReadMember].back();
 }
 
 // A function template over a type pack, read again for the pack's length in `packs`: each member a parameter of its own
@@ -6717,8 +6720,33 @@ std::vector<TemplateDecl> Templates::memberTemplatesUnder(const std::string &tag
 void Templates::readMemberTemplatesOf(const std::string &tag) {
     if (p_.patternUses_) return;
     const std::vector<TemplateDecl> mine = memberTemplatesUnder(tag);
-    for (std::size_t t = 0; t < mine.size(); t++)
-        if (mine[t].classParams.empty()) readDeclaration(mine[t], ReadMember);
+    for (std::size_t t = 0; t < mine.size(); t++) {
+        if (!mine[t].classParams.empty()) continue;
+        readDeclaration(mine[t], ReadMember);
+        const std::size_t pack = ownPack(mine[t]);
+        for (std::size_t n = 0; substitute_ && pack < mine[t].params.size() && n < ownPackLengths; n++) {
+            Packs members(mine[t].params.size());
+            for (std::size_t m = 0; m < n; m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+            std::vector<std::vector<syntax::NodeId> > hadRead;
+            std::vector<long> hadTally;
+            std::vector<std::map<std::string, int> > hadUnread;
+            for (int d = 0; d < ReadDoors; d++) {
+                hadRead.push_back(declRead_[d]);
+                hadTally.push_back(declTally_[d][0]);
+                hadUnread.push_back(declUnread_[d]);
+            }
+            const std::pair<std::size_t, std::size_t> hadNotes = p_.syntaxTree_.noted();
+            arity_ = &members, readShift_ = arityKey(mine[t].afterParams, n) - mine[t].afterParams;
+            readDeclaration(mine[t], ReadMember);
+            arity_ = nullptr, readShift_ = 0;
+            for (int d = 0; d < ReadDoors; d++) {
+                declRead_[d] = hadRead[static_cast<std::size_t>(d)];
+                declTally_[d][0] = hadTally[static_cast<std::size_t>(d)];
+                declUnread_[d] = hadUnread[static_cast<std::size_t>(d)];
+            }
+            p_.syntaxTree_.forget(hadNotes);
+        }
+    }
 }
 
 // `keep`: each body's read node and frame steps kept by its start, as a member's, for madeMemberTemplate.
