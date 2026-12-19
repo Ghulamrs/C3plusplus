@@ -196,3 +196,4 @@ template-subst-new-defaults-given
 template-subst-new-converted-argument
 template-subst-range-bound-member
 template-subst-nondep-template-call
+template-subst-nested-member-argument

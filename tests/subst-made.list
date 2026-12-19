@@ -442,3 +442,5 @@ template-subst-range-bound-member x86_64-linux 1 member template: substituted wi
 template-subst-range-bound-member x86_64-windows 1 member template: substituted with no replay
 template-subst-nondep-template-call x86_64-linux 2 member template: substituted with no replay
 template-subst-nondep-template-call x86_64-windows 2 member template: substituted with no replay
+template-subst-nested-member-argument x86_64-linux 2 member template: substituted with no replay
+template-subst-nested-member-argument x86_64-windows 2 member template: substituted with no replay

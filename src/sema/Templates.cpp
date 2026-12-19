@@ -1222,8 +1222,9 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
     if (k == syntax::Kind::WordLit && (op == "true" || op == "false" || op == "nullptr")) return 0;     // [lex.bool], [lex.nullptr]
     if (k == syntax::Kind::Cast && st.node(a).count == 0) return 0;     // `T()`, no operand: a prvalue ([expr.type.conv]/2)
     if (k == syntax::Kind::Unary && st.node(a).count == 1) return op == "*" ? 1 : op == "&" || op == "-" || op == "+" || op == "!" || op == "~" ? 0 : -1;
-    if (k == syntax::Kind::Member && st.node(a).count == 1)      // `p->m` names an object; `o.m` one where `o` is a name
-        return op.compare(0, 2, "->") == 0 || (op.compare(0, 1, ".") == 0 && st.node(st.child(a, 0)).kind == syntax::Kind::Name) ? 1 : -1;
+    if (k == syntax::Kind::Member && st.node(a).count == 1)      // `p->m` names an object; `o.m` one where `o` is a name or `o.n` such an object
+        return op.compare(0, 2, "->") == 0 || (op.compare(0, 1, ".") == 0 && (st.node(st.child(a, 0)).kind == syntax::Kind::Name ||
+                                                                              argumentCategory(st, st.child(a, 0)) == 1)) ? 1 : -1;
     for (std::size_t q = 0; k == syntax::Kind::Binary && st.node(a).count == 2 && q < sizeof prvalues / sizeof *prvalues; q++)
         if (op == prvalues[q]) return 0;
     return -1;
