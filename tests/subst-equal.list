@@ -195,3 +195,4 @@ template-subst-range-converted
 template-subst-new-defaults-given
 template-subst-new-converted-argument
 template-subst-range-bound-member
+template-subst-nondep-template-call

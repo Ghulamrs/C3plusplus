@@ -501,6 +501,7 @@ public:
                             std::size_t *chosen);                                  // `f(x)` the definition found nothing for (R5-c)
     std::string scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                            std::size_t *chosen);                                   // `order::less(x)`, `KeyOf::get(x)`: a static (R5-c)
+    bool fixedArguments(syntax::NodeId call, std::vector<const Type *> *argTypes) const;     // [temp.nondep]: the read's deduced parameters
     std::string templateCandidates(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls = nullptr);    // a function template deduced at the instantiation
     std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written);
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,

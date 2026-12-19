@@ -1118,6 +1118,8 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
         const bool held = q->isReference() && !q->isRValueReference() && q->referent()->isScalar();
         scalars = scalars && (q->isScalar() || held), byReference = byReference || held;
     }
+    std::vector<const Type *> fixed;
+    if (!scalars && templateCallee() && fixedArguments(call, &fixed)) return TemplateCallee;
     if (!scalars || (byReference && !templateCallee())) return "a call of a function over a class, a reference or variadic arguments";
     for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
@@ -1429,6 +1431,26 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
     return std::string();
 }
 
+// [temp.nondep]: a call with no dependent part anywhere in it, the function template specialization the read deduced for it - each
+// argument as that specialization's parameter takes it, an lvalue of the referent for `T &`, a prvalue for `T &&` and by value.
+bool Templates::fixedArguments(syntax::NodeId call, std::vector<const Type *> *argTypes) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::vector<syntax::NodeId> work(1, call); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        if ((st.node(id).marks & (syntax::TypeDependent | syntax::DependentName | syntax::ValueDependent)) != 0) return false;
+        for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(st.child(id, c));
+    }
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
+    if (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call || r->second.hasThis || r->second.indirect || r->second.type == nullptr ||
+        !r->second.type->isFunction() || r->second.type->isVariadicFn() || p_.dependentType(r->second.type) ||
+        r->second.type->params().size() + 1 != st.node(call).count)
+        return false;
+    for (const Type *q : r->second.type->params())
+        argTypes->push_back(q->isReference() && !q->isRValueReference() ? q : q->isReference() ? q->referent() : q->unqualified());
+    return true;
+}
+
 // [temp.deduct.call]: the function templates a call reaches, deduced from the bound argument types as the replay's call
 // deduces them (deduceTemplateArguments); the specialization is requested once the body's shape is known (requestCall).
 std::string Templates::templateCandidates(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls) {
@@ -1446,7 +1468,8 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
         if (st.node(a).kind == syntax::Kind::Call) element = false, c = st.node(call).count;
         else if (st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2 && st.node(st.child(a, 0)).kind == syntax::Kind::Call) element = true;
     }
-    const std::string why = callArgTypes(call, s, element ? calls : nullptr, &argTypes);
+    std::string why = callArgTypes(call, s, element ? calls : nullptr, &argTypes);
+    if (!why.empty() && why != DeducedCall && (argTypes.clear(), fixedArguments(call, &argTypes))) why.clear();
     if (!why.empty()) return why;      // DeducedCall where an argument is a call: deduced as it is requested
     const std::string::size_type cut = written.rfind("::");
     std::string scope = cut == std::string::npos ? std::string() : written.substr(0, cut), ns;
@@ -1636,7 +1659,8 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     if (!binary && cut == std::string::npos && functionHidesTemplates(name)) return "a call an ordinary function hides the templates of";
     std::vector<const Type *> argTypes;
     bool prvalue = false, leftPrvalue = false;     // `a.base() != b.base()`: two prvalues of one class (prvaluePair)
-    const std::string why = binary ? operatorOperands(call, s, classBoundIn(s.to), &argTypes, &prvalue, &leftPrvalue) : callArgTypes(call, s, &calls, &argTypes);
+    std::string why = binary ? operatorOperands(call, s, classBoundIn(s.to), &argTypes, &prvalue, &leftPrvalue) : callArgTypes(call, s, &calls, &argTypes);
+    if (!binary && !why.empty() && why != DeducedCall && (argTypes.clear(), fixedArguments(call, &argTypes))) why.clear();
     if (prvalue != leftPrvalue) return "a deduced operator over a class's object and a prvalue of its class";
     if (!why.empty()) return why;
     const std::map<std::string, TemplateDecl>::const_iterator outer = templates_.find(sp.name);     // none: an ordinary class's, its own
