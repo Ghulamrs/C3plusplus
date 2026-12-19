@@ -4916,6 +4916,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::uint32_t> elided;     // a local of a fixed class from a dependent call, the call's result once it is chosen
     std::vector<std::uint32_t> resultMembers;  // R5-b: `f().m` or `f()->m` of a data member, asked once f() is chosen
     std::vector<std::uint32_t> memberOperators;     // `s[j].label == t`: its operator asked once `s[j]` is chosen
+    std::vector<std::uint32_t> resultAssigns;     // `e.s = r.v[i].s`: its operator= asked once `r.v[i]` is chosen
     std::vector<std::uint32_t> elementOperators;    // `a[i] == b[i]` of a struct: its operator asked once each operator[] is chosen
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
@@ -5002,6 +5003,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const std::string &spelt = p_.syntaxTree_.text(id);
             // R5 (m8r5k25): `r += b`, a compound assignment over a class lvalue - its operator as a binary one's (boundOperator).
             const bool compound = n.kind == Kind::Assign && n.count == 2 && spelt != "=" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+            if (n.kind == Kind::Assign && n.count == 2 && spelt == "=" && resultMember(p_.syntaxTree_.child(id, 1))) {
+                resultAssigns.push_back(id.v);
+                continue;
+            }
             const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair || compound;     // prvaluePair asks Binary itself
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
@@ -5713,6 +5718,21 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (why == DeducedCall) requests->push_back(id), why.clear();
         if (!why.empty()) return "an operator over a class element of a class the read named over its parameter; " + why;
     }
+    for (std::size_t q = 0; q < resultAssigns.size(); q++) {
+        const syntax::NodeId id(resultAssigns[q]), v = p_.syntaxTree_.child(id, 1);
+        syntax::NodeId at = v;
+        while (p_.syntaxTree_.node(at).kind == Kind::Paren && p_.syntaxTree_.node(at).count == 1) at = p_.syntaxTree_.child(at, 0);
+        bool temporary = false, unnamed = false;
+        const Type *cls = resultClass(at, resultOf(at), s, *calls, *members, &temporary);
+        const Member *m = cls != nullptr && !temporary ? cls->unqualified()->findMember(p_.syntaxTree_.text(at).substr(1)) : nullptr;
+        if (m != nullptr && m->type->isScalar()) continue;
+        const Type *to = boundObjectType(p_.syntaxTree_.child(id, 0), s, classBound, &unnamed);
+        if (to == nullptr) to = fixedLvalueClass(p_.syntaxTree_.child(id, 0));
+        if (m == nullptr || m->type->isReference() || to == nullptr || to->unqualified() != m->type->unqualified() || to->isConst() || !to->unqualified()->isComplete())
+            return "an assignment from a class data member of a call's result to other than an lvalue of its class";
+        const std::string why = assignOperator(to->unqualified(), false, v, assigns);
+        if (!why.empty()) return why;
+    }
     for (std::size_t q = 0; q < memberOperators.size(); q++) {
         const syntax::NodeId id(memberOperators[q]);
         bool typed = false;
@@ -5770,7 +5790,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (m->type->isStructOrUnion() && (by == Kind::Binary || by == Kind::Assign || by == Kind::Postfix ||
                                            (by == Kind::Unary && p_.syntaxTree_.text(u->second) != "&")) &&
             calls->count(u->second.v) == 0 && operands.count(u->second.v) == 0 &&
-            std::find(memberOperators.begin(), memberOperators.end(), u->second.v) == memberOperators.end())
+            std::find(memberOperators.begin(), memberOperators.end(), u->second.v) == memberOperators.end() &&
+            std::find(resultAssigns.begin(), resultAssigns.end(), u->second.v) == resultAssigns.end())
             return "an operator over a class data member of a call's result, which the walk chooses no operator for";
         if (m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous)
             return "a data member of a call's result in a virtual base, an anonymous union or two bases, which the replay reaches apart";
