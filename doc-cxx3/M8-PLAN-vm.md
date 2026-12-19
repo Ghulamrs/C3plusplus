@@ -356,3 +356,10 @@ Ceilings: x86_64-linux 1176, x86_64-windows 1148.
   ~75 million steps a second and had printed 4 of the case's 8 lines when the cap stopped it at 13.3 s - the program
   needs well over 2,000 million steps at -O0, past vm.sh's 20-second CPU limit. The cap is not the only limit, so it
   stays 50 million.
+
+### 2026-12-19, the full Windows census at main ce1265c1
+
+**The measure**: x86_64-windows -run 1148 / 1149 equal, differ 0, did not compile 0 - the census lane m8vm13 owed,
+now run whole. The one refusal is algorithm-sort-large ("the 50-million-step cap"). Run on winride: cxx3-msvc.exe built
+by cl from ce1265c1 (6.5 minutes), then `tests/vm.sh --one` over every case in eight parts of about 65 seconds each, all
+at one processor (`/belownormal /affinity 1`); counted as vm.sh counts. tests/vm.ceiling's x86_64-windows 1148 stands.
