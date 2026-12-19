@@ -112,7 +112,7 @@ other row below is refused as written.
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
 | `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2454` |
-| `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:267` |
+| `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:268` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3090`, `src/parser/ParserTopLevel.cpp:835` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:758` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:502` |
@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:9365`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:9397`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:11299`
+  `src/sema/Templates.cpp:11371`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:10995`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:11067`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1204`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -318,7 +318,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1733`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:8659`
+  deduced one does not - `src/sema/Templates.cpp:8691`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:874`
@@ -424,7 +424,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
 
 - **naming a capture after a default one** — `[=]` and `[&]` on their own take
   everything the body reads, `this` included where the body names a member.
-  `src/parser/ParserExprLambda.cpp:234`
+  `src/parser/ParserExprLambda.cpp:235`
 
 ## `volatile`, which is read and dropped
 
@@ -528,7 +528,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:8607` - a template instantiating itself past
+- `src/sema/Templates.cpp:8639` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 

@@ -25,6 +25,7 @@ const Type *Parser::deduceLambdaReturn(std::size_t paramsFrom,
 
     // **This is a nested parse of a different function and was saving three fields of it.**
     const FunctionState outer = captureFunctionState();
+    logFrame('s', nullptr, 0, frameSize_);
     // Nor are the enclosing block's temporaries and guards its own: the reading is thrown away, frame and all,
     // and what it made stayed for the block's pads to destroy, guarded by slots past the frame (M1).
     std::vector<Temporary> enclosingTemps;
@@ -404,11 +405,17 @@ ExprPtr Parser::lambdaExpression() {
             tag = owner + "$" + std::to_string(n) + "::" + local;
         }
     }
-    Type *closure = types_.structType(Kind::Struct, tag);
+    // Made already for a made body this replay stands beside (Templates::closureMade): its class, laid out and declared.
+    const std::map<std::string, Type *>::const_iterator pre =
+        patternBody_ || deducing ? premadeClosures_.end() : premadeClosures_.find(currentFunction_ + " " + std::to_string(lamAt));
+    const bool premade = pre != premadeClosures_.end();
+    if (premade) tag = pre->second->tag();
+    Type *closure = premade ? pre->second : types_.structType(Kind::Struct, tag);
     closure->setLocalName(local);
     closure->setDeclaredClass(false);
     if (!currentFunction_.empty()) {
         localClassOwner_[tag] = currentFunction_;
+        localClassAt_[tag] = lamAt;
         closure->setLocalOwner(currentFunction_);
     }
     if (capturedThisFrom != nullptr) closureOuter_[tag] = capturedThisFrom;
@@ -417,7 +424,7 @@ ExprPtr Parser::lambdaExpression() {
     else if (currentClass_ != nullptr) closureScope_[tag] = currentClass_->unqualified();
     // The enclosing function's constants, for the body's replay as `operator()` (1.27).
     closureConstants_[tag] = constantLocals();
-    lookup_.declareTypeName(tag, closure);
+    if (!premade) lookup_.declareTypeName(tag, closure);
     // Laid out as any class is: each member at the next offset its own
     // alignment allows, and the whole thing aligned to the widest of them.
     std::vector<Member> members;
@@ -438,10 +445,10 @@ ExprPtr Parser::lambdaExpression() {
         at += slot->size(target_);
     }
     const int size = members.empty() ? 1 : alignTo(at, widest);
-    closure->complete(members, size, widest);
+    if (!premade) closure->complete(members, size, widest);
     if (laid.met()) closure->setDependentLayout(false);
     // **A closure is a class and gets the members a class gets.**
-    classes_.declareImplicitSpecials(tag, closure, pos);
+    if (!premade) classes_.declareImplicitSpecials(tag, closure, pos);
     // And is passed as a class is, settled as a class settles it: by address where copying it is a call (M1 -
     // `std::function` moved out of its own byte copy of the closure while the caller still owned it).
     if (classes_.copyConstructorOf(closure) != nullptr || classes_.moveConstructorOf(closure) != nullptr)
@@ -453,7 +460,7 @@ ExprPtr Parser::lambdaExpression() {
     d.name = "operator()";
     d.type = types_.functionType(returns, params, false);
     d.pos = pos;
-    declareMember(tag, d, !isMutable, RefQual::None, Access::Public, false, false);
+    if (!premade) declareMember(tag, d, !isMutable, RefQual::None, Access::Public, false, false);
 
     // The tokens the replay will read. Appended rather than spliced: an index
     // into tokens_ is what PendingBody keeps, and an index survives the vector
@@ -480,13 +487,19 @@ ExprPtr Parser::lambdaExpression() {
     // Replayed on the deducing reading too: that closure is the one the real
     // reading hands back (A21), so it needs its call operator like any other.
     std::vector<PendingBody> mine;
-    mine.push_back(PendingBody{ tag, start, local, tag + "::operator()",
-                                PendingBody::npos() });
+    const std::vector<std::size_t> *const declared = premade ? lookup_.overloadsOf(tag + "::operator()") : nullptr;
+    // A premade closure's call operator made from the read already is not replayed beside it.
+    if (declared == nullptr || !lookup_.functions_[(*declared)[0]].defined)
+        mine.push_back(PendingBody{ tag, start, local, tag + "::operator()",
+                                    PendingBody::npos() });
     if (capNames.empty()) captureFreeConversion(tag, local, returns, params, pos, mine);
     // The in-place readings of the body are not the tree's; the replayed call operator, recorded next, is (M2.15).
     syntaxTree_.kill(bodySyntax);
     reviveDefinedBodies(bodySyntax);
     const std::size_t bodiesFrom = syntaxTree_.size();
+    // A logged read's capturing closure: its call operator's frame steps and function kept, as a member's are.
+    const bool kept = patternBody_ && !deducing && frameLog_ != nullptr && !capNames.empty() && tmpl_.keepsClosures();
+    const std::size_t fnsHad = current_->functions.size(), stepsHad = frameLog_ != nullptr ? frameLog_->size() : 0;
     replayInlineBodies(std::move(mine));
 
     // The object itself: a slot in this frame, and the expression is its name.
@@ -494,6 +507,13 @@ ExprPtr Parser::lambdaExpression() {
     for (std::uint32_t i = static_cast<std::uint32_t>(bodiesFrom) + 1; i <= syntaxTree_.size(); i++)
         if (syntaxTree_.node(syntax::NodeId(i)).kind == syntax::Kind::Function && !syntaxTree_.node(syntax::NodeId(i)).hasParent)
             record.bodies.push_back(syntax::NodeId(i));
+    if (kept && current_->functions.size() == fnsHad + 1 && record.bodies.size() == 1 && frameLog_->size() >= stepsHad + 2) {
+        ClosureRead &read = closureRead_[tag];
+        read.at = lamAt, read.start = start, read.pos = pos, read.call = d.type, read.constThis = !isMutable;
+        // Its steps stand in the enclosing log between the nested function's 'p' and 'q'.
+        tmpl_.keepClosure(start, current_->functions.back(), record.bodies[0],
+                          std::vector<FrameEvent>(frameLog_->begin() + static_cast<std::ptrdiff_t>(stepsHad) + 1, frameLog_->end() - 1));
+    }
     lambdaBodies_ = record.bodies;
     record.type = closure;
     record.end = at_;

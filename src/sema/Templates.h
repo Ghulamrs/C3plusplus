@@ -310,7 +310,8 @@ public:
     bool readLocalMade(const Substituted &s, const Type *t) const;
     bool listedExactly(const Type *cls, const std::vector<const Type *> &argTypes) const;
     bool readAggregate(syntax::NodeId call, const Type *cls, const Type *made);
-    std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s);
+    std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
+                                 std::vector<PendingBody> *closures);
     bool patternArgs(const Substituted &s, std::vector<TemplateArg> *args, std::size_t pos) const;     // a member template's own, renumbered
     const DepExpr *exprPattern(const Substituted &s, const DepExpr *e, std::size_t pos) const;     // a value over both layers, or null
     Templates *patternMaker_ = nullptr;     // templatesFromRead's, while a pattern's parameter-free ids are made (at patternAt_)
@@ -574,6 +575,7 @@ public:
     std::vector<std::string> readChosen(syntax::NodeId id) const;     // the functions the read chose at a non-dependent operator, arrow or conversion
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
     std::map<std::string, const Type *> localsMade_;     // a read's local class, by instance symbol and its read tag
+    const Type *shapedClosure_ = nullptr;     // while memberShape asks a lambda's call operator: the read's closure
     // A body over a type pack read again for one length of it (readArity), kept by arityKey: the pack's members
     // packMember(i, m), the function parameter pack as many parameters. `arity_` and `readShift_` hold while it reads.
     // Its positions are the template's own, moved past every token once per pack length, so no two reads share a key.
@@ -633,7 +635,8 @@ public:
                    std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
                    std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
-                   std::map<std::uint32_t, RangeMade> ranges; };     // a range-for over a dependent range, by its `for`
+                   std::map<std::uint32_t, RangeMade> ranges;     // a range-for over a dependent range, by its `for`
+                   std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
     std::string rangesMade(syntax::NodeId body, const Substituted &s, Bound *made);
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
@@ -757,6 +760,13 @@ public:
     std::vector<Function> readFns_;
     std::map<std::size_t, std::size_t> readFnAt_;
     void keepRead(std::size_t at, const Function &f);
+    // A read's capturing closure (Parser::lambdaExpression): its call operator's function, body and frame steps, by its first token.
+    bool keepsClosures() const { return substitute_; }
+    void keepClosure(std::size_t start, const Function &f, syntax::NodeId body, const std::vector<FrameEvent> &steps) {
+        keepRead(start, f);
+        readBody_[start] = body, readFrames_[start] = steps;
+    }
+    void closureDeclared(const Type *read, Type *made, std::size_t at, std::size_t pos, bool constThis, const Type *call, const Substituted &s);
     std::set<std::size_t> specRead_;     // by `at`: the read wrote `throw(T...)`, which on the hosts no Function carries
     void memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed);     // slice 3b: frame, shell
     // A replayed body's start where the bodies replayed before it in one call had counted a call that may throw (mayThrow_).

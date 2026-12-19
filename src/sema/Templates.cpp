@@ -2571,12 +2571,14 @@ const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) c
     return t->pointee();
 }
 
-// `at[k]` of a local whose class no binding changes (`std::map<int, int> at`): that class; else null.
+// `at[k]` of a local whose class no binding changes (`std::map<int, int> at`), or of a lambda's capture of one: that class; else null.
 const Type *Templates::localSubscriptObject(syntax::NodeId id) const {
     const syntax::Tree &st = p_.syntaxTree_;
     if (st.node(id).kind != syntax::Kind::Subscript || st.node(id).count != 2) return nullptr;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
-    const Type *t = st.node(st.child(id, 0)).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local &&
+    const bool captured = r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Member && shapedClosure_ != nullptr &&
+                          shapedClosure_->findMember(st.text(st.child(id, 0))) != nullptr;
+    const Type *t = st.node(st.child(id, 0)).kind == syntax::Kind::Name && r != p_.resolutions_.end() && (r->second.what == Parser::Resolved::Local || captured) &&
                     r->second.type != nullptr && !p_.dependentType(r->second.type) ? r->second.type : nullptr;
     if (t != nullptr && t->isReference()) t = t->referent();
     return t != nullptr && t->unqualified()->isStructOrUnion() && t->unqualified()->isComplete() ? t : nullptr;
@@ -5003,7 +5005,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const syntax::Node n = p_.syntaxTree_.node(id);       // a copy: a reference to `Node` reads as Ast residue
         const bool call1 = pass == 1 && n.kind == Kind::Call, deferred = call1 && argsFirst.insert(id.v).second;
         if (deferred) work.push_back(id);
-        const std::uint32_t from = deferred ? 1 : 0, to = call1 && !deferred ? std::min<std::uint32_t>(1, n.count) : n.count;
+        // A lambda's call operator is a body of its own (memberShape's closures), no part of this one.
+        const std::uint32_t from = deferred ? 1 : 0, to = n.kind == Kind::Lambda ? 0 : call1 && !deferred ? std::min<std::uint32_t>(1, n.count) : n.count;
         for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c)), up[p_.syntaxTree_.child(id, c).v] = id;
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
@@ -5081,6 +5084,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
             const bool array = by != nullptr && by->isArray();
             while (by != nullptr && by->isArray()) by = by->pointee();
+            // `auto f = [&](...) {...};`: its closure built in the local's slot from the lambda's facts, by no constructor
+            if (by != nullptr && !array && n.count == 1 && p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).kind == Kind::Lambda && readLocalMade(s, v->second))
+                by = nullptr;
             // `const std::vector<int> s = succBlocks(b);`: the read built the local as the call's result ([class.copy]/31), as Typer::elidedInto asks
             const std::unordered_map<std::uint32_t, Parser::CallSlots>::const_iterator slots =
                 n.kind == Kind::Var && n.count == 1 ? p_.callSlots_.find(p_.syntaxTree_.child(id, 0).v) : p_.callSlots_.end();
@@ -5630,6 +5636,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 if (!dependent && (n.kind != Kind::Case || p_.caseFacts_.count(id.v) != 0)) continue;
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + (dependent ? ", its value over a parameter or a form left to the replay" : "");
+            }
+            case Kind::Lambda: {     // its closure made for the instance (localClassesMade), built from the read's facts under the binding
+                const std::unordered_map<std::uint32_t, Parser::LambdaFacts>::const_iterator f = p_.lambdaFacts_.find(id.v);
+                if (f != p_.lambdaFacts_.end() && f->second.type != nullptr && readLocalMade(s, f->second.type)) continue;
+                return "a 'lambda' in the body";
             }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
@@ -6960,6 +6971,7 @@ static const char *frameStepName(char kind) {
     switch (kind) {
     case 'z': return "the frame's start"; case 'p': return "a nested function's frame"; case 'q': return "the outer frame put back";
     case 'o': return "a synthesised frame"; case 'c': return "the frame it closed into"; case 'd': return "a local";
+    case 's': return "a lambda's deducing read";
     case 'a': return "a slot no local names"; case 'f': return "a slot given back"; case 'S': case 'R': return "the sret slot";
     case 'V': return "the variadic save area"; case 'e': return "the frame's size"; case 'b': return "a block";
     case 'K': return "a return's slot"; case 'W': return "a block's cleanup slot";
@@ -6999,7 +7011,7 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
     while (j < replay.size() && replay[j].kind == 'p') {
         std::size_t e = j;
         int depth = 0;
-        do depth += replay[e].kind == 'p' ? 1 : replay[e].kind == 'q' ? -1 : 0; while (++e < replay.size() && depth > 0);
+        do depth += replay[e].kind == 'p' || replay[e].kind == 's' ? 1 : replay[e].kind == 'q' ? -1 : 0; while (++e < replay.size() && depth > 0);
         if (depth > 0 || replay[e - 1].offset != size) return j;     // unclosed or not put back: held step by step, apart by name
         j = e, ++*passed;
     }
@@ -7009,7 +7021,7 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
 // A run of steps from a nested frame's start at `from` to past the 'q' that puts the outer frame back; the log's end where it never closes.
 static std::size_t pastRun(const std::vector<FrameEvent> &log, std::size_t from) {
     int depth = 0;
-    do depth += log[from].kind == 'p' ? 1 : log[from].kind == 'q' ? -1 : 0; while (++from < log.size() && depth > 0);
+    do depth += log[from].kind == 'p' || log[from].kind == 's' ? 1 : log[from].kind == 'q' ? -1 : 0; while (++from < log.size() && depth > 0);
     return from;
 }
 
@@ -7052,6 +7064,12 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
     const Type *castOf = nullptr;     // the class a 'T' just laid, whose cast the read laid a slot for as well
     for (; k < read.size() && (!held || j < replay.size()); k++) {
         FrameEvent r = read[k];
+        if (r.kind == 's') {     // a lambda's return deduced over a reading thrown away, frame and all
+            if (held && replay[j].kind != 's') return "a lambda's deducing read, which the replay did not make here";
+            k = pastRun(read, k) - 1;
+            if (held) j = pastRun(replay, j);
+            continue;
+        }
         bool flagged = false;
         std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
@@ -7346,7 +7364,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             std::size_t d = k;
             for (int depth = 0; d-- > 0;) {
                 if (read[d].kind == 'q') depth++;
-                else if (read[d].kind == 'p' && depth-- == 0) d = 0;
+                else if ((read[d].kind == 'p' || read[d].kind == 's') && depth-- == 0) d = 0;
                 else if (read[d].kind == 'd' && depth == 0 && read[d].serial == r.serial) break;
             }
             if (d >= k || read[d].kind != 'd' || read[d].serial != r.serial) return step + ": a local the read never declared";
@@ -7433,13 +7451,16 @@ void Templates::keepRead(std::size_t at, const Function &f) {
 }
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
-void Templates::memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed) {
+void Templates::memberFrame(const PendingBody &body, const Substituted &given, const std::vector<FrameEvent> &replayed) {
     struct ShiftBack { std::size_t *at, was; ~ShiftBack() { *at = was; } } shiftBack = { &memberShift_, memberShift_ };
-    memberShift_ = s.readShift;
+    memberShift_ = given.readShift;
     const Parser::MadeBuilding building(p_);     // what membersBuilt notes, a base's constructor, madeMember notes as well
     Built reads;     // the read's members' constructors against the replay's: apart fails the unit by name
     std::vector<std::string> guards, pads;     // and its guarded members' slots and pads against the replay's
-    const std::string symbol = p_.lookup_.functions_[body.which].symbol, stops = membersBuilt(body, symbol, &reads, &guards, s, &pads);
+    const std::string symbol = p_.lookup_.functions_[body.which].symbol;
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    const Substituted &s = b != bound_.end() ? b->second.s : given;     // with the local classes and closures its shape made (madeMember's)
+    const std::string stops = membersBuilt(body, symbol, &reads, &guards, s, &pads);
     const std::string built = stops.empty() ? builtApart(symbol, reads) : std::string();
     const std::string where = p_.src_.where(p_.tokens_[body.start].pos);
     if (!built.empty()) builtFailed_.push_back(where + ": " + built);
@@ -7454,7 +7475,6 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &s, const
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
     int raised = 0;
     std::vector<int> laid;
-    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
     const bool throws = b != bound_.end() && b->second.throws;     // m8r5e11: laid alone first, for its pads, then with the wrap's slot
     if (throws && layFrame(read, std::vector<FrameEvent>(), s, replayed.front().kind == 'z' ? replayed.front().align : 0, &raised, &laid,
                            &b->second).empty() && throwsWrapped(b->second, readOf(body), (stops.empty() ? guards.size() : owed) != 0))
@@ -7504,7 +7524,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     int depth = 0, size = 0, sret = 0, save = 0;
     for (std::size_t k = 0; k < read.size() && k < laid.size(); k++) {
         const FrameEvent &r = read[k];
-        if (r.kind == 'p' || r.kind == 'o') depth++;
+        if (r.kind == 'p' || r.kind == 'o' || r.kind == 's') depth++;
         else if (r.kind == 'q' || r.kind == 'c') depth--;
         if (depth != 0) continue;
         if (r.kind == 'b') { blocks.push_back(r.block); opens.resize(blocks.size(), 0); opens.back() = static_cast<std::size_t>(laid[k]); }
@@ -7800,9 +7820,21 @@ bool Templates::madeMember(const PendingBody &body) {
         p_.noteChosen(built[q].second.symbol);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, built[q].second.defaulted, built[q].second.zeroed });
     }
+    const std::map<std::string, Bound>::const_iterator shaped = bound_.find(sp.symbol);
+    const int mayThrow = p_.mayThrow_;
+    for (std::size_t q = 0; why.empty() && shaped != bound_.end() && q < shaped->second.closures.size(); q++) {     // before it, as the replay's stand
+        const PendingBody &c = shaped->second.closures[q];
+        const std::string &symbol = p_.lookup_.functions_[c.which].symbol;
+        memberMade_[c.start] = std::make_pair(symbol, bound_.at(symbol).s);
+        p_.mayThrow_ = 0;
+        if (!madeMember(c)) why = "a lambda whose call operator the read cannot carry";
+        memberMade_.erase(c.start);
+    }
+    p_.mayThrow_ = mayThrow, p_.frameAlign_ = startAlign;
     const bool memberTemplate = p_.lookup_.functions_[body.which].fromTemplate;     // madeMemberTemplate's, its door's count
+    const bool lambda = p_.localClassOwner_.count(body.tag) != 0 && body.key == body.tag + "::operator()";     // no member of the door's count
     if (why.empty() && madeWithoutReplay(sp, s, startAlign, had != p_.frameAligns_.end() ? had->second : 0, &why, &body, &guards)) {
-        replayCensus_[memberTemplate ? "member template: substituted with no replay" : "member: substituted with no replay"]++;
+        replayCensus_[lambda ? "lambda: substituted with no replay" : memberTemplate ? "member template: substituted with no replay" : "member: substituted with no replay"]++;
         for (std::size_t q = pads.size(); q-- > 0;) p_.noteChosen(pads[q]);     // used where the replay's pads use them, the read's too
         if (!cx) return true;
         ConstexprFn fn;     // what the definition's path keeps (ParserTopLevel's constexprBody), its value the fold's
@@ -7814,7 +7846,7 @@ bool Templates::madeMember(const PendingBody &body) {
         return true;
     }
     if (memberTemplate) countWhy(MemberTemplate, "replayed: " + why);
-    else replayCensus_["member: replayed: " + why]++;
+    else replayCensus_[(lambda ? "lambda: replayed: " : "member: replayed: ") + why]++;
     return false;
 }
 
@@ -9593,7 +9625,8 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
 }
 
 // [class.local]: each local class the read body declares a variable of, made for the instance `which` as the replay names it.
-std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s) {
+std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
+                                        std::vector<PendingBody> *closures) {
     std::vector<const Type *> found;
     std::vector<const Type *> dig;
     for (const FrameEvent &e : steps)
@@ -9601,7 +9634,9 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
         work.pop_back();
-        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        const bool lambda = p_.syntaxTree_.node(id).kind == syntax::Kind::Lambda;     // its call operator is a body of its own
+        if (lambda && p_.lambdaFacts_.count(id.v) == 0) return "a lambda whose captures the read did not record whole";
+        for (std::uint32_t c = 0; !lambda && c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Var) continue;
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(id.v);
         if (d != p_.declaredTypes_.end()) dig.push_back(d->second);
@@ -9623,20 +9658,37 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
     }
     std::sort(found.begin(), found.end(), [&](const Type *a, const Type *b) { return p_.localClassAt_[a->tag()] < p_.localClassAt_[b->tag()]; });
     const std::string &owner = p_.lookup_.functions_[which].symbol;
+    // A made closure's call operator still to make: one the replay or an earlier asking defined is owed nothing.
+    const auto owed = [&](const Type *read, const Type *made) {
+        const std::map<std::string, Parser::ClosureRead>::const_iterator lam = p_.closureRead_.find(read->tag());
+        const std::vector<std::size_t> *call = p_.lookup_.overloadsOf(made->tag() + "::operator()");
+        if (lam == p_.closureRead_.end() || call == nullptr || p_.lookup_.functions_[(*call)[0]].defined) return;
+        closures->push_back(PendingBody{ made->tag(), lam->second.start, made->localName(), made->tag() + "::operator()", (*call)[0] });
+    };
     for (const Type *r : found) {
+        if (readLocalMade(*s, r)) continue;     // a closure's own, in its call operator: made with the body around it
+        const std::map<std::string, Parser::ClosureRead>::const_iterator lam = p_.closureRead_.find(r->tag());
+        const bool closure = lam != p_.closureRead_.end();
         if (!r->isComplete() || r->polymorphic() || !r->bases().empty() || !r->staticMembers().empty() || r->enclosing() != nullptr)
             return "a local class incomplete, polymorphic, or with a base, a static member or an enclosing class";
         for (const Member &m : r->members()) {
             const Type *t = m.type;
             while (t->unqualified() != t || t->isPointer() || t->isArray() || t->isReference())
                 t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
-            if (p_.dependentType(m.type) || (t->isStructOrUnion() && Parser::underRead(t->tag())) || p_.memberInit_.count(r->tag() + "::" + m.name) != 0)
+            // A closure's capture over the parameters is laid under the binding: `this`, or a reference.
+            const bool over = closure && (m.type->isPointer() || m.type->isReference()) ? p_.dependentType(substitute(*s, m.type).type) : p_.dependentType(m.type);
+            if (over || (t->isStructOrUnion() && Parser::underRead(t->tag())) || p_.memberInit_.count(r->tag() + "::" + m.name) != 0)
                 return "a local class whose member is over the parameters, a local class, or has an initialiser";
         }
-        if (p_.plainLocals_.count(r->tag()) == 0) return "a local class with a member function, a nested type or a braced member of its own";
+        const Type *const call = closure ? substitute(*s, lam->second.call).type : nullptr;
+        if (closure && p_.dependentType(call)) return "a lambda whose call operator's type the binding does not carry";
+        if (closure && (r->nonTrivialCopy() || r->hasDestructor())) return "a lambda whose closure has a copy constructor or a destructor of its own";
+        if (!closure && r->localName().compare(0, 2, "$_") == 0) return "a lambda with no capture, or one whose call operator the read did not keep";
+        if (!closure && p_.plainLocals_.count(r->tag()) == 0) return "a local class with a member function, a nested type or a braced member of its own";
         const std::map<std::string, const Type *>::const_iterator had = localsMade_.find(owner + " " + r->tag());
         if (had != localsMade_.end()) {
             s->needed.push_back(std::make_pair(r, had->second));
+            owed(r, had->second);
             continue;
         }
         const std::string local = r->localName();
@@ -9647,7 +9699,7 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         const Type *replayed = nullptr;     // the replay's own, where it stood first
         for (const std::pair<const std::string, std::string> &o : p_.localClassOwner_)
             if (o.second == owner && p_.localClassAt_[o.first] == firstAt && !Parser::underRead(o.first)) {
-                const Type *t = p_.lookup_.findTypedef(p_.tagKey(r->kind() == Kind::Union ? "union" : "struct", o.first));
+                const Type *t = p_.lookup_.findTypedef(closure ? o.first : p_.tagKey(r->kind() == Kind::Union ? "union" : "struct", o.first));
                 if (t != nullptr && t->isStructOrUnion() && t->localName() == local && t->isComplete()) replayed = t;
             }
         if (replayed != nullptr) {
@@ -9665,22 +9717,42 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         type->setLocalOwner(owner);
         std::vector<std::size_t> &named = p_.localClassesNamed_[owner + "::" + local];
         std::size_t index = 0;
-        while (index < named.size() && named[index] != firstAt) index++;
-        if (index == named.size()) named.push_back(firstAt);
+        while (!closure && index < named.size() && named[index] != firstAt) index++;
+        if (!closure && index == named.size()) named.push_back(firstAt);
         type->setLocalIndex(static_cast<int>(index));
         p_.localClassOwner_[qualified] = owner;
         p_.localClassAt_[qualified] = firstAt;
         const std::map<std::string, const Type *>::const_iterator outer = p_.localClassOuter_.find(r->tag());
         if (outer != p_.localClassOuter_.end()) p_.localClassOuter_[qualified] = outer->second;
-        p_.lookup_.declareTypeName(p_.tagKey(r->kind() == Kind::Union ? "union" : "struct", qualified), type);
+        p_.lookup_.declareTypeName(closure ? qualified : p_.tagKey(r->kind() == Kind::Union ? "union" : "struct", qualified), type);
         ClassLaidOut laid;
         laidFromRead(r, *s, &laid);
         const Type *made = p_.completeClass(type, qualified, false, laid, p_.at_);
         localsMade_[owner + " " + r->tag()] = made;
-        p_.premadeLocals_[owner + " " + std::to_string(firstAt)] = type;
         s->needed.push_back(std::make_pair(r, made));
+        if (!closure) { p_.premadeLocals_[owner + " " + std::to_string(firstAt)] = type; continue; }
+        closureDeclared(r, type, lam->second.at, lam->second.pos, lam->second.constThis, call, *s);
+        owed(r, made);
     }
     return std::string();
+}
+
+// A made closure given what lambdaExpression gives its replay's: the class it was written in, its function's constants,
+// and its call operator, declared under the binding.
+void Templates::closureDeclared(const Type *read, Type *made, std::size_t at, std::size_t pos, bool constThis, const Type *call, const Substituted &s) {
+    const std::string &tag = made->tag();
+    const std::map<std::string, const Type *>::const_iterator outer = p_.closureOuter_.find(read->tag()), scope = p_.closureScope_.find(read->tag());
+    if (outer != p_.closureOuter_.end()) p_.closureOuter_[tag] = substitute(s, outer->second).type;
+    if (scope != p_.closureScope_.end()) p_.closureScope_[tag] = substitute(s, scope->second).type;
+    p_.closureConstants_[tag] = p_.closureConstants_[read->tag()];
+    if (p_.classes_.copyConstructorOf(made) != nullptr || p_.classes_.moveConstructorOf(made) != nullptr) made->setNonTrivialCopy(true);
+    if (p_.destructorOf(made) != nullptr) made->setHasDestructor(true);
+    Parser::Declared d;
+    d.name = "operator()";
+    d.type = call;
+    d.pos = pos;
+    p_.declareMember(tag, d, constThis, RefQual::None, Access::Public, false, false);
+    p_.premadeClosures_[made->localOwner() + " " + std::to_string(at)] = made;
 }
 
 // A type naming, through cv, pointers, references and arrays, a read's local class `s` has made for its instance.
@@ -11694,6 +11766,10 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     Substituted s = given;
     struct ShiftBack { std::size_t *at, was; ~ShiftBack() { *at = was; } } shiftBack = { &memberShift_, memberShift_ };
     memberShift_ = s.readShift;
+    struct ClosureBack { const Type **at, *was; ~ClosureBack() { *at = was; } } closureBack = { &shapedClosure_, shapedClosure_ };
+    shapedClosure_ = nullptr;
+    for (const std::pair<const Type *, const Type *> &n : s.needed)
+        if (n.second->tag() == body.tag && p_.closureRead_.count(n.first->tag()) != 0) shapedClosure_ = n.first;
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
@@ -11740,8 +11816,18 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         }
         if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
     }
-    const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s);
+    std::vector<PendingBody> closures;
+    const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);
     if (!locals.empty()) return "replayed: " + locals;
+    for (const PendingBody &c : closures) {     // each lambda's call operator: a member of its closure, under this body's binding
+        Bound inner;
+        Substituted cs = s;
+        cs.readShift = 0;
+        const std::string why = memberShape(cls, c, cs, &inner);
+        if (why.compare(0, 8, "covered:") != 0) return "replayed: a lambda whose call operator is " + why;
+        bound_[p_.lookup_.functions_[c.which].symbol] = inner;
+    }
+    made->closures = closures;
     const std::vector<FrameEvent> &steps = readFrames_[readOf(body)];
     // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
     Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };

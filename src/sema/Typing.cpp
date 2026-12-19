@@ -1156,14 +1156,25 @@ bool Typer::closureFacts(syntax::NodeId id, ClosureFacts &out) const {
     const std::unordered_map<std::uint32_t, Parser::LambdaFacts>::const_iterator k = p_.lambdaFacts_.find(id.v);
     const std::unordered_map<std::uint32_t, std::vector<syntax::NodeId> >::const_iterator s = closureSources_.find(id.v);
     if (k == p_.lambdaFacts_.end() || s == closureSources_.end() || k->second.type == nullptr) return false;
-    out.closure = TypeTable::id(k->second.type);
-    out.thisOffset = k->second.thisOffset;
-    out.thisType = TypeTable::id(k->second.thisType);
+    // A made body's: the closure made for its instance (Templates::localClassesMade), each member where that class laid it.
+    const std::string &under = binding_.empty() ? lowered_ : binding_;
+    const std::map<std::string, Templates::Bound>::const_iterator b = p_.tmpl_.bound_.find(under);
+    const auto made = [&](TypeId t) {
+        return b == p_.tmpl_.bound_.end() || !t.valid() ? t : TypeTable::id(p_.tmpl_.substitute(b->second.s, p_.types_.type(t), Templates::Keyed).type);
+    };
+    const TypeId cls = made(TypeTable::id(k->second.type));
+    const bool laid = cls != TypeTable::id(k->second.type) && p_.types_.type(cls)->isStructOrUnion();
+    const auto at = [&](const std::string &member, int read) {
+        return laid && p_.types_.type(cls)->findMember(member) != nullptr ? p_.types_.type(cls)->findMember(member)->offset : read;
+    };
+    out.closure = cls;
+    out.thisOffset = k->second.thisOffset < 0 ? -1 : at(Parser::capturedThis(), k->second.thisOffset);
+    out.thisType = made(TypeTable::id(k->second.thisType));
     out.captures.clear();
     for (std::size_t i = 0; i < k->second.captures.size(); i++) {
         ClosureCapture c;
-        c.offset = k->second.captures[i].offset;
-        c.type = TypeTable::id(k->second.captures[i].type);
+        c.offset = at(k->second.captures[i].member, k->second.captures[i].offset);
+        c.type = made(TypeTable::id(k->second.captures[i].type));
         c.source = s->second[i];
         c.outer = k->second.captures[i].outerOffset;
         if (c.outer >= 0) c.outerType = TypeTable::id(k->second.captures[i].srcType);
