@@ -161,6 +161,7 @@ private:
         for (std::size_t n = 0; n < m.to.size(); n++) fr.regs[m.to[n]] = held_[n];
         fr.pc = m.target;
     }
+    static std::string capReason() { return "the " + std::to_string(kMaxSteps / 1000000) + "-million-step cap"; }
     void popFrame() {
         if (spare_.size() < 256) spare_.push_back(std::move(frames.back().regs));
         frames.pop_back();
@@ -1367,11 +1368,22 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
     std::uint64_t last = 0;
     floor_ = depth;
     call(func, args, kinds, 0);
+    // The running frame is looked up again only after an instruction that may push, pop or move frames (`fresh` false).
+    Frame *frp = nullptr;
+    const VFunc *fp = nullptr;
+    long long size = 0;
+    bool fresh = false;
     while (frames.size() > depth) {
-        Frame &fr = frames.back();
-        const VFunc &f = img.functions[static_cast<std::size_t>(fr.func)];
-        if (fr.pc < 0 || fr.pc >= static_cast<long long>(f.code.size())) trap("control fell off the end of '" + f.symbol + "'");
-        if (++steps > kMaxSteps) refuse("the 50-million-step cap");
+        if (!fresh) {
+            frp = &frames.back();
+            fp = &img.functions[static_cast<std::size_t>(frp->func)];
+            size = static_cast<long long>(fp->code.size());
+            fresh = true;
+        }
+        Frame &fr = *frp;
+        const VFunc &f = *fp;
+        if (fr.pc < 0 || fr.pc >= size) trap("control fell off the end of '" + f.symbol + "'");
+        if (++steps > kMaxSteps) refuse(capReason());
         const VInst &i = f.code[static_cast<std::size_t>(fr.pc++)];
         std::vector<std::uint64_t> &r = fr.regs;
         switch (i.op) {
@@ -1547,6 +1559,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             break;
         }
         case VOp::Call: case VOp::CallInd: {
+            fresh = false;
             const CallSite &s = f.calls[static_cast<std::size_t>(i.imm)];
             int callee = s.callee;
             if (i.op == VOp::CallInd) {
@@ -1577,6 +1590,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             break;
         }
         case VOp::Ret: case VOp::RetVoid: {
+            fresh = false;
             std::uint64_t v = i.op == VOp::Ret ? r[i.b] : 0;
             if (i.op == VOp::Ret && i.imm > 0) {     // a class by value: its bytes into the caller's slot
                 if (fr.hidden == 0) refuse("a class returned where the caller gave no place for it");
@@ -1600,6 +1614,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             break;
         }
         case VOp::CatchRet: {     // the catch ends, its object destroyed, then the edge out
+            fresh = false;
             if (msCatches.empty() || msCatches.back().frame + 1 != frames.size()) refuse("exceptions: a catchret with no catch of its frame begun");
             const MsCatch c = msCatches.back();
             const long long e = i.imm;
@@ -1611,6 +1626,7 @@ std::uint64_t Machine::execute(int func, const std::vector<std::uint64_t> &args,
             break;
         }
         case VOp::CleanupRet: {     // the cleanup's funclet ends: the exception goes on at the pad it names
+            fresh = false;
             if (msFlight.empty()) refuse("exceptions: a cleanupret with no exception unwinding");
             if (i.imm == -2) refuse("exceptions: a cleanupret to a pad the VM did not find");
             const std::size_t e = msFlight.back().first;
