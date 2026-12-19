@@ -7006,6 +7006,13 @@ static std::size_t pastNested(const std::vector<FrameEvent> &replay, std::size_t
     return j;
 }
 
+// A run of steps from a nested frame's start at `from` to past the 'q' that puts the outer frame back; the log's end where it never closes.
+static std::size_t pastRun(const std::vector<FrameEvent> &log, std::size_t from) {
+    int depth = 0;
+    do depth += log[from].kind == 'p' ? 1 : log[from].kind == 'q' ? -1 : 0; while (++from < log.size() && depth > 0);
+    return from;
+}
+
 // R5 (m8r5e80): the parser's `held` (ParserTopLevel.cpp's parameter list) - a class whose copy is a call arrives by address.
 const Type *Templates::paramHeld(const FrameEvent &r, const Type *t) const {
     if (r.kind != 'd' || !r.param || t == nullptr || t->isReference() || p_.dependentType(t) || !t->unqualified()->isStructOrUnion()) return t;
@@ -7277,6 +7284,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         if (held && r.kind != 'p') j = pastNested(replay, j, now.size, &passed);
         while (held && j < replay.size() && (replay[j].kind == 'K' || replay[j].kind == 'W')) j++;     // a replay's marks: its slots are laid
         if (held && j >= replay.size()) break;
+        // The read's nested frame the replay has not (a declaration read while a constructor ranks): passed over, as pastNested passes the replay's.
+        if (held && r.kind == 'p' && replay[j].kind != 'p') {
+            k = pastRun(read, k) - 1;
+            continue;
+        }
         const FrameEvent &y = held ? replay[j++] : r;
         const std::string step = frameStepName(r.kind);
         if (held && r.kind != y.kind) {

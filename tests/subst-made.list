@@ -464,3 +464,5 @@ template-subst-emplace-constructor-template x86_64-linux 4 member template: subs
 template-subst-emplace-constructor-template x86_64-windows 4 member template: substituted with no replay
 template-subst-local-elided-call x86_64-linux 35 member: substituted with no replay
 template-subst-local-elided-call x86_64-windows 35 member: substituted with no replay
+template-subst-read-nested-frame x86_64-linux 36 member: substituted with no replay
+template-subst-read-nested-frame x86_64-windows 36 member: substituted with no replay

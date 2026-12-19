@@ -195,6 +195,7 @@ template-subst-range-for-member | LNK2005: std::exception defined here and in li
 template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-library | LNK2005: std::exception defined here and in libvcruntime
 template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
+template-subst-read-nested-frame | LNK2005: std::exception defined here and in libvcruntime
 template-subst-refargument | LNK2005: std::exception defined here and in libvcruntime
 template-subst-reference-member-meminit | LNK2005: std::exception defined here and in libvcruntime
 template-subst-remove-by-reference | LNK2005: std::exception defined here and in libvcruntime
