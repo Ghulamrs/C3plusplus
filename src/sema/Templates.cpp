@@ -5569,6 +5569,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (boundNew(id, s, deletes) || boundPlaced(id, s, *calls, deletes) || boundDelete(id, s, deletes) ||
                     heldDelete(id, s, deletes) || boundClassNew(id, s, *calls, deletes)) continue;
                 const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator nf = p_.newFacts_.find(id.v);
+                // [temp.nondep]: `delete b` of a class no binding changes, freed by the facts the read recorded whole (Typer::record)
+                if (n.kind == Kind::Delete && nf != p_.newFacts_.end() && nf->second.made != nullptr && nf->second.why.empty() && !nf->second.array &&
+                    !overRead(nf->second.made) && nf->second.made->unqualified()->isStructOrUnion() && nf->second.made->unqualified()->isComplete())
+                    continue;
                 bool held = n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call;
                 for (std::uint32_t c = 0; n.kind == Kind::New && nf != p_.newFacts_.end() && nf->second.userArgs == 0 && c < n.count; c++)
                     held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call;     // `new T(f(a), b)`
