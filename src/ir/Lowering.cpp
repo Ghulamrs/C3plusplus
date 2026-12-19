@@ -1801,6 +1801,19 @@ bool Lowering::zeroedCast(sema::TypedId id) const {
            plainClass(T(t));
 }
 
+// A made body's `C(c)` of c's own class copied by its bytes (Templates::classCastTemporary): a cast of one operand, a
+// temporary record no constructor built.
+bool Lowering::copiedCast(sema::TypedId id) const {
+    const sema::Resolution &r = tree_.resolution(id);
+    const TypeId t = TypeTable::id(tree_.node(id).type);
+    if (syn(id).kind != syntax::Kind::Cast || count(id) != 1 || r.what != sema::Resolution::Temporary || !r.symbol.empty() || !t.valid()) return false;
+    const TypeId from = TypeTable::id(tree_.node(child(id, 0)).type);
+    if (!from.valid()) return false;
+    const Type &object = T(from).isReference() ? *T(from).referent() : T(from);
+    return T(t).isStructOrUnion() && T(t).isComplete() && !T(t).unqualified()->nonTrivialCopy() &&
+           object.unqualified() == T(t).unqualified() && classObjectNode(child(id, 0));
+}
+
 // A class with constructors the lowering can build on storage it has: buildableLayout's, with no destructor to run
 // at a temporary's end and no virtual base - the constructor the parser chose called on the address, nothing else; a
 // member array of a class is that constructor's to build, as any member is.
@@ -2047,6 +2060,8 @@ Lowering::Val Lowering::temporary(sema::TypedId id) {
     } else if (text(id) == "{}") {
         if (!plainTemporary(id)) outside("a class temporary from a braced list");
         listInit(slot, t, id, 1);      // `P{a, b}`, an aggregate's list ([dcl.init.list]/3)
+    } else if (copiedCast(id)) {
+        copyObject(slot, classObject(child(id, 0)).v, t);
     } else if (count(id) == 1 || zeroedCast(id)) {
         const InstId z = add(Op::Memset, TypeId(), std::vector<ValueId>(1, slot));
         at(z).k = t.size(target_);

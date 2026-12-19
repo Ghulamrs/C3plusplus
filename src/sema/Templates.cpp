@@ -940,8 +940,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     returnsConverted_ = outerReturned;
     if (!placed.empty()) return *why = "replayed: " + placed, false;
     needing_ = &needing, returnsConverted_ = &made.converts, enumeratorsHeld_ = &made.enumerators;     // a held temporary's arguments need their classes as the walk's did
+    plainsHeld_ = &made.plains;
     const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
-    needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators;
+    needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     const std::string pass = passedAfter(made.calls, passes);
     if (!pass.empty()) return *why = "replayed: " + pass, false;
@@ -2222,6 +2223,7 @@ std::string Templates::prvalueConverted(const Type *cls, const Type *from, synta
 std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = classCastTarget(id, s);
     std::vector<const Type *> argTypes;
+    std::vector<std::size_t> moved;
     const Signature *f = nullptr;
     std::string why;
     if (cls->kind() == Kind::Union || !cls->isComplete() || cls->polymorphic() || cls->hasVirtualBase())
@@ -2232,10 +2234,16 @@ std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &
     const Type *r = k != calls.end() ? p_.lookup_.functions_[k->second].returns : nullptr;
     if (r != nullptr && !r->isReference() && r->unqualified()->isStructOrUnion() && r->unqualified() != cls) {     // `const_iterator(t_.insertNew(k))`
         if (!(why = prvalueConverted(cls, r->unqualified(), id, "a cast to a class from a prvalue of another class", &f)).empty()) return why;
-    } else if (!(why = callArgTypes(id, s, &calls, &argTypes, 0, true)).empty()) {
+    } else if (!(why = callArgTypes(id, s, &calls, &argTypes, 0, true, &moved)).empty()) {
         return "a cast to a class: " + why;
-    } else if (!(why = constructorFor(cls, argTypes, "a cast to a class", &f, convertingRanking(cls, argTypes, id, zeroLiterals(p_.syntaxTree_, id, 0)))).empty()) {
+    } else if (!(why = constructorFor(cls, argTypes, "a cast to a class", &f, convertingRanking(cls, argTypes, id, zeroLiterals(p_.syntaxTree_, id, 0)).withMoved(&moved))).empty()) {
         return why;
+    }
+    const Type *own = f == nullptr && argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
+    if (own == cls && plainsHeld_ != nullptr && !cls->nonTrivialCopy() && !cls->hasDestructor()) {     // `C(c)`: c's bytes, a temporary no constructor builds
+        (*plainsHeld_)[id.v] = cls;
+        *chosen = static_cast<std::size_t>(-1);
+        return std::string();
     }
     if (f == nullptr) return "a cast to a class copied as bytes";
     const Signature *d = p_.destructorOf(cls);
@@ -3705,7 +3713,8 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const bool xvalue = xr != nullptr && xr->isRValueReference() && xr->referent()->unqualified()->isStructOrUnion();
     if (xvalue) argTypes.push_back(xr->referent());
     std::vector<std::size_t> moved;     // `new T(c, std::forward<P>(p))`: a class's xvalue ranked as its rvalue
-    const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0, false, &moved);
+    const bool castValue = n.count == 1 && classCastTarget(p_.syntaxTree_.child(id, 0), s) != nullptr;     // `new T(C(v))`: C's prvalue
+    const std::string args = xvalue ? std::string() : callArgTypes(id, s, &calls, &argTypes, 0, castValue, &moved);
     const Type *one = args.empty() && argTypes.size() == 1 ? argTypes[0] : nullptr;
     if (one != nullptr && (one->isReference() ? one->referent() : one)->unqualified() == u &&
         p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr) {
@@ -3890,7 +3899,7 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         if (classCastTarget(syntax::NodeId(held[q]), s) != nullptr) {
             const std::string why = classCastTemporary(syntax::NodeId(held[q]), s, *calls, &chosen);
             if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
-            (*calls)[held[q]] = chosen;
+            if (chosen != static_cast<std::size_t>(-1)) (*calls)[held[q]] = chosen;
             continue;
         }
         const std::string why = valueCast(syntax::NodeId(held[q]), s, calls);
@@ -5577,7 +5586,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     continue;
                 bool held = n.kind == Kind::New && (n.count == 2 || n.count == 1) && p_.syntaxTree_.node(p_.syntaxTree_.child(id, n.count - 1)).kind == Kind::Call;
                 for (std::uint32_t c = 0; n.kind == Kind::New && nf != p_.newFacts_.end() && nf->second.userArgs == 0 && c < n.count; c++)
-                    held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call;     // `new T(f(a), b)`
+                    held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call ||     // `new T(f(a), b)`
+                           (n.count == 1 && classCastTarget(p_.syntaxTree_.child(id, c), s) != nullptr);     // `new T(C(f(a)))`
                 for (std::uint32_t c = 1; n.kind == Kind::New && nf != p_.newFacts_.end() && (nf->second.userArgs == 1 || nf->second.placed) && c < n.count; c++)
                     held = held || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == Kind::Call;     // `new (p) T(f(a), g(b))`
                 if (held) {
@@ -7129,9 +7139,10 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             const syntax::NodeId cast(static_cast<std::uint32_t>(r.serial));
             const Type *u = classCastTarget(cast, s);
             const std::map<std::uint32_t, std::size_t>::const_iterator c = u != nullptr && b != nullptr ? b->calls.find(cast.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
-            if (u == nullptr || b == nullptr || c == b->calls.end() || returnedCasts_.count(cast.v) == 0) continue;
+            const bool copied = u != nullptr && b != nullptr && b->plains.count(cast.v) != 0;     // `new T(C(v))`: C's temporary, v's bytes
+            if (!copied && (u == nullptr || b == nullptr || c == b->calls.end() || returnedCasts_.count(cast.v) == 0)) continue;
             r.kind = 'a', r.type = u, r.serial = 0, castOf = nullptr;
-            bound = prvaluesBound(cast, c->second, *b, 0);
+            if (!copied) bound = prvaluesBound(cast, c->second, *b, 0);
         }
         if (r.kind == 'I') {     // a read's call of a dependent callee: completeCall's slot for each class copied by value, through a pointer or `*`
             const syntax::NodeId call(static_cast<std::uint32_t>(r.serial));
@@ -8080,7 +8091,8 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     if (one != nullptr && one->isStructOrUnion() && p_.classes_.copyConstructorOf(mc) == nullptr && p_.classes_.moveConstructorOf(mc) == nullptr &&
         (one == mc || basedOn(one, mc))) {
         *chosen = nullptr;
-        if (one == mc && argTypes[0]->isReference()) return std::string();
+        const bool xvalue = how.moved != nullptr && how.moved->size() == 1 && how.moved->front() == 0;     // `C(std::move(c))`: its bytes too
+        if (one == mc && (argTypes[0]->isReference() || xvalue)) return std::string();
         return what + " of a class copied as bytes, from another class";
     }
     const std::string key = Parser::constructorKey(mc->tag());
@@ -11770,9 +11782,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
     returnsConverted_ = outerReturned;
     if (!placed.empty()) return "replayed: " + placed;
-    needing_ = &needing, returnsConverted_ = &made->converts, enumeratorsHeld_ = &made->enumerators;
+    needing_ = &needing, returnsConverted_ = &made->converts, enumeratorsHeld_ = &made->enumerators, plainsHeld_ = &made->plains;
     const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
-    needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators;
+    needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!cast.empty()) return "replayed: " + cast;
     const std::string pass = passedAfter(made->calls, passes);
     if (!pass.empty()) return "replayed: " + pass;

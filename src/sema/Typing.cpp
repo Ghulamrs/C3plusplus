@@ -181,7 +181,8 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     const auto &plains = p_.tmpl_.bound_.at(binding_).plains;
     const auto plain = plains.find(id.v);
     if (plain != plains.end() && p_.syntaxTree_.node(id).kind != syntax::Kind::Var) {     // R5: `__sort_less<T>()`, the parser's plain temporary - its callee the class's name
-        out.what = p_.syntaxTree_.node(id).kind == syntax::Kind::Call ? Resolution::Temporary : Resolution::TypeName;
+        const syntax::Kind k = p_.syntaxTree_.node(id).kind;     // a Cast's: `C(c)` copied by its bytes (Templates::classCastTemporary)
+        out.what = k == syntax::Kind::Call || k == syntax::Kind::Cast ? Resolution::Temporary : Resolution::TypeName;
         out.type = TypeTable::id(plain->second);
         return out;
     }
@@ -657,8 +658,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
                tree.resolution(t).type == TypeTable::id(e.second) ? std::string() : "the enumerator the instantiation named";
     }
     if (!binding.empty() && p.tmpl_.bound_.at(binding).plains.count(id) != 0) {     // `__sort_less<T>()`: memberTypeTemporary's plain temporary
-        const bool call = p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Call;
-        return n.resolved != 0 && tree.resolution(t).what == (call ? Resolution::Temporary : Resolution::TypeName) &&
+        const syntax::Kind k = p.syntaxTree_.node(n.syntax).kind;     // a Cast's: `C(c)` copied by its bytes, as boundCall records it
+        return n.resolved != 0 && tree.resolution(t).what == (k == syntax::Kind::Call || k == syntax::Kind::Cast ? Resolution::Temporary : Resolution::TypeName) &&
                p.types_.type(tree.resolution(t).type) == p.tmpl_.bound_.at(binding).plains.at(id) ? std::string() : "the plain temporary the instantiation named";
     }
     // Under a binding, a dependent-name call's record and its callee's are the ones the instantiation chose (dependentCall).
