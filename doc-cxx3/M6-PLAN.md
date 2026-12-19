@@ -6124,3 +6124,12 @@ Win32 natives left; open question 1 decided and M8.7's closing measures (m8-vm12
 (M8.8): open question 4 decided (the first recorded numbers are the baseline) and M8.8 closed against its row, the
 parser-owned items owed, not blocking (m8-health10, doc-cxx3/M8-PLAN-health.md). Pre-gate: identical 0 differ on four
 targets plain and subst; census falling back 2,135.
+
+**m8-w97's wave landed, 2026-12-19 - M8.7's polish** (gate m8w97g at 34d7f4ca against main 3b39653b: 23 passed,
+0 failed, 21 not run with reasons). `-run` x86_64-windows 1,148 of 1,149, wrong 0 (1,145 at w96): Microsoft %L as a
+double, operator new throwing the unit's std::bad_alloc, RtlCaptureContext/RtlLookupFunctionEntry over the VM's table;
+algorithm-sort-large stays refused by the step cap (over 2e9 steps, past vm.sh's 20 s) (m8-vm13). x86_64-linux 1,176 of
+1,177 kept. Not run, with the change in src/vm alone: winride's case passes, cdb, names, overload, win-structure, release
+and wselfc (winride is one processor from 2026-12-19; identwin 7,134 compared, 0 differ), and the C6000 tms, sim, asm and
+cycles steps (identical 3,567 compared, 0 differ; Linux's ~/ti6x, ~/ti and ~/c6747-lib were gone at this gate). The full
+Windows -run census is owed: 1,148 is 1,145 plus the three cases, with 62 sampled cases equal.
