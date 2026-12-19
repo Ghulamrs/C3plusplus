@@ -363,3 +363,27 @@ Ceilings: x86_64-linux 1176, x86_64-windows 1148.
 now run whole. The one refusal is algorithm-sort-large ("the 50-million-step cap"). Run on winride: cxx3-msvc.exe built
 by cl from ce1265c1 (6.5 minutes), then `tests/vm.sh --one` over every case in eight parts of about 65 seconds each, all
 at one processor (`/belownormal /affinity 1`); counted as vm.sh counts. tests/vm.ceiling's x86_64-windows 1148 stands.
+
+### 2026-12-20, lane m8vm14: the VM made faster, and algorithm-sort-large runs
+
+**The measure**: algorithm-sort-large runs equal under -run within vm.sh's unchanged `ulimit -t 20` - x86_64-linux
+1177 / 1177 and x86_64-windows 1149 / 1149 equal, differ 0, did not compile 0, no refusal left in either census.
+Steps per second on Linux (the case run to the old 50-million cap, CPU less its 0.11 s compile): main 35957632 0.78 s,
+about 64 million a second on a loaded box (75 million measured by m8vm13); with the allocation fixes 0.16 s, about 310
+million - roughly 5x, past the 1.4x the slice asked. The whole case now runs in 8.1 s CPU. vm.sh's whole run (JOBS=2)
+38 s -> 31 s wall; pipelined-loops and ssa-loops are too short to time (0.03 s -> 0.02 s, mostly compile).
+Ceilings: x86_64-linux 1177, x86_64-windows 1149.
+
+- **Where a step's time went**: heap allocation, not dispatch. Every edge built a `std::vector` for its parallel move;
+  every call built one for its arguments, built a Frame whose register file was allocated, then copied it (a second
+  allocation) onto the stack; and a load or store of width `w` was a `memcpy` of a variable size (a library call).
+- **What changed** (src/vm/VmMachine.cpp only; no answer changes): loads and stores of 1, 2, 4 and 8 bytes are
+  fixed-size copies; an edge's move goes through one reused vector (`edge()`, also CatchRet's); call arguments come
+  from a pool of reused vectors; a popped frame's register file goes to a pool (`popFrame()`, at most 256) that the next
+  call takes; the new Frame is moved, not copied; the running frame and function are looked up again only after a
+  call, a return or a funclet's end (`fresh`).
+- **The step cap's meaning changed**: kMaxSteps 50 -> 4,000 million, because a step costs about a fifth of what it
+  did. At ~300 million a second the cap is ~13 s of CPU, inside vm.sh's 20 s with the compile, so a runaway program is
+  still refused by name ("the 4000-million-step cap", the reason now made from kMaxSteps) rather than killed by ulimit.
+- **Windows**: cl /W4 /WX built clean on winride (_CL_=/MP3); the full census ran there as eight parts of every eighth
+  case, three at a time under `/belownormal /affinity 7`, in 217 s.
