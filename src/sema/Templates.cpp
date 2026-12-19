@@ -935,7 +935,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string asked = requestAll(outer, &requests, made.s, &made.calls, &needing);
     plainsHeld_ = outerPlains;
     if (!asked.empty()) return *why = "replayed: " + asked, false;
+    returnsConverted_ = &made.converts;     // a held `new T(args)`'s converted arguments (boundClassNew)
     const std::string placed = placedAfter(made.s, made.calls, &made.deletes);
+    returnsConverted_ = outerReturned;
     if (!placed.empty()) return *why = "replayed: " + placed, false;
     needing_ = &needing, returnsConverted_ = &made.converts, enumeratorsHeld_ = &made.enumerators;     // a held temporary's arguments need their classes as the walk's did
     const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
@@ -1758,7 +1760,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     ownLoserClass_ = nullptr;
     for (std::size_t k = 0; k < built.size(); k++) {
         const bool loser = static_cast<int>(k) != best, loses = loser && !built[static_cast<std::size_t>(best)];
-        if (!built[k] || (loser && how.losersBuilt) || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
+        if (!built[k] || (loser && how.losersBuilt) || (!loser && how.builtWinner) || (loses && (copiesOwnClass(viable[k]) || !takesOwnClass(viable[k], given)))) continue;
         const Type *own = nullptr;
         if (loses && how.ownLoser && ownLoserClass_ == nullptr && takesOwnClass(viable[k], given, &own) == 1) {
             // the slot the replay lays while its converting constructor's templates are tried (string's `(It, It)`); none, none
@@ -3687,9 +3689,29 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const bool lvalue = !xvalue && args.empty() && argTypes.size() == 1 && argTypes[0]->isReference() && !argTypes[0]->isRValueReference() &&
                         argTypes[0]->referent()->unqualified()->isStructOrUnion() && argTypes[0]->referent()->unqualified() != u;
     const std::string ctor = xvalue ? xvalueConstructor(u, xr, &c) : lvalue ? xvalueConstructor(u, argTypes[0], &c)
-                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, Ranking::over(&zeros).withConverting().withMoved(&moved)) : args;
+                           : args.empty() ? constructorFor(u, argTypes, "a 'new'", &c, returnsConverted_ != nullptr ? Ranking::over(&zeros).withConverting().withMoved(&moved).withBuiltWinner()
+                                                                                                                : Ranking::over(&zeros).withConverting().withMoved(&moved)) : args;
     if (!ctor.empty() || c == nullptr) return false;
+    // [over.ics.user]: a value of no class its constructor's class parameter takes, the temporary a converting constructor makes;
+    // a by-value one then moved or copied into the parameter, as Parser::classArgument copies it.
     Copies copies;
+    for (std::size_t q = 0; returnsConverted_ != nullptr && q < c->params.size() && q < argTypes.size(); q++) {
+        const Type *pq = c->params[q];
+        if (pq->isReference() && !pq->isRValueReference() && !pq->referent()->isConst()) continue;
+        const Type *pc = (pq->isReference() ? pq->referent() : pq)->unqualified();
+        const Type *g = (argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified();
+        if (!pc->isStructOrUnion() || g->isStructOrUnion()) continue;
+        const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(Parser::constructorKey(pc->tag()));
+        std::size_t conv = 0;
+        if (set == nullptr || !rankedBest(*set, std::vector<const Type *>(1, argTypes[q]), "a converted argument", &conv).empty()) return false;
+        if (p_.lookup_.functions_[conv].isExplicit || p_.lookup_.functions_[conv].params.size() != 1) return false;
+        const std::uint32_t at = p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v;
+        (*returnsConverted_)[at] = std::make_pair(conv, temporarySignature(conv));
+        if (pq->isReference()) continue;
+        const Signature *mv = p_.classes_.moveConstructorOf(pc), *use = mv != nullptr ? mv : p_.classes_.copyConstructorOf(pc);
+        if (!pc->nonTrivialCopy() || use == nullptr || use->deleted || use->isExplicit || use->access != Access::Public) return false;
+        copies[at] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
+    }
     for (std::size_t q : moved) {
         const Type *pc = q < c->params.size() && !c->params[q]->isReference() ? c->params[q]->unqualified() : nullptr;
         if (pc == nullptr) continue;
@@ -7066,11 +7088,21 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 slots.push_back(defaults[q]);
                 if (defaults[q]->isStructOrUnion() && p_.destructorOf(defaults[q]) != nullptr) tempPending.back() = true;
             }
-            for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : g->second.copies) {
-                slots.push_back(c.second.second);
-                if (p_.destructorOf(c.second.second) == nullptr) continue;
+            const syntax::NodeId made(static_cast<std::uint32_t>(r.serial));
+            for (std::uint32_t q = 0; q < p_.syntaxTree_.node(made).count; q++) {     // by argument: its converted temporary, then its copy
+                const std::uint32_t at = p_.syntaxTree_.child(made, q).v;
+                const std::map<std::uint32_t, std::pair<std::size_t, const Type *> >::const_iterator cv = b->converts.find(at);
+                if (cv != b->converts.end() && cv->second.second->params().size() == 2) {
+                    const Type *ct = cv->second.second->params()[0]->pointee()->unqualified();
+                    slots.push_back(ct);
+                    if (p_.destructorOf(ct) != nullptr) slots.push_back(p_.types_.intType()), tempPending.back() = true;
+                }
+                const Copies::const_iterator c = g->second.copies.find(at);
+                if (c == g->second.copies.end()) continue;
+                slots.push_back(c->second.second);
+                if (p_.destructorOf(c->second.second) == nullptr) continue;
                 slots.push_back(p_.types_.intType());
-                if (!Abi::calleeDestroys(*c.second.second, p_.target_)) tempPending.back() = true;     // the Microsoft callee destroys it
+                if (!Abi::calleeDestroys(*c->second.second, p_.target_)) tempPending.back() = true;     // the Microsoft callee destroys it
             }
             if (g->second.guarded) slots.push_back(p_.types_.intType()), guardedBlocks.insert(r.block), guardLaid_ = true;
             if (slots.empty()) continue;
@@ -7952,7 +7984,13 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string ranked = rankedBest(*set, argTypes, what, &best, how);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    if (f.access != Access::Public || f.deleted || (!how.defaults && argTypes.size() != f.params.size()) || !bindsAsItIs(f, argTypes, true, how.copies, how.moved))
+    std::vector<const Type *> bound = argTypes;     // builtWinner's: a value of no class, the parameter's class temporary its constructor makes
+    for (std::size_t q = 0; how.builtWinner && q < f.params.size() && q < bound.size(); q++) {
+        const Type *pc = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
+        if (pc->isStructOrUnion() && !(bound[q]->isReference() ? bound[q]->referent() : bound[q])->unqualified()->isStructOrUnion()) bound[q] = pc;
+    }
+    if (f.access != Access::Public || f.deleted || (!how.defaults && argTypes.size() != f.params.size()) ||
+        !bindsAsItIs(f, bound, true, how.copies, how.moved, how.builtWinner))
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();
@@ -11621,7 +11659,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (std::size_t q = 0; q < requests.size() && p_.lookup_.functions_[body.which].isNoexcept; q++)
         if (made->calls.count(requests[q].v) != 0 && !p_.lookup_.functions_[made->calls.at(requests[q].v)].isNoexcept)
             made->throws = !p_.target_.microsoftNames();
+    returnsConverted_ = &made->converts;
     const std::string placed = placedAfter(s, made->calls, &made->deletes);
+    returnsConverted_ = outerReturned;
     if (!placed.empty()) return "replayed: " + placed;
     needing_ = &needing, returnsConverted_ = &made->converts, enumeratorsHeld_ = &made->enumerators;
     const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
