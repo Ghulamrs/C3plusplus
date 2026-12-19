@@ -7952,7 +7952,7 @@ std::string Templates::constructorFor(const Type *mc, const std::vector<const Ty
     const std::string ranked = rankedBest(*set, argTypes, what, &best, how);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    if (f.access != Access::Public || f.deleted || (!how.defaults && p_.overload_.leastArguments(f) != f.params.size()) || !bindsAsItIs(f, argTypes, true, how.copies, how.moved))
+    if (f.access != Access::Public || f.deleted || (!how.defaults && argTypes.size() != f.params.size()) || !bindsAsItIs(f, argTypes, true, how.copies, how.moved))
         return what + " by a constructor not public, with defaults, or over a reference that binds no lvalue as it is";
     *chosen = &f;
     return std::string();

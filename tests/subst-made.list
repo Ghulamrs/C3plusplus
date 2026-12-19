@@ -434,3 +434,5 @@ template-subst-member-own-pack x86_64-linux 4 member template: substituted with 
 template-subst-member-own-pack x86_64-windows 4 member template: substituted with no replay
 template-subst-range-converted x86_64-linux 4 member template: substituted with no replay
 template-subst-range-converted x86_64-windows 4 member template: substituted with no replay
+template-subst-new-defaults-given x86_64-linux 3 substituted with no replay
+template-subst-new-defaults-given x86_64-windows 3 substituted with no replay
