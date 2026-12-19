@@ -333,3 +333,26 @@ natives inside the VM: what a case does is answered, or refused by name - never 
 
 **M8.7 closed, the measures**: x86_64-linux 1176 / 1177 equal, differ 0, the one refusal the step cap; x86_64-windows
 1145 / 1149 equal, 0 wrong, four refused by name. tests/vm.ceiling holds both.
+
+### 2026-12-19, lane m8vm13: three of Windows' four refusals run
+
+**The measure**: Windows -run 1148 / 1149 equal, wrong 0, at 11e6b85e: the three cases equal on winride (cl /W4 /WX
+build clean), with a sample of 62 more (every 20th case) all equal, run at one processor; the full census was not run
+at one processor, so 1148 is 1145 plus the three. x86_64-linux 1176 / 1177, differ 0 (the step cap). Cross-run as
+x86_64-windows on Linux: 1150 / 1177 (1148 at vm12), only typeid's known trap and string-stoi's strtold left.
+Ceilings: x86_64-linux 1176, x86_64-windows 1148.
+
+- **long-double-values**: on the Microsoft ABI a long double is a double (Image::microsoft), so `%L` there prints the
+  double's value as `%` without the `L` would; `%La` stays refused (cl's hex digits are not the host's).
+- **new-header**: Microsoft's `operator new`/`new[]` past the heap runs the new handler as Itanium's does, then throws
+  `<new>`'s own std::bad_alloc - an object of {vftable, "bad allocation", no free} thrown through the unit's ThrowInfo
+  `_TI..?AVbad_alloc@std@@` (translate() names it and the vftable as stubs). A unit that throws no bad_alloc itself has
+  no ThrowInfo for it: refused by name there. A handler that throws under Microsoft's new is refused by name.
+- **windows-unwind-api**: `RtlCaptureContext` writes the caller's Rsp and a Rip inside its function's VM address (no
+  other register); `RtlLookupFunctionEntry` answers from the VM's own table (each defined function spans its 16 bytes
+  from kFuncBase, ImageBase kFuncBase, no unwind data); `RtlVirtualUnwind` has no native and stays refused by name.
+  `__uncaught_exception(s)`/`std::uncaught_exception` answer 0 before any throw and are refused by name after one.
+- **algorithm-sort-large stays refused** (the step cap): measured on Linux with the cap at 1,000 million, the VM ran
+  ~75 million steps a second and had printed 4 of the case's 8 lines when the cap stopped it at 13.3 s - the program
+  needs well over 2,000 million steps at -O0, past vm.sh's 20-second CPU limit. The cap is not the only limit, so it
+  stays 50 million.
