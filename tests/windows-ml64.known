@@ -157,6 +157,7 @@ template-subst-member-copied-from-member | ml64 A2043: a name longer than ml64 t
 template-subst-member-defaulted | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-operand | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-operator-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-own-pack | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-result-compare | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-template-nrvo | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-to-requested-call | ml64 A2043: a name longer than ml64 takes
@@ -180,6 +181,7 @@ template-subst-pointer-class-args | LNK2005: std::exception defined here and in 
 template-subst-pointer-prvalue-push | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-ref-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-push-back-unchosen-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-converted | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-dependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
