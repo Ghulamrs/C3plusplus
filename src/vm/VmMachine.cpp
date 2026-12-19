@@ -250,6 +250,7 @@ private:
     void endCatch();
     void unexpected(std::size_t e);
     void throwRuntime(const char *name);
+    void throwMsBadAlloc();
     // Microsoft's C++ exceptions: each catch begun (its frame, handler block, exception), the exceptions whose cleanup
     // runs, the stack kept below a frame while a thrown object lives in a popped frame, the handler phase one chose.
     struct MsCatch { std::size_t frame; std::uint32_t handler; std::size_t exc; };
@@ -573,6 +574,21 @@ void Machine::throwRuntime(const char *name) {
     raise(excs.size() - 1, true);
 }
 
+// Microsoft's std::bad_alloc, <new>'s own class: its vftable, "bad allocation" and no free; thrown as _CxxThrowException.
+void Machine::throwMsBadAlloc() {
+    const std::uint64_t vt = img.stub("ms bad_alloc vftable"), ti = img.stub("ms bad_alloc throw");
+    if (vt == 0 || ti == 0) refuse("operator new past the heap on the Microsoft ABI, where the unit throws no std::bad_alloc of its own");
+    static const char text[] = "bad allocation";
+    const std::uint64_t what = allocate(sizeof text), obj = allocate(24);
+    std::memcpy(at(what, sizeof text), text, sizeof text);
+    store(obj, 8, vt); store(obj + 8, 8, what); store(obj + 16, 8, 0);
+    const Exc e = {obj, ti, load(ti + 8, 8), obj, 0, false};
+    excs.push_back(e);
+    excKeep.resize(excs.size(), 0);
+    excKeep.back() = keep_;
+    msThrow(excs.size() - 1);
+}
+
 // [except.unexpected]: __cxa_call_unexpected - the exception begun, the handler run; what it throws goes on where the
 // filter's list allows it, a std::bad_exception where the list names that, else std::terminate.
 void Machine::unexpected(std::size_t e) {
@@ -675,6 +691,7 @@ std::string Machine::format(const std::vector<std::uint64_t> &args, const std::v
         else if (std::strchr("feEgGaA", c) != nullptr) {
             const std::size_t a = arg();
             if (kinds[a].fl == 0) refuse("printf of a float conversion given an integer");
+            if (len == 16 && img.microsoft && kinds[a].fl == 8 && c != 'a' && c != 'A') len = 8;     // a long double is a double
             if ((len == 16) != (kinds[a].fl == 16) || (len == 16 && (c == 'a' || c == 'A')))
                 refuse("printf's %L given no long double, a long double without it, or %La (x87's own digits)");
             if (len == 16) n = std::snprintf(buf, sizeof buf, (spec + "L" + c).c_str(), asLong(args[a]));
@@ -888,19 +905,20 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
         need(2); const std::string s = format(args, kinds, 2);
         std::memcpy(at(args[0], s.size() + 1), s.c_str(), s.size() + 1); ret = s.size();
     } else if (sym == "malloc") { need(1); if (fits(args[0])) ret = allocate(args[0]); else { setErrno(ENOMEM); ret = 0; } }
-    else if (sym == "_Znwm" || sym == "_Znam") {     // [new.delete.single]/3: the handler until it clears itself, then bad_alloc
-        need(1);
+    else if (sym == "_Znwm" || sym == "_Znam" || sym == "??2@YAPEAX_K@Z" || sym == "??_U@YAPEAX_K@Z") {
+        need(1);     // [new.delete.single]/3: the handler until it clears itself, then bad_alloc
+        const bool ms = sym[0] == '?';
         while (!fits(args[0]) && newHandler != 0) {
             const int h = funcIndex(newHandler, img.functions.size());
             if (h < 0) trap("a new_handler that is not a function");
             std::size_t thrown = 0;
-            if (escapes(h, thrown, nullptr, nullptr)) { raise(thrown, true); return true; }
+            if (escapes(h, thrown, nullptr, nullptr)) {
+                if (ms) refuse("a new_handler that throws, on the Microsoft ABI");
+                raise(thrown, true); return true;
+            }
         }
-        if (!fits(args[0])) { throwRuntime("St9bad_alloc"); return true; }
-        ret = allocate(args[0]);
-    }
-    else if (sym == "??2@YAPEAX_K@Z" || sym == "??_U@YAPEAX_K@Z") {     // the Microsoft names; past the heap, no std::bad_alloc of its shape
-        need(1); if (!fits(args[0])) refuse("operator new past the heap on the Microsoft ABI");
+        if (!fits(args[0]) && !ms) { throwRuntime("St9bad_alloc"); return true; }
+        if (!fits(args[0])) { throwMsBadAlloc(); return true; }
         ret = allocate(args[0]);
     }
     else if (sym == "calloc") { need(2); ret = allocate(args[0] * args[1]); }
@@ -1007,6 +1025,23 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     else if (sym == "_Exit" || sym == "_exit") { need(1); std::fflush(stdout); throw Stop{static_cast<int>(sext(args[0], 4)), std::string(), false}; }
     else if (sym == "_ZSt9terminatev" || sym == "__clang_call_terminate" || sym == "?terminate@@YAXXZ" || sym == "terminate") terminate("std::terminate called");
     else if (sym == "GetCurrentProcessId") ret = 4242;
+    else if (sym == "RtlCaptureContext") {     // the caller's Rsp, and a Rip inside its function's VM address (no other register)
+        need(1); std::memset(at(args[0], 1232), 0, 1232);
+        store(args[0] + 48, 4, 0x10000B); store(args[0] + 152, 8, static_cast<std::uint64_t>(frames.back().base));
+        store(args[0] + 248, 8, funcAddress(frames.back().func) + 4);
+    } else if (sym == "RtlLookupFunctionEntry") {     // the VM's own table: a function spans its 16 bytes from kFuncBase
+        need(3); const int f = funcIndex(args[0] & ~15ULL, img.functions.size());
+        ret = 0;
+        if (f >= 0 && img.functions[static_cast<std::size_t>(f)].defined) {
+            ret = allocate(12);
+            store(ret, 4, 16ULL * static_cast<unsigned>(f)); store(ret + 4, 4, 16ULL * static_cast<unsigned>(f) + 16); store(ret + 8, 4, 0);
+            if (args[1] != 0) store(args[1], 8, kFuncBase);
+        }
+    }
+    else if (sym == "__uncaught_exception" || sym == "__uncaught_exceptions" || sym == "_ZSt18uncaught_exceptionv") {
+        if (!excs.empty()) refuse(sym + " once an exception has been thrown");     // none in flight before the first
+        ret = 0;
+    }
     else if (sym == "SwitchToThread") ret = 0;
     else if (sym == "GetSystemTimePreciseAsFileTime") {     // 100 ns ticks since 1601
         need(1); store(args[0], 8, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count() / 100) + 116444736000000000ULL); ret = 0;

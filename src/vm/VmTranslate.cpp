@@ -684,6 +684,7 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
     Translator t(target);
     t.img.word = t.word;
     t.img.vaListArray = !target.microsoftNames() && !target.armArrayCookie() && target.realignsFrame();
+    t.img.microsoft = target.microsoftNames();
     const int count = static_cast<int>(units.size());
     for (int u = 0; u < count; u++) {
         t.enter(units[static_cast<std::size_t>(u)], u);
@@ -729,6 +730,14 @@ Image translate(const std::vector<Unit> &units, const Target &target) {
     if (t.funcAt.count("__cxa_bad_cast") != 0 && t.dataAt.count("_ZTVSt8bad_cast") == 0) t.stub("_ZTVSt8bad_cast");     // what it throws
     if (t.funcAt.count("__cxa_call_unexpected") != 0 && t.dataAt.count("_ZTVSt13bad_exception") == 0) t.stub("_ZTVSt13bad_exception");
     if ((t.funcAt.count("_Znwm") != 0 || t.funcAt.count("_Znam") != 0) && t.dataAt.count("_ZTVSt9bad_alloc") == 0) t.stub("_ZTVSt9bad_alloc");
+    // Microsoft's operator new throws the unit's own std::bad_alloc: its vftable and ThrowInfo, where the unit has both.
+    std::map<std::string, long long>::const_iterator vft = t.dataAt.find("??_7bad_alloc@std@@6B@");
+    for (std::map<std::string, long long>::const_iterator d = t.dataAt.begin(); vft != t.dataAt.end() && d != t.dataAt.end(); ++d)
+        if (d->first.compare(0, 3, "_TI") == 0 && d->first.size() > 18 && d->first.compare(d->first.size() - 18, 18, "?AVbad_alloc@std@@") == 0) {
+            t.img.stubs.push_back(std::make_pair(std::string("ms bad_alloc vftable"), static_cast<std::uint64_t>(vft->second)));
+            t.img.stubs.push_back(std::make_pair(std::string("ms bad_alloc throw"), static_cast<std::uint64_t>(d->second)));
+            break;
+        }
     std::map<std::string, int>::const_iterator it = t.funcAt.find("main");
     if (it != t.funcAt.end() && t.img.functions[static_cast<std::size_t>(it->second)].defined) t.img.entry = it->second;
     return t.img;

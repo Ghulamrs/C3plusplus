@@ -86,6 +86,7 @@ struct Image {
     int word = 8;
     bool vaListArray = false;                // System V's va_list, an array of one tag: a call passes its address
     bool threadLocals = false;               // a thread_local is read through its wrapper or its address
+    bool microsoft = false;                  // the Microsoft ABI: long double is a double, std::bad_alloc the unit's own
     std::vector<std::pair<long long, long long> > tls;     // each thread_local's address and size: a thread's own copy
     std::vector<std::pair<std::uint64_t, unsigned> > longs;    // each x87 constant's significand and sign-exponent
     std::string refused;                    // the image could not be made at all, and why
