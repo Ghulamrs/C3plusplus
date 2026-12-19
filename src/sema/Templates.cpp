@@ -4892,6 +4892,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::string> conditionals;    // R5-g: each `?:` made, by its shape, counted once the body passes
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
     const Type *const madeClass = madeIn(s.from, s.to);
+    const Type *const initClass = madeClass != nullptr ? madeClass : bodyOwner_;     // a mem-initializer's: an ordinary class's member template's is its own
     const auto staticOfBound = [&](syntax::NodeId call) {
         const std::string &f = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
         return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
@@ -5471,7 +5472,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
-                const Member *m = madeClass != nullptr && madeClass->isStructOrUnion() ? madeClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
+                const Member *m = initClass != nullptr && initClass->isStructOrUnion() ? initClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
                 // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too by a default
                 // taking no defaults, an implicit one's member zeroed first ([dcl.init]/8, recorded as the replay's `zeroed`)
@@ -5520,18 +5521,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                    p_.syntaxTree_.node(a).kind == Kind::Name && r->second.what == Parser::Resolved::Local &&
                                    lt->unqualified() == m->type->referent()->unqualified() && (!lt->isConst() || m->type->referent()->isConst());
                 // R5 (m8r5k31): a base's `: B<T>(args)`, its constructor chosen as the replay's (basesBuilt)
-                const bool baseEntry = m == nullptr && madeClass != nullptr && !madeClass->hasVirtualBase() && n.count >= 1 &&
-                                       std::string(memInitShape(id, madeClass)) == "a base by its constructor";
+                const bool baseEntry = m == nullptr && initClass != nullptr && !initClass->hasVirtualBase() && n.count >= 1 &&
+                                       std::string(memInitShape(id, initClass)) == "a base by its constructor";
                 // or a class no constructor builds, `: m()` its bytes zeroed as the lowering's memberInits zeroes them
                 const bool zeroedClass = u != nullptr && n.count == 0 && u->isStructOrUnion() && p_.constructedClass(*m) == nullptr;
                 const bool scalar = built || copied || fromMember || bound || baseEntry || zeroedClass ||
                                     (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
-                for (std::size_t q = 0; scalar && q < madeClass->members().size(); q++)
-                    own = own || p_.memberInit_.count(madeClass->tag() + "::" + madeClass->members()[q].name) != 0;
+                for (std::size_t q = 0; scalar && q < initClass->members().size(); q++)
+                    own = own || p_.memberInit_.count(initClass->tag() + "::" + initClass->members()[q].name) != 0;
                 if (baseEntry && !own) continue;
                 if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
-                return std::string("a 'meminit' in the body; ") + memInitShape(id, madeClass) + (own ? ", beside a member's own initialiser" : "");
+                return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (own ? ", beside a member's own initialiser" : "");
             }
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
             case Kind::Typedef: continue;     // `typedef typename D::rep rep;`: its uses carry the read's type, the lowering lays nothing
@@ -7878,8 +7879,9 @@ bool Templates::heldBody(const std::string &symbol) const {
 // class's default constructor - here one taking nothing, public; what is not that replays the body. Keyed as memberBuilt_.
 std::string Templates::membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
                                     const Substituted &s, std::vector<std::string> *pads) {
-    const Type *const read = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : nullptr;     // the class read
     const Type *const cls = p_.lookup_.findTypedef(body.tag);
+    // the class read: an ordinary class's member template was read in the class itself
+    const Type *const read = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : cls;
     if (cls == nullptr || body.key != Parser::constructorKey(body.tag)) return std::string();
     const syntax::Tree &st = p_.syntaxTree_;
     const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
@@ -11722,7 +11724,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!made->returns.empty())     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
         return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
-    const Type *own = !s.to.empty() ? boundTo(s.to.back()) : nullptr;
+    const Type *own = bodyOwner_ != nullptr ? bodyOwner_ : !s.to.empty() ? boundTo(s.to.back()) : nullptr;     // an ordinary class's: itself
     for (std::size_t q = 0; q < requests.size(); q++)
         if (ownMemberTemplates(requests[q]) == nullptr &&
             (own == nullptr || !own->isStructOrUnion() || classDeclares(own, p_.syntaxTree_.text(p_.syntaxTree_.child(requests[q], 0)))))
