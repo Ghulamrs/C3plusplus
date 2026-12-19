@@ -507,8 +507,7 @@ public:
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     // How a set is ranked: `nulls`, which arguments are a literal 0; converting, another class's object goes to the constructors;
     // losersBuilt, a loser a converting constructor makes viable needs no slot; ownLoser, one over its own class gets one;
-    // templatesMade, a constructor template's instance is ranked as made; copies, a trivially copied class lvalue binds a by-value parameter;
-    // builtWinner, a winner a converting constructor makes viable is taken, its temporaries recorded by the caller.
+    // templatesMade, a constructor template's instance is ranked as made; copies, a trivially copied class lvalue binds a by-value parameter.
     struct Ranking {
         const std::vector<bool> *nulls;
         bool converting, losersBuilt, ownLoser, templatesMade, defaults, copies, builtWinner;
@@ -521,7 +520,7 @@ public:
         Ranking withTemplatesMade(bool made) const { Ranking r = *this; r.templatesMade = made; return r; }
         Ranking withCopies(bool c) const { Ranking r = *this; r.copies = c; return r; }
         Ranking withDefaults() const { Ranking r = *this; r.defaults = true; return r; }     // R5: a candidate past the given by its defaults
-        Ranking withBuiltWinner() const { Ranking r = *this; r.builtWinner = true; return r; }     // the winner's converted arguments recorded
+        Ranking withBuiltWinner() const { Ranking r = *this; r.builtWinner = true; return r; }     // a winner a converting constructor makes viable, its temporaries the caller's
     };
     std::string rankedBest(const std::vector<std::size_t> &set, const std::vector<const Type *> &argTypes, const std::string &what,
                            std::size_t *chosen, const Ranking &how = Ranking());     // Overload::bestViable, or why not
