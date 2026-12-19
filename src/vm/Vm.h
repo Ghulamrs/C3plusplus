@@ -14,7 +14,7 @@
 
 namespace vm {
 
-const long long kMemory = 64LL * 1024 * 1024, kStack = 8LL * 1024 * 1024, kMaxSteps = 50LL * 1000 * 1000;
+const long long kMemory = 64LL * 1024 * 1024, kStack = 8LL * 1024 * 1024, kMaxSteps = 4000LL * 1000 * 1000;
 // A function's address: kFuncBase + 16 x its index, never in memory, its low bit clear as Itanium's member pointers need.
 const std::uint64_t kFuncBase = 0x7f000000ULL;
 inline std::uint64_t funcAddress(int index) { return kFuncBase + 16ULL * static_cast<std::uint64_t>(index); }
