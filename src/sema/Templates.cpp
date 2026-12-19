@@ -3635,6 +3635,7 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
         return false;
     if (value) return valuePlaced(id, u, deletes);
     std::vector<const Type *> argTypes;
+    std::vector<std::size_t> moved;
     const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, id, 1);
     const Signature *c = nullptr;
     // R5-c step 27: `T(std::move(v))`, a chosen call returning `T &&` - an xvalue of T, built by its move constructor (movedConstructor).
@@ -3643,9 +3644,17 @@ bool Templates::boundPlaced(syntax::NodeId id, const Substituted &s, const std::
     if (xr != nullptr && xr->isRValueReference() && xr->referent() == u) {     // a const xvalue's copy replays
         const bool trivial = p_.classes_.copyConstructorOf(u) == nullptr && p_.classes_.moveConstructorOf(u) == nullptr;
         if (!trivial && !movedConstructor(u, &c).empty()) return false;
-    } else if (!callArgTypes(id, s, &calls, &argTypes, 1).empty() ||
-               ((c = constCopy(u, argTypes)) == nullptr && !constructorFor(u, argTypes, "a placement new", &c, Ranking::over(&zeros)).empty())) {
-        return false;     // a const lvalue of T: its copy constructor, no template's trial (vector's `new (p) T(v)` of a pair)
+    } else if (!callArgTypes(id, s, &calls, &argTypes, 1, false, &moved).empty()) {
+        return false;
+    } else if ((c = constCopy(u, argTypes)) == nullptr) {     // a const lvalue of T: its copy constructor, no template's trial (vector's `new (p) T(v)` of a pair)
+        // `new (p) thread(f)`: T's constructor template made for the value first, as the replay's newExpression makes it
+        const Type *given = argTypes.size() == 1 ? (argTypes[0]->isReference() ? argTypes[0]->referent() : argTypes[0])->unqualified() : nullptr;
+        const bool made = returnsConverted_ != nullptr && given != nullptr && given != u && given->isStructOrUnion() &&
+                          templateDeduces(Parser::constructorKey(u->tag()), argTypes);
+        if (!moved.empty() && !made) return false;     // another class's xvalue: bound by a made template's `F &&` alone
+        if (made) instantiateConstructorTemplates(u, argTypes, p_.syntaxTree_.node(id).loc);
+        if (!constructorFor(u, argTypes, "a placement new", &c, Ranking::over(&zeros).withTemplatesMade(made).withMoved(&moved)).empty()) return false;
+        if (!moved.empty() && (c == nullptr || !c->fromTemplate || c->params.size() != 1 || !c->params[0]->isRValueReference())) return false;
     }
     Deleted d;
     d.made = u, d.placed = true, d.bytes = c == nullptr;
