@@ -4920,7 +4920,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     const auto resultOf = [&](syntax::NodeId member) {     // `f().m`'s `f()`, past parentheses
         syntax::NodeId o = p_.syntaxTree_.node(member).count == 1 ? p_.syntaxTree_.child(member, 0) : syntax::NodeId();
         while (o.valid() && p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
-        const bool element = o.valid() && p_.syntaxTree_.node(o).kind == Kind::Subscript && needing_ != nullptr && overReadObject(o, s) != nullptr;
+        const bool element = o.valid() && p_.syntaxTree_.node(o).kind == Kind::Subscript &&
+                             ((needing_ != nullptr && overReadObject(o, s) != nullptr) ||     // `r.v[i].m`: the operator[] memberOperand's
+                              (p_.syntaxTree_.node(o).count == 2 && p_.resolutions_.count(o.v) == 0 && memberOperand(p_.syntaxTree_.child(o, 0), s) != nullptr));
         return o.valid() && (p_.syntaxTree_.node(o).kind == Kind::Call || element) ? o : syntax::NodeId();
     };
     const auto resultMember = [&](syntax::NodeId at) {     // `s[j].label`: a data member of resultOf's object, by `.`
