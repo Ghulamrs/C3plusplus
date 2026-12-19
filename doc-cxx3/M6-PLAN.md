@@ -6114,3 +6114,13 @@ __acrt_iob_func, _purecall, set_terminate, new handlers, __tls_init once a threa
 destructor during unwinding and on leaving a noexcept function) (m8-vm10, m8-vm11, doc-cxx3/M8-PLAN-vm.md); x86_64-linux
 unchanged at 1,175 of 1,176, differ 0. src/ir: cl's most-derived flag on a static object's constructor (m8-irvb).
 Pre-gate: identical only those 15 rows; census falling back 2,135. winpass 41/16/16 minutes. wave-expected emptied.
+
+**m8-w96's wave landed, 2026-12-19 - M8.7 and M8.8 closed** (gate m8w96g at 4cac97da against main 64d43f2c: 40 passed,
+0 failed; the first run's two Windows failures, winpass0's gnu shard 1 capped at 25 minutes and names stopped by its
+alarm, were winride's load under Defender, not answers - both re-run with -k on 2026-12-19, 49 minutes). `-run` (M8.7):
+x86_64-windows 1,145 of 1,149 runnable, x86_64-linux 1,176 of 1,177, wrong 0 on both - catchret's parent read from its
+catchswitch or cleanupret, Microsoft RTTI (__RTtypeid, __RTCastToVoid, __RTDynamicCast single inheritance), the CRT and
+Win32 natives left; open question 1 decided and M8.7's closing measures (m8-vm12, doc-cxx3/M8-PLAN-vm.md). `--health`
+(M8.8): open question 4 decided (the first recorded numbers are the baseline) and M8.8 closed against its row, the
+parser-owned items owed, not blocking (m8-health10, doc-cxx3/M8-PLAN-health.md). Pre-gate: identical 0 differ on four
+targets plain and subst; census falling back 2,135.
