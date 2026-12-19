@@ -3510,7 +3510,8 @@ ExprPtr Parser::noteKeywordForm(syntax::Kind kind, KeywordForm f) {
         if (const Num *folded = dynamic_cast<const Num *>(f.e.get()))
             keywordValues_[f.e->syntax().v] = std::make_pair(folded->value(), folded->type());
     if (kind == syntax::Kind::Sizeof && pendingSizeof_ != nullptr) sizeofTypes_[f.e->syntax().v] = pendingSizeof_;
-    if (kind == syntax::Kind::Sizeof) pendingSizeof_ = nullptr;
+    if (kind == syntax::Kind::Sizeof && pendingPackSized_) packSized_.insert(f.e->syntax().v);
+    if (kind == syntax::Kind::Sizeof) pendingSizeof_ = nullptr, pendingPackSized_ = false;
     if (kind == syntax::Kind::Cast) noteTemporarySlot(f.e.get());    // `static_cast<T>(v)` through T's converting constructor
     // A named cast to a scalar or a class is the conversion it names; one to a reference is a glvalue, left unrecorded.
     // A member pointer's operand is often `&C::m`, so only a reference type-id, `&>`, leaves one unrecorded.
@@ -3779,6 +3780,9 @@ ExprPtr Parser::unaryNode() {
             src_.fail(peek().pos, "'" + peek().text + "' is not a parameter "
                                   "pack");
         const long long n = static_cast<long long>(pack->second.types.size());
+        // A read for one length of the pack counts its members; a pattern's one stand-in is no count.
+        pendingPackSized_ = patternBody_;
+        for (const Type *m : pack->second.types) pendingPackSized_ = pendingPackSized_ && (TypeTable::isPackMember(m) || !dependentType(m));
         at_++;
         expect(")");
         (void)spos;

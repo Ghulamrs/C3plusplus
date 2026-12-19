@@ -5559,6 +5559,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     evaluated = evaluated || k == Kind::Call || k == Kind::New || k == Kind::Lambda || k == Kind::Other;
                     for (std::uint32_t c = 0; c < p_.syntaxTree_.node(o).count; c++) in.push_back(p_.syntaxTree_.child(o, c));
                 }
+                if (p_.packSized_.count(id.v) != 0 && p_.keywordValues_.count(id.v) != 0) continue;     // `sizeof...(Args)`, counted by its length's read
                 if (t.compare(0, 6, "sizeof") != 0 || t.compare(0, 9, "sizeof...") == 0 || evaluated)
                     return std::string("a 'sizeof' in the body") + literalShape(id) + (evaluated ? ", over a call, `new` or lambda" : "");
                 if (p_.sizeofTypes_.count(id.v) == 0 && p_.keywordValues_.count(id.v) != 0) continue;

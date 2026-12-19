@@ -456,3 +456,5 @@ template-subst-plain-class-constructor-template x86_64-linux 2 member template: 
 template-subst-plain-class-constructor-template x86_64-windows 2 member template: substituted with no replay
 template-subst-plain-member-own-pack x86_64-linux 3 member template: substituted with no replay
 template-subst-plain-member-own-pack x86_64-windows 3 member template: substituted with no replay
+template-subst-sizeof-pack-length x86_64-linux 3 member template: substituted with no replay
+template-subst-sizeof-pack-length x86_64-windows 3 member template: substituted with no replay
