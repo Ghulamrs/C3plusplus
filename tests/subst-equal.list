@@ -206,3 +206,4 @@ template-subst-plain-member-own-pack
 template-subst-sizeof-pack-length
 template-subst-new-copied-cast
 template-subst-emplace-constructor-template
+template-subst-local-elided-call

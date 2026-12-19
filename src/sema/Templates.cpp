@@ -5081,9 +5081,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
             const bool array = by != nullptr && by->isArray();
             while (by != nullptr && by->isArray()) by = by->pointee();
+            // `const std::vector<int> s = succBlocks(b);`: the read built the local as the call's result ([class.copy]/31), as Typer::elidedInto asks
+            const std::unordered_map<std::uint32_t, Parser::CallSlots>::const_iterator slots =
+                n.kind == Kind::Var && n.count == 1 ? p_.callSlots_.find(p_.syntaxTree_.child(id, 0).v) : p_.callSlots_.end();
+            const bool readElided = by != nullptr && !array && by->unqualified()->isStructOrUnion() && !p_.dependentType(by) && slots != p_.callSlots_.end() &&
+                                    p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).kind == Kind::Call && p_.declaredLocals_.count(id.v) != 0 &&
+                                    slots->second.result != 0 && slots->second.result == p_.declaredLocals_.at(id.v).offset;
             // R5 step 32: a class the read named itself (`std::string s;` under T = a class): its constructor and destructor are the read's.
             // R5-e: one over the parameters (`T x(a)`, `Vec<T> out;`) is built by the constructor the binding chooses (ownedLocal, below).
-            if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second))) {
+            if (readElided) {
+                elided.push_back(id.v);
+            } else if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second))) {
                 const auto dl = p_.declaredLocals_.find(id.v);
                 const bool param = dl != p_.declaredLocals_.end() && dl->second.isParameter;
                 const std::string why = dl == p_.declaredLocals_.end() ? std::string("a declarator the read recorded no local for")
