@@ -163,12 +163,17 @@ template-subst-member-template-nrvo | LNK2005: std::exception defined here and i
 template-subst-member-to-requested-call | ml64 A2043: a name longer than ml64 takes
 template-subst-member-typedef-cast | LNK2005: std::exception defined here and in libvcruntime
 template-subst-member-value-initialised | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-vector-element-assign | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-vector-element-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-defaultargs | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-member-copy | LNK2005: std::exception defined here and in libvcruntime
 template-subst-meminit-moved-pairkey | ml64 A2043: a name longer than ml64 takes
 template-subst-meminit-pair-copy | LNK2005: std::exception defined here and in libvcruntime
 template-subst-movepod | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nested-member-argument | ml64 A2042: a statement too complex for ml64
 template-subst-nested-pair-key | ml64 A2043: a name longer than ml64 takes
+template-subst-new-converted-argument | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nondep-template-call | ml64 A2042: a statement too complex for ml64
 template-subst-nondependent-arrow-used | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-class-object | LNK2005: std::exception defined here and in libvcruntime
 template-subst-nondependent-operator-used | LNK2005: std::exception defined here and in libvcruntime
@@ -181,6 +186,7 @@ template-subst-pointer-class-args | LNK2005: std::exception defined here and in 
 template-subst-pointer-prvalue-push | LNK2005: std::exception defined here and in libvcruntime
 template-subst-pointer-ref-args | LNK2005: std::exception defined here and in libvcruntime
 template-subst-push-back-unchosen-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-bound-member | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-converted | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-dependent | LNK2005: std::exception defined here and in libvcruntime
 template-subst-range-for-member | LNK2005: std::exception defined here and in libvcruntime
