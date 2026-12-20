@@ -742,10 +742,12 @@ void MasmCodeGen::writeDebug(const std::vector<DwarfFunction> &fns,
 
 void MasmSpelling::globl(const std::string &name) { exported_.insert(name); }
 
-// A function's own name, or a second label in it, is covered by the COMDAT
-// functionBegin opened.
+// A function's own name, or a second label in it, is covered by the COMDAT functionBegin opened. With no COMDAT
+// (ml64) a read-only object, a vftable say, stays its object's own as a mergeable function does; one that can change
+// stays exported, since two copies of it would no longer be one object.
 void MasmSpelling::weakDefinition(const std::string &name) {
-    if (!comdat_ || seg_ == Code) return;
+    if (seg_ == Code) return;
+    if (!comdat_) { if (seg_ == Const) exported_.erase(name); return; }
     flushPending();
     closeDataBlock();
     pendingComdat_ = name;
