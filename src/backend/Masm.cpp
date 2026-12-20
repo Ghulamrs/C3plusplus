@@ -404,8 +404,9 @@ void MasmSpelling::defLabel(const std::string &l) {
     pending_ = mangle(l);
 }
 
-// `mergeable` is what a COMDAT would be told, and ml64 has no directive that
-// reaches the COMDAT bit - see CoffSpelling, which exists for that reason.
+// `mergeable` is what a COMDAT would be told, and ml64 has no directive that reaches the COMDAT bit (CoffSpelling
+// exists for that reason): there such a function stays its object's own, as every object that uses it defines it,
+// and one exported would be defined twice at the link, std::exception's members by this object and by the CRT.
 void MasmSpelling::functionBegin(const std::string &name, bool exported,
                                  bool mergeable) {
     inFunction_ = true;
@@ -413,7 +414,7 @@ void MasmSpelling::functionBegin(const std::string &name, bool exported,
     lastLocFile_ = lastLocLine_ = 0;
     linesRun_.clear();
     defined_.insert(name);
-    if (exported) exported_.insert(name);
+    if (exported && (comdat_ || !mergeable)) exported_.insert(name);
     flushPending();
     closeDataBlock();
     if (seg_ != Code) { o_ += "\n.CODE\n"; seg_ = Code; }
