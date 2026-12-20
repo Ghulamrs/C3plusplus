@@ -95,6 +95,15 @@ whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
         [ "$n" -ge "${rec:-0}" ] || echo "    $what $n is below the ceiling of $rec: record again (SUBST_RECORD=1 sh tests/subst.sh census)"
     done > "$OUT/net.verdict"
     cat "$OUT/net.verdict"; bad=$((bad + $(grep -c '^FAIL' "$OUT/net.verdict")))
+    # Every function body the replay makes says why: in each unit the function door's reasons sum to its functions=.
+    for f in "$OUT"/*.census; do
+        tr -d '\r' < "$f" | awk -v u="$(basename "$f" .census)" '
+            /^-check=templates replay \([0-9]*\): replayed: / { n = $3; gsub(/[^0-9]/, "", n); r += n }
+            /^-check=templates falling back=/ { for (i = 1; i <= NF; i++) if ($i ~ /^functions=/) { split($i, kv, "="); fn = kv[2] } }
+            END { if (r + 0 != fn + 0) printf "FAIL census: %s: %d function bodies replayed, %d with a reason\n", u, fn, r }'
+    done > "$OUT/reasons.verdict"
+    head -10 "$OUT/reasons.verdict"; bad=$((bad + $(grep -c '^FAIL' "$OUT/reasons.verdict")))
+    echo "subst.sh census: $(grep -c '^FAIL' "$OUT/reasons.verdict") units replay a function body with no reason"
     # The probes, on M8.2's census (2026-11-19, decision ii): what substitutes with no replay, and beside one under the check;
     # each refused shape replayed with its reason.
     for p in template-subst template-subst-refused template-subst-call template-subst-depcall template-subst-deduce template-subst-order template-subst-ref template-subst-arg template-subst-class template-subst-adl template-subst-nest template-subst-classarg template-subst-value template-subst-nontype template-subst-bound template-subst-fwd template-subst-fwdclass template-subst-cast template-subst-castptr template-subst-spec template-subst-member template-subst-plain template-subst-mcall template-subst-assign value-init-member-defaults-template; do for how in plain check g; do

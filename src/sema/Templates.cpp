@@ -821,7 +821,7 @@ static bool scalarArray(const Type *t) { return t->isArray() && t->pointee()->un
 bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const Specialization sp = specializations_[i];     // a copy: a request below may grow specializations_
     if (sp.explicitly) return *why = "replayed: an explicit specialization", false;
-    if (replayed_.count(sp.symbol) != 0) return replayCensus_[*why = "replayed: its made body is outside the lowering"]++, false;
+    if (replayed_.count(sp.symbol) != 0) return *why = "replayed: its made body is outside the lowering", false;
     const std::size_t at = readAt(sp);
     if (at != sp.start) {     // a type pack: its length's read, made at need
         const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(sp.name);
@@ -8552,6 +8552,7 @@ void Templates::instantiatePending() {
             struct AskedBack { Templates *t; Trials *was; ~AskedBack() { t->asked_ = was; } } askedBack = { this, asked_ };
             asked_ = &asked;
             // M8.2: a function specialization built from its template's body read at the declaration, under its binding.
+            std::string unmade;     // why the function door replays this body, said where the replay is counted
             if (!specializations_[i].isClass && substitute_) {
                 std::string why;
                 Binding b;
@@ -8560,6 +8561,7 @@ void Templates::instantiatePending() {
                 if (instantiate(i, b, &why)) { count(BySubstitution); continue; }
                 substCensus_[why]++;
                 if (why.compare(0, 8, "covered:") != 0) {
+                    unmade = why;
                     if (readBody_.count(specializations_[i].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(specializations_[i].start), "function", why);
                     else bodyKinds["unread|function"]++;
                 }
@@ -8664,6 +8666,7 @@ void Templates::instantiatePending() {
                     p_.frameLog_ = logBack.was;
                 } else {
                     if (bound != bound_.end()) replayCensus_[checkBodies_ ? skip : "replayed: " + skip]++;
+                    else if (!unmade.empty() && !checkBodies_) replayCensus_[unmade]++;
                     reentered("jump: a function body");
                     std::vector<std::pair<std::string, std::size_t> > seen, *const seenOuter = p_.usesSeen_;
                     if (bound != bound_.end() && checkBodies_) p_.usesSeen_ = &seen;
