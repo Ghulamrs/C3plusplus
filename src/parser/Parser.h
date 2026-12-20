@@ -966,6 +966,7 @@ private:
     // And the constructor that built it, by node: its symbol, its type with `T *` first, and whether `T()` zeroed first.
     struct TemporaryBuilt { std::string symbol; const Type *signature; bool zeroFirst; };
     std::unordered_map<std::uint32_t, TemporaryBuilt> temporaryBuilt_;
+    std::unordered_map<std::uint32_t, syntax::NodeId> temporaryGroups_;     // a built temporary's defaults, by its node: a made body's too
     // A temporary's constructor's defaults, by its slot until its node is noted: then memberDefaults_' "function|^$tmp:<node>".
     std::unordered_map<int, syntax::NodeId> temporaryDefaults_;
     std::string defaultsOwner_;     // the function whose call applyDefaults is completing, while currentFunction_ is hidden
@@ -1056,8 +1057,10 @@ private:
             const TemporaryBuilt b = { resolvedTable_[built].symbol, resolvedTable_[built].type, zeroed != nullptr };
             temporaryBuilt_[e->syntax().v] = b;
             const std::unordered_map<int, syntax::NodeId>::const_iterator d = temporaryDefaults_.find(tmp->offset());
-            if (d != temporaryDefaults_.end() && d->second.valid())
+            if (d != temporaryDefaults_.end() && d->second.valid()) {
                 memberDefaults_[(currentFunction_.empty() ? defaultsOwner_ : currentFunction_) + "|^$tmp:" + std::to_string(e->syntax().v)] = d->second;
+                temporaryGroups_[e->syntax().v] = d->second;
+            }
         }
     }
     bool variadicBody_ = false;

@@ -7817,6 +7817,18 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
         if (d != defaultsRead_.end() && d->second.group.valid() && p_.syntaxTree_.node(syntax::NodeId(c->first)).kind == syntax::Kind::Cast)
             p_.memberDefaults_[sp.symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group, defaultsWithin(d->second, sp.symbol);
     }
+    // `id_ = Id(n);`, a prvalue the read built whole: its defaults the read's, and those of a temporary within them.
+    const std::map<std::size_t, syntax::NodeId>::const_iterator body = readBody_.find(readAt(sp));
+    std::vector<syntax::NodeId> within;
+    if (body != readBody_.end()) within.push_back(body->second);
+    while (!within.empty()) {
+        const syntax::NodeId n = within.back();
+        within.pop_back();
+        const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator g = p_.temporaryGroups_.find(n.v);
+        if (g != p_.temporaryGroups_.end() && p_.memberDefaults_.insert(std::make_pair(sp.symbol + "|^$tmp:" + std::to_string(n.v), g->second)).second)
+            within.push_back(g->second);
+        for (std::uint32_t i = 0; i < p_.syntaxTree_.node(n).count; i++) within.push_back(p_.syntaxTree_.child(n, i));
+    }
     for (std::map<std::uint32_t, Deleted>::const_iterator n = b != bound_.end() ? b->second.deletes.begin() : std::map<std::uint32_t, Deleted>::const_iterator();
          b != bound_.end() && n != b->second.deletes.end(); ++n)     // a value-initialised placement new's defaults (Lowering::newExpression)
         if (n->second.defaulted != static_cast<std::size_t>(-1))

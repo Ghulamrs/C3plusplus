@@ -482,3 +482,7 @@ template-subst-nested-deduced-operators x86_64-linux 3 substituted with no repla
 template-subst-nested-deduced-operators x86_64-windows 3 substituted with no replay
 template-subst-scalar-from-class-result x86_64-linux 1 member template: substituted with no replay
 template-subst-scalar-from-class-result x86_64-windows 1 member template: substituted with no replay
+template-subst-assign-prvalue-defaults x86_64-linux 1 member: substituted with no replay
+template-subst-assign-prvalue-defaults x86_64-windows 1 member: substituted with no replay
+template-subst-assign-prvalue-defaults x86_64-linux 1 substituted with no replay
+template-subst-assign-prvalue-defaults x86_64-windows 1 substituted with no replay
