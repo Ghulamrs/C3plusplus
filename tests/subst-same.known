@@ -1,29 +1,29 @@
 # Sources whose code under -templates=subst is not the default mode's, or that one mode alone refuses: tests/subst.sh same
 # holds the set to exactly these. A line goes when its difference is mended; none is added without its reason.
 algorithm-upper-bound | at -O2 for Windows only: the same functions, optimized apart
-g1-d5bb500d-1 | a review probe, not yet examined: refused in the default mode only
-g1-d5bb500d-min-4 | a review probe, not yet examined: refused in the default mode only
+g1-d5bb500d-1 | older than R5: refused in the default mode only; the substitution prints a wrong count, the older fault of a member template overloaded on const alone, which both modes choose for a plain object as for a const one
+g1-d5bb500d-min-4 | older than R5: refused in the default mode only
 g1-f54f6091-3 | older than R5: the default mode emits no main for this program
 g1-f54f6091-min-3 | older than R5: the default mode emits no main for this program
-g2-1269674b-2 | a review probe, not yet examined: the code differs
+g2-1269674b-2 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g2-8d3b333d-2 | older than R5: refused in the default mode only
 g2-8d3b333d-min-2 | older than R5: refused in the default mode only
 g2-9cedeb25-4 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g2-9cedeb25-5 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g2-9cedeb25-min-4 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
-g3-78e23814-2 | a review probe, not yet examined: the code differs
+g3-78e23814-2 | at -O2 only: the same functions, optimized apart
 g3-81224310-min-2 | older than R5: refused in the default mode only
-g3-b0286b84-2 | a review probe, not yet examined: the code differs
-g3-b0286b84-3 | a review probe, not yet examined: the code differs
-g3-b0286b84-min-1 | a review probe, not yet examined: the code differs
-g3-b10d09d9-1 | a review probe, not yet examined: the code differs
-g3-b10d09d9-2 | a review probe, not yet examined: the code differs
-g3-b10d09d9-min-1 | a review probe, not yet examined: the code differs
+g3-b0286b84-2 | the same results; the default mode builds make's returned temporary and copies it out, where the substitution builds it in place: an elision [class.copy]/31 allows either way
+g3-b0286b84-3 | at -O2 only: the same functions, optimized apart
+g3-b0286b84-min-1 | the same results; the default mode builds make's returned temporary and copies it out, where the substitution builds it in place: an elision [class.copy]/31 allows either way
+g3-b10d09d9-1 | the same results; the default mode builds make_pair's returned temporary and moves it out, where the substitution builds it in place: an elision [class.copy]/31 allows either way
+g3-b10d09d9-2 | at -O2 only: the same functions, optimized apart
+g3-b10d09d9-min-1 | the same results; the default mode builds make_pair's returned temporary and moves it out, where the substitution builds it in place: an elision [class.copy]/31 allows either way
 g3-c06f2f45-1 | older than R5: new T(a) chooses another constructor under substitution
 g3-c06f2f45-min-1 | older than R5: new T(a) chooses another constructor under substitution
-g3-d39c126f-1 | a review probe, not yet examined: the code differs
-g3-d39c126f-2 | a review probe, not yet examined: the code differs
-g3-d39c126f-min-1 | a review probe, not yet examined: the code differs
+g3-d39c126f-1 | the default mode emits three duration_cast specializations no code calls; the substitution emits none
+g3-d39c126f-2 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
+g3-d39c126f-min-1 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g3-de932c6b-min-1 | older than R5: refused in the default mode only
 library-cppparse-pieces | at -O2 only: the same functions, optimized apart
 thread-sleep-yield | the default mode emits two duration_cast specializations no code calls; the substitution emits neither
