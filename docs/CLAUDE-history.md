@@ -15621,3 +15621,27 @@ things M8.6 deletes. The owner's sixth decision of the restart made the count a 
   parameter to a parameter, or the read's door.
 - **What must not change**: no emitted byte with or without the flag (identical.sh), no `.templates` record (the lines
   print only under the flag), and the counters add no token index and no jump of their own.
+
+## cppparse 6.1.50 built by cxx3 for Windows, and three outputs equal to cl's build, 2026-12-20
+
+Lane cx-cpprun, base fb2b5582, cppparse d43f99b (`git archive HEAD` of the user's folder, never edited).
+
+- **The measure**: cppparse.exe's 62 units (cppparse/*/*.cpp and analyzer/report, the vcxproj's list) compiled by cxx3
+  `-arch x86_64-windows -O2 -DNDEBUG` on Linux, linked on winride by the project's LINK with libcmt, libcpmt, libucrt,
+  libvcruntime, kernel32, legacy_stdio_definitions and oldnames; `cppparse.exe --stdout` on sample.cpp, VectorTest.cpp
+  and MatrixTest.cpp prints 7,902, 18,007 and 46,359 bytes, `fc /b` equal to cl /O2 /EHsc /MT's build of the same
+  sources, stderr empty on both. libcpp/ and runtime/ are not cppparse.exe's (libcpp is its own iostream; cxx3 brings
+  its own library).
+- **Two cxx3 gaps closed, each with a case**: `std::uppercase`, `nouppercase`, `showbase`, `noshowbase` and the two
+  `ios_base` flags (stream-uppercase-showbase; its .expected is clang 19's on winride at `-std=c++14`, because the
+  MSVC STL there refuses C++11); a cv-qualifier after the type name it qualifies, `L const *p`, `S const &s`, which
+  `specifiers()` read nowhere (cv-after-type-name).
+- **Outside the tree** (boxkit/cx-cppparse-shim): a prelude giving cppparse's platform/ headers its __config macros
+  (`__cppparse_int64`, `__cppparse_uint64`, `__cppparse_noreturn` as `[[noreturn]]`, `__cppparse_align(n)` as
+  `alignas(n)`), shims put before `-Iplatform`, `volatile` defined away around platform/windows.h, and the two
+  interlocked functions (cppparse's runtime/ supplies them to its own build) under one std::mutex.
+- **Left, named**: a pointer to volatile (`long volatile *`, refused by name - the qualifier is not in the type
+  system), which is why the shim drops it; `::operator new(n)` (refused by name at ParserExpr.cpp's "'::' alone"), and
+  the plain `operator new(size_t)`/`operator delete(void *)` family, which [basic.stc.dynamic]/2 declares implicitly in
+  every unit and cxx3 does not (declaring them in <new> instead trips [except.spec]/3 on a user's `throw(std::bad_alloc)`
+  definition, which clang lets through for these functions alone).

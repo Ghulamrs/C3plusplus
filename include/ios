@@ -30,6 +30,8 @@ public:
     static const int fixed      = 1;
     static const int scientific = 2;
     static const int floatfield = 3;
+    static const int uppercase  = 4;
+    static const int showbase   = 8;
     static const int dec        = 10 << 8;
     static const int hex        = 16 << 8;
     static const int oct        = 8 << 8;

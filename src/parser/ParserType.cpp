@@ -2238,6 +2238,12 @@ const Type *Parser::specifiers(StorageClass *storage, Qualifiers *quals) {
     Qualifiers discard;
     if (quals == nullptr) quals = &discard;
     const Type *t = unqualifiedSpecifiers(storage, quals);
+    // [dcl.type]/1: a cv-qualifier may follow the type it qualifies - `L const *p`, `S const &s`.
+    for (;;) {
+        if (consume("const")) quals->isConst = true;
+        else if (consume("volatile")) quals->isVolatile = sawVolatile();
+        else break;
+    }
     if (quals->isVolatile) refuseVolatileUnderADeclarator(*storage);
     return quals->isConst ? types_.withConst(t) : t;
 }
