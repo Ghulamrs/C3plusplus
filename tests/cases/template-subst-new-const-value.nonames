@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 and D1 forms of Box's constructors and destructor beside the C2 and D2, where clang emits the C2 and D2 alone and calls them: the difference implicit-move.nonames records.

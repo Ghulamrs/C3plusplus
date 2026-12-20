@@ -113,7 +113,8 @@ TypedId Typer::node(syntax::NodeId id) {
         p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d: a static, its value in long long
         type = p_.types_.get(Kind::LongLong);
     if (n.kind == syntax::Kind::New && n.count == 1 && !binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 &&
-        p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr)     // boundClassNew's: the class made at need, the map lacks
+        p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made != nullptr &&     // boundClassNew's: the class made at need, the map lacks
+        !(type != nullptr && type->isPointer() && type->pointee()->unqualified() == p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made))
         type = p_.types_.pointerTo(p_.tmpl_.bound_.at(binding_).deletes.at(id.v).made);
     if (!binding_.empty() && isExpression(n.kind) && type != nullptr) scopedCheck(id, TypeTable::id(type));
     // A `var` is typed as declared, its `&` kept (M3b.1, M3-IR 3.8): what the lowering sizes its alloca by.
@@ -221,7 +222,9 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (heldDelete) f = NewFacts(), f.symbol = p_.tmpl_.bound_.at(binding_).deletes.at(id.v).symbol;
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).deletes.count(id.v) != 0 && (heldDelete || newFacts(id, TypedId(), f))) {     // boundDelete's
         const Templates::Deleted &d = p_.tmpl_.bound_.at(binding_).deletes.at(id.v);
-        f.made = d.made->id(), f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
+        const TypeId read = f.made.valid() ? bound(f.made) : TypeId();     // `new const T()`: the read's cv stays on the class made
+        f.made = read.valid() && p_.types_.type(read)->unqualified() == d.made ? read : d.made->id();
+        f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
         if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form
         if (!d.ctor.empty()) f.ctor = d.ctor, f.ctorSig = TypeTable::id(d.ctorSig);
         f.bytesCopied = f.bytesCopied || d.bytes;
