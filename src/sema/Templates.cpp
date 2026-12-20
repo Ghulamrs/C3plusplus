@@ -886,6 +886,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
     if (bodyReturns_ != nullptr && p_.dependentType(bodyReturns_)) bodyReturns_ = need(made.s, readReturns_).type;     // `basic_string<C>`
     bodyThis_ = -1;
+    struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
+    copiesHeld_ = &made.copies;
     int depth = 0;
     bool trailing = false;
     std::size_t bodyAt = sp.start;     // the body's `{`, where the replay's nrvoNamed reads from
@@ -4581,6 +4583,10 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
             return "a member call on a bound class over a class's prvalue by value whose move or copy constructor or destructor is not public";
         if (!use->used) p_.noteUsed(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]));
         if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+        // `t_.erase(DIt(at))`: a cast's temporary, which the replay copies by that constructor - the read of a dependent call noted none
+        const syntax::NodeId arg = p_.syntaxTree_.child(call, static_cast<std::uint32_t>(q) + 1);
+        if (copiesHeld_ != nullptr && p_.temporaryBuilt_.count(arg.v) != 0)
+            (*copiesHeld_)[arg.v] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
     }
     for (std::size_t q = 0; q < moved.size(); q++)
         if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
@@ -11873,6 +11879,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     readReturns_ = p_.lookup_.functions_[body.which].returns;
     bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
+    struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
+    copiesHeld_ = &made->copies;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
     std::vector<Passed> passes, *const outerPassed = passedHeld_;
