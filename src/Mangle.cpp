@@ -1260,6 +1260,7 @@ public:
                 type(a.type->unqualified());
                 return;
             }
+            if (a.type->isArray()) out += "$$B";   // an array type as an argument, `first<int[3]>`: `$$BY02H`, measured with clang
             type(a.type);
             return;
         }
