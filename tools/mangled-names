@@ -171,7 +171,10 @@ for pair in "x86_64-linux:x86_64-linux-gnu" \
     ( "$CXX1" -S -arch "$mine" $spell $CXX1_FLAGS "$SRC" -o "$OUT/mine.s" 2>"$OUT/mine.err"; echo $? > "$OUT/mine.rc" ) &
     EH=-fexceptions
     RTTI=-frtti
-    ( clang++ -x c++ -std=c++11 $EH $RTTI -w $HEADERS -target "$theirs" -S "$SRC" -o "$OUT/theirs.s" \
+    # A case named for a later dialect (cpp14-, cpp17-) is asked of clang in that dialect.
+    STD=c++11
+    case "$(basename "$SRC")" in cpp14-*) STD=c++14 ;; cpp17-*) STD=c++17 ;; esac
+    ( clang++ -x c++ -std=$STD $EH $RTTI -w $HEADERS -target "$theirs" -S "$SRC" -o "$OUT/theirs.s" \
         2>"$OUT/theirs.err"; echo $? > "$OUT/theirs.rc" ) &
     wait
     if [ "$(cat "$OUT/mine.rc")" != 0 ]; then
