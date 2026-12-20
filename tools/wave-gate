@@ -33,7 +33,7 @@
 # judges' files at the Mac's HEAD are the gated commit's - one changed after the run fails it. census: tools/ssa-census
 # -arch tms6747 at -O2 (outside=), its own status the verdict (N1; no walker to count since M6d). release:
 # tools/c6747/release-check-box.py on the Windows box (N5). ssa1/ssa2: tests/ssa.sh at SSA_LEVEL 1, 2; run2: run.sh -O2.
-# subst: tests/subst.sh, -templates=subst against off (R109). declines: tools/c6x-declines --check, the count only down (R108, Q5). asm<L>: tests/asm6x.sh at -O<L>, -O1 included. selfc: stage 0 compiles every
+# subst, subst2, subst3: tests/subst.sh's steps in three parts, -templates=subst against off (R109). declines: tools/c6x-declines --check, the count only down (R108, Q5). asm<L>: tests/asm6x.sh at -O<L>, -O1 included. selfc: stage 0 compiles every
 # src/*.cpp. run1/winpass1: the x86 cases at -O1. cdb wants the LINK a winpass builds (winout-tools).
 # **sim: tests/tms6747.sh -O2 with SIM=1** (asm6x, lnk6x, sim6747; RTS6x on Linux, TI's rts6740 on Windows), the six shards, in every wave gate -
 # the user's decision on the M6c review's Q4, 2026-11-15: the Linux time is accepted.
@@ -49,7 +49,7 @@
 # runs, and is reported, only under `-a mfixed`.
 set -u
 # step=box, in the report's order. linux | windows | mac | split (shards 1-3 Linux, 4-6 Windows) | idle (either)
-BOXTAB="build=linux static=linux gdb=linux run1=linux run2=linux maketest=linux ssa1=linux ssa2=linux subst=linux
+BOXTAB="build=linux static=linux gdb=linux run1=linux run2=linux maketest=linux ssa1=linux ssa2=linux subst=linux subst2=linux subst3=linux
  selfc=linux fixed0=linux fixed2=linux identical=linux identlnx=linux identwin=linux identa64=linux emit=linux
  wbuild=windows winpass0=windows winpass1=windows winpass2=windows cdb=windows wselfc=windows names=windows
  overload=windows winstruct=windows release=windows wfixed0=windows wfixed2=windows
@@ -74,7 +74,7 @@ while :; do
 done'
 # steps that write one folder of the tree (tests/out-run, out-tms6747, out-asm6x, winout) never overlap; winpass*,
 # cdb and wfixed* share winout-tools (each winpass job and wfixed rebuild its masm and LINK, cdb links with it)
-fam() { case $1 in run1|run2|maketest|subst|ssa1|ssa2) echo run;; tms*|sim*) echo tms;; asm*) echo asm;;
+fam() { case $1 in run1|run2|maketest|subst|subst2|subst3|ssa1|ssa2) echo run;; tms*|sim*) echo tms;; asm*) echo asm;;
     winpass*|cdb|wfixed*) echo wintools;; *) echo "$1";; esac; }
 # a step that relinks its tree's compiler runs alone on its box: wselfc and wfixed* call msvc\build.cmd, which writes
 # cxx3-msvc.exe under every step running it (w21g: "Device or resource busy"); Linux's checks make -q instead
@@ -193,8 +193,10 @@ if [ "${1:-}" = --box ]; then
         maketest) job 1500 env JOBS=2 make test > "$LOG-maketest.log" 2>&1; rc=$?
             d=$(grep -a '^[a-z0-9.-]*\.sh: .*[0-9] \(passed\|changed\|failed\)' "$LOG-maketest.log" | sed 's/ (.*//; s/, [0-9]* \(skipped\|were\|printed\).*//' | tr '\n' ';' | cut -c1-400)
             [ $rc -eq 0 ] && verdict maketest PASS "rc 0; $d" || verdict maketest FAIL "rc $rc$(capnote $rc); $d $LOG-maketest.log" ;;
-        subst) if [ -f tests/subst.sh ]; then suite subst '^subst.sh: ' env JOBS=2 sh tests/subst.sh     # R109, lane r6f: -templates=subst on against off
-            else verdict subst "NOT RUN" "tests/subst.sh is not in this tree (R109, lane r6f)"; fi ;;
+        subst|subst2|subst3) case $s in subst) sw="run typed census bodies check suite self";; subst2) sw=fallbacks;; *) sw=same;; esac
+            # R109: tests/subst.sh's nine steps in three gate steps, each under the cap - alone on Linux 623 s, 727 s, 555 s (cx-w101c)
+            if [ -f tests/subst.sh ]; then suite "$s" '^subst.sh: ' env JOBS=2 sh tests/subst.sh $sw
+            else verdict "$s" "NOT RUN" "tests/subst.sh is not in this tree (R109, lane r6f)"; fi ;;
         run1) suite run1 '^run.sh: ' env CXX1="./cxx3.exe -O1" sh tests/run.sh ;;
         run2) suite run2 '^run.sh: ' env CXX1="./cxx3.exe -O2" sh tests/run.sh ;;     # N3: x86_64-linux code at -O2
         ssa1|ssa2) suite "$s" '^ssa.sh: [0-9]* passed' env SSA_LEVEL=${s#ssa} JOBS=2 CXX1=./cxx3.exe sh tests/ssa.sh ;;
@@ -470,7 +472,7 @@ mac_leg() {
 if [ -n "$PLAN" ]; then for b in linux windows mac; do has $b && echo "wave-gate: $b runs: $(legsteps $b)"; done
     has linux && echo "wave-gate: linux: the build alone, then ${WAVEGATE_SLOTS:-2} steps at once through ~/slot (two locks, each job -j2 JOBS=2 SELFHOST_JOBS=2, timeout 1500)"
     has windows && echo "wave-gate: windows: wbuild alone, then steps at once within WINLANES=${WINLANES:-10} at ${CXX1_WINDOWS_START:-/affinity 3FF} - wide $(( ${WINLANES:-10} / 2 )) lanes (the last one all that is free), names/overload/winstruct/cdb/cycles/declines/release 2; cdb and wfixed after a winpass"
-    echo "wave-gate: never together, one tree folder each: run1+run2+maketest+subst+ssa1+ssa2 (subst runs run.sh, maketest runs ssa.sh), tms*/sim, asm*, winpass*+cdb+wfixed* (winout-tools)"
+    echo "wave-gate: never together, one tree folder each: run1+run2+maketest+subst*+ssa1+ssa2 (subst runs run.sh, maketest runs ssa.sh), tms*/sim, asm*, winpass*+cdb+wfixed* (winout-tools)"
     echo "wave-gate: alone on its box (relinks cxx3-msvc.exe): wselfc, wfixed0, wfixed2; linux selfc, fixed*, maketest FAIL unless make -q cxx3.exe holds"
     echo "wave-gate: idle steps, to the first box free: $(group idle)"; exit 0; fi
 if [ -z "$REPORT" ]; then
