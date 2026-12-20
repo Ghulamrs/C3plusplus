@@ -11672,6 +11672,22 @@ const std::vector<MemberRecord> &Templates::orderOf(std::size_t start) const {
     return o == readOrder_.end() ? none : o->second;
 }
 
+// Whether a signature among `fs` names member enumeration `name`, through pointers, references and arrays.
+static bool signaturesName(const std::vector<Signature> &fs, const std::string &name) {
+    const std::string end = "::" + name;
+    for (const Signature &f : fs) {
+        std::vector<const Type *> types(f.params);
+        types.push_back(f.returns);
+        for (const Type *t : types) {
+            while (t != nullptr && (t->isPointer() || t->isReference() || t->isArray())) t = t->isReference() ? t->referent() : t->pointee();
+            const Type *u = t == nullptr ? nullptr : t->unqualified();
+            if (u != nullptr && u->isEnumeration() && u->tag().size() > end.size() && u->tag().compare(u->tag().size() - end.size(), end.size(), end) == 0)
+                return true;
+        }
+    }
+    return false;
+}
+
 // What a class body declares at its own level beyond data members and member functions, by name, from the read's order record
 // (3R-a: each declaration in turn, as classBeyond's scan met them); empty when nothing.
 std::string Templates::beyondInOrder(std::size_t start) const {
@@ -11680,10 +11696,9 @@ std::string Templates::beyondInOrder(std::size_t start) const {
     enumsInOrder(start, &other);
     if (other) return "replayed: a member enumeration with a base or a declarator, or a named one not ended by its braces";
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
-    bool written = own == readMembers_.end() || !templatesOf(own->second.first).empty();     // slice 3r: a named one's type, mapped late
-    for (std::size_t f = 0; own != readMembers_.end() && f < own->second.second.size(); f++) written = written || !own->second.second[f].implicit;
-    for (const MemberRecord &r : order)
-        if (written && r.enumPlain && r.enumNamed) return "replayed: a member enumeration with a name, beside a member function";
+    for (const MemberRecord &r : order)     // cx-m86c: a named one is made beside member functions whose signatures do not name it
+        if (r.enumPlain && r.enumNamed && (own == readMembers_.end() || !templatesOf(own->second.first).empty() || signaturesName(own->second.second, r.enumTag)))
+            return "replayed: a member enumeration with a name, beside a member function";
     const std::vector<std::pair<std::size_t, std::size_t> > nested = nestedByPath(start);
     for (const MemberRecord &r : order)     // a static_assert is classShape's: kept when its condition folds true under the values
         if (r.kind == MemberRecord::Using) return "replayed: a using-declaration";     // a member typedef or alias is the read's

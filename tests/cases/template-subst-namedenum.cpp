@@ -1,6 +1,6 @@
 // A class template's named member enumeration in a class of no written member function, made from the read under
 // -templates=subst: declared on the made class as the replay declares it, a data member of it of the made enumeration;
-// one beside a member function replays.
+// one beside a member function no signature of which names it, made too (its out-of-line body replays).
 extern "C" int printf(const char *, ...);
 
 template <class I, class P> struct Entry {
