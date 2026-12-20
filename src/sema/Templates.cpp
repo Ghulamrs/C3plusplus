@@ -9656,6 +9656,13 @@ std::size_t Templates::choosePartial(const TemplateDecl &decl,
 
 // `Box<int, 3>` as a type - rung 5.4: replays `struct Box { ... };` with the arguments bound, told the tag.
 // The class's tokens from `start` read under a binding: the class made under `tag`, its member bodies held in `bodies`.
+// The key the partial specialization whose body starts there was written with: `class` or not.
+static bool partialClassKey(const TemplateDecl &decl, std::size_t bodyAt) {
+    for (const TemplateDecl::Partial &ps : decl.partials)
+        if (ps.bodyAt == bodyAt) return ps.classKey;
+    return false;
+}
+
 const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
                                      const std::vector<TemplateArg> &args, const std::vector<TemplateParam> &useParams,
                                      const std::vector<const Type *> &useBinding, const std::vector<long long> &useValues,
@@ -9706,7 +9713,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     p_.namespaceStack_ = Parser::namespacePathStack(decl.ns);
     p_.readLayout_ = kept != nullptr;      // a read's class is laid out over its dependent members and bases
     const Type *made = partial
-        ? p_.structOrUnionSpecifier(Kind::Struct, false)
+        ? p_.structOrUnionSpecifier(Kind::Struct, partialClassKey(decl, start))
         : p_.specifiers(&sc, &quals);
     p_.readLayout_ = false, lastReadEnd_ = p_.at_ - 1;     // the class's `}`
     p_.namespaceStack_ = outerStack;
@@ -10812,7 +10819,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
         type->setTemplateNamespace(decl.ns);
         p_.lookup_.declareTypeName(tag + "::" + read->templateName(), type);
     }
-    type->setDeclaredClass(enclosing != nullptr ? read->declaredClass() : !partial && decl.classKey);
+    type->setDeclaredClass(enclosing != nullptr ? read->declaredClass() : partial ? partialClassKey(decl, start) : decl.classKey);
     type->setBeingDefined();
     const std::string &readTag = readMembers_.at(start).first;
     for (const Member &m : read->members()) {     // slice 3q: its initialiser's tokens, read where the replay records them

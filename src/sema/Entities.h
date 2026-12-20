@@ -340,6 +340,7 @@ struct TemplateDecl {
     // kept as written and matched at every use rather than resolved once.
     struct Partial {
         std::vector<TemplateParam> params;
+        bool classKey = false;      // written `class`, as TemplateDecl::classKey says of the primary
         // One written argument. A type argument is a pattern; a non-type
         // one is either a value or one of this specialization's own
         // parameters, which is the only shape of it that deduces.

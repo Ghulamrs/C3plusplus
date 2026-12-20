@@ -551,6 +551,7 @@ bool Parser::templateDeclaration() {
         TemplateDecl::Partial ps;
         ps.params = decl.params;
         ps.pos = decl.pos;
+        ps.classKey = peek().is("class");
         at_ += 2 + q;
         tmpl_.partialArguments(&ps, primary->second.params);
         // **`:` as well as `{`.** A specialization may have a base clause and a
