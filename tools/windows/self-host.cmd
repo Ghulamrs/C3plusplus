@@ -5,6 +5,7 @@ rem  to an object, one source a job, into selfhost\s<k>\; those objects, linked 
 rem  claims are two: stage 0 = stage 1 = stage 2, and stage 2 = stage 3, each source's object byte for byte.
 rem
 rem  Usage:  self-host.cmd <root> [flags for every compile, -O2 say] [stages, "0 1 2 3" by default]
+rem          The substitution leg is this run with -templates=subst among the flags; self-host-stages.sh runs both.
 rem  Writes  <root>\selfhost\cxx3-stage<k>.exe, the objects in s<k>\, and differ.txt naming each source whose
 rem          objects differ, with the two stages. The clock is pinned in every compile, so a stage built here says
 rem          01-01-2000. Stage 0 starts afresh; a later stage needs the one before it, so "0 1", "2", "3" can be

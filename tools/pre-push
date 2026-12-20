@@ -1,13 +1,14 @@
 #!/bin/sh
 # What a push waits on, with one verdict; a step's log is tests/out-prepush/<step>.log.
 #
-#   tools/pre-push [step ...]      build gates run typed subst self, all by default
+#   tools/pre-push [step ...]      build gates run typed subst self self-subst, all by default
 #     build   make, with the Makefile's own flags
 #     gates   tools/source-gates
 #     run     tests/run.sh
 #     typed   tests/typed.sh
 #     subst   tests/subst.sh, every step of it
 #     self    tools/self-host, stages 0 1 2 at -O2
+#     self-subst   the same stages with -templates=subst in every compile
 #
 # PREPUSH_KNOWN names a file of cases, a name a line, that may fail run.sh on this host and in the run legs of
 # subst.sh: a host whose shell writes "Aborted" for a terminated program fails a few cases by that alone.
@@ -26,7 +27,7 @@ suite() {   # $1 log, $2 the last line's start, $3... the command
     [ -z "$(unknown "$log")" ]
 }
 failed=""
-for step in ${*:-build gates run typed subst self}; do
+for step in ${*:-build gates run typed subst self self-subst}; do
     log=$OUT/$step.log
     case "$step" in
     build) make -j "$JOBS" > "$log" 2>&1 ;;
@@ -35,7 +36,8 @@ for step in ${*:-build gates run typed subst self}; do
     typed) sh tests/typed.sh > "$log" 2>&1 ;;
     subst) suite "$log" "subst.sh: " sh tests/subst.sh ;;
     self)  sh tools/self-host "$OUT/self" -O2 "0 1 2" > "$log" 2>&1 ;;
-    *) echo "pre-push: no step '$step' (build, gates, run, typed, subst, self)"; exit 2 ;;
+    self-subst) sh tools/self-host "$OUT/self-subst" "-O2 -templates=subst" "0 1 2" > "$log" 2>&1 ;;
+    *) echo "pre-push: no step '$step' (build, gates, run, typed, subst, self, self-subst)"; exit 2 ;;
     esac
     if [ $? -eq 0 ]; then echo "pre-push: $step passed"; else echo "pre-push: $step FAILED - $log"; failed="$failed $step"; fi
 done
