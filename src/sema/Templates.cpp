@@ -6446,7 +6446,7 @@ void Templates::tallyRead(ReadDoor door, std::size_t mark, std::string why, bool
     }
     if (wantsBody) declRead_[door].push_back(read);
     if (wantsBody && door == ReadMember) memberTemplateRead_.insert(at);
-    if (wantsBody && (door == ReadFunction || (substitute_ && (door == ReadClass || door == ReadPartial)))) readBody_[at] = read;
+    if (wantsBody && (door == ReadFunction || ((substitute_ || checkBodies_) && (door == ReadClass || door == ReadPartial)))) readBody_[at] = read;
     if (wantsBody) p_.syntaxTree_.noteRead(read);
     else declTally_[door][0]++;
 }
@@ -6595,7 +6595,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                                                  args, params, binding, values, packs, &bodies, &undo);
                 if (!own.empty()) readPattern_[own] = made;
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
-                if (substitute_ && outermost && door != ReadOutOfLine) {
+                if ((substitute_ || checkBodies_) && outermost && door != ReadOutOfLine) {
                     const std::size_t key = (partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_;
                     readClass_[key] = made, readEnd_[key] = lastReadEnd_;
                     readOwn_[key] = own;
@@ -6626,7 +6626,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     // Its frame steps logged as the replay logs a member's, inside replayInlineBodies' own frame.
                     struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
                     std::map<std::size_t, std::vector<FrameEvent> > shifted;     // classArity's: logged at the body, kept at its key
-                    if (substitute_ && outermost && readShift_ != 0) { shifted[bodies[b].start]; p_.bodyFrames_ = &shifted; }
+                    if ((substitute_ || checkBodies_) && outermost && readShift_ != 0) { shifted[bodies[b].start]; p_.bodyFrames_ = &shifted; }
                     else if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
                     const std::size_t fnsHad = pattern.functions.size();
                     try {
@@ -6641,7 +6641,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     if (readShift_ != 0) readFrames_[bodies[b].start + readShift_].swap(shifted[bodies[b].start]);
                     tallyRead(door, from, refused, true, bodies[b].start + readShift_);
                 }
-                if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, substitute_ && outermost && arity_ == nullptr);
+                if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, (substitute_ || checkBodies_) && outermost && arity_ == nullptr);
                 tallied = door != ReadOutOfLine;
             }
         } catch (const SubstitutionFailure &f) {
@@ -6711,8 +6711,15 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                                       (raise.body ? "8)" : "10)"), true);
     }
     if (!tallied) tallyRead(door, mark, why, door != ReadAlias, at);
-    if (door == ReadMember && substitute_ && outermost && why.empty() && decl.classParams.empty() && decl.classBinding.empty() && !declRead_[ReadMember].empty())
+    if (door == ReadMember && (substitute_ || checkBodies_) && outermost && why.empty() && decl.classParams.empty() && decl.classBinding.empty() && !declRead_[ReadMember].empty())
         readBody_[at] = declRead_[ReadMember].back();
+    // Under the check alone a class over a pack is read for each short length too, as the switch reads it at need (classArity).
+    for (std::size_t n = 0; checkBodies_ && !substitute_ && outermost && arity_ == nullptr && why.empty() && (door == ReadClass || partial) && n < ownPackLengths; n++) {
+        Packs lengths(params.size());
+        for (std::size_t q = 0; q < params.size(); q++)
+            if (params[q].isPack) lengths[q].resize(n);
+        classArity(decl, partial, which, params, lengths);
+    }
 }
 
 // A function template over a type pack, read again for the pack's length in `packs`: each member a parameter of its own
@@ -6842,7 +6849,7 @@ void Templates::readMemberTemplatesOf(const std::string &tag) {
         if (!mine[t].classParams.empty()) continue;
         readDeclaration(mine[t], ReadMember);
         const std::size_t pack = ownPack(mine[t]);
-        for (std::size_t n = 0; substitute_ && pack < mine[t].params.size() && n < ownPackLengths; n++) {
+        for (std::size_t n = 0; (substitute_ || checkBodies_) && pack < mine[t].params.size() && n < ownPackLengths; n++) {
             Packs members(mine[t].params.size());
             for (std::size_t m = 0; m < n; m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
             std::vector<std::vector<syntax::NodeId> > hadRead;
