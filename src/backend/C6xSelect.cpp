@@ -1254,8 +1254,9 @@ void Tms6747::selectInst(const ir::Function &f, const ir::Inst &i, ir::BlockId n
     const std::string wide = home != nullptr && home[0] == 'A' ? home : "A4";
     // On either side where the homes were given by side (`own`, read by `y`): ssaPut answers where the result went.
     const std::string own = home != nullptr && ssaSides_ ? home : wide;
-    std::string d = rt != nullptr && !rt->isVoid() && rt->size(target_) < 4 ? "A4" : own;
-    const auto finish = [&]() { if (d == "A4") { narrowInt(rt); ssaStore(f, i.result, "A4"); } };
+    const bool decayed = ssaArrayDecay(f, i);     // its address, a pointer's width whatever the array's: never narrowed
+    std::string d = !decayed && rt != nullptr && !rt->isVoid() && rt->size(target_) < 4 ? "A4" : own;
+    const auto finish = [&]() { if (d == "A4") { if (!decayed) narrowInt(rt); ssaStore(f, i.result, "A4"); } };
     const auto x = [&](std::uint32_t n) { return ssaUse(f, f.operand(i, n), n == 0 ? "A4" : "A6"); };
     const auto y = [&](std::uint32_t n) { return ssaRead(f, f.operand(i, n), n == 0 ? "A4" : "A6"); };
     const auto bin = [&](const char *op) {

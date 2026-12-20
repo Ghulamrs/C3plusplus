@@ -1,0 +1,3 @@
+x86_64-linux  a definition cxx1 emits and clang emits only for a use - std::forward's four instances: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+x86_64-windows  a definition cxx1 emits and clang emits only for a use - std::forward's four instances: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+arm64-darwin  a definition cxx1 emits and clang emits only for a use - std::forward's four instances: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
