@@ -15,13 +15,15 @@
 # hold each door's count by reason under tests/subst-cases.ceiling and tests/subst-self.ceiling - a reason not recorded
 # or a count above its record fails; a count below asks for the record again (SUBST_RECORD=1 writes both).
 # It fails on any failed case or a probe that does not count as recorded.
-#   tests/subst.sh [run|typed|census|bodies|self|fallbacks|same]...   (all seven by default)
+#   8. check: -check=templates under the switch over every case, both ABIs: each line that says a made body, frame or shell
+#      differs from its replay, or that the check failed, is one tests/subst-check.known records, a count a case and target.
+#   tests/subst.sh [run|typed|census|bodies|self|fallbacks|same|check]...   (all eight by default)
 cd "$(dirname "$0")/.."
 CXX1="${CXX1:-./cxx3.exe}"
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 OUT=tests/out-subst
 export CXX1 OUT
-steps="${*:-run typed census bodies self fallbacks same}"
+steps="${*:-run typed census bodies self fallbacks same check}"
 bad=0
 mkdir -p "$OUT"
 # ceiling <corpus> <suffix>: from $OUT/*.<suffix>, the unread bodies ("count door | reason"), each door's sums ("door <name>
@@ -201,13 +203,6 @@ whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
     for arch in x86_64-linux x86_64-windows; do
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-meminit-defaultargs.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-defaultargs.$arch"
         ! grep -q '^-check=templates frame (.*differ' "$OUT/template-subst-meminit-defaultargs.$arch" || { echo "FAIL template-subst-meminit-defaultargs ($arch): a frame differs"; bad=$((bad + 1)); }
-    done
-    # Each case in subst-equal.list: every frame and body made from the read equal to its replay, on both ABIs.
-    for arch in x86_64-linux x86_64-windows; do
-        while read -r c; do
-            $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/$c.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$c.equal.$arch"
-            ! grep -qE '^-check=templates ((frame|made) \(.*differ|failed: .*used apart)' "$OUT/$c.equal.$arch" || { echo "FAIL $c ($arch): made apart from its replay"; bad=$((bad + 1)); }
-        done < tests/subst-equal.list
     done
     # A converting constructor template of a class template, made from the read under both layers, on both ABIs.
     for arch in x86_64-linux x86_64-windows; do
@@ -467,7 +462,27 @@ fallbacks)
         if [ "${now:-999999}" -gt "$held" ]; then echo "FAIL fallbacks $arch: $now above the ceiling of $held"; bad=$((bad + 1))
         elif [ "$now" -lt "$held" ]; then echo "    below the ceiling of $held: record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi
     done ;;
-*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same)"; exit 2 ;;
+check)
+    # -check=templates under the switch over every case, for both ABIs: the lines that say a frame, a shell or a body was made
+    # apart from its replay, or that the check failed, counted a case and a target. tests/subst-check.known holds each count
+    # exactly: one not recorded or above its record fails, and so does one below it, whose record then goes down.
+    rec=tests/subst-check.known
+    for arch in x86_64-linux x86_64-windows; do
+        ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
+            ARCH=$arch xargs -P "$JOBS" -n 1 sh -c '( ulimit -t 60
+                n=$($CXX1 -nologo -arch $ARCH -check=templates -templates=subst -S "$0" $(cat "${0%.cpp}.flags" 2>/dev/null) -o /dev/null 2>&1 | tr -d "\r" |
+                    grep -cE "^-check=templates ((frame|shell|made) \(.*differ|failed: )")
+                [ "$n" = 0 ] || echo "$(basename "$0" .cpp) $ARCH $n" )'
+    done | LC_ALL=C sort > "$OUT/check.now"
+    [ -z "$SUBST_RECORD" ] || { { grep '^#' "$rec"; cat "$OUT/check.now"; } > "$rec.new" && mv "$rec.new" "$rec"; }
+    grep -v '^#' "$rec" | LC_ALL=C sort > "$OUT/check.rec"
+    LC_ALL=C comm -23 "$OUT/check.now" "$OUT/check.rec" > "$OUT/check.new"
+    LC_ALL=C comm -13 "$OUT/check.now" "$OUT/check.rec" > "$OUT/check.gone"
+    while read -r c arch n; do echo "FAIL check: $c ($arch): $n lines made apart from the replay, not as recorded"; bad=$((bad + 1)); done < "$OUT/check.new"
+    while read -r c arch n; do grep -q "^$c $arch " "$OUT/check.new" && continue
+        echo "FAIL check: $c ($arch) is recorded with $n lines and has none now: its line leaves $rec"; bad=$((bad + 1)); done < "$OUT/check.gone"
+    echo "subst.sh check: $(awk '{s += $3} END {print s + 0}' "$OUT/check.now") lines apart in $(cut -d' ' -f1 "$OUT/check.now" | sort -u | wc -l | tr -d ' ') cases, $(wc -l < "$OUT/check.rec" | tr -d ' ') records" ;;
+*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same, check)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"
 [ "$bad" -eq 0 ]
