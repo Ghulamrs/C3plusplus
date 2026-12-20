@@ -219,7 +219,7 @@ is left:
 - **a deleted destructor** - every place an object of the class is destroyed
   would have to refuse it, and only calls are checked; so is the implicit one
   [class.union]/2 deletes, where a union or an anonymous union in a class holds
-  a class with a destructor and the class has none. `src/parser/ParserClass.cpp:135`, `src/sema/Classes.cpp:1350`
+  a class with a destructor and the class has none. `src/parser/ParserClass.cpp:135`, `src/sema/Classes.cpp:1352`
 - **a deleted virtual function** - its vtable slot would name a function that
   has no body. `src/parser/ParserType.cpp:1447`
 - **a delegating constructor of a class with a virtual base** - the target
@@ -411,12 +411,12 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   - **of a virtual base** - the most-derived class would have to be told which
     of them builds it. `src/parser/ParserType.cpp:783`
   - **a constructor template** - its specializations would have to be made
-    for the derived class as calls asked for them. `src/sema/Classes.cpp:1806`
+    for the derived class as calls asked for them. `src/sema/Classes.cpp:1808`
   - **a constructor with `...`** - its arguments would have to be forwarded as
-    they came. `src/sema/Classes.cpp:1846`
+    they came. `src/sema/Classes.cpp:1848`
   - **a constructor taking a class by value whose copy is not trivial** - the
     copy would have to be passed on rather than made twice.
-    `src/sema/Classes.cpp:1850`
+    `src/sema/Classes.cpp:1852`
 - **a using-declaration inside a block** - `src/parser/ParserStmt.cpp:2232`.
   The one at namespace scope works, and so does `using namespace N;`.
 

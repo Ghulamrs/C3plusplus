@@ -1194,6 +1194,7 @@ const Parser::Signature *Classes::copyConstructorOf(const Type *cls) const {
         // hand an lvalue to a constructor whose whole contract is that it gets none.
         if (f.params[0]->isRValueReference()) continue;
         if (f.params[0]->referent()->unqualified() != cls->unqualified()) continue;
+        if (f.fromTemplate) continue;      // [class.copy]/2: a template's specialization is never the copy constructor
         return &f;
     }
     return nullptr;
@@ -1211,6 +1212,7 @@ const Parser::Signature *Classes::moveConstructorOf(const Type *cls) const {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         if (f.params.size() != 1 || !f.params[0]->isRValueReference()) continue;
         if (f.params[0]->referent()->unqualified() != cls->unqualified()) continue;
+        if (f.fromTemplate) continue;      // nor the move constructor ([class.copy]/2)
         return &f;
     }
     return nullptr;

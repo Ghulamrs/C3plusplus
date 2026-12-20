@@ -16,23 +16,14 @@ g2-8d3b333d-min-2 | older than R5: refused in the default mode only
 g2-9cedeb25-4 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g2-9cedeb25-5 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g2-9cedeb25-min-4 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
-g2-a5bfc7d4-1 | a review probe, not yet examined: the code differs
-g2-a5bfc7d4-min-1 | a review probe, not yet examined: the code differs
-g2-a5bfc7d4-min-3 | a review probe, not yet examined: the code differs
 g3-78e23814-2 | a review probe, not yet examined: the code differs
-g3-81224310-1 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
-g3-81224310-2 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
-g3-81224310-min-1 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
 g3-81224310-min-2 | older than R5: refused in the default mode only
-g3-a2c6e0ad-1 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
 g3-b0286b84-2 | a review probe, not yet examined: the code differs
 g3-b0286b84-3 | a review probe, not yet examined: the code differs
 g3-b0286b84-min-1 | a review probe, not yet examined: the code differs
 g3-b10d09d9-1 | a review probe, not yet examined: the code differs
 g3-b10d09d9-2 | a review probe, not yet examined: the code differs
-g3-b10d09d9-3 | a review probe, not yet examined: the code differs
 g3-b10d09d9-min-1 | a review probe, not yet examined: the code differs
-g3-b10d09d9-min-2 | a review probe, not yet examined: the code differs
 g3-c06f2f45-1 | older than R5: new T(a) chooses another constructor under substitution
 g3-c06f2f45-min-1 | older than R5: new T(a) chooses another constructor under substitution
 g3-d39c126f-1 | a review probe, not yet examined: the code differs
