@@ -10540,6 +10540,13 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
+    for (const MemberRecord &rec : orderOf(start))     // a bound over no value parameter, `unsigned char raw[sizeof(T)]`, folded under the types
+        for (const BoundPlace &b : rec.bounds) {     // (not beside alignas, which the read lays as nothing)
+            const Member *m = read->findMember(b.name);
+            long long v = 0;
+            if (!readHead->second.alignasRead && s->bounds.count(b.name) == 0 && m != nullptr && m->type->isArray() && m->type->length() == -1 && foldNode(b.node, &v) && v > 0)
+                s->bounds[b.name] = v;
+        }
     for (const MemberRecord &rec : orderOf(start))     // 3R-d: a static staticsFromRead defines from no node goes to the replay here
         for (const StaticPlace &p : rec.placed) {
             const Type::StaticMember *m = read->findStaticMember(p.name);
@@ -12147,6 +12154,16 @@ int Templates::offsetUnder(const Substituted &s, const Type *owner, const std::s
     const std::string name = spelled.substr(spelled.compare(0, 2, "->") == 0 ? 2 : spelled.compare(0, 1, ".") == 0 ? 1 : 0);
     if (to == nullptr || to == owner->unqualified() || !to->isStructOrUnion() || to->findMember(name) == nullptr) return offset;
     return to->findMember(name)->offset;
+}
+
+// A read member's array of no bound (`bytes[sizeof(T)]`) as the bound the program's class lays it with; else `t` as it is.
+const Type *Templates::boundUnder(const Substituted &s, const Type *owner, const std::string &spelled, const Type *t) const {
+    if (t == nullptr || !t->isArray() || t->length() != -1) return t;
+    if (owner == nullptr && !s.from.empty() && s.from.back()->isStructOrUnion()) owner = s.from.back();
+    const Type *to = owner != nullptr ? substitute(s, owner->unqualified()).type->unqualified() : nullptr;
+    const std::string name = spelled.substr(spelled.compare(0, 2, "->") == 0 ? 2 : spelled.compare(0, 1, ".") == 0 ? 1 : 0);
+    const Member *m = to != nullptr && to->isStructOrUnion() ? to->findMember(name) : nullptr;
+    return m != nullptr && m->type->isArray() && m->type->length() > 0 ? p_.types_.arrayOf(t->pointee(), m->type->length()) : t;
 }
 
 void Templates::noteMade(const std::string &key, std::size_t from, std::size_t fnFrom) {

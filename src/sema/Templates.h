@@ -622,6 +622,7 @@ public:
     bool overRead(const Substituted &s, const Type *t) const;     // a class the read named over its parameter, the map lacks
     void readStands(std::size_t start, const Type *made, Substituted *s) const;     // the read class, and one declared apart, for `made`
     int offsetUnder(const Substituted &s, const Type *owner, const std::string &spelled, int offset) const;     // a read member's in `s`'s class
+    const Type *boundUnder(const Substituted &s, const Type *owner, const std::string &spelled, const Type *t) const;     // its array's bound there
     // Slice 2b: a covered specialization's read body and its parameters' types, by symbol; what the lowering made of each.
     struct RangeMade { std::size_t begin = 0, end = 0; const Type *beginType = nullptr, *endType = nullptr, *iter = nullptr; };     // R5: rangeEnds'
     const Type *boundMemberRange(syntax::NodeId range, const Substituted &s) const;
