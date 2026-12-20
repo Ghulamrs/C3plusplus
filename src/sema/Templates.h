@@ -790,7 +790,6 @@ public:
                            const std::vector<std::string> *guards = nullptr);
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol
     bool madeMember(const PendingBody &body);           // in replayInlineBodies, in place of its topLevel: false replays it
-    bool astTarget() const;     // a target whose generator may walk the Ast body: a made member replays there
     std::string foldsHeld(const std::string &symbol, std::vector<std::string> *held = nullptr) const;     // why a fold makes a held body ahead
     bool heldBody(const std::string &symbol) const;     // a class specialization's member body still held for its batch
     struct BuiltBy { std::string symbol; const Type *signature; bool zeroed; bool defaulted; };     // zeroed: `: m()` by an implicit constructor

@@ -7803,10 +7803,9 @@ void Templates::constantsHeld(const std::string &symbol, syntax::NodeId replay, 
 }
 
 // Step 2's end: the function, its frame's alignment and the unit's records the replay's definition path leaves, made from the
-// read alone; false - and replayed - where the read leaves what the made function does not carry or a generator walks the Ast.
+// read alone; false - and replayed - where the read leaves what the made function does not carry.
 bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member,
                                   const std::vector<std::string> *guards) {
-    if (astTarget()) return *why = "a target whose generator may walk the Ast body", false;
     for (const Signature &f : p_.lookup_.functions_)     // slice 3w: its read kept the deleting form pushed beside it
         if (f.symbol == sp.symbol && f.isVirtual && f.name[0] == '~') return *why = "a virtual destructor, whose deleting form the replay emits", false;
     int raised = 0;
@@ -7904,7 +7903,7 @@ bool Templates::madeMember(const PendingBody &body) {
     const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
     const int startAlign = p_.frameAlign_;
     std::vector<std::string> held;     // step 28d: a held body its const fold calls, made here - just before its caller, as the replay's fold makes it
-    if (!astTarget()) foldsHeld(sp.symbol, &held);     // there the body replays, and its own fold makes them
+    foldsHeld(sp.symbol, &held);
     for (std::size_t h = 0; h < held.size(); h++)
         if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["member: a held callee the fold makes ahead, made before its caller"]++;
     std::string why;
@@ -8660,7 +8659,7 @@ void Templates::instantiatePending() {
                 const std::map<std::string, int>::const_iterator had = p_.frameAligns_.find(sp.symbol);
                 const int alignHad = had != p_.frameAligns_.end() ? had->second : 0;
                 std::vector<std::string> held;     // R5 (m8r5e41): a held body its const fold calls, made first, as madeMember makes it
-                if (bound != bound_.end() && !astTarget()) foldsHeld(sp.symbol, &held);
+                if (bound != bound_.end()) foldsHeld(sp.symbol, &held);
                 for (std::size_t h = 0; h < held.size(); h++)
                     if (p_.constant_.instantiateForConstant(held[h], false)) replayCensus_["a held callee the fold makes ahead, made before its caller"]++;
                 // What the replay does to the unit beyond its function, which a body made from the read must do alike.
@@ -12942,7 +12941,5 @@ bool Templates::argumentSlotRead(syntax::NodeId a) const {
             if (e.kind == 'a' && e.argument && e.node == a.v) return true;
     return false;
 }
-
-bool Templates::astTarget() const { return std::string(p_.target_.name()) == "tms6747"; }
 
 }   // namespace sema
