@@ -179,9 +179,10 @@ for pair in "x86_64-linux:x86_64-linux-gnu" \
     wait
     # What clang refuses in that dialect it is asked again in each later one: cxx1 takes some later rules as it stands
     # (an aggregate with a default member initialiser, a template template parameter matched by a pack).
-    for later in c++14 c++17; do
+    # Last with P0522's matching of a template template parameter, which clang takes by default only from clang 19.
+    for later in c++14 c++17 "c++17 -frelaxed-template-template-args"; do
         [ "$(cat "$OUT/theirs.rc")" = 0 ] && break
-        case "$STD:$later" in c++14:c++14|c++17:*) continue ;; esac
+        case "$STD:$later" in c++14:c++14|c++17:c++14|c++17:c++17) continue ;; esac
         clang++ -x c++ -std=$later $EH $RTTI -w $HEADERS -target "$theirs" -S "$SRC" -o "$OUT/theirs.s" 2>"$OUT/theirs.err"
         echo $? > "$OUT/theirs.rc"
     done
