@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of Control's default constructor beside the C2, where clang emits the C2 alone and calls it: the difference implicit-move.nonames records.

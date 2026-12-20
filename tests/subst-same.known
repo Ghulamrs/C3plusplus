@@ -6,11 +6,6 @@ g0-cccbde6e-5 | H2-1: new const T(v) of a class is made with one more pointer sl
 g1-79f2114d-2 | H1-d: an ill-formed new T(args...) of a scalar is accepted under substitution
 g1-79f2114d-3 | H1-d: an ill-formed new T(args...) of a scalar is accepted under substitution
 g1-79f2114d-min-2 | H1-d: an ill-formed new T(args...) of a scalar is accepted under substitution
-g1-8d910eec-1 | H1-b: a const class result takes the move assignment
-g1-8d910eec-min-1 | H1-b: a const class result takes the move assignment
-g1-8df76bf7-1 | H1-b: a const class result takes the move assignment
-g1-8df76bf7-min-1 | H1-b: a const class result takes the move assignment
-g1-8df76bf7-min-4 | H1-b: a const class result takes the move assignment
 g1-d5bb500d-1 | a review probe, not yet examined: refused in the default mode only
 g1-d5bb500d-min-4 | a review probe, not yet examined: refused in the default mode only
 g1-f54f6091-3 | older than R5: the default mode emits no main for this program

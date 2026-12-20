@@ -5890,7 +5890,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             return "a local of a class from a call the walk chose no function returning that class for";
         (*plainsHeld_)[var.v] = cls;
     }
-    for (std::size_t q = 0; q < assignedCalls.size(); q++) {     // the call's class temporary, an rvalue its move assignment takes
+    for (std::size_t q = 0; q < assignedCalls.size(); q++) {     // the call's class temporary: its move assignment's, or const, its copy's
         const syntax::NodeId a(assignedCalls[q]), v = p_.syntaxTree_.child(a, 1);
         const std::map<std::uint32_t, std::size_t>::const_iterator c = calls->find(v.v);
         bool unnamed = false;
@@ -5899,7 +5899,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *r = c != calls->end() ? p_.lookup_.functions_[c->second].returns : nullptr;
         if (r == nullptr || r->isReference() || to == nullptr || r->unqualified() != to->unqualified())
             return "an operator, an assignment or a return over a class's object; an assignment of a call the walk chose no function of its class for";
-        const std::string why = assignOperator(to->unqualified(), true, v, assigns);
+        const std::string why = assignOperator(to->unqualified(), !r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
         if (!why.empty()) return "an operator, an assignment or a return over a class's object; " + why;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
