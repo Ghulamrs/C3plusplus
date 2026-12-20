@@ -4291,7 +4291,7 @@ std::string Templates::boundMemberCall(syntax::NodeId call, const Substituted &s
 
 // R5 (m8r5e16), [expr.call]/1: `o.fp(x)` over a bound class whose data member fp points to a function, or (R5-o) `fp(x)` for a
 // data member or a local fp, or `(*static_cast<F *>(p))(x)`, a pointer to function under the binding, called through it (the
-// Typer's call through a pointer); non-variadic, no class returned, its parameters scalars, references or classes with no destructor.
+// Typer's call through a pointer); non-variadic, no class returned, its parameters scalars, references or classes copied as bytes.
 const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) const {
     const syntax::Tree &st = p_.syntaxTree_;
     syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
@@ -4329,9 +4329,12 @@ const Type *Templates::pointerCallee(syntax::NodeId call, const Substituted &s) 
     }
     if (f == nullptr || !f->isFunction() || f->isVariadicFn() || p_.dependentType(f) || f->params().size() + 1 != st.node(call).count)
         return nullptr;
-    for (std::size_t q = 0; q < f->params().size(); q++)
-        if (!f->params()[q]->isScalar() && !f->params()[q]->isReference() &&
-            (!f->params()[q]->isStructOrUnion() || p_.destructorOf(f->params()[q]) != nullptr)) return nullptr;
+    for (std::size_t q = 0; q < f->params().size(); q++) {
+        const Type *by = f->params()[q];     // a class by value is one copied as bytes: the read recorded no copy for another
+        if (!by->isScalar() && !by->isReference() &&
+            (!by->isStructOrUnion() || p_.destructorOf(by) != nullptr || by->nonTrivialCopy() || by->polymorphic() || by->hasVirtualBase()))
+            return nullptr;
+    }
     return f->returns()->isVoid() || f->returns()->isScalar() || f->returns()->isStructOrUnion() ? f : nullptr;
 }
 
