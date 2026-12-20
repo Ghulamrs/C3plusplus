@@ -6143,3 +6143,18 @@ the step cap is 4,000 million and algorithm-sort-large runs equal in 8.1 s (m8-v
 trap kept. The C6000 steps ran again on Linux's rebuilt ~/ti6x: tms -O0/-O1/-O2 and sim 1,136 passed each, asm 1,155,
 cycles held. wbuild's cl /W4 /WX was clean; judged FAIL only for winride's disk at 72% over the then 70% limit, landed
 on the user's word. From this wave the disk limit is 85% (the user, 2026-12-20; tools/wave-gate).
+
+## cx/w100 landed: cppparse 6.1.50 built by cxx3 for Windows (cx stream, cxw100h, 40 passed, 0 failed, 2026-12-20)
+
+The measure: cppparse 6.1.50 (d43f99b), all 62 units of its vcxproj compiled by cxx3 for x86_64-windows on the
+Linux box, linked by the project's LINK on winride, runs `--stdout` on sample.cpp, VectorTest.cpp and MatrixTest.cpp
+byte for byte as cl's build of the same sources does (7,902 / 18,007 / 46,359 bytes). Lane cx-cpprun (1dd4f9f6):
+`<ios>`/`<ostream>` take uppercase, nouppercase, showbase, noshowbase and their ios_base flags (case
+stream-uppercase-showbase, its .expected clang 19's at -std=c++14: the Microsoft library on winride refuses c++11);
+a cv-qualifier after the type name (`S const &s`, `L const *p`) is read in specifiers() (case cv-after-type-name).
+478e4220: based() returns at once with neither flag set - the first gate (cxw100g, 33/7) found three C6000 stream
+cases worse (+602, +77, +320 cycles); now -1, -1, -61. The 13 stream-header cases' outputs changed as named (12 rows
+each). Gate: run.sh 1557/0, self-host 105/105 on Linux and Windows, winpass -O0/-O1/-O2 0 differ, names 1191/0,
+winstruct 0 differ, tms6747 x3 and sim 1138/0, cycles 192.0M -> 149.2M with no case newly worse. The shim for
+cppparse's platform headers lives in boxkit/cx-cppparse-shim (it defines volatile away). Owed, refused by name: a
+pointer to volatile; `::operator new(n)` as a call (cppparse.exe needs neither; its libcpp and runtime would).
