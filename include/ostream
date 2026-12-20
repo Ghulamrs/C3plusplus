@@ -206,7 +206,7 @@ public:
 
     ostream &operator<<(double v) {
         char how[8];
-        char kind = fmt_ == 1 ? 'f' : fmt_ == 2 ? 'e' : 'g';
+        char kind = floatKind();
         std::sprintf(how, "%%.%d%c", prec_, kind);
         char buf[64];
         std::sprintf(buf, how, v);
@@ -230,7 +230,7 @@ public:
     // second call is made only when the first did not fit.
     ostream &operator<<(long double v) {
         char how[16];
-        char kind = fmt_ == 1 ? 'f' : fmt_ == 2 ? 'e' : 'g';
+        char kind = floatKind();
         std::sprintf(how, "%%.%dL%c", prec_, kind);
         char small[128];
         int n = std::snprintf(small, sizeof small, how, v);
@@ -266,7 +266,7 @@ public:
     ostream &unumber(const char *how, unsigned long v) {
         char buf[32];
         std::sprintf(buf, how, v);
-        return *this << buf;
+        return based(buf, v != 0);
     }
     ostream &llnumber(const char *how, long long v) {
         char buf[32];
@@ -276,7 +276,26 @@ public:
     ostream &ullnumber(const char *how, unsigned long long v) {
         char buf[32];
         std::sprintf(buf, how, v);
-        return *this << buf;
+        return based(buf, v != 0);
+    }
+    // [facet.num.put.virtuals]: showbase writes 0x or 0 before a nonzero hex or octal value, and
+    // uppercase writes the hex digits, the x and a float's exponent letter in capitals.
+    ostream &based(const char *digits, bool nonzero) {
+        char out[40];
+        int n = 0;
+        if ((fmt_ & 8) != 0 && nonzero && (base_ == 16 || base_ == 8)) {
+            out[n++] = '0';
+            if (base_ == 16) out[n++] = 'x';
+        }
+        for (int i = 0; digits[i] != 0; i++) out[n++] = digits[i];
+        out[n] = 0;
+        for (int i = 0; i < n && (fmt_ & 4) != 0; i++)
+            if ((out[i] >= 'a' && out[i] <= 'f') || out[i] == 'x') out[i] = (char)(out[i] - 'a' + 'A');
+        return *this << out;
+    }
+    char floatKind() const {
+        char kind = (fmt_ & 3) == 1 ? 'f' : (fmt_ & 3) == 2 ? 'e' : 'g';
+        return (fmt_ & 4) != 0 ? (char)(kind - 'a' + 'A') : kind;
     }
 };
 
@@ -292,9 +311,13 @@ inline ostream &endl(ostream &o) { return o.put('\n').flush(); }
 // manipulators <ostream> owns that take no argument, so `os << std::fixed`
 // reaches the `ostream &(*)(ostream &)` overload the same way endl does. The
 // standard puts them in <ios>; there is no separate <ios> here.
-inline ostream &fixed(ostream &o)        { o.fmt_ = 1; return o; }
-inline ostream &scientific(ostream &o)   { o.fmt_ = 2; return o; }
-inline ostream &defaultfloat(ostream &o) { o.fmt_ = 0; return o; }
+inline ostream &fixed(ostream &o)        { o.fmt_ = (o.fmt_ & ~3) | 1; return o; }
+inline ostream &scientific(ostream &o)   { o.fmt_ = (o.fmt_ & ~3) | 2; return o; }
+inline ostream &defaultfloat(ostream &o) { o.fmt_ &= ~3; return o; }
+inline ostream &uppercase(ostream &o)    { o.fmt_ |= 4; return o; }
+inline ostream &nouppercase(ostream &o)  { o.fmt_ &= ~4; return o; }
+inline ostream &showbase(ostream &o)     { o.fmt_ |= 8; return o; }
+inline ostream &noshowbase(ostream &o)   { o.fmt_ &= ~8; return o; }
 inline ostream &flush(ostream &o) { return o.flush(); }
 inline ostream &ends(ostream &o) { return o.put('\0'); }
 
