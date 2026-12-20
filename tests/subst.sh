@@ -7,7 +7,8 @@
 #   4. bodies (M8.1, kept past M8.2): -check=templates over every case - each template body a replay reads, held against
 #      the first read of the same body, summed; a case with a .templates beside it prints that record.
 #   5. self (M8.1): -check=templates over the compiler's own sources, as tools/self-host lists them.
-#   6. fallbacks: tools/census over the compiler's own sources for Windows, its back= under tests/subst-fallbacks.ceiling.
+#   6. fallbacks: tools/census over the compiler's own sources for the Windows and the Linux ABI, each back= under its
+#      line of tests/subst-fallbacks.ceiling.
 #   7. same: every case and every probe of tests/probes compiled in both modes, for both targets at -O0 and -O2 - refused
 #      alike, or the same code up to the order of functions; tests/subst-same.known names each exception with its reason.
 # **The ceiling** (M8.1 commit 5's first condition): a body a read declines is a refusal by name, and bodies and self
@@ -452,15 +453,20 @@ same)
         echo "FAIL same: $n is recorded and differs no longer: its line leaves tests/subst-same.known"; bad=$((bad + 1)); done
     echo "subst.sh same: $(wc -l < "$OUT/same.list" | tr -d ' ') sources, $(wc -l < "$OUT/same.now" | tr -d ' ') differ of $(wc -l < "$OUT/same.rec" | tr -d ' ') recorded" ;;
 fallbacks)
-    # The Windows bodies the compiler's own sources make by replay (tools/census back=), held under a ceiling that only goes down.
-    got=$(JOBS=$JOBS tools/census "$CXX1" "$OUT/census" x86_64-windows | tr -d '\r')
-    echo "subst.sh fallbacks: $got"
-    now=$(echo "$got" | sed -n 's/.* back=\([0-9]*\).*/\1/p'); rec=tests/subst-fallbacks.ceiling
-    [ -z "$SUBST_RECORD" ] || echo "$now" > "$rec"
-    case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks: a source did not compile"; bad=$((bad + 1)) ;; esac
-    ! grep -q '^-check=templates unit: replayed whole' "$OUT"/census/*.log || { echo "FAIL fallbacks: a source compiled whole in the default mode, its trial failed"; bad=$((bad + 1)); }
-    if [ "${now:-999999}" -gt "$(cat "$rec")" ]; then echo "FAIL fallbacks: $now above the ceiling of $(cat "$rec")"; bad=$((bad + 1))
-    elif [ "$now" -lt "$(cat "$rec")" ]; then echo "    below the ceiling of $(cat "$rec"): record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi ;;
+    # The bodies the compiler's own sources make by replay (tools/census back=), for each ABI the ceiling file names, each
+    # held under its own ceiling, which only goes down.
+    rec=tests/subst-fallbacks.ceiling
+    for arch in $(awk '{print $1}' "$rec"); do
+        got=$(JOBS=$JOBS tools/census "$CXX1" "$OUT/census-$arch" "$arch" | tr -d '\r')
+        echo "subst.sh fallbacks $arch: $got"
+        now=$(echo "$got" | sed -n 's/.* back=\([0-9]*\).*/\1/p')
+        [ -z "$SUBST_RECORD" ] || { awk -v a="$arch" -v n="$now" '$1 == a {$2 = n} {print}' "$rec" > "$rec.new" && mv "$rec.new" "$rec"; }
+        held=$(awk -v a="$arch" '$1 == a {print $2}' "$rec")
+        case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks $arch: a source did not compile"; bad=$((bad + 1)) ;; esac
+        ! grep -q '^-check=templates unit: replayed whole' "$OUT/census-$arch"/*.log || { echo "FAIL fallbacks $arch: a source compiled whole in the default mode, its trial failed"; bad=$((bad + 1)); }
+        if [ "${now:-999999}" -gt "$held" ]; then echo "FAIL fallbacks $arch: $now above the ceiling of $held"; bad=$((bad + 1))
+        elif [ "$now" -lt "$held" ]; then echo "    below the ceiling of $held: record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi
+    done ;;
 *) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"

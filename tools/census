@@ -1,7 +1,8 @@
 #!/bin/sh
 # The template census of the compiler's own sources under -templates=subst: each source compiled with
 # CXX1_TEMPLATE_CENSUS=1 for one target, and the "falling back=" counts summed over them. back= is the bodies made by
-# replay rather than from the read; tests/subst.sh fallbacks holds the Windows figure under tests/subst-fallbacks.ceiling.
+# replay rather than from the read; tests/subst.sh fallbacks holds each ABI's figure under its line of
+# tests/subst-fallbacks.ceiling.
 #
 #   tools/census [exe] [out dir] [arch]     (./cxx3.exe, tests/out-subst/census, x86_64-windows)
 EXE=${1:-./cxx3.exe}; OUT=${2:-tests/out-subst/census}; ARCH=${3:-x86_64-windows}
