@@ -211,3 +211,7 @@ template-subst-read-nested-frame
 template-subst-local-bound-prvalue
 template-subst-lambda-member
 template-subst-lambda-class-read-again
+deduce-through-function-type
+ssa-parameter-pack
+template-variadic
+template-variadic-forward

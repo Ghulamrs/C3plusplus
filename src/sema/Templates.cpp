@@ -8669,7 +8669,7 @@ void Templates::instantiatePending() {
                     p_.usesSeen_ = seenOuter;
                     p_.frameLog_ = logBack.was;
                     if (bound != bound_.end() && checkBodies_)
-                        constantsHeld(sp.symbol, p_.definedBodies_.size() == rootsHad + 1 ? p_.definedBodies_.back() : syntax::NodeId(), sp.start);
+                        constantsHeld(sp.symbol, p_.definedBodies_.size() == rootsHad + 1 ? p_.definedBodies_.back() : syntax::NodeId(), readAt(sp));
                     if (bound != bound_.end()) {
                         const Parser::MadeBuilding building(p_);
                         int raised = 0;
