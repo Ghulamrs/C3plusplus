@@ -1,6 +1,7 @@
 # Bodies made by replay under -templates=subst over every case, a target: <arch> <bodies> <distinct reasons>.
 # Held by tests/subst.sh suite; a count only goes down. tms6747 makes its bodies as x86 does since cx-m86a (astTarget
-# retired); cx-m86b: a data member bounded by sizeof(T) made from the read, 1629 -> 1620 on all three.
-x86_64-windows 1620 120
-x86_64-linux 1620 120
-tms6747 1620 120
+# retired); cx-m86b: a data member bounded by sizeof(T) made from the read, 1629 -> 1620 on all three. cx-m86d: the 751
+# member bodies replayed with no reason line name theirs (coordinator, 2026-12-21: no regression), reasons 120 -> 212.
+x86_64-windows 1620 212
+x86_64-linux 1620 212
+tms6747 1620 212
