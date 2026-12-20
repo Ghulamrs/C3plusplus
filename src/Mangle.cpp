@@ -735,7 +735,7 @@ private:
             subs_.push_back(Sub{ t, std::string() });
             return;
         }
-        const bool nested = parts.size() > 1;
+        const bool nested = parts.size() > 1 && !isDirectlyInStd(t->enumTag());     // `std::E` is `St1E`, as a class there is
         if (nested) out += 'N';
         namespacesOf(t->enumTag());
         out += std::to_string(parts.back().size());
