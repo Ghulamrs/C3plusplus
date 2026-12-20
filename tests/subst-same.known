@@ -1,0 +1,89 @@
+# Sources whose code under -templates=subst is not the default mode's, or that one mode alone refuses: tests/subst.sh same
+# holds the set to exactly these. A line goes when its difference is mended; none is added without its reason.
+algorithm-upper-bound | at -O2 for Windows only: the same functions, optimized apart
+g0-29af5512-2 | H2-2: a polymorphic class by value through a function pointer is refused under substitution
+g0-29af5512-min-2 | H2-2: a polymorphic class by value through a function pointer is refused under substitution
+g0-29af5512-min-2b | H2-2: a polymorphic class by value through a function pointer is refused under substitution
+g0-7b04b5dc-1 | a review probe, not yet examined: refused under substitution only
+g0-7b04b5dc-min-1 | a review probe, not yet examined: refused under substitution only
+g0-7b04b5dc-min-1b | a review probe, not yet examined: refused under substitution only
+g0-7df0b10f-4 | a review probe, not yet examined: refused under substitution only
+g0-7df0b10f-min-4 | a review probe, not yet examined: refused under substitution only
+g0-7df0b10f-min-4b | a review probe, not yet examined: refused under substitution only
+g0-8491a253-3 | a review probe, not yet examined: refused under substitution only
+g0-8491a253-min-3 | a review probe, not yet examined: refused under substitution only
+g0-a2c6cd07-3 | H2-3: return V() whose constructor has a class default is refused under substitution
+g0-a2c6cd07-min-1 | H2-3: return V() whose constructor has a class default is refused under substitution
+g0-cccbde6e-3 | H2-1: new const T() of a class is refused under substitution
+g0-cccbde6e-4 | H2-1: new const T() of a class is refused under substitution
+g0-cccbde6e-5 | H2-1: new const T() of a class is refused under substitution
+g0-cccbde6e-min-3 | H2-1: new const T() of a class is refused under substitution
+g1-79f2114d-1 | a review probe, not yet examined: refused under substitution only
+g1-79f2114d-2 | H1-d: an ill-formed new T(args...) of a scalar is accepted under substitution
+g1-79f2114d-3 | H1-d: an ill-formed new T(args...) of a scalar is accepted under substitution
+g1-79f2114d-min-1 | a review probe, not yet examined: refused under substitution only
+g1-79f2114d-min-2 | H1-d: an ill-formed new T(args...) of a scalar is accepted under substitution
+g1-79f2114d-min-4 | a review probe, not yet examined: refused under substitution only
+g1-8d910eec-1 | H1-b: a const class result takes the move assignment
+g1-8d910eec-2 | a review probe, not yet examined: refused under substitution only
+g1-8d910eec-min-1 | H1-b: a const class result takes the move assignment
+g1-8d910eec-min-2 | a review probe, not yet examined: refused under substitution only
+g1-8df76bf7-1 | H1-b: a const class result takes the move assignment
+g1-8df76bf7-min-1 | H1-b: a const class result takes the move assignment
+g1-8df76bf7-min-4 | H1-b: a const class result takes the move assignment
+g1-980155aa-1 | H2-8: a class member assigned from another type is refused under substitution
+g1-980155aa-3 | H2-8: a class member assigned from another type is refused under substitution
+g1-980155aa-min-1 | H2-8: a class member assigned from another type is refused under substitution
+g1-d5bb500d-1 | a review probe, not yet examined: refused in the default mode only
+g1-d5bb500d-min-4 | a review probe, not yet examined: refused in the default mode only
+g1-f54f6091-3 | older than R5: the default mode emits no main for this program
+g1-f54f6091-min-3 | older than R5: the default mode emits no main for this program
+g2-1269674b-2 | a review probe, not yet examined: the code differs
+g2-8d3b333d-2 | older than R5: refused in the default mode only
+g2-8d3b333d-min-2 | older than R5: refused in the default mode only
+g2-9cedeb25-4 | H1-a: a local built from a call's class result is copied and both are destroyed
+g2-9cedeb25-5 | H1-a: a local built from a call's class result is copied and both are destroyed
+g2-9cedeb25-min-3 | H1-a: a local built from a call's class result is copied and both are destroyed
+g2-9cedeb25-min-4 | H1-a: a local built from a call's class result is copied and both are destroyed
+g2-9cedeb25-min-6 | H1-a: a local built from a call's class result is copied and both are destroyed
+g2-a5bfc7d4-1 | a review probe, not yet examined: the code differs
+g2-a5bfc7d4-min-1 | a review probe, not yet examined: the code differs
+g2-a5bfc7d4-min-3 | a review probe, not yet examined: the code differs
+g2-bb62f913-1 | H2-4: a forwarded array to a parameter of another type is refused under substitution
+g2-bb62f913-min-1 | H2-4: a forwarded array to a parameter of another type is refused under substitution
+g2-f474a9f5-2 | a review probe, not yet examined: refused under substitution only
+g2-f474a9f5-min-1 | a review probe, not yet examined: refused under substitution only
+g2-f474a9f5-min-4 | a review probe, not yet examined: refused under substitution only
+g2-f51870a0-2 | H1-a: a local built from a call's class result is copied and both are destroyed
+g2-f51870a0-min-1 | H1-a: a local built from a call's class result is copied and both are destroyed
+g3-0f7310d8-min-2 | a review probe, not yet examined: refused under substitution only
+g3-4e51f443-3 | H2-7: a scalar from a class result by its conversion function is refused under substitution
+g3-4e51f443-min-1 | H2-7: a scalar from a class result by its conversion function is refused under substitution
+g3-78e23814-2 | a review probe, not yet examined: the code differs
+g3-81224310-1 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
+g3-81224310-2 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
+g3-81224310-min-1 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
+g3-81224310-min-2 | older than R5: refused in the default mode only
+g3-8611c408-2 | H2-6: nested deduced operators are refused under substitution
+g3-8611c408-min-1 | H2-6: nested deduced operators are refused under substitution
+g3-a2c6e0ad-1 | H1-c: a mem-initialiser takes a constructor template over the copy constructor
+g3-b0286b84-2 | a review probe, not yet examined: the code differs
+g3-b0286b84-3 | a review probe, not yet examined: the code differs
+g3-b0286b84-min-1 | a review probe, not yet examined: the code differs
+g3-b10d09d9-1 | a review probe, not yet examined: the code differs
+g3-b10d09d9-2 | a review probe, not yet examined: the code differs
+g3-b10d09d9-3 | a review probe, not yet examined: the code differs
+g3-b10d09d9-min-1 | a review probe, not yet examined: the code differs
+g3-b10d09d9-min-2 | a review probe, not yet examined: the code differs
+g3-c06f2f45-1 | older than R5: new T(a) chooses another constructor under substitution
+g3-c06f2f45-min-1 | older than R5: new T(a) chooses another constructor under substitution
+g3-d39c126f-1 | a review probe, not yet examined: the code differs
+g3-d39c126f-2 | a review probe, not yet examined: the code differs
+g3-d39c126f-min-1 | a review probe, not yet examined: the code differs
+g3-de932c6b-min-1 | older than R5: refused in the default mode only
+g3-fbdd96ef-min-1 | H2-5: a member call over a cast to a class by value is refused under substitution
+g3-fbdd96ef-min-2 | H2-5: a member call over a cast to a class by value is refused under substitution
+last13-assign-2 | H2-9: an assignment from a prvalue whose constructor has a default is refused under substitution
+last13-assign-3 | H2-9: an assignment from a prvalue whose constructor has a default is refused under substitution
+library-cppparse-pieces | at -O2 only: the same functions, optimized apart
+thread-sleep-yield | the default mode emits two duration_cast specializations no code calls; the substitution emits neither

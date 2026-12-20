@@ -8,17 +8,19 @@
 #      the first read of the same body, summed; a case with a .templates beside it prints that record.
 #   5. self (M8.1): -check=templates over the compiler's own sources, as tools/self-host lists them.
 #   6. fallbacks: tools/census over the compiler's own sources for Windows, its back= under tests/subst-fallbacks.ceiling.
+#   7. same: every case and every probe of tests/probes compiled in both modes, for both targets at -O0 and -O2 - refused
+#      alike, or the same code up to the order of functions; tests/subst-same.known names each exception with its reason.
 # **The ceiling** (M8.1 commit 5's first condition): a body a read declines is a refusal by name, and bodies and self
 # hold each door's count by reason under tests/subst-cases.ceiling and tests/subst-self.ceiling - a reason not recorded
 # or a count above its record fails; a count below asks for the record again (SUBST_RECORD=1 writes both).
 # It fails on any failed case or a probe that does not count as recorded.
-#   tests/subst.sh [run|typed|census|bodies|self|fallbacks]...   (all six by default)
+#   tests/subst.sh [run|typed|census|bodies|self|fallbacks|same]...   (all seven by default)
 cd "$(dirname "$0")/.."
 CXX1="${CXX1:-./cxx3.exe}"
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 OUT=tests/out-subst
 export CXX1 OUT
-steps="${*:-run typed census bodies self fallbacks}"
+steps="${*:-run typed census bodies self fallbacks same}"
 bad=0
 mkdir -p "$OUT"
 # ceiling <corpus> <suffix>: from $OUT/*.<suffix>, the unread bodies ("count door | reason"), each door's sums ("door <name>
@@ -425,6 +427,18 @@ self)
     echo "subst.sh self: $got of $n sources reached the count"
     [ "$got" -eq "$n" ] || bad=$((bad + 1))
     ceiling self selfbodies ;;
+same)
+    # Every case and probe in the default mode and under the switch (tools/same-code): the same refusals and the same code up
+    # to the order of functions, but for the names tests/subst-same.known records, each with its reason - exactly those.
+    { ls tests/cases/*.cpp | grep -v '\.part\.cpp$'; ls tests/probes/*.cpp; } > "$OUT/same.list"
+    xargs -P "$JOBS" -n 1 sh -c 'python3 tools/same-code "$CXX1" "$0" $(cat "${0%.cpp}.flags" 2>/dev/null)' < "$OUT/same.list" > "$OUT/same.lines" 2>&1
+    cut -d' ' -f1 "$OUT/same.lines" | LC_ALL=C sort -u > "$OUT/same.now"
+    sed -n 's/^\([^# |][^ |]*\) |.*/\1/p' tests/subst-same.known | LC_ALL=C sort -u > "$OUT/same.rec"
+    for n in $(LC_ALL=C comm -23 "$OUT/same.now" "$OUT/same.rec"); do
+        echo "FAIL same: $(grep -m1 "^$n " "$OUT/same.lines"), not recorded"; bad=$((bad + 1)); done
+    for n in $(LC_ALL=C comm -13 "$OUT/same.now" "$OUT/same.rec"); do
+        echo "FAIL same: $n is recorded and differs no longer: its line leaves tests/subst-same.known"; bad=$((bad + 1)); done
+    echo "subst.sh same: $(wc -l < "$OUT/same.list" | tr -d ' ') sources, $(wc -l < "$OUT/same.now" | tr -d ' ') differ of $(wc -l < "$OUT/same.rec" | tr -d ' ') recorded" ;;
 fallbacks)
     # The Windows bodies the compiler's own sources make by replay (tools/census back=), held under a ceiling that only goes down.
     got=$(JOBS=$JOBS tools/census "$CXX1" "$OUT/census" x86_64-windows | tr -d '\r')
@@ -434,7 +448,7 @@ fallbacks)
     case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks: a source did not compile"; bad=$((bad + 1)) ;; esac
     if [ "${now:-999999}" -gt "$(cat "$rec")" ]; then echo "FAIL fallbacks: $now above the ceiling of $(cat "$rec")"; bad=$((bad + 1))
     elif [ "$now" -lt "$(cat "$rec")" ]; then echo "    below the ceiling of $(cat "$rec"): record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi ;;
-*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks)"; exit 2 ;;
+*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"
 [ "$bad" -eq 0 ]
