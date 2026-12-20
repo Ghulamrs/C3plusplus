@@ -1082,7 +1082,8 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     } else if (sym == "Sleep") {     // the milliseconds asked, waited out on the host's monotonic clock
         need(1); const std::uint64_t ms = mask(args[0], 4);
         if (ms > 10000) refuse("Sleep past 10 seconds");
-        const std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + std::chrono::nanoseconds(static_cast<long long>(ms) * 1000000LL);
+        std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now();     // +=: a call's + a duration is replayed
+        until += std::chrono::nanoseconds(static_cast<long long>(ms) * 1000000LL);
         while (std::chrono::steady_clock::now() < until) {}
         ret = 0;
     }
@@ -1218,7 +1219,8 @@ bool Machine::native(const std::string &sym, const std::vector<std::uint64_t> &a
     } else if (sym == "nanosleep") {     // the time asked, waited out on the host's monotonic clock; nothing left over
         need(1); const long long ns = static_cast<long long>(load(args[0], 8)) * 1000000000LL + static_cast<long long>(load(args[0] + 8, 8));
         if (ns < 0 || ns > 10000000000LL) refuse("nanosleep of a time outside 0 to 10 seconds");
-        const std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now() + std::chrono::nanoseconds(ns);
+        std::chrono::steady_clock::time_point until = std::chrono::steady_clock::now();
+        until += std::chrono::nanoseconds(ns);
         while (std::chrono::steady_clock::now() < until) {}
         if (args.size() > 1 && args[1] != 0) { store(args[1], 8, 0); store(args[1] + 8, 8, 0); }
         ret = 0;

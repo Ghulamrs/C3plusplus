@@ -42,8 +42,9 @@ bool builtinType(const std::string &type) {
     for (std::size_t i = 0; i <= type.size(); ++i) {
         const char c = i < type.size() ? type[i] : ' ';
         if (c == ' ' || c == '*' || c == '&' || c == '[' || c == ']' || (c >= '0' && c <= '9' && word.empty())) {
-            if (!word.empty() && std::find(words, words + sizeof words / sizeof *words, word) == words + sizeof words / sizeof *words)
-                return false;
+            bool known = word.empty();     // a loop, not std::find: the instantiator replays `*p == s` of a char pointer and a string
+            for (const char *const w : words) known = known || word == w;
+            if (!known) return false;
             word.clear();
         } else word += c;
     }
