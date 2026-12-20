@@ -310,13 +310,15 @@ bool MasmSpelling::structuredIns(const std::string &m, const char *masmName, int
 
 void MasmSpelling::ins(const std::string &m) {
     afterCall_ = false;
-    const opt::Opcode &r = masmRow(m).row();
+    const opt::OpId id = masmRow(m);
+    const opt::Opcode &r = id.row();
     if (structuredIns(m, r.masm, r.masmWidth, nullptr, nullptr)) return;
     o_ += "  "; o_ += r.masm; o_ += '\n';
 }
 
 void MasmSpelling::ins(const std::string &m, const Op &a) {
-    const opt::Opcode &r = masmRow(m).row();
+    const opt::OpId id = masmRow(m);
+    const opt::Opcode &r = id.row();
     afterCall_ = r.kind == opt::Opcode::Call;
     if (structuredIns(m, r.masm, r.masmWidth, &a, nullptr)) return;
     Rendered x = render(a);
