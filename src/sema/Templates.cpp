@@ -5253,6 +5253,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Assign: {
                 // `a.m = b.m` of a class-typed member: the operator= the replay's assignValue calls (copyAssignFor), or its bytes.
                 const Type *to[2] = { nullptr, nullptr };
+                bool scalar = false;
                 for (std::uint32_t c = 0; c < 2 && n.count == 2; c++) {
                     const syntax::NodeId o = p_.syntaxTree_.child(id, c);
                     const std::string &t = p_.syntaxTree_.text(o);
@@ -5260,7 +5261,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     const std::string name = k != nullptr && t.size() > 1 ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : std::string();
                     const Member *m = k != nullptr && !name.empty() ? k->unqualified()->findMember(name) : nullptr;
                     if (m != nullptr && m->type->unqualified()->isStructOrUnion()) to[c] = k->isConst() ? p_.types_.withConst(m->type) : m->type;
+                    scalar = scalar || (c == 1 && ((m != nullptr && m->type->isScalar()) || scalarLocal(o, s) != nullptr));
                 }
+                // `held.str = r.raw`: a class the read fixed, given a scalar only the binding types - its operator= is the replay's to choose
+                if (scalar && to[0] == nullptr && p_.syntaxTree_.text(id) == "=" && p_.resolutions_.count(id.v) == 0 &&
+                    fixedLvalueClass(p_.syntaxTree_.child(id, 0)) != nullptr)
+                    return "an assignment to a class the read fixed of a scalar the binding types, whose operator= the replay chooses";
                 if (to[0] == nullptr && to[1] == nullptr) continue;
                 if (to[0] == nullptr && n.count == 2) to[0] = fixedLvalueClass(p_.syntaxTree_.child(id, 0));     // `out.m = b.m`, out fixed
                 if (p_.syntaxTree_.text(id) != "=" || to[0] == nullptr || to[1] == nullptr || to[0]->unqualified() != to[1]->unqualified() ||
