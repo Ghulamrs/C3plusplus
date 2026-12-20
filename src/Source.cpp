@@ -164,12 +164,15 @@ void Source::fail(std::size_t pos, const std::string &message) const {
         text += (text_[i] == '\t') ? '\t' : ' ';
     text += "^\n";
 
-    {
-        std::lock_guard<std::mutex> hold(diagnosticLock());
-        std::fwrite(text.data(), 1, text.size(), stderr);
-    }
+    say(text);
     errors_++;
     compileFailed();
+}
+
+void Source::say(const std::string &text) const {
+    if (held_ != nullptr) { *held_ += text; return; }
+    std::lock_guard<std::mutex> hold(diagnosticLock());
+    std::fwrite(text.data(), 1, text.size(), stderr);
 }
 
 void Source::failLookup(std::size_t pos, const std::string &message, bool read) const {

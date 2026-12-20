@@ -80,8 +80,13 @@ public:
     int keepGoing() const { return keepGoing_; }
     int errors() const { return errors_; }
 
+    // A trial compile's diagnostics, kept in `into` and not printed until the trial is settled (Driver::compile); null prints.
+    void hold(std::string *into) const { held_ = into; }
+    void say(const std::string &text) const;
+
 private:
     mutable int trials_ = 0;
+    mutable std::string *held_ = nullptr;
     int keepGoing_ = 0;
     mutable int errors_ = 0;
     std::string name_;

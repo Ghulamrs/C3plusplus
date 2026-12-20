@@ -3,6 +3,7 @@
 #include "backend/Backend.h"
 
 #include <atomic>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -74,7 +75,15 @@ private:
 
     bool parseArguments(int argc, char **argv);
 
+    // A compile under -templates=subst is a trial first: what it prints is kept until the lowering has taken every body.
+    struct Trial {
+        std::string err, out;                  // what the trial would have printed, to stderr and to stdout
+        std::set<std::string> outsideMade;     // by symbol: the bodies made from a read that the lowering refused
+        bool other = false;                    // it failed some other way
+        bool settled = false;                  // the lowering took every body: printed, a trial no longer
+    };
     bool compile(const Job &job);
+    bool compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial);
 
     bool runJobs();
     unsigned threadCount() const;

@@ -2336,7 +2336,7 @@ Program Parser::parse() {
         if (program.functions.size() == had) break;
     }
     tmpl_.holdDeclarations();         // -check=templates alone: each declaration's tree against its first replay
-    if (std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) std::fprintf(stderr, "%s\n", tmpl_.censusLine().c_str());
+    if (std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) src_.say(tmpl_.censusLine() + "\n");
     classes_.pruneExternalVtables(program);
     pruneUnchosenCandidates(program);
     finishDynamicInit(program);

@@ -821,6 +821,7 @@ static bool scalarArray(const Type *t) { return t->isArray() && t->pointee()->un
 bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const Specialization sp = specializations_[i];     // a copy: a request below may grow specializations_
     if (sp.explicitly) return *why = "replayed: an explicit specialization", false;
+    if (replayed_.count(sp.symbol) != 0) return replayCensus_[*why = "replayed: its made body is outside the lowering"]++, false;
     const std::size_t at = readAt(sp);
     if (at != sp.start) {     // a type pack: its length's read, made at need
         const std::map<std::string, std::vector<TemplateDecl> >::const_iterator t = fnTemplates_.find(sp.name);
@@ -11774,6 +11775,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (read == readBody_.end()) return "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
+    if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
+        return replayCensus_["member: replayed: its made body is outside the lowering"]++, "replayed: its made body is outside the lowering";
     // A folded static the binding gives another value is typed by the made class's (Typer::typeNode) where the body reads it at run
     // time. Any constant the read folded - a case label, a sizeof, an enumerator, an array's bound, `Tag<N>::v` - may hold the read's
     // value, so that body replays.

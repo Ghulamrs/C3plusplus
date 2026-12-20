@@ -263,6 +263,7 @@ public:
     void settleApart();     // -check=templates: the used-apart uses no other body of the unit marks, failed
     // M8.2 (off by default): -templates=subst or CXX1_TEMPLATE_SUBST.
     bool substitute_ = false;
+    std::set<std::string> replayed_;     // by symbol: a body kept on the replay, its made form outside the lowering (Driver::compile)
     // A specialization's binding as types: each of `from` (the pattern's parameters) is `to`; `values`, a class's by index, bound `T a[N]`.
     // `bounds`: a data member's first bound over the values (`T a[N + 1]`), folded by classShape, by the member's name; packs: by parameter, or none.
     struct FoldLeaf { virtual ~FoldLeaf() {} virtual bool leaf(const DepExpr *e, long long *out) const = 0; };     // 4d: a size, a static

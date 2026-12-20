@@ -80,6 +80,18 @@ census)
     # M8.2's own, of the bodies through the door: made with no replay, or replayed by reason.
     cat "$OUT"/*.census | tr -d '\r' | sed -n 's/^-check=templates replay (\([0-9]*\)): /\1 /p' |
         awk '{n=$1; $1=""; s[$0]+=n} END {for (k in s) printf "    %6d M8.2:%s\n", s[k], k}' | sort -rn
+    # The trial's net (Driver::compile): bodies replayed because their made form was outside the lowering, and units compiled
+    # whole in the default mode because their trial failed, each under tests/subst-net.ceiling; neither count rises.
+    net="outside $(cat "$OUT"/*.census | tr -d '\r' | sed -n 's/^-check=templates replay (\([0-9]*\)): .*its made body is outside the lowering$/\1/p' | awk '{s += $1} END {print s + 0}')
+whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
+    [ -z "$SUBST_RECORD" ] || echo "$net" > tests/subst-net.ceiling
+    echo "subst.sh net: $(echo $net)"
+    echo "$net" | while read what n; do
+        rec=$(sed -n "s/^$what //p" tests/subst-net.ceiling)
+        [ "$n" -le "${rec:--1}" ] || echo "FAIL net: $what $n above the ceiling of ${rec:-none}"
+        [ "$n" -ge "${rec:-0}" ] || echo "    $what $n is below the ceiling of $rec: record again (SUBST_RECORD=1 sh tests/subst.sh census)"
+    done > "$OUT/net.verdict"
+    cat "$OUT/net.verdict"; bad=$((bad + $(grep -c '^FAIL' "$OUT/net.verdict")))
     # The probes, on M8.2's census (2026-11-19, decision ii): what substitutes with no replay, and beside one under the check;
     # each refused shape replayed with its reason.
     for p in template-subst template-subst-refused template-subst-call template-subst-depcall template-subst-deduce template-subst-order template-subst-ref template-subst-arg template-subst-class template-subst-adl template-subst-nest template-subst-classarg template-subst-value template-subst-nontype template-subst-bound template-subst-fwd template-subst-fwdclass template-subst-cast template-subst-castptr template-subst-spec template-subst-member template-subst-plain template-subst-mcall template-subst-assign value-init-member-defaults-template; do for how in plain check g; do
@@ -446,6 +458,7 @@ fallbacks)
     now=$(echo "$got" | sed -n 's/.* back=\([0-9]*\).*/\1/p'); rec=tests/subst-fallbacks.ceiling
     [ -z "$SUBST_RECORD" ] || echo "$now" > "$rec"
     case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks: a source did not compile"; bad=$((bad + 1)) ;; esac
+    ! grep -q '^-check=templates unit: replayed whole' "$OUT"/census/*.log || { echo "FAIL fallbacks: a source compiled whole in the default mode, its trial failed"; bad=$((bad + 1)); }
     if [ "${now:-999999}" -gt "$(cat "$rec")" ]; then echo "FAIL fallbacks: $now above the ceiling of $(cat "$rec")"; bad=$((bad + 1))
     elif [ "$now" -lt "$(cat "$rec")" ]; then echo "    below the ceiling of $(cat "$rec"): record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi ;;
 *) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same)"; exit 2 ;;

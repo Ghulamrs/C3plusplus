@@ -1431,7 +1431,7 @@ static void pruneUnit(const Prune &pr, Program &program, UnitData &d, const Type
 static std::string lowerSsa(const Source &src, Parser &parser, Program &program, TypeTable &types, const Target &target,
                             ir::Module &into, bool report,
                             int level, bool inlining, bool dump, const std::string &dumpAfter, std::string &dumped, int &failures,
-                            std::vector<std::string> &outside) {
+                            std::vector<std::string> &outside, std::vector<std::string> &refused) {
     sema::Typer typer(parser);
     typer.emitInto(program);
     const sema::Census c = sema::Typer::census(parser, program);
@@ -1611,6 +1611,7 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
         }
         reasons[why]++;
         outside.push_back(src.where(lowering.outsideAt()) + ": '" + fn.displayName() + "' (" + fn.symbol() + ") is outside the SSA lowering: " + why + " (docs/EXCLUSIONS.md)");
+        refused.push_back(fn.symbol());
         if (std::getenv("CXX1_SSA_WHY") != nullptr) std::fprintf(stderr, "outside %s: %s\n", fn.symbol().c_str(), why.c_str());
     }
     // **The compiler-written functions** (M3b.3): each built from its class's layout by the Builder, or left on the
@@ -1655,6 +1656,7 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
         }
         left[fn.synthesised() + " - " + why]++;
         outside.push_back("the " + fn.synthesised() + " " + fn.symbol() + " is outside the SSA lowering: " + why + " (docs/EXCLUSIONS.md)");
+        refused.push_back(fn.symbol());
         if (std::getenv("CXX1_SSA_WHY") != nullptr) std::fprintf(stderr, "outside %s: %s\n", fn.symbol().c_str(), why.c_str());
     }
     }
@@ -1722,7 +1724,31 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
     return out + line + synth + passes + folds + cfgs + gvns + jumps + inlines + loops;
 }
 
+// Under -templates=subst a body made from its read may be one the lowering refuses, or the making may raise an error the
+// replay would not. Neither refuses the program: the file is compiled again with those bodies replayed, or, where the trial
+// failed another way, whole in the default mode, whose diagnostics are then the ones printed.
 bool Driver::compile(const Job &job) {
+    const bool subst = templateSubst_ || std::getenv("CXX1_TEMPLATE_SUBST") != nullptr;
+    if (!subst || checkTemplates_ || checkFold_ || dumpSyntax_)    // these report the making itself, before the lowering
+        return compileOnce(job, std::set<std::string>(), false, nullptr);
+    std::set<std::string> replayed;
+    for (int round = 0; round < 4; round++) {
+        Trial trial;
+        bool ok = false;
+        try {
+            ok = compileOnce(job, replayed, false, &trial);
+        } catch (const CompileFailed &) {
+            if (trial.settled) throw;
+            trial.other = true;
+        }
+        if (ok || trial.settled) return ok;
+        if (trial.other || trial.outsideMade.empty()) break;
+        replayed.insert(trial.outsideMade.begin(), trial.outsideMade.end());
+    }
+    return compileOnce(job, std::set<std::string>(), true, nullptr);
+}
+
+bool Driver::compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial) {
     using Clock = std::chrono::steady_clock;
     auto ms = [](Clock::time_point a, Clock::time_point b) {
         return std::chrono::duration<double, std::milli>(b - a).count();
@@ -1732,15 +1758,18 @@ bool Driver::compile(const Job &job) {
     TypeTable types;
 
     auto t0 = Clock::now();
+    if (trial != nullptr) trial->settled = true;                   // the preprocessor's verdict is the same in every mode
     Source src = Preprocessor(job.input, searchPath_, job.dialect == Dialect::C90 ? macrosC_ : macros_).run();
     src.setKeepGoing(keepGoing_);
+    if (trial != nullptr) trial->settled = false, src.hold(&trial->err);
     auto t1 = Clock::now();
 
     std::vector<Token> tokens = Lexer(src, job.dialect).tokenize();
     auto t2 = Clock::now();
 
     Parser parser(src, std::move(tokens), types, target, backend_->abi(), job.dialect);
-    parser.substituteTemplates(templateSubst_ || std::getenv("CXX1_TEMPLATE_SUBST") != nullptr);
+    parser.substituteTemplates(!whole && (templateSubst_ || std::getenv("CXX1_TEMPLATE_SUBST") != nullptr));
+    parser.replayBodies(replayed);
     parser.cxx14Aggregates(aggregates14_);
     if (checkTemplates_) parser.checkTemplates();
     if (checkFold_) parser.checkFold();
@@ -1770,25 +1799,40 @@ bool Driver::compile(const Job &job) {
     const bool selects = marks || std::strcmp(backend_->name(), "arm64-darwin") == 0;
     const int level = downgrade ? 0 : optimize_;
     if (optimize_ > 0 && downgrade) {
-        volatileDowngrades_++;
-        std::fprintf(stderr, "%s: warning: 'volatile' is something this compiler cannot keep apart "
-                     "from plain memory, so %s is compiled without -O%d\n",
-                     program.volatileAt.empty() ? job.input.c_str() : program.volatileAt.c_str(),
-                     job.input.c_str(), optimize_);
+        if (trial == nullptr) volatileDowngrades_++;
+        src.say((program.volatileAt.empty() ? job.input : program.volatileAt) + ": warning: 'volatile' is something this compiler "
+                "cannot keep apart from plain memory, so " + job.input + " is compiled without -O" + std::to_string(optimize_) + "\n");
     }
+    auto settle = [&]() {
+        if (trial == nullptr || trial->settled) return;
+        src.hold(nullptr);
+        trial->settled = true;
+        if (optimize_ > 0 && downgrade) volatileDowngrades_++;
+        std::fwrite(trial->err.data(), 1, trial->err.size(), stderr);
+        std::fwrite(trial->out.data(), 1, trial->out.size(), stdout);
+    };
     // **The SSA IR** (M3b.1): every body lowered; dumped, verified, and on x86 and arm64 the only thing selected.
     // tms6747 selects every function too, or refuses it by name (M6d: no walker); its shell reads the IR's function.
     const bool c6x = targetIsTi();
     if (selects || c6x || dumpSsa_ || checkSsa_) {
         std::string dumped;
-        std::vector<std::string> outside;
+        std::vector<std::string> outside, refused;
         int failures = 0;
         const std::string report = lowerSsa(src, parser, program, types, target, program.module, checkSsa_, level, !debug_, dumpSsa_,
-                                            dumpSsaAfter_, dumped, failures, outside);
+                                            dumpSsaAfter_, dumped, failures, outside, refused);
         if (checkTemplates_ || std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) {      // the env: bodies built with no replay
-            const std::string built = parser.templatesBuiltReport();
-            std::fwrite(built.data(), 1, built.size(), stdout);
+            std::string built = parser.templatesBuiltReport();
+            if (whole) built += "-check=templates unit: replayed whole, its trial under -templates=subst failed\n";
+            if (trial != nullptr) trial->out += built;
+            else std::fwrite(built.data(), 1, built.size(), stdout);
         }
+        if (trial != nullptr && (selects || c6x) && !outside.empty()) {
+            for (const std::string &symbol : refused)
+                if (parser.madeFromRead(symbol)) trial->outsideMade.insert(symbol);
+                else trial->other = true;
+            return false;
+        }
+        settle();
         // The typed tree's dump and check count the functions the driver's prune kept (M6d S1).
         if (dumpTyped_) {
             const std::string typed = sema::Typer::dump(parser, program);
@@ -1808,6 +1852,7 @@ bool Driver::compile(const Job &job) {
             std::fprintf(stderr, "%s: %s: %s\n", program_.c_str(), job.input.c_str(), o.c_str());
         if ((selects || c6x) && !outside.empty()) return false;
     }
+    settle();
 
     bool ok = true;
     std::ostringstream made, mir;
