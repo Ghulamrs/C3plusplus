@@ -956,6 +956,12 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         if (c == made.calls.end() || made.members.count(o) != 0 || p_.lookup_.functions_[c->second].returns->unqualified() != bodyReturns_->unqualified())
             return *why = "replayed: a returned operator other than a function's returning the function's class, which its copy would build", false;
     }
+    for (const syntax::NodeId r : requests) {     // a deduced operator's class result is the returned value alone: no other user binds it
+        const std::map<std::uint32_t, std::size_t>::const_iterator c = made.calls.find(r.v);
+        if (p_.syntaxTree_.node(r).kind == syntax::Kind::Binary && c != made.calls.end() && p_.lookup_.functions_[c->second].returns->isStructOrUnion() &&
+            std::find(returnedOperators.begin(), returnedOperators.end(), r.v) == returnedOperators.end())
+            return *why = "replayed: a deduced operator's class result other than the function's returned value, which its user binds", false;
+    }
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
