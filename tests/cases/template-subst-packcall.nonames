@@ -1,0 +1,3 @@
+x86_64-linux  definitions cxx1 emits and clang emits only for a use - 2 names, `_ZSt7forwardIRiEOT_RNSt16remove_referenceIS1_E4typeE`, `_ZSt7forwardIiEOT_RNSt16remove_referenceIS0_E4typeE`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+x86_64-windows  definitions cxx1 emits and clang emits only for a use - 2 names, `??$forward@AEAH@std@@YAAEAHAEAH@Z`, `??$forward@H@std@@YA$$QEAHAEAH@Z`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+arm64-darwin  definitions cxx1 emits and clang emits only for a use - 2 names, `__ZSt7forwardIRiEOT_RNSt16remove_referenceIS1_E4typeE`, `__ZSt7forwardIiEOT_RNSt16remove_referenceIS0_E4typeE`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
