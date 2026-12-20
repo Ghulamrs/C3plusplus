@@ -17,13 +17,15 @@
 # It fails on any failed case or a probe that does not count as recorded.
 #   8. check: -check=templates under the switch over every case, both ABIs: each line that says a made body, frame or shell
 #      differs from its replay, or that the check failed, is one tests/subst-check.known records, a count a case and target.
-#   tests/subst.sh [run|typed|census|bodies|self|fallbacks|same|check]...   (all eight by default)
+#   9. suite: the suite's bodies made by replay under the switch and their distinct reasons, for each target that
+#      tests/subst-suite.ceiling names: a count there only goes down.
+#   tests/subst.sh [run|typed|census|bodies|self|fallbacks|same|check|suite]...   (all nine by default)
 cd "$(dirname "$0")/.."
 CXX1="${CXX1:-./cxx3.exe}"
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 OUT=tests/out-subst
 export CXX1 OUT
-steps="${*:-run typed census bodies self fallbacks same check}"
+steps="${*:-run typed census bodies self fallbacks same check suite}"
 bad=0
 mkdir -p "$OUT"
 # ceiling <corpus> <suffix>: from $OUT/*.<suffix>, the unread bodies ("count door | reason"), each door's sums ("door <name>
@@ -491,7 +493,26 @@ check)
     while read -r c arch n; do grep -q "^$c $arch " "$OUT/check.new" && continue
         echo "FAIL check: $c ($arch) is recorded with $n lines and has none now: its line leaves $rec"; bad=$((bad + 1)); done < "$OUT/check.gone"
     echo "subst.sh check: $(awk '{s += $3} END {print s + 0}' "$OUT/check.now") lines apart in $(cut -d' ' -f1 "$OUT/check.now" | sort -u | wc -l | tr -d ' ') cases, $(wc -l < "$OUT/check.rec" | tr -d ' ') records" ;;
-*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same, check)"; exit 2 ;;
+suite)
+    # The suite's bodies made by replay under the switch, for each target tests/subst-suite.ceiling names: falling back=
+    # summed over every case, and the distinct reasons given for them. Each is held under its record, which only goes down.
+    rec=tests/subst-suite.ceiling
+    for arch in $(awk '!/^#/ {print $1}' "$rec"); do
+        mkdir -p "$OUT/suite-$arch"; find "$OUT/suite-$arch" -name '*.census' -delete
+        ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
+            ARCH=$arch xargs -P "$JOBS" -n 1 sh -c '( ulimit -t 60
+                CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $ARCH -templates=subst -S "$0" $(cat "${0%.cpp}.flags" 2>/dev/null) -o /dev/null > "$OUT/suite-$ARCH/$(basename "$0" .cpp).census" 2>&1 )'
+        back=$(cat "$OUT/suite-$arch"/*.census | tr -d '\r' | sed -n 's/^-check=templates falling back=\([0-9]*\) .*/\1/p' | awk '{s += $1} END {print s + 0}')
+        reasons=$(cat "$OUT/suite-$arch"/*.census | tr -d '\r' |
+                  sed -n 's/^-check=templates falling back ([0-9]*): //p; s/^-check=templates replay ([0-9]*): \(.*replayed: .*\)$/\1/p' | LC_ALL=C sort -u | wc -l | tr -d ' ')
+        echo "subst.sh suite $arch: $back bodies made by replay, under $reasons reasons"
+        [ -z "$SUBST_RECORD" ] || { awk -v a="$arch" -v n="$back" -v r="$reasons" '$1 == a {$2 = n; $3 = r} {print}' "$rec" > "$rec.new" && mv "$rec.new" "$rec"; }
+        heldBack=$(awk -v a="$arch" '$1 == a {print $2}' "$rec"); heldReasons=$(awk -v a="$arch" '$1 == a {print $3}' "$rec")
+        if [ "$back" -gt "$heldBack" ]; then echo "FAIL suite $arch: $back bodies above the ceiling of $heldBack"; bad=$((bad + 1)); fi
+        if [ "$reasons" -gt "$heldReasons" ]; then echo "FAIL suite $arch: $reasons reasons above the ceiling of $heldReasons"; bad=$((bad + 1)); fi
+        if [ "$back" -lt "$heldBack" ] || [ "$reasons" -lt "$heldReasons" ]; then echo "    below the ceiling of $heldBack and $heldReasons: record again (SUBST_RECORD=1 sh tests/subst.sh suite)"; fi
+    done ;;
+*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same, check, suite)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"
 [ "$bad" -eq 0 ]
