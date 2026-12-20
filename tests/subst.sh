@@ -7,17 +7,18 @@
 #   4. bodies (M8.1, kept past M8.2): -check=templates over every case - each template body a replay reads, held against
 #      the first read of the same body, summed; a case with a .templates beside it prints that record.
 #   5. self (M8.1): -check=templates over the compiler's own sources, as tools/self-host lists them.
+#   6. fallbacks: tools/census over the compiler's own sources for Windows, its back= under tests/subst-fallbacks.ceiling.
 # **The ceiling** (M8.1 commit 5's first condition): a body a read declines is a refusal by name, and bodies and self
 # hold each door's count by reason under tests/subst-cases.ceiling and tests/subst-self.ceiling - a reason not recorded
 # or a count above its record fails; a count below asks for the record again (SUBST_RECORD=1 writes both).
 # It fails on any failed case or a probe that does not count as recorded.
-#   tests/subst.sh [run|typed|census|bodies|self]...   (all five by default)
+#   tests/subst.sh [run|typed|census|bodies|self|fallbacks]...   (all six by default)
 cd "$(dirname "$0")/.."
 CXX1="${CXX1:-./cxx3.exe}"
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 OUT=tests/out-subst
 export CXX1 OUT
-steps="${*:-run typed census bodies self}"
+steps="${*:-run typed census bodies self fallbacks}"
 bad=0
 mkdir -p "$OUT"
 # ceiling <corpus> <suffix>: from $OUT/*.<suffix>, the unread bodies ("count door | reason"), each door's sums ("door <name>
@@ -79,7 +80,7 @@ census)
         awk '{n=$1; $1=""; s[$0]+=n} END {for (k in s) printf "    %6d M8.2:%s\n", s[k], k}' | sort -rn
     # The probes, on M8.2's census (2026-11-19, decision ii): what substitutes with no replay, and beside one under the check;
     # each refused shape replayed with its reason.
-    for p in template-subst template-subst-refused template-subst-call template-subst-depcall template-subst-deduce template-subst-order template-subst-ref template-subst-arg template-subst-class template-subst-adl template-subst-nest template-subst-classarg template-subst-value template-subst-nontype template-subst-bound template-subst-fwd template-subst-fwdclass template-subst-cast template-subst-castptr template-subst-spec template-subst-member template-subst-plain template-subst-mcall template-subst-assign; do for how in plain check g; do
+    for p in template-subst template-subst-refused template-subst-call template-subst-depcall template-subst-deduce template-subst-order template-subst-ref template-subst-arg template-subst-class template-subst-adl template-subst-nest template-subst-classarg template-subst-value template-subst-nontype template-subst-bound template-subst-fwd template-subst-fwdclass template-subst-cast template-subst-castptr template-subst-spec template-subst-member template-subst-plain template-subst-mcall template-subst-assign value-init-member-defaults-template; do for how in plain check g; do
         case $how in plain) f= ;; check) f=-check=templates ;; g) f=-g ;; esac
         CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo $f -templates=subst -S tests/cases/$p.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$p.$how"
     done; done
@@ -104,8 +105,8 @@ census)
         probe template-subst-classarg $how "-check=templates replay (20): substituted with no replay"
         probe template-subst-nontype $how "-check=templates replay (6): substituted with no replay"
         probe template-subst-bound $how "-check=templates replay (7): substituted with no replay"
-        probe template-subst-fwd $how "-check=templates replay (11): substituted with no replay"
-        probe template-subst-fwdclass $how "-check=templates replay (8): substituted with no replay"
+        probe template-subst-fwd $how "-check=templates replay (15): substituted with no replay"
+        probe template-subst-fwdclass $how "-check=templates replay (10): substituted with no replay"
         probe template-subst-cast $how "-check=templates replay (7): substituted with no replay"
         probe template-subst-castptr $how "-check=templates replay (8): substituted with no replay"
         probe template-subst-spec $how "-check=templates replay (8): substituted with no replay"
@@ -113,6 +114,7 @@ census)
         probe template-subst-plain $how "-check=templates replay (6): substituted with no replay"
         probe template-subst-mcall $how "-check=templates replay (5): substituted with no replay"
         probe template-subst-assign $how "-check=templates replay (3): substituted with no replay"
+        probe value-init-member-defaults-template $how "-check=templates replay (3): substituted with no replay"
     done
     probe template-subst check "-check=templates replay (42): beside a replay, under -check=templates"
     probe template-subst check "-check=templates made (42): equal"
@@ -131,11 +133,11 @@ census)
     probe template-subst-classarg check "-check=templates frame (20): equal"
     probe template-subst-nontype check "-check=templates made (6): equal"
     probe template-subst-bound check "-check=templates made (7): equal"
-    probe template-subst-fwd check "-check=templates made (11): equal"
-    probe template-subst-fwd check "-check=templates subst (1): replayed: an explicit-argument call of a function template, which the replay specializes; its callee a dependent name"
-    probe template-subst-fwd check "-check=templates subst (2): replayed: an explicit-argument call of a function template, which the replay specializes; its callee a qualified name, unresolved"
-    probe template-subst-fwdclass check "-check=templates made (8): equal"
+    probe template-subst-fwd check "-check=templates made (15): equal"
+    probe template-subst-fwdclass check "-check=templates made (10): equal"
     probe template-subst-cast check "-check=templates made (7): equal"
+    probe value-init-member-defaults-template check "-check=templates made (3): equal"
+    probe value-init-member-defaults-template check "-check=templates frame (3): equal"
     probe template-subst-cast check "-check=templates subst (1): replayed: a cast to its operand's own type, which the replay records as its operand; C-style to a scalar"
     probe template-subst-cast check "-check=templates subst (2): replayed: a cast to its operand's own type, which the replay records as its operand; functional to a scalar"
     probe template-subst-cast check "-check=templates subst (2): replayed: a cast to its operand's own type, which the replay records as its operand; static_cast to a scalar"
@@ -150,10 +152,251 @@ census)
     probe template-subst-mcall check "-check=templates subst (1): replayed: a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for; its callee a member of a bound class through . or ->"
     probe template-subst-member check "-check=templates subst (1): replayed: a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for"
     probe template-subst-mcall check "-check=templates subst (1): replayed: a bound class's virtual member function, which the replay calls through its slot; its callee a member of a bound class through . or ->"
-    probe template-subst-fwdclass check "-check=templates subst (1): replayed: an operator, an assignment or a return over a class's object; a return by value, a local or parameter by name (NRVO when a local), its operand a reference of a bound class"
-    probe template-subst-value check "-check=templates subst (2): replayed: a static local over a non-type parameter, its value the read's stand-in"
+    probe template-subst-value check "-check=templates subst (2): replayed: a static local, its object the read's under the pattern's name, which the replay defines under its own"
     probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
-    probe template-subst-value check "-check=templates subst (2): replayed: a 'switch' in the body"
+    probe template-subst-value check "-check=templates subst (2): replayed: a 'case' in the body, its value over a parameter or a form left to the replay"
+    # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
+    for pn in template-subst-byvaldtor:3 template-subst-byvaltag:2; do
+        p=${pn%:*} n=${pn#*:}
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/$p.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$p.win"
+        probe $p win "-check=templates frame ($n): equal"
+        probe $p win "-check=templates made ($n): equal"
+    done
+    # A noexcept member whose deduced call may throw: the Microsoft ABI wraps none, and its body is made from the read.
+    CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/template-subst-noexcept-throws.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-noexcept-throws.win"
+    probe template-subst-noexcept-throws win "-check=templates made (6): member: equal"
+    # A mem-initialiser from `std::move(v)`, an xvalue of the member's class, made from the read; a const xvalue's copy replays.
+    CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -templates=subst -S tests/cases/template-subst-movemember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-movemember.plain"
+    probe template-subst-movemember plain "-check=templates replay (3): member: substituted with no replay"
+    probe template-subst-movemember plain "-check=templates replay (1): member: replayed: a class member's mem-initialiser: a call a function template may answer over a call returning an rvalue reference or nothing"
+    # A member template with a default, of a class bound with a pack: its trial substituted and declared as formed.
+    for how in plain check; do
+        case $how in plain) f= ;; check) f=-check=templates ;; esac
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo $f -templates=subst -S tests/cases/template-subst-packmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-packmember.$how"
+        probe template-subst-packmember $how "-check=templates sfinae trial (2): substituted: formed, declared from the substituted signature"
+    done
+    probe template-subst-packmember check "-check=templates sfinae trial (2): held: a member template formed as the replay read it"
+    # An `auto` local of a class with a destructor: made equal to its replay, frame and landing pads, on both ABIs.
+    for arch in x86_64-linux x86_64-windows; do
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-autodtor.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-autodtor.$arch"
+        probe template-subst-autodtor $arch "-check=templates frame (2): equal"
+        probe template-subst-autodtor $arch "-check=templates made (2): equal"
+    done
+    # `: second()` of a class whose default constructor takes defaults: replayed by reason, so no frame held apart.
+    for arch in x86_64-linux x86_64-windows; do
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-meminit-defaultargs.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-defaultargs.$arch"
+        ! grep -q '^-check=templates frame (.*differ' "$OUT/template-subst-meminit-defaultargs.$arch" || { echo "FAIL template-subst-meminit-defaultargs ($arch): a frame differs"; bad=$((bad + 1)); }
+    done
+    # Each case in subst-equal.list: every frame and body made from the read equal to its replay, on both ABIs.
+    for arch in x86_64-linux x86_64-windows; do
+        while read -r c; do
+            $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/$c.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$c.equal.$arch"
+            ! grep -qE '^-check=templates ((frame|made) \(.*differ|failed: .*used apart)' "$OUT/$c.equal.$arch" || { echo "FAIL $c ($arch): made apart from its replay"; bad=$((bad + 1)); }
+        done < tests/subst-equal.list
+    done
+    # A converting constructor template of a class template, made from the read under both layers, on both ABIs.
+    for arch in x86_64-linux x86_64-windows; do
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-convertingmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-convertingmember.$arch"
+        probe template-subst-convertingmember $arch "-check=templates replay (1): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-directmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-directmember.$arch"
+        probe template-subst-directmember $arch "-check=templates replay (3): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-functionaddress.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-functionaddress.$arch"
+        probe template-subst-functionaddress $arch "-check=templates replay (2): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-trivialnew.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-trivialnew.$arch"
+        probe template-subst-trivialnew $arch "-check=templates replay (2): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-trivialcopy.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-trivialcopy.$arch"
+        probe template-subst-trivialcopy $arch "-check=templates replay (3): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-temporaryloser.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-temporaryloser.$arch"
+        probe template-subst-temporaryloser $arch "-check=templates replay (6): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-keptvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-keptvalue.$arch"
+        probe template-subst-keptvalue $arch "-check=templates replay (31): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-refargument.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-refargument.$arch"
+        probe template-subst-refargument $arch "-check=templates replay (4): substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-defaultedmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-defaultedmember.$arch"
+        probe template-subst-defaultedmember $arch "-check=templates replay (3): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-hashcall.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-hashcall.$arch"
+        probe template-subst-hashcall $arch "-check=templates replay (28): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-convertingowner.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-convertingowner.$arch"
+        probe template-subst-convertingowner $arch "-check=templates replay (1): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-rvalueoverload.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-rvalueoverload.$arch"
+        probe template-subst-rvalueoverload $arch "-check=templates replay (2): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-heldtemporary.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-heldtemporary.$arch"
+        probe template-subst-heldtemporary $arch "-check=templates replay (5): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-nestedtemporary.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-nestedtemporary.$arch"
+        probe template-subst-nestedtemporary $arch "-check=templates replay (5): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-classmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-classmember.$arch"
+        probe template-subst-classmember $arch "-check=templates replay (2): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapclassvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapclassvalue.$arch"
+        probe template-subst-mapclassvalue $arch "-check=templates replay (48): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapdtorvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapdtorvalue.$arch"
+        probe template-subst-mapdtorvalue $arch "-check=templates replay (48): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-meminit-value.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-value.$arch"
+        probe template-subst-meminit-value $arch "-check=templates replay (2): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-arrowmember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-arrowmember.$arch"
+        probe template-subst-arrowmember $arch "-check=templates replay (57): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-mapmembervalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-mapmembervalue.$arch"
+        probe template-subst-mapmembervalue $arch "-check=templates replay (65): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-packcall.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-packcall.$arch"
+        probe template-subst-packcall $arch "-check=templates replay (6): substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-makeowned.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-makeowned.$arch"
+        probe template-subst-makeowned $arch "-check=templates replay (4): substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-rangeinsert.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-rangeinsert.$arch"
+        probe template-subst-rangeinsert $arch "-check=templates replay (4): member template: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-enableifdefault.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-enableifdefault.$arch"
+        probe template-subst-enableifdefault $arch "-check=templates default (3): made: a type, deduced"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-elementarg.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-elementarg.$arch"
+        probe template-subst-elementarg $arch "-check=templates replay (2): member: substituted with no replay"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-aheadcount.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-aheadcount.$arch"
+        probe template-subst-aheadcount $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-memberargs.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-memberargs.$arch"
+        probe template-subst-memberargs $arch "-check=templates declarations class-members: bodies=1 read=1 unread=0 same=0 text=1 shape=0 unreplayed=0"
+        probe template-subst-memberargs $arch "-check=templates declarations member-templates: bodies=1 read=1 unread=0 same=0 text=1 shape=0 unreplayed=0"
+        $CXX1 -nologo -arch $arch -check=templates -templates=subst -S tests/cases/template-subst-range-for-member.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-range-for-member.$arch"
+        probe template-subst-range-for-member $arch "-check=templates declarations: functions=47 read=47 unread=0 same=0 text=2 shape=0 unreplayed=45"
+        probe template-subst-range-for-member $arch "-check=templates declarations member-templates: bodies=8 read=8 unread=0 same=0 text=1 shape=0 unreplayed=7"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-template-dependent-call.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-template-dependent-call.$arch"
+        probe template-subst-member-template-dependent-call $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-template-declared-first.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-template-declared-first.$arch"
+        probe template-subst-member-template-declared-first $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-pair-of-pairs-less.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-pair-of-pairs-less.$arch"
+        probe template-subst-pair-of-pairs-less $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-meminit-moved-aggregate.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-moved-aggregate.$arch"
+        probe template-subst-meminit-moved-aggregate $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-meminit-member-copy.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-meminit-member-copy.$arch"
+        probe template-subst-meminit-member-copy $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-bound-member-element.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-bound-member-element.$arch"
+        probe template-subst-bound-member-element $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-local-typedef.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-local-typedef.$arch"
+        probe template-subst-local-typedef $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-minmax-class.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-minmax-class.$arch"
+        probe template-subst-minmax-class $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-unique-pointer.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-unique-pointer.$arch"
+        probe template-subst-unique-pointer $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-element-operator.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-element-operator.$arch"
+        probe template-subst-element-operator $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-deref-deduced.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-deref-deduced.$arch"
+        probe template-subst-deref-deduced $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-return-local.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-return-local.$arch"
+        probe template-subst-return-local $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-return-param.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-return-param.$arch"
+        probe template-subst-return-param $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-element-arrow.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-element-arrow.$arch"
+        probe template-subst-element-arrow $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-array-bound.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-array-bound.$arch"
+        probe template-subst-array-bound $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-forward-array.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-forward-array.$arch"
+        probe template-subst-forward-array $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-find-literal.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-find-literal.$arch"
+        probe template-subst-find-literal $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-moved.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-moved.$arch"
+        probe template-subst-member-moved $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-held-new.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-held-new.$arch"
+        probe template-subst-held-new $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-arrow-after-new.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-arrow-after-new.$arch"
+        probe template-subst-arrow-after-new $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-plain-new.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-plain-new.$arch"
+        probe template-subst-plain-new $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-arrow-member-call.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-arrow-member-call.$arch"
+        probe template-subst-arrow-member-call $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-prvalue-arg.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-prvalue-arg.$arch"
+        probe template-subst-member-prvalue-arg $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-defaulted.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-defaulted.$arch"
+        probe template-subst-member-defaulted $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-braced-assign.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-braced-assign.$arch"
+        probe template-subst-braced-assign $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-returned-prvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-returned-prvalue.$arch"
+        probe template-subst-returned-prvalue $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-typedef-cast.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-typedef-cast.$arch"
+        probe template-subst-member-typedef-cast $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-erase-iterator.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-erase-iterator.$arch"
+        probe template-subst-erase-iterator $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-erase-range.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-erase-range.$arch"
+        probe template-subst-erase-range $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-deque-scalar-element.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-deque-scalar-element.$arch"
+        probe template-subst-deque-scalar-element $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-deque-scalar-pop.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-deque-scalar-pop.$arch"
+        probe template-subst-deque-scalar-pop $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-empty-comparator.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-empty-comparator.$arch"
+        probe template-subst-empty-comparator $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-pair-member-copy.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-pair-member-copy.$arch"
+        probe template-subst-pair-member-copy $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-function-assign.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-function-assign.$arch"
+        probe template-subst-function-assign $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-duration-convert.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-duration-convert.$arch"
+        probe template-subst-duration-convert $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-shared-count-new.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-shared-count-new.$arch"
+        probe template-subst-shared-count-new $arch "-check=templates falling back=2 classes=0 functions=0 members=0 member-templates=1 sfinae-trials=1 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-make-shared-explicit.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-make-shared-explicit.$arch"
+        probe template-subst-make-shared-explicit $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-make-shared-moved.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-make-shared-moved.$arch"
+        probe template-subst-make-shared-moved $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-static-cast-fixed.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-static-cast-fixed.$arch"
+        probe template-subst-static-cast-fixed $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-duration-cast-return.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-duration-cast-return.$arch"
+        probe template-subst-duration-cast-return $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-result-compare.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-result-compare.$arch"
+        probe template-subst-member-result-compare $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-push-back-unchosen-call.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-push-back-unchosen-call.$arch"
+        probe template-subst-push-back-unchosen-call $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-returned-deduced-operator.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-returned-deduced-operator.$arch"
+        probe template-subst-returned-deduced-operator $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-nested-pair-key.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-nested-pair-key.$arch"
+        probe template-subst-nested-pair-key $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-placement-new-pack.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-placement-new-pack.$arch"
+        probe template-subst-placement-new-pack $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-placement-new-at.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-placement-new-at.$arch"
+        probe template-subst-placement-new-at $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-own-pack.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-own-pack.$arch"
+        probe template-subst-member-own-pack $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-range-converted.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-range-converted.$arch"
+        probe template-subst-range-converted $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-new-defaults-given.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-new-defaults-given.$arch"
+        probe template-subst-new-defaults-given $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-new-converted-argument.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-new-converted-argument.$arch"
+        probe template-subst-new-converted-argument $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-range-bound-member.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-range-bound-member.$arch"
+        probe template-subst-range-bound-member $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-nondep-template-call.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-nondep-template-call.$arch"
+        probe template-subst-nondep-template-call $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-nested-member-argument.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-nested-member-argument.$arch"
+        probe template-subst-nested-member-argument $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-vector-element-member.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-vector-element-member.$arch"
+        probe template-subst-member-vector-element-member $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-member-vector-element-assign.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-member-vector-element-assign.$arch"
+        probe template-subst-member-vector-element-assign $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-assign-fixed-prvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-assign-fixed-prvalue.$arch"
+        probe template-subst-assign-fixed-prvalue $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-delete-fixed-class.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-delete-fixed-class.$arch"
+        probe template-subst-delete-fixed-class $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-plain-class-constructor-template.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-plain-class-constructor-template.$arch"
+        probe template-subst-plain-class-constructor-template $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-plain-member-own-pack.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-plain-member-own-pack.$arch"
+        probe template-subst-plain-member-own-pack $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-sizeof-pack-length.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-sizeof-pack-length.$arch"
+        probe template-subst-sizeof-pack-length $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-new-copied-cast.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-new-copied-cast.$arch"
+        probe template-subst-new-copied-cast $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-emplace-constructor-template.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-emplace-constructor-template.$arch"
+        probe template-subst-emplace-constructor-template $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-local-elided-call.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-local-elided-call.$arch"
+        probe template-subst-local-elided-call $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-read-nested-frame.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-read-nested-frame.$arch"
+        probe template-subst-read-nested-frame $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-local-bound-prvalue.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-local-bound-prvalue.$arch"
+        probe template-subst-local-bound-prvalue $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-lambda-member.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-lambda-member.$arch"
+        probe template-subst-lambda-member $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+        CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $arch -templates=subst -S tests/cases/template-subst-lambda-class-read-again.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-lambda-class-read-again.$arch"
+        probe template-subst-lambda-class-read-again $arch "-check=templates falling back=0 classes=0 functions=0 members=0 member-templates=0 sfinae-trials=0 constexpr-ahead=0 aliases=0 defaults=0"
+    done
+    # Each case in subst-made.list: the bodies its commit made from the read still made, at least as many on each ABI.
+    rm -f "${OUT:?}"/*.made.*
+    while read -r c a n w; do
+        case "$c" in '#'*) continue ;; esac
+        [ -f "$OUT/$c.made.$a" ] || CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch $a $(sed 's/-templates=subst//' tests/cases/$c.flags 2>/dev/null) -templates=subst -S tests/cases/$c.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/$c.made.$a"
+        got=$(sed -n "s/^-check=templates replay (\([0-9]*\)): $w\$/\1/p" "$OUT/$c.made.$a")
+        [ "${got:-0}" -ge "$n" ] || { echo "FAIL $c ($a): ${got:-0} of $n made: $w"; bad=$((bad + 1)); }
+    done < tests/subst-made.list
     ;;
 bodies)
     ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
@@ -182,7 +425,16 @@ self)
     echo "subst.sh self: $got of $n sources reached the count"
     [ "$got" -eq "$n" ] || bad=$((bad + 1))
     ceiling self selfbodies ;;
-*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self)"; exit 2 ;;
+fallbacks)
+    # The Windows bodies the compiler's own sources make by replay (tools/census back=), held under a ceiling that only goes down.
+    got=$(JOBS=$JOBS tools/census "$CXX1" "$OUT/census" x86_64-windows | tr -d '\r')
+    echo "subst.sh fallbacks: $got"
+    now=$(echo "$got" | sed -n 's/.* back=\([0-9]*\).*/\1/p'); rec=tests/subst-fallbacks.ceiling
+    [ -z "$SUBST_RECORD" ] || echo "$now" > "$rec"
+    case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks: a source did not compile"; bad=$((bad + 1)) ;; esac
+    if [ "${now:-999999}" -gt "$(cat "$rec")" ]; then echo "FAIL fallbacks: $now above the ceiling of $(cat "$rec")"; bad=$((bad + 1))
+    elif [ "$now" -lt "$(cat "$rec")" ]; then echo "    below the ceiling of $(cat "$rec"): record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi ;;
+*) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"
 [ "$bad" -eq 0 ]

@@ -46,6 +46,7 @@ private:
     bool checkFold_ = false;        // -check=fold: each integer constant folded from the Ast and the typed tree (M6d S6)
     bool checkTemplates_ = false;   // -check=templates: a template body's replays held against its first read (M8.1)
     bool templateSubst_ = false;  // -templates=subst: M8.1-early's stand-in, off by default (Q6)
+    bool aggregates14_ = true;    // -aggregates=c++14, the default: a member initialiser leaves a class an aggregate
     bool dumpSsa_ = false, checkSsa_ = false;   // -dump=ssa and -check=ssa, M3-IR 3.10
     bool run_ = false;           // -run: the program run in the VM (M8.7)
     int runStatus_ = 0;

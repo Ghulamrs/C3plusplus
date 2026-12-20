@@ -1,0 +1,109 @@
+// <condition_variable> - [thread.condition.condvar]: std::condition_variable over each platform's own, beside
+// <mutex>'s lock: a Windows CONDITION_VARIABLE, a word that needs no setup and no teardown, slept on with the
+// SRW lock; a pthread_cond_t on Linux and macOS, 48 bytes, held here in 64, timed against the system clock.
+// The C6000 runs one thread, so nothing can wake a waiter: wait returns at once, as a spurious wakeup may,
+// and wait_for spins out its time.
+//
+// **Not here**: wait_until, notify_all_at_thread_exit and condition_variable_any - unasked for so far.
+#ifndef _CXX1_CONDITION_VARIABLE
+#define _CXX1_CONDITION_VARIABLE
+
+#include <chrono>
+#include <mutex>
+
+#if defined(_WIN32)
+struct _RTL_CONDITION_VARIABLE;
+extern "C" int SleepConditionVariableSRW(_RTL_CONDITION_VARIABLE *cv, _RTL_SRWLOCK *lock, unsigned long milliseconds,
+                                         unsigned long flags);
+extern "C" void WakeConditionVariable(_RTL_CONDITION_VARIABLE *cv);
+extern "C" void WakeAllConditionVariable(_RTL_CONDITION_VARIABLE *cv);
+#elif !defined(__TMS320C6X__)
+extern "C" int pthread_cond_init(void *cv, const void *attributes);
+extern "C" int pthread_cond_destroy(void *cv);
+extern "C" int pthread_cond_wait(void *cv, void *mutex);
+extern "C" int pthread_cond_timedwait(void *cv, void *mutex, const __cxx1_timespec *until);
+extern "C" int pthread_cond_signal(void *cv);
+extern "C" int pthread_cond_broadcast(void *cv);
+#endif
+
+namespace std {
+
+enum class cv_status { no_timeout, timeout };
+
+class condition_variable {
+public:
+#if defined(_WIN32)
+    condition_variable() noexcept : cv_(0) {}
+    ~condition_variable() {}
+    void notify_one() noexcept { WakeConditionVariable(cond()); }
+    void notify_all() noexcept { WakeAllConditionVariable(cond()); }
+#elif defined(__TMS320C6X__)
+    condition_variable() noexcept {}
+    void notify_one() noexcept {}
+    void notify_all() noexcept {}
+#else
+    condition_variable() noexcept { pthread_cond_init(cv_, 0); }
+    ~condition_variable() { pthread_cond_destroy(cv_); }
+    void notify_one() noexcept { pthread_cond_signal(cv_); }
+    void notify_all() noexcept { pthread_cond_broadcast(cv_); }
+#endif
+    condition_variable(const condition_variable &) = delete;
+    condition_variable &operator=(const condition_variable &) = delete;
+
+    void wait(unique_lock<mutex> &lock) {
+#if defined(_WIN32)
+        SleepConditionVariableSRW(cond(), lock.mutex()->srw(), 0xFFFFFFFFul, 0);
+#elif !defined(__TMS320C6X__)
+        pthread_cond_wait(cv_, lock.mutex()->lock_);
+#endif
+    }
+    template <class Pred> void wait(unique_lock<mutex> &lock, Pred ready) {
+        while (!ready()) wait(lock);
+    }
+
+    cv_status __wait_ns(unique_lock<mutex> &lock, long long ns) {
+        if (ns <= 0) return cv_status::timeout;
+#if defined(_WIN32)
+        const long long ms = (ns + 999999) / 1000000;
+        const unsigned long wanted = ms >= 0xFFFFFFFFll ? 0xFFFFFFFEul : static_cast<unsigned long>(ms);
+        return SleepConditionVariableSRW(cond(), lock.mutex()->srw(), wanted, 0) != 0 ? cv_status::no_timeout : cv_status::timeout;
+#elif defined(__TMS320C6X__)
+        const long long until = chrono::__steady_nanoseconds() + ns;
+        while (chrono::__steady_nanoseconds() < until) {}
+        return cv_status::timeout;
+#else
+        __cxx1_timespec at = { 0, 0 };
+        clock_gettime(0, &at);
+        const long long end = static_cast<long long>(at.tv_sec) * 1000000000LL + at.tv_nsec + ns;
+        __cxx1_timespec until;
+        until.tv_sec = static_cast<long>(end / 1000000000LL);
+        until.tv_nsec = static_cast<long>(end % 1000000000LL);
+        return pthread_cond_timedwait(cv_, lock.mutex()->lock_, &until) == 0 ? cv_status::no_timeout : cv_status::timeout;
+#endif
+    }
+
+    template <class Rep, class Period> cv_status wait_for(unique_lock<mutex> &lock, const chrono::duration<Rep, Period> &d) {
+        return __wait_ns(lock, chrono::duration_cast<chrono::nanoseconds>(d).count());
+    }
+    template <class Rep, class Period, class Pred>
+    bool wait_for(unique_lock<mutex> &lock, const chrono::duration<Rep, Period> &d, Pred ready) {
+        const long long until = chrono::__steady_nanoseconds() + chrono::duration_cast<chrono::nanoseconds>(d).count();
+        while (!ready()) {
+            const long long left = until - chrono::__steady_nanoseconds();
+            if (left <= 0 || __wait_ns(lock, left) == cv_status::timeout) return ready();
+        }
+        return true;
+    }
+
+private:
+#if defined(_WIN32)
+    _RTL_CONDITION_VARIABLE *cond() { return reinterpret_cast<_RTL_CONDITION_VARIABLE *>(&cv_); }
+    void *cv_;
+#elif !defined(__TMS320C6X__)
+    long long cv_[8];
+#endif
+};
+
+}  // namespace std
+
+#endif

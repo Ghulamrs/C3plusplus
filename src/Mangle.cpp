@@ -236,6 +236,14 @@ public:
     // What a conversion function converts to, for writtenName.
     const Type *conversionTo_ = nullptr;
 
+    // [mangle.local-name]'s discriminator, after the entity's name: `_0` for a function's second class of a name,
+    // measured - g++'s and clang's `_ZZ1fiENK1S3getE_0v`.
+    void discriminator(const Type *clsType) {
+        const int n = clsType != nullptr ? clsType->localIndex() : 0;
+        if (n == 0) return;
+        out += n <= 10 ? "_" + std::to_string(n - 1) : "__" + std::to_string(n - 1) + "_";
+    }
+
     // **`R` or `O` after the cv** - measured, `_ZNR6Buffer4takeEv`, `_ZNKO6Buffer4peekEv`.
     void memberFunction(const std::string &cls, const Type *clsType,
                         const std::string &name,
@@ -250,6 +258,7 @@ public:
         // unary form.
         writtenName(name, fn->params().empty());
         out += "E";
+        discriminator(clsType);
         const std::vector<const Type *> &params = fn->params();
         if (params.empty() && !fn->isVariadicFn()) { out += "v"; return; }
         for (const Type *p : params) type(p);
@@ -274,6 +283,7 @@ public:
         for (std::size_t i = 0; i < args.size(); i++) templateArgument(args[i]);
         out += 'E';
         out += "E";
+        discriminator(clsType);
         type(fn->returns());
         const std::vector<const Type *> &params = fn->params();
         if (params.empty() && !fn->isVariadicFn()) { out += "v"; return; }
@@ -288,6 +298,7 @@ public:
         out = "_ZN";
         prefix(clsType, cls);
         out += "aSE";
+        discriminator(clsType);
         const std::vector<const Type *> &params = fn->params();
         if (params.empty()) { out += "v"; return; }
         for (const Type *p : params) type(p);
@@ -301,6 +312,7 @@ public:
         out = "_ZN";
         prefix(clsType, cls);
         out += complete ? "C1E" : "C2E";
+        discriminator(clsType);
         const std::vector<const Type *> &params = fn->params();
         if (params.empty() && !fn->isVariadicFn()) { out += "v"; return; }
         for (const Type *p : params) type(p);
@@ -315,6 +327,7 @@ public:
         out += complete ? "CI1" : "CI2";
         type(base);
         out += 'E';
+        discriminator(clsType);
         const std::vector<const Type *> &params = fn->params();
         if (params.empty() && !fn->isVariadicFn()) { out += "v"; return; }
         for (const Type *p : params) type(p);
@@ -332,6 +345,7 @@ public:
         out += 'I';
         for (std::size_t i = 0; i < args.size(); i++) templateArgument(args[i]);
         out += "EE";
+        discriminator(clsType);
         const std::vector<const Type *> &params = fn->params();
         if (params.empty() && !fn->isVariadicFn()) { out += "v"; return; }
         for (const Type *p : params) type(p);
@@ -345,7 +359,9 @@ public:
         prefix(clsType, cls);
         out += 'D';
         out += form;
-        out += "Ev";
+        out += 'E';
+        discriminator(clsType);
+        out += 'v';
     }
 
     void staticMember(const std::string &cls, const Type *clsType,
@@ -867,6 +883,7 @@ private:
                 const std::string &one = t->localName();
                 out += std::to_string(one.size());
                 out += one;
+                discriminator(t);
                 subs_.push_back(Sub{ t, std::string() });
                 return;
             }
@@ -940,7 +957,11 @@ public:
             }
         }
         if (!localOwner.empty()) {
-            out += "?1?";
+            const Type *outer = cls;
+            while (outer != nullptr && outer->enclosing() != nullptr) outer = outer->enclosing();
+            out += '?';
+            number(2 + (outer != nullptr ? outer->localIndex() : 0));     // clang's `?2?` for the second S of a function
+            out += '?';
             // A function with no decorated name - main, or extern "C" - is
             // written ?name@@9, the 9 saying the name carries no type.
             if (!localOwner.empty() && localOwner[0] == '?') {
@@ -1695,7 +1716,7 @@ bool microsoftClassRttiNames(const Type *cls, MicrosoftRtti *out,
     if (!type.ok) { *problem = type.problem; return false; }
 
     Microsoft scope;
-    scope.scopeOf(cls, cls->tag());             // "Base@@" - the class as a scope
+    scope.scopeOf(cls, cls->tag(), cls->localOwner());     // "Base@@" - the class as a scope, a local one's owner after it
     if (!scope.ok) { *problem = scope.problem; return false; }
     // `scopeOf` closes the scope itself, so this is already `Leaf@@`.
     const std::string within = scope.out;

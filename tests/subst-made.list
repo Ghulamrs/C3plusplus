@@ -1,0 +1,474 @@
+# Each made body a case's commit made from the read, held by its count: <case> <arch> <at least> <census reason>.
+# subst.sh census fails a count below; the counts are -templates=subst's at be80d7f4.
+constexpr-overflow-unevaluated-side x86_64-linux 1 class: made from the read with no replay
+constexpr-overflow-unevaluated-side x86_64-windows 1 class: made from the read with no replay
+template-subst-auto-scalar-element x86_64-linux 8 substituted with no replay
+template-subst-auto-scalar-element x86_64-windows 8 substituted with no replay
+template-subst-base-member-through-this x86_64-linux 6 member: substituted with no replay
+template-subst-base-member-through-this x86_64-linux 8 class: made from the read with no replay
+template-subst-base-member-through-this x86_64-windows 6 member: substituted with no replay
+template-subst-base-member-through-this x86_64-windows 8 class: made from the read with no replay
+template-subst-bound-enumerator x86_64-linux 2 class: made from the read with no replay
+template-subst-bound-enumerator x86_64-linux 2 member: substituted with no replay
+template-subst-bound-enumerator x86_64-windows 2 class: made from the read with no replay
+template-subst-bound-enumerator x86_64-windows 2 member: substituted with no replay
+template-subst-cast-after-call x86_64-linux 1 substituted with no replay
+template-subst-cast-after-call x86_64-linux 25 class: made from the read with no replay
+template-subst-cast-after-call x86_64-linux 36 member: substituted with no replay
+template-subst-cast-after-call x86_64-windows 1 substituted with no replay
+template-subst-cast-after-call x86_64-windows 25 class: made from the read with no replay
+template-subst-cast-after-call x86_64-windows 36 member: substituted with no replay
+template-subst-conditional-class-arms x86_64-linux 5 member: substituted with no replay
+template-subst-conditional-class-arms x86_64-windows 5 member: substituted with no replay
+template-subst-data-member-call x86_64-linux 29 class: made from the read with no replay
+template-subst-data-member-call x86_64-linux 3 substituted with no replay
+template-subst-data-member-call x86_64-linux 54 member: substituted with no replay
+template-subst-data-member-call x86_64-windows 29 class: made from the read with no replay
+template-subst-data-member-call x86_64-windows 3 substituted with no replay
+template-subst-data-member-call x86_64-windows 54 member: substituted with no replay
+template-subst-element-member x86_64-linux 1 substituted with no replay
+template-subst-element-member x86_64-linux 14 class: made from the read with no replay
+template-subst-element-member x86_64-linux 35 member: substituted with no replay
+template-subst-element-member x86_64-windows 1 substituted with no replay
+template-subst-element-member x86_64-windows 14 class: made from the read with no replay
+template-subst-element-member x86_64-windows 35 member: substituted with no replay
+template-subst-element-of-element-by-reference x86_64-linux 1 substituted with no replay
+template-subst-element-of-element-by-reference x86_64-linux 12 class: made from the read with no replay
+template-subst-element-of-element-by-reference x86_64-linux 38 member: substituted with no replay
+template-subst-element-of-element-by-reference x86_64-windows 1 substituted with no replay
+template-subst-element-of-element-by-reference x86_64-windows 12 class: made from the read with no replay
+template-subst-element-of-element-by-reference x86_64-windows 38 member: substituted with no replay
+template-subst-enumerator-argument x86_64-linux 4 class: made from the read with no replay
+template-subst-enumerator-argument x86_64-linux 6 member: substituted with no replay
+template-subst-enumerator-argument x86_64-windows 4 class: made from the read with no replay
+template-subst-enumerator-argument x86_64-windows 6 member: substituted with no replay
+template-subst-erase-key-converted x86_64-linux 104 member: substituted with no replay
+template-subst-erase-key-converted x86_64-linux 3 member template: substituted with no replay
+template-subst-erase-key-converted x86_64-linux 3 substituted with no replay
+template-subst-erase-key-converted x86_64-linux 42 class: made from the read with no replay
+template-subst-erase-key-converted x86_64-windows 104 member: substituted with no replay
+template-subst-erase-key-converted x86_64-windows 3 member template: substituted with no replay
+template-subst-erase-key-converted x86_64-windows 3 substituted with no replay
+template-subst-erase-key-converted x86_64-windows 42 class: made from the read with no replay
+template-subst-fixed-class-temporary x86_64-linux 1 substituted with no replay
+template-subst-fixed-class-temporary x86_64-linux 14 class: made from the read with no replay
+template-subst-fixed-class-temporary x86_64-linux 36 member: substituted with no replay
+template-subst-fixed-class-temporary x86_64-windows 1 substituted with no replay
+template-subst-fixed-class-temporary x86_64-windows 14 class: made from the read with no replay
+template-subst-fixed-class-temporary x86_64-windows 36 member: substituted with no replay
+template-subst-fixed-static-call x86_64-linux 1 substituted with no replay
+template-subst-fixed-static-call x86_64-linux 14 class: made from the read with no replay
+template-subst-fixed-static-call x86_64-linux 34 member: substituted with no replay
+template-subst-fixed-static-call x86_64-windows 1 substituted with no replay
+template-subst-fixed-static-call x86_64-windows 14 class: made from the read with no replay
+template-subst-fixed-static-call x86_64-windows 34 member: substituted with no replay
+template-subst-fold-callee-at-its-caller x86_64-linux 4 class: made from the read with no replay
+template-subst-fold-callee-at-its-caller x86_64-linux 6 member: substituted with no replay
+template-subst-fold-callee-at-its-caller x86_64-windows 4 class: made from the read with no replay
+template-subst-fold-callee-at-its-caller x86_64-windows 6 member: substituted with no replay
+template-subst-folded-static-constants x86_64-linux 3 member: substituted with no replay
+template-subst-folded-static-constants x86_64-linux 7 class: made from the read with no replay
+template-subst-folded-static-constants x86_64-windows 3 member: substituted with no replay
+template-subst-folded-static-constants x86_64-windows 7 class: made from the read with no replay
+template-subst-functor-result-element x86_64-linux 1 member template: substituted with no replay
+template-subst-functor-result-element x86_64-windows 1 member template: substituted with no replay
+template-subst-guard-destructor-used x86_64-linux 28 member: substituted with no replay
+template-subst-guard-destructor-used x86_64-linux 8 class: made from the read with no replay
+template-subst-guard-destructor-used x86_64-windows 28 member: substituted with no replay
+template-subst-guard-destructor-used x86_64-windows 8 class: made from the read with no replay
+template-subst-held-iterator-delete x86_64-linux 105 member: substituted with no replay
+template-subst-held-iterator-delete x86_64-linux 2 substituted with no replay
+template-subst-held-iterator-delete x86_64-linux 3 member template: substituted with no replay
+template-subst-held-iterator-delete x86_64-linux 39 class: made from the read with no replay
+template-subst-held-iterator-delete x86_64-windows 105 member: substituted with no replay
+template-subst-held-iterator-delete x86_64-windows 2 substituted with no replay
+template-subst-held-iterator-delete x86_64-windows 3 member template: substituted with no replay
+template-subst-held-iterator-delete x86_64-windows 39 class: made from the read with no replay
+template-subst-local-aggregate-push x86_64-linux 1 member template: substituted with no replay
+template-subst-local-aggregate-push x86_64-windows 1 member template: substituted with no replay
+template-subst-local-map-bound-key x86_64-linux 1 member template: substituted with no replay
+template-subst-local-map-bound-key x86_64-windows 1 member template: substituted with no replay
+template-subst-local-map-class-key x86_64-linux 1 member template: substituted with no replay
+template-subst-local-map-class-key x86_64-windows 1 member template: substituted with no replay
+template-subst-local-map-element x86_64-linux 1 member template: substituted with no replay
+template-subst-local-map-element x86_64-windows 1 member template: substituted with no replay
+template-subst-local-static-made x86_64-linux 2 class: made from the read with no replay
+template-subst-local-static-made x86_64-windows 2 class: made from the read with no replay
+template-subst-member-aggregate-temporary x86_64-linux 1 member template: substituted with no replay
+template-subst-member-aggregate-temporary x86_64-windows 1 member template: substituted with no replay
+template-subst-member-call-moved x86_64-linux 30 class: made from the read with no replay
+template-subst-member-call-moved x86_64-linux 5 substituted with no replay
+template-subst-member-call-moved x86_64-linux 61 member: substituted with no replay
+template-subst-member-call-moved x86_64-windows 30 class: made from the read with no replay
+template-subst-member-call-moved x86_64-windows 5 substituted with no replay
+template-subst-member-call-moved x86_64-windows 61 member: substituted with no replay
+template-subst-member-copied-from-member x86_64-linux 22 class: made from the read with no replay
+template-subst-member-copied-from-member x86_64-linux 3 substituted with no replay
+template-subst-member-copied-from-member x86_64-linux 62 member: substituted with no replay
+template-subst-member-copied-from-member x86_64-windows 22 class: made from the read with no replay
+template-subst-member-copied-from-member x86_64-windows 3 substituted with no replay
+template-subst-member-copied-from-member x86_64-windows 62 member: substituted with no replay
+template-subst-member-indirect-callee x86_64-linux 2 class: made from the read with no replay
+template-subst-member-indirect-callee x86_64-linux 2 member: substituted with no replay
+template-subst-member-indirect-callee x86_64-windows 2 class: made from the read with no replay
+template-subst-member-indirect-callee x86_64-windows 2 member: substituted with no replay
+template-subst-member-operand x86_64-linux 12 substituted with no replay
+template-subst-member-operand x86_64-windows 12 substituted with no replay
+template-subst-member-to-local-constructor x86_64-linux 35 class: made from the read with no replay
+template-subst-member-to-local-constructor x86_64-linux 79 member: substituted with no replay
+template-subst-member-to-local-constructor x86_64-windows 35 class: made from the read with no replay
+template-subst-member-to-local-constructor x86_64-windows 79 member: substituted with no replay
+template-subst-member-to-requested-call x86_64-linux 16 substituted with no replay
+template-subst-member-to-requested-call x86_64-linux 29 class: made from the read with no replay
+template-subst-member-to-requested-call x86_64-linux 53 member: substituted with no replay
+template-subst-member-to-requested-call x86_64-windows 16 substituted with no replay
+template-subst-member-to-requested-call x86_64-windows 29 class: made from the read with no replay
+template-subst-member-to-requested-call x86_64-windows 53 member: substituted with no replay
+template-subst-member-value-initialised x86_64-linux 58 class: made from the read with no replay
+template-subst-member-value-initialised x86_64-linux 87 member: substituted with no replay
+template-subst-member-value-initialised x86_64-windows 58 class: made from the read with no replay
+template-subst-member-value-initialised x86_64-windows 87 member: substituted with no replay
+template-subst-new-copy-beside-pointer-constructor x86_64-linux 3 member: substituted with no replay
+template-subst-new-copy-beside-pointer-constructor x86_64-linux 4 class: made from the read with no replay
+template-subst-new-copy-beside-pointer-constructor x86_64-windows 3 member: substituted with no replay
+template-subst-new-copy-beside-pointer-constructor x86_64-windows 4 class: made from the read with no replay
+template-subst-new-moved-by-value x86_64-linux 6 substituted with no replay
+template-subst-new-moved-by-value x86_64-windows 6 substituted with no replay
+template-subst-new-value-destructor x86_64-linux 8 substituted with no replay
+template-subst-new-value-destructor x86_64-windows 8 substituted with no replay
+template-subst-nondependent-arrow-used x86_64-linux 25 class: made from the read with no replay
+template-subst-nondependent-arrow-used x86_64-linux 58 member: substituted with no replay
+template-subst-nondependent-arrow-used x86_64-windows 25 class: made from the read with no replay
+template-subst-nondependent-arrow-used x86_64-windows 58 member: substituted with no replay
+template-subst-nondependent-class-object x86_64-linux 29 class: made from the read with no replay
+template-subst-nondependent-class-object x86_64-linux 3 substituted with no replay
+template-subst-nondependent-class-object x86_64-linux 54 member: substituted with no replay
+template-subst-nondependent-class-object x86_64-windows 29 class: made from the read with no replay
+template-subst-nondependent-class-object x86_64-windows 3 substituted with no replay
+template-subst-nondependent-class-object x86_64-windows 54 member: substituted with no replay
+template-subst-nondependent-operator-used x86_64-linux 1 substituted with no replay
+template-subst-nondependent-operator-used x86_64-linux 28 member: substituted with no replay
+template-subst-nondependent-operator-used x86_64-linux 7 class: made from the read with no replay
+template-subst-nondependent-operator-used x86_64-windows 1 substituted with no replay
+template-subst-nondependent-operator-used x86_64-windows 28 member: substituted with no replay
+template-subst-nondependent-operator-used x86_64-windows 7 class: made from the read with no replay
+template-subst-own-subscript-through-this x86_64-linux 3 substituted with no replay
+template-subst-own-subscript-through-this x86_64-linux 30 class: made from the read with no replay
+template-subst-own-subscript-through-this x86_64-linux 64 member: substituted with no replay
+template-subst-own-subscript-through-this x86_64-windows 3 substituted with no replay
+template-subst-own-subscript-through-this x86_64-windows 30 class: made from the read with no replay
+template-subst-own-subscript-through-this x86_64-windows 64 member: substituted with no replay
+template-subst-placed-at-call x86_64-linux 14 class: made from the read with no replay
+template-subst-placed-at-call x86_64-linux 2 substituted with no replay
+template-subst-placed-at-call x86_64-linux 48 member: substituted with no replay
+template-subst-placed-at-call x86_64-windows 14 class: made from the read with no replay
+template-subst-placed-at-call x86_64-windows 2 substituted with no replay
+template-subst-placed-at-call x86_64-windows 48 member: substituted with no replay
+template-subst-placed-copy-over-template x86_64-linux 4 member: substituted with no replay
+template-subst-placed-copy-over-template x86_64-windows 4 member: substituted with no replay
+template-subst-pointer-prvalue-push x86_64-linux 4 substituted with no replay
+template-subst-pointer-prvalue-push x86_64-windows 4 substituted with no replay
+template-subst-range-for-nondependent x86_64-linux 1 substituted with no replay
+template-subst-range-for-nondependent x86_64-linux 33 class: made from the read with no replay
+template-subst-range-for-nondependent x86_64-linux 67 member: substituted with no replay
+template-subst-range-for-nondependent x86_64-windows 1 substituted with no replay
+template-subst-range-for-nondependent x86_64-windows 33 class: made from the read with no replay
+template-subst-range-for-nondependent x86_64-windows 67 member: substituted with no replay
+template-subst-reference-member-meminit x86_64-linux 10 class: made from the read with no replay
+template-subst-reference-member-meminit x86_64-linux 36 member: substituted with no replay
+template-subst-reference-member-meminit x86_64-windows 10 class: made from the read with no replay
+template-subst-reference-member-meminit x86_64-windows 36 member: substituted with no replay
+template-subst-remove-by-reference x86_64-linux 3 substituted with no replay
+template-subst-remove-by-reference x86_64-windows 3 substituted with no replay
+template-subst-remove-result-erased x86_64-linux 1 member template: substituted with no replay
+template-subst-remove-result-erased x86_64-windows 1 member template: substituted with no replay
+template-subst-return-plain-local x86_64-linux 26 class: made from the read with no replay
+template-subst-return-plain-local x86_64-linux 62 member: substituted with no replay
+template-subst-return-plain-local x86_64-windows 26 class: made from the read with no replay
+template-subst-return-plain-local x86_64-windows 62 member: substituted with no replay
+template-subst-return-plain-member x86_64-linux 17 member: substituted with no replay
+template-subst-return-plain-member x86_64-linux 55 class: made from the read with no replay
+template-subst-return-plain-member x86_64-windows 17 member: substituted with no replay
+template-subst-return-plain-member x86_64-windows 55 class: made from the read with no replay
+template-subst-scalar-element-operator x86_64-linux 3 substituted with no replay
+template-subst-scalar-element-operator x86_64-windows 3 substituted with no replay
+template-subst-scalar-meminit-with-base x86_64-linux 45 class: made from the read with no replay
+template-subst-scalar-meminit-with-base x86_64-linux 82 member: substituted with no replay
+template-subst-scalar-meminit-with-base x86_64-windows 45 class: made from the read with no replay
+template-subst-scalar-meminit-with-base x86_64-windows 82 member: substituted with no replay
+template-subst-sizeof-beside-folded-static x86_64-linux 9 member: substituted with no replay
+template-subst-sizeof-beside-folded-static x86_64-windows 9 member: substituted with no replay
+template-subst-static-folded-under-binding x86_64-linux 1 substituted with no replay
+template-subst-static-folded-under-binding x86_64-linux 18 class: made from the read with no replay
+template-subst-static-folded-under-binding x86_64-linux 51 member: substituted with no replay
+template-subst-static-folded-under-binding x86_64-windows 1 substituted with no replay
+template-subst-static-folded-under-binding x86_64-windows 18 class: made from the read with no replay
+template-subst-static-folded-under-binding x86_64-windows 51 member: substituted with no replay
+template-subst-string-literal x86_64-linux 2 class: made from the read with no replay
+template-subst-string-literal x86_64-linux 2 substituted with no replay
+template-subst-string-literal x86_64-linux 8 member: substituted with no replay
+template-subst-string-literal x86_64-windows 2 class: made from the read with no replay
+template-subst-string-literal x86_64-windows 2 substituted with no replay
+template-subst-string-literal x86_64-windows 8 member: substituted with no replay
+template-subst-subscript-nondependent x86_64-linux 1 substituted with no replay
+template-subst-subscript-nondependent x86_64-linux 32 class: made from the read with no replay
+template-subst-subscript-nondependent x86_64-linux 56 member: substituted with no replay
+template-subst-subscript-nondependent x86_64-windows 1 substituted with no replay
+template-subst-subscript-nondependent x86_64-windows 32 class: made from the read with no replay
+template-subst-subscript-nondependent x86_64-windows 56 member: substituted with no replay
+template-subst-switch-over-enum x86_64-linux 4 substituted with no replay
+template-subst-switch-over-enum x86_64-windows 4 substituted with no replay
+template-subst-temporary-beside-converting-template x86_64-linux 4 substituted with no replay
+template-subst-temporary-beside-converting-template x86_64-linux 45 class: made from the read with no replay
+template-subst-temporary-beside-converting-template x86_64-linux 94 member: substituted with no replay
+template-subst-temporary-beside-converting-template x86_64-windows 4 substituted with no replay
+template-subst-temporary-beside-converting-template x86_64-windows 45 class: made from the read with no replay
+template-subst-temporary-beside-converting-template x86_64-windows 94 member: substituted with no replay
+template-subst-temporary-call-class-reference x86_64-linux 34 member: substituted with no replay
+template-subst-temporary-call-class-reference x86_64-linux 7 class: made from the read with no replay
+template-subst-temporary-call-class-reference x86_64-windows 34 member: substituted with no replay
+template-subst-temporary-call-class-reference x86_64-windows 7 class: made from the read with no replay
+template-subst-this-call-returns-reference x86_64-linux 1 substituted with no replay
+template-subst-this-call-returns-reference x86_64-linux 17 class: made from the read with no replay
+template-subst-this-call-returns-reference x86_64-linux 57 member: substituted with no replay
+template-subst-this-call-returns-reference x86_64-windows 1 substituted with no replay
+template-subst-this-call-returns-reference x86_64-windows 17 class: made from the read with no replay
+template-subst-this-call-returns-reference x86_64-windows 57 member: substituted with no replay
+template-subst-throw-fixed-class x86_64-linux 26 class: made from the read with no replay
+template-subst-throw-fixed-class x86_64-linux 54 member: substituted with no replay
+template-subst-throw-fixed-class x86_64-windows 26 class: made from the read with no replay
+template-subst-throw-fixed-class x86_64-windows 54 member: substituted with no replay
+template-written-list-read-once x86_64-linux 3 substituted with no replay
+template-written-list-read-once x86_64-linux 5 class: made from the read with no replay
+template-written-list-read-once x86_64-windows 3 substituted with no replay
+template-written-list-read-once x86_64-windows 5 class: made from the read with no replay
+template-subst-plain-temporary x86_64-linux 24 substituted with no replay
+template-subst-plain-temporary x86_64-windows 24 substituted with no replay
+template-subst-bool-argument x86_64-linux 4 member: substituted with no replay
+template-subst-bool-argument x86_64-windows 4 member: substituted with no replay
+template-subst-class-cast x86_64-linux 8 member: substituted with no replay
+template-subst-class-cast x86_64-windows 8 member: substituted with no replay
+template-subst-converted-prvalue x86_64-linux 12 member: substituted with no replay
+template-subst-converted-prvalue x86_64-windows 12 member: substituted with no replay
+template-subst-meminit-pair-copy x86_64-linux 30 member: substituted with no replay
+template-subst-meminit-pair-copy x86_64-windows 30 member: substituted with no replay
+template-subst-pack-forward-call x86_64-linux 12 member: substituted with no replay
+template-subst-pack-forward-call x86_64-windows 12 member: substituted with no replay
+template-subst-forward-class-ref x86_64-linux 6 member: substituted with no replay
+template-subst-forward-class-ref x86_64-windows 6 member: substituted with no replay
+template-subst-pointer-ref-args x86_64-linux 35 member: substituted with no replay
+template-subst-pointer-ref-args x86_64-windows 35 member: substituted with no replay
+template-subst-pointer-class-args x86_64-linux 16 member: substituted with no replay
+template-subst-pointer-class-args x86_64-windows 16 member: substituted with no replay
+template-subst-functor-class-args x86_64-linux 42 member: substituted with no replay
+template-subst-functor-class-args x86_64-windows 42 member: substituted with no replay
+template-subst-value-init-defaults x86_64-linux 65 member: substituted with no replay
+template-subst-value-init-defaults x86_64-windows 65 member: substituted with no replay
+template-subst-vector-assign-count x86_64-linux 1 member template: substituted with no replay
+template-subst-vector-assign-count x86_64-windows 1 member template: substituted with no replay
+template-subst-range-dependent x86_64-linux 8 substituted with no replay
+template-subst-range-dependent x86_64-windows 8 substituted with no replay
+template-subst-range-library x86_64-linux 44 member: substituted with no replay
+template-subst-range-library x86_64-linux 5 substituted with no replay
+template-subst-range-library x86_64-windows 44 member: substituted with no replay
+template-subst-range-library x86_64-windows 5 substituted with no replay
+template-subst-local-class x86_64-linux 3 member template: substituted with no replay
+template-subst-local-class x86_64-windows 3 member template: substituted with no replay
+template-subst-local-class-range x86_64-linux 1 member template: substituted with no replay
+template-subst-local-class-range x86_64-windows 1 member template: substituted with no replay
+template-subst-braced-plain x86_64-linux 1 member template: substituted with no replay
+template-subst-braced-plain x86_64-linux 2 substituted with no replay
+template-subst-braced-plain x86_64-windows 1 member template: substituted with no replay
+template-subst-braced-plain x86_64-windows 2 substituted with no replay
+template-subst-elided-iterator x86_64-linux 1 member template: substituted with no replay
+template-subst-elided-iterator x86_64-windows 1 member template: substituted with no replay
+template-subst-auto-call x86_64-linux 3 member template: substituted with no replay
+template-subst-auto-call x86_64-windows 3 member template: substituted with no replay
+template-subst-auto-member-arg x86_64-linux 2 member template: substituted with no replay
+template-subst-auto-member-arg x86_64-windows 2 member template: substituted with no replay
+template-subst-const-member-call x86_64-linux 2 member template: substituted with no replay
+template-subst-const-member-call x86_64-windows 2 member template: substituted with no replay
+template-subst-assign-value-init x86_64-linux 1 member template: substituted with no replay
+template-subst-assign-value-init x86_64-windows 1 member template: substituted with no replay
+template-subst-element-member-arg x86_64-linux 1 member template: substituted with no replay
+template-subst-element-member-arg x86_64-windows 1 member template: substituted with no replay
+template-subst-adl-class-init x86_64-linux 1 member template: substituted with no replay
+template-subst-adl-class-init x86_64-windows 1 member template: substituted with no replay
+template-subst-adl-class-result x86_64-linux 1 member template: substituted with no replay
+template-subst-adl-class-result x86_64-windows 1 member template: substituted with no replay
+template-subst-bound-member-call x86_64-linux 1 member template: substituted with no replay
+template-subst-bound-member-call x86_64-windows 1 member template: substituted with no replay
+template-subst-element-member-call x86_64-linux 1 member template: substituted with no replay
+template-subst-element-member-call x86_64-windows 1 member template: substituted with no replay
+template-subst-element-member-compare x86_64-linux 39 member: substituted with no replay
+template-subst-element-member-compare x86_64-windows 39 member: substituted with no replay
+template-subst-placed-value-defaults x86_64-linux 38 member: substituted with no replay
+template-subst-placed-value-defaults x86_64-windows 38 member: substituted with no replay
+template-subst-placed-value-defaults x86_64-linux 2 substituted with no replay
+template-subst-placed-value-defaults x86_64-windows 2 substituted with no replay
+template-subst-function-class-result x86_64-linux 39 member: substituted with no replay
+template-subst-function-class-result x86_64-windows 39 member: substituted with no replay
+template-subst-functor-star-class-result x86_64-linux 30 member: substituted with no replay
+template-subst-functor-star-class-result x86_64-windows 30 member: substituted with no replay
+template-subst-member-operator-member x86_64-linux 6 substituted with no replay
+template-subst-member-operator-member x86_64-windows 6 substituted with no replay
+template-subst-plain-member-template x86_64-linux 4 member template: substituted with no replay
+template-subst-plain-member-template x86_64-windows 4 member template: substituted with no replay
+template-subst-member-call-class-copy x86_64-linux 2 member template: substituted with no replay
+template-subst-member-call-class-copy x86_64-windows 2 member template: substituted with no replay
+template-subst-functor-class-copy x86_64-linux 2 member template: substituted with no replay
+template-subst-functor-class-copy x86_64-windows 2 member template: substituted with no replay
+template-subst-static-member-template x86_64-linux 2 member template: substituted with no replay
+template-subst-static-member-template x86_64-windows 2 member template: substituted with no replay
+template-subst-member-template-nrvo x86_64-linux 2 member template: substituted with no replay
+template-subst-member-template-nrvo x86_64-windows 2 member template: substituted with no replay
+template-subst-fixed-member-assign x86_64-linux 2 member template: substituted with no replay
+template-subst-fixed-member-assign x86_64-windows 2 member template: substituted with no replay
+template-subst-qualified-static-call x86_64-linux 1 member template: substituted with no replay
+template-subst-qualified-static-call x86_64-linux 1 substituted with no replay
+template-subst-qualified-static-call x86_64-windows 1 member template: substituted with no replay
+template-subst-qualified-static-call x86_64-windows 1 substituted with no replay
+template-subst-qualified-call-class-return x86_64-linux 1 member template: substituted with no replay
+template-subst-qualified-call-class-return x86_64-linux 1 substituted with no replay
+template-subst-qualified-call-class-return x86_64-windows 1 member template: substituted with no replay
+template-subst-qualified-call-class-return x86_64-windows 1 substituted with no replay
+template-subst-out-of-line-member-template x86_64-linux 2 member template: substituted with no replay
+template-subst-out-of-line-member-template x86_64-windows 2 member template: substituted with no replay
+template-subst-member-template-owed-made x86_64-linux 2 member template: substituted with no replay
+template-subst-member-template-owed-made x86_64-windows 2 member template: substituted with no replay
+template-subst-member-template-dependent-call x86_64-linux 2 member template: substituted with no replay
+template-subst-member-template-dependent-call x86_64-windows 2 member template: substituted with no replay
+template-subst-member-template-this-call x86_64-linux 8 member template: substituted with no replay
+template-subst-member-template-this-call x86_64-windows 8 member template: substituted with no replay
+template-subst-pair-of-pairs-less x86_64-linux 6 substituted with no replay
+template-subst-pair-of-pairs-less x86_64-windows 6 substituted with no replay
+template-subst-meminit-moved-aggregate x86_64-linux 1 member: substituted with no replay
+template-subst-meminit-moved-aggregate x86_64-windows 1 member: substituted with no replay
+template-subst-meminit-member-copy x86_64-linux 29 member: substituted with no replay
+template-subst-meminit-member-copy x86_64-linux 1 member template: substituted with no replay
+template-subst-meminit-member-copy x86_64-windows 29 member: substituted with no replay
+template-subst-meminit-member-copy x86_64-windows 1 member template: substituted with no replay
+template-subst-bound-member-element x86_64-linux 5 substituted with no replay
+template-subst-bound-member-element x86_64-windows 5 substituted with no replay
+template-subst-local-typedef x86_64-linux 2 substituted with no replay
+template-subst-local-typedef x86_64-windows 2 substituted with no replay
+template-subst-minmax-class x86_64-linux 2 substituted with no replay
+template-subst-minmax-class x86_64-windows 2 substituted with no replay
+template-subst-unique-pointer x86_64-linux 2 substituted with no replay
+template-subst-unique-pointer x86_64-windows 2 substituted with no replay
+template-subst-element-operator x86_64-linux 2 substituted with no replay
+template-subst-element-operator x86_64-windows 2 substituted with no replay
+template-subst-deref-deduced x86_64-linux 4 substituted with no replay
+template-subst-deref-deduced x86_64-windows 4 substituted with no replay
+template-subst-return-local x86_64-linux 3 substituted with no replay
+template-subst-return-local x86_64-windows 3 substituted with no replay
+template-subst-return-param x86_64-linux 2 substituted with no replay
+template-subst-return-param x86_64-windows 2 substituted with no replay
+template-subst-element-arrow x86_64-linux 2 substituted with no replay
+template-subst-element-arrow x86_64-windows 2 substituted with no replay
+template-subst-array-bound x86_64-linux 2 substituted with no replay
+template-subst-array-bound x86_64-windows 2 substituted with no replay
+template-subst-forward-array x86_64-linux 2 substituted with no replay
+template-subst-forward-array x86_64-windows 2 substituted with no replay
+template-subst-find-literal x86_64-linux 5 substituted with no replay
+template-subst-find-literal x86_64-windows 5 substituted with no replay
+template-subst-member-moved x86_64-linux 2 substituted with no replay
+template-subst-member-moved x86_64-windows 2 substituted with no replay
+template-subst-held-new x86_64-linux 1 substituted with no replay
+template-subst-held-new x86_64-windows 1 substituted with no replay
+template-subst-arrow-after-new x86_64-linux 1 substituted with no replay
+template-subst-arrow-after-new x86_64-windows 1 substituted with no replay
+template-subst-plain-new x86_64-linux 1 substituted with no replay
+template-subst-plain-new x86_64-windows 1 substituted with no replay
+template-subst-arrow-member-call x86_64-linux 1 substituted with no replay
+template-subst-arrow-member-call x86_64-windows 1 substituted with no replay
+template-subst-member-prvalue-arg x86_64-linux 1 substituted with no replay
+template-subst-member-prvalue-arg x86_64-windows 1 substituted with no replay
+template-subst-member-defaulted x86_64-linux 48 member: substituted with no replay
+template-subst-member-defaulted x86_64-windows 48 member: substituted with no replay
+template-subst-braced-assign x86_64-linux 40 member: substituted with no replay
+template-subst-braced-assign x86_64-windows 40 member: substituted with no replay
+template-subst-returned-prvalue x86_64-linux 46 member: substituted with no replay
+template-subst-returned-prvalue x86_64-windows 46 member: substituted with no replay
+template-subst-member-typedef-cast x86_64-linux 54 member: substituted with no replay
+template-subst-member-typedef-cast x86_64-windows 54 member: substituted with no replay
+template-subst-erase-iterator x86_64-linux 49 member: substituted with no replay
+template-subst-erase-iterator x86_64-windows 49 member: substituted with no replay
+template-subst-erase-range x86_64-linux 60 member: substituted with no replay
+template-subst-erase-range x86_64-windows 60 member: substituted with no replay
+template-subst-deque-scalar-element x86_64-linux 39 member: substituted with no replay
+template-subst-deque-scalar-element x86_64-windows 39 member: substituted with no replay
+template-subst-deque-scalar-pop x86_64-linux 42 member: substituted with no replay
+template-subst-deque-scalar-pop x86_64-windows 42 member: substituted with no replay
+template-subst-empty-comparator x86_64-linux 56 member: substituted with no replay
+template-subst-empty-comparator x86_64-windows 56 member: substituted with no replay
+template-subst-pair-member-copy x86_64-linux 67 member: substituted with no replay
+template-subst-pair-member-copy x86_64-windows 67 member: substituted with no replay
+template-subst-function-assign x86_64-linux 6 member: substituted with no replay
+template-subst-function-assign x86_64-windows 6 member: substituted with no replay
+template-subst-duration-convert x86_64-linux 2 member template: substituted with no replay
+template-subst-duration-convert x86_64-windows 2 member template: substituted with no replay
+template-subst-shared-count-new x86_64-linux 2 member template: substituted with no replay
+template-subst-shared-count-new x86_64-windows 2 member template: substituted with no replay
+template-subst-make-shared-explicit x86_64-linux 5 substituted with no replay
+template-subst-make-shared-explicit x86_64-windows 5 substituted with no replay
+template-subst-make-shared-moved x86_64-linux 3 substituted with no replay
+template-subst-make-shared-moved x86_64-windows 3 substituted with no replay
+template-subst-static-cast-fixed x86_64-linux 4 substituted with no replay
+template-subst-static-cast-fixed x86_64-windows 4 substituted with no replay
+template-subst-duration-cast-return x86_64-linux 3 substituted with no replay
+template-subst-duration-cast-return x86_64-windows 3 substituted with no replay
+template-subst-member-result-compare x86_64-linux 5 substituted with no replay
+template-subst-member-result-compare x86_64-windows 5 substituted with no replay
+template-subst-push-back-unchosen-call x86_64-linux 3 substituted with no replay
+template-subst-push-back-unchosen-call x86_64-windows 3 substituted with no replay
+template-subst-returned-deduced-operator x86_64-linux 2 substituted with no replay
+template-subst-returned-deduced-operator x86_64-windows 2 substituted with no replay
+template-subst-nested-pair-key x86_64-linux 80 member: substituted with no replay
+template-subst-nested-pair-key x86_64-windows 80 member: substituted with no replay
+template-subst-placement-new-pack x86_64-linux 7 substituted with no replay
+template-subst-placement-new-pack x86_64-windows 7 substituted with no replay
+template-subst-placement-new-at x86_64-linux 3 substituted with no replay
+template-subst-placement-new-at x86_64-windows 3 substituted with no replay
+template-subst-member-own-pack x86_64-linux 4 member template: substituted with no replay
+template-subst-member-own-pack x86_64-windows 4 member template: substituted with no replay
+template-subst-range-converted x86_64-linux 4 member template: substituted with no replay
+template-subst-range-converted x86_64-windows 4 member template: substituted with no replay
+template-subst-new-defaults-given x86_64-linux 3 substituted with no replay
+template-subst-new-defaults-given x86_64-windows 3 substituted with no replay
+template-subst-new-converted-argument x86_64-linux 13 substituted with no replay
+template-subst-new-converted-argument x86_64-windows 13 substituted with no replay
+template-subst-range-bound-member x86_64-linux 1 member template: substituted with no replay
+template-subst-range-bound-member x86_64-windows 1 member template: substituted with no replay
+template-subst-nondep-template-call x86_64-linux 2 member template: substituted with no replay
+template-subst-nondep-template-call x86_64-windows 2 member template: substituted with no replay
+template-subst-nested-member-argument x86_64-linux 2 member template: substituted with no replay
+template-subst-nested-member-argument x86_64-windows 2 member template: substituted with no replay
+template-subst-member-vector-element-member x86_64-linux 1 member template: substituted with no replay
+template-subst-member-vector-element-member x86_64-windows 1 member template: substituted with no replay
+template-subst-member-vector-element-assign x86_64-linux 1 member template: substituted with no replay
+template-subst-member-vector-element-assign x86_64-windows 1 member template: substituted with no replay
+template-subst-assign-fixed-prvalue x86_64-linux 3 member: substituted with no replay
+template-subst-assign-fixed-prvalue x86_64-windows 3 member: substituted with no replay
+template-subst-delete-fixed-class x86_64-linux 4 member: substituted with no replay
+template-subst-delete-fixed-class x86_64-windows 4 member: substituted with no replay
+template-subst-plain-class-constructor-template x86_64-linux 2 member template: substituted with no replay
+template-subst-plain-class-constructor-template x86_64-windows 2 member template: substituted with no replay
+template-subst-plain-member-own-pack x86_64-linux 3 member template: substituted with no replay
+template-subst-plain-member-own-pack x86_64-windows 3 member template: substituted with no replay
+template-subst-sizeof-pack-length x86_64-linux 3 member template: substituted with no replay
+template-subst-sizeof-pack-length x86_64-windows 3 member template: substituted with no replay
+template-subst-new-copied-cast x86_64-linux 2 member template: substituted with no replay
+template-subst-new-copied-cast x86_64-windows 2 member template: substituted with no replay
+template-subst-emplace-constructor-template x86_64-linux 4 member template: substituted with no replay
+template-subst-emplace-constructor-template x86_64-windows 4 member template: substituted with no replay
+template-subst-local-elided-call x86_64-linux 35 member: substituted with no replay
+template-subst-local-elided-call x86_64-windows 35 member: substituted with no replay
+template-subst-read-nested-frame x86_64-linux 36 member: substituted with no replay
+template-subst-read-nested-frame x86_64-windows 36 member: substituted with no replay
+template-subst-local-bound-prvalue x86_64-linux 4 substituted with no replay
+template-subst-local-bound-prvalue x86_64-windows 4 substituted with no replay
+template-subst-lambda-member x86_64-linux 2 lambda: substituted with no replay
+template-subst-lambda-member x86_64-windows 2 lambda: substituted with no replay
+template-subst-lambda-class-read-again x86_64-linux 2 lambda: substituted with no replay
+template-subst-lambda-class-read-again x86_64-windows 2 lambda: substituted with no replay

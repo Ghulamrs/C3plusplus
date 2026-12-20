@@ -1624,7 +1624,10 @@ const Type *Parser::typeDefaultRead(const std::vector<TemplateParam> &earlier, T
     for (std::size_t k = 0; k < earlier.size() && p.defUnread == nullptr; k++)
         if (earlier[k].isPack) p.defUnread = "a pack before it";
     if (!makesNothing) p.defUnread = "a template-id naming no parameter before it, made where the replay makes it";
-    if (p.defUnread == nullptr && (!classStack_.empty() || patternOnly_)) p.defUnread = defaultInClass;     // memberDefaultsRead's
+    bool made = false;     // a class made from a template, read or replayed: memberDefaultsRead's; a plain class's member template numbers its own from 0
+    for (std::size_t k = 0; k < classStack_.size(); k++)
+        if (classStack_[k] == nullptr || !classStack_[k]->unqualified()->templateName().empty() || dependentType(classStack_[k])) made = true;
+    if (p.defUnread == nullptr && (made || patternOnly_)) p.defUnread = defaultInClass;
     if (p.defUnread != nullptr) return nullptr;
     return defaultReadAs(earlier, p, false, nullptr);
 }
@@ -1651,6 +1654,7 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
     for (std::size_t k = 0; k < earlier.size(); k++) stand.push_back(self != nullptr ? (*self)[k] : types_.templateParam(static_cast<int>(k)));
     sema::Lookup::Layer layer = lookup_.pushLayer();
     const sema::Templates::DoorAt reading(&tmpl_, "read");
+    const KeepCallArgs keepArgs(this);
     const std::vector<const Type *> classes = classStack_;
     const Type *got = nullptr;
     try {
@@ -1664,8 +1668,8 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
         struct InArgs {
             bool &f; bool was;
             ~InArgs() { f = was; }
-        } inArgs{ inTemplateArgs_, inTemplateArgs_ };
-        inTemplateArgs_ = patternOnly_ = true;
+        } inArgs{ inTemplateArgs_, inTemplateArgs_ }, inDefault{ defaultRead_, defaultRead_ };
+        inTemplateArgs_ = patternOnly_ = defaultRead_ = true;
         at_ = p.defBegin;
         if (value == nullptr) {
             StorageClass sc;
@@ -1723,6 +1727,7 @@ bool Parser::defaultTemplateArgument(const TemplateDecl &decl, std::size_t i,
                                      std::vector<long long> *values, bool deduced) {
     const TemplateParam &p = decl.params[i];
     if (p.defBegin == 0) return false;
+    const KeepCallArgs keepArgs(this);     // a class the default makes reads calls of its own, `sizeof(test(...))`
     tmpl_.defaultMade_ = false;
     const sema::Templates::DoorAt defaultDoor(&tmpl_, "default argument");
     // Under the flag, the kernel's under the binding so far; -check=templates replays it beside and keeps the replay's.
@@ -1975,7 +1980,8 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     // **The call's arguments are read first**, past the list, so a list that leaves parameters to the call
     // ([temp.arg.explicit]/3, `duration_cast<To>(d)`) can deduce them from these.
     const std::size_t listAt = at_;
-    skipTemplateArguments();
+    const std::vector<const Type *> written = patternBody_ ? writtenTypes(overloads[0]) : std::vector<const Type *>();
+    if (at_ == listAt) skipTemplateArguments();
     const std::string explicitArgs = spelledTokens(listAt, at_);
     if (!peek().is("("))
         src_.fail(peek().pos, "'" + name + "' is a function template, and "
@@ -1984,7 +1990,10 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     at_++;
     std::vector<ExprPtr> callArgs;
     parseArguments(callArgs);
-    if (patternBody_ && argsDependent_) return zeroOf(dependentResult());
+    if (patternBody_ && argsDependent_) {
+        if (!written.empty()) explicitAt_[listAt] = written;     // the read's record for the call, made at the instantiation
+        return zeroOf(dependentResult());
+    }
     const std::size_t afterCall = at_;
     std::vector<const Type *> argTypes;
     for (std::size_t i = 0; i < callArgs.size(); i++) argTypes.push_back(tmpl_.deductionArgType(*callArgs[i]));
@@ -2054,6 +2063,29 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     return note(std::move(called), syntax::Kind::Call, "", pos, kids);
 }
 
+// The written list at the parser, as types where every argument is one, else empty. The parser is left past a list
+// it read and at one it could not.
+std::vector<const Type *> Parser::writtenTypes(const TemplateDecl &decl) {
+    std::vector<const Type *> binding;
+    std::vector<long long> values;
+    std::vector<TemplateArg> args;
+    Packs packs;
+    std::size_t end = 0, split = 0;
+    try {
+        Trial trial(this);
+        templateArguments(decl, &binding, &values, &args, &packs);
+        end = at_;
+        split = angleSplit_;
+    } catch (const SubstitutionFailure &) {
+        return std::vector<const Type *>();
+    }
+    at_ = end;
+    angleSplit_ = split;
+    bool types = !binding.empty() && binding.size() == args.size();
+    for (std::size_t i = 0; types && i < args.size(); i++) types = args[i].isType && !args[i].isPack && binding[i] != nullptr;
+    return types ? binding : std::vector<const Type *>();
+}
+
 void Parser::refuseTemplateId() {
     const std::string name = peek().text;
     const std::size_t pos = peek().pos;
@@ -2115,6 +2147,7 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
         // parameters worked out from their types, [temp.deduct.call].
         expect("(");
         parseArguments(deducedArgs);
+        if (patternBody_ && argsDependent_) return zeroOf(dependentResult());     // as the free path: substitution's to bind
         deduced = true;
         std::vector<const Type *> argTypes;
         for (std::size_t i = 0; i < deducedArgs.size(); i++)

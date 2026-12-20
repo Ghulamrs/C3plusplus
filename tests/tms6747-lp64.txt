@@ -10,4 +10,5 @@ own-vptr-plain-base   sizeof a class with an 8-byte vptr
 reference-member      sizeof a class holding a reference
 static-assert         asserts that the target is 64-bit
 static-cast           a 40-bit value in a long
+template-subst-sizeof-beside-folded-static sizeof a pointer in the printed sizes
 vtable                static_assert on a layout with an 8-byte vptr

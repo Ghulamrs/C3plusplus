@@ -239,6 +239,9 @@ void Driver::usage(char *file) {
         "         (--health=html as its HTML page's Health section, --health=pdf as its PDF,\n"
         "         --health=svg as the inputs' class diagram)\n"
         "         compiles nothing; a unit the compiler refuses is said so, its rest checked\n"
+        "       -aggregates=c++14, the default, keeps a class whose members write\n"
+        "         initialisers an aggregate a braced list initialises, the one C++14\n"
+        "         rule this compiler takes; -aggregates=c++11 refuses that list\n"
         "       -keep-going[=N] reports up to N errors a file (100 if no N) and goes\n"
         "         on from the next declaration after each; the file still fails\n", file);
 }
@@ -1170,6 +1173,8 @@ bool Driver::parseArguments(int argc, char **argv) {
             checkFold_ = true;
         } else if (std::strcmp(argv[i], "-templates=subst") == 0) {
             templateSubst_ = true;
+        } else if (std::strcmp(argv[i], "-aggregates=c++14") == 0 || std::strcmp(argv[i], "-aggregates=c++11") == 0) {
+            aggregates14_ = std::strcmp(argv[i] + 12, "c++14") == 0;
         } else if (std::strncmp(argv[i], "-front=", 7) == 0 || std::strncmp(argv[i], "--front=", 8) == 0) {
             std::fprintf(stderr, "%s: %s is gone: the SSA lowering is the only path on x86 (M3b.7)\n", argv[0], argv[i]);
             return false;
@@ -1473,6 +1478,7 @@ static std::string lowerSsa(const Source &src, Parser &parser, Program &program,
     lowering.setConstructed([&typer](TypeId cls) { return typer.constructed(cls); });
     lowering.setAssigned([&typer](TypeId cls) { return typer.assigned(cls); });
     lowering.setDefaultInit([&typer](TypeId cls, const std::string &m) { return typer.defaultInit(cls, m); });
+    typer.typeAggregateDefaults();
     lowering.setMemberDefault([&typer](const std::string &ctor, const std::string &m) { return typer.memberDefault(ctor, m); });
     lowering.setGuarded([&typer](const std::string &symbol) { return typer.guardedStatic(symbol); });
     lowering.setStaticGuard([&typer](const std::string &symbol, sema::StaticGuard &out) { return typer.staticGuard(symbol, out); });
@@ -1826,6 +1832,7 @@ bool Driver::compile(const Job &job) {
 
     Parser parser(src, std::move(tokens), types, target, backend_->abi(), job.dialect);
     parser.substituteTemplates(templateSubst_ || std::getenv("CXX1_TEMPLATE_SUBST") != nullptr);
+    parser.cxx14Aggregates(aggregates14_);
     if (checkTemplates_) parser.checkTemplates();
     if (checkFold_) parser.checkFold();
     Program program = parser.parse();

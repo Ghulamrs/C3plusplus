@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -171,6 +172,15 @@ struct TypeId {
     bool operator!=(TypeId o) const { return v != o.v; }
 };
 
+// A member named by its class and its place among the class's members - a handle the typed tree and the IR keep.
+struct MemberAt {
+    TypeId cls;
+    std::uint32_t index;
+    MemberAt() : index(0) {}
+    MemberAt(TypeId c, std::uint32_t i) : cls(c), index(i) {}
+    bool operator==(const MemberAt &o) const { return cls == o.cls && index == o.index; }
+};
+
 class Type {
 public:
     explicit Type(Kind k) : kind_(k) {}
@@ -326,6 +336,9 @@ public:
     // class as a template argument was spelled `7main::L` - a colon in a symbol.
     const std::string &localOwner() const { return cls().localOwner_; }
     void setLocalOwner(std::string o) { localOwner_ = std::move(o); }
+    // How many classes of its name the same function defined before it: Itanium's discriminator, Microsoft's scope.
+    int localIndex() const { return cls().localIndex_; }
+    void setLocalIndex(int n) { localIndex_ = n; }
 
     // A class made by instantiating a class template. The name and arguments
     // are kept because the tag - "Box<int,3>" - is the parser's key and not
@@ -607,6 +620,7 @@ private:
     std::string tag_;
     std::string local_;
     std::string localOwner_;
+    int localIndex_ = 0;
     bool inNamespace_ = false;
     std::string displayTag_;
     const Type *enumScope_ = nullptr;
@@ -670,6 +684,11 @@ public:
                              RefQual ref = RefQual::None, bool constThis = false);
     // The Nth parameter of the template being mangled.
     const Type *templateParam(int index);
+    // A pack's m-th member in a read made for one length of the pack: a parameter of its own, numbered from packMemberBase on,
+    // past every written one, in the order first asked.
+    static const int packMemberBase = 1 << 20;
+    const Type *packMember(int param, std::size_t m);
+    static bool isPackMember(const Type *t);
     // `auto`, before deduction has replaced it.
     const Type *deducedType();
     // `owner::name`, where owner is a pattern. Interned on the pair.
@@ -708,6 +727,7 @@ private:
     Type *adopt(Type *t);
     std::vector<Type> types_;
     std::vector<Type *> derived_;
+    std::map<std::pair<int, std::size_t>, const Type *> packMembers_;
     std::vector<DepExpr *> exprs_;
 };
 

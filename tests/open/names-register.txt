@@ -44,3 +44,10 @@ ssa-pack-small-shapes, template-arg-unsigned-name: 6 cases) - what clang 19 writ
 r6n, 2026-11-15: clang on the Windows box reads include/ and lib/ as cxx1 does (tools/mangled-names), which ended the
 box-header class (77 rows at 458f8974); left of it: clang 19.1.5 crashes on anonymous-union-local and -namespace for
 arm64-apple-macos (.nonames rows; the Mac's clang compares them).
+7. Two local classes of one name in different blocks of one function (c65fabf2): Itanium writes the class as a
+   member of `build$N` and numbers its constructors after the signature, where clang writes `Z5buildiE5Piece_N`;
+   Microsoft's vftable is `??_7Piece@build$N@@6B@` beside clang's `?N??build@@YAHH@Z` scope. Each name is distinct,
+   so the program links and runs; only the spelling differs. Its RTTI names agree with clang's since the GitHub check.
+   local-class-same-name-blocks   x86_64-linux, arm64-darwin   < _ZTIN7build$25PieceE, _ZZ5buildiEN5PieceC1E_0v ...
+                                                                > _ZTIZ5buildiE5Piece_0 ...
+                                  x86_64-windows               < ??_7Piece@build$2@@6B@

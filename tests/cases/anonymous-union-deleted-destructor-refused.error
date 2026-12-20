@@ -1,0 +1,1 @@
+'X' has no destructor of its own, and its member 's' has one, so the implicit destructor is deleted

@@ -339,6 +339,9 @@ const Type *Lookup::classScopeType(const std::string &name) const {
             if (const Type *t = lookupInClass(typedefs_[it->second].type, name))
                 return t;
     }
+    // A local class's member, replayed after its class closed: the class of the member function it is local to.
+    if (p_.localOuterClass_ != nullptr)
+        if (const Type *t = lookupInClass(p_.localOuterClass_, name)) return t;
     return nullptr;
 }
 
@@ -414,6 +417,8 @@ const Parser::EnumConst *Lookup::findClassEnum(const std::string &name) const {
                     enumInClass(typedefs_[owner->second].type, name))
                 return e;
     }
+    for (const Type *c = p_.localOuterClass_; c != nullptr; c = c->enclosing())     // a local class's enclosing class
+        if (const EnumConst *e = enumInClass(c, name)) return e;
     return nullptr;
 }
 

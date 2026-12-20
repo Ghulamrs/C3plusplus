@@ -75,6 +75,7 @@ struct ListElement {
 struct ListBuilt {
     std::vector<ListElement> elems; std::string tail; TypeId tailSig; bool tailZeroed, tailDefaulted;
     bool members;     // an aggregate local's members of a class with constructors, in the order the parser built them
+    std::vector<std::pair<MemberAt, TypedId> > defaults;     // members past the list, their own initialisers
     ListBuilt() : tailZeroed(false), tailDefaulted(false), members(false) {}
     bool recorded() const { return !elems.empty() || !tail.empty(); }
 };
@@ -112,6 +113,7 @@ struct NewFacts {
     int cookie;             // an array's cookie: the bytes in front of it holding its count; a `delete[]`'s, read back
     TypeId allocSig;        // a placement `new` of the program's allocation function `symbol`: its type, the size first
     int userArgs;           // and how many placement arguments, the new-expression's first parts
+    ListBuilt list;         // `new T{...}` of an aggregate: its members built as the parser recorded
     NewFacts() : dslot(-1), array(false), placed(false), ctorZero(false), ctorDefaulted(false), bytesCopied(false), init(0),
                  nothrow(false), cookie(0), userArgs(0) {}
 };
@@ -231,12 +233,14 @@ public:
     // The member initialisers the parser replayed into written constructor `ctor`, and the defaults its hand-built calls were
     // completed by, typed; then each by "class::member" or "^name".
     void typeMemberDefaults(const std::string &ctor);
+    void typeAggregateDefaults();   // what a braced list leaves to member initialisers ([dcl.init.aggr]/7, C++14)
     TypedId memberDefault(const std::string &ctor, const std::string &member) const;
     bool staticGuard(const std::string &symbol, StaticGuard &out) const;   // false where guardOnce built none
     bool dynamicInits(std::vector<DynamicInit> &out, bool tls);    // the init function's or __tls_init's, in order; false where one was not recorded whole
     bool guardedStatic(const std::string &symbol) const;  // a static local built at run time, under its guard   // a pack was expanded in the body: one node stands for its members   // Parser::scopedFunctions_'s bits, 0 for a body at file scope
     // The constructor the parser chose, in constructor `ctor`, for a member an entry at `pos` names (0: one the list leaves alone), and
     // whether default arguments were added to the written ones; false where it built none. A class's destructor's symbol.
+    bool sameString(const std::string &a, const std::string &b) const;     // typedApart's: a made string and its replay's
     bool memberBuilt(const std::string &ctor, const std::string &member, std::uint32_t pos, std::string &symbol, TypeId &signature,
                      bool &defaulted) const;
     std::string destructorSymbol(TypeId cls) const;
@@ -256,8 +260,8 @@ public:
     // A braced list's elements, each with its construction: an array local's by its `var`, a local's initializer_list's
     // by its `var`, a braced argument's by its `{}` node; false where the parser recorded none (a list of scalars).
     bool listBuilt(syntax::NodeId node, ListBuilt &out) const;
-    template <class Record> static void copyListBuilt(const Record &r, ListBuilt &out);
-    template <class Record> static void copyStaticGuard(const Record &r, StaticGuard &out);
+    template <class Record> void copyListBuilt(const Record &r, ListBuilt &out) const;
+    template <class Record> void copyStaticGuard(const Record &r, StaticGuard &out) const;
     bool memberList(const std::string &ctor, const std::string &member, std::uint32_t pos, TypeId &param, std::uint32_t &count) const;
     // The constructor a class temporary `T(...)` at node `id` was built by, and whether `T()` zeroed the object first.
     bool temporaryBuilt(syntax::NodeId id, std::string &symbol, TypeId &signature, bool &zeroFirst) const;
@@ -320,15 +324,19 @@ private:
     std::string binding_;                                   // the symbol whose Templates::Bound is in force, empty for none
     std::string lowered_;     // the binding of the read typeBody last returned, which the lowering asks after binding_ is cleared
     TypeId bound(TypeId t) const;
-    static const Type *autoClass(const Parser &p, const std::string &binding, syntax::NodeId id);     // m8r5k47: an `auto` local's class
+    void scopedCheck(syntax::NodeId id, TypeId from) const;
+    static const Type *autoType(const Parser &p, const std::string &binding, syntax::NodeId id);     // m8r5k47: an `auto` local's type
     TypeId boundValue(TypeId t) const;      // an expression's type under the binding (Templates::valueUnder)
     // Where two typed bodies differ for the lowering, empty if nowhere; a local's serial, a frame fact, is the replay's (`serials`).
     std::string typedApart(TypedId a, TypedId b, std::map<int, int> &serials, std::vector<std::pair<TypedId, TypedId> > &locals) const;
     const Type *resolvedType(syntax::NodeId id, syntax::Kind kind) const;
     // A call's record under the binding (Templates::dependentCall) or the parser's (Parser::call); else `what` None.
     Resolution boundCall(syntax::NodeId id) const;
-    // A made body's `o.fp(x)` (Templates::pointerMemberCallee): no record - record's and recordDiffers'.
+    static Resolution addressOf(const Parser &p, std::size_t f);
+    // A made body's `o.fp(x)` (Templates::pointerCallee): no record - record's and recordDiffers'.
     static bool pointerCall(const Parser &p, const std::string &binding, syntax::NodeId id);
+    static Resolution pointerCallRecord(const Parser &p, const std::string &binding, syntax::NodeId id);
+    static bool elidedLocal(const Parser &p, const std::string &binding, syntax::NodeId id);
     // The kind of boundCall's record for node `id`, chosen function `c` - one answer, which recordDiffers holds it to.
     static Resolution::What boundWhat(const Parser &p, syntax::NodeId id, std::size_t c);
     TypeId boundMember(syntax::NodeId id, TypeId object);     // `o.m` or `p->m` of a bound class, recorded as Parser::memberRecord
@@ -345,6 +353,7 @@ private:
     TypedTree tree_;
     std::vector<std::unordered_map<std::string, Declared> > scopes_;
     std::map<std::string, TypedId> memberDefaults_;    // typeMemberDefaults' nodes, by "constructor|class::member"
+    std::unordered_map<std::uint32_t, TypedId> aggregateDefaults_;     // typeAggregateDefaults' nodes, by syntax node
     std::unordered_map<std::uint32_t, std::vector<syntax::NodeId> > closureSources_;   // a lambda's capture sources, by node
     // A nested `{}` of an aggregate's initialiser, by node: the subobject it initialises, where no brace was elided before it.
     std::unordered_map<std::uint32_t, TypeId> braced_;

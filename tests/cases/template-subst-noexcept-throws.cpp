@@ -1,5 +1,6 @@
 // R5 (m8r5e11): a noexcept member of a class template whose deduced call may throw - made from its read with [except.spec]/9's
-// wrap where the body lays no pads (scaled, bumped, swapped), and without it where a destructible local or a try lays them.
+// wrap where the body lays no pads (scaled, bumped, swapped), and without it where a destructible local or a try lays them
+// or on Microsoft, which wraps none.
 #include "lifetime.h"
 
 struct L { int v; L(); ~L(); };

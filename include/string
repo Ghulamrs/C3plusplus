@@ -22,6 +22,7 @@
 #ifndef _CXX1_STRING
 #define _CXX1_STRING
 
+#include <initializer_list>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -88,6 +89,8 @@ public:
     // [string.cons]/15: a range of characters - not for two integers, which is (n, c) above.
     template <class It, class = typename enable_if<!is_integral<It>::value>::type>
     basic_string(It first, It last) { init(0, 0); for (; first != last; ++first) push_back(*first); }
+    // [string.cons]/17: a braced list of characters, `string{'q', 'r'}`, ahead of (n, c) ([over.ics.list]).
+    basic_string(std::initializer_list<C> il) { init(il.begin(), il.size()); }
     basic_string(size_type n, C c) {
         empty0();
         reserve(n);

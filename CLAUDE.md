@@ -12,6 +12,8 @@ rule or a decision changes.**
 is `docs/EXCLUSIONS.md`; the library is the subset in `include/`. Keep the two apart in every sentence -
 most confusing questions here come from conflating them. The headline stays "C++03 with C++11 extensions"
 until `tools/feature-sweep` and the review's Rec 1 say otherwise (history: "The headline, re-measured").
+One C++14 rule is taken by name (the owner, 2026-12-13): a braced list on a class whose members write
+their own initialisers, behind `-aggregates=c++14`, on by default. `src/` itself still may not use it (R5.4).
 
 `-std=c++11 -Wall -Wextra -Werror -pedantic`. A Mac cannot enforce C++11 (Apple's libc++ leaks later names),
 so a clean Mac build proves nothing: g++ on the Linux box and cl on the Windows box decide. Write `'?\?'`,
@@ -111,7 +113,7 @@ being no function at all; the parser numbering selectors as `Regions::lsdaTable`
   win-structure run on Windows in every wave gate (Q9).
 - **Linux**: `ec2-user@52.202.164.123`, g++, 4 vCPU in two slots; every job through `~/slot` (the first free of two
   locks, `-j2`, `JOBS=2` each; its source is `tools/wave-gate`'s SLOT) and `timeout 1500`; TI's tools in `~/ti6x`, CCS 5.5 in `~/ti/ccsv5`, the TI runtime in `~/c6747-lib`.
-- **Windows**: `ssh windows` (`xrotrxt@192.168.100.84`), shared with another session - **at most 10
+- **Windows**: `ssh winride` (`xrotrxt@192.168.100.84`), shared with another session - **at most 10
   processors and 24 GB**, every job pinned with `start /affinity 3FF`, never kill a process by name;
   `C:\Users\GRA\work` is a junction to the user's work folder; VS 2022 Build Tools (cl 19.44, clang
   19.1.5), Python, Git's bash; the project's masm and LINK built from `verify-tools\MASM` and `LINK`.

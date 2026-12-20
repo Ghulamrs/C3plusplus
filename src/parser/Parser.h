@@ -53,9 +53,10 @@ public:
     const syntax::Tree &syntaxTree() const { return syntaxTree_; }
     // M8.2's switch (-templates=subst): a function specialization built from its body read at the declaration.
     void substituteTemplates(bool on) { tmpl_.substitute_ = on; }
+    void cxx14Aggregates(bool on) { cxx14Aggregates_ = on; }     // -aggregates=: [dcl.init.aggr]/1 as C++14 has it, or C++11
     // -check=templates (M8.1): hold each replayed template body against the first read of it, and say what differed.
-    void checkTemplates() { tmpl_.checkBodies_ = true; }
-    std::string templatesReport() const { return tmpl_.bodiesReport(); }
+    void checkTemplates() { tmpl_.checkBodies_ = true; unitUses_ = &tmpl_.unitUses_; unitCascades_ = &tmpl_.unitCascades_; }
+    std::string templatesReport() { tmpl_.settleApart(); return tmpl_.bodiesReport(); }
     std::string templatesBuiltReport() const { return tmpl_.builtReport(); }    // after the lowering: slice 2b's bodies
     bool templatesFailed() const { return !tmpl_.builtFailed_.empty(); }     // -check=templates: members built apart
     // -check=fold (M6d S6): every integer constant asked folded twice, from the Ast and from the typed tree; differences fail.
@@ -124,6 +125,7 @@ private:
     // to say, everything that reaches `topLevel` through a *replay*.
     bool replayingInline_ = false;
     void skipBracedBlock();
+    bool dataMembersOnly(std::size_t at) const;
 
     // ---- Rung 5.1: the template table, and nothing instantiated ----
     typedef sema::PackMembers PackMembers;
@@ -251,6 +253,7 @@ private:
     struct QualifiedFound { bool viaUsing = false; std::vector<std::size_t> functions; };
     std::unordered_map<std::uint32_t, QualifiedFound> qualifiedFound_;
     bool readLayout_ = false;       // a class door's read is laying its class out: Type::DependentLayout
+    bool defaultRead_ = false;      // a template default's read: `X<U>::v` folded under the binding, as a layout read's
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
     // M8.1: the classes a read held incomplete under their tags; what needs one's members is refused by one name.
@@ -260,6 +263,9 @@ private:
     Program *unit_ = nullptr;
     int patternStrings_ = 0;
     int &stringLabel() { return unit_ != nullptr && current_ != unit_ ? patternStrings_ : strings_; }
+    std::map<std::string, StringLit> patternLiterals_;     // a pattern's strings, which no program holds, by their labels
+    std::map<std::string, std::string> madeLabels_;        // and the unit's label each made body gives one, by "body|label"
+    const std::string &madeString(const std::string &label, const std::string &body);
     struct ReplayUses {
         Parser *p; bool was; Program *into;
         explicit ReplayUses(Parser *parser) : p(parser), was(parser->patternUses_), into(parser->current_) {
@@ -433,6 +439,7 @@ private:
     std::string inlineOwner_;
     // The same class as the source spells it.
     std::string inlineOwnerName_;
+    const Type *localOuterClass_ = nullptr;     // a local class's body replayed: the class whose member function holds it
 
     // **Emitting a vtable uses everything the table points at.**
     void markSymbolUsed(const std::string &symbol);
@@ -442,6 +449,12 @@ private:
     // Marks lookup_.functions_[i] used, and what its body used; while a candidate's body is read, records it instead.
     void noteUsed(std::size_t i);
     std::vector<std::size_t> *candidateUses_ = nullptr;
+    std::vector<std::pair<std::string, std::size_t> > *usesSeen_ = nullptr;     // -check=templates: each use a replayed body notes, by its function
+    int noteDepth_ = 0;
+    std::vector<std::pair<std::string, std::size_t> > *unitUses_ = nullptr;     // -check=templates: every use, by its function
+    int madeBuilding_ = 0;     // a body made from the read is built: its uses are the made body's, none the replay's
+    struct MadeBuilding { Parser &p; explicit MadeBuilding(Parser &q) : p(q) { p.madeBuilding_++; } ~MadeBuilding() { p.madeBuilding_--; } };
+    std::vector<std::pair<std::size_t, std::size_t> > *unitCascades_ = nullptr;     // and each deferred use a use marks
     // **A vtable entry, a typeinfo field and the vptr are one pointer wide** - eight bytes on the 64-bit
     // targets, four on the C6000 - and an offset stored among them is as wide, signed. Not ptrdiffType(): two
     // overloads chosen by the caller's constness were a trap once a caller moved to sema (M2.3).
@@ -661,7 +674,13 @@ private:
     struct LiteralRead { Token token; bool alone; };
     std::unordered_map<std::uint32_t, LiteralRead> literalTokens_;
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
+    // A conversion a read leaves unchecked because a side waits for the arguments: its operand's node, the type converted to.
+    mutable std::unordered_map<std::uint32_t, const Type *> scopedChecks_;
     std::unordered_map<std::uint32_t, const Type *> templateIdCallees_;     // R5 (m8r5e74): a read's `C<T>(a, b)`, its class by the callee
+    // R5: a read's `f<A>(a)` over dependent arguments, its written types by the callee (by the list's `<` while it reads).
+    std::unordered_map<std::uint32_t, std::vector<const Type *> > explicitArgs_;
+    std::unordered_map<std::size_t, std::vector<const Type *> > explicitAt_;
+    std::vector<const Type *> writtenTypes(const TemplateDecl &decl);
     const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
     const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none
     // What a sizeof, alignof or noexcept node folded to, and its type: the constant the adapter writes (M2.12).
@@ -690,6 +709,17 @@ private:
         const std::map<std::string, MemberBuilt>::iterator had = memberBuilt_.find(key);
         if (had == memberBuilt_.end()) memberBuilt_[key] = b;
         else if (had->second.symbol != b.symbol || had->second.signature != b.signature) had->second.symbol.clear();
+    }
+    // The one copy recorded for the throw at `pos`, whichever function's read noted it (a made body's throw: Templates::substShape); else null.
+    const MemberBuilt *throwCopy(std::uint32_t pos) const {
+        const std::string tail = "|$throw|" + std::to_string(pos);
+        const MemberBuilt *found = nullptr;
+        for (std::map<std::string, MemberBuilt>::const_iterator k = memberBuilt_.begin(); k != memberBuilt_.end(); ++k) {
+            if (k->first.size() <= tail.size() || k->first.compare(k->first.size() - tail.size(), tail.size(), tail) != 0) continue;
+            if (found != nullptr && (found->symbol != k->second.symbol || found->signature != k->second.signature)) return nullptr;
+            found = &k->second;
+        }
+        return found;
     }
     // The vptrs each written constructor and destructor of a class with one stores, by its symbol (M3b.2).
     std::map<std::string, std::vector<sema::VptrStore> > vptrStores_;
@@ -729,11 +759,14 @@ private:
                          bool braced = false, list = false; };     // the part is a `{}` node: its values the arguments, or one initializer_list
     struct ListBuilt { std::vector<ListElement> elems; std::string tail; const Type *tailSig = nullptr;
                        bool tailZeroed = false, tailDefaulted = false;
-                       bool members = false; };     // an aggregate local's members of a class with constructors, in emitInit's order
+                       bool members = false;
+                       std::vector<std::pair<MemberAt, syntax::NodeId> > defaults; };     // members past the list, their own initialisers     // an aggregate local's members of a class with constructors, in emitInit's order
     // The same for an initializer_list's backing array (buildInitializerList), by its braces' position - the `{}` node's.
     std::map<std::uint32_t, ListBuilt> listsAt_;
     ListBuilt aggregateRecord_;     // the one being made, while aggregateRecording_
     bool aggregateRecording_ = false;
+    std::vector<syntax::NodeId> aggregateDefaultNodes_;     // every member initialiser such a record names, typed before lowering
+    bool cxx14Aggregates_ = true;
     bool blockZero_ = false;        // a local's list being read: its zeroed runs past 64 bytes are one memset (zeroRun)
     // What guardOnce built for one, by its symbol (M3b.2): the guard it named; whether a throw out of the construction aborts
     // it; the constructor that builds it, with its type and the [dcl.init]/8 facts; the destructor's registration.
@@ -753,7 +786,8 @@ private:
                       bool array = false, placed = false, ctorZero = false, ctorDefaulted = false, bytesCopied = false, nothrow = false;
                       int init = 0, dslot = -1, cookie = 0;
                       const Type *allocSig = nullptr; int userArgs = 0;      // a placement `new` of the program's operator new
-                      int guardMark = -1; };     // a read's: its 'G' step in frameLog_, given this node at noteParts
+                      int guardMark = -1;        // a read's: its 'G' step in frameLog_, given this node at noteParts
+                      ListBuilt list; };         // `new T{...}` of an aggregate: its members as emitRecordedInit built them
     std::unordered_map<std::uint32_t, NewFacts> newFacts_;
     NewFacts pendingNew_;
     // A dynamic_cast to a pointer, for the SSA lowering (M3b.2): 1 the runtime's walk between the two type_infos, 2 an upcast,
@@ -810,6 +844,8 @@ private:
         const Local *l = lookup_.findLocal(name);
         if (l == nullptr) return;
         declaredLocals_[id.v] = *l;
+        for (std::size_t e = frameLog_ != nullptr ? frameLog_->size() : 0; e-- > 0; )
+            if ((*frameLog_)[e].kind == 'd' && (*frameLog_)[e].serial == l->serial && (*frameLog_)[e].name == name) { (*frameLog_)[e].var = id.v; break; }
         const std::map<int, ListBuilt>::const_iterator lb = listBySerial_.find(l->serial);
         if (lb != listBySerial_.end()) listBuilt_[id.v] = lb->second;
         std::map<int, LocalBuilt>::const_iterator c = ctorBySerial_.find(l->serial);
@@ -896,6 +932,8 @@ private:
             e->setSyntax(syntaxTree_.add(kind, text, pos, children));
         }
         if (e) noteResolved(e->syntax(), e.get());
+        if (kind == syntax::Kind::Binary && patternBody_ && e && children.size() == 2 && dependentOperand(e->type()))
+            logFrame('O', nullptr, 0, frameSize_, static_cast<int>(e->syntax().v));     // a dependent binary operator: layFrame's 'O'
         if (kind == syntax::Kind::Call) {
             if (const Call *c = dynamic_cast<const Call *>(e.get())) noteCallSlots(*c);
             else noteTemporarySlot(e.get());
@@ -1709,6 +1747,7 @@ private:
     const Type *specifiers(StorageClass *storage, Qualifiers *quals = nullptr);
     const Type *unqualifiedSpecifiers(StorageClass *storage, Qualifiers *quals);
 
+    Kept dependentRangeFor(const Declared &d, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos);
     Declared declarator(const Type *base, bool nameOptional = false,
                         bool insideParens = false);
     // `operator+` where a declarator wants a name: the whole of it is the name, so every
@@ -1737,6 +1776,7 @@ private:
     // so its statics, enumerators and nested types are named bare.
     std::map<std::string, const Type *> closureScope_;
     const Type *lambdaScope() const;
+    bool earlierReads(const std::string &tag) const;     // a read's closure of an earlier read of the class
     const Type *closureOuterClass() const;
     // The const locals with known values of the function a lambda was written in, by closure tag:
     // its body reads them without a capture, [expr.prim.lambda]/12 (1.27).
@@ -1744,6 +1784,11 @@ private:
     std::vector<Local> constantLocals() const;
     // Each closure's call-operator tokens, as appended for its replay: where its captures are its names.
     std::map<std::string, std::pair<std::size_t, std::size_t> > closureTokens_;
+    // A read's capturing closure, kept by its tag for a made body's own: its `[`, its call operator's first token,
+    // type and constness.
+    struct ClosureRead { std::size_t at = 0, start = 0, pos = 0; const Type *call = nullptr; bool constThis = true; };
+    std::map<std::string, ClosureRead> closureRead_;
+    std::map<std::string, Type *> premadeClosures_;     // a made body's closure, by owner and the place it is written
     bool hasOrdinaryMember(const Type *cls, const std::string &name);
     // Does this type mention a template parameter - the one test the pattern read's stand-ins ask.
     bool dependentType(const Type *t) const;
@@ -1756,7 +1801,7 @@ private:
     bool dependentAhead(bool angle) const;
     bool readStatic(std::size_t k) const;
     bool readTypedef(std::size_t k) const;
-    bool readMemberAhead(std::size_t k, bool named = false) const;
+    bool readMemberAhead(std::size_t k, bool named = false, bool chain = false) const;
     const DepExpr *dependentExpression(bool angle, bool comma);
     const DepExpr *depAssignment(bool angle);
     const DepExpr *depBinary(int least, bool angle);
@@ -1879,6 +1924,11 @@ private:
     // from these tables - a qualified tag, and a scope emptied when the function ends.
     std::map<std::string, const Type *> localTypes_;   // written name -> type
     std::map<std::string, std::string> localClassOwner_;  // tag -> enclosing symbol
+    std::map<std::string, std::size_t> localClassAt_;     // tag -> where it is first declared
+    std::map<std::string, Type *> premadeLocals_;     // a made body's local class, by owner and the place it is written
+    std::set<std::string> plainLocals_;     // a read's local class whose body holds data members alone
+    std::map<const Type *, std::pair<std::size_t, std::size_t> > localForward_;     // `struct S;` in a block: where, and the block's id
+    std::map<std::string, std::vector<std::size_t> > localClassesNamed_;     // owner and name -> where each is written
     std::map<std::string, std::string> localEnumOwner_;   // a local enumeration's type tag -> its function and block, `f#3`
     // An operator this compiler can *name* but cannot yet reach from an expression is
     // refused where it is declared. The arity decides which - `operator-` is two
@@ -1937,7 +1987,7 @@ private:
     std::map<std::size_t, std::vector<FrameEvent> > *bodyFrames_ = nullptr;     // slice 3b: replayInlineBodies logs a body keyed here by its start
     void logFrame(char kind, const Type *t, int align, int offset, int serial = 0, const std::string *name = nullptr, bool param = false, int block = 0,
                   const Type *from = nullptr) {
-        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from });
+        if (frameLog_ != nullptr) frameLog_->push_back(FrameEvent{ kind, t, align, offset, serial, name != nullptr ? *name : std::string(), param, block, from, 0, false, 0 });
     }
     // R5 step 31a: a read's `new (p) T(x)` logs 'G' in block group placedGroup_, and that block's end 'H' (layFrame binds both).
     int placedGroup_ = 0, placedGroups_ = 0;
@@ -1953,6 +2003,8 @@ private:
     std::map<std::size_t, std::vector<MemberRecord> > *nestedLogs_ = nullptr;     // R3 3R-g: a nested body's own, by its class key
     bool nestedLogging_ = false;     // while a nested body logs into `nestedLogs_`
     std::set<std::size_t> packCounted_;     // R3 3R-k: the name of each `sizeof...(name)` read, by token index
+    std::set<std::uint32_t> packSized_;     // a read's `sizeof...(name)` nodes that counted the members of a read for the pack's length
+    bool pendingPackSized_ = false;
     std::set<std::size_t> packExpanded_;     // 3R-k: a pack's name read as expanded, `X<Ts...>`, `(Ts &&... ts)`, `f(Ns...)`
     std::set<std::size_t> templateNamed_;     // 3R-k: a name read as a template-id's template, `C<T>`, or as a whole argument for one
     std::map<std::size_t, std::size_t> valueArgs_;     // 3R-k: a non-type template argument read, its first token to its `,` or `>`
@@ -2091,6 +2143,8 @@ private:
     ExprPtr constructTemporary(const Type *plain, const Signature &ctor,
                                std::vector<ExprPtr> args, bool zeroFirst,
                                std::size_t pos, std::size_t written = static_cast<std::size_t>(-1));
+    // R5: a made body's `T()` by a constructor with defaults - those defaults' "$tmp" group and the steps the temporary lays.
+    syntax::NodeId temporaryDefaultsRead(const Type *cls, const Signature &ctor, std::size_t pos, std::vector<const Type *> *slots);
     // **[over.ics.user]**.
     const Signature *convertingConstructor(const Type *to, const Expr &from,
                                            std::size_t pos = 0, bool directInit = false);
@@ -2299,6 +2353,8 @@ private:
     std::set<const Type *> unionsNamedBy(const Type *cls, const std::set<std::string> &names) const;
     // Whether this class wrote a member initialiser - [dcl.init.aggr]/1.
     bool hasMemberInitialiser(const std::string &tag) const;
+    bool memberDefault(const Type *type, const Member &m, std::vector<Init> &kept);
+    bool holdsMemberDefault(const Type *t) const;
     // [class.ctor]/5: default-initialising a class whose implicit default
     // constructor is deleted - a const or reference member with no initialiser.
     void refuseDeletedDefaultInit(const Type *t, const std::string &name,
@@ -2461,7 +2517,8 @@ private:
                        std::vector<Effect> &out);
     // **List-initialisation of a class with an initializer_list constructor.**
     const Signature *initializerListConstructor(const Type *cls,
-                                                const Type **ilType);
+                                                const Type **ilType, const Init *in = nullptr);
+    bool elementsConvert(const Type *ilType, const Init &in);
     ExprPtr buildInitializerList(const Type *ilType, Init &in, std::size_t pos,
                                  std::vector<Effect> &into, bool flush = true);
     int ilTemps_ = 0;

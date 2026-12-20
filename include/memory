@@ -5,7 +5,7 @@
 // shared_ptr's copies are to stay on one thread, which [util.smartptr.shared]/4 does not ask and a program could need.
 //
 // **What is not here.** `unique_ptr<T[]>`, a custom deleter, `weak_ptr`, `enable_shared_from_this`, the aliasing
-// and converting constructors and `allocator`. `make_shared<T>(args...)` is a `new` and a separate count, not one block.
+// constructor and `allocator`. `make_shared<T>(args...)` is a `new` and a separate count, not one block.
 #ifndef _CXX1_MEMORY
 #define _CXX1_MEMORY
 
@@ -53,45 +53,74 @@ template <class T> bool operator==(std::nullptr_t, const unique_ptr<T> &a) { ret
 template <class T> bool operator!=(const unique_ptr<T> &a, std::nullptr_t) { return (bool)a; }
 template <class T> bool operator!=(std::nullptr_t, const unique_ptr<T> &a) { return (bool)a; }
 
+// The count and the object as it was made: the last owner deletes it as that type, whatever pointer it holds.
+struct __shared_count {
+    long n;
+    void (*destroy)(const void *);
+    const void *object;
+};
+template <class T> struct __shared_delete {
+    static void run(const void *p) { delete static_cast<T *>(const_cast<void *>(p)); }
+};
+
+// Whether a `U *` converts to a `T *`, which the converting constructors ask of their argument.
+template <class U, class T> struct __ptr_converts {
+    static char test(T *);
+    static long test(...);
+    static const bool value = sizeof(test(static_cast<U *>(0))) == 1;
+};
+
 template <class T> class shared_ptr {
 public:
     typedef T element_type;
 
     shared_ptr() : p_(0), n_(0) {}
     shared_ptr(std::nullptr_t) : p_(0), n_(0) {}
-    explicit shared_ptr(T *p) : p_(p), n_(p ? new long(1) : 0) {}
-    shared_ptr(const shared_ptr &o) : p_(o.p_), n_(o.n_) { if (n_) ++*n_; }
+    template <class U> explicit shared_ptr(U *p) : p_(p), n_(p ? new __shared_count : 0) {
+        if (n_) { n_->n = 1; n_->destroy = &__shared_delete<U>::run; n_->object = p; }
+    }
+    shared_ptr(const shared_ptr &o) : p_(o.p_), n_(o.n_) { if (n_) ++n_->n; }
     shared_ptr(shared_ptr &&o) : p_(o.p_), n_(o.n_) { o.p_ = 0; o.n_ = 0; }
+    // [util.smartptr.shared.const]/18: from one whose pointer converts to this one's, `shared_ptr<const T>` from `shared_ptr<T>`.
+    template <class U, class = typename enable_if<__ptr_converts<U, T>::value>::type>
+    shared_ptr(const shared_ptr<U> &o) : p_(o.get()), n_(o.__count()) { if (n_) ++n_->n; }
+    template <class U, class = typename enable_if<__ptr_converts<U, T>::value>::type>
+    shared_ptr(shared_ptr<U> &&o) : p_(o.get()), n_(o.__release()) {}
     ~shared_ptr() { drop(); }
 
     shared_ptr &operator=(const shared_ptr &o) {
-        if (n_ != o.n_) { if (o.n_) ++*o.n_; drop(); p_ = o.p_; n_ = o.n_; }
+        if (n_ != o.n_) { if (o.n_) ++o.n_->n; drop(); p_ = o.p_; n_ = o.n_; }
         return *this;
     }
     shared_ptr &operator=(shared_ptr &&o) {
         if (this != &o) { drop(); p_ = o.p_; n_ = o.n_; o.p_ = 0; o.n_ = 0; }
         return *this;
     }
+    template <class U> shared_ptr &operator=(const shared_ptr<U> &o) { shared_ptr(o).swap(*this); return *this; }
+    template <class U> shared_ptr &operator=(shared_ptr<U> &&o) { shared_ptr(std::move(o)).swap(*this); return *this; }
 
     T *get() const { return p_; }
     T &operator*() const { return *p_; }
     T *operator->() const { return p_; }
     explicit operator bool() const { return p_ != 0; }
-    long use_count() const { return n_ ? *n_ : 0; }
+    long use_count() const { return n_ ? n_->n : 0; }
     bool unique() const { return use_count() == 1; }
     void reset() { drop(); p_ = 0; n_ = 0; }
-    void reset(T *p) { drop(); p_ = p; n_ = p ? new long(1) : 0; }
+    template <class U> void reset(U *p) { shared_ptr(p).swap(*this); }
     void swap(shared_ptr &o) {
         T *t = p_; p_ = o.p_; o.p_ = t;
-        long *m = n_; n_ = o.n_; o.n_ = m;
+        __shared_count *m = n_; n_ = o.n_; o.n_ = m;
     }
+    // The count, for another shared_ptr's converting constructor: shared, or handed over and this one left empty.
+    __shared_count *__count() const { return n_; }
+    __shared_count *__release() { __shared_count *c = n_; p_ = 0; n_ = 0; return c; }
 
 private:
     void drop() {
-        if (n_ && --*n_ == 0) { delete p_; delete n_; }
+        if (n_ && --n_->n == 0) { n_->destroy(n_->object); delete n_; }
     }
     T *p_;
-    long *n_;
+    __shared_count *n_;
 };
 
 // [util.smartptr.shared.create]: one template argument written, the constructor's deduced from the call (M1).

@@ -6143,3 +6143,129 @@ the step cap is 4,000 million and algorithm-sort-large runs equal in 8.1 s (m8-v
 trap kept. The C6000 steps ran again on Linux's rebuilt ~/ti6x: tms -O0/-O1/-O2 and sim 1,136 passed each, asm 1,155,
 cycles held. wbuild's cl /W4 /WX was clean; judged FAIL only for winride's disk at 72% over the then 70% limit, landed
 on the user's word. From this wave the disk limit is 85% (the user, 2026-12-20; tools/wave-gate).
+**Claude Duet's stage on m6d-w89, its review and its mending, 2026-12-13 (C3plusplus-duet, branch c3-on-w89; base m6d-w89
+4193650e).** Duet's 57 commits 4193650e..f46c9157 were reviewed by Fable 5.2 on 2026-12-13 (findings F1 to F11, older
+faults O1 to O6); the mending is f46c9157..tip, one commit a finding, each naming it in its message. The stage's commits by
+lane:
+- #1-#3 beba22b4, 27e8bdef, 7c9c68dc: [class.union]/1 and /2 (C++11, owed rows of EXCLUSIONS).
+- #4-#21, #23-#31 (27 commits, b040d2ac to fb68a906): M8's R5, the body instantiator by node kind, one shape a commit;
+  entries in M8-PLAN under "R5 by Claude Duet".
+- #22 a46011f9: the rebase onto w89 (citations re-pointed, ceiling recorded, byvaldtor's Windows probe).
+- #32 4997aee3: the census sum. Member bodies made at the constexpr-ahead door were subtracted and never counted, so every
+  figure before it was low; the honest sum is 3,077 at w89's start (Fable measured 3,072) and 706 at 4997aee3.
+- #33-#37 7a85da1e, 8002f859, 211dcc1b, f51f7d9b, c7c4e83b: C++14's [dcl.init.aggr]/1, approved by the user 2026-12-12 and
+  named in the papers as R3.3's one exception.
+- #38 09e5a4a1: a member template names its namespace's types unqualified on the replay path.
+- #39-#57 13c8b667 to f46c9157: library and language gaps met compiling a real C++11 program (condition_variable,
+  lower_bound, atoll, map::emplace, local classes, back_inserter, set algorithms, move_iterator, shared_ptr conversions,
+  inherited begin/end, braced lists, return {}, kept full expressions, capture-defaults). They are C++11, owed rows; none
+  had a census first, against the M8 restart's order, which this entry records rather than excuses.
+
+**The mending, finding by finding (2026-12-13).**
+- F1 (8002f859 skipped a destructor when a later aggregate member threw): 1bbc711f, test aggregate-member-own-destructor.
+- F2 (make test failed at the tip): d3b2a52c and c8553f11; memory-gate raw pointers 89, ast-residue and replay-residue 0.
+- F3 (nothing run on Windows): 8628ea45 and 09d40bde add a GitHub Actions windows-latest check that builds cxx3-msvc.exe with
+  cl /W4 /WX and runs every case in the gnu and ml64 spellings at -O0 and -O2; 3ffe75df (MSVC C4457); 90a067fc and c9ee52f1
+  make the five Microsoft bodies Fable found apart equal (Linux-side Windows check over the 102 sources: 0 made bodies and 0
+  frames differ); 25b92c3e, a fault the GitHub check found (two local classes of one name wrote one RTTI name; names-register
+  #7); 77c75b1d and 4a366a57 print the exit code of a case that leaves no program and its stack under cdb, which found
+  the one Windows difference (template-subst-pairless, an access violation since 6a9f6e96's header change): chooseOperator
+  read a candidate's Signature by reference after ranking had declared functions and moved functions_. MSVC's vector grows
+  by half where libstdc++ doubles, so only the Windows build moved it there. Fixed in ca242e99; a
+  Linux build that moves functions_ on every addition reproduces it under ASan and, with the fix, finds no other such read
+  over every case, both targets, default and -templates=subst.
+- F4 (C++14 braced list with no switch): ea14f493, -aggregates=c++14 (default) and -aggregates=c++11; c8553f11 and e7be19ee;
+  976c8dbe names the rule in both papers, CLAUDE.md and EXCLUSIONS (src/ may not use it, R5.4).
+- F5 (no record): this entry and M8-PLAN's.
+- F6 (ceilings written upward): 03467ec9, 6f547d78, b21961d3, 588ec7ee; the cases ceiling is the base's again, 59 shapes and
+  18 unread bodies in 13 reasons. Five of the 59 are cca0ed3d's and e21a98d0's, inside the base's total.
+- F7 (count-only tests, a re-read outside the gate, magic keys, reused fields, flag piles): 8319ae18 (subst.sh fails when a
+  case in tests/subst-equal.list has a frame or made body apart from its replay, both ABIs; heldtemporary equal), eba410f0
+  (FrameEvent's own node field, one Ranking for rankedBest and constructorFor, noteExplicitArgs gone, pack members interned
+  from packMemberBase and moved by arityApart). readArity's census save and restore stays, with its reason in place.
+- F8 (figures): Windows target, template bodies falling back, the 102 sources: 3,077 at w89's start, 706 at 4997aee3, 747 at
+  f46c9157, 1,241 at the mending's tip. 6a9f6e96 added 528: map's element built from its key through pair<const K, V>'s
+  `explicit pair(const T1 &)` and __tree_node's key constructor. Over Driver.cpp, Typing.cpp and Preprocessor.cpp the tip
+  falls back 131 times and 105 with those constructors and insertKey taken out; emplace's change adds none. The census's
+  replays of "a class member's mem-initialiser beside a candidate over a class that takes a temporary" went 26 -> 213.
+- F9 (partial library pieces): 95bd5c80 (keepFull's move through guard()'s check), 6a9f6e96 (map::emplace forwards),
+  97c14af4 (lower_bound and binary_search over forward iterators, with comparators), 42583640 (back_inserter moves,
+  iterator_traits), 7b401951 (an explicit capture of a static refused as a language error), dcd6caba (a local class names
+  enclosing enumerators and statics), 48849f58 (return {} of a class with a destructor), 6d968235, f9daf5fb, 29ea12a0
+  (shared_ptr's converting constructors constrained); d3a0949a and 502f6b8b are older door faults the map work needed.
+- F10 (tests): 6a9f6e96 (template-subst-mapdtorvalue.expected is clang's), a0cc57c6 (c7c4e83b's case fails on the base).
+- F11 (22 bodiless messages, same-minute groups): not rewritten; the history is pushed, and the user decides.
+- O1 c0d2d7f2 (signed overflow refused in a constant expression), O2 12f53c64 (a reference or range bound to `W().l` keeps W),
+  O3 90df421a (a base named by a template parameter under subst), O4 dc03e1fa (std::string from a braced list of chars),
+  O5 290cab15 (a block-scope `struct S;` then its definition is one type), O6 976c8dbe (EXCLUSIONS opens on C++11 as target).
+
+**Gates at the mending's tip (ca242e99, x86_64-linux).** run.sh 1,632 passed, the 6 base failures alone; typed.sh 1,258
+passed, 0 failed, 2 not for this host; subst.sh 0 failed after body counts were recorded; identical.sh against m6d-w89's
+binary under -templates=subst 11,403 compared, 81 differ, all explained (36 the base's four cases, 9 each for the five new
+cases the reference refuses or gets wrong); exclusions, comments, memory 89, ast-residue 0, replay-residue 0. The GitHub
+check at ca242e99 (it runs each case's program on windows-latest): gnu -O0 and -O2 1,225 same, 0 differ; ml64 -O0 and -O2
+1,101 same, 0 differ, 123 compile-failed (ml64 and link.exe, one translation unit a program: LNK2005 of std::exception
+against vcruntime, older than this stage) and 1 not run (ucn-identifier, which the MASM spelling refuses by design and
+compare-cases.py counts as not run rather than skipped). At 290cab15 all four had template-subst-pairless apart, above.
+
+**Owed to the Windows box.** The names, overload and win-structure suites; the Windows self-host fixed point; ml64's
+LNK2005. The TI checks (tms6747) are deferred by the user, 2026-12-13, not failed.
+
+**Left to the user.** pair<const K, V>'s `explicit pair(const T1 &)` (an extension: `std::pair<const int, X> p(1)` compiles,
+clang refuses; it carries 6a9f6e96's +528); 09e5a4a1 on the replay path M8 deletes; F11's messages; the papers' target
+order (R2.1 ranks tms6747 second, the user's 2026-12-11 order is Windows, Linux, tms6747).
+
+**Older gaps met while mending, not fixed.** `static const bool v = sizeof(T) > 4;` read inside template arguments; SFINAE
+of a default template argument under subst; a class argument through a constructor template where the class has a
+destructor; `v(V())` as the mem-initialiser of an aggregate with member initialisers in a class template; the read's refusal
+of a range-for over a dependent class; `const int x = 1/0;` refused where clang only warns. (UBSan in the compiler itself,
+Classes.cpp:1010 and Mir.cpp:61, was fixed 2026-12-15 with the two faults behind them; CLAUDE-history, "UBSan in the
+compiler itself".)
+
+**The approval review's mending (2026-12-13, after Fable 5.2's approval review).** The approval review approved 33 of 36
+corrections (91.7%, under the user's 95% bar): F4, F6, F7 and O1 in part, three of them with a new fault. The user's word
+(2026-12-13): mend these four and go on to the next stage. Over eb576426:
+- F4, the switch: bc740bd6. The driver read character 15 of `-aggregates=`, "1" in both spellings, so `-aggregates=c++14`
+  written out turned the rule off; it now reads the whole value. Test aggregates-cxx14-spelled.
+- F4, how it is built: Parser::memberDefault's read of the member initialiser's tokens stays, and this is its record. A
+  member initialiser is read in its class's complete scope, which the class body passed over; every constructor's
+  memberInitialiser and every call's default argument is read the same way, at the base. Each use takes the expression
+  tree its read makes (Init owns its expressions and the use converts them), so one read cannot serve two uses. It
+  leaves with token replay (Final 3.4; M8-PLAN's R3 names member initialisers as token indices until then).
+- F6, recorded shapes: 4354048e. The template check held a pack template's declaration, its expansions unwritten, against
+  a replay that writes them out; it now holds the replay against the read for its pack length, the read the made body
+  comes from. Cases ceiling 59 -> 38 shapes (cca0ed3d's and e21a98d0's five among the 21 gone), self 3 -> 1.
+  6f547d78's change to the comparison stays.
+- F6, unread reasons: 9c6d6782. b21961d3 left a scoped enumeration's conversion unchecked where a side waits for the
+  arguments, and the made body never checked it. The read now notes such a conversion and the typer checks it under the
+  binding. Tests template-subst-int-to-enum-class-refused and template-subst-enum-class-to-int-refused; the second is the
+  older fault the first review missed (an enum class result of a dependent call converted to int). Unread stays 18 in 13.
+- F7, the parser re-read: 73e37809. writtenTypes read the written list under a trial and the caller skipped it again; the
+  parser now stays past a list the trial read. eba410f0's message says the list was read once; it was read twice until
+  73e37809. The read of a pack template's body once per pack length (readArity, cca0ed3d) stays: substitution does not yet
+  make a pack expansion's body, and the census and the template check (4354048e) hold the made body against that read.
+  It leaves with M8.4's pack expansion as a node's expansion. 73e37809's test (template-written-list-read-once) guards
+  the parse of written lists in a template body, a `>>` split among them, and passes before the change too: the second
+  read left no trace, since 73e37809^ and 73e37809 give the same output, assembly and check counts on written lists. No
+  test fails without it, and none is added that would need a count kept only for a test.
+- O1: f7e026d2. The side of && and || that is never evaluated is left out of a constant fold, as clang, g++ and the base
+  leave it. Test constexpr-overflow-unevaluated-side (constexpr, static_assert, array bound, case label, template argument).
+- c65fabf2's fault (an inner block's class name kept past the block): a72b09ba, test local-class-inner-block-name-restored.
+- Older faults the approval review found, at the base and not this stage's, not mended: a nested struct's destructor skipped
+  when a later initialiser throws in an aggregate with no constructed member; a braced list for a vector member inside an
+  aggregate takes the count-and-value constructor.
+
+Corrections to the entry above: subst.sh at the mending's tip ends with 2 failed steps, the run legs' 6 base cases under
+substitution; "0 failed" was the bodies and self steps. ucn-identifier is counted not run on the ml64 legs, as written.
+
+**Gates at a72b09ba (x86_64-linux).** run.sh 1,638 passed, the 6 base failures alone; typed.sh 1,262 passed, 0 failed;
+subst.sh 2 failed (the run legs' 6 base cases), ceilings 18 unread in 13 reasons and 38 shapes, self 26 in 2 and 1 shape;
+identical.sh against m6d-w89's binary under -templates=subst 11,439 compared, 90 differ, all explained (36 the base's four
+cases, 9 each for six new cases the reference refuses or gets wrong); exclusions, comments, memory 89 or below,
+ast-residue 0, replay-residue 0. The GitHub Windows check runs on the push.
+
+**Claude Duet's R5 on Windows after the approval review, 2026-12-14 (C3plusplus-duet, c3-on-w89 at b242c5bc).** F4, F6,
+F7 and O1 mended as above; then 39 commits cut the Windows fallbacks from 1,241 to 431, listed in M8-PLAN's entry of the
+same date. Gates at b242c5bc (x86_64-linux): run.sh the 6 base failures alone; typed.sh 0 failed; subst.sh the run legs'
+6 base cases; identical.sh 225 differ over the same 25 cases; exclusions, comments, memory 89 or below, ast-residue 0,
+replay-residue 0. The look-back review stays with the user.

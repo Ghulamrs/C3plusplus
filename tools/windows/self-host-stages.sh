@@ -4,7 +4,7 @@
 # capped at 25 minutes (SELFHOST_CAP seconds); a cut stage is resumed (SELFHOST_RESUME=1) up to twice, once the
 # box's own processes under <name> have ended. Prints self-host.cmd's counts and differ.txt. SELFHOST_GNU=1 takes
 # clang as the assembler instead (the GNU spelling M3b.6-M3b.8 measured).
-N=$1; F=$2; B=${WINDOWS_BOX:-windows}; W=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; R="$W\\$N"
+N=$1; F=$2; B=${WINDOWS_BOX:-winride}; W=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; R="$W\\$N"
 CL=${CXX1_WINDOWS_CLANG:-'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\Llvm\x64\bin\clang.exe'}
 AS=; [ "${SELFHOST_GNU:-}" = 1 ] && AS="set \"CPP11_AS=$CL\"&& "
 [ -n "$AS" ] || perl -e 'alarm 540; exec @ARGV' ssh -o BatchMode=yes "$B" "set CXX1_MASM_SRC=$W\\verify-tools\\MASM&& set CXX1_LINK_SRC=$W\\verify-tools\\LINK&& start \"\" /b /wait ${CXX1_WINDOWS_START:-/affinity 3FF} $R\\tools\\windows\\run-cases.cmd :tools $R" 2>&1 | tr -d '\r' | tail -3

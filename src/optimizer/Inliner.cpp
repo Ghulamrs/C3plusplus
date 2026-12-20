@@ -23,7 +23,8 @@ void Inliner::decide(std::vector<Measure> measures, std::vector<Site> &sites) {
     }
     std::stable_sort(order.begin(), order.end(), [&sites](std::size_t a, std::size_t b) {
         const Site &x = sites[a], &y = sites[b];
-        return static_cast<long>(x.growth) << y.loopDepth < static_cast<long>(y.growth) << x.loopDepth;
+        // Growth may be negative, so scaled by a multiply: a shift of a negative is undefined.
+        return static_cast<long>(x.growth) * (1L << y.loopDepth) < static_cast<long>(y.growth) * (1L << x.loopDepth);
     });
     for (std::size_t k : order) {
         Site &s = sites[k];

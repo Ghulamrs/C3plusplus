@@ -60,10 +60,6 @@ bool Lowering::builtMember(const Type &t) const {
 // virtual bases and bases that have them, left to the most-derived object.
 bool Lowering::buildableLayout(const Type &cls, bool vptr, bool arrays, bool vbases) const {
     if ((cls.polymorphic() && !vptr) || (cls.hasVirtualBase() && !vbases)) return false;
-    // A union's constructor sets the one member initialised ([class.union]/4): a member a constructor builds is refused.
-    if (cls.kind() == Kind::Union)
-        for (const Member &m : cls.members())
-            if (!scalar(*m.type->unqualified()) && !plainClass(*m.type->unqualified())) return false;
     for (const Type::BaseSpec &b : cls.bases()) {
         if (b.isVirtual && vbases) continue;     // not this function's to build or destroy
         if (b.isVirtual || !b.direct || !b.type->isComplete() || (b.type->unqualified()->hasVirtualBase() && !vbases) ||
@@ -193,6 +189,14 @@ void Lowering::buildMember(ValueId at, const Member &m, sema::TypedId entry) {
     std::string symbol;
     TypeId sig;
     bool defaulted = false;
+    sema::ListBuilt lb;
+    if (entry.valid() && listBuilt_ && listBuilt_(tree_.node(entry).syntax, lb) && lb.members) {
+        // [dcl.init.aggr]/3: a braced list on an aggregate member, built member by member as the parser recorded.
+        std::vector<sema::TypedId> parts;
+        for (std::uint32_t i = 0; i < count(entry); i++) parts.push_back(child(entry, i));
+        aggregateBuilt(at, mt, parts, lb);
+        return;
+    }
     if (!memberBuilt_ || !memberBuilt_(key_, m.name, pos, symbol, sig, defaulted)) {
         if (!entry.valid() && !(constructed_ && constructed_(mt.id()))) return;
         broken("a member built by no constructor the parser recorded");
@@ -241,13 +245,14 @@ void Lowering::buildMember(ValueId at, const Member &m, sema::TypedId entry) {
 
 // [class.dtor]/8: after a destructor's body, the members a destructor of their own destroys, last declared first.
 void Lowering::destroyMembers(const Type &cls) {
+    if (cls.kind() == Kind::Union) return;     // [class.union]/4: its destructor destroys no member
     const std::vector<Member> &ms = cls.members();
     for (std::size_t n = ms.size(); n-- > 0; ) {
         const Type &mt = *ms[n].type->unqualified();
         long long elems = 1;
         const TypeId array = builtArray(mt, elems);
         const Type &et = array.valid() ? T(array) : mt;
-        if (ms[n].declaredIn != nullptr || !builtMember(et) || !destructor_) continue;
+        if (ms[n].declaredIn != nullptr || ms[n].anonUnion != nullptr || !builtMember(et) || !destructor_) continue;
         const std::string symbol = destructor_(et.id());
         if (symbol.empty()) continue;
         // An array's elements in the reverse of the order they were built.
@@ -560,8 +565,8 @@ void Lowering::memberInits(sema::TypedId fnNode, std::uint32_t from, std::uint32
             const sema::TypedId d = memberDefault_ ? memberDefault_(key_, cls.tag() + "::" + m.name) : sema::TypedId();
             if (!d.valid()) outside("a member's default initialiser");
             e = named.insert(std::make_pair(m.name, d)).first;
-        } else if (e == named.end() && !builtMember(mt)) {
-            continue;
+        } else if (e == named.end() && (!builtMember(mt) || cls.kind() == Kind::Union || m.anonUnion != nullptr)) {
+            continue;     // [class.union]/4: a union's members the list leaves out are not built
         }
         if (m.type->isReference()) {
             // [class.base.init]/8: a reference member bound to an object of its referent's type - the address stored.
@@ -757,7 +762,7 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         const Type &et = *t.pointee()->unqualified();
         const TypeId ep = tid(*types_.pointerTo(&et));
         const ValueId base = result(add(Op::Bitcast, ep, std::vector<ValueId>(1, slot)));
-        for (long long i = 0; i < t.length() && (next < parts.size() || !aggCtors_.empty()); i++) {
+        for (long long i = 0; i < t.length() && (next < parts.size() || !aggCtors_.empty() || !aggDefaults_.empty()); i++) {
             const InstId g = add(Op::Gep, ep, std::vector<ValueId>(1, base));
             at(g).k = i * et.size(target_);
             if (next < parts.size()) aggregateItem(result(g), et, parts, next);
@@ -766,15 +771,16 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         return;
     }
     // An aggregate recordedAggregate walks may hold members of classes with constructors.
-    const bool walked = !aggCtors_.empty() && t.isStructOrUnion() && t.isComplete() && !t.polymorphic() && !t.hasVirtualBase();
+    const bool walked = aggWalk_ && t.isStructOrUnion() && t.isComplete() && !t.polymorphic() && !t.hasVirtualBase();
     if ((!bytesClass(t) && !walked) || !t.bases().empty()) outside("a braced list reaching a '" + t.describe() + "'");
     for (const Member &m : t.members()) {
         // [dcl.init.aggr]/16: a union takes one value, for its first member.
         if (t.kind() == Kind::Union && &m != &t.members().front()) return;
-        if (next >= parts.size() && aggCtors_.empty()) return;
+        if (next >= parts.size() && aggCtors_.empty() && aggDefaults_.empty()) return;
         // [class.union]/5: an anonymous union's run of members is one slot of the union's type, filled as a member of it.
         if (m.anonUnion != nullptr) {
             if (&m != &t.members().front() && m.continuesUnion(&m - 1)) continue;
+            if (next >= parts.size() && aggCtors_.empty()) continue;
             if (next >= parts.size()) outside("an anonymous union past a braced list's end");
             const InstId u = add(Op::Gep, tid(*types_.pointerTo(m.anonUnion)), std::vector<ValueId>(1, slot));
             at(u).k = m.offset;
@@ -810,7 +816,7 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
         const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, slot));
         at(g).k = m.offset;
         if (next < parts.size()) aggregateItem(result(g), mt, parts, next);
-        else aggregateTail(result(g), mt);
+        else aggregateTail(result(g), mt, MemberAt(t.unqualified()->id(), static_cast<std::uint32_t>(&m - t.members().data())));
     }
 }
 
@@ -818,10 +824,16 @@ void Lowering::aggregateFill(ValueId slot, const Type &t, const std::vector<sema
 // a scalar's `{v}` is v ([dcl.init.list]/3) - and any other value is stored in a scalar or elided into an aggregate.
 void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next) {
     if (recordedMember(mt)) { aggregateMember(at0, mt, parts, next); return; }
-    if (aggGuards_ && mt.hasDestructor()) outside("an aggregate's member with a destructor that no constructor builds");
+    const AggMark mark = { live_.size(), aggGuarded_, aggLive_.size() };
+    const BlockId madeIn = cur_;
     const sema::TypedId p = parts[next];
+    const bool braces = syn(p).kind == syntax::Kind::Other && text(p) == "{}";
+    // A class with a destructor is walked member by member, each member built as recorded - not copied in whole.
+    const bool walked = mt.isArray() || (mt.isStructOrUnion() && mt.kind() != Kind::Union && (braces ||
+                        tree_.node(p).type == nullptr || tree_.node(p).type->unqualified() != &mt));
+    if (aggGuards_ && mt.hasDestructor() && !walked) outside("an aggregate's member with a destructor that no constructor builds");
     const bool leaf = scalar(mt) || mt.isScopedEnumeration();
-    if (syn(p).kind == syntax::Kind::Other && text(p) == "{}") {
+    if (braces) {
         next++;
         std::vector<sema::TypedId> inner;
         for (std::uint32_t i = 0; i < count(p); i++) inner.push_back(child(p, i));
@@ -838,6 +850,7 @@ void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema
         std::size_t k = 0;
         aggregateFill(at0, mt, inner, k);
         if (k != inner.size()) outside("a braced list with values past its aggregate");
+        guardWhole(at0, mt, madeIn, mark);
         return;
     }
     if (leaf) {
@@ -860,6 +873,7 @@ void Lowering::aggregateItem(ValueId at0, const Type &mt, const std::vector<sema
         return;
     }
     aggregateFill(at0, mt, parts, next);     // brace elision: the value reaches into the member
+    guardWhole(at0, mt, madeIn, mark);
 }
 
 // [dcl.init.aggr]/2 for an aggregate whose members' classes have constructors, as the parser recorded building each
@@ -893,26 +907,56 @@ void Lowering::aggregateBuilt(ValueId slot, const Type &t, const std::vector<sem
     outerLive.swap(aggLive_);
     aggCtors_ = lb.elems;
     aggNext_ = 0;
+    const std::vector<std::pair<MemberAt, sema::TypedId> > outerDefaults = aggDefaults_;
+    const std::size_t outerDefault = aggDefault_;
+    aggDefaults_ = lb.defaults;
+    aggDefault_ = 0;
+    const bool outerWalk = aggWalk_;
+    aggWalk_ = true;
     aggGuards_ = t.hasDestructor();
     aggGuarded_ = 0;
     aggregateInit(slot, t, parts);
-    if (aggNext_ != aggCtors_.size()) outside("an aggregate whose members the parser built otherwise");
+    if (aggNext_ != aggCtors_.size() || aggDefault_ != aggDefaults_.size()) outside("an aggregate whose members the parser built otherwise");
     if (aggGuards_ && live_.size() != mark + aggGuarded_) {
-        // [class.temporary]/3: the values' temporaries outlive the list, so each member's guard stays under them, a flag
-        // set where the member's address was made and cleared here, the whole made.
-        if (fullFrom() == kNoFull) outside("an aggregate with a destructor whose members' values leave temporaries");
-        for (const AggLive &g : aggLive_) {
-            if (!live_[g.live].built.valid() && !flagUnder(g.live, g.block, g.made)) outside("an aggregate's member guarded from no address of this block");
-            store(live_[g.live].built, iconst(tid(*types_.get(Kind::Bool)), 0));
-        }
+        madeWhole(0);
     } else if (aggGuards_) {
         closeScope(mark, true);
     }
     aggLive_.swap(outerLive);
     aggCtors_ = outerCtors;
     aggNext_ = outerNext;
+    aggDefaults_ = outerDefaults;
+    aggDefault_ = outerDefault;
+    aggWalk_ = outerWalk;
     aggGuards_ = outerGuards;
     aggGuarded_ = outerGuarded;
+}
+
+// [class.temporary]/3: the values' temporaries outlive the list, so each member's guard from `aggMark` on stays under
+// them, a flag set where the member's address was made and cleared here, the whole made.
+void Lowering::madeWhole(std::size_t aggMark) {
+    if (fullFrom() == kNoFull) outside("an aggregate with a destructor whose members' values leave temporaries");
+    for (std::size_t k = aggMark; k < aggLive_.size(); k++) {
+        const AggLive &g = aggLive_[k];
+        if (!live_[g.live].built.valid() && !flagUnder(g.live, g.block, g.made)) outside("an aggregate's member guarded from no address of this block");
+        store(live_[g.live].built, iconst(tid(*types_.get(Kind::Bool)), 0));
+    }
+}
+
+// [except.ctor]/2: a member class with a destructor, its members placed, is made - its members' guards end and one for
+// the whole takes their place, so a later member's throw runs the member's own destructor.
+void Lowering::guardWhole(ValueId at0, const Type &mt, BlockId madeIn, const AggMark &m) {
+    if (!aggGuards_ || !mt.isStructOrUnion() || mt.kind() == Kind::Union || !mt.hasDestructor()) return;
+    const std::string dtor = destructor_ ? destructor_(mt.id()) : std::string();
+    if (dtor.empty()) return;
+    if (live_.size() == m.live + aggGuarded_ - m.guarded) closeScope(m.live, true);
+    else madeWhole(m.agg);
+    if (live_.size() == m.live) aggGuarded_ = m.guarded;
+    aggLive_.resize(m.agg);
+    guard(at0, mt, dtor);
+    aggGuarded_++;
+    const AggLive g = { live_.size() - 1, madeIn, at0 };
+    aggLive_.push_back(g);
 }
 
 // Whether the next recorded member is one of class `mt`.
@@ -936,7 +980,9 @@ void Lowering::aggregateMember(ValueId at0, const Type &mt, const std::vector<se
     const Type &ct = T(e.signature);     // bytes, or the copy constructor: either way `M(...)` may be built in place
     const bool copied = e.bytes || (e.count == 1 && ct.params().size() == 2 && ct.params()[1]->isReference() &&
                                     ct.params()[1]->pointee()->unqualified() == mt.unqualified());
-    if (copied && aggGuards_ && mt.hasDestructor() && destroyedTemporary(args[0]) && tree_.node(args[0]).type->unqualified() == mt.unqualified()) {
+    sema::Resolution conv;
+    if (copied && aggGuards_ && mt.hasDestructor() && destroyedTemporary(args[0]) && tree_.node(args[0]).type->unqualified() == mt.unqualified() &&
+        !convertedTemporary(args[0], conv)) {
         constructHere(args[0], at0, mt);     // [dcl.init]/17: `M(...)` built in the member, no temporary left to outlive it
     } else if (e.bytes) {     // an object of its class, or a temporary of it (`{ V(1), 2 }`): its bytes
         copyObject(at0, classValue(args[0], mt).v, mt);
@@ -971,32 +1017,43 @@ bool Lowering::flagUnder(std::size_t live, BlockId block, ValueId after) {
     const TypeId boolT = tid(*types_.get(Kind::Bool));
     const ValueId flag = entryAlloca(boolT, "$built");
     live_[live].built = flag;
-    std::vector<InstId> sets;
-    for (int k = 0; k < 2; k++) {
-        store(flag, iconst(boolT, k == 0 ? 0 : 1));
-        std::vector<InstId> &here = F().blockArena[cur_.v].insts;
-        if (here.size() < 2 || at(here.back()).op != Op::Store || at(here[here.size() - 2]).op != Op::IConst)
-            outside("a built flag's setting not where it was made");
-        sets.push_back(here[here.size() - 2]);
-        sets.push_back(here.back());
-        here.resize(here.size() - 2);
-    }
-    std::vector<InstId> &g = F().blockArena[block.v].insts;
+    store(flag, iconst(boolT, 0));
+    moveStore(full_.back().block, full_.back().at);
+    store(flag, iconst(boolT, 1));
+    const std::vector<InstId> &g = F().blockArena[block.v].insts;
     std::size_t pos = 0;
     for (std::size_t k = 0; k < g.size(); k++)
         if (g[k].v == F().values[after.v].def.v) pos = k + 1;
-    g.insert(g.begin() + static_cast<std::ptrdiff_t>(pos), sets.begin() + 2, sets.end());
-    Full &fu = full_.back();
-    std::vector<InstId> &z = F().blockArena[fu.block.v].insts;
-    z.insert(z.begin() + static_cast<std::ptrdiff_t>(fu.at), sets.begin(), sets.begin() + 2);
-    fu.at += 2;
-    return pos != 0;
+    const bool found = pos != 0;
+    moveStore(block, pos);
+    return found;
+}
+
+// The flag's setting just made, its constant and its store, moved to `block` at `pos`, past which `pos` then stands.
+void Lowering::moveStore(BlockId block, std::size_t &pos) {
+    std::vector<InstId> &here = F().blockArena[cur_.v].insts;
+    if (here.size() < 2 || at(here.back()).op != Op::Store || at(here[here.size() - 2]).op != Op::IConst)
+        outside("a built flag's setting not where it was made");
+    const InstId value = here[here.size() - 2], put = here.back();
+    here.resize(here.size() - 2);
+    std::vector<InstId> &to = F().blockArena[block.v].insts;
+    to.insert(to.begin() + static_cast<std::ptrdiff_t>(pos), put);
+    to.insert(to.begin() + static_cast<std::ptrdiff_t>(pos), value);
+    pos += 2;
 }
 
 // Past the list's end ([dcl.init.aggr]/8, the zeroing done): each member left to a constructor, in the parser's order.
-void Lowering::aggregateTail(ValueId at0, const Type &t) {
-    if (aggGuards_ && t.hasDestructor() && !recordedMember(t)) outside("an aggregate's member with a destructor that no constructor builds");
-    if (aggNext_ >= aggCtors_.size()) return;
+// A member's own initialiser builds it where the parser recorded one; [dcl.init.aggr]/7 as C++14 has it.
+void Lowering::aggregateTail(ValueId at0, const Type &t, MemberAt own) {
+    if (own.cls.valid() && aggDefault_ < aggDefaults_.size() && aggDefaults_[aggDefault_].first == own) {
+        std::vector<sema::TypedId> one(1, aggDefaults_[aggDefault_++].second);
+        std::size_t next = 0;
+        aggregateItem(at0, t, one, next);
+        return;
+    }
+    const bool walked = t.isArray() || (t.isStructOrUnion() && t.kind() != Kind::Union);
+    if (aggGuards_ && t.hasDestructor() && !recordedMember(t) && !walked) outside("an aggregate's member with a destructor that no constructor builds");
+    if (aggNext_ >= aggCtors_.size() && aggDefault_ >= aggDefaults_.size()) return;
     if (recordedMember(t)) {
         std::size_t none = 0;
         aggregateMember(at0, t, std::vector<sema::TypedId>(), none);
@@ -1009,14 +1066,17 @@ void Lowering::aggregateTail(ValueId at0, const Type &t) {
             aggregateTail(result(g), et);
         }
     } else if (t.isStructOrUnion()) {
+        const AggMark mark = { live_.size(), aggGuarded_, aggLive_.size() };
+        const BlockId madeIn = cur_;
         for (const Member &m : t.members()) {
             if (t.kind() == Kind::Union && &m != &t.members().front()) return;
             if (m.type->isReference()) continue;
             const Type &mt = *m.type->unqualified();
             const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, at0));
             at(g).k = m.offset;
-            aggregateTail(result(g), mt);
+            aggregateTail(result(g), mt, MemberAt(t.unqualified()->id(), static_cast<std::uint32_t>(&m - t.members().data())));
         }
+        guardWhole(at0, t, madeIn, mark);
     }
 }
 
@@ -1062,7 +1122,7 @@ bool Lowering::builtClass(const Type &t) const {
 bool Lowering::heldClass(const Type &t) const {
     if (!t.isStructOrUnion() || !t.isComplete() || plainClass(t) || builtClass(t)) return false;
     const Type &c = *t.unqualified();
-    return c.kind() != Kind::Union && constructed_ && constructed_(c.id());
+    return constructed_ && constructed_(c.id());
 }
 
 // [dcl.init]/17 and [class.dtor]/4 for such a local: the constructor the parser chose called on
@@ -1136,7 +1196,7 @@ void Lowering::builtLocal(sema::TypedId var, ValueId slot, const Type &t) {
         std::vector<sema::TypedId> elems;
         for (std::uint32_t i = 0; i < v.count; i++) elems.push_back(child(var, i));
         copyObject(slot, initializerListOf(elems, c), c);
-    } else if (v.initForm == 2 && recordedAggregate(var, slot, c, true)) {
+    } else if ((v.initForm == 2 || v.initForm == 3) && recordedAggregate(var, slot, c, true)) {
         // [dcl.init.aggr]/2: an aggregate built member by member, as the parser recorded
     } else {
         // No constructor ran: a copy of bytes, which a class whose copy is a constructor would have recorded as a call.
@@ -1322,15 +1382,7 @@ void Lowering::guard(ValueId slot, const Type &c, const std::string &dtor) {
         const TypeId boolT = tid(*types_.get(Kind::Bool));
         l.built = entryAlloca(boolT, "$built");
         store(l.built, iconst(boolT, 0));
-        std::vector<InstId> &here = F().blockArena[cur_.v].insts;
-        const InstId zero = here[here.size() - 2], put = here[here.size() - 1];
-        if (at(put).op != Op::Store || at(zero).op != Op::IConst) outside("a built flag's zeroing not where it was made");
-        here.resize(here.size() - 2);
-        Full &f = full_.back();
-        std::vector<InstId> &at0 = F().blockArena[f.block.v].insts;
-        at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), put);
-        at0.insert(at0.begin() + static_cast<std::ptrdiff_t>(f.at), zero);
-        f.at += 2;
+        moveStore(full_.back().block, full_.back().at);
         store(l.built, iconst(boolT, 1));
     }
     Pad p;
@@ -1749,6 +1801,19 @@ bool Lowering::zeroedCast(sema::TypedId id) const {
            plainClass(T(t));
 }
 
+// A made body's `C(c)` of c's own class copied by its bytes (Templates::classCastTemporary): a cast of one operand, a
+// temporary record no constructor built.
+bool Lowering::copiedCast(sema::TypedId id) const {
+    const sema::Resolution &r = tree_.resolution(id);
+    const TypeId t = TypeTable::id(tree_.node(id).type);
+    if (syn(id).kind != syntax::Kind::Cast || count(id) != 1 || r.what != sema::Resolution::Temporary || !r.symbol.empty() || !t.valid()) return false;
+    const TypeId from = TypeTable::id(tree_.node(child(id, 0)).type);
+    if (!from.valid()) return false;
+    const Type &object = T(from).isReference() ? *T(from).referent() : T(from);
+    return T(t).isStructOrUnion() && T(t).isComplete() && !T(t).unqualified()->nonTrivialCopy() &&
+           object.unqualified() == T(t).unqualified() && classObjectNode(child(id, 0));
+}
+
 // A class with constructors the lowering can build on storage it has: buildableLayout's, with no destructor to run
 // at a temporary's end and no virtual base - the constructor the parser chose called on the address, nothing else; a
 // member array of a class is that constructor's to build, as any member is.
@@ -1896,26 +1961,65 @@ Lowering::Val Lowering::extendedResult(sema::TypedId id) {
 }
 
 // And for a class conditional, `const T &r = c ? T() : t;` ([expr.cond]/6): each arm's object under its flag, its full
-// expression left open into the scope, as a range-based for's range is - so long as it builds nothing but the arms.
+// expression left open into the scope, as a range-based for's range is; what else it builds ends with it.
 Lowering::Val Lowering::extendedConditional(sema::TypedId id) {
-    const std::size_t scope = live_.size();
+    std::vector<ValueId> arms;
+    std::vector<ValueId> *const was = armSlots_;
+    armSlots_ = &arms;
     openFull();
     const Val o = conditionalObject(id);
-    keepFull((live_.size() == scope && !T(o.type).hasDestructor()) || armsOnly(scope, T(o.type)));
+    armSlots_ = was;
+    keepFull(arms, false);
     return o;
 }
 
-// Whether what was built since `scope` is a class conditional's two arms alone: each of class `cls`, under its flag.
-bool Lowering::armsOnly(std::size_t scope, const Type &cls) const {
-    bool arms = live_.size() == scope + 2;
-    for (std::size_t k = scope; arms && k < live_.size(); k++)
-        arms = T(live_[k].cls).unqualified() == cls.unqualified() && live_[k].built.valid() && !live_[k].when.valid();
-    return arms;
+// `W().l`, `W().a.b`: the class temporary with a destructor that a chain of `.` members reaches, else none.
+sema::TypedId Lowering::temporaryUnderMembers(sema::TypedId id) const {
+    sema::TypedId in = id;
+    bool member = false;
+    for (;;) {
+        while (syn(in).kind == syntax::Kind::Paren && count(in) == 1) in = child(in, 0);
+        if (syn(in).kind != syntax::Kind::Member || count(in) != 1 || text(in).compare(0, 2, "->") == 0 ||
+            tree_.resolution(in).what == sema::Resolution::StaticMember) break;
+        in = child(in, 0);
+        member = true;
+    }
+    return member && (destroyedTemporary(in) || destroyedResult(in)) ? in : sema::TypedId();
 }
 
-// The innermost full expression left open into its scope, whose end destroys what it built - only `object`'s own.
-void Lowering::keepFull(bool object) {
-    if (!object) outside("a full expression kept to its scope that builds more than its object");
+// [class.temporary]/5: a reference to a member of a temporary keeps the whole temporary, built and alive to the scope's end.
+Lowering::Val Lowering::extendedMember(sema::TypedId id) {
+    extendObject_ = true;
+    const Val v = lvalue(id);
+    extendObject_ = false;
+    return v;
+}
+
+// The innermost full expression left open into its scope: what it built besides `kept`'s objects is destroyed at its end,
+// as [class.temporary]/5 has it, and flagged gone for the scope's end and its cleanups; `kept`'s live to the scope's end.
+void Lowering::keepFull(const std::vector<ValueId> &kept, bool needed) {
+    Full &f = full_.back();
+    auto own = [&](std::size_t k) {
+        for (std::size_t j = 0; j < kept.size(); j++)
+            if (kept[j].v == live_[k].slot.v) return true;
+        return false;
+    };
+    bool refused = needed && kept.empty();
+    for (std::size_t k = f.from == kNoFull ? live_.size() : f.from; k < live_.size(); k++)
+        refused = refused || (!own(k) && (live_[k].when.valid() || live_[k].count.valid()));
+    if (refused) outside("a full expression kept to its scope that builds more than its object");
+    for (std::size_t k = live_.size(); f.from != kNoFull && k-- > f.from; ) {
+        if (own(k)) continue;
+        const TypeId boolT = tid(*types_.get(Kind::Bool));
+        if (!live_[k].built.valid()) {      // built wherever the full expression runs: set where it begins
+            live_[k].built = entryAlloca(boolT, "$built");
+            store(live_[k].built, iconst(boolT, 1));
+            moveStore(f.block, f.at);
+        }
+        if (terminated()) continue;
+        destroyWhen(live_[k]);
+        store(live_[k].built, iconst(boolT, 0));
+    }
     full_.pop_back();
 }
 
@@ -1927,7 +2031,7 @@ Lowering::Val Lowering::temporary(sema::TypedId id) {
     const ValueId slot = entryAlloca(tid(t), "$tmp");
     sema::Resolution conv;
     // `T(o)` made by o's conversion function ([class.conv.fct]): its result built in the temporary, destroyed as one.
-    if (count(id) == 2 && convertedNode(child(id, 1), conv) && classObjectNode(child(id, 1)) && T(conv.type).returns()->unqualified() == &t) {
+    if (convertedTemporary(id, conv)) {
         const Val o = classObject(child(id, 1));
         intoNow_ = static_cast<int>(F().inst(F().values[slot.v].def).k);
         convertedObject(o, conv, true);
@@ -1956,6 +2060,8 @@ Lowering::Val Lowering::temporary(sema::TypedId id) {
     } else if (text(id) == "{}") {
         if (!plainTemporary(id)) outside("a class temporary from a braced list");
         listInit(slot, t, id, 1);      // `P{a, b}`, an aggregate's list ([dcl.init.list]/3)
+    } else if (copiedCast(id)) {
+        copyObject(slot, classObject(child(id, 0)).v, t);
     } else if (count(id) == 1 || zeroedCast(id)) {
         const InstId z = add(Op::Memset, TypeId(), std::vector<ValueId>(1, slot));
         at(z).k = t.size(target_);
@@ -2129,6 +2235,12 @@ bool Lowering::convertedNode(sema::TypedId id, sema::Resolution &r) const {
            T(r.type).params()[0]->pointee()->isStructOrUnion();
 }
 
+// `T(o)` made by o's conversion function: the conversion, where its result is the temporary's class.
+bool Lowering::convertedTemporary(sema::TypedId id, sema::Resolution &r) const {
+    return count(id) == 2 && tree_.node(id).type != nullptr && convertedNode(child(id, 1), r) && classObjectNode(child(id, 1)) &&
+           T(r.type).returns()->unqualified() == tree_.node(id).type->unqualified();
+}
+
 // That conversion: the object the value names - an lvalue, a temporary, a call's result slot - its address handed as
 // `this`, as arrowPointer hands one; a scalar comes back as the value, a reference to one is read.
 Lowering::Val Lowering::converted(sema::TypedId id, const sema::Resolution &r) {
@@ -2252,10 +2364,24 @@ TypeId Lowering::conditionalClass(sema::TypedId id) const {
 // (buildInto), or as its bytes, destroyed with the full expression; any other arm's object is the result's.
 Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
     ValueId made;
+    std::vector<ValueId> *const kept = armSlots_;
+    sema::TypedId bare = arm;
+    while (syn(bare).kind == syntax::Kind::Paren && count(bare) == 1) bare = child(bare, 0);
+    if (!classConditionalNode(bare)) armSlots_ = nullptr;     // only a result's arms are kept, not an operand's
     // A converted arm is the result itself, made by its constructor under the arm's flag ([class.temporary]/3).
-    if (convertedArm(arm, cls) && convertedTemporary(arm, cls, true, made)) return Val(made, tid(cls));
+    if (convertedArm(arm, cls) && convertedTemporary(arm, cls, true, made)) {
+        armSlots_ = kept;
+        if (kept != nullptr) kept->push_back(made);
+        return Val(made, tid(cls));
+    }
+    const std::size_t before = live_.size();
     const Val o = classObject(arm);
-    if (!isLvalueNode(arm)) return o;
+    armSlots_ = kept;
+    if (!isLvalueNode(arm)) {
+        if (kept != nullptr && !classConditionalNode(bare) && live_.size() > before && T(live_.back().cls).unqualified() == &cls)
+            kept->push_back(live_.back().slot);
+        return o;
+    }
     const Type &c = *T(o.type).unqualified();
     const std::string dtor = c.hasDestructor() ? temporaryDestructor(c) : std::string();
     const ValueId copy = entryAlloca(tid(c), "$cond");
@@ -2273,6 +2399,7 @@ Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
         directCall(symbol, msFlagged(symbol, sig, ops, 1), ops);
     }
     if (!dtor.empty()) guard(copy, c, dtor);
+    if (kept != nullptr) kept->push_back(copy);
     return Val(copy, tid(c));
 }
 
@@ -2280,11 +2407,18 @@ Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
 Lowering::Val Lowering::memberObject(sema::TypedId o) {
     sema::TypedId in = o;
     while (syn(in).kind == syntax::Kind::Paren && count(in) == 1) in = child(in, 0);
+    if (extendObject_ && (destroyedTemporary(in) || destroyedResult(in))) {
+        extendObject_ = false;
+        return destroyedTemporary(in) ? extendedTemporary(in) : extendedResult(in);
+    }
     return classConditionalNode(in) ? conditionalObject(in) : lvalue(o);
 }
 
 Lowering::Val Lowering::conditionalObject(sema::TypedId id) {
+    std::vector<ValueId> *const kept = armSlots_;
+    armSlots_ = nullptr;
     const Val c = truth(expr(child(id, 0)));
+    armSlots_ = kept;
     const BlockId a = newBlock(), b = newBlock(), merge = newBlock();
     condbr(c.v, a, b);
     place(a);
@@ -3253,8 +3387,25 @@ void Lowering::returnStmt(sema::TypedId id) {
             leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, result(c)));
             return;
         }
-        if (!rt.isVoid()) outside("a return with no value");
-        leaveHandlers(handlerDepth_, liveFloor_, returnBlock_);
+        if (rt.isVoid()) { leaveHandlers(handlerDepth_, liveFloor_, returnBlock_); return; }
+        // otherwise a class with a destructor or a constructor and its copy trivial: the braces' constructor, below
+    }
+    sema::ListBuilt own;
+    const bool itself = n == 1 && tree_.node(child(id, 0)).type &&
+                        tree_.node(child(id, 0)).type->unqualified() == rt.unqualified();
+    if (rt.isStructOrUnion() && n != 0 && listBuilt_ && listBuilt_(tree_.node(id).syntax, own) && own.members &&
+        (n != 1 || !own.defaults.empty() || !itself)) {
+        // [stmt.return]/2 with [dcl.init.aggr]/2: an aggregate built member by member as recorded, in the caller's object
+        // where it has a copy of its own, else in a slot of this frame the return copies out.
+        std::vector<sema::TypedId> parts;
+        for (std::uint32_t i = 0; i < n; i++) parts.push_back(child(id, i));
+        const bool copied = copiedReturn(rt);
+        const ValueId slot = copied ? sret_ : entryAlloca(tid(*rt.unqualified()), "$ret");
+        openFull();
+        aggregateBuilt(slot, *rt.unqualified(), parts, own);
+        closeFull();
+        const ValueId made = copied ? slot : result(add(Op::Bitcast, tid(*types_.pointerTo(&rt)), std::vector<ValueId>(1, slot)));
+        leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, made));
         return;
     }
     if (n == 1 && rt.isVoid()) {
@@ -3268,25 +3419,21 @@ void Lowering::returnStmt(sema::TypedId id) {
     if (n != 1) {
         // [stmt.return]/2 with [dcl.init.list]/3: `return { a, b };` of a class returned by its bytes - the braces'
         // constructor, the parser's record under the return's node, on a slot of this frame the return copies out.
-        // [dcl.init.aggr]/2: an aggregate with a copy of its own built member by member in the caller's object, as recorded.
-        sema::ListBuilt lb;
-        if (rt.isStructOrUnion() && copiedReturn(rt) && listBuilt_ && listBuilt_(tree_.node(id).syntax, lb) && lb.members) {
-            std::vector<sema::TypedId> parts;
-            for (std::uint32_t i = 0; i < n; i++) parts.push_back(child(id, i));
-            openFull();
-            aggregateBuilt(sret_, *rt.unqualified(), parts, lb);
-            closeFull();
-            leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, sret_));
-            return;
-        }
         std::string symbol;
         TypeId sig;
         bool zero = false;
-        const bool built = copiedReturn(rt) ? constructed_ && constructed_(rt.unqualified()->id()) && !rt.unqualified()->hasVirtualBase()
-                                            : constructedClass(rt);
+        const Type &cls = *rt.unqualified();
+        // its bytes the caller's object: a destructor of a class whose copy is trivial runs there once
+        const bool built = copiedReturn(rt) ? constructed_ && constructed_(cls.id()) && !cls.hasVirtualBase()
+                                            : constructedClass(rt) || (rt.isStructOrUnion() && rt.isComplete() && cls.hasDestructor() &&
+                                                                       constructed_ && constructed_(cls.id()) && !cls.hasVirtualBase() &&
+                                                                       buildableLayout(cls, false, true) &&
+                                                                       (handlerDepth_ == 0 || !target_.microsoftNames()));
         if (!rt.isStructOrUnion() || !built || !temporaryBuilt_ ||
-            !temporaryBuilt_(tree_.node(id).syntax, symbol, sig, zero))
+            !temporaryBuilt_(tree_.node(id).syntax, symbol, sig, zero)) {
+            if (n == 0) outside("a return with no value");
             outside("a return of " + std::to_string(n) + " parts");
+        }
         if (copiedReturn(rt)) {     // a copy of its own: the braces' constructor builds the caller's object, never destroyed here
             openFull();
             constructFromList(sret_, symbol, sig, *rt.unqualified(), zero, id, 0);
@@ -3358,7 +3505,7 @@ void Lowering::returnConstructed(sema::TypedId value) {
     Val a;
     ValueId made;
     openFull();     // the value's temporaries die before the return copies its bytes out of a slot of this frame
-    if (constructedTemporary(value)) {
+    if (constructedTemporary(value) || recordedTemporaryNode(value)) {
         a = temporary(value);
     } else if (convertedTemporary(value, rt, false, made)) {
         a = Val(made, tid(*rt.unqualified()));     // [stmt.return]/2: `return it;` into a const_iterator, through its constructor
@@ -3506,6 +3653,19 @@ void Lowering::returnCopied(sema::TypedId id, sema::TypedId value) {
     TypeId sig;
     if (!returnBuilt_ || !returnBuilt_(tree_.node(id).syntax, form, symbol, sig)) outside("a class with a copy of its own returned with no record of how");
     while (value.valid() && syn(value).kind == syntax::Kind::Paren && count(value) == 1) value = child(value, 0);
+    if (!value.valid() && form == 4) {
+        // `return {};` of a class value-initialised by its constructor, the temporary's record: built in the caller's object.
+        std::string ctor;
+        TypeId csig;
+        bool zero = false;
+        if (temporaryBuilt_ && temporaryBuilt_(tree_.node(id).syntax, ctor, csig, zero) && T(csig).isFunction() && T(csig).params().size() == 1) {
+            openFull();
+            construct(sret_, ctor, csig, rt, zero, id, 0);
+            closeFull();
+            leaveHandlers(handlerDepth_, liveFloor_, returnBlock_, std::vector<ValueId>(1, sret_));
+            return;
+        }
+    }
     if (!value.valid() && form != 3) outside("a return with no value");
     if (form == 1) {
         const sema::TypedNode &n = tree_.node(value);
@@ -3670,7 +3830,7 @@ ValueId Lowering::rangeEnd(const sema::Resolution &r, Val range, TypeId &iter) {
     const Type &p = *ft.params()[0];
     TypeId to;
     if (r.hasThis ? p.isPointer() : p.isReference()) to = tid(r.hasThis ? *p.pointee() : *p.referent());
-    if (!to.valid() || T(to).unqualified() != &cls || (T(range.type).isConst() && !T(to).isConst()))
+    if (!to.valid() || (T(to).unqualified() != &cls && !derivesFrom(cls, *T(to).unqualified())) || (T(range.type).isConst() && !T(to).isConst()))
         outside("a range-based for's begin or end taking another type");
     CallInfo info;
     info.symbol = r.symbol;
@@ -3680,7 +3840,9 @@ ValueId Lowering::rangeEnd(const sema::Resolution &r, Val range, TypeId &iter) {
     const std::uint32_t callIndex = static_cast<std::uint32_t>(F().calls.size());
     F().calls.push_back(info);
     const TypeId rt = tid(*ft.returns()->unqualified());
-    const ValueId self = result(add(Op::Bitcast, types_.pointerTo(to), std::vector<ValueId>(1, range.v)));
+    const ValueId self = T(to).unqualified() == &cls
+        ? result(add(Op::Bitcast, types_.pointerTo(to), std::vector<ValueId>(1, range.v)))
+        : toBase(Val(range.v, tid(*types_.pointerTo(&T(range.type)))), tid(*types_.pointerTo(&T(to)))).v;
     const InstId c = callOrInvoke(rt, std::vector<ValueId>(1, self));
     at(c).call = callIndex;
     if (iter.valid() && iter.v != rt.v) outside("a range-based for whose begin and end differ in type");
@@ -3753,17 +3915,23 @@ void Lowering::rangeForStmt(sema::TypedId id) {
         // The temporary's full expression is left open into the loop's scope, whose end destroys what it built.
         if (temporary) openFull();
         // An lvalue range's temporaries end with `auto &&__range = init;`, before the loop ([stmt.ranged]/1, [class.temporary]/4).
-        if (!temporary) openFull();
-        const Val object = temporary ? classObject(range) : lvalue(range);
-        if (!temporary) closeFull();
-        // What it built to destroy is the range alone - one object of its class, which has a destructor - or nothing.
-        const Type &rc = *T(object.type).unqualified();
-        // Or, the range a conditional ([expr.cond]/6), each arm's one object of that class under the arm's flag.
+        const bool member = !temporary && temporaryUnderMembers(range).valid();     // `W().l`: the W kept to the loop's end
+        if (!temporary && !member) openFull();
         sema::TypedId bare = range;
         while (syn(bare).kind == syntax::Kind::Paren && count(bare) == 1) bare = child(bare, 0);
-        const bool arms = classConditionalNode(bare) && armsOnly(scope, rc);
-        if (temporary) keepFull(arms || (live_.size() == scope ? !rc.hasDestructor() :
-                           live_.size() == scope + 1 && T(live_.back().cls).unqualified() == &rc && !live_.back().built.valid() && !live_.back().when.valid()));
+        // Or, the range a conditional ([expr.cond]/6): each arm's object, under the arm's flag.
+        std::vector<ValueId> kept;
+        std::vector<ValueId> *const was = armSlots_;
+        if (temporary && classConditionalNode(bare)) armSlots_ = &kept;
+        const Val object = temporary ? classObject(range) : member ? extendedMember(range) : lvalue(range);
+        armSlots_ = was;
+        if (!temporary && !member) closeFull();
+        // What it keeps to the loop's end is the range alone - the last object of its class built, which has a destructor.
+        const Type &rc = *T(object.type).unqualified();
+        if (temporary && !classConditionalNode(bare) && live_.size() > scope && T(live_.back().cls).unqualified() == &rc
+            && !live_.back().built.valid() && !live_.back().when.valid())
+            kept.push_back(live_.back().slot);
+        if (temporary) keepFull(kept, rc.hasDestructor());
         if (classIter) {
             first = iteratorCall(rb, std::vector<Val>(1, object), iter);
             past = iteratorCall(re, std::vector<Val>(1, object), iter).v;
@@ -3972,9 +4140,10 @@ void Lowering::declaration(sema::TypedId id) {
             const bool byConversion = convertedNode(init, conv) && T(conv.type).returns()->isReference() &&
                                       !T(conv.type).returns()->isRValueReference() && classObjectNode(init);
             const bool armed = !byConversion && !isLvalueNode(init) && classConditionalNode(bare);
-            const bool called = !armed && !destroyedTemporary(init) && !destroyedResult(init);
+            const bool member = !byConversion && !armed && temporaryUnderMembers(init).valid();
+            const bool called = !armed && !member && !destroyedTemporary(init) && !destroyedResult(init);
             if (called) openFull();     // the initialiser's temporaries die at the declarator's end, `*f(std::string("x"))`'s too
-            Val b = byConversion ? convertedObject(classObject(init), conv, true) : armed ? extendedConditional(bare)
+            Val b = byConversion ? convertedObject(classObject(init), conv, true) : armed ? extendedConditional(bare) : member ? extendedMember(init)
                   : destroyedTemporary(init) ? extendedTemporary(init) : destroyedResult(init) ? extendedResult(init) : lvalue(init);
             if (called) closeFull();
             // [dcl.init.ref]/5: a class lvalue bound to a reference to its base binds the base subobject.
@@ -6751,7 +6920,8 @@ Lowering::Val Lowering::newExpression(sema::TypedId id) {
     const Type &made = T(f.made);
     const bool copied = f.bytesCopied && made.isStructOrUnion();     // `new T(t)`, [class.copy]/12: t's bytes, no constructor
     const bool loop = !f.vectorLoop.empty() && f.array && newBuilt(made);     // `new T[n]`: each element by the parser's loop
-    const bool built = !copied && !loop && (constructedClass(made) || newBuilt(made));
+    const bool aggregate = f.init == 3 && f.list.members && !f.array;    // `new T{...}` of an aggregate whose members' own initialisers or constructors build them
+    const bool built = !copied && !loop && !aggregate && (constructedClass(made) || newBuilt(made));
     if (built && f.ctor.empty()) outside("a 'new' of a class with constructors");
     if (built && f.array) outside("an array 'new' of a class with constructors");
     // [dcl.fct.default]/9: the defaults the parser completed the constructor with, keyed by the `new`'s position.
@@ -6871,7 +7041,8 @@ Lowering::Val Lowering::newExpression(sema::TypedId id) {
     } else if (listed) {
         std::vector<sema::TypedId> values;
         for (std::uint32_t i = lead; i < count(id); i++) values.push_back(child(id, i));
-        aggregateInit(p, made, values);
+        if (aggregate) aggregateBuilt(p, made, values, f.list);
+        else aggregateInit(p, made, values);
     } else if (f.init == 2 && made.isStructOrUnion()) {
         const sema::TypedId v = child(id, parts - 1);
         if (!isLvalueNode(v)) outside("a 'new' of a class copied from what is not an object");

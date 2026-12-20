@@ -1,0 +1,91 @@
+name: windows
+
+on:
+  push:
+    branches: [c3-on-w89]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: source gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the source gates, as run before each commit
+        run: sh tools/source-gates
+
+  cases:
+    name: cases ${{ matrix.spelling }} ${{ matrix.flags || '-O0' }}
+    runs-on: windows-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        spelling: [gnu, ml64]
+        flags: ['', '-O2']
+        include:
+          - spelling: gnu
+            flags: '-templates=subst'
+          - spelling: gnu
+            flags: '-O2 -templates=subst'
+    steps:
+      - uses: actions/checkout@v4
+      - name: build cxx3-msvc.exe with cl
+        shell: cmd
+        run: call msvc\build.cmd
+      - name: every case, ${{ matrix.spelling }} spelling
+        shell: cmd
+        run: |
+          set CXX1_CASES_SPELLINGS=${{ matrix.spelling }}
+          set CXX1_CASES_FLAGS=${{ matrix.flags }}
+          set CXX1_CASES_COMPILER=%GITHUB_WORKSPACE%\cxx3-msvc.exe
+          set "CPP11_AS=C:\Program Files\LLVM\bin\clang.exe"
+          call tools\windows\run-cases.cmd %GITHUB_WORKSPACE%
+      - name: compare with the recorded answers
+        shell: cmd
+        run: |
+          if "${{ matrix.spelling }}"=="gnu" (python tools\windows\compare-cases.py %GITHUB_WORKSPACE% %GITHUB_WORKSPACE%\winout) else (python tools\windows\compare-cases.py --known tests\windows-ml64.known %GITHUB_WORKSPACE% %GITHUB_WORKSPACE%\winout\ml64)
+      - name: why each case did not build
+        if: always()
+        shell: pwsh
+        run: |
+          $d = if ("${{ matrix.spelling }}" -eq "gnu") { "winout" } else { "winout\ml64" }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\$d\*.build" -ErrorAction SilentlyContinue | ForEach-Object {
+            "== $($_.BaseName)"; Get-Content $_.FullName -TotalCount 6 }
+      - name: exit code of each gnu case that left no program
+        if: always() && matrix.spelling == 'gnu'
+        shell: pwsh
+        run: |
+          $env:CPP11_AS = "C:\Program Files\LLVM\bin\clang.exe"
+          Get-ChildItem "$env:GITHUB_WORKSPACE\winout\*.build" -ErrorAction SilentlyContinue | ForEach-Object {
+            $exe = [IO.Path]::ChangeExtension($_.FullName, '.exe')
+            if (Test-Path $exe) { return }
+            $case = "$env:GITHUB_WORKSPACE\tests\cases\$($_.BaseName)"
+            $more = @('-masm=gnu') + ("${{ matrix.flags }}" -split ' ' | Where-Object { $_ })
+            if (Test-Path "$case.flags") { $more += (Get-Content "$case.flags" -Raw).Trim() -split ' ' }
+            $part = if (Test-Path "$case.part.cpp") { @("$case.part.cpp") } else { @() }
+            & "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" @more "$case.cpp" @part -o $exe *> $null
+            $built = $LASTEXITCODE
+            & "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" @more -S "$case.cpp" -o "$exe.s" *> $null
+            "{0}: cxx3-msvc.exe exited 0x{1:X8}, and 0x{2:X8} under -S" -f $_.BaseName, $built, $LASTEXITCODE
+          }
+      - name: where cxx3-msvc.exe stops, for a gnu case that left no program
+        if: always() && matrix.spelling == 'gnu' && matrix.flags == ''
+        shell: pwsh
+        run: |
+          $cases = @(Get-ChildItem "$env:GITHUB_WORKSPACE\winout\*.build" -ErrorAction SilentlyContinue |
+            Where-Object { -not (Test-Path ([IO.Path]::ChangeExtension($_.FullName, '.exe'))) })
+          if ($cases.Count -eq 0) { "none"; exit 0 }
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (-not (Test-Path $cdb)) { "no cdb at $cdb"; exit 0 }
+          $env:CL = '/Zi /FS'
+          $env:_LINK_ = '/DEBUG'
+          cmd /c "call msvc\build.cmd"
+          foreach ($c in $cases) {
+            "== $($c.BaseName)"
+            & $cdb -G -lines -y "$env:GITHUB_WORKSPACE" -c "g;.ecxr;kn 60;q" "$env:GITHUB_WORKSPACE\cxx3-msvc.exe" -masm=gnu -S "$env:GITHUB_WORKSPACE\tests\cases\$($c.BaseName).cpp" -o "$env:TEMP\stop.s"
+          }
+          exit 0

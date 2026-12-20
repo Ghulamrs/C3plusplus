@@ -297,6 +297,9 @@ bool Parser::onlyImplicitConstructors(const std::string &tag) const {
 Parser::Signature Parser::listConstructor(const Type *plain, Init &in,
                                           std::vector<ExprPtr> &args, bool copyList,
                                           std::size_t pos) {
+    if (!cxx14Aggregates_ && !in.items.empty() && hasMemberInitialiser(plain->tag()) && onlyImplicitConstructors(plain->tag()))
+        src_.fail(pos, "a braced list for '" + plain->describe() + "', whose members write initialisers, is C++14, and this compiler is "
+                       "C++11 under -aggregates=c++11 - the default, -aggregates=c++14, takes it as an aggregate");
     std::vector<std::size_t> where;
     bool braced = false;
     for (std::size_t i = 0; i < in.items.size(); i++) {
@@ -403,7 +406,7 @@ ExprPtr Parser::listTemporaryFrom(const Type *to, Init &in, bool copyList, std::
         !(isAggregateClass(plain) && !in.items.empty())) {
         checkNotAbstract(plain, pos, "the temporary '" + plain->describe() + "{...}' would make");
         const Type *ilType = nullptr;
-        if (!in.items.empty() && initializerListConstructor(plain, &ilType) != nullptr) {
+        if (!in.items.empty() && initializerListConstructor(plain, &ilType, &in) != nullptr) {
             std::vector<ExprPtr> args;
             args.push_back(initializerListExpr(ilType, in, pos));
             const Signature ctor = overload_.resolveOverload(constructorKey(plain->tag()), args, pos);
@@ -425,10 +428,6 @@ ExprPtr Parser::listTemporaryFrom(const Type *to, Init &in, bool copyList, std::
             return constructTemporary(plain, ctor, std::move(args), in.items.empty() && ctor.implicit, pos, written);
         }
     }
-    if (hasMemberInitialiser(plain->tag()))
-        src_.fail(pos, "'" + plain->describe() + "' writes an initialiser on a member, so in "
-                       "C++11 it is not an aggregate and a braced list cannot initialise it - "
-                       "C++14 changed that rule and this compiler is C++11");
     return aggregateTemporary(plain, in, pos);
 }
 
@@ -441,7 +440,7 @@ std::vector<ExprPtr> Parser::bracedInitArguments(const Type *to, Init &in, std::
     if (plain->isStructOrUnion() && !plain->tag().empty() && hasConstructors(plain->tag()) &&
         !(isAggregateClass(plain) && !in.items.empty())) {
         const Type *ilType = nullptr;
-        if (!in.items.empty() && initializerListConstructor(plain, &ilType) != nullptr) {
+        if (!in.items.empty() && initializerListConstructor(plain, &ilType, &in) != nullptr) {
             if (chosen != nullptr) *chosen = ilType;
             args.push_back(initializerListExpr(ilType, in, pos));
         } else {
@@ -547,7 +546,10 @@ const Parser::Signature *Parser::soleNumericConversion(const Type *from) {
 // **A class where a number or a pointer is wanted**, converted by its own
 // conversion function - a condition, `!`, `&&`, `||`, `?:`.
 ExprPtr Parser::contextualScalar(ExprPtr e, std::size_t pos, const char *what, syntax::NodeId at) {
-    if (dependentOperand(e->type(), false)) return e;
+    if (dependentOperand(e->type(), false)) {     // a scoped enumeration is no truth value ([dcl.enum]/10): Typer::scopedCheck
+        if (e->syntax().valid() && !atSwitchCondition()) scopedChecks_[e->syntax().v] = types_.get(Kind::Bool);
+        return e;
+    }
     if (e->type() != nullptr && e->type()->unqualified()->isStructOrUnion()) {
         if (const Signature *how = conversionFunction(e->type(), nullptr, true)) {
             const Type *object = e->type();
@@ -914,6 +916,7 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
 ExprPtr Parser::constructTemporary(const Type *plain, const Signature &ctor,
                                    std::vector<ExprPtr> args, bool zeroFirst,
                                    std::size_t pos, std::size_t written) {
+    applyDefaults(ctor, args, pos);
     const int slot = allocateFrameSlot(plain);
     // [dcl.fct.default]/9: the arguments past `written` are defaults - their syntax kept for the temporary's node.
     temporaryDefaults_[slot] = syntax::NodeId();
@@ -984,6 +987,43 @@ ExprPtr Parser::constructTemporary(const Type *plain, const Signature &ctor,
     made->setXvalue();
     made->setDeclCategory(Expr::Category::Prvalue);
     return made;
+}
+
+// R5: the "$tmp" group of the defaults a made body's `T()` leaves to `ctor`, and in `slots` the temporaries constructTemporary lays.
+syntax::NodeId Parser::temporaryDefaultsRead(const Type *cls, const Signature &ctor, std::size_t pos, std::vector<const Type *> *slots) {
+    // A program of their own, as a pattern's read has: a string's label is each made body's own (Parser::madeString).
+    Program own;
+    Program *const into = current_, *const unit = unit_;
+    if (into != nullptr) own.module.data.dialect = into->module.data.dialect;
+    if (unit_ == nullptr) unit_ = into;
+    current_ = &own;
+    const FrameSave frame = openFrame();
+    std::vector<FrameEvent> steps, *const outerLog = frameLog_;
+    frameLog_ = &steps;
+    std::vector<Temporary> temps;
+    temps.swap(pendingTemps_);
+    const std::size_t guards = guardSlots_.size(), alive = alive_.size();
+    const int align = frameAlign_;
+    const bool pattern = patternBody_, inst = memberTemplateInst_;
+    patternBody_ = memberTemplateInst_ = false;
+    const Type *plain = cls->unqualified();
+    constructTemporary(plain, ctor, {}, false, pos, 0);
+    const FrameEvent *tmp = nullptr;
+    for (const FrameEvent &e : steps) if (e.kind == 'a' && e.type == plain) tmp = &e;
+    const std::unordered_map<int, syntax::NodeId>::const_iterator d = tmp != nullptr ? temporaryDefaults_.find(tmp->offset) : temporaryDefaults_.end();
+    const syntax::NodeId group = d != temporaryDefaults_.end() ? d->second : syntax::NodeId();
+    if (group.valid())
+        for (std::uint32_t i = syntaxTree_.node(group).count; i-- > 0;) defaultGroups_.erase(syntaxTree_.child(group, i).v);
+    for (const FrameEvent &e : steps) if (e.kind == 'a') slots->push_back(e.type);
+    patternBody_ = pattern, memberTemplateInst_ = inst;
+    frameAlign_ = align;
+    alive_.erase(alive_.begin() + static_cast<std::ptrdiff_t>(alive), alive_.end());
+    guardSlots_.resize(guards);
+    pendingTemps_.swap(temps);
+    frameLog_ = outerLog;
+    closeFrame(frame);
+    current_ = into, unit_ = unit;
+    return group;
 }
 
 // ---------------------------------------------------------------- new and delete
@@ -1687,18 +1727,22 @@ ExprPtr Parser::newExpression(std::size_t pos) {
                              hasConstructors(made->tag());
     bool hasInit = false;
     ExprPtr init;
+    bool expanded = false;     // a read's `new T(a, b)` or `new T(std::forward<A>(a)...)`: values for a constructor, none converted to T
     // **`new T{}` is `new T()`**, [dcl.init]/11; `new T{...}` list-initialises the object,
     // [expr.new]/15 - a constructor's arguments, or an aggregate or scalar made as `T{...}`.
     const bool braces = peek().is("{");
     const bool bracedList = braces && !peekAt(1).is("}");
+    ListBuilt list;
     if (bracedList) {
         if (array)
             src_.fail(peek().pos, "'new " + made->describe() + "[n]{...}' - a braced list for "
                                   "the elements of 'new[]' is not supported yet; the empty "
                                   "pair value-initialises them");
         Init in = parseInitialiser();
-        if (constructed) listConstructor(made, in, ctorArgs, false, pos);
+        if (constructed && !isAggregateClass(made)) listConstructor(made, in, ctorArgs, false, pos);
         else init = listTemporaryFrom(made, in, false, pos);
+        const std::map<std::uint32_t, ListBuilt>::const_iterator rec = listsAt_.find(static_cast<std::uint32_t>(in.pos));
+        if (rec != listsAt_.end()) list = rec->second;
         hasInit = true;
     } else if (braces) {
         at_ += 2;
@@ -1722,10 +1766,12 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             const std::size_t first = peek().pos;
             std::vector<ExprPtr> vals;
             parseArguments(vals);
-            if (vals.size() > 1)
+            // A read's `new T(a, b)` over a type parameter: a constructor's arguments under a class binding (Templates::boundClassNew).
+            if (vals.size() > 1 && !(patternBody_ && dependentType(made)))
                 src_.fail(first, "more than one value in a new-expression "
                                  "needs a constructor, which is not "
                                  "supported yet");
+            expanded = patternBody_ && (vals.size() > 1 || tokens_[at_ - 2].is("..."));
             if (!vals.empty()) init = std::move(vals[0]);
         }
     }
@@ -1734,6 +1780,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     pendingNew_.made = made;
     pendingNew_.array = array;
     pendingNew_.init = bracedList ? 3 : !hasInit ? 0 : init ? 2 : 1;
+    pendingNew_.list = list;
     if (nothrow) {      // the tag the first part, as a placement's address is
         pendingNew_.nothrow = true;
         pendingNew_.symbol = nothrowFunction(target_, array, false);
@@ -1948,10 +1995,13 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     std::string temp = ".new" + std::to_string(newTemps_++);
     // A read's `new (p) T(x)` (over a dependent `p`, the program's allocation function): where a bound constructor not noexcept
     // arms the guard and its block lays the pad's slot (Templates::layFrame's 'G' and 'H').
-    if (patternBody_ && frameLog_ != nullptr && !array && (pendingNew_.placed || pendingNew_.userArgs == 1)) {
+    // And a read's `new T(v)` or `new T()` of a type parameter by the global allocation function, as the class read's own (bound a class).
+    const bool global = !pendingNew_.placed && pendingNew_.userArgs == 0 && pendingNew_.why.empty() && !pendingNew_.nothrow &&
+                        (pendingNew_.init == 2 || pendingNew_.init == 1) && dependentType(made) && !made->isStructOrUnion();
+    if (patternBody_ && frameLog_ != nullptr && !array && (pendingNew_.placed || pendingNew_.userArgs == 1 || global)) {
         pendingNew_.guardMark = static_cast<int>(frameLog_->size());
         logFrame('G', types_.intType(), 0, frameSize_, 0, nullptr, false, placedGroup_);
-        placedHere_ = true;
+        if (!global || !target_.microsoftNames()) placedHere_ = true;     // wrapMsCleanups lays no exception pointer for it
     }
 
     ExprPtr held(Var::local(temp, slot));
@@ -2122,7 +2172,9 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     ExprPtr value;
     if (init) {
         checkAssignable(*init, made, pos, "the value in a new-expression");
+        const syntax::NodeId pattern = expanded ? init->syntax() : syntax::NodeId();
         value = convert(decay(std::move(init)), made);
+        if (pattern.valid()) scopedChecks_.erase(pattern.v);     // no one value converts to T: the made body's constructor takes them
     } else {
         value = convert(zeroOf(made), made);
     }
@@ -2148,6 +2200,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     ExprPtr what = decay(unary());
     const Type *t = what->type();
     if (patternBody_ && !t->isPointer() && dependentType(t)) {     // a read's `delete at.n_`, over a held local
+        if (!array && what->syntax().valid()) logFrame('D', nullptr, 0, frameSize_, static_cast<int>(what->syntax().v));     // heldDelete's slot
         what->setType(types_.get(Kind::Void));
         return what;
     }

@@ -3,6 +3,8 @@
 #include "Syntax.h"
 #include "../Source.h"
 
+#include <algorithm>
+
 namespace syntax {
 
 const char *kindName(Kind k) {
@@ -183,6 +185,18 @@ bool Tree::holds(NodeId id, std::uint8_t marks) const {
 int Tree::differs(NodeId a, NodeId b) const {
     const Node &x = nodes_[a.v];
     const Node &y = nodes_[b.v];
+    // `T(a...)` of a class: the read spells the cast to the waiting type, the replay the constructor call it became.
+    const auto constructed = [this](const Node &cast, const Node &call) {
+        return cast.kind == Kind::Cast && call.kind == Kind::Call && call.count == cast.count + 1 &&
+               nodes_[children_[call.first].v].kind == Kind::Name;
+    };
+    if (constructed(x, y) || constructed(y, x)) {
+        const Node &cast = x.kind == Kind::Cast ? x : y, &call = x.kind == Kind::Cast ? y : x;
+        int worst = 1;
+        for (std::uint32_t i = 0; i < cast.count && worst < 2; i++)
+            worst = std::max(worst, differs(children_[cast.first + i], children_[call.first + 1 + i]));
+        return worst;
+    }
     if (x.kind != y.kind || x.count != y.count) return 2;
     int worst = x.text != y.text ? 1 : 0;
     for (std::uint32_t i = 0; i < x.count && worst < 2; i++) {

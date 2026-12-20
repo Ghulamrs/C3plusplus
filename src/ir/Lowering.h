@@ -191,7 +191,7 @@ private:
     void aggregateBuilt(ValueId slot, const Type &t, const std::vector<sema::TypedId> &parts, const sema::ListBuilt &lb);
     bool recordedMember(const Type &mt) const;
     void aggregateMember(ValueId at0, const Type &mt, const std::vector<sema::TypedId> &parts, std::size_t &next);
-    void aggregateTail(ValueId at0, const Type &t);
+    void aggregateTail(ValueId at0, const Type &t, MemberAt own = MemberAt());
     Val classValue(sema::TypedId id, const Type &t);
     void forStmt(sema::TypedId id);
     void rangeForStmt(sema::TypedId id);
@@ -425,9 +425,10 @@ private:
     bool zeroedTemporary(sema::TypedId id) const;
     bool temporaryNode(sema::TypedId id) const {
         return plainTemporary(id) || constructedTemporary(id) || destroyedTemporary(id) || copiedTemporary(id)
-            || listTemporaryNode(id) || zeroedTemporary(id) || recordedTemporaryNode(id) || zeroedCast(id);
+            || listTemporaryNode(id) || zeroedTemporary(id) || recordedTemporaryNode(id) || zeroedCast(id) || copiedCast(id);
     }
     bool zeroedCast(sema::TypedId id) const;
+    bool copiedCast(sema::TypedId id) const;
     bool recordedTemporaryNode(sema::TypedId id) const;
     void constructHere(sema::TypedId id, ValueId at, const Type &t);
     bool listTemporaryNode(sema::TypedId id) const;
@@ -437,6 +438,7 @@ private:
     Val classObject(sema::TypedId id);
     Val arrowPointer(sema::TypedId member);
     bool convertedNode(sema::TypedId id, sema::Resolution &r) const;
+    bool convertedTemporary(sema::TypedId id, sema::Resolution &r) const;
     Val converted(sema::TypedId id, const sema::Resolution &r);
     Val convertedObject(Val o, const sema::Resolution &r, bool object = false);
     bool convertedLocal(sema::TypedId var, const Type &c, ValueId slot, bool sret);
@@ -465,8 +467,9 @@ private:
     Val extendedTemporary(sema::TypedId id);
     Val extendedResult(sema::TypedId id);
     Val extendedConditional(sema::TypedId id);
-    bool armsOnly(std::size_t scope, const Type &cls) const;
-    void keepFull(bool object);
+    sema::TypedId temporaryUnderMembers(sema::TypedId id) const;
+    Val extendedMember(sema::TypedId id);
+    void keepFull(const std::vector<ValueId> &kept, bool needed);
     bool heldTemporaryInto(sema::TypedId id, ValueId slot, const Type &c);
     void construct(ValueId where, const std::string &symbol, TypeId sig, const Type &cls, bool zeroFirst, sema::TypedId args, std::uint32_t from,
                    sema::TypedId defaults = sema::TypedId());
@@ -548,11 +551,18 @@ private:
     int intoAlloca_ = -1, intoNow_ = -1;        // that alloca; and callTail's, set only as that call's tail is entered
     std::vector<sema::ListElement> aggCtors_;     // recordedAggregate's: each member a constructor builds, the next at aggNext_
     std::size_t aggNext_ = 0;
+    std::vector<std::pair<MemberAt, sema::TypedId> > aggDefaults_;     // and each member its own initialiser builds, the next at aggDefault_
+    bool aggWalk_ = false;     // inside aggregateBuilt: the list's record says how each member is built
+    std::size_t aggDefault_ = 0;
     bool aggGuards_ = false;                    // aggregateBuilt's: each member with a destructor guarded until the whole is made
     std::size_t aggGuarded_ = 0;
     struct AggLive { std::size_t live; BlockId block; ValueId made; };     // a member's guard in live_, and where its address was made
+    struct AggMark { std::size_t live, guarded, agg; };
     std::vector<AggLive> aggLive_;
     bool flagUnder(std::size_t live, BlockId block, ValueId after);
+    void moveStore(BlockId block, std::size_t &pos);
+    void madeWhole(std::size_t aggMark);
+    void guardWhole(ValueId at0, const Type &mt, BlockId madeIn, const AggMark &m);
     ValueId elementAt(ValueId base, ValueId i, const Type &et);
     std::size_t liveFloor_;                     // a constructor's built bases and members: below it, kept by a return
     std::function<bool(syntax::NodeId, std::string &, TypeId &, bool &)> temporaryBuilt_;
@@ -572,6 +582,8 @@ private:
     };
     std::vector<Full> full_;                    // innermost last; from is kNoFull where none may be built (a throw's operand)
     std::size_t skippable_;                     // operands being lowered that may not be evaluated: `&&`, `||`, `?:`, `new`
+    bool extendObject_ = false;     // extendedMember's walk: the class temporary its `.` members reach, kept to the scope's end
+    std::vector<ValueId> *armSlots_ = nullptr;  // a kept class conditional's arm objects, each the slot its arm built
     static const std::size_t kNoFull = static_cast<std::size_t>(-1);
     BlockId returnBlock_;
     std::map<std::uint32_t, std::pair<ValueId, TypeId> > locals_;    // a `var` node -> its alloca and declared type

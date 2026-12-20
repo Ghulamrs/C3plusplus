@@ -25,6 +25,7 @@ const Type *Parser::deduceLambdaReturn(std::size_t paramsFrom,
 
     // **This is a nested parse of a different function and was saving three fields of it.**
     const FunctionState outer = captureFunctionState();
+    logFrame('s', nullptr, 0, frameSize_);
     // Nor are the enclosing block's temporaries and guards its own: the reading is thrown away, frame and all,
     // and what it made stayed for the block's pads to destroy, guarded by slots past the frame (M1).
     std::vector<Temporary> enclosingTemps;
@@ -193,7 +194,7 @@ ExprPtr Parser::lambdaExpression() {
     // another object of the one class rather than making a second.
     std::map<std::pair<std::string, std::size_t>, MadeLambda>::const_iterator had =
         lambdaAt_.find(std::make_pair(currentFunction_, lamAt));
-    if (had != lambdaAt_.end()) {
+    if (had != lambdaAt_.end() && !earlierReads(had->second.type->tag())) {
         at_ = had->second.end;
         lambdaBodies_ = had->second.bodies;
         return buildClosure(had->second, pos);
@@ -273,6 +274,9 @@ ExprPtr Parser::lambdaExpression() {
         // [expr.prim.lambda]/10: a member of an anonymous union is no variable to capture, clang's words.
         if (have != nullptr && have->sharesSlot)
             src_.fail(cpos, "'" + cname + "' in capture list does not name a variable");
+        // [expr.prim.lambda]/10: only a variable of automatic storage is captured, clang's words.
+        if (have != nullptr && !have->staticName.empty())
+            src_.fail(cpos, "'" + cname + "' cannot be captured because it does not have automatic storage duration");
         const Type *fromOuter = nullptr;
         if (have == nullptr) {
             // A capture of the lambda around this one, which is a member of
@@ -340,6 +344,8 @@ ExprPtr Parser::lambdaExpression() {
             const Local *have = lookup_.findLocal(n);
             if (have != nullptr && have->sharesSlot)
                 src_.fail(tokens_[i].pos, "unnamed variable cannot be implicitly captured in a lambda expression");
+            // [expr.prim.lambda]/11: only a variable of automatic storage is captured; a static one is the body's own name.
+            if (have != nullptr && (!have->staticName.empty() || have->isThreadLocal)) continue;
             const Type *raw = have != nullptr ? have->type : nullptr;
             if (raw == nullptr) {
                 // **A lambda inside a lambda, taking the outer one's capture.**
@@ -394,16 +400,22 @@ ExprPtr Parser::lambdaExpression() {
         for (int n = 2; ; n++) {
             std::map<std::string, std::string>::const_iterator had =
                 localClassOwner_.find(tag);
-            if (had == localClassOwner_.end() || had->second == currentFunction_)
+            if (had == localClassOwner_.end() || (had->second == currentFunction_ && !earlierReads(tag)))
                 break;
             tag = owner + "$" + std::to_string(n) + "::" + local;
         }
     }
-    Type *closure = types_.structType(Kind::Struct, tag);
+    // Made already for a made body this replay stands beside (Templates::closureMade): its class, laid out and declared.
+    const std::map<std::string, Type *>::const_iterator pre =
+        patternBody_ || deducing ? premadeClosures_.end() : premadeClosures_.find(currentFunction_ + " " + std::to_string(lamAt));
+    const bool premade = pre != premadeClosures_.end();
+    if (premade) tag = pre->second->tag();
+    Type *closure = premade ? pre->second : types_.structType(Kind::Struct, tag);
     closure->setLocalName(local);
     closure->setDeclaredClass(false);
     if (!currentFunction_.empty()) {
         localClassOwner_[tag] = currentFunction_;
+        localClassAt_[tag] = lamAt;
         closure->setLocalOwner(currentFunction_);
     }
     if (capturedThisFrom != nullptr) closureOuter_[tag] = capturedThisFrom;
@@ -412,7 +424,7 @@ ExprPtr Parser::lambdaExpression() {
     else if (currentClass_ != nullptr) closureScope_[tag] = currentClass_->unqualified();
     // The enclosing function's constants, for the body's replay as `operator()` (1.27).
     closureConstants_[tag] = constantLocals();
-    lookup_.declareTypeName(tag, closure);
+    if (!premade) lookup_.declareTypeName(tag, closure);
     // Laid out as any class is: each member at the next offset its own
     // alignment allows, and the whole thing aligned to the widest of them.
     std::vector<Member> members;
@@ -433,10 +445,10 @@ ExprPtr Parser::lambdaExpression() {
         at += slot->size(target_);
     }
     const int size = members.empty() ? 1 : alignTo(at, widest);
-    closure->complete(members, size, widest);
+    if (!premade) closure->complete(members, size, widest);
     if (laid.met()) closure->setDependentLayout(false);
     // **A closure is a class and gets the members a class gets.**
-    classes_.declareImplicitSpecials(tag, closure, pos);
+    if (!premade) classes_.declareImplicitSpecials(tag, closure, pos);
     // And is passed as a class is, settled as a class settles it: by address where copying it is a call (M1 -
     // `std::function` moved out of its own byte copy of the closure while the caller still owned it).
     if (classes_.copyConstructorOf(closure) != nullptr || classes_.moveConstructorOf(closure) != nullptr)
@@ -448,7 +460,7 @@ ExprPtr Parser::lambdaExpression() {
     d.name = "operator()";
     d.type = types_.functionType(returns, params, false);
     d.pos = pos;
-    declareMember(tag, d, !isMutable, RefQual::None, Access::Public, false, false);
+    if (!premade) declareMember(tag, d, !isMutable, RefQual::None, Access::Public, false, false);
 
     // The tokens the replay will read. Appended rather than spliced: an index
     // into tokens_ is what PendingBody keeps, and an index survives the vector
@@ -475,13 +487,19 @@ ExprPtr Parser::lambdaExpression() {
     // Replayed on the deducing reading too: that closure is the one the real
     // reading hands back (A21), so it needs its call operator like any other.
     std::vector<PendingBody> mine;
-    mine.push_back(PendingBody{ tag, start, local, tag + "::operator()",
-                                PendingBody::npos() });
+    const std::vector<std::size_t> *const declared = premade ? lookup_.overloadsOf(tag + "::operator()") : nullptr;
+    // A premade closure's call operator made from the read already is not replayed beside it.
+    if (declared == nullptr || !lookup_.functions_[(*declared)[0]].defined)
+        mine.push_back(PendingBody{ tag, start, local, tag + "::operator()",
+                                    PendingBody::npos() });
     if (capNames.empty()) captureFreeConversion(tag, local, returns, params, pos, mine);
     // The in-place readings of the body are not the tree's; the replayed call operator, recorded next, is (M2.15).
     syntaxTree_.kill(bodySyntax);
     reviveDefinedBodies(bodySyntax);
     const std::size_t bodiesFrom = syntaxTree_.size();
+    // A logged read's capturing closure: its call operator's frame steps and function kept, as a member's are.
+    const bool kept = patternBody_ && !deducing && frameLog_ != nullptr && !capNames.empty() && tmpl_.keepsClosures();
+    const std::size_t fnsHad = current_->functions.size(), stepsHad = frameLog_ != nullptr ? frameLog_->size() : 0;
     replayInlineBodies(std::move(mine));
 
     // The object itself: a slot in this frame, and the expression is its name.
@@ -489,6 +507,13 @@ ExprPtr Parser::lambdaExpression() {
     for (std::uint32_t i = static_cast<std::uint32_t>(bodiesFrom) + 1; i <= syntaxTree_.size(); i++)
         if (syntaxTree_.node(syntax::NodeId(i)).kind == syntax::Kind::Function && !syntaxTree_.node(syntax::NodeId(i)).hasParent)
             record.bodies.push_back(syntax::NodeId(i));
+    if (kept && current_->functions.size() == fnsHad + 1 && record.bodies.size() == 1 && frameLog_->size() >= stepsHad + 2) {
+        ClosureRead &read = closureRead_[tag];
+        read.at = lamAt, read.start = start, read.pos = pos, read.call = d.type, read.constThis = !isMutable;
+        // Its steps stand in the enclosing log between the nested function's 'p' and 'q'.
+        tmpl_.keepClosure(start, current_->functions.back(), record.bodies[0],
+                          std::vector<FrameEvent>(frameLog_->begin() + static_cast<std::ptrdiff_t>(stepsHad) + 1, frameLog_->end() - 1));
+    }
     lambdaBodies_ = record.bodies;
     record.type = closure;
     record.end = at_;
@@ -791,6 +816,16 @@ const Type *Parser::closureOuterClass() const {
     if (currentClass_ == nullptr) return nullptr;
     std::map<std::string, const Type *>::const_iterator outer = closureOuter_.find(currentClass_->unqualified()->tag());
     return outer == closureOuter_.end() ? nullptr : outer->second;
+}
+
+// A read's closure `tag` written in another class than this one: an earlier read's of a class read again since
+// (Templates::makeWanted), whose function keeps its name where the ABI mangles the pattern's.
+bool Parser::earlierReads(const std::string &tag) const {
+    if (!patternBody_) return false;
+    const std::map<std::string, const Type *>::const_iterator in = closureScope_.find(tag);
+    const Type *scope = lambdaScope();
+    if (scope == nullptr && currentClass_ != nullptr) scope = currentClass_->unqualified();
+    return in != closureScope_.end() && in->second != scope;
 }
 
 // The class whose scope the body being parsed is in, when that body is a

@@ -211,6 +211,11 @@ public:
                                  std::size_t pos);
     void declareImplicitDefaultCtor(const std::string &tag, const Type *type,
                                     std::size_t pos, Access access);
+    struct Variants { bool ctor = false, copy = false, assign = false; const Member *destroyed = nullptr; };
+    Variants variantSpecials(const std::string &tag, const Type *type) const;
+    void refuseDeletedDestructor(const std::string &tag, const Variants &v, std::size_t pos);
+    void markDeleted(std::size_t before, bool deleted);
+    void declareUnionSpecials(const std::string &tag, const Type *type, std::size_t pos, bool wroteConstructor);
     // Bodies for the implicit members something actually called, run at the
     // end of the file and to a fixed point: giving one class a body can be
     // what first calls another's.

@@ -127,8 +127,8 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
         src_.fail(mt.pos, std::string("a ") + (mt.isConstructor ? "constructor template" :
                           "member function template of a class template") + " declared inside "
                           "its class must be defined there too - an out-of-line one is not supported yet");
-    // Declared only: the definition at namespace scope fills it in, and lacks this `static`.
-    for (std::size_t i = mt.afterParams; !mt.defined && !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
+    // Its `static`, which a definition at namespace scope does not repeat.
+    for (std::size_t i = mt.afterParams; !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
         if (tokens_[i].is("static")) mt.staticMember = true;
     if (!mt.defined) mt.declaredAt = mt.afterParams;
     // The pattern Itanium spells, read once here under the class's binding: its own parameters stand for themselves (M8.2).
@@ -141,10 +141,10 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     mt.pattern = readTemplateDeclaration(mt, self, std::vector<long long>(self.size(), 0), &patternName);
     mt.patternConst = patternQuals_.isConst;
     mt.patternRef = patternQuals_.ref;
-    mt.patternPlain = !patternQuals_.other && !mt.staticMember;     // [temp.mem]/2: no local class has one
+    mt.patternPlain = !patternQuals_.other;     // [temp.mem]/2: no local class has one
     for (std::size_t i = 0; i < pendingDefaults_.size(); i++) mt.patternPlain = mt.patternPlain && pendingDefaults_[i] == 0;
     for (std::size_t i = mt.afterParams; mt.patternPlain && !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
-        mt.patternPlain = !tokens_[i].is("constexpr") && !tokens_[i].is("static");
+        mt.patternPlain = !tokens_[i].is("constexpr");
     memberDefaultsRead(mt, self);
     tmpl_.memberTemplates_[tag + "::" + mname].push_back(mt);
 }
@@ -420,16 +420,29 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
 
     std::string localOwner;
-    if (within == nullptr && defining && !tag.empty() &&
+    bool premade = false;     // made already for a made body this replay stands beside
+    std::size_t firstAt = at_;     // where a local class is first declared: `struct S;` before its body in the same block
+    if (within == nullptr && (defining || forwardOnly) && !tag.empty() &&
         !currentFunction_.empty() && specializationOf.empty()) {
         localOwner = currentFunction_;
         const std::string owner = patternBody_ ? "$read$" + currentFunctionName_ : currentFunctionName_;   // as a read's closure
+        const std::map<std::string, const Type *>::const_iterator seen = localTypes_.find(tagKey(classKey, tag));
+        if (defining && seen != localTypes_.end() && !seen->second->isComplete()) {
+            const std::map<const Type *, std::pair<std::size_t, std::size_t> >::const_iterator f = localForward_.find(seen->second);
+            if (f != localForward_.end() && !scopeIds_.empty() && f->second.second == scopeIds_.back()) firstAt = f->second.first;
+        }
         std::string qualified = owner + "::" + tag;
-        for (int n = 2; ; n++) {
+        const std::map<std::string, Type *>::const_iterator pre = premadeLocals_.find(localOwner + " " + std::to_string(firstAt));
+        if (defining && pre != premadeLocals_.end() && pre->second->localName() == tag) qualified = pre->second->tag(), premade = true;
+        // A second class of the name in another block of the same function is another class ([class.local]).
+        for (int n = 2; !premade; n++) {
             auto had = localClassOwner_.find(qualified);
-            if (had == localClassOwner_.end() || had->second == localOwner) break;
+            if (had == localClassOwner_.end()) break;
+            if (had->second == localOwner && localClassAt_[qualified] == firstAt && !(defining && types_.structType(kind, qualified)->isComplete())) break;     // a read made again: its own
             qualified = owner + "$" + std::to_string(n) + "::" + tag;
         }
+        localClassAt_[qualified] = firstAt;
+        if (defining && patternBody_ && dataMembersOnly(at_)) plainLocals_.insert(qualified);
         local = tag;
         tag = qualified;
     }
@@ -455,7 +468,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     }
     // A definition decides this, and a declaration answers when no definition
     // has.
-    if (peek().is("{") || peek().is(":")) { type->setDeclaredClass(isClass); type->setBeingDefined(); }
+    if (premade) {}
+    else if (peek().is("{") || peek().is(":")) { type->setDeclaredClass(isClass); type->setBeingDefined(); }
     else                                  type->noteClassKey(isClass);
     if (classFinal) type->setFinal();
     if (!localOwner.empty()) {
@@ -464,11 +478,23 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         // global class of the same name, the local scope being asked first.
         type->setLocalName(local);
         type->setLocalOwner(localOwner);
+        std::vector<std::size_t> &named = localClassesNamed_[localOwner + "::" + local];
+        std::size_t index = 0;
+        while (index < named.size() && named[index] != firstAt) index++;
+        if (index == named.size()) named.push_back(firstAt);
+        type->setLocalIndex(static_cast<int>(index));
         localClassOwner_[tag] = localOwner;
         if (currentClass_ != nullptr) localClassOuter_[tag] = currentClass_;
+        const std::map<std::string, const Type *>::const_iterator was = localTypes_.find(tagKey(classKey, local));
+        localTypeUndo_.push_back(LocalTypeUndo{ tagKey(classKey, local), was == localTypes_.end() ? nullptr : was->second });
         localTypes_[tagKey(classKey, local)] = type;
+        if (forwardOnly && !scopeIds_.empty()) localForward_[type] = std::make_pair(firstAt, scopeIds_.back());
     }
     if (!tag.empty()) lookup_.declareTypeName(tagKey(classKey, tag), type);
+    if (premade) {
+        skipBracedBlock();
+        return type;
+    }
 
     // `class Derived : public Base {` - the base-clause, which may name more than
     // one. Default access is private for a class and public for a struct. Bases are
@@ -505,9 +531,9 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             } else {
                 baseName = expectIdent("a base class name");
             }
-            // A read's `struct D : B<T>`, or `: C<int>` of a template template parameter: no class yet, so left out, its members not found.
-            if (readLayout_ && b != nullptr && b->isSpecialization() && !b->isComplete() &&
-                (dependentArgs(b->templateArgs()) || b->templateName().compare(0, 3, "$TT") == 0)) {
+            // A read's `struct D : B<T>`, `: T`, or `: C<int>` of a template template parameter: no class yet, so left out.
+            if (readLayout_ && b != nullptr && (b->kind() == Kind::TemplateParam || (b->isSpecialization() && !b->isComplete() &&
+                (dependentArgs(b->templateArgs()) || b->templateName().compare(0, 3, "$TT") == 0)))) {
                 dependentLaid = dependentBase = true;     // M8.3 slice 3j: kept by its type and access, for the class door
                 std::vector<BaseToLay> &kept = readBases_[type];
                 kept.push_back(BaseToLay{ isVirtualBase ? nullptr : b, how, written.size() + kept.size() });     // 3u: `$TT<i><int>` kept too
@@ -1175,7 +1201,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                 rules().refuseCxxOnly(src_, d.pos, "a function declared in a struct");
 
             // [class.union]/5: what an anonymous union may not hold, each refused at the name clang points at;
-            // a member whose class has special members of its own is the unrestricted union, not built.
+            // a member whose class has special members of its own is built in a class, refused outside one.
             if (anonProper) {
                 if (memberIsFunction)
                     src_.fail(d.pos, "functions cannot be declared in an anonymous union");
@@ -1186,26 +1212,15 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                      (access == Access::Private ? "private" : "protected") + " data member");
                 const Type *mc = d.type->unqualified();
                 while (mc->isArray()) mc = mc->pointee()->unqualified();
-                if (mc->isStructOrUnion() && !mc->tag().empty() &&
+                if (classStack_.size() < 2 && mc->isStructOrUnion() && !mc->tag().empty() &&
                     (hasConstructors(mc->tag()) || destructorOf(mc) != nullptr ||
                      classes_.copyConstructorOf(mc) != nullptr || classes_.moveConstructorOf(mc) != nullptr ||
                      classes_.copyAssignOf(mc) != nullptr || classes_.moveAssignOf(mc) != nullptr))
                     src_.fail(d.pos, "'" + d.name + "' is a member of an anonymous union, and its class "
                                      "'" + mc->tag() + "' has a constructor, destructor or assignment of "
-                                     "its own - a union holding one is not supported yet: [class.union]/2 "
-                                     "would delete the enclosing class's own special members");
+                                     "its own - an anonymous union holding one outside a class is not supported "
+                                     "yet: [class.union]/2 would delete the union's own special members");
                 anonUnionMemberPos_[type].push_back(d.pos);
-            } else if (kind == Kind::Union && !memberIsFunction && msc != StorageStatic) {
-                const Type *mc = d.type->unqualified();
-                while (mc->isArray()) mc = mc->pointee()->unqualified();
-                if (mc->isStructOrUnion() && !mc->tag().empty() &&
-                    (hasConstructors(mc->tag()) || destructorOf(mc) != nullptr ||
-                     classes_.copyConstructorOf(mc) != nullptr || classes_.moveConstructorOf(mc) != nullptr ||
-                     classes_.copyAssignOf(mc) != nullptr || classes_.moveAssignOf(mc) != nullptr))
-                    src_.fail(d.pos, "'" + d.name + "' is a member of a union, and its class '" +
-                                     mc->tag() + "' has a constructor, destructor or assignment of its "
-                                     "own - a union holding one is not supported yet: [class.union]/2 "
-                                     "would delete the union's own special members");
             }
 
             // **[dcl.stc]/9 names what `mutable` may not be applied to**, and
@@ -1924,8 +1939,8 @@ const Type *Parser::completeClass(Type *type, const std::string &tag, bool speci
         // Nested in a specialization being made: compiled where called, with the specialization's own.
         pendingBodies_.insert(pendingBodies_.end(), mine.begin(), mine.end());
     else {
+        if (!type->isSpecialization() && !insideSpecialization) tmpl_.readMemberTemplatesOf(tag);     // read before a member body uses one
         replayInlineBodies(std::move(mine));
-        if (!type->isSpecialization() && !insideSpecialization) tmpl_.readMemberTemplatesOf(tag);
     }
     return type;
 }
@@ -1950,6 +1965,7 @@ int Parser::alignasSpecifier() {
     if ([this] { std::size_t save = at_; bool t = atTypeName(); at_ = save; return t; }()) {
         StorageClass sc;
         const Type *t = declarator(specifiers(&sc), true).type;
+        const Type::DependentLayout laid(readLayout_);     // a read's `alignas(T)`: T's alignment its pattern's, as a member's
         asked = t->align(target_);
     } else {
         asked = constantExpression("an alignment");
