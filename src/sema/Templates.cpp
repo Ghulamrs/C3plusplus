@@ -8581,6 +8581,7 @@ void Templates::instantiatePending() {
                                           : memberShape(specializations_[i], now[b], coveredFor(specializations_[i], c->second), &made);
                     memberCensus_[why]++;
                     if (why.compare(0, 8, "covered:") != 0) {
+                        if (!checkBodies_) replayCensus_["member: " + why]++;     // cx-m86d: said where the replay is counted
                         if (checkBodies_ && readBody_.count(now[b].start) != 0)     // m8r5e62: by the read body's site
                             splitCensus_["member: " + why + " @ " + p_.src_.where(p_.syntaxTree_.node(readBody_.at(now[b].start)).loc)]++;
                         if (readBody_.count(now[b].start) != 0) bodyHolds(p_.syntaxTree_, readBody_.at(now[b].start), "member", why);
@@ -8593,6 +8594,7 @@ void Templates::instantiatePending() {
                     else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, made.s);
                 }
                 if (!outsideNow.empty()) memberCensus_["replayed: a member defined out of line"] += static_cast<int>(outsideNow.size());
+                if (!outsideNow.empty() && !checkBodies_) replayCensus_["member: replayed: a member defined out of line"] += static_cast<int>(outsideNow.size());
             }
 
             // Copied, not held by reference: replaying may append to the
