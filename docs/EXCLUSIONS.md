@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:9500`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:9503`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:11474`
+  `src/sema/Templates.cpp:11477`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:11170`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:11173`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1204`
 - **a non-type template parameter whose type is built from an earlier one**,

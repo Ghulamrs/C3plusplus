@@ -8866,6 +8866,9 @@ bool Templates::deduceOne(const Type *pattern, const Type *arg,
         if (pattern->unqualified() != pattern) {
             pattern = pattern->unqualified();
             arg = arg->unqualified();
+            // [basic.type.qualifier]/5: an array's cv is its elements', so `const T &` given a `const char[3]` deduces `char[3]`
+            if (arg->isArray() && arg->pointee()->unqualified() != arg->pointee())
+                arg = p_.types_.arrayOf(arg->pointee()->unqualified(), arg->length());
         } else {
             keepsQualifiers = true;
         }
