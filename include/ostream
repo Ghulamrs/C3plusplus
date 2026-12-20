@@ -281,6 +281,7 @@ public:
     // [facet.num.put.virtuals]: showbase writes 0x or 0 before a nonzero hex or octal value, and
     // uppercase writes the hex digits, the x and a float's exponent letter in capitals.
     ostream &based(const char *digits, bool nonzero) {
+        if ((fmt_ & 12) == 0) return *this << digits;
         char out[40];
         int n = 0;
         if ((fmt_ & 8) != 0 && nonzero && (base_ == 16 || base_ == 8)) {
