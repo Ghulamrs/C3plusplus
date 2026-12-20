@@ -215,3 +215,4 @@ deduce-through-function-type
 ssa-parameter-pack
 template-variadic
 template-variadic-forward
+template-subst-braced-plain

@@ -7707,8 +7707,10 @@ std::string Templates::shellApart(const Function &g, const Function &f) const {
         if (params[q].type != f.params()[q].type || params[q].offset != f.params()[q].offset) return "a parameter";
     if (locals.size() != f.locals().size()) return "its locals' count";
     std::map<int, int> serials, back;      // the read numbers its locals as its own; the replay's, one for one
-    // a range-for's own variables (`.rr6`): named by the parser's count, the read's and the replay's apart
-    const auto named = [](const std::string &n) { return n.empty() || n[0] != '.' ? n : n.substr(0, n.find_last_not_of("0123456789") + 1); };
+    // a range-for's own variables (`.rr6`) and a braced list's (`$list5`): named by the parser's count, the read's and the replay's apart
+    const auto named = [](const std::string &n) {
+        return n.empty() || (n[0] != '.' && n.compare(0, 5, "$list") != 0) ? n : n.substr(0, n.find_last_not_of("0123456789") + 1);
+    };
     for (std::size_t q = 0; q < locals.size(); q++) {
         const std::vector< ::Local> &a = locals, &b = f.locals();
         if (named(a[q].name) != named(b[q].name) || a[q].type != b[q].type || a[q].offset != b[q].offset || a[q].isParam != b[q].isParam ||
