@@ -747,9 +747,10 @@ public:
                          const Bound *b);     // b: the body's member calls, which 'M' asks
     std::vector<std::vector<const Type *> > valueInitArguments(syntax::NodeId callee, const Type *cls, const Substituted &s, const Bound *b);
     // R5: a `T()`'s constructor's defaults read once (Parser::temporaryDefaultsRead): their "$tmp" group and the temporary's slots.
-    struct DefaultsRead { syntax::NodeId group; std::vector<const Type *> slots; };
+    struct DefaultsRead { syntax::NodeId group; std::vector<const Type *> slots; std::string owner; };     // owner: the function current at the read
     std::map<std::size_t, DefaultsRead> defaultsRead_;
     const DefaultsRead *defaultsOf(std::size_t f, const Type *cls);
+    void defaultsWithin(const DefaultsRead &d, const std::string &to);
     const Signature *defaultedDefault(const Type *cls, std::vector<const Type *> *slots = nullptr);
     bool argumentSlotRead(syntax::NodeId a) const;     // completeCall laid argument a's own slot in a read
     bool copiesRead(syntax::NodeId call) const;     // a read logged the call's copies by value (its 'I')

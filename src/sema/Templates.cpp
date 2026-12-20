@@ -7740,7 +7740,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
          b != bound_.end() && c != b->second.calls.end(); ++c) {     // a `T()`'s defaults, for the lowering's construct (Typer::memberDefault)
         const std::map<std::size_t, DefaultsRead>::const_iterator d = defaultsRead_.find(c->second);
         if (d != defaultsRead_.end() && d->second.group.valid() && p_.syntaxTree_.node(syntax::NodeId(c->first)).kind == syntax::Kind::Cast)
-            p_.memberDefaults_[sp.symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group;
+            p_.memberDefaults_[sp.symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group, defaultsWithin(d->second, sp.symbol);
     }
     for (std::map<std::uint32_t, Deleted>::const_iterator n = b != bound_.end() ? b->second.deletes.begin() : std::map<std::uint32_t, Deleted>::const_iterator();
          b != bound_.end() && n != b->second.deletes.end(); ++n)     // a value-initialised placement new's defaults (Lowering::newExpression)
@@ -12754,10 +12754,25 @@ const Templates::DefaultsRead *Templates::defaultsOf(std::size_t f, const Type *
     std::map<std::size_t, DefaultsRead>::iterator d = defaultsRead_.find(f);
     if (d == defaultsRead_.end()) {
         DefaultsRead r;
+        r.owner = p_.currentFunction_.empty() ? p_.defaultsOwner_ : p_.currentFunction_;
         r.group = p_.temporaryDefaultsRead(cls, p_.lookup_.functions_[f], p_.lookup_.functions_[f].pos, &r.slots);
         d = defaultsRead_.insert(std::make_pair(f, r)).first;
     }
     return d->second.group.valid() ? &d->second : nullptr;
+}
+
+// A default that is itself a `T()` completed from defaults (`Chain(Counted c = Counted())`): the read noted its group under
+// the function current then (Parser::noteTemporary); the made body `to` is handed it as well, and what lies within it.
+void Templates::defaultsWithin(const DefaultsRead &d, const std::string &to) {
+    std::vector<syntax::NodeId> walk(1, d.group);
+    while (!walk.empty()) {
+        const syntax::NodeId n = walk.back();
+        walk.pop_back();
+        const std::string node = "|^$tmp:" + std::to_string(n.v);
+        const std::map<std::string, syntax::NodeId>::const_iterator own = p_.memberDefaults_.find(d.owner + node);
+        if (own != p_.memberDefaults_.end() && p_.memberDefaults_.insert(std::make_pair(to + node, own->second)).second) walk.push_back(own->second);
+        for (std::uint32_t i = 0; i < p_.syntaxTree_.node(n).count; i++) walk.push_back(p_.syntaxTree_.child(n, i));
+    }
 }
 
 // `: m()` by a default constructor of `cls` taking defaults only, public, read once beside the program, none of their temporaries destroyed.
