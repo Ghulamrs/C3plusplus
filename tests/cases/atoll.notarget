@@ -1,0 +1,1 @@
+tms6747  RTS6x and the vm6747 runtime have no atoll yet (C99): vm6747 answers "undefined symbol 'atoll'" and lnk6x "unresolved symbol: atoll"; the case links nowhere on this target until they do.

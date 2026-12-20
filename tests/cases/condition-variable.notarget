@@ -1,0 +1,1 @@
+tms6747  a two-thread program on a one-thread target: <thread> runs the consumer where it is made, and its wait on `ready` returns at once (include/condition_variable) while the producer that sets `full` never runs, so it loops until the run's limit and prints nothing.
