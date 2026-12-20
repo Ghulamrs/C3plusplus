@@ -11907,7 +11907,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (const std::pair<const Type *, const Type *> &n : s.needed)
         if (n.second->tag() == body.tag && p_.closureRead_.count(n.first->tag()) != 0) shapedClosure_ = n.first;
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
-    if (read == readBody_.end()) return "replayed: no body read at the declaration";
+    if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
     if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
