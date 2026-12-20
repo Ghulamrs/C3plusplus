@@ -1,0 +1,3 @@
+x86_64-linux  cxx1 emits the C1 form of every constructor it writes beside the C2, where clang emits the C2 alone and calls it: the difference implicit-move.nonames records. Beside it cxx1 emits std::forward's two instances, template instances clang emits only for a use: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+x86_64-windows  a definition cxx1 emits and clang emits only for a use - std::forward's two instances: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+arm64-darwin  a definition cxx1 emits and clang emits only for a use - std::forward's two instances: emission, not spelling (tests/open/names-register.txt, "Emission, not names").

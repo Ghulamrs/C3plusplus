@@ -947,6 +947,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     const std::string pass = passedAfter(made.calls, passes);
     if (!pass.empty()) return *why = "replayed: " + pass, false;
+    const std::string through = pointerCallsBind(read->second, made.s, made.calls);
+    if (!through.empty()) return *why = "replayed: " + through, false;
     for (std::uint32_t o : returnedOperators) {
         const std::map<std::uint32_t, std::size_t>::const_iterator c = made.calls.find(o);
         if (c == made.calls.end() || made.members.count(o) != 0 || p_.lookup_.functions_[c->second].returns->unqualified() != bodyReturns_->unqualified())
@@ -3930,6 +3932,27 @@ std::string Templates::passedFits(const std::map<std::uint32_t, std::size_t> &ca
     const bool fits = t != nullptr && !p_.dependentType(t) && t->isReference() && !t->isRValueReference() &&
                       t->referent()->unqualified() == p.member->unqualified() && (t->referent()->isConst() || !(p.constObject || p.member->isConst()));
     return fits ? std::string() : "a bound class's member other than a scalar or an array of one, which an operator over it would copy";
+}
+
+// `fp(x)` through a pointer to function (pointerCallee), asked once every call is chosen: a reference parameter binds its
+// argument as it is - a temporary of another type (`f(std::forward<A>(a))` to a `const std::string &`) is the replay's to make.
+std::string Templates::pointerCallsBind(syntax::NodeId body, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls) {
+    std::vector<syntax::NodeId> walk(1, body);
+    while (!walk.empty()) {
+        const syntax::NodeId n = walk.back();
+        walk.pop_back();
+        for (std::uint32_t i = 0; i < p_.syntaxTree_.node(n).count; i++) walk.push_back(p_.syntaxTree_.child(n, i));
+        const Type *f = p_.syntaxTree_.node(n).kind == syntax::Kind::Call ? pointerCallee(n, s) : nullptr;
+        std::vector<const Type *> argTypes;
+        if (f == nullptr || !callArgTypes(n, s, &calls, &argTypes).empty() || argTypes.size() != f->params().size()) continue;
+        for (std::size_t k = 0; k < argTypes.size(); k++) {
+            const Type *given = (argTypes[k]->isReference() ? argTypes[k]->referent() : argTypes[k])->unqualified();
+            const Type *to = f->params()[k]->isReference() ? f->params()[k]->referent()->unqualified() : nullptr;
+            if (to != nullptr && to != given && !derivesFromClass(given, to))
+                return "a call through a pointer to function whose reference parameter binds a temporary of another type";
+        }
+    }
+    return std::string();
 }
 
 // Those substShape held for a call its requests chose, asked again over the chosen calls.
@@ -11918,6 +11941,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     if (!cast.empty()) return "replayed: " + cast;
     const std::string pass = passedAfter(made->calls, passes);
     if (!pass.empty()) return "replayed: " + pass;
+    const std::string through = pointerCallsBind(read->second, s, made->calls);
+    if (!through.empty()) return "replayed: " + through;
     const std::string inPlace = inPlaceReturns(read->second, s, made);     // after castsAfter: a held call's choice made
     if (!inPlace.empty()) return "replayed: " + inPlace;
     made->s.needed.insert(made->s.needed.end(), needing.made.begin(), needing.made.end());     // the made classes the body is typed and checked by, as the function door's
