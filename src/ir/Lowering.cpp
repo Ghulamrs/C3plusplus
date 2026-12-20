@@ -1337,8 +1337,11 @@ bool Lowering::elidedLocal(sema::TypedId var) const {
         return false;
     // A class with a copy of its own is never copied as bytes: where no constructor built the local from the call's result
     // (the var's record would be that Call), the parser built the result in place - a virtual call's slot it does not record.
+    // It builds a constructed class with a destructor in place too, and a call chosen under a binding leaves no slot to say so.
+    const Type &cls = *v.type->unqualified();
+    const bool destroyed = cls.hasDestructor() && constructed_ && constructed_(cls.id());
     return elidedInto_(v.syntax, tree_.node(c).syntax) ||
-           (v.type->unqualified()->nonTrivialCopy() && tree_.resolution(var).what != sema::Resolution::Call);
+           ((cls.nonTrivialCopy() || destroyed) && tree_.resolution(var).what != sema::Resolution::Call);
 }
 
 // That call, its result coming back into the local's alloca - the local's guard, not its full expression, destroys it;
