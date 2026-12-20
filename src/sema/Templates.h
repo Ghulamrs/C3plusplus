@@ -753,6 +753,7 @@ public:
     struct DefaultsRead { syntax::NodeId group; std::vector<const Type *> slots; std::string owner; };     // owner: the function current at the read
     std::map<std::size_t, DefaultsRead> defaultsRead_;
     const DefaultsRead *defaultsOf(std::size_t f, const Type *cls);
+    std::string resultsTaken(syntax::NodeId body, const std::vector<syntax::NodeId> &requests, const Bound &made, const Substituted &s);
     void defaultsWithin(const DefaultsRead &d, const std::string &to);
     const Signature *defaultedDefault(const Type *cls, std::vector<const Type *> *slots = nullptr);
     bool argumentSlotRead(syntax::NodeId a) const;     // completeCall laid argument a's own slot in a read

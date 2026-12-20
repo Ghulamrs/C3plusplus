@@ -947,6 +947,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
     needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
+    const std::string results = resultsTaken(read->second, requests, made, made.s);
+    if (!results.empty()) return *why = "replayed: " + results, false;
     const std::string pass = passedAfter(made.calls, passes);
     if (!pass.empty()) return *why = "replayed: " + pass, false;
     const std::string through = pointerCallsBind(read->second, made.s, made.calls);
@@ -965,6 +967,38 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     made.s.needed = needing.made;     // what the door made the body is typed and checked by, as the map answers it
     bound_[outer.symbol] = made;
     return *why = "covered: typed under the binding, the replay's frame kept", false;
+}
+
+// A deduced call's class result goes where the class is taken: a member named on it, an argument, a cast, a statement, a local
+// or a return of a class, an operator or an assignment chosen over it. Elsewhere a scalar is wanted, by a conversion no record holds.
+std::string Templates::resultsTaken(syntax::NodeId body, const std::vector<syntax::NodeId> &requests, const Bound &made, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    std::set<std::uint32_t> results;
+    for (const syntax::NodeId r : requests) {
+        const std::map<std::uint32_t, std::size_t>::const_iterator c = made.calls.find(r.v);
+        if (st.node(r).kind == syntax::Kind::Call && c != made.calls.end() && p_.lookup_.functions_[c->second].returns->isStructOrUnion()) results.insert(r.v);
+    }
+    std::vector<syntax::NodeId> walk(results.empty() ? 0 : 1, body);
+    while (!walk.empty()) {
+        const syntax::NodeId n = walk.back();
+        walk.pop_back();
+        const syntax::Kind k = st.node(n).kind;
+        for (std::uint32_t i = 0; i < st.node(n).count; i++) {
+            syntax::NodeId c = st.child(n, i);
+            walk.push_back(c);
+            while (st.node(c).kind == syntax::Kind::Paren && st.node(c).count == 1) c = st.child(c, 0);
+            if (k == syntax::Kind::Paren || results.count(c.v) == 0) continue;
+            const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = k == syntax::Kind::Var ? p_.declaredTypes_.find(n.v) : p_.declaredTypes_.end();
+            const Type *wanted = v != p_.declaredTypes_.end() && v->second != nullptr ? substitute(s, v->second).type : k == syntax::Kind::Return ? bodyReturns_ : nullptr;
+            if (wanted != nullptr && wanted->isReference()) wanted = wanted->referent();
+            const bool scalar = wanted != nullptr && !p_.dependentType(wanted) && wanted->isScalar();
+            const bool chosen = made.calls.count(n.v) != 0 || (k == syntax::Kind::Assign && made.assigns.count(st.child(n, i).v) != 0);
+            const bool taken = k == syntax::Kind::Member || (k == syntax::Kind::Call && i != 0) || k == syntax::Kind::Cast || k == syntax::Kind::ExprStmt ||
+                               ((k == syntax::Kind::Var || k == syntax::Kind::Return) && !scalar) || chosen;
+            if (!taken) return "a deduced call's class result where a scalar is wanted, which the replay converts";
+        }
+    }
+    return std::string();
 }
 
 // The requests in the replay's order: a call's node is noted as its door fires, after its arguments, so the read's node
@@ -11953,6 +11987,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
     needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!cast.empty()) return "replayed: " + cast;
+    const std::string results = resultsTaken(read->second, requests, *made, s);
+    if (!results.empty()) return "replayed: " + results;
     const std::string pass = passedAfter(made->calls, passes);
     if (!pass.empty()) return "replayed: " + pass;
     const std::string through = pointerCallsBind(read->second, s, made->calls);
