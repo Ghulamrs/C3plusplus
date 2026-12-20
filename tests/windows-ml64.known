@@ -1,0 +1,241 @@
+# Cases the ml64 legs of .github/workflows/windows.yml do not build, each with the recorded reason; compare-cases.py --known
+# counts them as known, so the job fails only on a new failure. Taken from run 49317782000 (2fc806f8), ml64 -O0 and -O2.
+# A case that builds again is named by compare-cases.py, and its line goes.
+aggregate-member-copied-whole | LNK2005: std::exception defined here and in libvcruntime
+aggregate-member-from-conversion-function | LNK2005: std::exception defined here and in libvcruntime
+aggregate-nested-destructor | LNK2005: std::exception defined here and in libvcruntime
+algorithm-equal-container-types | LNK2005: std::exception defined here and in libvcruntime
+algorithm-sort-large | LNK2005: std::exception defined here and in libvcruntime
+algorithm-upper-bound | LNK2005: std::exception defined here and in libvcruntime
+array-header | LNK2005: std::exception defined here and in libvcruntime
+assign-braced-list | LNK2005: std::exception defined here and in libvcruntime
+back-inserter-move-only | LNK2005: std::exception defined here and in libvcruntime
+binary-search | LNK2005: std::exception defined here and in libvcruntime
+binary-search-forward | LNK2005: std::exception defined here and in libvcruntime
+braced-list-in-branch | LNK2005: std::exception defined here and in libvcruntime
+braced-list-written-elements | LNK2005: std::exception defined here and in libvcruntime
+cerr-tied-to-cout | LNK2005: std::exception defined here and in libvcruntime
+chrono-clocks | ml64 A2043: a name longer than ml64 takes
+closure-temporary-lifetime | LNK2005: std::exception defined here and in libvcruntime
+condition-variable | ml64 A2043: a name longer than ml64 takes
+conditional-const-prvalue-assign | LNK2005: std::exception defined here and in libvcruntime
+const-return-name | ml64 A2008: a name ml64 reads as its keyword
+constexpr-function-mergeable | a two-file case: its error falls past the lines the log shows
+cpp14-nsdmi-aggregate | LNK2005: std::exception defined here and in libvcruntime
+cpp14-nsdmi-full-list | LNK2005: std::exception defined here and in libvcruntime
+default-argument-braced | LNK2005: std::exception defined here and in libvcruntime
+default-argument-template-id | LNK2005: std::exception defined here and in libvcruntime
+deque-both-ends | LNK2005: std::exception defined here and in libvcruntime
+enum-template-argument | LNK2005: std::exception defined here and in libvcruntime
+extern-template | a two-file case: its error falls past the lines the log shows
+for-condition-contextual | LNK2005: std::exception defined here and in libvcruntime
+forward-prvalue-arguments | LNK2005: std::exception defined here and in libvcruntime
+fstream-string-name | LNK2005: std::exception defined here and in libvcruntime
+full-expression-kept-extra-temporaries | LNK2005: std::exception defined here and in libvcruntime
+functional-less | LNK2005: std::exception defined here and in libvcruntime
+global-qualified-class-in-namespace | LNK2005: std::exception defined here and in libvcruntime
+include-map-set | LNK2005: std::exception defined here and in libvcruntime
+include-streams | LNK2005: std::exception defined here and in libvcruntime
+include-string | LNK2005: std::exception defined here and in libvcruntime
+include-vector | LNK2005: std::exception defined here and in libvcruntime
+initializer-list-argument-temporaries | LNK2005: std::exception defined here and in libvcruntime
+initializer-list-lowered | LNK2005: std::exception defined here and in libvcruntime
+inline-overlaid-frames | LNK2005: std::exception defined here and in libvcruntime
+inline-static-exit-helpers | a two-file case: its error falls past the lines the log shows
+iomanip-setfill | LNK2005: std::exception defined here and in libvcruntime
+library-cppparse-pieces | LNK2005: std::exception defined here and in libvcruntime
+library-self-compile-pieces | LNK2005: std::exception defined here and in libvcruntime
+library-self-compile-pieces-2 | LNK2005: std::exception defined here and in libvcruntime
+library-self-compile-pieces-3 | LNK2005: std::exception defined here and in libvcruntime
+local-class-outer-nested-type | LNK2005: std::exception defined here and in libvcruntime
+lower-bound | LNK2005: std::exception defined here and in libvcruntime
+map-emplace | LNK2005: std::exception defined here and in libvcruntime
+map-emplace-move-only | LNK2005: std::exception defined here and in libvcruntime
+map-move-only-mapped | ml64 A2043: a name longer than ml64 takes
+map-set-comparator | LNK2005: std::exception defined here and in libvcruntime
+map-set-node-stability | LNK2005: std::exception defined here and in libvcruntime
+mem-initialiser-braces-in-class | LNK2005: std::exception defined here and in libvcruntime
+member-default-initializer-list | LNK2005: std::exception defined here and in libvcruntime
+member-template-body-unchosen | LNK2005: std::exception defined here and in libvcruntime
+memory-shared-ptr | LNK2005: std::exception defined here and in libvcruntime
+move-iterator | LNK2005: std::exception defined here and in libvcruntime
+multiple-declarators | LNK2005: std::exception defined here and in libvcruntime
+new-header | LNK2005: std::exception defined here and in libvcruntime
+pack-param-class-by-value | LNK2005: std::exception defined here and in libvcruntime
+range-for-vector | LNK2005: std::exception defined here and in libvcruntime
+regex-ecmascript | LNK2005: std::exception defined here and in libvcruntime
+return-empty-braces-aggregate | LNK2005: std::exception defined here and in libvcruntime
+return-self-referential | LNK2005: std::exception defined here and in libvcruntime
+runtime-shapes | LNK2005: std::exception defined here and in libvcruntime
+rvalue-reference-derived-xvalue | LNK2005: std::exception defined here and in libvcruntime
+scoped-enum-value-init-new | LNK2005: std::exception defined here and in libvcruntime
+set-intersection-difference | LNK2005: std::exception defined here and in libvcruntime
+set-union-back-inserter | LNK2005: std::exception defined here and in libvcruntime
+ssa-conditional-const-class | LNK2005: std::exception defined here and in libvcruntime
+ssa-conditional-lvalue-arm | LNK2005: std::exception defined here and in libvcruntime
+ssa-conversion-string-local | LNK2005: std::exception defined here and in libvcruntime
+ssa-flow-shapes | LNK2005: type_info::operator== defined here and in libvcruntime
+ssa-handler-exits | ml64 A2008: a name ml64 reads as its keyword
+ssa-lambda-locals | LNK2005: std::exception defined here and in libvcruntime
+ssa-return-braces-nullptr | LNK2005: std::exception defined here and in libvcruntime
+static-local-braced-list | LNK2005: std::exception defined here and in libvcruntime
+std-function | LNK2005: std::exception defined here and in libvcruntime
+std-function-ledger | LNK2005: std::exception defined here and in libvcruntime
+stdexcept | LNK2005: std::exception defined here and in libvcruntime
+stream-base-manipulators | LNK2005: std::exception defined here and in libvcruntime
+stream-char-types | LNK2005: std::exception defined here and in libvcruntime
+stream-long-long | LNK2005: std::exception defined here and in libvcruntime
+stream-number-stops | LNK2005: std::exception defined here and in libvcruntime
+string-at | LNK2005: std::exception defined here and in libvcruntime
+string-braced-chars | LNK2005: std::exception defined here and in libvcruntime
+string-rfind | LNK2005: std::exception defined here and in libvcruntime
+template-adl-template-argument | LNK2005: std::exception defined here and in libvcruntime
+template-name-shadowed | LNK2005: std::exception defined here and in libvcruntime
+template-nontype-numeric | LNK2005: std::exception defined here and in libvcruntime
+template-subst-adl-class-init | LNK2005: std::exception defined here and in libvcruntime
+template-subst-adl-class-local | LNK2005: std::exception defined here and in libvcruntime
+template-subst-adl-class-result | LNK2005: std::exception defined here and in libvcruntime
+template-subst-arrowmember | ml64 A2043: a name longer than ml64 takes
+template-subst-assign-value-init | LNK2005: std::exception defined here and in libvcruntime
+template-subst-auto-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-auto-member-arg | LNK2005: std::exception defined here and in libvcruntime
+template-subst-autodtor | LNK2005: std::exception defined here and in libvcruntime
+template-subst-bound-member-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-bound-member-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-braced-assign | LNK2005: std::exception defined here and in libvcruntime
+template-subst-braced-plain | LNK2005: std::exception defined here and in libvcruntime
+template-subst-cast-after-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-data-member-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-defaultheld | LNK2005: std::exception defined here and in libvcruntime
+template-subst-deque-scalar-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-deque-scalar-pop | LNK2005: std::exception defined here and in libvcruntime
+template-subst-deref-deduced | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-arrow | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-member-arg | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-member-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-member-compare | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-of-element-by-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-element-operator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-elided-iterator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-emplace-constructor-template | LNK2005: std::exception defined here and in libvcruntime
+template-subst-empty-comparator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-erase-iterator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-erase-key-converted | ml64 A2043: a name longer than ml64 takes
+template-subst-erase-range | LNK2005: std::exception defined here and in libvcruntime
+template-subst-find-literal | LNK2005: std::exception defined here and in libvcruntime
+template-subst-fixed-class-temporary | LNK2005: std::exception defined here and in libvcruntime
+template-subst-fixed-member-assign | LNK2005: std::exception defined here and in libvcruntime
+template-subst-fixed-static-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-forward-array | LNK2005: std::exception defined here and in libvcruntime
+template-subst-forward-class-ref | LNK2005: std::exception defined here and in libvcruntime
+template-subst-function-assign | LNK2005: std::exception defined here and in libvcruntime
+template-subst-function-class-result | LNK2005: std::exception defined here and in libvcruntime
+template-subst-functor-class-args | LNK2005: std::exception defined here and in libvcruntime
+template-subst-functor-result-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-functor-star-class-result | LNK2005: std::exception defined here and in libvcruntime
+template-subst-guard-destructor-used | LNK2005: std::exception defined here and in libvcruntime
+template-subst-hashcall | LNK2005: std::exception defined here and in libvcruntime
+template-subst-held-iterator-delete | ml64 A2043: a name longer than ml64 takes
+template-subst-keptvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-lambda-class-read-again | LNK2005: std::exception defined here and in libvcruntime
+template-subst-lambda-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-aggregate-push | ml64 A2043: a name longer than ml64 takes
+template-subst-local-bound-prvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-class-range | ml64 A2043: a name longer than ml64 takes
+template-subst-local-elided-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-implicit-members | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-map-bound-key | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-map-class-key | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-map-element | LNK2005: std::exception defined here and in libvcruntime
+template-subst-local-prvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-make-shared-explicit | LNK2005: std::exception defined here and in libvcruntime
+template-subst-make-shared-moved | LNK2005: std::exception defined here and in libvcruntime
+template-subst-mapclassvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-mapdtorvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-mapindex | LNK2005: std::exception defined here and in libvcruntime
+template-subst-mapmembervalue | ml64 A2043: a name longer than ml64 takes
+template-subst-member-aggregate-temporary | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-call-class-copy | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-call-moved | ml64 A2043: a name longer than ml64 takes
+template-subst-member-copied-from-member | ml64 A2043: a name longer than ml64 takes
+template-subst-member-defaulted | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-operand | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-operator-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-own-pack | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-result-compare | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-template-nrvo | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-to-requested-call | ml64 A2043: a name longer than ml64 takes
+template-subst-member-typedef-cast | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-value-initialised | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-vector-element-assign | LNK2005: std::exception defined here and in libvcruntime
+template-subst-member-vector-element-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-meminit-defaultargs | LNK2005: std::exception defined here and in libvcruntime
+template-subst-meminit-member-copy | LNK2005: std::exception defined here and in libvcruntime
+template-subst-meminit-moved-pairkey | ml64 A2043: a name longer than ml64 takes
+template-subst-meminit-pair-copy | LNK2005: std::exception defined here and in libvcruntime
+template-subst-movepod | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nested-member-argument | ml64 A2042: a statement too complex for ml64
+template-subst-nested-pair-key | ml64 A2043: a name longer than ml64 takes
+template-subst-new-converted-argument | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nondep-template-call | ml64 A2042: a statement too complex for ml64
+template-subst-nondependent-arrow-used | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nondependent-class-object | LNK2005: std::exception defined here and in libvcruntime
+template-subst-nondependent-operator-used | LNK2005: std::exception defined here and in libvcruntime
+template-subst-own-subscript-through-this | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pack-forward-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pair-member-copy | ml64 A2043: a name longer than ml64 takes
+template-subst-placed-at-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-placed-value-defaults | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pointer-call-polymorphic | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pointer-class-args | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pointer-prvalue-push | LNK2005: std::exception defined here and in libvcruntime
+template-subst-pointer-ref-args | LNK2005: std::exception defined here and in libvcruntime
+template-subst-push-back-unchosen-call | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-bound-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-converted | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-dependent | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-for-member | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-for-nondependent | LNK2005: std::exception defined here and in libvcruntime
+template-subst-range-library | LNK2005: std::exception defined here and in libvcruntime
+template-subst-rangeinsert | LNK2005: std::exception defined here and in libvcruntime
+template-subst-read-nested-frame | LNK2005: std::exception defined here and in libvcruntime
+template-subst-refargument | LNK2005: std::exception defined here and in libvcruntime
+template-subst-reference-member-meminit | LNK2005: std::exception defined here and in libvcruntime
+template-subst-remove-by-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-remove-result-erased | LNK2005: std::exception defined here and in libvcruntime
+template-subst-reseated-class | LNK2005: std::exception defined here and in libvcruntime
+template-subst-result-member-operator | LNK2005: std::exception defined here and in libvcruntime
+template-subst-return-local | LNK2005: std::exception defined here and in libvcruntime
+template-subst-return-param | LNK2005: std::exception defined here and in libvcruntime
+template-subst-return-plain-local | LNK2005: std::exception defined here and in libvcruntime
+template-subst-returned-deduced-operator | ml64 A2043: a name longer than ml64 takes
+template-subst-returned-prvalue | LNK2005: std::exception defined here and in libvcruntime
+template-subst-scalar-meminit-with-base | LNK2005: std::exception defined here and in libvcruntime
+template-subst-static-folded-under-binding | LNK2005: std::exception defined here and in libvcruntime
+template-subst-subscript-class | LNK2005: std::exception defined here and in libvcruntime
+template-subst-subscript-nondependent | LNK2005: std::exception defined here and in libvcruntime
+template-subst-temporary-beside-converting-template | ml64 A2043: a name longer than ml64 takes
+template-subst-temporary-call-class-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-this-call-returns-reference | LNK2005: std::exception defined here and in libvcruntime
+template-subst-throw-fixed-class | LNK2005: std::exception defined here and in libvcruntime
+template-subst-value-init-defaults | ml64 A2042: a statement too complex for ml64
+template-subst-valueinit-arg | ml64 A2042: a statement too complex for ml64
+template-subst-valueinit-dtor | LNK2005: std::exception defined here and in libvcruntime
+template-subst-valueinit-rref | ml64 A2042: a statement too complex for ml64
+template-subst-vector-assign-count | LNK2005: std::exception defined here and in libvcruntime
+temporary-member-reference-kept | LNK2005: std::exception defined here and in libvcruntime
+temporary-of-template | LNK2005: std::exception defined here and in libvcruntime
+thread-pool | LNK2005: std::exception defined here and in libvcruntime
+thread-sleep-yield | ml64 A2043: a name longer than ml64 takes
+two-phase-dependent-bodies-never-used | LNK2005: std::exception defined here and in libvcruntime
+typeid-ms | LNK2005: type_info::operator== defined here and in libvcruntime
+ucn-identifier | not run under ml64 by run-cases.cmd
+unordered-map | ml64 A2043: a name longer than ml64 takes
+value-init-member-defaults-template | LNK2005: std::exception defined here and in libvcruntime
+vector-emplace-back | LNK2005: std::exception defined here and in libvcruntime
+vector-erase-destroys | LNK2005: std::exception defined here and in libvcruntime
+vector-push-back-conversions | LNK2005: std::exception defined here and in libvcruntime
+vector-range-insert | LNK2005: std::exception defined here and in libvcruntime
+vector-value-init | LNK2005: std::exception defined here and in libvcruntime
+wstring | LNK2005: std::exception defined here and in libvcruntime

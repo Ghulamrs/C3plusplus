@@ -1,0 +1,6 @@
+# Bodies made by replay under -templates=subst over every case, a target: <arch> <bodies> <distinct reasons>.
+# Held by tests/subst.sh suite; a count only goes down. On tms6747 every body is replayed by rule (Templates::astTarget):
+# making its bodies from the read is the next stage's work, with the suite's count on the other two.
+x86_64-windows 1629 120
+x86_64-linux 1629 120
+tms6747 16317 119

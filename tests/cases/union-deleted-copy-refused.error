@@ -1,0 +1,1 @@
+'U::U' is deleted - the compiler would write it, and [class.copy] or [class.union] deletes it

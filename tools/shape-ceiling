@@ -1,0 +1,18 @@
+#!/bin/sh
+# A door's count of bodies shaped apart from their replay only goes down: neither ceiling file holds one above the last
+# commit's, nor above the commit's before it where the tree is that commit. Outside a git checkout there is nothing to ask.
+#   tools/shape-ceiling --check
+cd "$(dirname "$0")/.." || exit 2
+bad=0
+for f in tests/subst-cases.ceiling tests/subst-self.ceiling; do
+    for base in HEAD HEAD^; do
+        git cat-file -e "$base:$f" 2>/dev/null || continue
+        raised=$({ git show "$base:$f" | sed 's/^/was /'; sed 's/^/now /' "$f"; } | awk '$2 == "door" {
+            for (i = 4; i <= NF; i++) if ($i ~ /^shape=/) { n = substr($i, 7) + 0
+                if ($1 == "was") was[$3] = n; else if (n > was[$3] + 0) print $3 " " was[$3] + 0 " to " n } }')
+        [ -z "$raised" ] && continue
+        printf '%s\n' "$raised" | sed "s|^|$f: shaped apart raised since $base: |"
+        bad=1
+    done
+done
+exit $bad

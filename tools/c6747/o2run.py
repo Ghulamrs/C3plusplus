@@ -32,8 +32,8 @@ KIT = os.path.join(HERE, 'o2run')
 OUT = os.path.join(ROOT, 'tests', 'out-o2run')
 KEY = os.path.expanduser('~/Documents/Claude/myMorningWalk.pem')
 BOXES = {
-    'windows': {'ssh': ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', 'windows'],
-                'scp': ['scp', '-q', '-o', 'BatchMode=yes'], 'host': 'windows',
+    'windows': {'ssh': ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', 'winride'],
+                'scp': ['scp', '-q', '-o', 'BatchMode=yes'], 'host': 'winride',
                 'dir': 'C:/Users/GRA/work/o2run/{stamp}', 'predict': (15.0, 16.0, 17.0)},
     'linux':   {'ssh': ['ssh', '-i', KEY, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', 'ec2-user@52.202.164.123'],
                 'scp': ['scp', '-q', '-i', KEY, '-o', 'BatchMode=yes'], 'host': 'ec2-user@52.202.164.123',

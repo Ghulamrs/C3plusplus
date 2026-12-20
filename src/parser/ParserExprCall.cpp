@@ -123,7 +123,7 @@ bool Parser::bracedListViable(const Type *param, const Init &in) {
     if (isInitializerListType(plain) || plain->tag().empty()) return true;
     if (!hasConstructors(plain->tag()) || onlyImplicitConstructors(plain->tag())) return true;
     const Type *ilType = nullptr;
-    if (n != 0 && initializerListConstructor(plain, &ilType) != nullptr) return true;
+    if (n != 0 && initializerListConstructor(plain, &ilType, &in) != nullptr) return true;
     // A constructor template's parameters are not known until it is deduced: it may take the list.
     if (n != 0 && tmpl_.memberTemplates_.count(constructorKey(plain->tag())) != 0) return true;
     const std::vector<std::size_t> *set = lookup_.overloadsOf(constructorKey(plain->tag()));
@@ -451,7 +451,9 @@ bool Parser::extendTemporary(const Expr &addr, const std::string &name) {
 
 ExprPtr Parser::endFullExpression(ExprPtr e) {
     if (patternBody_) logFrame('Y', nullptr, 0, frameSize_);     // m8r5e85: a read's temporaries to statementTemps_, its block's pad
+    if (patternBody_ && frameLog_ != nullptr && !frameLog_->empty() && frameLog_->back().kind == 'Y') frameLog_->back().node = syn(e).v;     // its expression
     if (pendingTemps_.empty()) return e;
+    const syntax::NodeId full = syn(e);
     std::vector<Temporary> mine;
     mine.swap(pendingTemps_);
 
@@ -471,6 +473,8 @@ ExprPtr Parser::endFullExpression(ExprPtr e) {
     int keep = 0;
     if (hasValue) {
         keep = allocateFrameSlot(t);
+        if (patternBody_ && dependentType(t) && full.valid() && frameLog_ != nullptr && !frameLog_->empty())
+            frameLog_->back().node = full.v;     // a dependent value kept: its expression, for layFrame's binding
         ExprPtr where(Var::local("$full", keep));
         where->setType(t);
         ExprPtr save(new Assign(std::move(where), std::move(e)));
@@ -743,8 +747,11 @@ ExprPtr Parser::completeCall(const std::string &name, const std::string &symbol,
 
     std::vector<int> argSlots(args.size(), 0);
     for (std::size_t i = 0; i < args.size(); i++)
-        if (args[i]->type()->isStructOrUnion())
+        if (args[i]->type()->isStructOrUnion()) {
             argSlots[i] = allocateFrameSlot(args[i]->type());
+            if (patternBody_ && frameLog_ != nullptr && args[i]->syntax().valid())     // by its argument: layFrame drops it for a bound `&`
+                frameLog_->back().node = args[i]->syntax().v, frameLog_->back().argument = true;
+        }
 
     const bool indirect = callee != nullptr;     // asked before the callee is moved into the Call (C2)
     Call *call = new Call(name, std::move(callee), std::move(args), variadic,

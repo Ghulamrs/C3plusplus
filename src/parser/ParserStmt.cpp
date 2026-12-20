@@ -372,8 +372,9 @@ Kept Parser::declarationBody() {
                 at_++;                        // the '('
                 std::vector<ExprPtr> args;
                 parseArguments(args);
-                // A read's class held incomplete has no constructors yet: made where the read stands, and the read made again.
-                if (args.size() != 1) refuseHeldClass(d.type);
+                // A read's class held incomplete has no constructors yet: made where the read stands, and the read made again;
+                // one value of its own type is its copy, and any other a constructor's (`unique_ptr<B> g(new D())`).
+                refuseHeldClass(d.type, args.size() == 1 ? args[0]->type() : nullptr);
                 if (args.size() != 1 && !(patternBody_ && dependentType(d.type) && !args.empty()))
                     src_.fail(d.pos, "'" + d.type->describe() + "' has no "
                                      "constructor, so '" + d.name + "(...)' can "
@@ -465,6 +466,9 @@ Kept Parser::declarationBody() {
                 OverloadTarget hold(*this, d.type);
                 init = assign();
             }
+            if (patternBody_ && !early && dependentType(d.type->referent()) && init->syntax().valid() &&
+                syntaxTree_.node(init->syntax()).kind == syntax::Kind::Cast && syntaxTree_.node(init->syntax()).count == 0)
+                logFrame('B', init->type(), 0, frameSize_);     // `const V &r = V();`: the temporary the replay binds it to
             if (!early) off = declare(d.name, d.type, d.pos, quals.alignAs);
             locals_[early ? mine : locals_.size() - 1].guardsJump = true;
             const Type *slot = types_.pointerTo(d.type->referent());
@@ -684,6 +688,7 @@ const Type *Parser::classRangeEnds(ExprPtr range, std::size_t rpos,
                                    std::string *bName, std::string *eName) {
     const Type *rangeType = range->type();
     const Type *cls = rangeType->unqualified();
+    refuseHeldClass(cls);
 
     // A temporary range is what `auto &&__range` binds and keeps alive to the loop's end,
     // [class.temporary]/5: here it is built into a slot of its own, destroyed after the loop.
@@ -735,6 +740,7 @@ const Type *Parser::classRangeEnds(ExprPtr range, std::size_t rpos,
         return o;
     };
     auto end = [&](const char *which) -> ExprPtr {
+        argsDependent_ = false;     // no arguments: not the last call's
         if (members)
             return memberCallWith(object(), rangeType, which, rpos, std::vector<ExprPtr>());
         std::vector<ExprPtr> args;
@@ -768,6 +774,38 @@ const Type *Parser::classRangeEnds(ExprPtr range, std::size_t rpos,
     setup.push_back(initRangeLocal(*eName, iter, *eSlot, std::move(last), rpos));
     rangeBuilt_.push_back(std::make_pair(setup.size(), alive_.size()));
     return iter;
+}
+
+// R5: a read's range over a dependent object - the replay's `.rr`, `.rb` and `.re`, the ends by the range's node for layFrame
+// to type under the binding (Templates::rangeEnds) - then its variable and body; no begin or end is chosen here.
+Kept Parser::dependentRangeFor(const Declared &d, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos) {
+    const Type *held = types_.pointerTo(range->isReference() ? range->referent() : range);
+    refTemps_++;
+    for (int k = 0; k < 3; k++) {
+        declare(std::string(k == 0 ? ".rr" : k == 1 ? ".rb" : ".re") + std::to_string(refTemps_++), held, rpos);
+        if (k != 0 && frameLog_ != nullptr) frameLog_->back().node = node.v;
+    }
+    enterScope();
+    enterBlock();
+    declare(d.name, d.type, d.pos, quals.alignAs);
+    const syntax::NodeId loopVar = noteParts(syntax::Kind::Var, d.type->describe() + " " + d.name, d.pos, syntaxTree_.size(), d.pos);
+    declaredTypes_[loopVar.v] = d.type;
+    noteDeclaredLocal(loopVar, d.name);
+    std::vector<Kept> body;
+    loopDepth_++;
+    loopMarks_.push_back(alive_.size());
+    breakMarks_.push_back(alive_.size());
+    body.push_back(statement());
+    breakMarks_.pop_back();
+    loopMarks_.pop_back();
+    loopDepth_--;
+    leaveBlock();
+    leaveScope();
+    pendingRangeCalls_ = RangeCalls();
+    leaveBlock();
+    leaveScope();
+    builtForParts_ = -1;
+    return Kept(std::move(body));
 }
 
 // One of the range-for's own variables initialised from `init`: a pointer stored, a class
@@ -833,6 +871,11 @@ Kept Parser::rangeForStatement() {
     expect(")");
 
     const Type *rt = range->type();
+    const syntax::NodeId rs = range->syntax();     // `r.v`, `p->v` over a dependent object: a named object's member, an lvalue
+    const bool namedMember = rs.valid() && syntaxTree_.node(rs).kind == syntax::Kind::Member && syntaxTree_.node(rs).count > 0 &&
+                             (syntaxTree_.text(rs) == "->" || syntaxTree_.node(syntaxTree_.child(rs, 0)).kind == syntax::Kind::Name);
+    if (patternBody_ && !braced && dependentType(rt) && !rt->isArray() && (isGlvalue(*range) || namedMember) && !tmpl_.mentionsDeduced(d.type))
+        return dependentRangeFor(d, quals, rt, range->syntax(), rpos);
     // `auto &&` deduces `T &` from the lvalue `*__b`; a `T &&` written out cannot bind one.
     if (d.type->kind() == Kind::RValueRef && !tmpl_.mentionsDeduced(d.type))
         src_.fail(d.pos, "'" + d.name + "' is '" + d.type->describe() + "', and each element "

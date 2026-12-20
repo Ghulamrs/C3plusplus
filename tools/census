@@ -1,0 +1,20 @@
+#!/bin/sh
+# The template census of the compiler's own sources under -templates=subst: each source compiled with
+# CXX1_TEMPLATE_CENSUS=1 for one target, and the "falling back=" counts summed over them. back= is the bodies made by
+# replay rather than from the read; tests/subst.sh fallbacks holds each ABI's figure under its line of
+# tests/subst-fallbacks.ceiling.
+#
+#   tools/census [exe] [out dir] [arch]     (./cxx3.exe, tests/out-subst/census, x86_64-windows)
+EXE=${1:-./cxx3.exe}; OUT=${2:-tests/out-subst/census}; ARCH=${3:-x86_64-windows}
+cd "$(dirname "$0")/.." || exit 2
+case "$EXE" in /*) ;; *) EXE=$(pwd)/$EXE ;; esac
+mkdir -p "$OUT"
+find "${OUT:?}" -maxdepth 1 \( -name '*.log' -o -name '*.rc' \) -delete
+export EXE OUT ARCH
+find src -name '*.cpp' | sort | xargs -P "${JOBS:-4}" -I{} sh -c 'b=$(echo {} | tr / _)
+    CXX1_TEMPLATE_CENSUS=1 timeout 600 "$EXE" -nologo -arch "$ARCH" -S -templates=subst -I src -DCXX1_INCLUDE_DIR="\"x\"" \
+        -DCXX1_CXX_INCLUDE_DIR="\"y\"" {} -o "${OUT:?}/$b.s" > "$OUT/$b.log" 2>&1; echo $? > "$OUT/$b.rc"; find "${OUT:?}" -maxdepth 1 -name "$b.s" -delete'
+failed=$(grep -L '^0$' "$OUT"/*.rc | wc -l | tr -d ' ')
+grep -h 'falling back=' "$OUT"/*.log | awk -v failed="$failed" '{for (i = 2; i <= NF; i++) {split($i, a, "="); s[a[1]] += a[2]}}
+    END {printf "census:"; n = split("back classes functions members member-templates sfinae-trials constexpr-ahead aliases defaults", k, " ")
+         for (i = 1; i <= n; i++) printf " %s=%d", k[i], s[k[i]]; printf " failed=%d\n", failed}'

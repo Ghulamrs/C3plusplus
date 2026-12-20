@@ -1,0 +1,1 @@
+x86_64-linux  definitions cxx1 emits and clang emits only for a use - 2 names, `_ZN3BoxC1IdvEET_`, `_ZN3BoxC1IivEET_`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").

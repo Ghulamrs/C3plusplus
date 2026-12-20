@@ -1,0 +1,1 @@
+x86_64-windows  a closure named `$_N` by cxx1 where clang writes `<lambda_N>` - the numbering and spelling lambda.nonames records; every name over the closure differs by that alone (8 names).

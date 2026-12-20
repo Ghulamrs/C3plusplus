@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,7 @@ private:
     bool checkFold_ = false;        // -check=fold: each integer constant folded from the Ast and the typed tree (M6d S6)
     bool checkTemplates_ = false;   // -check=templates: a template body's replays held against its first read (M8.1)
     bool templateSubst_ = false;  // -templates=subst: M8.1-early's stand-in, off by default (Q6)
+    bool aggregates14_ = true;    // -aggregates=c++14, the default: a member initialiser leaves a class an aggregate
     bool dumpSsa_ = false, checkSsa_ = false;   // -dump=ssa and -check=ssa, M3-IR 3.10
     bool run_ = false;           // -run: the program run in the VM (M8.7)
     int runStatus_ = 0;
@@ -86,10 +88,18 @@ private:
 
     bool parseArguments(int argc, char **argv);
 
+    // A compile under -templates=subst is a trial first: what it prints is kept until the lowering has taken every body.
+    struct Trial {
+        std::string err, out;                  // what the trial would have printed, to stderr and to stdout
+        std::set<std::string> outsideMade;     // by symbol: the bodies made from a read that the lowering refused
+        bool other = false;                    // it failed some other way
+        bool settled = false;                  // the lowering took every body: printed, a trial no longer
+    };
     bool compile(const Job &job);
     // --health: cppparse's checks of one unit, its findings and functions added to the project's (M8.8)
     bool health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions,
                 std::vector<sema::HealthClass> &classes);
+    bool compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial);
 
     bool runJobs();
     unsigned threadCount() const;

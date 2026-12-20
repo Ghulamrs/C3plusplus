@@ -307,6 +307,19 @@ const Type *TypeTable::referenceTo(const Type *t) {
 // The index is kept in length_, which nothing else on a template parameter uses.
 // Interned like every other derived type, and the loop skips a qualified copy
 // for the same reason every loop here does, or `const T` comes back for `T`.
+bool TypeTable::isPackMember(const Type *t) {
+    return t != nullptr && t->kind() == Kind::TemplateParam && t->length() >= packMemberBase;
+}
+
+const Type *TypeTable::packMember(int param, std::size_t m) {
+    const std::pair<int, std::size_t> key(param, m);
+    const std::map<std::pair<int, std::size_t>, const Type *>::const_iterator found = packMembers_.find(key);
+    if (found != packMembers_.end()) return found->second;
+    const Type *made = templateParam(packMemberBase + static_cast<int>(packMembers_.size()));
+    packMembers_[key] = made;
+    return made;
+}
+
 const Type *TypeTable::templateParam(int index) {
     for (Type *d : derived_)
         if (!d->isConst() && d->kind() == Kind::TemplateParam &&

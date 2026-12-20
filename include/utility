@@ -12,6 +12,9 @@
 
 namespace std {
 
+// The tag of a map's element built from its key alone (`pair<const K, V>` below).
+enum __key_only_t { __key_only };
+
 // **`first` and `second` are public and that is the whole of the type.** The
 // constructors are here so a pair can be built in one expression; the copy and
 // the assignment are the compiler's, which is right because a pair owns nothing
@@ -50,6 +53,9 @@ struct pair<const T1, T2> {
     pair(const T1 &a, const T2 &b) : first(a), second(b) {}
     pair(const T1 &a, T2 &&b) : first(a), second(static_cast<T2 &&>(b)) {}
     pair(const pair<T1, T2> &p) : first(p.first), second(p.second) {}
+    // A map's element for a key alone, its mapped value value-initialised in place ([map.access]/1);
+    // the tag's reserved name keeps it from any program ([member.functions]/2).
+    pair(__key_only_t, const T1 &a) : first(a), second() {}
 
     const T1 first;
     T2 second;

@@ -19,7 +19,7 @@ Draft 2, 2026-10-22. One compiler with the best of cpp11, cppparse and compilerp
 ## 3. Language accepted
 - **R3.1** ISO/IEC 14882:2011 (C++11) complete on the C++03 base; `__cplusplus` is 201103L only when the C++11 suite passes.
 - **R3.2** C90 through the same front end (C layer first, C++ derived from it).
-- **R3.3** Anything not supported, and every C++14/17 feature, is refused by name with a suggested fix.
+- **R3.3** Anything not supported, and every C++14/17 feature, is refused by name with a suggested fix. One C++14 rule is the named exception (owner's decision, 2026-12-13): a class whose members write their own initialisers stays an aggregate a braced list initialises ([dcl.init.aggr]/1 as C++14 has it), behind `-aggregates=c++14`, on by default; `-aggregates=c++11` refuses that list naming the version.
 
 ## 4. Architecture
 - **R4.1** Stages: preprocessor → parser → typed AST → semantic checks → lowering → SSA IR → optimizer → target code → object or assembly.
@@ -33,7 +33,7 @@ Draft 2, 2026-10-22. One compiler with the best of cpp11, cppparse and compilerp
 - **R5.1** The compiler is written in C++11 only; checked with Visual Studio's `clang -std=c++11` until R5.2 holds, then by the compiler itself.
 - **R5.2** Self-hosting on target 1: stage 0 is built by cl, stage 1 by stage 0, stage 2 by stage 1, stage 3 by stage 2; stages 2 and 3 produce identical output. Stage 1 is built at -O0 first, then at -O2.
 - **R5.3** The compiler's source uses only headers its own library provides. Not available today, so replaced in the source: `<unordered_map>` by `<map>`, `<deque>` by `<vector>`, `<regex>` removed, `<mutex>`, `<atomic>` and `<thread>` behind one Win32 wrapper (R6.5).
-- **R5.4** C++14 rules are removed from the source: no struct with member initialisers is initialised as an aggregate (today `Op`, `Type::BaseSpec`).
+- **R5.4** C++14 rules are removed from the source: no struct with member initialisers is initialised as an aggregate (today `Op`, `Type::BaseSpec`). This binds the compiler's own source, which must build as C++11; the compiler still takes that list in programs it compiles, as R3.3's one named exception.
 - **R5.5** Every construct the compiler's source needs is supported on target 1 (today: rethrow `throw;`, `parser/Parser.cpp:1044`).
 - **R5.6** Self-hosting on targets 3 and 4 follows the target order; target 2 is never a host.
 
@@ -62,7 +62,7 @@ Draft 2, 2026-10-22. One compiler with the best of cpp11, cppparse and compilerp
 - **R9.5** The compiler builds with 0 errors and 0 warnings; each change is measured against R9.1-R9.4.
 
 ## 10. Not in scope
-C++14 and later (until R3.1 is met); an own debugger, runtime, CRT or Windows linker.
+C++14 and later (until R3.1 is met), apart from the one aggregate rule R3.3 names; an own debugger, runtime, CRT or Windows linker.
 
 ## Baseline (2026-10-22)
 cpp11 1.28 compiling its own 60 source files: 2 compile. First errors: 28 on the C++14 aggregate rule (R5.4), 29 on missing headers (R5.3: `<unordered_map>` 16, `<mutex>` 9, `<atomic>` 2, `<regex>` 1, `<deque>` 1), 1 to examine (`'LineFields' was not declared`).

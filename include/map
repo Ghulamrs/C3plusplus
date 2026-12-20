@@ -96,7 +96,7 @@ public:
 
     V &operator[](const K &k) {
         bool made;
-        __tree_link *n = tree_.insertUnique(value_type(k, V()), &made);
+        __tree_link *n = tree_.insertKey(k, &made);
         return tree_.nodeValue(n).second;
     }
 
@@ -108,6 +108,14 @@ public:
     }
     // `insert(std::make_pair(k, v))`: a `pair<K, V>`, which is not the element's `pair<const K, V>` (1.27).
     std::pair<iterator, bool> insert(const std::pair<K, V> &v) { return insert(value_type(v.first, v.second)); }
+    std::pair<iterator, bool> insert(value_type &&v) {
+        bool made;
+        __tree_link *n = tree_.insertUnique(std::move(v), &made);
+        return std::pair<iterator, bool>(iterator(n, tree_.end().link()), made);
+    }
+    template <class A, class B> std::pair<iterator, bool> emplace(A &&a, B &&b) {
+        return insert(value_type(std::forward<A>(a), std::forward<B>(b)));
+    }
     // A hint is where to start looking; the answer is where the element is.
     iterator insert(iterator, const value_type &v) { return insert(v).first; }
     iterator insert(iterator, const std::pair<K, V> &v) { return insert(v).first; }

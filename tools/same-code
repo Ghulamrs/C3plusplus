@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# One source through the compiler in the default mode and under -templates=subst, for each target and level: the two must
+# refuse alike, or emit the same code up to the order of functions. tests/subst.sh same runs it over every case and probe.
+#
+#   tools/same-code <cxx3> <source.cpp> [flags...]     prints one line a difference, "<name> <target> <level>: <what>"
+import collections, os, re, subprocess, sys, tempfile
+
+TARGETS = ('x86_64-linux', 'x86_64-windows')
+LEVELS = ('-O0', '-O2')
+STRING = re.compile(r'\.L\.str\.\d+|\$_L_str_\d+|\$SG\d+|__real@\w+|\.LC\d+|L_\.str\.\d+|l_\.str\.\d+')
+GNU_LABEL = re.compile(r'^("[^"]+"|[^\s.#;"][^\s]*):$')
+MASM_PROC = re.compile(r'^(\S+) PROC\b')
+
+def lines_of(path):
+    with open(path, errors='replace') as f:
+        return [STRING.sub('L#', l.rstrip()) for l in f]
+
+# Each function's instructions in order, by its name: a GNU label's lines to the next label, or a MASM PROC's to its ENDP.
+def functions(lines):
+    out, name = collections.defaultdict(list), None
+    for l in lines:
+        proc, label = MASM_PROC.match(l), GNU_LABEL.match(l)
+        if proc or label:
+            name = (proc or label).group(1)
+        elif l.endswith(' ENDP'):
+            name = None
+        elif name is not None and l[:1] in (' ', '\t') and not l.lstrip().startswith(('.', ';', '#')):
+            out[name].append(l)
+        elif name is not None and l.startswith(('.L', '$L')):
+            out[name].append(l)
+    return out
+
+def differs(a, b):
+    la, lb = lines_of(a), lines_of(b)
+    if la == lb:
+        return ''
+    if collections.Counter(la) != collections.Counter(lb):
+        return 'other lines'
+    fa, fb = functions(la), functions(lb)
+    apart = sorted(n for n in set(fa) | set(fb) if fa.get(n) != fb.get(n))
+    return 'the order within ' + apart[0] if apart else ''
+
+def notarget(source, target):
+    path = os.path.splitext(source)[0] + '.notarget'
+    return os.path.exists(path) and any(l.split()[:1] == [target] for l in open(path))
+
+def main():
+    exe, source, flags = sys.argv[1], sys.argv[2], sys.argv[3:]
+    name = os.path.splitext(os.path.basename(source))[0]
+    flags = [f for f in flags if f != '-templates=subst']
+    with tempfile.TemporaryDirectory() as tmp:
+        for target in TARGETS:
+            if notarget(source, target):
+                continue
+            for level in LEVELS:
+                rc = []
+                for mode, out in (([], 'd.s'), (['-templates=subst'], 's.s')):
+                    cmd = [exe, '-nologo', '-arch', target, level] + flags + mode + ['-S', source, '-o', os.path.join(tmp, out)]
+                    try:
+                        rc.append(subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120).returncode)
+                    except subprocess.TimeoutExpired:
+                        rc.append(-1)
+                what = ''
+                if (rc[0] == 0) != (rc[1] == 0):
+                    what = 'refused in one mode only (default %d, subst %d)' % (rc[0], rc[1])
+                elif rc[0] == 0:
+                    what = differs(os.path.join(tmp, 'd.s'), os.path.join(tmp, 's.s'))
+                if what:
+                    print('%s %s %s: %s' % (name, target, level, what))
+
+main()

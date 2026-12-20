@@ -1,0 +1,3 @@
+x86_64-linux  definitions cxx1 emits and clang emits only for a use - 6 names, `_ZL3top`, `_ZL4late` and 4 more: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+x86_64-windows  definitions cxx1 emits and clang emits only for a use - 6 names, `late`, `lowest` and 4 more: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+arm64-darwin  definitions cxx1 emits and clang emits only for a use - 6 names, `__ZL3top`, `__ZL4late` and 4 more: emission, not spelling (tests/open/names-register.txt, "Emission, not names").

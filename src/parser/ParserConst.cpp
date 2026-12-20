@@ -83,8 +83,9 @@ void Parser::refuseDeleted(const Signature &f, std::size_t pos) const {
     if (!f.deleted) return;
     const std::string name = f.owner.empty() ? f.name : f.owner + "::" + f.name;
     if (f.implicit)
-        src_.fail(pos, "'" + name + "' is deleted - the compiler would write it, and [class.copy] deletes "
-                       "it: a move written '= default', or a base or member whose own is deleted");
+        src_.fail(pos, "'" + name + "' is deleted - the compiler would write it, and [class.copy] or [class.union] "
+                       "deletes it: a move written '= default', a base or member whose own is deleted, or a "
+                       "union member whose class has its own");
     src_.fail(pos, "'" + name + "' is deleted - it was declared '= delete', and a deleted function "
                    "cannot be called, copied from or taken the address of");
 }

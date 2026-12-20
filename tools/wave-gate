@@ -260,7 +260,7 @@ N=${1:?usage: tools/wave-gate <name> [-n step,...=reason]... [-b linux,windows,m
 case $N in -*|*[!A-Za-z0-9_-]*) echo "wave-gate: <name> is letters, digits, - and _: it names a folder on each box" >&2; exit 2;; esac
 KEY=${CXX1_LINUX_KEY:-$HOME/Documents/Claude/myMorningWalk.pem}
 LINUX=${CXX1_LINUX:-ec2-user@52.202.164.123}
-WINDOWS=${WINDOWS_BOX:-windows}; WORK=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; REMOTE="$WORK\\$N"; WF=$(printf '%s' "$WORK" | tr '\\' '/')
+WINDOWS=${WINDOWS_BOX:-winride}; WORK=${CXX1_WINDOWS_WORK:-'C:\Users\GRA\work'}; REMOTE="$WORK\\$N"; WF=$(printf '%s' "$WORK" | tr '\\' '/')
 WINBASH=${CXX1_WINDOWS_BASH:-'C:\Program Files\Git\bin\bash.exe'}; WINPY=${CXX1_WINDOWS_PYTHON:-'C:\Program Files\Python312\python.exe'}
 OUT=${WAVEGATE_OUT:-$HOME/cxxopt-build/wave-gate}/$N
 MACDIR=${WAVEGATE_MAC:-$HOME/cxxopt-build}/$N

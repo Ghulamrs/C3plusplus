@@ -17,11 +17,6 @@ a difference not recorded, and prints every open one on every run; `grep -l 'OPE
 4. cxx1 accepts `p->~Base()` with Base a typedef of a base of *p's class; clang 19.1.5 refuses it ("destructor type
    'Base' (aka 'B') in object destruction expression does not match the type 'D'"), [class.dtor]/14. An over-acceptance:
    ssa-destructor-through-base   all three   clang refuses; the case's .expected cannot be clang's for that line.
-5. A parameter of type std::__fn_op (include/functional, an enumeration directly in std) mangles NSt7__fn_opE; Itanium
-   writes St7__fn_op. ssa-lambda-locals   x86_64-linux, arm64-darwin
-   < _ZNSt10__fn_modelIZL4giveRKSt6vectorISbIcEEE3$_1vJiEE6manageENSt7__fn_opEPv
-   > _ZNSt10__fn_modelIZL4giveRKSt6vectorISbIcEEE3$_0vJiEE6manageESt7__fn_opPv   (the closures' $_N differ beside it)
-   template-subst-atomic-guard   x86_64-linux, arm64-darwin   < ...ENSt12memory_orderE   > ...ESt12memory_order (8 names, m6dw87n)
 3. win-structure's unwind check: dispUnwindHelp 0 in a function whose try body cannot throw (8 faults):
    nested-parse-state -O2 ?tryHoldsALambda@@YAHXZ; ssa-ms-try -O0/-O2 ?nothingThrows@@YAHH@Z;
    ssa-try-catch -O0 ?quiet@@YAHH@Z - both spellings; tools/win-unwind-check: "not an 8-byte slot inside the frame".
@@ -44,3 +39,18 @@ ssa-pack-small-shapes, template-arg-unsigned-name: 6 cases) - what clang 19 writ
 r6n, 2026-11-15: clang on the Windows box reads include/ and lib/ as cxx1 does (tools/mangled-names), which ended the
 box-header class (77 rows at 458f8974); left of it: clang 19.1.5 crashes on anonymous-union-local and -namespace for
 arm64-apple-macos (.nonames rows; the Mac's clang compares them).
+7. Two local classes of one name in different blocks of one function (c65fabf2): Itanium writes the class as a
+   member of `build$N` and numbers its constructors after the signature, where clang writes `Z5buildiE5Piece_N`;
+   Microsoft's vftable is `??_7Piece@build$N@@6B@` beside clang's `?N??build@@YAHH@Z` scope. Each name is distinct,
+   so the program links and runs; only the spelling differs. Its RTTI names agree with clang's since the GitHub check.
+   local-class-same-name-blocks   x86_64-linux, arm64-darwin   < _ZTIN7build$25PieceE, _ZZ5buildiEN5PieceC1E_0v ...
+                                                                > _ZTIZ5buildiE5Piece_0 ...
+                                  x86_64-windows               < ??_7Piece@build$2@@6B@
+
+8. A local class of a function template's or member template's body, named inside a template argument (vector<Throw>
+   in Flow<E>::build<Fn>): Itanium writes the enclosing function once, its substitutions numbered with the whole
+   name's, where cxx1 spells that function with substitutions of its own, so a later back-reference points elsewhere;
+   Microsoft's back-references differ the same way. Each name is distinct, so the program links and runs.
+   template-subst-local-aggregate-push   x86_64-linux, arm64-darwin   < ...5buildI3OddEEvRKSt6vectorIS0_ET_RKS4_I6RegionEE5Throw...
+                                                                     > ...5buildI3OddEEvRKS_IS1_ET_RKS_I6RegionEE5Throw...
+                                         x86_64-windows               < and > differ in the back-references after Throw@?1???$build@

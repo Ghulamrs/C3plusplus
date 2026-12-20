@@ -816,10 +816,17 @@ void Parser::markUsed(const Signature *f) {
 void Parser::noteUsed(std::size_t i) {
     if (patternUses_) return;
     if (candidateUses_ != nullptr) { candidateUses_->push_back(i); return; }
+    if (usesSeen_ != nullptr && noteDepth_ == 0) usesSeen_->push_back(std::make_pair(currentFunction_, i));
+    if (unitUses_ != nullptr && noteDepth_ == 0) unitUses_->push_back(std::make_pair(madeBuilding_ != 0 ? std::string() : currentFunction_, i));
     lookup_.functions_[i].used = true;
     std::vector<std::size_t> later;
     later.swap(lookup_.functions_[i].deferredUses);
-    for (std::size_t k : later) noteUsed(k);
+    noteDepth_++;
+    for (std::size_t k : later) {
+        if (unitCascades_ != nullptr) unitCascades_->push_back(std::make_pair(i, k));
+        noteUsed(k);
+    }
+    noteDepth_--;
 }
 
 void Parser::requireConstInitialised(const Type *t, const std::string &name,
@@ -987,7 +994,7 @@ ExprPtr indexBytes(TypeTable &types, ExprPtr decayed, const Type *elem,
 // `S a[4];` where S has constructors - the default constructor once per
 // element, in a loop.
 const Parser::Signature *
-Parser::initializerListConstructor(const Type *cls, const Type **ilType) {
+Parser::initializerListConstructor(const Type *cls, const Type **ilType, const Init *in) {
     const std::vector<std::size_t> *set = lookup_.overloadsOf(constructorKey(cls->tag()));
     if (set == nullptr) return nullptr;
     for (std::size_t i = 0; i < set->size(); i++) {
@@ -998,11 +1005,24 @@ Parser::initializerListConstructor(const Type *cls, const Type **ilType) {
             p->templateName() == "initializer_list" &&
             (p->templateNamespace() == "std" ||
              p->templateNamespace() == "std::")) {
+            if (in != nullptr && !elementsConvert(p, *in)) return nullptr;
             if (ilType != nullptr) *ilType = c.params[0];
             return &c;
         }
     }
     return nullptr;
+}
+
+// [over.ics.list]/2: the initializer_list constructor is a candidate only where every element converts to its element
+// type; `std::string{"abc"}` goes on to the other constructors.
+bool Parser::elementsConvert(const Type *ilType, const Init &in) {
+    if (patternBody_ || ilType->templateArgs().empty()) return true;
+    const Type *elem = ilType->templateArgs()[0].type;
+    for (const Init &item : in.items)
+        if (!item.isList && item.value && item.value->type() != nullptr &&
+            overload_.rankArgument(overload_.ranked(*item.value), elem) == Rank::None)
+            return false;
+    return true;
 }
 
 // **A brace-init-list becomes a backing array and an initializer_list over
@@ -1026,38 +1046,39 @@ ExprPtr Parser::buildInitializerList(const Type *ilType, Init &in,
     const Type *innerIl = nullptr;
     const Signature *innerCtor = plainElem->isStructOrUnion()
         ? initializerListConstructor(plainElem, &innerIl) : nullptr;
+    // Through it where the element is braced; `{ std::vector<int>() }` copies its element in, as below.
+    bool everyBraced = true;
+    for (const Init &item : in.items) everyBraced = everyBraced && item.isList;
     ListBuilt record;     // each element's construction, for the SSA lowering (M3b.2)
-    if (innerCtor != nullptr) {
+    const auto throughList = [&](std::size_t i) {
         markUsed(innerCtor);
         const std::string sym = innerCtor->symbol;
         const Type *innerParam = innerCtor->params[0];
         const Type *elemPtr = types_.pointerTo(plainElem);
-        for (std::size_t i = 0; i < in.items.size(); i++) {
-            if (!in.items[i].isList)
-                src_.fail(in.items[i].pos, "this element is built from a braced "
-                          "list and this initialiser is not braced");
-            ListElement made;
-            made.first = static_cast<std::uint32_t>(i);
-            made.count = 1;
-            made.braced = made.list = true;
-            made.symbol = sym;
-            made.signature = types_.functionType(types_.get(Kind::Void), std::vector<const Type *>{ elemPtr, innerParam }, false);
-            record.elems.push_back(made);
-            ExprPtr list = buildInitializerList(innerIl, in.items[i], pos, into, flush);
-            ExprPtr arr(Var::local(bk, bkOff)); arr->setType(arrType);
-            ExprPtr idx(new Num(static_cast<long long>(i)));
-            idx->setType(types_.get(Kind::Int));
-            ExprPtr addr = arithmetic(BinOp::Add, decay(std::move(arr)),
-                                      std::move(idx), pos);
-            std::vector<ExprPtr> all;
-            all.push_back(std::move(addr));
-            all.push_back(std::move(list));
-            std::vector<const Type *> ps{ elemPtr, innerParam };
-            into.push_back(Effect{
-                completeCall(plainElem->tag(), sym, nullptr,
-                             types_.get(Kind::Void), ps, false, pos,
-                             std::move(all)), 0 });
-        }
+        ListElement made;
+        made.first = static_cast<std::uint32_t>(i);
+        made.count = 1;
+        made.braced = made.list = true;
+        made.symbol = sym;
+        made.signature = types_.functionType(types_.get(Kind::Void), std::vector<const Type *>{ elemPtr, innerParam }, false);
+        record.elems.push_back(made);
+        ExprPtr list = buildInitializerList(innerIl, in.items[i], pos, into, flush);
+        ExprPtr arr(Var::local(bk, bkOff)); arr->setType(arrType);
+        ExprPtr idx(new Num(static_cast<long long>(i)));
+        idx->setType(types_.get(Kind::Int));
+        ExprPtr addr = arithmetic(BinOp::Add, decay(std::move(arr)),
+                                  std::move(idx), pos);
+        std::vector<ExprPtr> all;
+        all.push_back(std::move(addr));
+        all.push_back(std::move(list));
+        std::vector<const Type *> ps{ elemPtr, innerParam };
+        into.push_back(Effect{
+            completeCall(plainElem->tag(), sym, nullptr,
+                         types_.get(Kind::Void), ps, false, pos,
+                         std::move(all)), 0 });
+    };
+    if (innerCtor != nullptr && everyBraced) {
+        for (std::size_t i = 0; i < in.items.size(); i++) throughList(i);
     } else if (plainElem->isStructOrUnion() && hasConstructors(plainElem->tag())) {
         // [dcl.init.list]/5: each element is copy-initialised from its initialiser, by a constructor.
         const Type *elemPtr = types_.pointerTo(plainElem);
@@ -1067,6 +1088,10 @@ ExprPtr Parser::buildInitializerList(const Type *ilType, Init &in,
             ListElement made;
             made.first = static_cast<std::uint32_t>(i);
             made.count = 1;
+            if (in.items[i].isList && innerCtor != nullptr && !in.items[i].items.empty()) {
+                throughList(i);
+                continue;
+            }
             if (in.items[i].isList) {
                 checkNotAbstract(plainElem, in.items[i].pos, "an element of this initializer_list would make");
                 std::vector<ExprPtr> args;
@@ -2247,9 +2272,6 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
                            bool constThis, RefQual refThis, Access access, bool inUnion,
                            bool isVirtual, bool isStatic, bool isPure,
                            VirtSpecifiers virt) {
-    if (inUnion)
-        src_.fail(d.pos, "a member function of a union is not supported yet");
-
     const Type *fn = d.type;
     checkOperatorDeclarable(d.name, fn->params(), true, d.pos);
     // `explicit operator bool()`: the keyword was read in the class body and reached no Signature,
@@ -2549,8 +2571,7 @@ bool Parser::packParameter(std::vector<const Type *> *types,
     if (pk == packs_.end()) return false;
 
     std::vector<const Type *> members = pk->second.types;
-    const bool pattern = members.size() == 1 &&
-                         members[0]->kind() == Kind::TemplateParam;
+    const bool pattern = pk->second.standsForItself();
     packExpanded_.insert(at_ + nameAt);
     at_ += n;
     for (std::size_t i = 0; i < members.size(); i++) members[i] = wrapPackMember(members[i], wrap);
@@ -2688,6 +2709,45 @@ std::vector<Kept> Parser::memberInitialisers(const std::string &tag,
     return out;
 }
 
+// A member a braced list leaves out takes its own initialiser, read where it was written, in its class's
+// scope - [dcl.init.aggr]/7 as C++14 has it. False where the member writes none.
+bool Parser::memberDefault(const Type *type, const Member &m, std::vector<Init> &kept) {
+    std::map<std::string, std::size_t>::const_iterator it = memberInit_.find(type->tag() + "::" + m.name);
+    if (it == memberInit_.end()) return false;
+    const std::size_t resume = at_;
+    std::vector<Local> outer;
+    outer.swap(locals_);
+    const Type *outerClass = currentClass_;
+    currentClass_ = type;
+    struct Restore {
+        Parser *p; std::size_t at; std::vector<Local> &locals; const Type *cls; std::vector<std::string> ns;
+        ~Restore() { p->at_ = at; p->locals_.swap(locals); p->currentClass_ = cls; p->namespaceStack_ = ns; }
+    } restore{ this, resume, outer, outerClass, namespaceStack_ };
+    namespaceStack_ = lookup_.classNamespacePath(type);
+    at_ = it->second;
+    kept.clear();
+    const std::size_t mark = syntaxTree_.size(), lo = peek().pos;
+    const bool braced = peek().is("{");
+    kept.push_back(parseInitialiser());
+    const syntax::NodeId node = braced ? noteParts(syntax::Kind::Other, "{}", lo, mark, lo)
+                                       : kept.back().value->syntax();
+    if (aggregateRecording_) {
+        aggregateRecord_.defaults.push_back(std::make_pair(MemberAt(type->unqualified()->id(), static_cast<std::uint32_t>(&m - type->members().data())), node));
+        aggregateDefaultNodes_.push_back(node);
+    }
+    return true;
+}
+
+bool Parser::holdsMemberDefault(const Type *t) const {
+    t = t->unqualified();
+    while (t->isArray()) t = t->pointee()->unqualified();
+    if (!t->isStructOrUnion() || t->tag().empty() || constructedClass(t)) return false;
+    if (hasMemberInitialiser(t->tag())) return true;
+    for (const Member &m : t->members())
+        if (m.declaredIn == nullptr && holdsMemberDefault(m.type)) return true;
+    return false;
+}
+
 bool Parser::memberInitialiser(const std::string &tag, const Type *type,
                                const Member &m, int thisSlot,
                                std::size_t pos, std::vector<Effect> &out) {
@@ -2779,15 +2839,19 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
         }
         if (built) {
             std::vector<ExprPtr> args;
+            const Type *ilType = nullptr;
             if (copyList) args.push_back(listTemporaryFrom(cls, in, true, pos));
-            else args = bracedInitArguments(cls, in, pos);
+            else args = bracedInitArguments(cls, in, pos, &ilType);
+            if (ilType != nullptr && !forCtor.empty())
+                memberLists_[forCtor + "|" + m.name + "|" + std::to_string(static_cast<std::uint32_t>(lo))] = std::make_pair(ilType, in.items.size());
             out.push_back(constructMember(tag, type, m, thisSlot, args, lo, false));     // keyed by the braces, as its entry is
         } else {
             const MemberRoot root = { thisSlot, type, &m };
             const MemberRoot *was = memberRoot_;
             memberRoot_ = &root;
             std::vector<InitStep> path;
-            emitInit(std::string(), path, m.type, in, out);
+            const ListBuilt made = emitRecordedInit(std::string(), path, m.type, in, out);
+            if (made.members) noteListBuilt(static_cast<std::uint32_t>(lo), made);
             memberRoot_ = was;
         }
         locals_.swap(outer);

@@ -33,3 +33,7 @@ winnames/
 # And the same for a sweep of the GNU spelling, which writes one .exe,
 # .out and .build per case exactly as winout does.
 gnuout/
+
+# Python's compiled caches are a machine's, never the tree's (tools/tracked-cache).
+__pycache__/
+*.pyc

@@ -1,9 +1,4 @@
-25 member-templates | '' has no '' and '', as members or as functions found by argument-dependent lookup, so a range-based
-1 | '' needs a pointer to a struct or union, not ''
-door class-members bodies=35062 read=35062 unread=0 shape=59
-door functions bodies=7607 read=7606 unread=1 shape=35
-door member-templates bodies=1505 read=1480 unread=25 shape=4
-door partial-members bodies=1784 read=1784 unread=0 shape=5
-shape Owned.h:8:20
-shape chrono:37:4
-shape memory:98:49
+door class-members bodies=36852 read=36852 unread=0 shape=0
+door functions bodies=8595 read=8595 unread=0 shape=0
+door member-templates bodies=1916 read=1916 unread=0 shape=0
+door partial-members bodies=1902 read=1902 unread=0 shape=1

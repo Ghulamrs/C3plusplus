@@ -31,7 +31,7 @@ WHICH=${1:-all}
 [ "$WHICH" = wave ] && { shift; exec "$ROOT/tools/wave-gate" "$@"; }
 KEY=${CXX1_LINUX_KEY:-$HOME/Documents/Claude/myMorningWalk.pem}
 LINUX=${CXX1_LINUX:-ec2-user@52.202.164.123}
-WINDOWS=${WINDOWS_BOX:-windows}
+WINDOWS=${WINDOWS_BOX:-winride}
 # The Windows box's own folder for this leg, and the spellings its cases go through: the GRA box keeps
 # C:\Users\GRA\work and both spellings; zeeshan (2026-10-25) is H:\Claude and the MASM spelling alone - the
 # project's masm and LINK, no clang. WIN_WORK_FWD is the same folder for scp, which eats backslashes.

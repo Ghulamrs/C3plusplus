@@ -1,5 +1,5 @@
-// R5 (m8r5e77): a by-value parameter of a class with a destructor in a made function-template body - make_pair's
-// `T1 a, T2 b` given classes (utility:78): its slot, its copy on to a callee, its destruction (Itanium: the caller's).
+// R5: a by-value parameter of a class with a destructor, passed by address on Itanium and held as a reference there,
+// made from the read; on Itanium the caller destroys it, on Microsoft the callee (make_pair's shape).
 #define LF_BALANCE_ONLY
 #include "lifetime.h"
 

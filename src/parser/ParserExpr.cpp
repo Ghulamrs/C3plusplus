@@ -312,7 +312,9 @@ ExprPtr Parser::staticCast(std::size_t pos) {
     if (patternBody_ && (dependentType(to) || dependentOperand(v->type()))) {
         if (to->isPointer() && v->type() != nullptr && v->type()->isPointer())     // downcastPointer's slot, if bound to one
             logFrame('C', to, 0, frameSize_, 0, nullptr, false, 0, v->type());
-        return zeroOf(to);
+        auto z = zeroOf(to);
+        if (!dependentType(to) && to->isArithmetic()) z->setType(to->unqualified());     // `static_cast<long long>(t)`: of its written type
+        return z;
     }
 
     if (to->isReference()) {
@@ -705,6 +707,8 @@ ExprPtr Parser::functionalCast(const Type *to, std::size_t pos) {
     }();
     r->setDeclCategory(Expr::Category::Prvalue);
     ExprPtr made = noteCast(std::move(r), to->isVoid() ? to : types_.withoutConst(to), to->describe(), pos, operand, more);
+    if (patternBody_ && dependentType(to) && !empty && made && made->syntax().valid())
+        logFrame('P', nullptr, 0, frameSize_, static_cast<int>(made->syntax().v));     // `To(x)`: the replay's temporary, if bound to a class
     // `T()` of a scalar is a zero ([dcl.init]/8), recorded as folded so the typed tree tells it from an operand unnoted.
     if (empty && made && made->syntax().valid() && to->isScalar()) keywordValues_[made->syntax().v] = std::make_pair(0LL, types_.withoutConst(to));
     return made;
@@ -810,10 +814,10 @@ bool Parser::atBareFunctionArgument() const {
 // [basic.lookup.unqual]/8: a member function named bare in a member is the class's before the namespace's.
 ExprPtr Parser::memberFunctionByName(const std::string &name, std::size_t pos) {
     if (boundValueParams_.count(name) != 0) return nullptr;
-    const Type *roots[2] = { currentClass_ != nullptr ? currentClass_
+    const Type *roots[3] = { currentClass_ != nullptr ? currentClass_
                                                       : classStack_.empty() ? nullptr
                                                                             : classStack_.back(),
-                             lambdaScope() };
+                             lambdaScope(), localOuterClass_ };
     for (const Type *root : roots)
         for (const Type *c = root; c != nullptr; c = c->base()) {
             const std::vector<std::size_t> *set =
@@ -1141,7 +1145,16 @@ ExprPtr Parser::primary(Program *program) {
     const bool scoped = dependentScopeEnd_ == at_ ||
                         (head + 1 < k && tokens_[head + 1].is("::") && boundTypeParams_.count(tokens_[head].text) != 0);
     if (k < at_ && tokens_[k].is("(") && (argGen_ != gen || dynamic_cast<const Call *>(r.get()) != nullptr)) {
-        std::vector<syntax::NodeId> call(1, syntaxTree_.add(syntax::Kind::Name, name, pos));
+        // A dependent explicit-argument call's written list (noteExplicitArgs), placed where templateCall places what it resolves.
+        auto written = explicitAt_.end();
+        for (std::size_t j = start; patternBody_ && argGen_ != gen && j < k && written == explicitAt_.end(); j++)
+            if (tokens_[j].is("<")) {
+                written = explicitAt_.find(j);
+                if (written == explicitAt_.end()) break;
+            }
+        const std::size_t namedAt = written != explicitAt_.end() ? tokens_[written->first - 1].pos : pos;
+        std::vector<syntax::NodeId> call(1, syntaxTree_.add(syntax::Kind::Name, name, namedAt));
+        if (written != explicitAt_.end()) explicitArgs_[call[0].v] = written->second;
         noteCallee(call[0], r.get());
         const bool unqualified = argGen_ != gen && argsDependent_ && name.find("::") == std::string::npos;
         markReadName(call[0], r ? r->type() : nullptr, tokens_[start].is("typename"), scoped || unqualified);
@@ -1159,7 +1172,9 @@ ExprPtr Parser::primary(Program *program) {
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
         if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
-        return note(std::move(r), syntax::Kind::Call, "", tokens_[k].pos, call);
+        r = note(std::move(r), syntax::Kind::Call, "", written != explicitAt_.end() ? namedAt : tokens_[k].pos, call);
+        if (patternBody_ && unqualified) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(r).v));
+        return r;
     }
     // `T{a, b}`: a call `{}` of the class, its parts the list's values - only where no value is itself a braced list.
     if (k < at_ && tokens_[k].is("{") && temporaryOf(r.get()).what == Resolved::Temporary && flatBraces(k)) {
@@ -1184,6 +1199,9 @@ ExprPtr Parser::primary(Program *program) {
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
+    const auto valued = patternBody_ && waited == waitedScope_.end() && syn(r).valid() && scopedStatics_.count(syn(r).v) == 0 ? waitedScope_.find(k - 1)
+                                                                                                                              : waitedScope_.end();
+    if (valued != waitedScope_.end() && k - 1 == at_ - 1) scopedStatics_[syn(r).v] = valued->second;     // `T::e` over a type parameter
     pendingScoped_.first = nullptr;
     return r;
 }
@@ -1492,7 +1510,8 @@ ExprPtr Parser::primaryNode(Program *program) {
     if (atUserDefinedLiteral()) return userDefinedLiteral(program);
 
     if (peek().kind == TokenKind::Str) {
-        std::string label = ".L.str." + std::to_string(stringLabel()++);
+        const bool pattern = &stringLabel() == &patternStrings_;
+        std::string label = (pattern ? ".L.pstr." : ".L.str.") + std::to_string(stringLabel()++);
         std::string text = peek().text;
         at_++;
 
@@ -1542,6 +1561,7 @@ ExprPtr Parser::primaryNode(Program *program) {
         for (int k = 0; k < width; k++) bytes.push_back('\0');
 
         program->module.data.strings.push_back(StringLit{ label, bytes, width });
+        if (pattern) patternLiterals_[label] = StringLit{ label, bytes, width };
         ExprPtr n(new StrLit(label, text));
         // const char[N] in C++, char[N] in C: the dialect's.
         n->setType(types_.arrayOf(rules().stringLiteralElement(elem),
@@ -2052,6 +2072,7 @@ ExprPtr Parser::primaryNode(Program *program) {
              c != nullptr; c = c->enclosing())
             staticScopes.push_back(c);
         staticScopes.push_back(lambdaScope());
+        for (const Type *c = localOuterClass_; c != nullptr; c = c->enclosing()) staticScopes.push_back(c);   // then a local class's enclosing class
         for (const Type *staticScope : staticScopes) {
             if (l != nullptr || g != nullptr) break;
             if (staticScope == nullptr) continue;
@@ -2100,11 +2121,12 @@ ExprPtr Parser::primaryNode(Program *program) {
         const bool inherited = memberOwner != nullptr && name != localOf(memberOwner->tag());
         // **A static member called by its bare name, from inside the class.**
         // [class.static]/1 makes it `C::f(...)` and not `this->f(...)`: the
-        // object is not merely unused, it is absent.
-        if (peekAt(1).is("(") && !callsThroughObject && currentClass_ != nullptr &&
+        // object is not merely unused, it is absent, and in the body the class is the one being declared.
+        const Type *inClass = currentClass_ != nullptr ? currentClass_ : classStack_.empty() ? nullptr : classStack_.back();
+        if (peekAt(1).is("(") && !callsThroughObject && inClass != nullptr &&
             l == nullptr && g == nullptr) {
             std::string key;
-            const Type *roots[2] = { currentClass_, lambdaScope() };
+            const Type *roots[3] = { inClass, lambdaScope(), localOuterClass_ };
             for (const Type *root : roots)
                 for (const Type *c = root; c != nullptr && key.empty(); c = c->base())
                     if (hasStaticMemberNamed(c->tag() + "::" + name))
@@ -3067,6 +3089,12 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
             // `o.f()` over a dependent `o`: the replay's slot for a class it returns, if bound to one (R5-c, layFrame's 'M').
             if (patternBody_ && st.unlaid && st.operand.valid() && syntaxTree_.node(st.operand).kind == syntax::Kind::Member)
                 logFrame('M', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
+            if (patternBody_ && argsDependent_ && argGen_ != st.argGen) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
+            else if (patternBody_ && argGen_ != st.argGen && st.operand.valid() &&
+                     (syntaxTree_.node(st.operand).kind == syntax::Kind::Name ||
+                      (syntaxTree_.node(st.operand).kind == syntax::Kind::Unary && syntaxTree_.text(st.operand) == "*")) &&
+                     dependentOperand(n->type()))     // `fp(x)`, `(*p)(x)` of a dependent callee: the replay's slots by it
+                logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
             return n;
         }
         case syntax::Kind::Subscript:
@@ -3084,7 +3112,9 @@ ExprPtr Parser::notePostfix(ExprPtr n, PostfixStep &st) {
                     std::vector<syntax::NodeId> call(1, syntaxTree_.add(syntax::Kind::Member, st.text, st.pos, kids));
                     noteCallee(call[0], n.get());
                     call.insert(call.end(), callArgs_.begin(), callArgs_.end());
-                    return note(std::move(n), syntax::Kind::Call, "", tokens_[j].pos, call);
+                    n = note(std::move(n), syntax::Kind::Call, "", tokens_[j].pos, call);
+                    if (patternBody_ && argsDependent_) logFrame('I', nullptr, 0, frameSize_, static_cast<int>(syn(n).v));
+                    return n;
                 }
             }
             return note(std::move(n), syntax::Kind::Member, st.text, st.pos, kids);
@@ -3235,6 +3265,7 @@ ExprPtr Parser::postfix() {
                                    "one too - [over.ref] applies it again each "
                                    "time, so this never reaches a pointer");
                 std::vector<ExprPtr> args;
+                argsDependent_ = false;     // no arguments: not the last call's
                 const Type *objectType = n->type();
                 n = memberCallWith(std::move(n), objectType, "operator->", pos,
                                    std::move(args));
@@ -3479,7 +3510,8 @@ ExprPtr Parser::noteKeywordForm(syntax::Kind kind, KeywordForm f) {
         if (const Num *folded = dynamic_cast<const Num *>(f.e.get()))
             keywordValues_[f.e->syntax().v] = std::make_pair(folded->value(), folded->type());
     if (kind == syntax::Kind::Sizeof && pendingSizeof_ != nullptr) sizeofTypes_[f.e->syntax().v] = pendingSizeof_;
-    if (kind == syntax::Kind::Sizeof) pendingSizeof_ = nullptr;
+    if (kind == syntax::Kind::Sizeof && pendingPackSized_) packSized_.insert(f.e->syntax().v);
+    if (kind == syntax::Kind::Sizeof) pendingSizeof_ = nullptr, pendingPackSized_ = false;
     if (kind == syntax::Kind::Cast) noteTemporarySlot(f.e.get());    // `static_cast<T>(v)` through T's converting constructor
     // A named cast to a scalar or a class is the conversion it names; one to a reference is a glvalue, left unrecorded.
     // A member pointer's operand is often `&C::m`, so only a reference type-id, `&>`, leaves one unrecorded.
@@ -3569,6 +3601,7 @@ ExprPtr Parser::unaryNode() {
     if (consume("!")) {
         ExprPtr v = castExpr();
         unaryOperand_ = syn(v);
+        if (unaryOperand_.valid() && dependentOperand(v->type(), false)) scopedChecks_[unaryOperand_.v] = types_.get(Kind::Bool);     // as contextualScalar
         if (ExprPtr call = overloadedUnary("!", v, pos)) return call;
         v = decay(std::move(v));
         v = contextualScalar(std::move(v), pos, "'!'");
@@ -3747,6 +3780,9 @@ ExprPtr Parser::unaryNode() {
             src_.fail(peek().pos, "'" + peek().text + "' is not a parameter "
                                   "pack");
         const long long n = static_cast<long long>(pack->second.types.size());
+        // A read for one length of the pack counts its members; a pattern's one stand-in is no count.
+        pendingPackSized_ = patternBody_;
+        for (const Type *m : pack->second.types) pendingPackSized_ = pendingPackSized_ && (TypeTable::isPackMember(m) || !dependentType(m));
         at_++;
         expect(")");
         (void)spos;
@@ -3851,4 +3887,15 @@ const Type *Parser::literalType(const Token &t) const {
 const Type *Parser::literalType(syntax::NodeId id) const {
     const std::unordered_map<std::uint32_t, LiteralRead>::const_iterator at = literalTokens_.find(id.v);
     return at != literalTokens_.end() && at->second.token.kind == TokenKind::Num ? literalType(at->second.token) : nullptr;
+}
+
+// A pattern's string a made body types (M8.2): a label of the unit's for that body, as its replay's read would give it, the bytes
+// put in the program under it once.
+const std::string &Parser::madeString(const std::string &label, const std::string &body) {
+    const std::map<std::string, std::string>::const_iterator m = madeLabels_.find(body + "|" + label);
+    if (m != madeLabels_.end()) return m->second;
+    StringLit lit = patternLiterals_.at(label);
+    lit.label = ".L.str." + std::to_string(strings_++);
+    if (current_ != nullptr) current_->module.data.strings.push_back(lit);
+    return madeLabels_[body + "|" + label] = lit.label;
 }

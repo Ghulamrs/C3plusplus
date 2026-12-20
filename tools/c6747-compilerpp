@@ -19,7 +19,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ROUNDS=${1:-1}
 KEY=${CXX1_LINUX_KEY:-$HOME/Documents/Claude/myMorningWalk.pem}
 LINUX=${CXX1_LINUX:-ec2-user@52.202.164.123}
-WINDOWS=${WINDOWS_BOX:-windows}
+WINDOWS=${WINDOWS_BOX:-winride}
 COMPILERPP=${COMPILERPP:-$ROOT/../Compiler++}
 # **The C6000 does not run on the Mac**: cpp11's object is built on the Windows box by its cxx3 and the ASM6x built
 # there from source, and the clang reference is g++'s, on the Linux box. The Mac writes the harness and carries files.

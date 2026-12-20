@@ -1,0 +1,8 @@
+#!/bin/sh
+# A compiled Python cache is a machine's, not the tree's: none is tracked. Outside a git checkout there is nothing to ask.
+#   tools/tracked-cache --check
+cd "$(dirname "$0")/.." || exit 2
+found=$(git ls-files 2>/dev/null | grep -E '(^|/)__pycache__/|\.py[co]$')
+[ -z "$found" ] && exit 0
+printf '%s\n' "$found" | sed 's/^/tracked cache file: /'
+exit 1

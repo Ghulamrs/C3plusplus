@@ -1,0 +1,3 @@
+x86_64-linux  OPEN, owed: a real difference, tests/open/names-register.txt #7 - two local classes of one name in different blocks are spelt as members of build$N, not as clang's numbered local names (GitHub Windows check, 2026-12-13)
+x86_64-windows  OPEN, owed: a real difference, tests/open/names-register.txt #7 - two local classes of one name in different blocks are spelt as members of build$N, not as clang's numbered local names (GitHub Windows check, 2026-12-13)
+arm64-darwin  OPEN, owed: a real difference, tests/open/names-register.txt #7 - two local classes of one name in different blocks are spelt as members of build$N, not as clang's numbered local names (GitHub Windows check, 2026-12-13)

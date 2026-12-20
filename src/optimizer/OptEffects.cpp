@@ -63,8 +63,8 @@ RegSet wideOf(const MInst &i, const Effects &e) {
     for (const MOperand *o : {&i.a, &i.b}) {
         const bool destination = o == (i.operands == 1 ? &i.a : &i.b) && writesOnly;
         if (gpr(*o) && !destination) (o->reg.width <= 4 ? narrow : wide) |= bit(o->reg.id);
-        else if (o->kind == MOperand::Memory && o->reg.id >= 0) wide |= bit(o->reg.id);
-        if (o->indexed()) wide |= bit(o->index.id);
+        else if (o->kind == MOperand::Memory && o->reg.id >= 0 && o->reg.id < kPhysical) wide |= bit(o->reg.id);
+        if (o->indexed() && o->index.id < kPhysical) wide |= bit(o->index.id);  // a pseudo is no bit
     }
     return e.reads & ~(narrow & ~wide);
 }

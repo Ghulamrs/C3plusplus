@@ -1218,7 +1218,10 @@ const Type *Parser::assignCallType(const Type *cls, const Signature &op) {
 // `n = value` once both are read - by the class's `operator=` where it has one, else by bytes. Also
 // what `Base::operator=(o)` in a member of a derived class is, on the base subobject (M1 L8).
 ExprPtr Parser::assignValue(ExprPtr n, ExprPtr value, std::size_t pos, bool *bytes) {
-    if (dependentOperand(n->type()) || dependentOperand(value->type())) return zeroOf(dependentResult());
+    if (dependentOperand(n->type()) || dependentOperand(value->type())) {     // `d = 2` with d a scoped enumeration: Typer::scopedCheck
+        if (value->syntax().valid() && n->type() != nullptr && !n->type()->isReference()) scopedChecks_[value->syntax().v] = n->type()->unqualified();
+        return zeroOf(dependentResult());
+    }
     const Type *to = n->type();
     // **`t = 5` where the class declares an `operator=` that takes an int.**
     if (to->unqualified()->isStructOrUnion() && value->type() != nullptr &&

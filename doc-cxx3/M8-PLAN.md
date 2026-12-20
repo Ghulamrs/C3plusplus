@@ -17313,3 +17313,107 @@ the 11's). Probe template-subst-valueinit-dtor (map<string, Pt/Raw>, a Two<Key, 
 .expected; -check frame/made equal. subst.sh's one failure (class-members shape 19 > 14, functions 61 > 60, valueinit-arg.cpp:24:30)
 is REF's too (REF 0b0ceba8 subst.sh, same three lines) - the base's, not re-recorded. EXCLUSIONS ParserExprCall.cpp 703 -> 705.
 Owed to Windows: names.sh and clang's .expected for template-subst-valueinit-dtor.
+
+## R5 by Claude Duet: 27 commits on m6d-w89, reviewed and mended (C3plusplus-duet c3-on-w89, 2026-12-11 to 2026-12-13)
+
+Base m6d-w89 4193650e. The review's #4-#21 and #23-#31: b040d2ac, 2bb408e5, d3e52f7c, 30c369e9, 75ed7b36, 3f2a36e3,
+6301ecaa, 174fa5d7, a880d39a, 49546c17, 05be0bcf, c53ff044, 559c837f, a7857745, 09229dca, 93870b28, 5221c8ae, 5ef6c4da;
+after the rebase (a46011f9) a9ee5cb1, adf9ac58, bdd19cc9, 928d3bb2, cca0ed3d, e21a98d0, 6d82d3f3, 570d84dd, fb68a906. Each
+makes one more shape from the read, as this tree's own R5 lanes do; each commit's message holds its gates, and the working
+notes hold the Windows census commit by commit under the old sum (2,569 -> 725; 625 at the rebase). The sum was wrong until
+4997aee3 (see M6-PLAN's entry of 2026-12-13): the honest figures are 3,077 at w89's start, 706 at 4997aee3, 747 at f46c9157
+and 1,241 at the mending's tip (6a9f6e96's +528). Fable 5.2's findings on this work were F6 (ceilings raised: back to the
+base's 59 shapes and 18 unread in 13 reasons), F7 (counts in place of equality, cca0ed3d's parser re-read and magic keys,
+reused frame-log fields, flag parameters: 8319ae18, eba410f0) and F10 (adf9ac58's expected output: 6a9f6e96); the mending's
+commits and gates are in M6-PLAN's entry. Owed: the subst cases' run on the Windows box beyond the GitHub check, names.sh.
+
+## R5 by Claude Duet: the approval review's mending (C3plusplus-duet c3-on-w89, 2026-12-13)
+
+Fable 5.2's approval review approved 33 of 36 corrections (91.7%). The mending is in M6-PLAN's entry of the same date:
+bc740bd6, f7e026d2, 9c6d6782, 4354048e (the cases ceiling 59 -> 38 shapes, self 3 -> 1), 73e37809, a72b09ba.
+cca0ed3d's read of a pack template's body per pack length stays until M8.4's pack expansion, and the template check now
+compares against it.
+
+## R5 by Claude Duet: Windows fallbacks after the approval review (C3plusplus-duet c3-on-w89, 2026-12-13 to 2026-12-14)
+
+39 commits, 16699d2a to b242c5bc, each one more shape made from the read with its own case and its gates in its message.
+13faaef3 drops 6a9f6e96's pair<const K, V> constructor from the key alone, as asked. The Windows census (census-safe.sh,
+back=) goes 1,241 at the mending's tip, 1,217 at 16699d2a, 890 at 13faaef3, 718 at 0984234d, 629 at 9d8a9a71, 495 at
+23b8ef7a, 493 at 7df97d43 and 431 at b242c5bc (members 250, functions 129, member templates 47, defaults 4, constexpr
+ahead 1). Every step keeps check mode clean (no made body differs from the replay's) and the replay sweep (REF_FLAGS=""
+against -templates=subst on one binary) at the same content set. Left: functional's explicit-argument pack calls (M8.4),
+vector's placement new of classes with destructors, unordered_set's iterator conversion for operator!= (patch
+cast-temporary-wip-2026-12-13.diff), made calls that fill default arguments (unordered_map's V()), OptCore.h:273's
+conditional with class temporaries in both arms, and about twenty single shapes.
+
+## R5 by Claude Duet: Windows fallbacks after the four mended fixes (C3plusplus-duet c3-on-w89, from 2026-12-15)
+
+From af1e475e, each commit one more shape made from the read, with its own case, its subst-made.list count and its
+gates in its message. The Windows census (census-safe.sh, back=): 443 at af1e475e, 427 at 1f2dff2c (a const lvalue's
+copy past a constructor template), 396 at cccbde6e (a value-initialised `new T()` of a class), 386 at 7822cf5d (a
+`sizeof(T)` beside a static the class folds from it, deque's block size, folded again under the binding), 366 at 7df0b10f
+(an `auto` local from `*p`, `p[i]` or `std::move` of one whose element is a scalar, sort's pivot and swap), 351 at e6280094
+(`a[i] == b[i]` over a class's operator[] giving a scalar, vector's `==` and `<`), 348 at 038fa0a4 (an operator over a class
+member of another template than its object's, pair's `a.first < b.first` over strings; a pair of pairs stays the replay's),
+342 at 52b5aeaa (a `switch` over no template parameter, each label a literal or an enumerator the read folds, floatingArith
+and floatingCompare; a label over a parameter, `sizeof(T)` or `T(x)`, stays the replay's), 329 at d2a7c81b (`C<T>()` of a
+class no constructor builds, its temporary the zeroed bytes, sort's and stable_sort's `__sort_less<T>()`), 329 at 953feb91
+(`true`, `false` and `nullptr` passed as prvalues to a class temporary, `found(a[0], true)`; the gain is in the suite only),
+329 at 19ad4936 (`C(x)` cast to a class another template's member names, its temporary built by the constructor the read
+picks; the gain is in the suite only), 304 at the next (a prvalue of another class converted by `C(const D &)`, its constructor
+templates made first: `at != t_.end()`, `const_iterator at = t_.find(k)` and `const_iterator(t_.insertNew(k))`, unordered_set's
+insert), 274 at the next (a node's `: value(v)` copying a `pair<const K, V>`, pair's constructor from `pair<K, V>` ranked
+as a loser with its templates made), 258 at the next (a class over a pack read again for each pack length its
+specializations ask, its members forwarding the pack to a function object through `*p` or through a function pointer held in
+a local, a parameter or a data member: std::function's model and its call, scalars only; a function object through `*`
+returning a class stays the replay's. A pack member's declaration read by plain -check=templates is its pattern, so the
+case's class-members and partial-members shapes are recorded at 5 and 1; under -templates=subst the read per length matches), 241 at the next (`std::forward<A>(x)` over an A that is a reference
+to a class, an lvalue returned as `std::move`'s xvalue is: the deduced call made, its reference binding the local), 222 at the next (a call through a
+function pointer whose parameters are references, to a class or not: std::function's model and its call over `const C &` and `C &`;
+a class taken by value stays the replay's, which copies it into a slot of its own), 198 at the next (that class by value made as
+well where it has no destructor: the read logs its dependent call, and the copy's slot is laid where the replay's completeCall lays it), 173 at
+the next (a lambda behind std::function taking such a class by value made as well: its call through `*` lays the copies after any
+returned class's slot, as the replay does; a class's prvalue argument stays the replay's, which lays its temporary first), 165 at the
+next (a `?:` whose arms are values of one class with no destructor and a trivial copy made as well: such an arm's temporary needs no
+guard, and `C()` of a class the read knew types as that class), 141 at the
+next (`T()` of a class whose constructor takes defaults made as well: those defaults are read once, as `T()` reads them, and each
+made body lays their temporaries before the argument's own; a constructor of a template keeps the replay), 141 at the
+next (a range-based for over a dependent named range whose class gives member begin and end
+returning pointers is made from the read: its iterator slots are typed under the binding and the
+loop calls the class's own begin and end; ADL ends, class iterators and prvalue ranges keep the replay), 141 at the
+next (a range-based for over a library class in a read: the held class is made and the read
+made again, the last call's argument flag is no longer read, no class is made over the read's own
+local class, and a read made again names its local class anew), 141 at the
+next (a class written inside a member template's body with data members alone is made under
+the binding as the instance's own local class, and the replay beside it takes that class), 141 at the
+next (the made member body is laid out under the binding its walk extended with the local classes
+it made, so a range-based for over a container of such a class types its ends), 141 at the
+next (a braced temporary of a plain class of scalar members, each value of its member's own
+type, is made from the read as the parser's plain temporary; a conversion that could narrow keeps
+the replay), 141 at the
+next (a class local copy-initialised from a call's prvalue of its own trivially copied class, the
+call dependent, is the call's result, the read's guess at its constructor dropped), 141 at the
+next (an `auto` or `const auto` local initialised from a member call on an object of a fixed
+class takes that call's return type as the binding chooses it, and a read frame's local is typed
+from its own `var` node, never from a same-named local of another body), 141 at the
+next (a dependent-name call of a member over a built-in operator on such a local's member,
+`add(pad->second * key.weight)`, types its argument: the local's name takes its type from its
+initialiser and its `->` the operator-> the body's walk chose), 141 at the
+next (a dependent-name call of a member from a non-const member body, where every member of
+that name is const, ranks them over the arguments alone, the implied object binding each alike), 141 at the
+next (a class local assigned a value-initialised prvalue of its own non-dependent class,
+`cur = Block();`, takes it by the class's move assignment), 141 at the
+next (a member of a subscript's element the walk chose, `costOf(s[k].ins)`, passed as an
+lvalue of the member's type), 141 at the
+next (a local of a non-dependent class from an ADL-only call returning that class by value,
+`const Control c = controlOf(s[k].ins)`, is the call's result, with no constructor record), 141 at the
+next (a class local assigned that call's class result, `d = controlOf(s[k].ins)`, takes it by
+the class's move assignment once the call is chosen), 141 at the
+next (a member call on a bound object's public data member, `e.dir.begins()` through
+`const E &e = s[k]`, the local bound to the element and not copied), 141 at the
+next (an operator over a class data member of an element or a call's result, `s[j].label == c.target`,
+replayed: the walk chose no operator for it, and the made body reached the lowering untyped), 141 at the
+next (a member call on a data member of an element, `s[k].dir.ends()`, once `s[k]` is chosen,
+returning a scalar or void), 140 at the
+next (an operator over a class data member of an element or a call's result, `s[j].label == c.target`,
+chosen once `s[j]` is; its operand typed after the walk).

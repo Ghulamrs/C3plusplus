@@ -310,13 +310,15 @@ bool MasmSpelling::structuredIns(const std::string &m, const char *masmName, int
 
 void MasmSpelling::ins(const std::string &m) {
     afterCall_ = false;
-    const opt::Opcode &r = masmRow(m).row();
+    const opt::OpId id = masmRow(m);
+    const opt::Opcode &r = id.row();
     if (structuredIns(m, r.masm, r.masmWidth, nullptr, nullptr)) return;
     o_ += "  "; o_ += r.masm; o_ += '\n';
 }
 
 void MasmSpelling::ins(const std::string &m, const Op &a) {
-    const opt::Opcode &r = masmRow(m).row();
+    const opt::OpId id = masmRow(m);
+    const opt::Opcode &r = id.row();
     afterCall_ = r.kind == opt::Opcode::Call;
     if (structuredIns(m, r.masm, r.masmWidth, &a, nullptr)) return;
     Rendered x = render(a);
@@ -402,8 +404,9 @@ void MasmSpelling::defLabel(const std::string &l) {
     pending_ = mangle(l);
 }
 
-// `mergeable` is what a COMDAT would be told, and ml64 has no directive that
-// reaches the COMDAT bit - see CoffSpelling, which exists for that reason.
+// `mergeable` is what a COMDAT would be told, and ml64 has no directive that reaches the COMDAT bit (CoffSpelling
+// exists for that reason): there such a function stays its object's own, as every object that uses it defines it,
+// and one exported would be defined twice at the link, std::exception's members by this object and by the CRT.
 void MasmSpelling::functionBegin(const std::string &name, bool exported,
                                  bool mergeable) {
     inFunction_ = true;
@@ -411,7 +414,7 @@ void MasmSpelling::functionBegin(const std::string &name, bool exported,
     lastLocFile_ = lastLocLine_ = 0;
     linesRun_.clear();
     defined_.insert(name);
-    if (exported) exported_.insert(name);
+    if (exported && (comdat_ || !mergeable)) exported_.insert(name);
     flushPending();
     closeDataBlock();
     if (seg_ != Code) { o_ += "\n.CODE\n"; seg_ = Code; }
@@ -739,10 +742,12 @@ void MasmCodeGen::writeDebug(const std::vector<DwarfFunction> &fns,
 
 void MasmSpelling::globl(const std::string &name) { exported_.insert(name); }
 
-// A function's own name, or a second label in it, is covered by the COMDAT
-// functionBegin opened.
+// A function's own name, or a second label in it, is covered by the COMDAT functionBegin opened. With no COMDAT
+// (ml64) a read-only object, a vftable say, stays its object's own as a mergeable function does; one that can change
+// stays exported, since two copies of it would no longer be one object.
 void MasmSpelling::weakDefinition(const std::string &name) {
-    if (!comdat_ || seg_ == Code) return;
+    if (seg_ == Code) return;
+    if (!comdat_) { if (seg_ == Const) exported_.erase(name); return; }
     flushPending();
     closeDataBlock();
     pendingComdat_ = name;

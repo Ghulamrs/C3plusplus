@@ -478,16 +478,8 @@ void Parser::topLevel(Program &program) {
 
             // **A class with a constructor, at file scope.** This path had no test at
             // all, so the object was laid out as bytes and the constructor never ran.
-            // The braced form is asked first: C++11 makes such a class no aggregate.
             if (arrayClass != nullptr ||
                 (d.type->isStructOrUnion() && !d.type->tag().empty())) {
-                const bool braced = peek().is("=") && peekAt(1).is("{");
-                if (braced && arrayClass == nullptr && hasMemberInitialiser(d.type->tag()))
-                    src_.fail(d.pos, "'" + d.type->describe() + "' writes an "
-                                     "initialiser on a member, so in C++11 it "
-                                     "is not an aggregate and a braced list "
-                                     "cannot initialise it - C++14 changed "
-                                     "that rule and this compiler is C++11");
                 // **Built before main**, [basic.start.init]/2, in the init function and in declaration
                 // order; destroyed at exit in reverse. `extern S s;` alone builds nothing, and an aggregate
                 // from a list is filled member by member below, its members' constructors run there.
@@ -811,14 +803,19 @@ void Parser::topLevel(Program &program) {
                     std::vector<std::string> packNames;
                     if (packParameter(&packTypes, &packNames)) {
                         for (std::size_t k = 0; k < packTypes.size(); k++) {
+                            const bool byAddress = Abi::passedByAddress(*packTypes[k], target_);     // as a written parameter's
+                            const Type *pt = byAddress ? types_.referenceTo(packTypes[k]) : packTypes[k];
                             inParams_ = true;
-                            int poff = declare(packNames[k], packTypes[k],
-                                               peek().pos);
+                            int poff = declare(packNames[k], pt, peek().pos);
                             inParams_ = false;
+                            locals_.back().byValueByAddress = byAddress;
+                            if (Abi::calleeDestroys(*packTypes[k], target_)) {
+                                alive_.push_back(Alive{ packNames[k], poff, packTypes[k]->unqualified(), byAddress });
+                                aliveParams++;
+                            }
                             noteDeclaredVar(packNames[k], packTypes[k], tokens_[at_ - 1].pos);   // a node for each one made
                             params.push_back(types_.withoutConst(packTypes[k]));
-                            const Type *pt = packTypes[k];   // a reference member arrives as its address
-                            paramSlots.push_back(Param{ pt->isReference() ? types_.pointerTo(pt->referent()) : pt, poff });
+                            paramSlots.push_back(Param{ pt->isReference() ? types_.pointerTo(pt->referent()) : pt, poff });     // a reference arrives as its address
                         }
                         if (consume(")")) break;
                         expect(",");
@@ -1107,7 +1104,7 @@ void Parser::topLevel(Program &program) {
     std::map<std::string, std::vector<Temporary> > memberTemps;
     std::map<std::string, std::size_t> where;
     // The members written `: m()`, and for one with a constructor the index of the one
-    // to run; lookup_.functions_.size() says there is none. Out here with the other two: the
+    // to run; npos says there is none (the table's size would name the instance a later entry lays). Out here with the other two: the
     // declaration-order walk below reads all three from outside that block.
     std::map<std::string, std::size_t> valueInit;
     const bool isCtor = memberOf != nullptr && d.name == localOf(d.qualifier);
@@ -1307,7 +1304,7 @@ void Parser::topLevel(Program &program) {
                     const Type *mc = mt;
                     while (mc->isArray()) mc = mc->pointee();
                     mc = mc->isStructOrUnion() ? mc->unqualified() : nullptr;
-                    std::size_t ctorIndex = lookup_.functions_.size();
+                    std::size_t ctorIndex = std::string::npos;
                     if (mc != nullptr && !mc->tag().empty() &&
                         hasConstructors(mc->tag())) {
                         if (mt->isArray())
@@ -1438,9 +1435,9 @@ void Parser::topLevel(Program &program) {
                     continue;
                 }
             }
-            // Anything that is neither constructed nor value-initialised takes
-            // one value and assigns it, or binds it where the member is a
-            // reference.
+            // A read's member of a dependent class keeps its arguments on the entry; the instance chooses the constructor.
+            if (!valueInitialised && found->second.size() > 1 && patternBody_ && dependentType(m->type)) continue;
+            // Anything else neither constructed nor value-initialised takes one value and assigns it, or binds it.
             if (!valueInitialised && found->second.size() != 1)
                 src_.fail(epos, "'" + m->name + "' takes one value here, "
                                 "given " + std::to_string(found->second.size()));
@@ -1485,7 +1482,8 @@ void Parser::topLevel(Program &program) {
                 valueInit.find(m->name);
             if (vi != valueInit.end()) {
                 const Type *mt = m->type->unqualified();
-                const bool hasCtor = vi->second != lookup_.functions_.size();
+                if (patternBody_ && dependentType(mt)) logFrame('Q', mt, 0, 0, 0, &m->name);
+                const bool hasCtor = vi->second != std::string::npos;
                 // The zeroing first, cloned from the member's own access so
                 // every store lands on the member; then the constructor, on
                 // the member's address, when there is one to run.
@@ -1873,21 +1871,19 @@ void Parser::topLevel(Program &program) {
                     params2.push_back(chosen.params[i]);
                 }
                 // What builds or destroys this base, for the SSA lowering (M3b.2): keyed as a member is, "^B" or "~B".
-                if (!memberTemplateInst_) {
-                    const MemberBuilt b = { symbol, types_.functionType(types_.get(Kind::Void), params2, false),
-                                            building && chosenArgs.size() != baseWritten, false };
-                    memberBuilt_[currentFunction_ + "|" + (building ? "^" : "~") + base->tag() + "|0"] = b;
-                    // A base handed a VTT: its sub-VTT's entry in this function's, which vttForBase just found.
-                    if (takesVtt(base)) baseVtt_[currentFunction_ + "|" + base->tag()] = vtts_.find(memberOf->tag())->second.subVtt.find(base)->second;
-                    // And in a constructor what destroys it when a later part throws: baseDestructorCall's.
-                    if (building && destructorOf(base) != nullptr) {
-                        std::string dtor = destructorOf(base)->symbol;
-                        if (!target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
-                        std::vector<const Type *> self(1, basePtr);
-                        if (takesVtt(base)) self.push_back(vttType());
-                        const MemberBuilt u = { dtor, types_.functionType(types_.get(Kind::Void), self, false), false, false };
-                        memberBuilt_[currentFunction_ + "|~" + base->tag() + "|0"] = u;
-                    }
+                const MemberBuilt b = { symbol, types_.functionType(types_.get(Kind::Void), params2, false),
+                                        building && chosenArgs.size() != baseWritten, false };
+                memberBuilt_[currentFunction_ + "|" + (building ? "^" : "~") + base->tag() + "|0"] = b;
+                // A base handed a VTT: its sub-VTT's entry in this function's, which vttForBase just found.
+                if (takesVtt(base)) baseVtt_[currentFunction_ + "|" + base->tag()] = vtts_.find(memberOf->tag())->second.subVtt.find(base)->second;
+                // And in a constructor what destroys it when a later part throws: baseDestructorCall's.
+                if (building && destructorOf(base) != nullptr) {
+                    std::string dtor = destructorOf(base)->symbol;
+                    if (!target_.microsoftNames()) itaniumDestructorName(base->tag(), base, false, &dtor);
+                    std::vector<const Type *> self(1, basePtr);
+                    if (takesVtt(base)) self.push_back(vttType());
+                    const MemberBuilt u = { dtor, types_.functionType(types_.get(Kind::Void), self, false), false, false };
+                    memberBuilt_[currentFunction_ + "|~" + base->tag() + "|0"] = u;
                 }
                 Effect call(completeCall(base->tag(), symbol, nullptr,
                                          types_.get(Kind::Void), params2, false,
@@ -2340,7 +2336,7 @@ Program Parser::parse() {
         if (program.functions.size() == had) break;
     }
     tmpl_.holdDeclarations();         // -check=templates alone: each declaration's tree against its first replay
-    if (std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) std::fprintf(stderr, "%s\n", tmpl_.censusLine().c_str());
+    if (std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) src_.say(tmpl_.censusLine() + "\n");
     classes_.pruneExternalVtables(program);
     pruneUnchosenCandidates(program);
     finishDynamicInit(program);
