@@ -87,14 +87,16 @@ void Parser::parseArguments(std::vector<ExprPtr> &args) {
 ExprPtr Parser::bracedPlaceholder(Init in) {
     ExprPtr mark(new Num(0LL));
     mark->setType(types_.get(Kind::Void));
+    // A dependent call drops its placeholders unbuilt; one at this address is such a dead one.
+    for (std::size_t i = bracedArgs_.size(); i > 0; i--)
+        if (bracedArgs_[i - 1].placeholder == mark.get()) bracedArgs_.erase(bracedArgs_.begin() + static_cast<long>(i - 1));
     bracedArgs_.push_back(BracedArg{ mark.get(), std::move(in) });
     return mark;
 }
 
+// By address, and only a `void` one: a dead placeholder's address may hold an argument now.
 bool Parser::isBracedPlaceholder(const Expr &e) const {
-    for (std::size_t i = 0; i < bracedArgs_.size(); i++)
-        if (bracedArgs_[i].placeholder == &e) return true;
-    return false;
+    return bracedInitOf(e) != nullptr;
 }
 
 // [over.ics.list] in the one shape built here: the parameter's own type decides what the
@@ -105,6 +107,7 @@ ExprPtr Parser::bracedArgumentFor(const Type *param, Init &in, std::size_t pos) 
 }
 
 const Parser::Init *Parser::bracedInitOf(const Expr &e) const {
+    if (e.type() == nullptr || !e.type()->isVoid()) return nullptr;
     for (std::size_t i = 0; i < bracedArgs_.size(); i++)
         if (bracedArgs_[i].placeholder == &e) return &bracedArgs_[i].init;
     return nullptr;

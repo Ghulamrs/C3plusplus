@@ -15674,3 +15674,19 @@ The user's SSH alias for the Windows box (`xrotrxt@192.168.100.84`) is `winride`
 default box (`WINDOWS_BOX`, `WIN_BOX`, o2run's `host`) and the usage lines in `msvc/build.cmd`, `ide/build-vs.cmd`
 and `tools/windows/*-run.cmd` now say `winride`; `WINDOWS_BOX=windows` still reaches a box under the old name.
 The box role `windows` (o2run's keys, verify-three's leg name) and the sections above are unchanged.
+
+## A braced argument's placeholder was known by an address that outlived it, 2026-12-21
+
+A braced call argument is parsed into an `Init` behind a `void` placeholder `Num`, kept in `bracedArgs_` by its address
+until the call's parameter is known (`ParserExprCall.cpp`). A dependent call in a pattern the default mode reads
+(`throws.push_back({1, 2})` on a `std::vector` of a local class in a class template's member) never builds it: the
+expression is freed and the entry stays. A later `new Num(3)` at that address - `std::vector<Entry> v(3)` in `main` -
+was then taken for a braced list, and refused as "a braced list is given as argument 1 ... whose overloads take
+different types there". Which program met it was the heap's choice: Duet's probe g1-c73053f0-2 hit it after main's
+501e996d (the cv-after-type-name loop in `specifiers`) moved one allocation, and stopped hitting it with that loop
+removed, or with `const` dropped from a member function - neither was the cause. `-templates=subst` reads the pattern
+another way and never left the entry.
+Now a placeholder made at an address drops any entry already there (that one is dead), and only a `void`-typed
+expression is looked up, so a dead entry never names a live argument. Case `braced-argument-dropped-placeholder`
+(the reduction: refused at 8fa20e95 on both x86_64 targets at -O0 and -O2). **What must not change**: the
+cv-after-type-name loop stays as it was, and so does every braced argument a call does build (emit.sh).
