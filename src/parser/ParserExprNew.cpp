@@ -2174,7 +2174,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
         checkAssignable(*init, made, pos, "the value in a new-expression");
         const syntax::NodeId pattern = expanded ? init->syntax() : syntax::NodeId();
         value = convert(decay(std::move(init)), made);
-        if (pattern.valid()) scopedChecks_.erase(pattern.v);     // no one value converts to T: the made body's constructor takes them
+        if (pattern.valid()) scopedNewValues_.insert(pattern.v);     // checked under the binding where T is no class (Typer::scopedCheck)
     } else {
         value = convert(zeroOf(made), made);
     }

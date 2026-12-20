@@ -679,6 +679,7 @@ private:
     std::unordered_map<std::uint32_t, const Type *> castTypes_;
     // A conversion a read leaves unchecked because a side waits for the arguments: its operand's node, the type converted to.
     mutable std::unordered_map<std::uint32_t, const Type *> scopedChecks_;
+    std::unordered_set<std::uint32_t> scopedNewValues_;     // of those, `new T(args...)`'s values: a class T's constructor takes them
     std::unordered_map<std::uint32_t, const Type *> templateIdCallees_;     // R5 (m8r5e74): a read's `C<T>(a, b)`, its class by the callee
     // R5: a read's `f<A>(a)` over dependent arguments, its written types by the callee (by the list's `<` while it reads).
     std::unordered_map<std::uint32_t, std::vector<const Type *> > explicitArgs_;

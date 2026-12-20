@@ -773,6 +773,7 @@ void Typer::scopedCheck(syntax::NodeId id, TypeId from) const {
     const auto c = p_.scopedChecks_.find(id.v);
     if (c == p_.scopedChecks_.end() || !from.valid()) return;
     const TypeId to = bound(TypeTable::id(c->second));
+    if (p_.scopedNewValues_.count(id.v) != 0 && p_.types_.type(to)->unqualified()->isStructOrUnion()) return;
     if (p_.types_.type(from)->isReference()) from = TypeTable::id(p_.types_.type(from)->referent());
     if (p_.dependentType(p_.types_.type(from)) || p_.dependentType(p_.types_.type(to)) || p_.types_.type(to)->isReference()) return;
     const TypeId f = TypeTable::id(p_.types_.type(from)->unqualified()), t = TypeTable::id(p_.types_.type(to)->unqualified());
