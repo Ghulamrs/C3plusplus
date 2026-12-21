@@ -29,6 +29,8 @@
 # `T::f()` decided on the read's signature, 937 -> 920; reasons 207 unchanged (sfinae decltype trials 32 -> 15).
 # cx-m86w: an int value pack's `sizeof...(Ns)` folded at the binding's length, `List<Ns...>` in the signature substituted, 920 ->
 # 910; reasons 207 -> 208 (packs by name 46 -> 16; 17 under "a value pack named other than in `sizeof...`", readArity's owed).
-x86_64-windows 910 208
-x86_64-linux 910 208
-tms6747 910 208
+# cx-m86x: an int value pack expanded in a function's body (`f(Ns...)`, `{Ns...}`) made from readArity's read for its
+# length, a stand-in per member, 910 -> 904; reasons 208 -> 209 (value packs in a body 17 -> 6; a template argument's stays).
+x86_64-windows 904 209
+x86_64-linux 904 209
+tms6747 904 209
