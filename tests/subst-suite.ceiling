@@ -13,6 +13,8 @@
 # string literal now says "with no best candidate"; `h(&t)` to a base at an offset names its own reason).
 # cx-m86k: SFINAE trials over a folded value and over `decltype(t.x)` decided on the read's signature, 1186 -> 1113
 # (one case added); reasons 216 unchanged.
-x86_64-windows 1113 216
-x86_64-linux 1113 216
-tms6747 1113 216
+# cx-m86l: decltype trials over a parameter, a literal, sizeof, T(), a scalar cast and built-in arithmetic decided on
+# the read's signature, 1113 -> 1057 (one case added); reasons 216 unchanged.
+x86_64-windows 1057 216
+x86_64-linux 1057 216
+tms6747 1057 216
