@@ -1355,3 +1355,12 @@ value-init-empty-braces x86_64-linux 2 7a85da1e C++14 aggregates by default: Hel
 value-init-empty-braces x86_64-windows 0 7a85da1e C++14 aggregates by default: Held{} with a member initialiser is an aggregate, no constructor call
 value-init-empty-braces x86_64-windows 1 7a85da1e C++14 aggregates by default: Held{} with a member initialiser is an aggregate, no constructor call
 value-init-empty-braces x86_64-windows 2 7a85da1e C++14 aggregates by default: Held{} with a member initialiser is an aggregate, no constructor call
+braced-argument-dropped-placeholder tms6747 0 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder tms6747 1 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder tms6747 2 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder x86_64-linux 0 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder x86_64-linux 1 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder x86_64-linux 2 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder arm64-darwin 0 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder arm64-darwin 1 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
+braced-argument-dropped-placeholder arm64-darwin 2 new case (cx-w101d): the base refuses it - a later Num at a freed braced placeholder's address was taken for a braced list
