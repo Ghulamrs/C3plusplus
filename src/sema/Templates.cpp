@@ -1092,6 +1092,29 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
     return std::string();
 }
 
+// cx-m86s: with no non-type parameter, a value-dependent name is the class's own enumerator (`isInt = same<T, int>::value`),
+// worth the made class `key`'s enumerator of that name; any other mark replays by name.
+std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        if ((n.marks & syntax::ValueDependent) == 0) continue;
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
+            return "a value-dependent name the binding does not fold, bound by name";
+        const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(key + "::" + st.text(id));
+        if (e == p_.lookup_.enumIndex_.end() || p_.lookup_.enums_[e->second].valueDependent)
+            return "a value-dependent enumerator the made class does not hold by its name";
+        const long long v = p_.lookup_.enums_[e->second].value;
+        if (v < INT_MIN || v > INT_MAX) return "a value-dependent enumerator past int";
+        (*values)[id.v] = static_cast<std::size_t>(v + 2147483648LL);     // valueShape's encoding
+    }
+    return std::string();
+}
+
 // A constant of type int as [expr.const] folds it from `params` and the const locals `consts`; false past int or a shape not here.
 bool Templates::foldUnder(syntax::NodeId id, const std::map<std::string, int> &params,
                           const std::map<std::string, int> &consts, int depth, long long *out) const {
@@ -12351,7 +12374,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     }
     std::size_t nonType = 0;
     for (const TemplateParam &q : held.params) nonType += q.type != nullptr ? 1 : 0;
-    if (valued && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
+    const std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, cls.key, &made->values) : std::string();
+    if (!enums.empty()) return "replayed: " + enums;
+    if (valued && nonType != 0 && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
     const std::string value = valued ? valueShape(read->second, held, &made->values) : std::string();
     if (!value.empty()) return "replayed: " + value;
