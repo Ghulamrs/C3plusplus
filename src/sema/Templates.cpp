@@ -6604,8 +6604,8 @@ void Templates::tallyRead(ReadDoor door, std::size_t mark, std::string why, bool
 void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::size_t which) {
     // The class doors read with no flag, as the function door (commit 5), and never from inside a read.
     if (door != ReadFunction && p_.patternUses_) return;
-    // An out-of-line constructor or destructor is read only bound to its class door's read (cx-m86f).
-    if (door == ReadOutOfLine && (decl.outOfLine[which].constructor || decl.outOfLine[which].destructor) &&
+    // An out-of-line constructor, destructor or member template is read only bound to its class door's read (cx-m86f, cx-m86t).
+    if (door == ReadOutOfLine && (decl.outOfLine[which].constructor || decl.outOfLine[which].destructor || decl.outOfLine[which].memberTemplate) &&
         (!substitute_ || readShift_ != 0 || !decl.outOfLine[which].nested.empty() || readEntries_.count(decl.afterParams) == 0)) return;
     const DoorAt reading(this, "read");
     const bool partial = door == ReadPartial;
@@ -6617,7 +6617,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         binding.push_back(arity_ != nullptr && params[i].isPack ? nullptr : p_.types_.templateParam(static_cast<int>(i)));
     }
     const std::size_t mark = p_.syntaxTree_.size(), resume = p_.at_;
-    bool tallied = false;
+    bool tallied = false, ownTally = false;     // ownTally: a member template's read tallied its body itself
     // What the read tallies, as it stood: a read made again (makeWanted) is counted once.
     const bool outermost = !p_.patternUses_;
     std::vector<std::size_t> hadRead;
@@ -6788,8 +6788,18 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     readOutSymbol_.erase(start);
                     const TemplateDecl::OutOfLine &o = decl.outOfLine[which];
                     if (entries != readEntries_.end()) readFrames_[start].clear();
-                    if (entries != readEntries_.end() && !o.constructor && !o.destructor) p_.frameLog_ = &readFrames_[start];
-                    if (o.constructor || o.destructor) {     // shaped as one held in its class, from the `Box` after `Box<T>::`
+                    if (entries != readEntries_.end() && !o.constructor && !o.destructor && !o.memberTemplate) p_.frameLog_ = &readFrames_[start];
+                    const TemplateDecl *record = nullptr;     // a member template: the record the class door's read declared, defined by o
+                    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator set =
+                        o.memberTemplate ? memberTemplates_.find(readingRead_ + "::" + o.member) : memberTemplates_.end();
+                    for (std::size_t k = 0; set != memberTemplates_.end() && k < set->second.size(); k++)
+                        if (set->second[k].defined && set->second[k].afterParams == o.ownAfter) record = &set->second[k];
+                    if (o.memberTemplate) {
+                        ownTally = true;
+                        if (record == nullptr) throw SubstitutionFailure("a member template its class's read did not declare");
+                        const TemplateDecl mt = *record;
+                        readMemberTemplateLengths(mt, params.size(), &pattern, true);
+                    } else if (o.constructor || o.destructor) {     // shaped as one held in its class, from the `Box` after `Box<T>::`
                         struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
                         Parser::PendingBody held;
                         held.tag = readingRead_; held.start = start; held.local = o.member; held.which = Parser::PendingBody::npos();
@@ -6799,7 +6809,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     } else {
                         p_.topLevel(pattern);
                     }
-                    if (entries != readEntries_.end() && pattern.functions.size() > fnsHad) {
+                    if (entries != readEntries_.end() && !o.memberTemplate && pattern.functions.size() > fnsHad) {
                         keepRead(start, pattern.functions.back());
                         readOutSymbol_[start] = pattern.functions.back().symbol();
                     }
@@ -6827,7 +6837,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     tallyRead(door, from, refused, true, bodies[b].start + readShift_);
                 }
                 if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, (substitute_ || checkBodies_) && outermost && arity_ == nullptr);
-                tallied = door != ReadOutOfLine;
+                tallied = door != ReadOutOfLine || ownTally;
             }
         } catch (const SubstitutionFailure &f) {
             why = (door == ReadFunction || door == ReadAlias || door == ReadMember || tallied ? "" : "the class: ") + f.why;
@@ -7063,30 +7073,32 @@ void Templates::readMemberTemplatesOf(const std::string &tag) {
 // `keep`: each body's read node and frame steps kept by its start, as a member's, for madeMemberTemplate.
 void Templates::readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern, bool keep) {
     const std::vector<TemplateDecl> mine = memberTemplatesUnder(readTag);
-    for (std::size_t t = 0; t < mine.size(); t++) {
-        const TemplateDecl &mt = mine[t];
-        readMemberTemplate(mt, outer, pattern, keep, nullptr, mt.afterParams);
-        const std::size_t pack = ownPack(mt);
-        for (std::size_t n = 0; keep && pack < mt.params.size() && n < ownPackLengths; n++) {
-            Packs members(mt.params.size());
-            for (std::size_t m = 0; m < n; m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(outer + pack), m));
-            std::vector<std::vector<syntax::NodeId> > hadRead;
-            std::vector<long> hadTally;
-            std::vector<std::map<std::string, int> > hadUnread;
-            for (int d = 0; d < ReadDoors; d++) {
-                hadRead.push_back(declRead_[d]);
-                hadTally.push_back(declTally_[d][0]);
-                hadUnread.push_back(declUnread_[d]);
-            }
-            const std::pair<std::size_t, std::size_t> hadNotes = p_.syntaxTree_.noted();
-            readMemberTemplate(mt, outer, pattern, true, &members, arityKey(mt.afterParams, n));
-            for (int d = 0; d < ReadDoors; d++) {
-                declRead_[d] = hadRead[static_cast<std::size_t>(d)];
-                declTally_[d][0] = hadTally[static_cast<std::size_t>(d)];
-                declUnread_[d] = hadUnread[static_cast<std::size_t>(d)];
-            }
-            p_.syntaxTree_.forget(hadNotes);
+    for (std::size_t t = 0; t < mine.size(); t++) readMemberTemplateLengths(mine[t], outer, pattern, keep);
+}
+
+// One member template read under its class's read, and with `keep` once more for each of its own pack's short lengths.
+void Templates::readMemberTemplateLengths(const TemplateDecl &mt, std::size_t outer, Program *pattern, bool keep) {
+    readMemberTemplate(mt, outer, pattern, keep, nullptr, mt.afterParams);
+    const std::size_t pack = ownPack(mt);
+    for (std::size_t n = 0; keep && pack < mt.params.size() && n < ownPackLengths; n++) {
+        Packs members(mt.params.size());
+        for (std::size_t m = 0; m < n; m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(outer + pack), m));
+        std::vector<std::vector<syntax::NodeId> > hadRead;
+        std::vector<long> hadTally;
+        std::vector<std::map<std::string, int> > hadUnread;
+        for (int d = 0; d < ReadDoors; d++) {
+            hadRead.push_back(declRead_[d]);
+            hadTally.push_back(declTally_[d][0]);
+            hadUnread.push_back(declUnread_[d]);
         }
+        const std::pair<std::size_t, std::size_t> hadNotes = p_.syntaxTree_.noted();
+        readMemberTemplate(mt, outer, pattern, true, &members, arityKey(mt.afterParams, n));
+        for (int d = 0; d < ReadDoors; d++) {
+            declRead_[d] = hadRead[static_cast<std::size_t>(d)];
+            declTally_[d][0] = hadTally[static_cast<std::size_t>(d)];
+            declUnread_[d] = hadUnread[static_cast<std::size_t>(d)];
+        }
+        p_.syntaxTree_.forget(hadNotes);
     }
 }
 

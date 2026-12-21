@@ -240,6 +240,7 @@ public:
     // The class door's member templates, each read over its own parameters numbered past the class's `outer`.
     void readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern, bool keep);
     void readMemberTemplate(const TemplateDecl &mt, std::size_t outer, Program *pattern, bool keep, const Packs *members, std::size_t key);
+    void readMemberTemplateLengths(const TemplateDecl &mt, std::size_t outer, Program *pattern, bool keep);
     // A class template's member template over one type pack of its own, read for each length below this as readArity reads a function's.
     static const std::size_t ownPackLengths = 5;
     static std::size_t ownPack(const TemplateDecl &mt);

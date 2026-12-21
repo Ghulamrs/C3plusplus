@@ -2542,6 +2542,7 @@ bool Parser::outOfLineMemberTemplate(const TemplateDecl &outer) {
         }
     const std::size_t resume = at_;
     for (const TemplateDecl &e : now) tmpl_.definedOutOfLine(e);
+    tmpl_.readDeclaration(it->second, sema::Templates::ReadOutOfLine, it->second.outOfLine.size() - 1);     // bound to the class door's read
     at_ = resume;
     return true;
 }
