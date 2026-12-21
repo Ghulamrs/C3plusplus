@@ -6315,21 +6315,24 @@ static const Type *returnLeaf(const Type *r) {
 const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const Type *leaf, std::size_t pos, const Type **out) {
     const DepExpr *e = leaf->dependentExpr();
     *out = nullptr;
-    if (e->op != DepExpr::Call || e->kids.size() != 1 || (e->kids[0]->op != DepExpr::Member && e->kids[0]->op != DepExpr::Arrow))
+    const bool data = e->op == DepExpr::Member || e->op == DepExpr::Arrow;     // `decltype(t.x)`: the member's declared type
+    const DepExpr *access = data ? e : e->op == DepExpr::Call && e->kids.size() == 1 ? e->kids[0] : nullptr;
+    if (access == nullptr || (access->op != DepExpr::Member && access->op != DepExpr::Arrow) || access->kids.empty())
         return "a 'decltype' of no member call without arguments";
-    const DepExpr *object = e->kids[0]->kids[0];
+    const DepExpr *object = access->kids[0];
     Substitution r = { nullptr, "a 'decltype' over an object neither a function parameter nor `T()`", nullptr };
     if (object->op == DepExpr::FunctionParam && object->index >= 0 && static_cast<std::size_t>(object->index) < fn->params().size())
         r = substitute(s, fn->params()[static_cast<std::size_t>(object->index)], At{ pos });
-    else if (object->op == DepExpr::CastList && object->kids.empty() && e->kids[0]->op == DepExpr::Member)
+    else if (object->op == DepExpr::CastList && object->kids.empty() && access->op == DepExpr::Member)
         r = substitute(s, object->type, At{ pos });
     if (!r.carried() || r.type == nullptr) return r.why != nullptr ? r.why : "a 'decltype' over an object the binding does not carry";
     const Type *o = r.type->isReference() ? r.type->referent() : r.type;
-    if (e->kids[0]->op == DepExpr::Arrow) o = o->unqualified()->isPointer() ? o->unqualified()->pointee() : nullptr;
+    if (access->op == DepExpr::Arrow) o = o->unqualified()->isPointer() ? o->unqualified()->pointee() : nullptr;
     const Type *cls = o != nullptr ? o->unqualified() : nullptr;
     if (cls == nullptr || !cls->isStructOrUnion() || !cls->isComplete() || p_.dependentType(cls)) return "a 'decltype' over an object no complete class";
     if (o != cls && o != p_.types_.withConst(cls)) return "a 'decltype' over a volatile object";
-    const std::string key = cls->tag() + "::" + e->kids[0]->name;
+    if (data) return memberDeclared(cls, access->name, out);
+    const std::string key = cls->tag() + "::" + access->name;
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr || set->size() != 1 || memberTemplates_.count(key) != 0) return "a 'decltype' of a member call not one function";
     const Signature &f = p_.lookup_.functions_[(*set)[0]];
@@ -6341,11 +6344,26 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
     return nullptr;
 }
 
+// [dcl.type.simple]/4: `decltype(t.x)` is x's declared type - a public data member the class wrote itself, cv-free, not
+// a bit-field, a reference or in a union of its own.
+const char *Templates::memberDeclared(const Type *cls, const std::string &name, const Type **out) const {
+    const Member *m = cls->findMember(name);
+    if (m == nullptr || cls->findStaticMember(name) != nullptr || p_.lookup_.overloadsOf(cls->tag() + "::" + name) != nullptr)
+        return "a 'decltype' of a member access no data member";
+    if (m->access != Access::Public || m->declaredIn != nullptr || m->inVirtualBase != nullptr || m->ambiguous || m->anonUnion != nullptr ||
+        m->width != 0 || m->type == nullptr || m->type->unqualified() != m->type || m->type->isReference() || p_.dependentType(m->type))
+        return "a 'decltype' of a data member the read would rank";
+    *out = m->type;
+    return nullptr;
+}
+
 std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding,
                                          const std::vector<long long> &values, const Packs &packs, std::size_t pos,
                                          const Type **formed) {
     Substituted s;     // R5 step 2: a member template's pattern not layered has its class bound already, its own parameters from 0
     const char *why = trialSubstituted(decl, binding, values, packs, &s, !decl.layered);
+    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);     // a value over the parameters folded as valueTrial folds it
+    s.leaf = &leaf;
     std::string failed;
     const Type *at = nullptr;
     *formed = nullptr;
@@ -12829,7 +12847,8 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
             {
                 // The kernel's ids made at the use inside the replay's trial: a class that cannot be made is a failure, its read put back.
                 Parser::Trial trial(&p_);
-                if (substitute_ && (shape == "types alone" || shape == "a default" || shape == "a 'decltype'")) failed = sfinaeSubstituted(decl, binding, values, packs, pos, &formed);
+                if (substitute_ && shape != "no pattern signature kept" && (shape != "a value over the parameters" || !folded.empty()))
+                    failed = sfinaeSubstituted(decl, binding, values, packs, pos, &formed);
                 if (!failed.empty() && !checkBodies_) { count(SfinaeFailed); continue; }
                 declare = formed != nullptr && !checkBodies_;
                 if (!declare) {
