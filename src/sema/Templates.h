@@ -615,6 +615,20 @@ public:
     std::string classLaid(const Type *read, const Substituted &s, const Type *made) const;     // the read's members laid under `s`, against `made`
     // Slice 3b: the read class's member functions, specials among them, as the read declared them, with the read's tag.
     std::map<std::size_t, std::pair<std::string, std::vector<Signature> > > readMembers_;
+    // cx-m86f: the class door's lookup entries, put back for an out-of-line member's read, which binds to that read's class.
+    struct ReadEntries {
+        std::vector<Signature> functions;
+        std::vector<GlobalSym> globals;
+        std::vector<TypedefName> typedefs;
+        std::vector<EnumConst> enums;
+        std::vector<std::pair<std::string, std::vector<std::size_t> > > fnKeys;
+        std::vector<std::pair<std::string, std::size_t> > globalKeys, typedefKeys, enumKeys;
+    };
+    std::map<std::size_t, ReadEntries> readEntries_;
+    std::map<std::size_t, std::string> readOutSymbol_;     // an out-of-line member's read: the class door's member it defines
+    void keepEntries(std::size_t key, const TableSizes &base);
+    void putEntries(const ReadEntries &e);
+    std::size_t outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key);
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
@@ -622,6 +636,7 @@ public:
     bool overRead(const Substituted &s, const Type *t) const;     // a class the read named over its parameter, the map lacks
     void readStands(std::size_t start, const Type *made, Substituted *s) const;     // the read class, and one declared apart, for `made`
     int offsetUnder(const Substituted &s, const Type *owner, const std::string &spelled, int offset) const;     // a read member's in `s`'s class
+    const Type *boundUnder(const Substituted &s, const Type *owner, const std::string &spelled, const Type *t) const;     // its array's bound there
     // Slice 2b: a covered specialization's read body and its parameters' types, by symbol; what the lowering made of each.
     struct RangeMade { std::size_t begin = 0, end = 0; const Type *beginType = nullptr, *endType = nullptr, *iter = nullptr; };     // R5: rangeEnds'
     const Type *boundMemberRange(syntax::NodeId range, const Substituted &s) const;
@@ -742,6 +757,8 @@ public:
     std::map<std::size_t, std::vector<FrameEvent> > readFrames_;
     std::map<std::string, int> frameCensus_;
     std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
+    const Type *frameReturns_ = nullptr;     // cx-m86g: layFrame's 'R' where the read's return type stays dependent
+    const Type *instanceReturns(const std::string &symbol) const;
     bool guardLaid_ = false;  // step 31b: layFrame's last bound a 'G' - the replay's newStorage pad, so the made function has pads
     bool ownedPads_ = false;  // R5-e: layFrame's last laid a local of a dependent class the binding gives a destructor - its pads
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
@@ -790,7 +807,6 @@ public:
                            const std::vector<std::string> *guards = nullptr);
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol
     bool madeMember(const PendingBody &body);           // in replayInlineBodies, in place of its topLevel: false replays it
-    bool astTarget() const;     // a target whose generator may walk the Ast body: a made member replays there
     std::string foldsHeld(const std::string &symbol, std::vector<std::string> *held = nullptr) const;     // why a fold makes a held body ahead
     bool heldBody(const std::string &symbol) const;     // a class specialization's member body still held for its batch
     struct BuiltBy { std::string symbol; const Type *signature; bool zeroed; bool defaulted; };     // zeroed: `: m()` by an implicit constructor

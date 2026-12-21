@@ -1,6 +1,13 @@
 # Bodies made by replay under -templates=subst over every case, a target: <arch> <bodies> <distinct reasons>.
-# Held by tests/subst.sh suite; a count only goes down. On tms6747 every body is replayed by rule (Templates::astTarget):
-# making its bodies from the read is the next stage's work, with the suite's count on the other two.
-x86_64-windows 1629 120
-x86_64-linux 1629 120
-tms6747 16383 119
+# Held by tests/subst.sh suite; a count only goes down. tms6747 makes its bodies as x86 does since cx-m86a (astTarget
+# retired); cx-m86b: a data member bounded by sizeof(T) made from the read, 1629 -> 1620 on all three. cx-m86d: the 751
+# member bodies replayed with no reason line name theirs (coordinator, 2026-12-21: no regression), reasons 120 -> 212.
+# cx-m86f: out-of-line members made from the read bound to the class door's, 1620 -> 1457 (one case added); reasons
+# 212 -> 217: 5 bodies that said "a member defined out of line" now give the reason their own body replays for.
+# cx-m86g: members over an int non-type parameter's value made from the read, 1457 -> 1384 (one case added); reasons
+# 217 -> 220: the lumped "a non-type parameter's value" split into the four its bodies now name (-1 frame reason renamed).
+# cx-m86h: a return type the read leaves dependent (enable_if's type, a decltype) taken from the instance, 1384 -> 1275
+# (one case added); reasons 220 -> 218: "a decltype return" and "a return type the binding does not carry" emptied, no split.
+x86_64-windows 1275 218
+x86_64-linux 1275 218
+tms6747 1275 218
