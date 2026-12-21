@@ -6725,15 +6725,12 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 const std::map<std::size_t, ReadEntries>::const_iterator entries =
                     door == ReadOutOfLine && substitute_ && outermost && readShift_ == 0 && !own.empty() && decl.outOfLine[which].nested.empty() &&
                     readClass_.count(decl.afterParams) != 0 ? readEntries_.find(decl.afterParams) : readEntries_.end();
-                const Type *made = nullptr;
+                const Type *made = readClassBody(decl, readTag, partial, partial ? decl.partials[which].bodyAt : decl.afterParams,
+                                                 args, params, binding, values, packs, &bodies, &undo,
+                                                 entries != readEntries_.end() ? readClass_[decl.afterParams] : nullptr);
                 if (entries != readEntries_.end()) {
-                    bindTemplateParameters(params, binding, values, packs, &undo);
                     putEntries(entries->second);
-                    made = readClass_[decl.afterParams];
                     readingRead_ = readMembers_[decl.afterParams].first;
-                } else {
-                    made = readClassBody(decl, readTag, partial, partial ? decl.partials[which].bodyAt : decl.afterParams,
-                                         args, params, binding, values, packs, &bodies, &undo);
                 }
                 if (!own.empty()) readPattern_[own] = made;
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
@@ -10043,7 +10040,8 @@ static bool partialClassKey(const TemplateDecl &decl, std::size_t bodyAt) {
 const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
                                      const std::vector<TemplateArg> &args, const std::vector<TemplateParam> &useParams,
                                      const std::vector<const Type *> &useBinding, const std::vector<long long> &useValues,
-                                     const Packs &packs, std::vector<Parser::PendingBody> *bodies, std::vector<Shadow> *kept) {
+                                     const Packs &packs, std::vector<Parser::PendingBody> *bodies, std::vector<Shadow> *kept,
+                                     const Type *bound) {
     const std::size_t resume = p_.at_;
     std::vector<Shadow> mine;
     // A read keeps the parameters bound for the member bodies and takes them back itself, refused or not.
@@ -10052,6 +10050,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     // `L<int, char, long>` leaves R holding {char, long}, which is what the replayed
     // body has to see - the primary's Ts is not in scope at all.
     bindTemplateParameters(useParams, useBinding, useValues, packs, &undo);
+    if (bound != nullptr && kept != nullptr) return bound;     // an out-of-line member's read: the class door's read, bound
     p_.at_ = start;
     reentered("jump: a class body");
     // **A specialization is not a member of whatever class asked for it.**
