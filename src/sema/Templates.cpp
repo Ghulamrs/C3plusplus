@@ -8992,18 +8992,20 @@ void Templates::instantiatePending() {
                 // member-definition path reads the qualifier itself.
                 for (std::size_t k = 0; k < outsideNow.size(); k++) {
                     const TemplateDecl::OutOfLine &o = templates_[sp.name].outOfLine[outsideNow[k]];
+                    const bool made = madeData.count(outsideNow[k]) != 0;
+                    if (!made || checkBodies_) {     // the replay, or under -check=templates the one held against the made
+                        p_.at_ = o.start;
+                        reentered("jump: a member defined out of line");
+                        p_.topLevel(*p_.current_);
+                    }
                     // A data definition made: the class door's member type, defined by the path a replay reaches.
-                    if (madeData.count(outsideNow[k]) != 0) {
+                    if (made) {
                         const Type::StaticMember *sm = p_.lookup_.findTypedef(sp.key)->findStaticMember(o.member);
                         std::vector<Global> &globals = p_.current_->module.data.globals;
                         Global replayed;     // -check=templates: the replay's definition, taken out and held against the made one
-                        if (checkBodies_) {
-                            p_.at_ = o.start;
-                            reentered("jump: a member defined out of line");
-                            p_.topLevel(*p_.current_);
+                        if (checkBodies_)
                             for (std::size_t g = globals.size(); g-- > 0; )
                                 if (globals[g].symbol == sm->symbol) { replayed = globals[g]; globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(g)); break; }
-                        }
                         Parser::Declared declared(o.member, sm->type, p_.tokens_[o.start].pos, 0, sp.key);
                         p_.at_ = madeData[outsideNow[k]];
                         const std::map<std::size_t, long long>::const_iterator folded = madeValue.find(outsideNow[k]);
@@ -9014,11 +9016,7 @@ void Templates::instantiatePending() {
                                                         : "checked: a static data member's definition, apart: " + apart]++;
                             if (!apart.empty()) builtFailed_.push_back(sp.key + "::" + o.member + ": a made data definition apart from the replay's: " + apart);
                         }
-                        continue;
                     }
-                    p_.at_ = o.start;
-                    reentered("jump: a member defined out of line");
-                    p_.topLevel(*p_.current_);
                 }
             } else {
                 count(FunctionBody);

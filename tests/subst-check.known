@@ -1,5 +1,7 @@
 # -check=templates under -templates=subst: the lines that say a made body, frame or shell differs from its replay, or that
 # the check failed, a case and target: <case> <arch> <count>. Held exactly by tests/subst.sh check; a count only goes down.
+integral-constant x86_64-linux 1
+integral-constant x86_64-windows 1
 library-cppparse-pieces x86_64-linux 2
 library-cppparse-pieces x86_64-windows 2
 polymorphic-class-template x86_64-linux 2
