@@ -659,6 +659,12 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     if (pr == p.resolutions_.end() && n.resolved != 0 && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Var) return std::string();
     // A bound class's member the read has no record of: the Typer's (boundMember), held against the replay's by typedApart.
     if (pr == p.resolutions_.end() && n.resolved != 0 && !binding.empty() && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Member) return std::string();
+    // `(T)v` to v's own type under a binding: its operand's record (Typer::record), held against the replay's by typedApart.
+    const TypedId operand = n.count == 1 ? tree.child(t, 0) : TypedId();
+    if (pr == p.resolutions_.end() && n.resolved != 0 && !binding.empty() && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Cast &&
+        operand.valid() && tree.node(operand).resolved != 0 && tree.resolution(t).what == tree.resolution(operand).what &&
+        tree.resolution(t).serial == tree.resolution(operand).serial && tree.resolution(t).symbol == tree.resolution(operand).symbol)
+        return std::string();
     if (!binding.empty() && p.tmpl_.bound_.at(binding).addresses.count(id) != 0) {     // `&C<T>::f`: Templates::scopedAddress's
         const Resolution want = addressOf(p, p.tmpl_.bound_.at(binding).addresses.at(id));
         return n.resolved != 0 && tree.resolution(t).what == want.what && tree.resolution(t).symbol == want.symbol &&
