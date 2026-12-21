@@ -20,6 +20,7 @@
 # cx-m86o: an out-of-line static data member leaves the all-or-none test, so the functions beside it are made: the old
 # suite 1049 -> 1048; the new case's four data definitions still replay, so 1049 -> 1052 - a raise, the coordinator's word.
 # cx-m86p: an out-of-line static data member's definition over literals made from the class door's member type, 1052 -> 1024.
-x86_64-windows 997 216
-x86_64-linux 997 216
-tms6747 997 216
+# cx-w103fix (coordinator, 2026-12-22): 997 -> 1018 - 21 static data definitions cx-m86p made by re-parsing their tokens where they stand (a replay in disguise, replay-residue tokens 16) go back to the replay site; dataInitRead owes braced lists, pointer and floating initialisers.
+x86_64-windows 1018 216
+x86_64-linux 1018 216
+tms6747 1018 216
