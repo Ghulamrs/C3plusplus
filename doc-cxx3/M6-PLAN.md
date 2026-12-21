@@ -6284,3 +6284,15 @@ F7 and O1 mended as above; then 39 commits cut the Windows fallbacks from 1,241 
 same date. Gates at b242c5bc (x86_64-linux): run.sh the 6 base failures alone; typed.sh 0 failed; subst.sh the run legs'
 6 base cases; identical.sh 225 differ over the same 25 cases; exclusions, comments, memory 89 or below, ast-residue 0,
 replay-residue 0. The look-back review stays with the user.
+
+## cx/w101 landed: Claude Duet's final R5 merged over cx/w100 (cx stream, cxw101i, 42 passed, 0 failed, 2026-12-21)
+
+R5 as Duet closed it (c3-on-w89 at 6f0f3e00) merged over main 313e1235, the last input taken from Duet (the user,
+2026-12-21: this stream isolates itself after R5 and owns M8.6 onward). Mended here: two self-host fallbacks
+(HealthChecks.cpp's std::find, VmMachine.cpp's time arithmetic) to 0; ten ParserType.cpp citations re-pointed;
+outside() 553 -> 552; memory 1052 -> 819; a parser defect the merge exposed - bracedArgs_ keyed by address, so a
+later expression at a freed braced placeholder's address was taken for a braced list
+(braced-argument-dropped-placeholder). The 1,351 rows the gate named were each traced to an R5 case or to one of
+eight families with its Duet commit; atoll and condition-variable cannot run on the C6000 (.notarget); three argc
+cases joined tests/tms6747-sim.txt; subst split into three steps. cxw101g 30/10, cxw101h 36/6 (the new case's
+records), cxw101i 41/1 (winpass0 capped at 25 minutes, 0 differ) then 42/0 with winpass0 re-run alone on six lanes.
