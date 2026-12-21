@@ -184,7 +184,7 @@ is left:
 - **a template that is neither a class nor a function** -
   `src/parser/ParserTemplate.cpp:388`
 - **explicit instantiation**, `template struct Box<int>;` -
-  `src/parser/ParserTemplate.cpp:459`; **inside a class** -
+  `src/parser/ParserTemplate.cpp:459`, `src/parser/ParserTemplate.cpp:2496`; **inside a class** -
   `src/parser/ParserType.cpp:57`. The **declaration**, `extern template`, is
   read and suppresses nothing - `docs/CONFORMANCE.md` says what that costs.
 - **two class templates of one name** - that is partial specialization and is
@@ -205,7 +205,10 @@ is left:
   `src/parser/ParserTemplate.cpp:2249`; **a member class template** -
   `src/parser/ParserType.cpp:65`; **an out-of-line constructor template** (every
   other member template, a class template's too, is defined out of line) -
-  `src/parser/ParserType.cpp:127`
+  `src/parser/ParserType.cpp:127`; and of a class template's member template, **one not
+  written `C<T>::name(` over the primary's parameters** (a partial specialization's, a nested
+  class's, an operator) and **one naming the class's parameters otherwise than its class
+  does** - `src/parser/ParserTemplate.cpp:2524`, `src/parser/ParserTemplate.cpp:2559`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
   Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3870`

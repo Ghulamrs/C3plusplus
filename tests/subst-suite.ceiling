@@ -20,6 +20,8 @@
 # cx-m86o: an out-of-line static data member leaves the all-or-none test, so the functions beside it are made: the old
 # suite 1049 -> 1048; the new case's four data definitions still replay, so 1049 -> 1052 - a raise, the coordinator's word.
 # cx-m86p: an out-of-line static data member's definition over literals made from the class door's member type, 1052 -> 1024.
+# cx-m86s: an enumerator over a trait of type parameters made from the read, the old suite 997 -> 986; the new case's 11
+# out-of-line member template bodies replay ("no body read at the declaration"), so 997 stands.
 x86_64-windows 997 216
 x86_64-linux 997 216
 tms6747 997 216
