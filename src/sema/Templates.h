@@ -633,6 +633,8 @@ public:
     void keepEntries(std::size_t key, const TableSizes &base);
     void putEntries(const ReadEntries &e);
     std::size_t outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key);
+    // cx-m86p: why an out-of-line static data member's definition is not made from the class door, "" if it is.
+    std::string staticDataShape(const Specialization &sp, const TemplateDecl::OutOfLine &o, const std::string &tag, std::size_t *declEnd) const;
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)

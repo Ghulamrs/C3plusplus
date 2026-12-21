@@ -8722,6 +8722,60 @@ std::string Templates::builtReport() const {
     return out;
 }
 
+// `X Tag<P..>::n [N] [= literals];`: X one name the class door's member type answers, the initialiser naming nothing.
+std::string Templates::staticDataShape(const Specialization &sp, const TemplateDecl::OutOfLine &o, const std::string &tag,
+                                       std::size_t *declEnd) const {
+    const Type *owner = p_.lookup_.findTypedef(tag);
+    const Type::StaticMember *sm = owner != nullptr && o.nested.empty() ? owner->findStaticMember(o.member) : nullptr;
+    if (sm == nullptr || sm->isThreadLocal || sm->type->isReference() || sm->type->isConst() ||
+        p_.inClassConstexprStatics_.count(sm->symbol) != 0)
+        return "a static member that is nested, const, a reference or thread-local";
+    const Type *cls = sm->type;
+    while (cls->isArray()) cls = cls->pointee();
+    if (cls->isStructOrUnion() && (cls->tag().empty() || p_.hasConstructors(cls->tag()))) return "a static member of a class with constructors";
+    const std::vector<Token> &tk = p_.tokens_;
+    std::size_t i = o.start;
+    if (i + 2 >= tk.size() || (tk[i].kind != TokenKind::Ident && tk[i].kind != TokenKind::Keyword)) return "a written type";
+    const std::string written = tk[i].text;
+    const bool star = tk[i + 1].is("*");
+    i += star ? 2 : 1;
+    if (!tk[i].is(sp.name.c_str()) || !tk[i + 1].is("<")) return "a written type of more than one name";
+    std::vector<std::string> args;
+    for (i += 2; i + 1 < tk.size() && tk[i].kind == TokenKind::Ident; i += 2) {
+        args.push_back(tk[i].text);
+        if (!tk[i + 1].is(",")) break;
+    }
+    if (i + 4 >= tk.size() || tk[i].kind != TokenKind::Ident || !tk[i + 1].is(">") || !tk[i + 2].is("::") || !tk[i + 3].is(o.member.c_str()) ||
+        args.size() != sp.binding.size())
+        return "a qualifier other than the template's own parameters";
+    i += 4;
+    const Type *base = sm->type;
+    if (base->isArray()) {
+        if (!tk[i].is("[") || tk[i + 1].kind != TokenKind::Num || tk[i + 1].value != base->length() || !tk[i + 2].is("]"))
+            return "an array's bound";
+        base = base->pointee();
+        i += 3;
+    }
+    if (star && !base->isPointer()) return "a written type";
+    if (star) base = base->pointee();
+    bool same = false;
+    for (std::size_t a = 0; a < args.size(); a++)
+        if (args[a] == written && sp.params[a].type == nullptr && !sp.params[a].isPack) same = sp.binding[a] == base;
+    if (std::find(args.begin(), args.end(), written) == args.end())
+        same = tk[o.start].kind == TokenKind::Keyword ? base->describe() == written
+                                                       : p_.lookup_.findTypedef(written) == base;
+    if (!same || base->isConst()) return "a written type";
+    *declEnd = i;
+    if (tk[i].is(";")) return std::string();
+    if (!tk[i].is("=")) return "an initialiser that is not `= ...`";
+    for (std::size_t j = i + 1; j < tk.size(); j++) {
+        if (tk[j].is(";")) return j > i + 1 ? std::string() : "an initialiser";
+        if (tk[j].kind != TokenKind::Num && !tk[j].is("{") && !tk[j].is("}") && !tk[j].is(",") && !tk[j].is("-"))
+            return "an initialiser that names something";
+    }
+    return "an initialiser";
+}
+
 void Templates::instantiatePending() {
     for (bool again = true; again; ) {
         again = false;
@@ -8828,6 +8882,7 @@ void Templates::instantiatePending() {
                 }
             }
             std::map<std::size_t, std::vector<FrameEvent> > memberFrames;     // a covered member body's replayed steps, by its start
+            std::map<std::size_t, std::size_t> madeData;     // cx-m86p: a data definition made, by its outOfLine index: its declarator's end
             const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(specializations_[i].key);
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
@@ -8848,8 +8903,16 @@ void Templates::instantiatePending() {
                     if (checkBodies_) memberFrames[now[b].start], replayCensus_["member: beside a replay, under -check=templates"]++;
                     else memberMade_[now[b].start] = std::make_pair(p_.lookup_.functions_[now[b].which].symbol, made.s);
                 }
-                if (!outsideNow.empty()) memberCensus_["replayed: a member defined out of line"] += static_cast<int>(outsideNow.size());
-                if (!outsideNow.empty() && !checkBodies_) replayCensus_["member: replayed: a member defined out of line"] += static_cast<int>(outsideNow.size());
+                for (std::size_t k = 0; !checkBodies_ && k < outsideNow.size(); k++) {
+                    const TemplateDecl::OutOfLine &o = templates_[specializations_[i].name].outOfLine[outsideNow[k]];
+                    std::size_t declEnd = 0;
+                    if (o.isData && staticDataShape(specializations_[i], o, specializations_[i].key, &declEnd).empty()) madeData[outsideNow[k]] = declEnd;
+                }
+                const int dataMade = static_cast<int>(madeData.size()), outsideReplayed = static_cast<int>(outsideNow.size()) - dataMade;
+                if (dataMade != 0) memberCensus_["covered: a static data member's definition from the class door"] += dataMade;
+                if (dataMade != 0) replayCensus_["member: substituted with no replay"] += dataMade;
+                if (outsideReplayed != 0) memberCensus_["replayed: a member defined out of line"] += outsideReplayed;
+                if (outsideReplayed != 0 && !checkBodies_) replayCensus_["member: replayed: a member defined out of line"] += outsideReplayed;
             }
 
             // Copied, not held by reference: replaying may append to the
@@ -8900,7 +8963,16 @@ void Templates::instantiatePending() {
                 // tokens say `Box<T>::get`, so with T bound the ordinary
                 // member-definition path reads the qualifier itself.
                 for (std::size_t k = 0; k < outsideNow.size(); k++) {
-                    p_.at_ = templates_[sp.name].outOfLine[outsideNow[k]].start;
+                    const TemplateDecl::OutOfLine &o = templates_[sp.name].outOfLine[outsideNow[k]];
+                    // A data definition made: the class door's member type, defined by the path a replay reaches.
+                    if (madeData.count(outsideNow[k]) != 0) {
+                        Parser::Declared declared(o.member, p_.lookup_.findTypedef(sp.key)->findStaticMember(o.member)->type,
+                                                  p_.tokens_[o.start].pos, 0, sp.key);
+                        p_.at_ = madeData[outsideNow[k]];
+                        p_.defineStaticMember(declared, *p_.current_, false);
+                        continue;
+                    }
+                    p_.at_ = o.start;
                     reentered("jump: a member defined out of line");
                     p_.topLevel(*p_.current_);
                 }
