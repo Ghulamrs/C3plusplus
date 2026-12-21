@@ -27,6 +27,8 @@
 # it (a named cast keeping none), 987 -> 937; reasons 216 -> 207 (the seven "its operand's own type" lines emptied, -2 more).
 # cx-m86v: decltype trials over an lvalue (`*p`, `p[i]`, `++t`, `t = v`), `&t`, a comma, `?:`, `decltype(N)`, `T::v` and
 # `T::f()` decided on the read's signature, 937 -> 920; reasons 207 unchanged (sfinae decltype trials 32 -> 15).
-x86_64-windows 920 207
-x86_64-linux 920 207
-tms6747 920 207
+# cx-m86w: an int value pack's `sizeof...(Ns)` folded at the binding's length, `List<Ns...>` in the signature substituted, 920 ->
+# 910; reasons 207 -> 208 (packs by name 46 -> 16; 17 under "a value pack named other than in `sizeof...`", readArity's owed).
+x86_64-windows 910 208
+x86_64-linux 910 208
+tms6747 910 208
