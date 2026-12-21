@@ -690,6 +690,7 @@ bool Parser::templateDeclaration() {
         ool.destructor = !decl.name.empty() && decl.name[0] == '~';
         ool.isData = !defined && (sawInit || constructs || dataNoInit);
         ool.nested = nestedIn;
+        if (ool.isData && sawInit && tmpl_.substitute_) ool.init = dataInitRead(decl.params, decl.afterParams, at_);
         owner->second.outOfLine.push_back(ool);
         if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
@@ -1695,6 +1696,30 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
     classStack_ = classes;     // R5: a refused read leaves a null class in the stack's slot, which Trial only resizes (chrono:61)
     lookup_.popLayer(layer);
     return got;
+}
+
+// cx-m86q: an out-of-line static data definition's `= v` in [from, end), read once by the default's path when v is integer
+// literals, the template's parameters and arithmetic alone - the tree the class door folds under its values; else null.
+const DepExpr *Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end) {
+    std::size_t eq = from;
+    while (eq < end && !tokens_[eq].is("=")) eq++;
+    if (eq + 2 >= end || !tokens_[end - 1].is(";")) return nullptr;
+    for (std::size_t k = eq + 1; k + 1 < end; k++) {
+        bool param = false;
+        for (std::size_t i = 0; i < params.size(); i++) param = param || (tokens_[k].kind == TokenKind::Ident && params[i].name == tokens_[k].text && params[i].type != nullptr &&
+                                     params[i].typeOf < 0);
+        const char *const ops[] = { "+", "-", "*", "/", "%", "(", ")" };
+        bool op = false;
+        for (std::size_t i = 0; i < sizeof ops / sizeof ops[0]; i++) op = op || tokens_[k].is(ops[i]);
+        if (!param && !op && tokens_[k].kind != TokenKind::Num) return nullptr;
+    }
+    for (std::size_t i = 0; i < params.size(); i++)
+        if (params[i].isPack || params[i].isTemplate) return nullptr;
+    TemplateParam v;
+    v.type = types_.intType();
+    v.defBegin = eq + 1, v.defEnd = end - 1;
+    long long ignored = 0;
+    return defaultReadAs(params, v, true, &ignored) != nullptr ? v.defExpr : nullptr;
 }
 
 // Slice 4c: value or template default `p`, just skipped, read once - a constant folded here, a value over the values before it

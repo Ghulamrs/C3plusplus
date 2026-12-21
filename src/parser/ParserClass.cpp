@@ -2043,7 +2043,7 @@ void Parser::defineConstexprStaticMember(const std::string &full, const std::str
 // `int Counter::total = 0;` at file scope - the definition the declaration inside the
 // class asked for. An ordinary global the class gave its name to, so all this adds is
 // finding which member it is and taking the symbol from it.
-void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal) {
+void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal, const long long *made) {
     const Type *owner = lookup_.findTypedef(d.qualifier);
     if (owner == nullptr || !owner->isStructOrUnion())
         src_.fail(d.pos, "'" + d.qualifier + "' is not a class");
@@ -2127,8 +2127,14 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal)
         if (threadLocal && !hasInit) tlsDynamic_.insert(s->symbol);
         return;
     }
-    if (consume("=") || atBracedInitialiser(d.name)) {
-        Init in = parseInitialiser();
+    if (made != nullptr || consume("=") || atBracedInitialiser(d.name)) {
+        Init in = made != nullptr ? Init() : parseInitialiser();
+        if (made != nullptr) {
+            in.pos = d.pos;
+            in.value = make_owned<Num>(*made);
+            in.value->setType(types_.intType());
+            while (!peek().is(";")) at_++;
+        }
         // Read while the initialiser tree is still in scope, as the
         // namespace-scope path does: flattenInit answers in bytes rather than
         // in the value the read-back wants.

@@ -361,6 +361,7 @@ private:
                               const std::vector<const Type *> *stand = nullptr);
     void memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *> &self);     // R5: a member template's type defaults
     void otherDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, bool folds, const std::string &spelled);
+    const DepExpr *dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end);     // cx-m86q
     // Reads the initialiser to learn its type, puts the tokens back, and
     // answers the declared type with `auto` replaced.
     const Type *deduceAuto(const Type *declared, const std::string &name,
@@ -1676,7 +1677,8 @@ private:
     void defineConstexprStaticMember(const std::string &full, const std::string &symbol, const Declared &d,
                                      const long double *dfolded = nullptr, const sema::ConstObject *ofolded = nullptr);
     std::set<std::string> inClassConstexprStatics_;
-    void defineStaticMember(Declared &d, Program &program, bool threadLocal);
+    // `made`: the initialiser's value, folded from the pattern's read (cx-m86q); its tokens are skipped to the `;`.
+    void defineStaticMember(Declared &d, Program &program, bool threadLocal, const long long *made = nullptr);
     // **What a static member *defined* out of line is worth when read** - the
     // [expr.const]/3 read-back a namespace-scope const already makes.
     struct StaticConst {

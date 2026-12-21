@@ -330,6 +330,8 @@ struct TemplateDecl {
         bool constructor = false;
         // **A static data member, not a member function.**
         bool isData = false;
+        // cx-m86q: its `= v` read once at the pattern, v literals, parameters and operators (-templates=subst), else null.
+        const DepExpr *init = nullptr;
         // A member of a nested class, `Tree<T>::It::Deep::count`: "It::Deep", under the specialization.
         std::string nested;
     };
