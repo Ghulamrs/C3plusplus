@@ -249,7 +249,8 @@ public:
     const Type *readClassBody(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
                               const std::vector<TemplateArg> &args, const std::vector<TemplateParam> &useParams,
                               const std::vector<const Type *> &useBinding, const std::vector<long long> &useValues,
-                              const Packs &packs, std::vector<PendingBody> *bodies, std::vector<Shadow> *kept);
+                              const Packs &packs, std::vector<PendingBody> *bodies, std::vector<Shadow> *kept,
+                              const Type *bound = nullptr);     // bound: the class door's read, only bound to (cx-m86f)
     std::map<std::string, const Type *> readPattern_;
     mutable std::vector<Type *> readShallow_;     // shallowId's, const where the kernel asks
     struct ReadId { std::string name; std::vector<TemplateArg> args; };
