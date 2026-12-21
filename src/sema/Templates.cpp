@@ -12331,12 +12331,13 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         }
         valued = valued || (n.marks & syntax::ValueDependent) != 0;
     }
-    // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each of type int;
-    // not a member template's body, whose own parameters follow the class's.
+    // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each int, bool or
+    // an enumeration (cx-m86r: the value typed as declared); not a member template's body, whose own parameters follow the class's.
     std::size_t ints = 0;
-    for (std::size_t q = 0; valued && q < cls.params.size(); q++)
-        ints += cls.params[q].type != nullptr && q < cls.values.size() &&
-                Parser::paramTypeIn(cls.params[q], cls.binding)->unqualified() == p_.types_.get(Kind::Int) ? 1 : 0;
+    for (std::size_t q = 0; valued && q < cls.params.size(); q++) {
+        const Type *declared = cls.params[q].type != nullptr && q < cls.values.size() ? Parser::paramTypeIn(cls.params[q], cls.binding)->unqualified() : nullptr;
+        ints += declared != nullptr && (declared == p_.types_.get(Kind::Int) || declared->isBool() || declared->isEnumeration()) ? 1 : 0;
+    }
     std::size_t nonType = 0;
     for (const TemplateParam &q : cls.params) nonType += q.type != nullptr ? 1 : 0;
     if (valued && (ints == 0 || ints != nonType || s.values.size() != cls.params.size()))
