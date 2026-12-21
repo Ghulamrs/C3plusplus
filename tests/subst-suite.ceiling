@@ -25,6 +25,8 @@
 # cx-m86t: an out-of-line member template read bound to the class door's read, 997 -> 987 (its case's 11 -> 1, a cast).
 # cx-m86u: `(T)v` and `T(v)` to the operand's own type made with its record, as noteCast hands the replay's no-op conversion
 # it (a named cast keeping none), 987 -> 937; reasons 216 -> 207 (the seven "its operand's own type" lines emptied, -2 more).
-x86_64-windows 937 207
-x86_64-linux 937 207
-tms6747 937 207
+# cx-m86v: decltype trials over an lvalue (`*p`, `p[i]`, `++t`, `t = v`), `&t`, a comma, `?:`, `decltype(N)`, `T::v` and
+# `T::f()` decided on the read's signature, 937 -> 920; reasons 207 unchanged (sfinae decltype trials 32 -> 15).
+x86_64-windows 920 207
+x86_64-linux 920 207
+tms6747 920 207
