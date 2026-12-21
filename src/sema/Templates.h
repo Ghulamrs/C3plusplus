@@ -506,7 +506,7 @@ public:
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
-    std::string valuePacksRead(const Specialization &sp) const;     // a function's int value packs the read carries
+    std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     bool foldUnder(syntax::NodeId id, const std::map<std::string, int> &params, const std::map<std::string, int> &consts,
                    int depth, long long *out) const;
     std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -597,7 +597,8 @@ public:
     // Its positions are the template's own, moved past every token once per pack length, so no two reads share a key.
     static const std::size_t arityApart = static_cast<std::size_t>(1) << 40;
     static std::size_t arityKey(std::size_t start, std::size_t n) { return start + (n + 1) * arityApart; }
-    std::size_t readArity(const TemplateDecl &decl, const Packs &packs);
+    std::size_t readArity(const TemplateDecl &decl, const Packs &packs, bool valuePack = false);
+    std::set<std::string> valueArity_;     // by symbol: a value pack expanded in the body, its read readArity's (a stand-in per member)
     // R5-o: a class over a type pack whose held bodies expand it, read again for one length (a member's body read at its key)
     std::size_t classArity(const TemplateDecl &decl, bool partial, std::size_t which, const std::vector<TemplateParam> &params, const Packs &packs);
     struct CoveredPick { bool partial; std::size_t which, fnFrom, fnTo; };     // a covered class's partial and its own functions

@@ -1536,7 +1536,9 @@ void Parser::bindPatternMember(std::size_t from, std::size_t end, std::size_t m,
                 p.name = t.text;
                 if (pb.isValue) p.type = pb.valueType;
                 bound.push_back(p);
-                types.push_back(pb.isValue ? pb.valueType : pb.types[m]);
+                // A value pack's member in a read for its length (readArity) stands for itself, its value its index.
+                const bool standIn = pb.isValue && m < pb.types.size() && TypeTable::isPackMember(pb.types[m]);
+                types.push_back(pb.isValue && !standIn ? pb.valueType : pb.types[m]);
                 values.push_back(pb.isValue ? pb.values[m] : 0);
             }
         }
