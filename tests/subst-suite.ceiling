@@ -17,6 +17,8 @@
 # the read's signature, 1113 -> 1057 (one case added); reasons 216 unchanged.
 # cx-m86m: a function template's template template parameter bound to a class template, 1057 -> 1049 (one case added);
 # reasons 216 -> 217: the new case's `sizeof(C<char>)` of a class not yet complete under the binding.
-x86_64-windows 1049 217
-x86_64-linux 1049 217
-tms6747 1049 217
+# cx-m86o: an out-of-line static data member leaves the all-or-none test, so the functions beside it are made: the old
+# suite 1049 -> 1048; the new case's four data definitions still replay, so 1049 -> 1052 - a raise, the coordinator's word.
+x86_64-windows 1052 217
+x86_64-linux 1052 217
+tms6747 1052 217
