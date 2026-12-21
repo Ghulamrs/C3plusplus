@@ -8794,10 +8794,13 @@ void Templates::instantiatePending() {
                         if (b.which == Parser::PendingBody::npos()) b.which = outOfLineWhich(asked, b.start, b.tag, b.key);
                     for (Parser::PendingBody &b : plain) b.which = outOfLineWhich(asked, b.start, b.tag, b.key);
                 }
-                // All of them or none, so the bodies keep the order they replay in.
-                bool bound = !outsideNow.empty() && plain.size() == outsideNow.size();
+                // Every function or none, so the bodies keep the order they replay in; a static data member's definition replays after them.
+                bool bound = !plain.empty();
                 for (const Parser::PendingBody &b : plain) bound = bound && b.which != Parser::PendingBody::npos();
-                if (bound) now.insert(now.end(), plain.begin(), plain.end()), outsideNow.clear();
+                std::vector<std::size_t> dataOnly;
+                for (std::size_t k = 0; bound && k < outsideNow.size(); k++)
+                    if (d.outOfLine[outsideNow[k]].isData) dataOnly.push_back(outsideNow[k]);
+                if (bound) now.insert(now.end(), plain.begin(), plain.end()), outsideNow.swap(dataOnly);
                 if (now.empty() && outsideNow.empty()) continue;
             } else {
                 const std::vector<std::size_t> *had =
