@@ -816,6 +816,56 @@ static bool unnotedOperand(const DepExpr *e) {
 
 static bool scalarArray(const Type *t) { return t->isArray() && t->pointee()->unqualified()->isScalar(); }
 
+// The pack a `sizeof...(name)` node's text names; empty for any other text.
+static std::string sizedPack(const std::string &text) {
+    std::string pack;
+    for (std::size_t k = 9; text.compare(0, 9, "sizeof...") == 0 && k < text.size(); k++)
+        pack += text[k] == '(' || text[k] == ')' || text[k] == ' ' ? std::string() : text.substr(k, 1);
+    return pack;
+}
+
+// A function read's `sizeof...(Ns)` nodes of value pack Ns, each at the binding's length; any other read of Ns is valueShape's
+// to refuse.
+static void valuePacksSized(const syntax::Tree &st, syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *sizes) {
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(st.child(id, c));
+        const std::string pack = st.node(id).kind == syntax::Kind::Sizeof ? sizedPack(st.text(id)) : std::string();
+        for (std::size_t q = 0; !pack.empty() && q < sp.params.size(); q++)
+            if (sp.params[q].isPack && sp.params[q].type != nullptr && sp.params[q].name == pack && q < sp.packs.size()) (*sizes)[id.v] = sp.packs[q].size();
+    }
+}
+
+// A function's int value packs as the read can carry them: sp.packs its arguments (the key they spell is the specialization's),
+// and its tokens naming one only as `List<Ns...>` before the body and `sizeof...(Ns)` in it. Why not, or empty.
+std::string Templates::valuePacksRead(const Specialization &sp) const {
+    std::vector<std::string> names;
+    for (std::size_t q = 0; q < sp.params.size(); q++)
+        if (sp.params[q].isPack && sp.params[q].type != nullptr) {
+            if (q >= sp.packs.size() || sp.packs[q].values.size() != sp.packs[q].size()) return "a value pack whose members the binding does not hold";
+            names.push_back(sp.params[q].name);
+        }
+    if (names.empty()) return std::string();
+    if (sp.packs.size() < sp.params.size() || sp.values.size() < sp.binding.size()) return "a value pack whose members the binding does not hold";
+    const std::string key = specializationKey(sp.name, argumentsFromBinding(sp.params, sp.binding, sp.values, sp.packs));
+    if (sp.key.compare(0, key.size(), key) != 0 || (sp.key.size() > key.size() && sp.key[key.size()] != '#' && sp.key[key.size()] != '@'))
+        return "a value pack given explicitly, whose members the binding does not hold";
+    const std::vector<Token> &tk = p_.tokens_;
+    int depth = 0;
+    bool inBody = false;
+    for (std::size_t t = sp.start; t < tk.size() && !(inBody && depth == 0); t++) {
+        if (tk[t].is("{")) inBody = true, depth++;
+        if (tk[t].is("}")) depth--;
+        if (std::find(names.begin(), names.end(), tk[t].text) == names.end() || tk[t].kind != TokenKind::Ident) continue;
+        const bool listed = !inBody && t + 2 < tk.size() && tk[t + 1].is("...") && (tk[t + 2].is(">") || tk[t + 2].is(">>"));
+        const bool sized = inBody && t >= 3 && tk[t - 1].is("(") && tk[t + 1].is(")") &&
+                           (tk[t - 2].is("sizeof...") || (tk[t - 2].is("...") && tk[t - 3].is("sizeof")));
+        if (!listed && !sized) return "a value pack named other than in `sizeof...` or the signature's expansion";
+    }
+    return std::string();
+}
+
 // Slice 1 covers a free function template over type parameters whose read body makes no call, member access or object:
 // nothing in it waits on [temp.dep.candidate]'s lookup (M8rev M7). Its build is owed; a covered body replays and is counted.
 bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
@@ -839,8 +889,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
             boundTemplates[static_cast<int>(q)] = tt->first;
             continue;
         }
-        if (sp.params[q].isPack || sp.params[q].isTemplate) return *why = "replayed: a pack or template parameter, bound by name", false;
+        if ((sp.params[q].isPack && sp.params[q].type == nullptr) || sp.params[q].isTemplate) return *why = "replayed: a pack or template parameter, bound by name", false;
         const Type *pt = sp.params[q].type != nullptr ? Parser::paramTypeIn(sp.params[q], sp.binding) : nullptr;
+        if (sp.params[q].isPack && (pt == nullptr || pt->unqualified() != p_.types_.get(Kind::Int) || q >= sp.packs.size()))
+            return *why = "replayed: a pack or template parameter, bound by name", false;
+        if (sp.params[q].isPack) continue;     // an int value pack: its `sizeof...`, below (valuePacksSized)
         if (pt != nullptr && (pt->unqualified() != p_.types_.get(Kind::Int) || q >= b.values.size()))
             return *why = "replayed: a non-type parameter of a type other than int, bound by name", false;
     }
@@ -865,6 +918,12 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         }
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(at);
     if (read == readBody_.end()) return *why = "replayed: no body read at the declaration", false;
+    Bound made;
+    const std::string packed = valuePacksRead(sp);
+    if (!packed.empty()) return *why = "replayed: " + packed, false;
+    valuePacksSized(p_.syntaxTree_, read->second, sp, &made.s.packSizes);
+    for (std::size_t q = 0; q < sp.params.size(); q++)
+        if (sp.params[q].isPack && sp.params[q].type != nullptr) made.s.packs = sp.packs;     // `List<Ns...>` in the signature (argUnder)
     const std::map<std::size_t, std::size_t>::const_iterator fn = readFnAt_.find(at);
     bool classByValue = false;     // R5-f (m8r5f4): returnsCopied asks each `return` once the binding is made
     for (std::size_t q = 0; q < b.types.size() && fn != readFnAt_.end(); q++)
@@ -872,7 +931,6 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
                                          p_.types_.type(b.types[q])->unqualified()->isStructOrUnion() &&
                                          readFns_[fn->second].returns()->unqualified() == p_.types_.templateParam(static_cast<int>(q)));
     // Slice 2b: the replay still lays the frame; the Typer types this read under `b` and the lowering takes it (Typer::typeBody).
-    Bound made;
     made.read = read->second;
     for (std::size_t q = 0; q < b.types.size(); q++) {
         if (q < sp.params.size() && sp.params[q].type != nullptr) continue;
@@ -937,7 +995,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!inPlace.empty()) return *why = "replayed: " + inPlace, false;
     const std::string ranged = rangesMade(read->second, made.s, &made);
     if (!ranged.empty()) return *why = "replayed: " + ranged, false;
-    const std::string value = valueShape(read->second, sp, &made.values);
+    const std::string value = valueShape(read->second, sp, &made.values, made.s.packSizes);
     if (!value.empty()) return *why = "replayed: " + value, false;
     // A trailing decltype's operand the read keeps no syntax for leaves the function other parts than the replay's.
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator ret = p_.declaredReturns_.find(read->second.v);
@@ -1052,12 +1110,15 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
 
 // Slice 2f (M8rev L2): a value-dependent name in the read is worth what the replay folds it to - a non-type parameter of type
 // int its argument, a const int local made from one its initialiser under them; any other mark replays by name.
-std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const {
+std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
+                                  const std::map<std::uint32_t, std::size_t> &counted) const {
     const syntax::Tree &st = p_.syntaxTree_;
     std::map<std::string, int> params;
+    bool packed = false;     // a value pack: any read of it but `counted`'s `sizeof...` is refused below
     for (std::size_t q = 0; q < sp.params.size() && q < sp.values.size(); q++)
-        if (sp.params[q].type != nullptr) params[sp.params[q].name] = static_cast<int>(sp.values[q]);
-    if (params.empty()) return std::string();
+        if (sp.params[q].type != nullptr && sp.params[q].isPack) packed = true;
+        else if (sp.params[q].type != nullptr) params[sp.params[q].name] = static_cast<int>(sp.values[q]);
+    if (params.empty() && !packed) return std::string();
     std::map<std::string, int> consts;        // a const local's initialiser, by its node
     std::map<std::string, int> declared;
     std::vector<syntax::NodeId> marked;
@@ -1081,6 +1142,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
     for (std::size_t k = 0; k < marked.size(); k++) {
         const std::string name = st.text(marked[k]);
         long long v = 0;
+        if (counted.count(marked[k].v) != 0) continue;     // `sizeof...(Ns)`, the Typer's fold (Substituted::packSizes)
         // A read of a const local made from a parameter the read left unmarked is the replay's constant as well.
         if ((st.node(marked[k]).marks & syntax::ValueDependent) == 0 && (st.node(marked[k]).kind != syntax::Kind::Name || consts.count(name) == 0)) continue;
         if (st.node(marked[k]).kind != syntax::Kind::Name || declared[name] > 1 || (declared[name] != 0 && params.count(name) != 0) ||
@@ -5749,6 +5811,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     for (std::uint32_t c = 0; c < p_.syntaxTree_.node(o).count; c++) in.push_back(p_.syntaxTree_.child(o, c));
                 }
                 if (p_.packSized_.count(id.v) != 0 && p_.keywordValues_.count(id.v) != 0) continue;     // `sizeof...(Args)`, counted by its length's read
+                if (s.packSizes.count(id.v) != 0) continue;     // `sizeof...(Ns)` of a value pack, the binding's length (valuePacksSized)
                 if (t.compare(0, 6, "sizeof") != 0 || t.compare(0, 9, "sizeof...") == 0 || evaluated)
                     return std::string("a 'sizeof' in the body") + literalShape(id) + (evaluated ? ", over a call, `new` or lambda" : "");
                 if (p_.sizeofTypes_.count(id.v) == 0 && p_.keywordValues_.count(id.v) != 0) continue;
@@ -11489,8 +11552,7 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
         for (std::uint32_t k = n.count; through && k > 0; k--) work.push_back(st.child(id, k - 1));
         const std::string &text = st.text(id);
         if (n.kind == syntax::Kind::Sizeof && text.compare(0, 9, "sizeof...") == 0) {     // a pack's size, the binding's
-            std::string pack;
-            for (std::size_t k = 9; k < text.size(); k++) pack += text[k] == '(' || text[k] == ')' || text[k] == ' ' ? std::string() : text.substr(k, 1);
+            const std::string pack = sizedPack(text);
             std::size_t q = 0;
             while (q < params.size() && !(params[q].isPack && params[q].name == pack)) q++;
             if (q >= params.size() || q >= s.packs.size()) return staticWhy_["a pack's size the binding does not hold"]++, false;

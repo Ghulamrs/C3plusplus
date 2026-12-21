@@ -272,6 +272,7 @@ public:
                          std::map<int, std::string> templates;     // a template template parameter's index: the template bound
                          std::vector<std::pair<const Type *, const Type *> > needed;     // ids its door made at first need: the map's
                          std::vector<const Type *> valueTypes;     // 3R-h: a class value parameter's declared type, by index
+                         std::map<std::uint32_t, std::size_t> packSizes;     // a function read's `sizeof...(Ns)` of a value pack: its length
                          const FoldLeaf *leaf = nullptr;
                          std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
@@ -502,8 +503,10 @@ public:
     const Type *arrayLocal(syntax::NodeId id, const Substituted &s);     // a scalar local by name (operatorOperands)
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
     // Slice 2f: each value-dependent name of a read worth its value under `values`, by node; why it is not, or empty.
-    std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const;
+    std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
+                           const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
+    std::string valuePacksRead(const Specialization &sp) const;     // a function's int value packs the read carries
     bool foldUnder(syntax::NodeId id, const std::map<std::string, int> &params, const std::map<std::string, int> &consts,
                    int depth, long long *out) const;
     std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
