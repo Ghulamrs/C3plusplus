@@ -12334,8 +12334,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
         valued = valued || (n.marks & syntax::ValueDependent) != 0;
     }
     // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each int, bool or
-    // an enumeration (cx-m86r: the value typed as declared); not a member template's body, whose own parameters follow the class's.
-    // A member template's own parameters follow the class's, each of a written type (cx-m86r).
+    // an enumeration (cx-m86r: the value typed as declared); a member template's own after the class's, each of a written type.
     Specialization held = cls;
     bool written = own != nullptr && s.values.size() == cls.params.size() + own->size() && cls.values.size() == cls.params.size();
     for (std::size_t q = 0; written && q < own->size(); q++) written = (*own)[q].typeOf < 0 && !(*own)[q].isPack;
