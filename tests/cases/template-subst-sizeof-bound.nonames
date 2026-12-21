@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of constructors beside the C2, where clang emits those it calls: the difference implicit-move.nonames records (2 names, `_ZN3RawIiEC1Ei` and 1 more): emission, not spelling (tests/open/names-register.txt, "Emission, not names").
