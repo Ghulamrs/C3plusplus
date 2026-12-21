@@ -8205,6 +8205,7 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
     *has = true;
     if (b != nullptr && b->values.count(id.v) != 0) return static_cast<long long>(b->values.at(id.v)) - 2147483648LL;
     if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedUnder(b->s, id)->size(p.target_);     // R5-l: Typer::record's fold
+    if (b != nullptr && b->s.packSizes.count(id.v) != 0) return static_cast<long long>(b->s.packSizes.at(id.v));     // `sizeof...(Ns)`
     const auto vc = b != nullptr && p.syntaxTree_.node(id).count == 0 ? p.castTypes_.find(id.v) : p.castTypes_.end();
     if (vc != p.castTypes_.end() && vc->second != nullptr && valueInitScalar(id, substitute(b->s, vc->second, Keyed).type) != nullptr) return 0;     // R5-b: `T()`
     const auto k = p.keywordValues_.find(id.v);
