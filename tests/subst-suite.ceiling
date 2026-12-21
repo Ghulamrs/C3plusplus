@@ -6,6 +6,8 @@
 # 212 -> 217: 5 bodies that said "a member defined out of line" now give the reason their own body replays for.
 # cx-m86g: members over an int non-type parameter's value made from the read, 1457 -> 1384 (one case added); reasons
 # 217 -> 220: the lumped "a non-type parameter's value" split into the four its bodies now name (-1 frame reason renamed).
-x86_64-windows 1384 220
-x86_64-linux 1384 220
-tms6747 1384 220
+# cx-m86h: a return type the read leaves dependent (enable_if's type, a decltype) taken from the instance, 1384 -> 1275
+# (one case added); reasons 220 -> 218: "a decltype return" and "a return type the binding does not carry" emptied, no split.
+x86_64-windows 1275 218
+x86_64-linux 1275 218
+tms6747 1275 218
