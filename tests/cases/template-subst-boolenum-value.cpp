@@ -25,7 +25,23 @@ template <Tone T> struct Voice {
 template <Tone T> int Voice<T>::level() const { return static_cast<int>(T) * 2; }
 template <Tone T> bool Voice<T>::high() const { return T == Tone::High; }
 
+struct Plain {
+    template <int K> int times(int x) const { return x * K; }
+    template <bool B> int either(int a, int b) const { return B ? a : b; }
+};
+
+template <int N> struct Grid {
+    template <int K> int cell(int x) const;
+    template <Mode M> int moded(int x) const { return x * N + M; }
+};
+template <int N> template <int K> int Grid<N>::cell(int x) const { return x * N + K; }
+
 int main() {
+    Plain p;
+    printf("%d %d %d %d\n", p.times<3>(4), p.times<-2>(5), p.either<true>(1, 2), p.either<false>(1, 2));
+    Grid<10> g;
+    Grid<-1> h;
+    printf("%d %d %d %d\n", g.cell<3>(2), h.cell<3>(2), g.moded<Fast>(1), h.moded<Wild>(1));
     Flag<true> t;
     Flag<false> f;
     printf("%d %d %d %d\n", t.pick(1, 2), f.pick(1, 2), t.twice(), f.twice());

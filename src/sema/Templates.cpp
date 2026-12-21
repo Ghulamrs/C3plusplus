@@ -12280,6 +12280,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     memberShift_ = s.readShift;
     struct ClosureBack { const Type **at, *was; ~ClosureBack() { *at = was; } } closureBack = { &shapedClosure_, shapedClosure_ };
     shapedClosure_ = nullptr;
+    const std::vector<TemplateParam> *const own = ownParams_;     // this body's alone, not a body its requests make
+    ownParams_ = nullptr;
     for (const std::pair<const Type *, const Type *> &n : s.needed)
         if (n.second->tag() == body.tag && p_.closureRead_.count(n.first->tag()) != 0) shapedClosure_ = n.first;
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
@@ -12333,16 +12335,21 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     }
     // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each int, bool or
     // an enumeration (cx-m86r: the value typed as declared); not a member template's body, whose own parameters follow the class's.
+    // A member template's own parameters follow the class's, each of a written type (cx-m86r).
+    Specialization held = cls;
+    bool written = own != nullptr && s.values.size() == cls.params.size() + own->size() && cls.values.size() == cls.params.size();
+    for (std::size_t q = 0; written && q < own->size(); q++) written = (*own)[q].typeOf < 0 && !(*own)[q].isPack;
+    if (written) held.params.insert(held.params.end(), own->begin(), own->end()), held.values = s.values;
     std::size_t ints = 0;
-    for (std::size_t q = 0; valued && q < cls.params.size(); q++) {
-        const Type *declared = cls.params[q].type != nullptr && q < cls.values.size() ? Parser::paramTypeIn(cls.params[q], cls.binding)->unqualified() : nullptr;
+    for (std::size_t q = 0; valued && q < held.params.size(); q++) {
+        const Type *declared = held.params[q].type != nullptr && q < held.values.size() ? Parser::paramTypeIn(held.params[q], held.binding)->unqualified() : nullptr;
         ints += declared != nullptr && (declared == p_.types_.get(Kind::Int) || declared->isBool() || declared->isEnumeration()) ? 1 : 0;
     }
     std::size_t nonType = 0;
-    for (const TemplateParam &q : cls.params) nonType += q.type != nullptr ? 1 : 0;
-    if (valued && (ints == 0 || ints != nonType || s.values.size() != cls.params.size()))
+    for (const TemplateParam &q : held.params) nonType += q.type != nullptr ? 1 : 0;
+    if (valued && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
-    const std::string value = valued ? valueShape(read->second, cls, &made->values) : std::string();
+    const std::string value = valued ? valueShape(read->second, held, &made->values) : std::string();
     if (!value.empty()) return "replayed: " + value;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);
@@ -12901,7 +12908,9 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
     Bound made;
     const Type *wasOwner = bodyOwner_;
     bodyOwner_ = plain ? p_.lookup_.findTypedef(mt.ownerTag) : nullptr;
+    ownParams_ = &mt.params;
     const std::string why = memberShape(owner, body, s, &made);
+    ownParams_ = nullptr;
     bodyOwner_ = wasOwner;
     if (why.compare(0, 8, "covered:") != 0) return why;
     bound_[p_.lookup_.functions_[at].symbol] = made;
