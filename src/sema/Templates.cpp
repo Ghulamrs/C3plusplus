@@ -12044,6 +12044,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
                     return true;
         return false;
     };
+    bool valued = false;
     for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
         const syntax::NodeId id = work.back();
         work.pop_back();
@@ -12064,8 +12065,20 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
                                 (!own && names(p_.syntaxTree_.text(id)));
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }
-        if ((n.marks & syntax::ValueDependent) != 0) return "replayed: a non-type parameter's value, which the read held as its stand-in";
+        valued = valued || (n.marks & syntax::ValueDependent) != 0;
     }
+    // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each of type int;
+    // not a member template's body, whose own parameters follow the class's.
+    std::size_t ints = 0;
+    for (std::size_t q = 0; valued && q < cls.params.size(); q++)
+        ints += cls.params[q].type != nullptr && q < cls.values.size() &&
+                Parser::paramTypeIn(cls.params[q], cls.binding)->unqualified() == p_.types_.get(Kind::Int) ? 1 : 0;
+    std::size_t nonType = 0;
+    for (const TemplateParam &q : cls.params) nonType += q.type != nullptr ? 1 : 0;
+    if (valued && (ints == 0 || ints != nonType || s.values.size() != cls.params.size()))
+        return "replayed: a non-type parameter's value, which the read held as its stand-in";
+    const std::string value = valued ? valueShape(read->second, cls, &made->values) : std::string();
+    if (!value.empty()) return "replayed: " + value;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);
     if (!locals.empty()) return "replayed: " + locals;
