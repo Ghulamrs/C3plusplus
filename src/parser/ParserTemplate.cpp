@@ -2536,8 +2536,8 @@ bool Parser::outOfLineMemberTemplate(const TemplateDecl &outer) {
     std::vector<TemplateDecl> now;
     for (std::map<std::string, std::vector<TemplateDecl> >::iterator s = tmpl_.memberTemplates_.begin(); s != tmpl_.memberTemplates_.end(); ++s)
         for (TemplateDecl &e : s->second) {
-            const Type *of = e.defined || e.classParams.empty() ? nullptr : lookup_.findTypedef(e.ownerTag);
-            if (of != nullptr && of->isSpecialization() && of->templateName() == owner && memberTemplateDefined(&e, owner))
+            const Type *of = lookup_.findTypedef(e.ownerTag);     // a specialization's, or the read's (its tag no type's)
+            if (!e.defined && !e.classParams.empty() && (of == nullptr || of->templateName() == owner) && memberTemplateDefined(&e, owner))
                 now.push_back(e);
         }
     const std::size_t resume = at_;
