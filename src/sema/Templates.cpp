@@ -830,8 +830,15 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
             if (t->second[k].afterParams == sp.start) decl = &t->second[k];
         if (decl == nullptr || readArity(*decl, sp.packs) != at) return *why = "replayed: a pack or template parameter, bound by name", false;
     }
+    std::map<int, std::string> boundTemplates;     // a template template parameter bound to a class template, as classShape's (3s)
     for (std::size_t q = 0; q < sp.params.size(); q++) {
         if (sp.params[q].isPack && at != sp.start) continue;
+        std::map<std::string, TemplateDecl>::const_iterator tt = sp.params[q].isTemplate && !sp.params[q].isPack && q < sp.binding.size() && sp.binding[q] != nullptr &&
+            sp.binding[q]->isTemplateName() ? p_.findTemplate(sp.binding[q]->templateName()) : templates_.end();
+        if (tt != templates_.end() && tt->second.isClass && !tt->second.isAlias && tt->second.ttParam < 0 && tt->first == tt->second.name) {
+            boundTemplates[static_cast<int>(q)] = tt->first;
+            continue;
+        }
         if (sp.params[q].isPack || sp.params[q].isTemplate) return *why = "replayed: a pack or template parameter, bound by name", false;
         const Type *pt = sp.params[q].type != nullptr ? Parser::paramTypeIn(sp.params[q], sp.binding) : nullptr;
         if (pt != nullptr && (pt->unqualified() != p_.types_.get(Kind::Int) || q >= b.values.size()))
@@ -840,6 +847,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     for (std::size_t q = 0; q < b.types.size(); q++) {
         if (q < sp.params.size() && sp.params[q].type != nullptr) continue;     // a non-type parameter: its value, in valueShape
         if (q < sp.params.size() && sp.params[q].isPack) continue;     // its members, below
+        if (boundTemplates.count(static_cast<int>(q)) != 0) continue;
         if (!b.types[q].valid()) return *why = "replayed: a type parameter bound to no type", false;
         // A class's locals are built by records keyed on the replay's own nodes (Typer::localBuilt): a class is bound where no
         // object of it is built, copied or destroyed - reached by reference or pointer alone (boundObject, in substShape).
@@ -873,9 +881,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
                 made.s.from.push_back(p_.types_.packMember(static_cast<int>(q), m)), made.s.to.push_back(sp.packs[q][m]);
             continue;
         }
+        if (boundTemplates.count(static_cast<int>(q)) != 0) continue;
         made.s.from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         made.s.to.push_back(p_.types_.type(b.types[q]));
     }
+    made.s.templates = boundTemplates;
     std::vector<syntax::NodeId> requests;
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
