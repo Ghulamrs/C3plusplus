@@ -6296,3 +6296,15 @@ later expression at a freed braced placeholder's address was taken for a braced 
 eight families with its Duet commit; atoll and condition-variable cannot run on the C6000 (.notarget); three argc
 cases joined tests/tms6747-sim.txt; subst split into three steps. cxw101g 30/10, cxw101h 36/6 (the new case's
 records), cxw101i 41/1 (winpass0 capped at 25 minutes, 0 differ) then 42/0 with winpass0 re-run alone on six lanes.
+
+## cx/w102 landed: M8.6 rounds 1-8, suite replays 1,629 -> 1,275 on every target (cx stream, cxw102h, 2026-12-22)
+
+-templates=subst's suite replays 1,629 (x86) and 16,383 (tms6747) -> 1,275 on all three targets: astTarget retired
+(tms6747 makes its bodies as x86 does); sizeof(T)-bounded members, nested classes and named enums made from the
+read; the 751 member bodies that replayed silently each give a reason (92 causes); out-of-line members bound to the
+class door's read; members over an int non-type value; return types a binding leaves dependent taken from the
+instance. Four new cases, each with clang's .expected. Mended at the gate: one bindTemplateParameters site too many
+(replay-residue binds 25 -> 24, through readClassBody's own site), tests/subst-check.known re-recorded (stale at the
+base), names .nonames for two cases (the C1/D1 emission family). cxw102g 30/12 (winride unreachable), cxw102h 40/2;
+names and winstruct were capped at 25 minutes under winride's load (Defender at 100% CPU) and ran in seven shards
+each on the gated tree: names 1,474 passed, 0 failed; win-structure 0 faults, 0 layout and 0 names differences.
