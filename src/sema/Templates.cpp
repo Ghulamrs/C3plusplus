@@ -7736,7 +7736,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
                    : f != nullptr ? substitute(s, f->returns(), At{ p_.at_ }).type : nullptr;
     const Type *const leaf = f != nullptr ? returnLeaf(f->returns()) : nullptr;
     const bool decl = leaf != nullptr && leaf->dependentExpr() != nullptr;
-    const Type *const instance = decl || as == nullptr || p_.dependentType(as) ? instanceReturns(sp.symbol) : nullptr;
+    const Type *const instance = decl || as == nullptr || p_.dependentType(as) ? instanceReturns(sp.symbol) : nullptr;     // Typer's too
     if (instance != nullptr) as = instance;     // cx-m86h: what the frame's 'R' takes - `enable_if<..>::type`, a decltype
     const Type *returns = as != nullptr && as->isReference() ? p_.types_.pointerTo(as->referent()) : as;
     // A covered class's constructor or destructor is named by its class: the program's, which the read class stands for.

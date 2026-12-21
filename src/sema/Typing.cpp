@@ -1425,9 +1425,12 @@ std::string Typer::typedApart(TypedId a, TypedId b, std::map<int, int> &serials,
 TypeId Typer::declaredReturnOf(syntax::NodeId fn, const std::string &symbol) const {
     const TypeId declared = declaredReturn(fn);
     const std::map<std::string, Templates::Bound>::const_iterator b = p_.tmpl_.bound_.find(symbol);
-    if (declared.valid() && b != p_.tmpl_.bound_.end() && fn.v == b->second.read.v)
-        return TypeTable::id(p_.tmpl_.substitute(b->second.s, p_.types_.type(declared), Templates::Keyed).type);
-    return declared;
+    if (!declared.valid() || b == p_.tmpl_.bound_.end() || fn.v != b->second.read.v) return declared;
+    const Type *t = p_.tmpl_.substitute(b->second.s, p_.types_.type(declared), Templates::Keyed).type;
+    const Type *const read = p_.types_.type(declared);
+    const bool decl = read->isReference() ? read->referent()->dependentExpr() != nullptr : read->dependentExpr() != nullptr;
+    const Type *instance = decl || t == nullptr || p_.dependentType(t) ? p_.tmpl_.instanceReturns(symbol) : nullptr;
+    return TypeTable::id(instance != nullptr ? instance : t);     // cx-m86h: as Templates::madeFromRead's
 }
 
 Census Typer::census(const Parser &p, const Program &program) {
