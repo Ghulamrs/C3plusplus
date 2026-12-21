@@ -6331,7 +6331,7 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
     const Type *cls = o != nullptr ? o->unqualified() : nullptr;
     if (cls == nullptr || !cls->isStructOrUnion() || !cls->isComplete() || p_.dependentType(cls)) return "a 'decltype' over an object no complete class";
     if (o != cls && o != p_.types_.withConst(cls)) return "a 'decltype' over a volatile object";
-    if (data) return memberDeclared(cls, access->name, out);
+    if (data) return o != cls ? "a 'decltype' of a data member over a const object, which the read takes as const" : memberDeclared(cls, access->name, out);
     const std::string key = cls->tag() + "::" + access->name;
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr || set->size() != 1 || memberTemplates_.count(key) != 0) return "a 'decltype' of a member call not one function";

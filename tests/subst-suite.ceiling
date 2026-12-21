@@ -11,6 +11,8 @@
 # cx-m86i: a dependent-name call over `this` and a string literal (the ledger's lfBuilt(this, "C")) made from the read where
 # ADL adds nothing to the definition's set, 1275 -> 1186 (one case added); reasons 218 -> 216 (the qualified call over a
 # string literal now says "with no best candidate"; `h(&t)` to a base at an offset names its own reason).
-x86_64-windows 1186 216
-x86_64-linux 1186 216
-tms6747 1186 216
+# cx-m86k: SFINAE trials over a folded value and over `decltype(t.x)` decided on the read's signature, 1186 -> 1113
+# (one case added); reasons 216 unchanged.
+x86_64-windows 1113 216
+x86_64-linux 1113 216
+tms6747 1113 216
