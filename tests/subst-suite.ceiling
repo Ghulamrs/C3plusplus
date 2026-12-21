@@ -22,6 +22,7 @@
 # cx-m86p: an out-of-line static data member's definition over literals made from the class door's member type, 1052 -> 1024.
 # cx-m86s: an enumerator over a trait of type parameters made from the read, the old suite 997 -> 986; the new case's 11
 # out-of-line member template bodies replay ("no body read at the declaration"), so 997 stands.
-x86_64-windows 997 216
-x86_64-linux 997 216
-tms6747 997 216
+# cx-m86t: an out-of-line member template read bound to the class door's read, 997 -> 987 (its case's 11 -> 1, a cast).
+x86_64-windows 987 216
+x86_64-linux 987 216
+tms6747 987 216
