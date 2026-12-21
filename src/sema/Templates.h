@@ -294,6 +294,8 @@ public:
     const char *decltypeUnder(const Substituted &s, const Type *fn, const Type *leaf, std::size_t pos, const Type **out);
     const char *memberTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `t.f()`, `t.x`
     const char *scalarTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // a prvalue's
+    const char *lvalueTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // an lvalue's
+    const char *staticTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `T::f()`, `T::v`
     const char *memberDeclared(const Type *cls, const std::string &name, const Type **out) const;     // `decltype(t.x)`
     std::string formedHeld(const TemplateDecl &decl, const Type *formed, const Signature &read) const;     // -check=templates' line
     std::map<std::string, long> sfinaeReport_;
