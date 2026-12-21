@@ -338,6 +338,7 @@ public:
     const Type *valueUnder(const Substituted &s, const Type *t) const;      // an expression's: a reference reads as its referent
     std::pair<const Type *, bool> castUnder(const Substituted &s, const std::pair<const Type *, bool> &read) const;
     std::pair<TypeId, bool> castRecord(std::uint32_t id, const std::string &binding) const;     // a node's cast, under `binding`
+    bool recordsOperand(syntax::NodeId cast, const Type *v, const Type *to) const;     // a cast made with its operand's record
     const Type *valueInitScalar(syntax::NodeId id, const Type *to) const;     // R5-b: `T()`'s scalar type, whose zero it is, or null
     bool valueInitClass(syntax::NodeId id, const Substituted &s, std::size_t *chosen, std::string *why);     // R5-b: a class's `T()`
     // **M8.2**: a specialization's types and its non-type arguments' values by parameter index; a pack replays by name.

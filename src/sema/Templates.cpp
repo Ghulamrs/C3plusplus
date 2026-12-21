@@ -3172,6 +3172,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
         castsHeld_->push_back(id.v);
         return std::string();
     }
+    if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     if (v != nullptr && v->isStructOrUnion() && convertsHeld_ != nullptr) return classCast(v, to, st.child(id, 0));
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
@@ -3180,9 +3181,21 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     const std::map<std::uint32_t, std::size_t>::const_iterator byValue = calls != nullptr && st.node(o).kind == syntax::Kind::Call ? calls->find(o.v) : std::map<std::uint32_t, std::size_t>::const_iterator();
     const bool prvalueCall = calls != nullptr && st.node(o).kind == syntax::Kind::Call && byValue != calls->end() &&
                              !p_.lookup_.functions_[byValue->second].returns->isReference();     // `static_cast<intmax_t>(d.count())`
-    if (v->unqualified() == to->unqualified() && !((st.node(o).kind == syntax::Kind::Binary || prvalueCall) && !v->isPointer()))
+    if (v->unqualified() == to->unqualified() && !((st.node(o).kind == syntax::Kind::Binary || prvalueCall) && !v->isPointer()) &&
+        !recordsOperand(id, v, to))
         return "a cast to its operand's own type, which the replay records as its operand";
     return std::string();
+}
+
+// A cast to its operand's own type, which the replay's no-op conversion hands its operand's record: made with that record
+// (Typer::record) over an operand other than a call or a binary operator, whose records the replay keeps apart.
+bool Templates::recordsOperand(syntax::NodeId cast, const Type *v, const Type *to) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (v == nullptr || to == nullptr || to->isReference() || st.node(cast).count != 1) return false;
+    if (v->isReference()) v = v->referent();
+    syntax::NodeId o = st.child(cast, 0);
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    return v->unqualified() == to->unqualified() && st.node(o).kind != syntax::Kind::Call && st.node(o).kind != syntax::Kind::Binary;
 }
 
 // m8r5k29: `(bool)a` over a class lvalue, made by the conversion function the parser's convertNode chooses ([class.conv.fct]),
