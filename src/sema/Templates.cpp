@@ -6633,7 +6633,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         const std::vector<const Type *> wasClasses = p_.classStack_;
         const Type *const wasClass = p_.currentClass_;
         const std::string wasInline = p_.inlineOwner_, wasTag = p_.classInstantiationTag_, wasOf = p_.classInstantiationOf_;
-        const std::string wasNamespace = p_.instantiatingNamespace_;
+        const std::string wasNamespace = p_.instantiatingNamespace_, wasName = p_.instantiatingName_;
         const auto wasArgs = p_.instantiatingArgs_;
         const auto wasParams = p_.instantiatingParams_;
         const auto wasBinding = p_.instantiatingBinding_;
@@ -6827,6 +6827,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         p_.classInstantiationTag_ = wasTag;
         p_.classInstantiationOf_ = wasOf;
         p_.instantiatingNamespace_ = wasNamespace;
+        p_.instantiatingName_ = wasName;
         p_.instantiatingArgs_ = wasArgs;
         p_.instantiatingParams_ = wasParams;
         p_.instantiatingBinding_ = wasBinding;
@@ -8835,6 +8836,7 @@ void Templates::instantiatePending() {
                 for (std::size_t k = 0; k < d.outOfLine.size(); k++) {
                     if (done[k] || specializations_[i].fromPartial) continue;
                     const TemplateDecl::OutOfLine &o = d.outOfLine[k];
+                    if (o.memberTemplate) { done[k] = true; continue; }     // defined into its member template's record
                     // The class the member is in: the specialization, or a class nested in it.
                     const std::string tag = specializations_[i].key + (o.nested.empty() ? "" : "::" + o.nested);
                     if (o.constructor || o.destructor) {
@@ -10067,7 +10069,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     // **The class being read around this one keeps its own**: a member template recorded after
     // `Vec<N>` in Mat's body would otherwise capture Vec's parameters as Mat's.
     const std::vector<TemplateArg> outerArgs = p_.instantiatingArgs_;
-    const std::string outerNamespace = p_.instantiatingNamespace_;
+    const std::string outerNamespace = p_.instantiatingNamespace_, outerName = p_.instantiatingName_;
     const auto outerParams = p_.instantiatingParams_;
     const auto outerBinding = p_.instantiatingBinding_;
     const auto outerValues = p_.instantiatingValues_;
@@ -10075,6 +10077,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     if (partial) p_.classInstantiationOf_ = decl.name;
     p_.instantiatingArgs_ = args;
     p_.instantiatingNamespace_ = decl.ns;
+    p_.instantiatingName_ = partial ? std::string() : decl.name;
     p_.instantiatingParams_ = useParams;
     p_.instantiatingBinding_ = useBinding;
     p_.instantiatingValues_ = useValues;
@@ -10099,6 +10102,7 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     p_.classInstantiationOf_.clear();
     p_.instantiatingArgs_ = outerArgs;
     p_.instantiatingNamespace_ = outerNamespace;
+    p_.instantiatingName_ = outerName;
     p_.instantiatingParams_ = outerParams;
     p_.instantiatingBinding_ = outerBinding;
     p_.instantiatingValues_ = outerValues;
@@ -11852,7 +11856,7 @@ const char *Templates::templateSame(const TemplateDecl &a, const TemplateDecl &b
 
 // Work (1): the read's member templates declared under `tag` from their records, in the body's order (3R-h); one whose record
 // does not carry is refused by name - the class body's path is not read again.
-void Templates::templatesFromRead(std::size_t start, const std::string &tag, const TemplateDecl &, const std::vector<TemplateParam> &params,
+void Templates::templatesFromRead(std::size_t start, const std::string &tag, const TemplateDecl &decl, const std::vector<TemplateParam> &params,
                                   const std::vector<const Type *> &binding, const std::vector<long long> &values, const std::vector<TemplateArg> &,
                                   const Substituted &s) {
     for (const TemplateDecl *mt : templatesOf(readMembers_.at(start).first)) {
@@ -11867,6 +11871,7 @@ void Templates::templatesFromRead(std::size_t start, const std::string &tag, con
         if (why != nullptr)
             p_.src_.fail(mt->start, std::string("a member template of a class made from a template, where its declaration holds ") + why +
                                     ", is not supported yet");
+        if (!mine.defined && !mine.classParams.empty()) p_.memberTemplateDefined(&mine, decl.name);
         memberTemplates_[tag + "::" + mine.name].push_back(mine);
     }
 }

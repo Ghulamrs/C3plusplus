@@ -232,6 +232,7 @@ private:
     std::vector<TemplateArg> instantiatingArgs_;
     // The template's namespace, travelling the same short distance for the same reason.
     std::string instantiatingNamespace_;
+    std::string instantiatingName_;     // the class template whose primary body is read, for its out-of-line member templates
     // The class template's own parameters and the arguments this instantiation
     // bound them to, travelling the same short distance so a member function
     // template declared in the body can capture them.
@@ -403,6 +404,9 @@ private:
         return lookup_.findLocal(name) == nullptr && lookup_.findGlobal(name) == nullptr;
     }
     bool templateDeclaration();
+    bool outOfLineMemberTemplate(const TemplateDecl &outer);     // `template <class T> template <class U> ... S<T>::f`
+    // A class template's member template declared in `mt`'s class: defined from `name`'s out-of-line record, if one matches.
+    bool memberTemplateDefined(TemplateDecl *mt, const std::string &name) const;
     std::string aliasOfClass(const TemplateDecl &decl) const;
     // `allowUnnamed` for a template template parameter's own list, whose names nothing refers to.
     void templateParameters(std::vector<TemplateParam> &params, bool allowUnnamed = false);

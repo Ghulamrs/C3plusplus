@@ -123,10 +123,9 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     std::pair<std::size_t, std::size_t> held;
     mt.defined = skipTemplatedDefinition(nullptr, nullptr, &held);
     if (held.second != 0) logBody(held.first, held.second);
-    if (!mt.defined && (!mt.classParams.empty() || mt.isConstructor))
-        src_.fail(mt.pos, std::string("a ") + (mt.isConstructor ? "constructor template" :
-                          "member function template of a class template") + " declared inside "
-                          "its class must be defined there too - an out-of-line one is not supported yet");
+    if (!mt.defined && mt.isConstructor)
+        src_.fail(mt.pos, "a constructor template declared inside its class must be defined there too - "
+                          "an out-of-line one is not supported yet");
     // Its `static`, which a definition at namespace scope does not repeat.
     for (std::size_t i = mt.afterParams; !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
         if (tokens_[i].is("static")) mt.staticMember = true;
@@ -146,6 +145,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     for (std::size_t i = mt.afterParams; mt.patternPlain && !tokens_[i].is("(") && !tokens_[i].is(";"); i++)
         mt.patternPlain = !tokens_[i].is("constexpr");
     memberDefaultsRead(mt, self);
+    if (!mt.defined && !mt.classParams.empty()) memberTemplateDefined(&mt, instantiatingName_);
     tmpl_.memberTemplates_[tag + "::" + mname].push_back(mt);
 }
 

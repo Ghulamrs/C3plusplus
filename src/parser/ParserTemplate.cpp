@@ -462,6 +462,7 @@ bool Parser::templateDeclaration() {
 
     decl.afterParams = at_;
     decl.pos = peek().pos;
+    if (peek().is("template")) return outOfLineMemberTemplate(decl);
 
     // **An alias template is C++11 and begins with `using`** - [temp.alias].
     // It is asked before the scan below, which would see an '=' with no '('
@@ -2482,4 +2483,92 @@ std::string Parser::aliasOfClass(const TemplateDecl &decl) const {
     for (std::size_t q = 0; over && q < n; q++)
         over = tokens_[t + 2 + 2 * q].text == decl.params[q].name && tokens_[t + 3 + 2 * q].is(q + 1 < n ? "," : ">");
     return over ? tokens_[t].text : std::string();
+}
+
+// [temp.mem]/1: `template <class T> template <class U> R S<T>::f(U) { ... }`, a class template's member template defined
+// outside it. Kept on the class as its out-of-line members are; a specialization made already is defined from it now.
+bool Parser::outOfLineMemberTemplate(const TemplateDecl &outer) {
+    TemplateDecl::OutOfLine ool;
+    ool.start = at_;
+    ool.memberTemplate = true;
+    ool.outer = outer.params;
+    at_++;
+    if (!peek().is("<")) src_.fail(peek().pos, "explicit instantiation is not supported yet");
+    templateParameters(ool.own);
+    ool.ownAfter = at_;
+    // `S < T > :: f (`: the class template's name and the member's, each the last identifier at depth 0 before its token.
+    std::string owner;
+    int depth = 0;
+    std::size_t name = 0;
+    for (std::size_t i = at_; i + 1 < tokens_.size(); i++) {
+        const Token &t = tokens_[i];
+        if (depth == 0 && (t.is("(") || t.is(";") || t.is("{") || t.is("operator"))) break;
+        if (t.is("<") || t.is("[")) depth++;
+        else if (t.is(">") || t.is("]")) depth--;
+        else if (t.is(">>")) depth -= 2;
+        else if (depth == 0 && t.kind == TokenKind::Ident) name = i;
+    }
+    const bool shaped = name > at_ + 2 && tokens_[name - 1].is("::") && tokens_[name - 2].is(">") && tokens_[name + 1].is("(");
+    for (std::size_t i = name - 2, open = 0; shaped && i > at_; i--) {     // back to the `<` that opens the class's arguments
+        if (tokens_[i].is(">")) open++;
+        else if (tokens_[i].is("<") && --open == 0) {
+            bool primary = i + 2 * ool.outer.size() == name - 2;     // `S<T, N>` over the parameters in order, no partial's
+            for (std::size_t k = 0; primary && k < ool.outer.size(); k++)
+                primary = tokens_[i + 1 + 2 * k].text == ool.outer[k].name && tokens_[i + 2 + 2 * k].is(k + 1 < ool.outer.size() ? "," : ">");
+            if (primary) owner = tokens_[i - 1].text;
+            break;
+        }
+    }
+    const std::map<std::string, TemplateDecl>::iterator it = tmpl_.templates_.find(owner);
+    if (owner.empty() || it == tmpl_.templates_.end() || !it->second.isClass || !it->second.defined)
+        src_.fail(outer.pos, "a member template defined outside its class is supported as 'C<T>::name(' of a class "
+                             "template defined above it, and this one is not written so yet");
+    ool.member = tokens_[name].text;
+    if (ool.outer.size() != it->second.params.size())
+        src_.fail(outer.pos, "'" + owner + "<...>::" + ool.member + "' is defined with another number of class parameters "
+                             "than '" + owner + "' has");
+    at_ = outer.afterParams;
+    if (!skipTemplatedDefinition())
+        src_.fail(outer.pos, "'" + owner + "<...>::" + ool.member + "' is declared here and not defined - a member "
+                             "is declared inside its class");
+    it->second.outOfLine.push_back(ool);
+    // A specialization made above declared it and may owe bodies: each is defined now and its owed bodies replayed.
+    std::vector<TemplateDecl> now;
+    for (std::map<std::string, std::vector<TemplateDecl> >::iterator s = tmpl_.memberTemplates_.begin(); s != tmpl_.memberTemplates_.end(); ++s)
+        for (TemplateDecl &e : s->second) {
+            const Type *of = e.defined || e.classParams.empty() ? nullptr : lookup_.findTypedef(e.ownerTag);
+            if (of != nullptr && of->isSpecialization() && of->templateName() == owner && memberTemplateDefined(&e, owner))
+                now.push_back(e);
+        }
+    const std::size_t resume = at_;
+    for (const TemplateDecl &e : now) tmpl_.definedOutOfLine(e);
+    at_ = resume;
+    return true;
+}
+
+// `mt`, declared in a specialization of class template `name`, defined from the out-of-line record of its name and length.
+bool Parser::memberTemplateDefined(TemplateDecl *mt, const std::string &name) const {
+    const std::map<std::string, TemplateDecl>::const_iterator it = tmpl_.templates_.find(name);
+    if (name.empty() || it == tmpl_.templates_.end() || mt->ownerLocal != name || mt->isConstructor) return false;
+    for (const TemplateDecl::OutOfLine &o : it->second.outOfLine) {
+        if (!o.memberTemplate || o.member != mt->name || o.own.size() != mt->params.size() ||
+            o.outer.size() != mt->classParams.size())
+            continue;
+        for (std::size_t k = 0; k < o.outer.size(); k++)     // the class layer binds by the class's own names at the replay
+            if (o.outer[k].name != mt->classParams[k].name)
+                src_.fail(o.outer[k].pos, "'" + name + "<...>::" + o.member + "' names the class's parameter '" + o.outer[k].name +
+                                          "' where its class says '" + mt->classParams[k].name + "', which is not supported yet");
+        for (std::size_t k = 0; k < o.own.size(); k++) {     // [temp.param]/10: the declaration's defaults are the definition's
+            TemplateParam p = o.own[k];
+            if (p.defBegin == 0) {
+                p.defBegin = mt->params[k].defBegin, p.defEnd = mt->params[k].defEnd;
+                p.defPattern = mt->params[k].defPattern, p.defUnread = mt->params[k].defUnread;
+            }
+            mt->params[k] = p;
+        }
+        mt->afterParams = o.ownAfter;
+        mt->defined = mt->outOfLineBody = true;
+        return true;
+    }
+    return false;
 }
