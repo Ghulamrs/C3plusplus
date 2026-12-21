@@ -7204,7 +7204,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         }
         if (r.kind == 'R') {     // a dependent class returned by value: the sret slot where the instance returns it indirectly, or no step
             const Type *u = substitute(s, r.type, At{ p_.at_ }).type;
-            if (p_.dependentType(u)) return "the return type: a type the binding does not carry";
+            if ((u == nullptr || p_.dependentType(u)) && frameReturns_ != nullptr) u = frameReturns_;     // cx-m86g: the instance's own
+            if (u == nullptr || p_.dependentType(u)) return "the return type: a type the binding does not carry";
             if (!u->isStructOrUnion() || !p_.abi_.returnsIndirectly(*u, p_.target_, r.align != 0)) continue;
             r.kind = 'S', r.type = nullptr;
         }
@@ -7896,6 +7897,13 @@ void Templates::constantsHeld(const std::string &symbol, syntax::NodeId replay, 
     if (!apart.empty()) builtFailed_.push_back(placeAt(start) + apart);
 }
 
+// cx-m86g: the return type the function `symbol` was declared with, where the binding leaves it no dependent type.
+const Type *Templates::instanceReturns(const std::string &symbol) const {
+    for (const Signature &f : p_.lookup_.functions_)
+        if (f.symbol == symbol && f.returns != nullptr && !p_.dependentType(f.returns)) return f.returns;
+    return nullptr;
+}
+
 // Step 2's end: the function, its frame's alignment and the unit's records the replay's definition path leaves, made from the
 // read alone; false - and replayed - where the read leaves what the made function does not carry.
 bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member,
@@ -7907,6 +7915,9 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     const bool guarded = guards != nullptr && !guards->empty();
     std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[readAt(sp)], guards->size()) : readFrames_[readAt(sp)];
     const std::map<std::string, Bound>::const_iterator b = bound_.find(sp.symbol);
+    // cx-m86g: a function's return type the read leaves dependent (a trailing decltype, `enable_if<..>::type`) is its instance's.
+    struct ReturnsBack { const Type **at, *was; ~ReturnsBack() { *at = was; } } returnsBack = { &frameReturns_, frameReturns_ };
+    frameReturns_ = member == nullptr ? instanceReturns(sp.symbol) : nullptr;
     *why = layFrame(frame, std::vector<FrameEvent>(), s, startAlign, &raised, &laid, b != bound_.end() ? &b->second : nullptr);
     if (!why->empty()) return *why = "the frame: " + *why, false;
     // m8r5e11: [except.spec]/9's wrap, as wrapUp lays it where the body has no pads - its pointer slot, then the frame laid again
@@ -8799,7 +8810,9 @@ void Templates::instantiatePending() {
                         const Parser::MadeBuilding building(p_);
                         int raised = 0;
                         std::vector<int> laid;
+                        frameReturns_ = instanceReturns(sp.symbol);
                         std::string apart = layFrame(readFrames_[readAt(sp)], replayed, bound->second.s, startAlign, &raised, &laid, &bound->second);
+                        frameReturns_ = nullptr;
                         const std::map<std::string, int>::const_iterator has = p_.frameAligns_.find(sp.symbol);
                         const int alignHas = has != p_.frameAligns_.end() ? has->second : 0;
                         if (apart.empty() && std::max(alignHad, raised) != alignHas) apart = "the frame's alignment";

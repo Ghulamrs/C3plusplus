@@ -757,6 +757,8 @@ public:
     std::map<std::size_t, std::vector<FrameEvent> > readFrames_;
     std::map<std::string, int> frameCensus_;
     std::string apartAt_;     // the census's: where layFrame's last kinds-apart stood, the replay's steps from there
+    const Type *frameReturns_ = nullptr;     // cx-m86g: layFrame's 'R' where the read's return type stays dependent
+    const Type *instanceReturns(const std::string &symbol) const;
     bool guardLaid_ = false;  // step 31b: layFrame's last bound a 'G' - the replay's newStorage pad, so the made function has pads
     bool ownedPads_ = false;  // R5-e: layFrame's last laid a local of a dependent class the binding gives a destructor - its pads
     std::string bodyNamed(std::size_t start, const std::string &symbol) const;
