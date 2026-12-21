@@ -1426,11 +1426,11 @@ TypeId Typer::declaredReturnOf(syntax::NodeId fn, const std::string &symbol) con
     const TypeId declared = declaredReturn(fn);
     const std::map<std::string, Templates::Bound>::const_iterator b = p_.tmpl_.bound_.find(symbol);
     if (!declared.valid() || b == p_.tmpl_.bound_.end() || fn.v != b->second.read.v) return declared;
-    const Type *t = p_.tmpl_.substitute(b->second.s, p_.types_.type(declared), Templates::Keyed).type;
-    const Type *const read = p_.types_.type(declared);
-    const bool decl = read->isReference() ? read->referent()->dependentExpr() != nullptr : read->dependentExpr() != nullptr;
-    const Type *instance = decl || t == nullptr || p_.dependentType(t) ? p_.tmpl_.instanceReturns(symbol) : nullptr;
-    return TypeTable::id(instance != nullptr ? instance : t);     // cx-m86h: as Templates::madeFromRead's
+    const TypeId t = TypeTable::id(p_.tmpl_.substitute(b->second.s, p_.types_.type(declared), Templates::Keyed).type);
+    const Type &read = p_.types_.type(declared)->isReference() ? *p_.types_.type(declared)->referent() : *p_.types_.type(declared);
+    const bool open = read.dependentExpr() != nullptr || !t.valid() || p_.dependentType(p_.types_.type(t));
+    const TypeId instance = open ? TypeTable::id(p_.tmpl_.instanceReturns(symbol)) : TypeId();
+    return instance.valid() ? instance : t;     // cx-m86h: as Templates::madeFromRead's
 }
 
 Census Typer::census(const Parser &p, const Program &program) {
