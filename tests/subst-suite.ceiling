@@ -4,6 +4,8 @@
 # member bodies replayed with no reason line name theirs (coordinator, 2026-12-21: no regression), reasons 120 -> 212.
 # cx-m86f: out-of-line members made from the read bound to the class door's, 1620 -> 1457 (one case added); reasons
 # 212 -> 217: 5 bodies that said "a member defined out of line" now give the reason their own body replays for.
-x86_64-windows 1457 217
-x86_64-linux 1457 217
-tms6747 1457 217
+# cx-m86g: members over an int non-type parameter's value made from the read, 1457 -> 1384 (one case added); reasons
+# 217 -> 220: the lumped "a non-type parameter's value" split into the four its bodies now name (-1 frame reason renamed).
+x86_64-windows 1384 220
+x86_64-linux 1384 220
+tms6747 1384 220
