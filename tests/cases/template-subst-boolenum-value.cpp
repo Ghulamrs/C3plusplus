@@ -31,10 +31,9 @@ struct Plain {
 };
 
 template <int N> struct Grid {
-    template <int K> int cell(int x) const;
+    template <int K> int cell(int x) const { return x * N + K; }
     template <Mode M> int moded(int x) const { return x * N + M; }
 };
-template <int N> template <int K> int Grid<N>::cell(int x) const { return x * N + K; }
 
 int main() {
     Plain p;
