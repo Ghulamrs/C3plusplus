@@ -7734,6 +7734,10 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         body != readBody_.end() ? p_.declaredReturns_.find(body->second.v) : p_.declaredReturns_.end();
     const Type *as = written != p_.declaredReturns_.end() && written->second != nullptr ? substitute(s, written->second, At{ p_.at_ }).type
                    : f != nullptr ? substitute(s, f->returns(), At{ p_.at_ }).type : nullptr;
+    const Type *const leaf = f != nullptr ? returnLeaf(f->returns()) : nullptr;
+    const bool decl = leaf != nullptr && leaf->dependentExpr() != nullptr;
+    const Type *const instance = decl || as == nullptr || p_.dependentType(as) ? instanceReturns(sp.symbol) : nullptr;
+    if (instance != nullptr) as = instance;     // cx-m86h: what the frame's 'R' takes - `enable_if<..>::type`, a decltype
     const Type *returns = as != nullptr && as->isReference() ? p_.types_.pointerTo(as->referent()) : as;
     // A covered class's constructor or destructor is named by its class: the program's, which the read class stands for.
     std::string name = f != nullptr ? f->name() : std::string();
@@ -7748,8 +7752,7 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     g.setBlocks(blocks, opens);
     g.setSymbol(sp.symbol);
     if (f == nullptr) return "no function read";
-    const Type *r = returnLeaf(f->returns());
-    if (r != nullptr && r->dependentExpr() != nullptr) return "a decltype return, which the replay works out";
+    if (decl && instance == nullptr) return "a decltype return, which the replay works out";
     if (returns == nullptr || p_.dependentType(returns)) return "a return type the binding does not carry";
     // Step 33: the read's exception marks, carried - the lowering lays the pads and regions from the typed tree, as for the replay's;
     // not past a parameter the read left dependent, nor an array (the replay's vector helper, `__cxx1_vec_del_`)
