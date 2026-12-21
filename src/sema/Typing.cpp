@@ -263,8 +263,10 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (p_.castTypes_.count(id.v) != 0 || p_.refCastTypes_.count(id.v) != 0) {
         const std::pair<TypeId, bool> c = p_.tmpl_.castRecord(id.v, binding_);
         tree_.setCast(t, c.first, c.second);
-        const TypedId o = tree_.node(t).count == 1 ? tree_.child(t, 0) : TypedId();     // the replay's no-op conversion's record
-        if (!binding_.empty() && o.valid() && tree_.node(o).resolved != 0 && p_.refCastTypes_.count(id.v) == 0 &&
+        // `(T)v` and `T(v)`: noteCast hands the replay's no-op conversion its operand's record; a named cast's noteKeywordForm none.
+        const TypedId o = tree_.node(t).count == 1 ? tree_.child(t, 0) : TypedId();
+        const bool keyword = p_.syntaxTree_.text(id).find("_cast<") != std::string::npos;
+        if (!binding_.empty() && o.valid() && !keyword && tree_.node(o).resolved != 0 && p_.refCastTypes_.count(id.v) == 0 &&
             p_.tmpl_.recordsOperand(id, tree_.node(o).type, p_.types_.type(c.first)))
             tree_.setResolution(t, tree_.resolution(o));
     }
