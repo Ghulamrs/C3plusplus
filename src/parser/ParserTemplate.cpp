@@ -690,6 +690,8 @@ bool Parser::templateDeclaration() {
         ool.destructor = !decl.name.empty() && decl.name[0] == '~';
         ool.isData = !defined && (sawInit || constructs || dataNoInit);
         ool.nested = nestedIn;
+        ool.hasInit = sawInit || constructs;
+        ool.pos = tokens_[decl.afterParams].pos;
         if (ool.isData && sawInit && tmpl_.substitute_) ool.init = dataInitRead(decl.params, decl.afterParams, at_);
         owner->second.outOfLine.push_back(ool);
         if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);

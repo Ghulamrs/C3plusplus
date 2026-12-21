@@ -1677,8 +1677,8 @@ private:
     void defineConstexprStaticMember(const std::string &full, const std::string &symbol, const Declared &d,
                                      const long double *dfolded = nullptr, const sema::ConstObject *ofolded = nullptr);
     std::set<std::string> inClassConstexprStatics_;
-    // `made`: the initialiser's value, folded from the pattern's read (cx-m86q); its tokens are skipped to the `;`.
-    void defineStaticMember(Declared &d, Program &program, bool threadLocal, const long long *made = nullptr);
+    // `made`: the initialiser's value, folded from the pattern's read (cx-m86q); `tokens` false: made by Sema, no token read.
+    void defineStaticMember(Declared &d, Program &program, bool threadLocal, const long long *made = nullptr, bool tokens = true);
     // **What a static member *defined* out of line is worth when read** - the
     // [expr.const]/3 read-back a namespace-scope const already makes.
     struct StaticConst {

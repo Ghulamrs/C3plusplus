@@ -7866,6 +7866,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     std::string name = f != nullptr ? f->name() : std::string();
     const bool cls = !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back()->isStructOrUnion();
     if (cls && (name == s.from.back()->tag() || name == "~" + s.from.back()->tag())) name = (name[0] == '~' ? "~" : "") + s.to.back()->tag();
+    if (f != nullptr && name == "operator " + Parser::conversionSpelling(f->returns()))     // memberName's: `operator bool`, not `operator T`
+        name = "operator " + Parser::conversionSpelling(substitute(s, f->returns(), At{ p_.at_ }).type);
     // R5 (m8r5e43, m8r5e50, m8r5e53): internal as its declaration's own namespace says - not the stack where it is made
     const std::map<std::string, TemplateDecl>::const_iterator own = templates_.find(sp.name);
     const bool internal = f != nullptr && (f->isStatic() || (own != templates_.end() && own->second.ns.find("_GLOBAL__N_1") != std::string::npos));
@@ -8902,7 +8904,7 @@ void Templates::instantiatePending() {
                 }
             }
             std::map<std::size_t, std::vector<FrameEvent> > memberFrames;     // a covered member body's replayed steps, by its start
-            std::map<std::size_t, std::size_t> madeData;     // cx-m86p: a data definition made, by its outOfLine index: its declarator's end
+            std::set<std::size_t> madeData;     // cx-m86p: a data definition made, by its outOfLine index
             std::map<std::size_t, long long> madeValue;     // cx-m86q: of those, an initialiser folded from the pattern's read
             const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(specializations_[i].key);
             if (specializations_[i].isClass && substitute_) {
@@ -8928,12 +8930,13 @@ void Templates::instantiatePending() {
                     const TemplateDecl::OutOfLine &o = templates_[specializations_[i].name].outOfLine[outsideNow[k]];
                     std::size_t declEnd = 0;
                     if (!o.isData || !staticDataShape(specializations_[i], o, specializations_[i].key, &declEnd).empty()) continue;
-                    madeData[outsideNow[k]] = declEnd;
-                    // cx-m86q: an `int` whose `= v` the pattern read, folded under the class door's values, defined from the fold.
+                    // cx-m86q: an integer whose `= v` the pattern read, folded under the class door's values; any other `= v` replays.
                     const Type *t = p_.lookup_.findTypedef(specializations_[i].key)->findStaticMember(o.member)->type;
                     long long v = 0;
-                    if (o.init != nullptr && t->unqualified() == p_.types_.intType() && foldArg(o.init, specializations_[i].values, &v))
-                        madeValue[outsideNow[k]] = v;
+                    const bool folded = o.init != nullptr && t->unqualified()->isInteger() && foldArg(o.init, specializations_[i].values, &v);
+                    if (o.hasInit && !folded) continue;
+                    madeData.insert(outsideNow[k]);
+                    if (folded) madeValue[outsideNow[k]] = v;
                 }
                 if (!madeValue.empty()) memberCensus_["covered: a static data member's initialiser folded from the pattern's read"] += static_cast<int>(madeValue.size());
                 const int dataMade = static_cast<int>(madeData.size()), outsideReplayed = static_cast<int>(outsideNow.size()) - dataMade;
@@ -9006,10 +9009,9 @@ void Templates::instantiatePending() {
                         if (checkBodies_)
                             for (std::size_t g = globals.size(); g-- > 0; )
                                 if (globals[g].symbol == sm->symbol) { replayed = globals[g]; globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(g)); break; }
-                        Parser::Declared declared(o.member, sm->type, p_.tokens_[o.start].pos, 0, sp.key);
-                        p_.at_ = madeData[outsideNow[k]];
+                        Parser::Declared declared(o.member, sm->type, o.pos, 0, sp.key);
                         const std::map<std::size_t, long long>::const_iterator folded = madeValue.find(outsideNow[k]);
-                        p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() ? &folded->second : nullptr);
+                        p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() ? &folded->second : nullptr, false);
                         if (checkBodies_) {
                             const std::string apart = dataApart(replayed, globals.back());
                             memberCensus_[apart.empty() ? "checked: a static data member's definition, equal to the replay's"
