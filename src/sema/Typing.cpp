@@ -245,6 +245,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
+        if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).valueTypes.count(id.v) != 0)     // `T v`: its declared type, not the read's int
+            out.type = TypeTable::id(p_.tmpl_.bound_.at(binding_).valueTypes.at(id.v));
         if (out.type.valid() && r->second.what == Parser::Resolved::Local && p_.dependentType(p_.types_.type(out.type)) && autoType(p_, binding_, id) != nullptr)
             out.type = TypeTable::id(autoType(p_, binding_, id));     // m8r5k47
         out.type = classNewType(p_, binding_, id.v, out.type);
@@ -440,6 +442,8 @@ const Type *Typer::named(syntax::NodeId id, syntax::NodeId *decl) {
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Member)     // `bytes[sizeof(T)]`: the made class's bound
         t = p_.tmpl_.boundUnder(p_.tmpl_.bound_.at(binding_).s, r->second.owner, name, t);
     if (t != nullptr && source_[id.v] == 'e' && p_.dependentType(t) && autoType(p_, binding_, id) != nullptr) t = autoType(p_, binding_, id);     // `pad->second * k`
+    if (t != nullptr && source_[id.v] == 'e' && !binding_.empty() && p_.tmpl_.bound_.at(binding_).valueTypes.count(id.v) != 0)
+        t = p_.tmpl_.bound_.at(binding_).valueTypes.at(id.v);     // Templates::valueShape's `types`
     return t;
 }
 

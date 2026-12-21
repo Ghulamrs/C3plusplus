@@ -499,7 +499,9 @@ public:
     const Type *arrayLocal(syntax::NodeId id, const Substituted &s);     // a scalar local by name (operatorOperands)
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
     // Slice 2f: each value-dependent name of a read worth its value under `values`, by node; why it is not, or empty.
-    std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const;
+    // `types`: a parameter's value of a declared type other than int, that type ([temp.param]/5), where the read held int.
+    std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
+                           std::map<std::uint32_t, const Type *> *types = nullptr) const;
     bool foldUnder(syntax::NodeId id, const std::map<std::string, int> &params, const std::map<std::string, int> &consts,
                    int depth, long long *out) const;
     std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -663,6 +665,7 @@ public:
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
                    std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
                    std::map<std::uint32_t, RangeMade> ranges;     // a range-for over a dependent range, by its `for`
+                   std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a bool or enumeration value's type
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
     std::string rangesMade(syntax::NodeId body, const Substituted &s, Bound *made);

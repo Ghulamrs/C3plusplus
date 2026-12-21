@@ -21,6 +21,8 @@
 # suite 1049 -> 1048; the new case's four data definitions still replay, so 1049 -> 1052 - a raise, the coordinator's word.
 # cx-m86p: an out-of-line static data member's definition over literals made from the class door's member type, 1052 -> 1024.
 # cx-w103fix (coordinator, 2026-12-22): 997 -> 1018 - 21 static data definitions cx-m86p made by re-parsing their tokens where they stand (a replay in disguise, replay-residue tokens 16) go back to the replay site; dataInitRead owes braced lists, pointer and floating initialisers.
-x86_64-windows 1018 216
-x86_64-linux 1018 216
-tms6747 1018 216
+# cx-w103judge: `decltype(t.x)` over a const object read as the member's declared type, so 4f's trial no longer refuses it,
+# 1018 -> 1016 on all three; reasons 216 unchanged.
+x86_64-windows 1016 216
+x86_64-linux 1016 216
+tms6747 1016 216

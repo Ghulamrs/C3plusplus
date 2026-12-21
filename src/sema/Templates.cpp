@@ -1052,11 +1052,17 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
 
 // Slice 2f (M8rev L2): a value-dependent name in the read is worth what the replay folds it to - a non-type parameter of type
 // int its argument, a const int local made from one its initialiser under them; any other mark replays by name.
-std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values) const {
+std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
+                                  std::map<std::uint32_t, const Type *> *types) const {
     const syntax::Tree &st = p_.syntaxTree_;
     std::map<std::string, int> params;
-    for (std::size_t q = 0; q < sp.params.size() && q < sp.values.size(); q++)
-        if (sp.params[q].type != nullptr) params[sp.params[q].name] = static_cast<int>(sp.values[q]);
+    std::map<std::string, const Type *> typed;     // a parameter declared other than int, its type under the binding
+    for (std::size_t q = 0; q < sp.params.size() && q < sp.values.size(); q++) {
+        if (sp.params[q].type == nullptr) continue;
+        params[sp.params[q].name] = static_cast<int>(sp.values[q]);
+        const Type *pt = Parser::paramTypeIn(sp.params[q], sp.binding);
+        if (pt != nullptr && pt->unqualified() != p_.types_.get(Kind::Int) && pt->isInteger()) typed[sp.params[q].name] = pt->unqualified();
+    }
     if (params.empty()) return std::string();
     std::map<std::string, int> consts;        // a const local's initialiser, by its node
     std::map<std::string, int> declared;
@@ -1088,6 +1094,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
             return "a value-dependent name the binding does not fold, bound by name";
         if (p_.resolutions_.at(marked[k].v).what == Parser::Resolved::Local) continue;     // read as the replay reads it, from its slot
         (*values)[marked[k].v] = static_cast<std::size_t>(v + 2147483648LL);     // in int, so 0 to 2^32 - 1
+        if (types != nullptr && typed.count(name) != 0) (*types)[marked[k].v] = typed.at(name);     // `T v`: the read's stand-in was int
     }
     return std::string();
 }
@@ -6407,7 +6414,7 @@ const char *Templates::memberTyped(const Substituted &s, const Type *fn, const D
     const Type *cls = o != nullptr ? o->unqualified() : nullptr;
     if (cls == nullptr || !cls->isStructOrUnion() || !cls->isComplete() || p_.dependentType(cls)) return "a 'decltype' over an object no complete class";
     if (o != cls && o != p_.types_.withConst(cls)) return "a 'decltype' over a volatile object";
-    if (data) return o != cls ? "a 'decltype' of a data member over a const object, which the read takes as const" : memberDeclared(cls, access->name, out);
+    if (data) return memberDeclared(cls, access->name, out);     // over a const object too, as decltypeSpecifier reads it
     const std::string key = cls->tag() + "::" + access->name;
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
     if (set == nullptr || set->size() != 1 || memberTemplates_.count(key) != 0) return "a 'decltype' of a member call not one function";
@@ -12347,7 +12354,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     for (const TemplateParam &q : held.params) nonType += q.type != nullptr ? 1 : 0;
     if (valued && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
-    const std::string value = valued ? valueShape(read->second, held, &made->values) : std::string();
+    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes) : std::string();
     if (!value.empty()) return "replayed: " + value;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);

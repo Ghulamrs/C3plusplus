@@ -2522,6 +2522,20 @@ const Type *Parser::decltypeSpecifier() {
     if (t == nullptr)
         src_.fail(pos, "'decltype' needs an expression with a type, and this "
                        "one has none");
+    // [dcl.type.simple]/4: `t.x` is the member's declared type - `int` through a `const T &t`, not const with its object.
+    const Resolved &rec = resolvedTable_[e->resolved() < resolvedTable_.size() ? e->resolved() : 0];
+    const bool arrow = to >= from + 3 && tokens_[to - 2].is("->");
+    const Type *cls = rec.what != Resolved::Member || !(arrow || (to >= from + 3 && tokens_[to - 2].is("."))) ? nullptr : rec.owner;
+    if (rec.what == Resolved::Member && cls == nullptr && to == from + 3) {     // a member of the object's own class: no owner
+        const Local *l = lookup_.findLocal(tokens_[from].text);
+        const GlobalSym *g = l == nullptr ? lookup_.findGlobal(tokens_[from].text) : nullptr;
+        const Type *o = l != nullptr ? l->type : g != nullptr ? g->type : nullptr;
+        if (o != nullptr && o->isReference()) o = o->referent();
+        if (o != nullptr && arrow) o = o->unqualified()->isPointer() ? o->unqualified()->pointee() : nullptr;
+        cls = o != nullptr && o->unqualified()->isStructOrUnion() ? o->unqualified() : nullptr;
+    }
+    if (cls != nullptr)
+        if (const Member *m = cls->findMember(tokens_[to - 1].text)) t = m->type;
     if (namePath) return t;
     // **An unparenthesised member access answers the member's declared type** whatever its object -
     // `decltype(T().v)` is `double` as `decltype(s.v)` is, though the object is a temporary.
