@@ -1229,13 +1229,18 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     std::vector<const Type *> argTypes;     // each typed as a call's argument; a pointer to a fundamental type has no namespace either
     const std::string typed = callArgTypes(call, s, &calls, &argTypes);
     if (!typed.empty()) return "a dependent-name call over an argument the instantiation does not type here: " + typed;
-    for (const Type *a : argTypes) {
+    bool searched = false;     // `lfBuilt(this, "C")`: a pointer to a class, whose namespaces ADL searches (asked below)
+    for (const Type *&a : argTypes) {
+        if ((a->isReference() ? a->referent() : a)->isArray()) a = p_.types_.pointerTo((a->isReference() ? a->referent() : a)->pointee());     // [conv.array]
         const Type *t = (a->isReference() ? a->referent() : a)->unqualified();
         const Type *to = t->isPointer() ? t->pointee()->unqualified() : nullptr;
-        if ((!t->isArithmetic() || t->isEnumeration()) && (to == nullptr || !(to->isVoid() || (to->isArithmetic() && !to->isEnumeration()))))
+        if (t->isPointer() && to->isStructOrUnion() && to->isComplete() && !p_.dependentType(to)) searched = true;
+        else if ((!t->isArithmetic() || t->isEnumeration()) && (to == nullptr || !(to->isVoid() || (to->isArithmetic() && !to->isEnumeration()))))
             return "a dependent-name call over an argument whose type ADL would search";
         given.push_back(t);
     }
+    const std::string adds = searched ? adlAdds(st.text(callee), given, set) : std::string();
+    if (!adds.empty()) return adds;
     for (std::size_t k = 0; k < set.size(); k++) {
         const Signature &f = p_.lookup_.functions_[set[k]];
         if (f.params.size() != given.size()) continue;
@@ -1250,6 +1255,13 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     }
     const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
     if (best < 0) return "a dependent-name call with no best candidate, which the replay refuses";
+    const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
+    for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base at an offset: the replay lays its null test's slot
+        const Type *to = given[q]->isPointer() ? given[q]->pointee()->unqualified() : nullptr;
+        const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
+        if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to)))
+            return "a dependent-name call converting a pointer to a class to another pointer, which the replay adjusts";
+    }
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
@@ -1264,7 +1276,8 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
     const syntax::Kind k = st.node(a).kind;
     const std::string &op = st.text(a);
     if (k == syntax::Kind::Paren && st.node(a).count == 1) return argumentCategory(st, st.child(a, 0));
-    if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit) return 0;
+    if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit || k == syntax::Kind::This) return 0;
+    if (k == syntax::Kind::StringLit) return 1;     // [expr.prim.literal]/1
     if (k == syntax::Kind::WordLit && (op == "true" || op == "false" || op == "nullptr")) return 0;     // [lex.bool], [lex.nullptr]
     if (k == syntax::Kind::Cast && st.node(a).count == 0) return 0;     // `T()`, no operand: a prvalue ([expr.type.conv]/2)
     if (k == syntax::Kind::Unary && st.node(a).count == 1) return op == "*" ? 1 : op == "&" || op == "-" || op == "+" || op == "!" || op == "~" ? 0 : -1;
@@ -1406,6 +1419,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
+        } else if (thisClass(a, s) != nullptr) {
+            t = p_.types_.pointerTo(thisClass(a, s));     // [expr.prim.this]: a prvalue, cv as the member function's
         } else if (temporaries && classCastTarget(a, s) != nullptr) {
             t = classCastTarget(a, s);     // R5: `C(e)`, a class prvalue its converting constructor builds (classCastTemporary)
         } else if (st.node(a).kind == syntax::Kind::New && p_.newFacts_.count(a.v) != 0 && p_.newFacts_.at(a.v).made != nullptr &&
@@ -2037,6 +2052,23 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
         return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
     if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     *chosen = best;
+    return std::string();
+}
+
+// [basic.lookup.argdep]/2: a pointer to a class adds its namespaces' functions of the name to the definition's `found` - empty
+// where every associated namespace is the global one and each of its functions of the name is in `found`; else why not.
+std::string Templates::adlAdds(const std::string &written, const std::vector<const Type *> &given, const std::vector<std::size_t> &found) const {
+    if (fnTemplates_.count(written) != 0) return "a dependent-name call over a pointer to a class, its name a function template's too";
+    const std::vector<std::string> keys = p_.overload_.adlKeys(written, given);
+    for (std::size_t k = 0; k < keys.size(); k++) {
+        const std::vector<std::size_t> *more = p_.lookup_.overloadsOf(keys[k]);
+        if (keys[k] != written) return "a dependent-name call over a pointer to a class of a namespace other than the global one";
+        for (std::size_t q = 0; more != nullptr && q < more->size(); q++) {
+            bool known = false;
+            for (std::size_t f = 0; f < found.size() && !known; f++) known = p_.lookup_.functions_[found[f]].symbol == p_.lookup_.functions_[(*more)[q]].symbol;
+            if (!known) return "a dependent-name call over a pointer to a class whose namespace ADL adds a function of the name to";
+        }
+    }
     return std::string();
 }
 

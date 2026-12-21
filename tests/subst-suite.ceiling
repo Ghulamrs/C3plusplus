@@ -8,6 +8,9 @@
 # 217 -> 220: the lumped "a non-type parameter's value" split into the four its bodies now name (-1 frame reason renamed).
 # cx-m86h: a return type the read leaves dependent (enable_if's type, a decltype) taken from the instance, 1384 -> 1275
 # (one case added); reasons 220 -> 218: "a decltype return" and "a return type the binding does not carry" emptied, no split.
-x86_64-windows 1275 218
-x86_64-linux 1275 218
-tms6747 1275 218
+# cx-m86i: a dependent-name call over `this` and a string literal (the ledger's lfBuilt(this, "C")) made from the read where
+# ADL adds nothing to the definition's set, 1275 -> 1186 (one case added); reasons 218 -> 216 (the qualified call over a
+# string literal now says "with no best candidate"; `h(&t)` to a base at an offset names its own reason).
+x86_64-windows 1186 216
+x86_64-linux 1186 216
+tms6747 1186 216

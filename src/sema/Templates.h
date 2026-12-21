@@ -499,6 +499,7 @@ public:
                    int depth, long long *out) const;
     std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                               std::size_t *chosen);                                // why it waits, or empty
+    std::string adlAdds(const std::string &written, const std::vector<const Type *> &given, const std::vector<std::size_t> &found) const;
     std::string qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                               std::size_t *chosen);                                // `ns::f(x)` over the definition's set (R5-c)
     std::string adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
