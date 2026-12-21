@@ -532,6 +532,7 @@ bool Parser::templateDeclaration() {
         at_ = decl.afterParams;
         skipTemplatedDefinition();
         owner.outOfLine.push_back(ool);
+        if (owner.defined) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
         return true;
     }
 

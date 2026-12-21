@@ -6447,6 +6447,7 @@ void Templates::tallyRead(ReadDoor door, std::size_t mark, std::string why, bool
     if (wantsBody) declRead_[door].push_back(read);
     if (wantsBody && door == ReadMember) memberTemplateRead_.insert(at);
     if (wantsBody && (door == ReadFunction || ((substitute_ || checkBodies_) && (door == ReadClass || door == ReadPartial)))) readBody_[at] = read;
+    if (wantsBody && door == ReadOutOfLine && readOutSymbol_.count(at) != 0) readBody_[at] = read;
     if (wantsBody) p_.syntaxTree_.noteRead(read);
     else declTally_[door][0]++;
 }
@@ -6454,6 +6455,9 @@ void Templates::tallyRead(ReadDoor door, std::size_t mark, std::string why, bool
 void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::size_t which) {
     // The class doors read with no flag, as the function door (commit 5), and never from inside a read.
     if (door != ReadFunction && p_.patternUses_) return;
+    // An out-of-line constructor or destructor is read only bound to its class door's read (cx-m86f).
+    if (door == ReadOutOfLine && (decl.outOfLine[which].constructor || decl.outOfLine[which].destructor) &&
+        (!substitute_ || readShift_ != 0 || !decl.outOfLine[which].nested.empty() || readEntries_.count(decl.afterParams) == 0)) return;
     const DoorAt reading(this, "read");
     const bool partial = door == ReadPartial;
     const std::vector<TemplateParam> &params = partial ? decl.partials[which].params : decl.params;
@@ -6591,14 +6595,27 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     p_.nestedLogs_ = &nestedOrder;
                     p_.memberLogFrom_ = partial ? decl.partials[which].bodyAt : decl.afterParams;
                 }
-                const Type *made = readClassBody(decl, readTag, partial, partial ? decl.partials[which].bodyAt : decl.afterParams,
-                                                 args, params, binding, values, packs, &bodies, &undo);
+                // An out-of-line member's read binds to the class door's read of its class: its entries put back, its class the one.
+                const std::map<std::size_t, ReadEntries>::const_iterator entries =
+                    door == ReadOutOfLine && substitute_ && outermost && readShift_ == 0 && !own.empty() && decl.outOfLine[which].nested.empty() &&
+                    readClass_.count(decl.afterParams) != 0 ? readEntries_.find(decl.afterParams) : readEntries_.end();
+                const Type *made = nullptr;
+                if (entries != readEntries_.end()) {
+                    bindTemplateParameters(params, binding, values, packs, &undo);
+                    putEntries(entries->second);
+                    made = readClass_[decl.afterParams];
+                    readingRead_ = readMembers_[decl.afterParams].first;
+                } else {
+                    made = readClassBody(decl, readTag, partial, partial ? decl.partials[which].bodyAt : decl.afterParams,
+                                         args, params, binding, values, packs, &bodies, &undo);
+                }
                 if (!own.empty()) readPattern_[own] = made;
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
                 if ((substitute_ || checkBodies_) && outermost && door != ReadOutOfLine) {
                     const std::size_t key = (partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_;
                     readClass_[key] = made, readEnd_[key] = lastReadEnd_;
                     readOwn_[key] = own;
+                    if (substitute_ && !partial) keepEntries(key, layer.sizes);
                     if (partial) readPartials_.insert(made);
                     std::pair<std::string, std::vector<Signature> > &kept = readMembers_[key];
                     kept.first = readTag;
@@ -6617,7 +6634,26 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 if (door == ReadOutOfLine) {
                     p_.at_ = decl.outOfLine[which].start;
                     reentered("jump: a member defined out of line");
-                    p_.topLevel(pattern);
+                    const std::size_t start = decl.outOfLine[which].start, fnsHad = pattern.functions.size();
+                    struct LogBack { Parser *p; std::vector<FrameEvent> *was; ~LogBack() { p->frameLog_ = was; } } logBack = { &p_, p_.frameLog_ };
+                    readOutSymbol_.erase(start);
+                    const TemplateDecl::OutOfLine &o = decl.outOfLine[which];
+                    if (entries != readEntries_.end()) readFrames_[start].clear();
+                    if (entries != readEntries_.end() && !o.constructor && !o.destructor) p_.frameLog_ = &readFrames_[start];
+                    if (o.constructor || o.destructor) {     // shaped as one held in its class, from the `Box` after `Box<T>::`
+                        struct FramesBack { Parser *p; std::map<std::size_t, std::vector<FrameEvent> > *was; ~FramesBack() { p->bodyFrames_ = was; } } framesBack = { &p_, p_.bodyFrames_ };
+                        Parser::PendingBody held;
+                        held.tag = readingRead_; held.start = start; held.local = o.member; held.which = Parser::PendingBody::npos();
+                        held.key = o.constructor ? Parser::constructorKey(readingRead_) : Parser::destructorKey(readingRead_);
+                        p_.bodyFrames_ = &readFrames_;
+                        p_.replayInlineBodies(std::vector<Parser::PendingBody>(1, held));
+                    } else {
+                        p_.topLevel(pattern);
+                    }
+                    if (entries != readEntries_.end() && pattern.functions.size() > fnsHad) {
+                        keepRead(start, pattern.functions.back());
+                        readOutSymbol_[start] = pattern.functions.back().symbol();
+                    }
                 }
                 // Each held member body is a read of its own: one refused leaves the others read.
                 for (std::size_t b = 0; door != ReadOutOfLine && b < bodies.size(); b++) {
@@ -7534,6 +7570,64 @@ void Templates::keepRead(std::size_t at, const Function &f) {
     g.setHasThis(f.hasThis()); g.setHasLandingPads(f.hasLandingPads()); g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec());
     if (p_.lastDefinedSpec_) specRead_.insert(at);
     else specRead_.erase(at);
+}
+
+// cx-m86f: what the class door's read added to the lookup tables since `base`, each index kept from its table's start.
+void Templates::keepEntries(std::size_t key, const TableSizes &base) {
+    const Lookup &l = p_.lookup_;
+    ReadEntries &e = readEntries_[key];
+    e = ReadEntries();
+    e.functions.assign(l.functions_.begin() + static_cast<long>(base.functions), l.functions_.end());
+    e.globals.assign(l.globals_.begin() + static_cast<long>(base.globals), l.globals_.end());
+    e.typedefs.assign(l.typedefs_.begin() + static_cast<long>(base.typedefs), l.typedefs_.end());
+    e.enums.assign(l.enums_.begin() + static_cast<long>(base.enums), l.enums_.end());
+    for (const std::pair<const std::string, std::vector<std::size_t> > &k : l.functionIndex_) {
+        std::vector<std::size_t> mine;
+        for (const std::size_t i : k.second)
+            if (i >= base.functions) mine.push_back(i - base.functions);
+        if (!mine.empty()) e.fnKeys.push_back(std::make_pair(k.first, mine));
+    }
+    for (const std::pair<const std::string, std::size_t> &k : l.globalIndex_)
+        if (k.second >= base.globals) e.globalKeys.push_back(std::make_pair(k.first, k.second - base.globals));
+    for (const std::pair<const std::string, std::size_t> &k : l.typedefIndex_)
+        if (k.second >= base.typedefs) e.typedefKeys.push_back(std::make_pair(k.first, k.second - base.typedefs));
+    for (const std::pair<const std::string, std::size_t> &k : l.enumIndex_)
+        if (k.second >= base.enums) e.enumKeys.push_back(std::make_pair(k.first, k.second - base.enums));
+}
+
+// The entries kept, appended to the tables as they stand now; the layer they go into takes them back.
+void Templates::putEntries(const ReadEntries &e) {
+    Lookup &l = p_.lookup_;
+    const TableSizes at = l.tableSizes();
+    l.functions_.insert(l.functions_.end(), e.functions.begin(), e.functions.end());
+    l.globals_.insert(l.globals_.end(), e.globals.begin(), e.globals.end());
+    l.typedefs_.insert(l.typedefs_.end(), e.typedefs.begin(), e.typedefs.end());
+    l.enums_.insert(l.enums_.end(), e.enums.begin(), e.enums.end());
+    for (const std::pair<std::string, std::vector<std::size_t> > &k : e.fnKeys)
+        for (const std::size_t i : k.second) l.functionIndex_[k.first].push_back(at.functions + i);
+    for (const std::pair<std::string, std::size_t> &k : e.globalKeys) l.globalIndex_[k.first] = at.globals + k.second;
+    for (const std::pair<std::string, std::size_t> &k : e.typedefKeys) l.typedefIndex_[k.first] = at.typedefs + k.second;
+    for (const std::pair<std::string, std::size_t> &k : e.enumKeys) l.enumIndex_[k.first] = at.enums + k.second;
+}
+
+// The made class's overload an out-of-line member read at `start` defines: the read's member under the covered map, by symbol.
+std::size_t Templates::outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key) {
+    const std::map<std::size_t, std::string>::const_iterator read = readOutSymbol_.find(start);
+    const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(sp.key);
+    const std::map<std::string, TemplateDecl>::const_iterator decl = templates_.find(sp.name);
+    const std::vector<std::size_t> *overloads = p_.lookup_.overloadsOf(key);
+    if (!substitute_ || read == readOutSymbol_.end() || c == coveredClass_.end() || decl == templates_.end() || overloads == nullptr || tag != sp.key)
+        return PendingBody::npos();
+    const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator r = readMembers_.find(decl->second.afterParams);
+    const Substituted &s = coveredFor(sp, c->second);
+    if (r == readMembers_.end() || s.readShift != 0) return PendingBody::npos();
+    for (const Signature &a : r->second.second) {
+        if (a.symbol != read->second) continue;
+        const std::string symbol = memberSymbol(a, memberName(a, r->second.first, tag, s), s, tag);
+        for (const std::size_t f : *overloads)
+            if (p_.lookup_.functions_[f].symbol == symbol) return f;
+    }
+    return PendingBody::npos();
 }
 
 // Slice 3b: a covered member body's frame laid from its read's steps, and the shell made from them, held against the replay's.
@@ -8520,6 +8614,7 @@ void Templates::instantiatePending() {
                 const TemplateDecl &d = templates_[specializations_[i].name];
                 std::vector<bool> &done = specializations_[i].outsideDone;
                 done.resize(d.outOfLine.size(), false);
+                std::vector<Parser::PendingBody> plain;
                 for (std::size_t k = 0; k < d.outOfLine.size(); k++) {
                     if (done[k] || specializations_[i].fromPartial) continue;
                     const TemplateDecl::OutOfLine &o = d.outOfLine[k];
@@ -8529,8 +8624,9 @@ void Templates::instantiatePending() {
                         if (!memberIsUsed(o.constructor ? Parser::constructorKey(tag) : Parser::destructorKey(tag))) continue;
                         done[k] = true;
                         Parser::PendingBody b;
-                        b.tag = tag; b.start = o.start; b.local = o.member; b.which = Parser::PendingBody::npos();
+                        b.tag = tag; b.start = o.start; b.local = o.member;
                         b.key = o.constructor ? Parser::constructorKey(tag) : Parser::destructorKey(tag);
+                        b.which = Parser::PendingBody::npos();
                         now.push_back(b);
                         continue;
                     }
@@ -8544,8 +8640,24 @@ void Templates::instantiatePending() {
                         if (sm != nullptr && !p_.usedStaticMembers_.count(sm->symbol)) continue;
                     } else if (!memberIsUsed(tag + "::" + d.outOfLine[k].member)) continue;
                     done[k] = true;
+                    // One the read bound to its class's read is held as an inline one is, by its own overload.
+                    Parser::PendingBody b;
+                    b.tag = tag; b.start = o.start; b.key = tag + "::" + o.member;
+                    b.which = Parser::PendingBody::npos();
+                    if (!d.outOfLine[k].isData) plain.push_back(b);
                     outsideNow.push_back(k);
                 }
+                // Each out-of-line body its overload, asked of a copy: a covered map may read again and grow the list.
+                if (substitute_ && !readOutSymbol_.empty()) {
+                    const Parser::Specialization asked = specializations_[i];
+                    for (Parser::PendingBody &b : now)
+                        if (b.which == Parser::PendingBody::npos()) b.which = outOfLineWhich(asked, b.start, b.tag, b.key);
+                    for (Parser::PendingBody &b : plain) b.which = outOfLineWhich(asked, b.start, b.tag, b.key);
+                }
+                // All of them or none, so the bodies keep the order they replay in.
+                bool bound = !outsideNow.empty() && plain.size() == outsideNow.size();
+                for (const Parser::PendingBody &b : plain) bound = bound && b.which != Parser::PendingBody::npos();
+                if (bound) now.insert(now.end(), plain.begin(), plain.end()), outsideNow.clear();
                 if (now.empty() && outsideNow.empty()) continue;
             } else {
                 const std::vector<std::size_t> *had =

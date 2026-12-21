@@ -615,6 +615,20 @@ public:
     std::string classLaid(const Type *read, const Substituted &s, const Type *made) const;     // the read's members laid under `s`, against `made`
     // Slice 3b: the read class's member functions, specials among them, as the read declared them, with the read's tag.
     std::map<std::size_t, std::pair<std::string, std::vector<Signature> > > readMembers_;
+    // cx-m86f: the class door's lookup entries, put back for an out-of-line member's read, which binds to that read's class.
+    struct ReadEntries {
+        std::vector<Signature> functions;
+        std::vector<GlobalSym> globals;
+        std::vector<TypedefName> typedefs;
+        std::vector<EnumConst> enums;
+        std::vector<std::pair<std::string, std::vector<std::size_t> > > fnKeys;
+        std::vector<std::pair<std::string, std::size_t> > globalKeys, typedefKeys, enumKeys;
+    };
+    std::map<std::size_t, ReadEntries> readEntries_;
+    std::map<std::size_t, std::string> readOutSymbol_;     // an out-of-line member's read: the class door's member it defines
+    void keepEntries(std::size_t key, const TableSizes &base);
+    void putEntries(const ReadEntries &e);
+    std::size_t outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key);
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
