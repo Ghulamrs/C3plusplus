@@ -12280,7 +12280,7 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     memberShift_ = s.readShift;
     struct ClosureBack { const Type **at, *was; ~ClosureBack() { *at = was; } } closureBack = { &shapedClosure_, shapedClosure_ };
     shapedClosure_ = nullptr;
-    const std::vector<TemplateParam> *const own = ownParams_;     // this body's alone, not a body its requests make
+    const std::vector<TemplateParam> *const ownList = ownParams_;     // this body's alone, not a body its requests make
     ownParams_ = nullptr;
     for (const std::pair<const Type *, const Type *> &n : s.needed)
         if (n.second->tag() == body.tag && p_.closureRead_.count(n.first->tag()) != 0) shapedClosure_ = n.first;
@@ -12336,9 +12336,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each int, bool or
     // an enumeration (cx-m86r: the value typed as declared); a member template's own after the class's, each of a written type.
     Specialization held = cls;
-    bool written = own != nullptr && s.values.size() == cls.params.size() + own->size() && cls.values.size() == cls.params.size();
-    for (std::size_t q = 0; written && q < own->size(); q++) written = (*own)[q].typeOf < 0 && !(*own)[q].isPack;
-    if (written) held.params.insert(held.params.end(), own->begin(), own->end()), held.values = s.values;
+    bool written = ownList != nullptr && s.values.size() == cls.params.size() + ownList->size() && cls.values.size() == cls.params.size();
+    for (std::size_t q = 0; written && q < ownList->size(); q++) written = (*ownList)[q].typeOf < 0 && !(*ownList)[q].isPack;
+    if (written) held.params.insert(held.params.end(), ownList->begin(), ownList->end()), held.values = s.values;
     std::size_t ints = 0;
     for (std::size_t q = 0; valued && q < held.params.size(); q++) {
         const Type *declared = held.params[q].type != nullptr && q < held.values.size() ? Parser::paramTypeIn(held.params[q], held.binding)->unqualified() : nullptr;
