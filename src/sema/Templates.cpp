@@ -5768,7 +5768,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
-                const Member *m = initClass != nullptr && initClass->isStructOrUnion() ? initClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
+                if (bodyNested_ != nullptr && (!bodyNested_->bases().empty() || bodyNested_->hasVptr()))     // basesBuilt reads the enclosing class
+                    return std::string("a 'meminit' in the body; of a nested class with a base or a vptr");
+                const Member *m =initClass != nullptr && initClass->isStructOrUnion() ? initClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
                 // and a class member's `: m(args)`, its constructor chosen as the replay's (membersBuilt); `: m()` too by a default
                 // taking no defaults, an implicit one's member zeroed first ([dcl.init]/8, recorded as the replay's `zeroed`)
