@@ -11,6 +11,7 @@
 #include <cctype>
 #include <climits>
 #include <cstdlib>
+#include <cstring>
 #include <algorithm>
 
 namespace sema {
@@ -9080,36 +9081,158 @@ std::string Templates::builtReport() const {
     return out;
 }
 
-static bool overParameters(const DepExpr *e) {
-    bool over = e->op != DepExpr::Literal && e->op != DepExpr::Operator;
-    for (std::size_t k = 0; !over && k < e->kids.size(); k++) over = overParameters(e->kids[k]);
-    return over;
+Templates::Substituted Templates::dataBinding(const Specialization &sp) const {
+    Substituted s;
+    for (std::size_t q = 0; q < sp.params.size() && q < sp.binding.size(); q++)
+        if (sp.params[q].type == nullptr && !sp.params[q].isTemplate) s.from.push_back(p_.types_.templateParam(static_cast<int>(q))), s.to.push_back(sp.binding[q]);
+    s.values = sp.values;
+    return s;
 }
 
-// `X Tag<P..>::n = init;`, from what its declaration's read holds: X over the definition's own parameters, which the binding
-// makes the class door's member type, and dataInitRead's initialiser. A parameter named other than the class names it replays.
+// [conv.prom] and [expr]/10, as far as the fold needs them: the type two operands meet in, null where neither rule is plain.
+static const Type *dataMeets(const Type *a, const Type *b, const Type *plain, const Target &target) {
+    if (!a->isFloating() && (a->isBool() || a->size(target) < plain->size(target))) a = plain;
+    if (!b->isFloating() && (b->isBool() || b->size(target) < plain->size(target))) b = plain;
+    if (a == b) return a;
+    if (a->isFloating() && b->isFloating()) return nullptr;
+    return a->isFloating() || b == plain ? a : b->isFloating() || a == plain ? b : nullptr;
+}
+
+// A `float` or `double` literal's value, from the bits its read keeps (Parser::depPrimary).
+static long double dataLiteral(const DepExpr *e) {
+    if (e->type->kind() == Kind::Float) {
+        const unsigned int bits = static_cast<unsigned int>(e->value);
+        float f = 0;
+        std::memcpy(&f, &bits, sizeof f);
+        return f;
+    }
+    double d = 0;
+    std::memcpy(&d, &e->value, sizeof d);
+    return d;
+}
+
+// A value of a definition's initialiser, exact in every type it passes through or not folded: an integer an int holds
+// once computed with, a floating one a float holds. Anything else replays.
+bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const DepExpr *e, DataValue *out) const {
+    const long long most = 1LL << 24;     // every integer up to it is a float's
+    const Type *const plain = p_.types_.get(Kind::Int);
+    if (e->op == DepExpr::Literal) {
+        out->type = e->type, out->v = e->value;
+        if (e->type == nullptr || !e->floating) return e->type != nullptr && e->type->isInteger();
+        out->d = dataLiteral(e);
+        const long double scaled = out->d * 1024;     // `2.5`, not `0.1`: the same number whatever read it
+        return scaled >= 0 && scaled <= most && static_cast<long double>(static_cast<long long>(scaled)) == scaled;
+    }
+    if (e->op == DepExpr::TemplateParam) {
+        const std::size_t i = static_cast<std::size_t>(e->index);
+        if (e->index < 0 || i >= params.size() || i >= s.values.size() || params[i].type == nullptr || !params[i].type->isInteger()) return false;
+        out->type = params[i].type->isEnumeration() ? plain : params[i].type->unqualified(), out->v = s.values[i];
+        return true;
+    }
+    if (e->op == DepExpr::SizeofType) {
+        const Substitution r = substitute(s, e->type);
+        const Type *t = r.carried() ? r.type : nullptr;
+        if (t != nullptr && t->isReference()) t = t->referent();
+        if (t == nullptr || p_.dependentType(t) || t->isVoid() || t->isFunction() || !t->isComplete()) return false;
+        out->type = p_.types_.get(p_.target_.sizeType()), out->v = t->size(p_.target_);
+        return true;
+    }
+    if (e->kids.size() > 2) return false;
+    DataValue k[2];
+    for (std::size_t i = 0; i < e->kids.size(); i++)
+        if (!dataFold(s, params, e->kids[i], &k[i])) return false;
+    if ((e->op == DepExpr::Cast && e->kids.size() == 1) || (e->op == DepExpr::CastList && e->kids.empty())) {     // `T(v)`, `T()`
+        const Substitution r = substitute(s, e->type);
+        const Type *to = r.carried() ? r.type->unqualified() : nullptr;
+        if (to == nullptr || !to->isArithmetic() || to->isEnumeration()) return false;
+        if (k[0].type == nullptr) k[0].type = plain;
+        if (!k[0].type->isFloating()) k[0].d = static_cast<long double>(k[0].v);
+        else if (static_cast<long double>(static_cast<long long>(k[0].d)) != k[0].d && !to->isFloating()) return false;
+        else k[0].v = static_cast<long long>(k[0].d);
+        out->type = to, out->v = k[0].v, out->d = k[0].d;
+        if (to->isFloating()) return out->v >= -most && out->v <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
+        return to->isBool() ? out->v == 0 || out->v == 1
+                            : p_.constant_.narrowTo(out->v, to) == out->v && (out->v >= 0 || to->isSigned(p_.target_));
+    }
+    if (e->op != DepExpr::Operator || e->kids.empty()) return false;
+    const bool two = e->kids.size() == 2;
+    out->type = dataMeets(k[0].type, two ? k[1].type : k[0].type, plain, p_.target_);
+    if (out->type == nullptr) return false;
+    if (out->type->isFloating()) {
+        for (std::size_t i = 0; i < 2; i++) {
+            if (k[i].type != nullptr && !k[i].type->isFloating() && (k[i].v < -most || k[i].v > most)) return false;
+            if (k[i].type != nullptr && !k[i].type->isFloating()) k[i].d = static_cast<long double>(k[i].v);
+        }
+        if (two ? e->code != "pl" && e->code != "mi" && e->code != "ml" : e->code != "ng" && e->code != "ps") return false;
+        out->d = !two ? (e->code == "ng" ? -k[0].d : k[0].d) : e->code == "pl" ? k[0].d + k[1].d : e->code == "mi" ? k[0].d - k[1].d : k[0].d * k[1].d;
+        return out->d >= -most && out->d <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
+    }
+    const long long a = k[0].v, b = k[1].v;
+    if (a < INT_MIN || a > INT_MAX || b < INT_MIN || b > INT_MAX) return false;
+    if (!two) {
+        if (e->code != "ng" && e->code != "ps") return false;
+        out->v = e->code == "ng" ? -a : a;
+    } else if (e->code == "dv" || e->code == "rm") {
+        if (b <= 0 || a < 0) return false;
+        out->v = e->code == "dv" ? a / b : a % b;
+    } else {
+        if (e->code != "pl" && e->code != "mi" && e->code != "ml") return false;
+        out->v = e->code == "pl" ? a + b : e->code == "mi" ? a - b : a * b;
+    }
+    const bool negative = a < 0 || b < 0 || out->v < 0;
+    return out->v >= INT_MIN && out->v <= INT_MAX && (!negative || out->type->isSigned(p_.target_));
+}
+
+// A definition's initialiser under sp's binding, for a member of type `t`: every value it lists folded, or none.
+bool Templates::dataFolded(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *t, std::vector<DataValue> *out) const {
+    const Substituted s = dataBinding(sp);
+    // `double` from a `double` literal, `0.1`: the literal's own value, no arithmetic and no conversion.
+    if (!o.braced && o.init.size() == 1 && o.init[0]->floating && o.init[0]->type == t->unqualified() && t->unqualified()->kind() == Kind::Double) {
+        DataValue v;
+        v.type = o.init[0]->type, v.d = dataLiteral(o.init[0]);
+        out->push_back(v);
+        return true;
+    }
+    for (std::size_t k = 0; k < o.init.size(); k++) {
+        DataValue v;
+        if (!dataFold(s, sp.params, o.init[k], &v)) return false;
+        out->push_back(v);
+    }
+    if (o.braced) return !out->empty();
+    if (out->size() != 1) return false;
+    const DataValue &v = out->front();
+    if (t->unqualified()->isPointer()) return o.init[0]->op == DepExpr::Literal && v.v == 0 && v.type->kind() == Kind::Int;
+    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !v.type->isFloating());
+}
+
+// `X Tag<P..>::n = init;`, from what its declaration's read holds: X over the definition's own parameters, bound by position,
+// which makes the class door's member type, and dataInitRead's initialiser. `tag`: the class it is in, one nested in sp's too.
 std::string Templates::staticDataShape(const Specialization &sp, const TemplateDecl::OutOfLine &o, const std::string &tag) const {
     const Type *owner = p_.lookup_.findTypedef(tag);
-    const Type::StaticMember *sm = owner != nullptr && o.nested.empty() ? owner->findStaticMember(o.member) : nullptr;
+    const Type::StaticMember *sm = owner != nullptr ? owner->findStaticMember(o.member) : nullptr;
     if (sm == nullptr || sm->isThreadLocal || sm->type->isReference() || p_.inClassConstexprStatics_.count(sm->symbol) != 0)
-        return "a static member that is nested, constexpr, a reference or thread-local";
+        return "a static member that is constexpr, a reference or thread-local";
     const Type *cls = sm->type;
     while (cls->isArray()) cls = cls->pointee();
     if (cls->isStructOrUnion() && (cls->tag().empty() || p_.hasConstructors(cls->tag()))) return "a static member of a class with constructors";
     if (!o.ownArguments || o.outer.size() != sp.params.size() || sp.binding.size() != sp.params.size()) return "a qualifier other than the template's own parameters";
     if (o.type == nullptr) return "a definition with a storage class or constexpr";
-    Substituted s;
-    bool ownNames = true;
     for (std::size_t q = 0; q < sp.params.size(); q++) {
-        if (sp.params[q].isPack || sp.params[q].isTemplate) return "a class template over a pack or a template";
-        ownNames = ownNames && o.outer[q].name == sp.params[q].name;
-        if (sp.params[q].type == nullptr) s.from.push_back(p_.types_.templateParam(static_cast<int>(q))), s.to.push_back(sp.binding[q]);
+        const std::string &name = o.outer[q].name;
+        if (sp.params[q].isPack) return "a class template over a pack";
+        // [temp.local]/7: a member of the class hides a parameter of that name after the declarator-id.
+        if (name != sp.params[q].name && (!o.nested.empty() ||
+            owner->findMember(name) != nullptr || owner->findStaticMember(name) != nullptr || p_.lookup_.enumInClass(owner, name) != nullptr ||
+             p_.lookup_.overloadsOf(tag + "::" + name) != nullptr || p_.lookup_.findTypedef(tag + "::" + name) != nullptr || !owner->bases().empty()))
+            return "a parameter a member of the class may hide";
     }
-    s.values = sp.values;
-    if (substitute(s, o.type).type != sm->type) return "a written type the binding does not make the member's";
+    const Substituted s = dataBinding(sp);
+    const Type *written = o.type;
+    const std::size_t bound = written->isArray() && written->length() < -1 ? static_cast<std::size_t>(-2 - written->length()) : s.values.size();
+    if (bound < s.values.size()) written = p_.types_.arrayOf(written->pointee(), s.values[bound]);     // `[N]`, Type::parameterBound
+    if (substitute(s, written).type != sm->type) return "a written type the binding does not make the member's";
     if (!o.hasInit) return std::string();
-    if (o.init == nullptr) return "an initialiser the declaration's read does not hold";
-    return ownNames || !overParameters(o.init) ? std::string() : "an initialiser naming a parameter the class names otherwise";
+    return o.init.empty() ? "an initialiser the declaration's read does not hold" : std::string();
 }
 
 // What a made static data definition holds apart from the replay's, "" if nothing.
@@ -9233,7 +9356,7 @@ void Templates::instantiatePending() {
             }
             std::map<std::size_t, std::vector<FrameEvent> > memberFrames;     // a covered member body's replayed steps, by its start
             std::set<std::size_t> madeData;     // cx-m86p: a data definition made, by its outOfLine index
-            std::map<std::size_t, long long> madeValue;     // cx-m86q: of those, an initialiser folded from the pattern's read
+            std::map<std::size_t, std::vector<DataValue> > madeValue;     // cx-m86q: of those, an initialiser folded from the pattern's read
             const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(specializations_[i].key);
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
@@ -9256,14 +9379,14 @@ void Templates::instantiatePending() {
                 }
                 for (std::size_t k = 0; k < outsideNow.size(); k++) {
                     const TemplateDecl::OutOfLine &o = templates_[specializations_[i].name].outOfLine[outsideNow[k]];
-                    if (!o.isData || !staticDataShape(specializations_[i], o, specializations_[i].key).empty()) continue;
-                    // cx-m86q: an integer whose `= v` the pattern read, folded under the class door's values; any other `= v` replays.
-                    const Type *t = p_.lookup_.findTypedef(specializations_[i].key)->findStaticMember(o.member)->type;
-                    long long v = 0;
-                    const bool folded = o.init != nullptr && t->unqualified()->isInteger() && foldArg(o.init, specializations_[i].values, &v);
-                    if (o.hasInit && !folded) continue;
+                    const std::string tag = specializations_[i].key + (o.nested.empty() ? "" : "::" + o.nested);
+                    if (!o.isData || !staticDataShape(specializations_[i], o, tag).empty()) continue;
+                    // cx-m86q: the initialiser the pattern read, folded under the class door's binding; any other replays.
+                    const Type *t = p_.lookup_.findTypedef(tag)->findStaticMember(o.member)->type;
+                    std::vector<DataValue> values;
+                    if (o.hasInit && !dataFolded(specializations_[i], o, t, &values)) continue;
                     madeData.insert(outsideNow[k]);
-                    if (folded) madeValue[outsideNow[k]] = v;
+                    if (o.hasInit) madeValue[outsideNow[k]] = values;
                 }
                 if (!madeValue.empty()) memberCensus_["covered: a static data member's initialiser folded from the pattern's read"] += static_cast<int>(madeValue.size());
                 const int dataMade = static_cast<int>(madeData.size()), outsideReplayed = static_cast<int>(outsideNow.size()) - dataMade;
@@ -9340,15 +9463,27 @@ void Templates::instantiatePending() {
                     }
                     // A data definition made: the class door's member type, defined by the path a replay reaches.
                     if (made) {
-                        const Type::StaticMember *sm = p_.lookup_.findTypedef(sp.key)->findStaticMember(o.member);
+                        const std::string tag = sp.key + (o.nested.empty() ? "" : "::" + o.nested);
+                        const Type::StaticMember *sm = p_.lookup_.findTypedef(tag)->findStaticMember(o.member);
                         std::vector<Global> &globals = p_.current_->module.data.globals;
                         Global replayed;     // -check=templates: the replay's definition, taken out and held against the made one
                         if (checkBodies_)
                             for (std::size_t g = globals.size(); g-- > 0; )
                                 if (globals[g].symbol == sm->symbol) { replayed = globals[g]; globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(g)); break; }
-                        Parser::Declared declared(o.member, sm->type, o.pos, 0, sp.key);
-                        const std::map<std::size_t, long long>::const_iterator folded = madeValue.find(outsideNow[k]);
-                        p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() ? &folded->second : nullptr, false);
+                        Parser::Declared declared(o.member, sm->type, o.pos, 0, tag);
+                        const std::map<std::size_t, std::vector<DataValue> >::const_iterator folded = madeValue.find(outsideNow[k]);
+                        Init values;     // each value a number of its own type, as the replay's reading folds to
+                        values.pos = o.pos, values.isList = o.braced;
+                        for (std::size_t q = 0; folded != madeValue.end() && q < folded->second.size(); q++) {
+                            const DataValue &v = folded->second[q];
+                            Init one;
+                            one.pos = o.pos;
+                            if (v.type->isFloating()) one.value = make_owned<Num>(v.d); else one.value = make_owned<Num>(v.v);
+                            one.value->setType(v.type);
+                            if (o.braced) values.items.push_back(std::move(one));
+                            else values.value = std::move(one.value);
+                        }
+                        p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() ? &values : nullptr, false);
                         if (checkBodies_) {
                             const std::string apart = dataApart(replayed, globals.back());
                             memberCensus_[apart.empty() ? "checked: a static data member's definition, equal to the replay's"

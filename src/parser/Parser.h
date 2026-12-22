@@ -360,10 +360,10 @@ private:
                                  std::vector<const Type *> *binding, std::vector<long long> *values, bool deduced = false);
     const Type *typeDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool makesNothing);     // R2, 4b
     const Type *defaultReadAs(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, long long *value,
-                              const std::vector<const Type *> *stand = nullptr);
+                              const std::vector<const Type *> *stand = nullptr, bool typed = false);
     void memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *> &self);     // R5: a member template's type defaults
     void otherDefaultRead(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, bool folds, const std::string &spelled);
-    const DepExpr *dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end);     // cx-m86q
+    void dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o);     // cx-m86q
     // Reads the initialiser to learn its type, puts the tokens back, and
     // answers the declared type with `auto` replaced.
     const Type *deduceAuto(const Type *declared, const std::string &name,
@@ -1683,7 +1683,7 @@ private:
                                      const long double *dfolded = nullptr, const sema::ConstObject *ofolded = nullptr);
     std::set<std::string> inClassConstexprStatics_;
     // `made`: the initialiser's value, folded from the pattern's read (cx-m86q); `tokens` false: made by Sema, no token read.
-    void defineStaticMember(Declared &d, Program &program, bool threadLocal, const long long *made = nullptr, bool tokens = true);
+    void defineStaticMember(Declared &d, Program &program, bool threadLocal, Init *made = nullptr, bool tokens = true);
     // **What a static member *defined* out of line is worth when read** - the
     // [expr.const]/3 read-back a namespace-scope const already makes.
     struct StaticConst {

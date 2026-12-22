@@ -694,7 +694,7 @@ bool Parser::templateDeclaration() {
         ool.nested = nestedIn;
         ool.hasInit = sawInit || constructs;
         ool.pos = tokens_[decl.afterParams].pos;
-        if (ool.isData && sawInit && tmpl_.substitute_) ool.init = dataInitRead(decl.params, decl.afterParams, at_);
+        if (ool.isData && sawInit && tmpl_.substitute_) dataInitRead(decl.params, decl.afterParams, at_, &ool);
         ool.outer = decl.params;
         ool.type = ool.isData && patternPlain_ ? fnPattern : nullptr;
         ool.ownArguments = of->templateArgs().size() == decl.params.size();
@@ -1702,7 +1702,7 @@ void Parser::memberDefaultsRead(TemplateDecl &mt, const std::vector<const Type *
 // its own, inside a Trial: a type, or with `value` a value's (`p.type`; into `p` a tree over `names`, else a constant); null where
 // it refused or stopped short, `p.defUnread` saying which. `self`: the stand-ins in place of 0, 1, ... (memberDefaultsRead).
 const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, TemplateParam &p, bool names, long long *value,
-                                  const std::vector<const Type *> *self) {
+                                  const std::vector<const Type *> *self, bool typed) {
     std::vector<const Type *> stand;
     for (std::size_t k = 0; k < earlier.size(); k++) stand.push_back(self != nullptr ? (*self)[k] : types_.templateParam(static_cast<int>(k)));
     sema::Lookup::Layer layer = lookup_.pushLayer();
@@ -1731,7 +1731,7 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
             got = declarator(base, true).type;
         } else if (names) {
             const std::size_t from = at_;
-            const DepExpr *read = depFromSyntax(syn(conditional()));     // slice 4g: read once, by the parser's own path
+            const DepExpr *read = typed ? dependentExpression(false, false) : depFromSyntax(syn(conditional()));     // slice 4g: read once, by the parser's own path; typed: dataInitRead's
             DepExpr e = read != nullptr ? *read : DepExpr();
             e.text = depText(from, at_);
             if (read != nullptr) p.defExpr = types_.intern(e), got = p.type;
@@ -1748,28 +1748,43 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
     return got;
 }
 
-// cx-m86q: an out-of-line static data definition's `= v` in [from, end), read once by the default's path when v is integer
-// literals, the template's parameters and arithmetic alone - the tree the class door folds under its values; else null.
-const DepExpr *Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end) {
+// cx-m86q: an out-of-line static data definition's `= v` in [from, end), or cx-m87e its `= { v, ... }`, each v read once by the
+// default's path when it is literals, the template's parameters, `T(v)`, `sizeof(T)` and arithmetic alone; else none is kept.
+void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o) {
     std::size_t eq = from;
     while (eq < end && !tokens_[eq].is("=")) eq++;
-    if (eq + 2 >= end || !tokens_[end - 1].is(";")) return nullptr;
-    for (std::size_t k = eq + 1; k + 1 < end; k++) {
+    if (eq + 2 >= end || !tokens_[end - 1].is(";")) return;
+    const bool braced = tokens_[eq + 1].is("{") && tokens_[end - 2].is("}");
+    const std::size_t first = eq + (braced ? 2 : 1), last = end - (braced ? 2 : 1);
+    std::vector<std::size_t> ends;     // where each value stops: a comma of the list's own, or the end
+    int depth = 0;
+    for (std::size_t k = first; k < last; k++) {
+        const Token &t = tokens_[k];
         bool param = false;
-        for (std::size_t i = 0; i < params.size(); i++) param = param || (tokens_[k].kind == TokenKind::Ident && params[i].name == tokens_[k].text && params[i].type != nullptr &&
-                                     params[i].typeOf < 0);
-        const char *const ops[] = { "+", "-", "*", "/", "%", "(", ")" };
+        for (std::size_t i = 0; i < params.size(); i++)
+            param = param || (t.kind == TokenKind::Ident && params[i].name == t.text &&
+                              (params[i].type != nullptr ? params[i].typeOf < 0 : tokens_[k + 1].is("(") || (tokens_[k - 1].is("(") && tokens_[k - 2].is("sizeof"))));
+        const char *const ops[] = { "+", "-", "*", "/", "%", "(", ")", "sizeof" };
         bool op = false;
-        for (std::size_t i = 0; i < sizeof ops / sizeof ops[0]; i++) op = op || tokens_[k].is(ops[i]);
-        if (!param && !op && tokens_[k].kind != TokenKind::Num) return nullptr;
+        for (std::size_t i = 0; i < sizeof ops / sizeof ops[0]; i++) op = op || t.is(ops[i]);
+        depth += t.is("(") ? 1 : t.is(")") ? -1 : 0;
+        const bool comma = braced && depth == 0 && t.is(",");
+        if (comma) ends.push_back(k);
+        if (!param && !op && !comma && t.kind != TokenKind::Num) return;
     }
     for (std::size_t i = 0; i < params.size(); i++)
-        if (params[i].isPack || params[i].isTemplate) return nullptr;
-    TemplateParam v;
-    v.type = types_.intType();
-    v.defBegin = eq + 1, v.defEnd = end - 1;
-    long long ignored = 0;
-    return defaultReadAs(params, v, true, &ignored) != nullptr ? v.defExpr : nullptr;
+        if (params[i].isPack) return;
+    if (ends.empty() || ends.back() + 1 < last) ends.push_back(last);
+    std::vector<const DepExpr *> read;
+    for (std::size_t i = 0, at = first; i < ends.size(); at = ends[i++] + 1) {
+        TemplateParam v;
+        v.type = types_.intType();
+        v.defBegin = at, v.defEnd = ends[i];
+        long long ignored = 0;
+        if (at >= ends[i] || defaultReadAs(params, v, true, &ignored, nullptr, true) == nullptr) return;
+        read.push_back(v.defExpr);
+    }
+    o->init = read, o->braced = braced;
 }
 
 // Slice 4c: value or template default `p`, just skipped, read once - a constant folded here, a value over the values before it

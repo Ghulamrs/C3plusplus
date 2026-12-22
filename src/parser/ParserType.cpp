@@ -3311,9 +3311,11 @@ Parser::Declared Parser::declarator(const Type *base, bool nameOptional,
     // `int D::modes_[Count]`: the bound after a class's declarator-id is in its scope.
     const Type *declaredIn = qualifier.empty() ? nullptr : lookup_.findTypedef(qualifier);
     const Type *t;
-    if (patternOnly_ && !qualifier.empty() && peek().is("[")) {
-        // `C<T>::arr[Count]` read as a pattern: the class has no members to fold the
-        // bound from, and only the name is asked - its own definition reads it again.
+    // cx-m87e: `[3]` or `[N]` asks nothing of the class, and is read here.
+    const bool plainBound = peek().is("[") && peekAt(2).is("]") && !peekAt(3).is("[") && (peekAt(1).kind == TokenKind::Num || nonTypePatternParams_.count(peekAt(1).text) != 0);
+    if (patternOnly_ && !qualifier.empty() && peek().is("[") && !plainBound) {
+        // `C<T>::arr[Count]` read as a pattern: the class has no members to fold the bound from, and only
+        // the name is asked - its own definition reads it again.
         while (consume("[")) {
             for (int depth = 1; depth > 0; at_++) {
                 if (peek().kind == TokenKind::End) src_.fail(peek().pos, "expected ']'");

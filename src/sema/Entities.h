@@ -330,8 +330,9 @@ struct TemplateDecl {
         bool constructor = false;
         // **A static data member, not a member function.**
         bool isData = false;
-        // cx-m86q: its `= v` read once at the pattern, v literals, parameters and operators (-templates=subst), else null.
-        const DepExpr *init = nullptr;
+        // cx-m86q: its `= v`, or `= { v, ... }` where `braced`, read once at the pattern (dataInitRead, -templates=subst), else none.
+        std::vector<const DepExpr *> init;
+        bool braced = false;
         bool hasInit = false;      // cx-w103fix: written with an initialiser, read or not
         // A data definition's written type over its own parameters (`outer`), null beside a storage class or constexpr; and
         // `ownArguments`: its qualifier the template-id of those parameters in order.
