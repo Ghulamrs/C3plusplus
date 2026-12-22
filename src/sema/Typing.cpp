@@ -658,15 +658,17 @@ TypeId Typer::madeValueType(const Parser &p, const std::string &binding, std::ui
 }
 
 // What a made body's dependent `sizeof` measures, asked of the binding's own pairs (Substituted::from, to) and not of
-// Templates::sizedUnder, which made the fold: the type itself, or null where the binding holds no such type.
-const Type *Typer::boundMeasured(const Parser &p, const std::string &binding, const Type *t) {
-    const Type *m = (t->isReference() ? t->referent() : t)->unqualified();     // [expr.sizeof]/2
-    if (!p.dependentType(m) || m->isPointer()) return m;
-    const std::vector<const Type *> &from = p.tmpl_.bound_.at(binding).s.from;
-    for (std::size_t i = 0; i < from.size(); i++)
-        if (from[i] == m) return p.tmpl_.bound_.at(binding).s.to[i];
-    const Type *owner = m->kind() == Kind::DependentMember ? boundMeasured(p, binding, m->pointee()) : nullptr;     // `typename X::type`
-    return owner != nullptr && owner->unqualified()->isStructOrUnion() && !p.dependentType(owner) ? p.lookup_.lookupInClass(owner->unqualified(), m->tag()) : nullptr;
+// Templates::sizedUnder, which made the fold: the type itself, or none where the binding holds no such type.
+TypeId Typer::boundMeasured(const Parser &p, const std::string &binding, TypeId t) {
+    const Type &w = *p.types_.type(t);
+    const Type &m = *(w.isReference() ? w.referent() : &w)->unqualified();     // [expr.sizeof]/2
+    if (!p.dependentType(&m) || m.isPointer()) return TypeTable::id(&m);
+    const Templates::Substituted &pairs = p.tmpl_.bound_.at(binding).s;
+    for (std::size_t i = 0; i < pairs.from.size(); i++)
+        if (pairs.from[i] == &m) return TypeTable::id(pairs.to[i]);
+    const TypeId owner = m.kind() == Kind::DependentMember ? boundMeasured(p, binding, TypeTable::id(m.pointee())) : TypeId();     // `typename X::type`
+    if (!owner.valid() || p.dependentType(p.types_.type(owner)) || !p.types_.type(owner)->unqualified()->isStructOrUnion()) return TypeId();
+    return TypeTable::id(p.lookup_.lookupInClass(p.types_.type(owner)->unqualified(), m.tag()));
 }
 
 // The members of the pack a `sizeof...(name)` text names in the specialization `binding`, its own pack counted and not
@@ -770,10 +772,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     // The value `sized` leaves out, held to the binding's own type or pack (M8.6: this check stands without the replay).
     const bool counts = !binding.empty() && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Sizeof;
     const auto over = counts ? p.sizeofTypes_.find(id) : p.sizeofTypes_.end();
-    const Type *measured = over != p.sizeofTypes_.end() ? boundMeasured(p, binding, over->second) : nullptr;
-    if (measured == nullptr && over != p.sizeofTypes_.end() && operand.valid()) measured = tree.node(operand).type;     // `sizeof(x + 1)`: as typed here
-    const bool known = measured != nullptr && (measured->isPointer() || (!p.dependentType(measured) && measured->isComplete()));     // `T *` is any pointer
-    const long long worth = known ? measured->size(p.target_) : counts ? boundCount(p, binding, p.syntaxTree_.text(n.syntax)) : -1;
+    TypeId measured = over != p.sizeofTypes_.end() ? boundMeasured(p, binding, TypeTable::id(over->second)) : TypeId();
+    if (!measured.valid() && over != p.sizeofTypes_.end() && operand.valid()) measured = TypeTable::id(tree.node(operand).type);     // `sizeof(x + 1)`: as typed here
+    const bool known = measured.valid() && (p.types_.type(measured)->isPointer() ||     // `T *` is any pointer
+                                            (!p.dependentType(p.types_.type(measured)) && p.types_.type(measured)->isComplete()));
+    const long long worth = known ? p.types_.type(measured)->size(p.target_) : counts ? boundCount(p, binding, p.syntaxTree_.text(n.syntax)) : -1;
     if (sized && worth < 0) return "a size the binding holds no source for";
     if (worth >= 0 && (!n.folded.has || n.folded.value != worth || p.types_.type(n.folded.type) != p.types_.get(p.target_.sizeType())))
         return "the size under the binding";
