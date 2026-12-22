@@ -1374,6 +1374,15 @@ std::string Templates::dependentArgumentCause(syntax::NodeId call) const {
     return " - no argument marked";
 }
 
+static const char NotChosen[] = "a call a function template may answer over a call whose function the body and the read have not chosen";
+
+// adlOnlyCall's answer for a set the definition found: empty, NotChosen's (held for castsAfter, heldUnchosen), else `wide`.
+static std::string rankedWithAdl(const std::string &why, const char *wide) {
+    const std::string tail = NotChosen;
+    const bool held = why.size() >= tail.size() && why.compare(why.size() - tail.size(), tail.size(), tail) == 0;
+    return why.empty() || held ? why : std::string(wide);
+}
+
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
 // found and ADL's, which an arithmetic argument has none of ([basic.lookup.argdep]/2), ranked as any call (Overload::bestViable).
 std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1404,7 +1413,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         if (wide == nullptr) wide = why;
         set.push_back(q);
     }
-    if (wide != nullptr) return adlOnlyCall(call, s, calls, chosen, &set).empty() ? std::string() : std::string(wide);
+    if (wide != nullptr) return rankedWithAdl(adlOnlyCall(call, s, calls, chosen, &set), wide);
     if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
@@ -1419,7 +1428,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         const Type *to = t->isPointer() ? t->pointee()->unqualified() : nullptr;
         if (t->isPointer() && to->isStructOrUnion() && to->isComplete() && !p_.dependentType(to)) searched = true;
         else if ((!t->isArithmetic() || t->isEnumeration()) && (to == nullptr || !(to->isVoid() || (to->isArithmetic() && !to->isEnumeration()))))
-            return adlOnlyCall(call, s, calls, chosen, &set).empty() ? std::string() : "a dependent-name call over an argument whose type ADL would search";
+            return rankedWithAdl(adlOnlyCall(call, s, calls, chosen, &set), "a dependent-name call over an argument whose type ADL would search");
         given.push_back(t);
     }
     const std::string adds = searched ? adlAdds(st.text(callee), given, set) : std::string();
@@ -1450,7 +1459,6 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
 }
 
 static const char DeducedCall[] = "a call a function template answers, deduced at the instantiation";
-static const char NotChosen[] = "a call a function template may answer over a call whose function the body and the read have not chosen";
 
 // An argument's value category by its form ([expr.unary.op]/1, [expr.prim.paren]): 1 an lvalue, 0 a prvalue, -1 not decided here.
 static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
@@ -2200,7 +2208,8 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     const std::string written = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
     if (fnTemplates_.count(written) != 0) return defined != nullptr ? std::string("-") : templateCandidates(call, s, &calls);
     std::vector<const Type *> argTypes, given;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    std::vector<std::size_t> moved;     // `cat(std::forward<T>(x))`: a class's xvalue, by its index
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, false, &moved);
     if (!why.empty()) return "an ADL-only call: " + why;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     const std::vector<std::string> keys = p_.overload_.adlKeys(written, given), prefixes = p_.lookup_.associatedPrefixes(given, false);
@@ -2231,8 +2240,11 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     const Signature *d = cls != nullptr && cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
     const bool byValue = cls != nullptr && cls->kind() == Kind::Struct && cls->isComplete() && !p_.dependentType(cls) &&
                          (d == nullptr || (d->access == Access::Public && !d->deleted));
+    // A forwarded xvalue binds a `T &&` or `const T &` as it is; a scalar's travels as T, a temporary's binding (bindsAsItIs).
+    bool copied = false;     // a class's xvalue by value: the move constructor the replay calls
+    for (std::size_t q = 0; q < moved.size(); q++) copied = copied || (moved[q] < f.params.size() && !f.params[moved[q]]->isReference());
     if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar() || byValue) ||
-        !bindsAsItIs(f, argTypes))
+        copied || !bindsAsItIs(f, argTypes, true))
         return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
     for (std::size_t q = 0; defined != nullptr && q < given.size(); q++) {     // dependentCall's `h(&t)`, a pointer to a class converted
         const Type *to = given[q]->unqualified()->isPointer() ? given[q]->unqualified()->pointee()->unqualified() : nullptr;
@@ -2532,6 +2544,19 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     return l != p_.localBuilt_.end() && l->second.defaulted ? "the read's constructor with default arguments" : std::string();
 }
 
+// [class.ctor]/5: no constructor, destructor, vptr or member initialiser of its own, each base and member the same or a scalar.
+bool Templates::defaultInitNothing(const Type *cls) const {
+    if (!cls->isStructOrUnion() || !cls->isComplete() || p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) != nullptr ||
+        p_.destructorOf(cls) != nullptr || cls->polymorphic() || cls->hasVirtualBase() || p_.hasMemberInitialiser(cls->tag()))
+        return false;
+    for (const Type::BaseSpec &b : cls->bases()) if (!defaultInitNothing(b.type->unqualified())) return false;
+    for (const Member &m : cls->members()) {
+        const Type *e = m.type != nullptr && !m.type->isReference() ? m.type->innermostElement() : nullptr;
+        if (e == nullptr || e->isConst() || (!e->isScalar() && !defaultInitNothing(e->unqualified()))) return false;
+    }
+    return true;
+}
+
 // R5-e: the constructor that builds such a local from its declarator's values typed under the binding, as constructorFor chooses.
 std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
@@ -2569,8 +2594,8 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
         for (std::size_t q = 0; copies && q < argTypes.size(); q++)
             if (argTypes[q]->isReference() && argTypes[q]->referent()->unqualified()->isStructOrUnion())
                 copies = argumentSlotRead(p_.syntaxTree_.child(var, static_cast<std::uint32_t>(q)));
-        const bool empty = argTypes.empty() && p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) == nullptr && cls->members().empty() &&
-                           cls->bases().empty() && !cls->polymorphic() && !cls->hasDestructor();     // `C c;` of a comparator with no member: nothing built
+        // `C c;` of a comparator with no member, or `It<T> i;` of a class whose default constructor is trivial: nothing built
+        const bool empty = argTypes.empty() && defaultInitNothing(cls);
         if (!empty && (f = constCopy(cls, argTypes)) == nullptr &&     // `T keep(v)` of a const lvalue: its copy constructor, no template's trial
             !(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made).withCopies(copies))).empty())
             return why;
