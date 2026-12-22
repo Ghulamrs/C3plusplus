@@ -502,7 +502,7 @@ fallbacks)
 check)
     # -check=templates under the switch over every case, for both ABIs: the lines that say a frame, a shell or a body was made
     # apart from its replay, or that the check failed, counted a case and a target. tests/subst-check.known holds each count
-    # exactly: one below its record fails as well.
+    # exactly - one below its record fails as well - and says why each row stands: a row with no reason fails.
     rec=tests/subst-check.known
     for arch in x86_64-linux x86_64-windows; do
         ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
@@ -518,8 +518,10 @@ check)
     sed -n 's/ none$/ /p' "$OUT/check.all" | while read -r c arch; do grep "^$c $arch " "$rec"; done > "$OUT/check.lost"
     [ ! -s "$OUT/check.lost" ] || { sed 's/^/    no count: /' "$OUT/check.lost"; sound=0; }
     hold check "$rec" "$OUT/check.now"
-    grep -v '^#' "$rec" | tr -d '\r' > "$OUT/check.rec"
-    echo "subst.sh check: $(awk '{s += $3} END {print s + 0}' "$OUT/check.now") lines apart in $(cut -d' ' -f1 "$OUT/check.now" | sort -u | wc -l | tr -d ' ') cases, $(wc -l < "$OUT/check.rec" | tr -d ' ') records" ;;
+    grep -v '^#' "$rec" | tr -d '\r' > "$OUT/check.rec"; sed 's/^/    /' "$OUT/check.rec"
+    grep -vE '^[^ ]+ [^ ]+ [0-9]+ \| *[^ ]' "$OUT/check.rec" | sed 's/^/FAIL check: a row without a reason: /' > "$OUT/check.bare"
+    cat "$OUT/check.bare"; bad=$((bad + $(grep -c . "$OUT/check.bare")))
+    echo "subst.sh check: $(awk '{s += $3} END {print s + 0}' "$OUT/check.now") lines apart in $(cut -d' ' -f1 "$OUT/check.now" | sort -u | wc -l | tr -d ' ') cases, $(wc -l < "$OUT/check.rec" | tr -d ' ') records, $(grep -c '| not explained yet$' "$OUT/check.rec") not explained" ;;
 suite)
     # The suite's bodies made by replay under the switch, for each target of tests/subst-suite.ceiling: falling back=
     # summed over every case, and the distinct reasons given for them. Each is held under its record, which only goes down.

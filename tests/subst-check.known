@@ -1,38 +1,39 @@
 # -check=templates under -templates=subst: the lines that say a made body, frame or shell differs from its replay, or that
-# the check failed, a case and target: <case> <arch> <count>. Held exactly by tests/subst.sh check; a count only goes down.
-library-cppparse-pieces x86_64-linux 2
-library-cppparse-pieces x86_64-windows 2
-polymorphic-class-template x86_64-linux 2
-polymorphic-class-template x86_64-windows 2
-std-function x86_64-linux 1
-std-function-ledger x86_64-linux 2
-template-member-not-instantiated x86_64-linux 1
-template-member-not-instantiated x86_64-windows 1
-template-sfinae-leading-decltype x86_64-linux 1
-template-sfinae-leading-decltype x86_64-windows 1
-template-subst-assign-const-result x86_64-linux 1
-template-subst-assign-const-result x86_64-windows 1
-template-subst-delete-incomplete x86_64-linux 1
-template-subst-delete-incomplete x86_64-windows 1
-template-subst-madepads x86_64-linux 1
-template-subst-madepads x86_64-windows 1
-template-subst-member-move x86_64-linux 1
-template-subst-member-move x86_64-windows 1
-template-subst-membertemp-call x86_64-linux 1
-template-subst-membertemp-call x86_64-windows 1
-template-subst-meminit-base x86_64-linux 2
-template-subst-meminit-base x86_64-windows 2
-template-subst-ownlocal x86_64-linux 1
-template-subst-ownlocal x86_64-windows 1
-template-subst-ownvtable x86_64-linux 2
-template-subst-ownvtable x86_64-windows 2
-template-subst-return-value-init-defaults x86_64-linux 1
-template-subst-return-value-init-defaults x86_64-windows 1
-template-subst-sfinaedecltype x86_64-linux 1
-template-subst-sfinaedecltype x86_64-windows 1
-template-subst-thisref x86_64-linux 1
-template-subst-thisref x86_64-windows 1
-template-subst-unaryderef x86_64-linux 1
-template-subst-unaryderef x86_64-windows 1
-thread-sleep-yield x86_64-linux 1
-thread-sleep-yield x86_64-windows 1
+# the check failed, a case and target: <case> <arch> <count> | <reason>. Held exactly by tests/subst.sh check; a count only goes down.
+# "code equal": the named body's assembly is the same in both modes at -O0 and -O2; every program here prints its .expected in both (Linux).
+library-cppparse-pieces x86_64-linux 2 | string's insert(pos, s, n) and insert(pos, n, c): after the `basic_string(..)` temporary the read's log lays a second slot of the class where the replay lays a pointer; made from the read, code equal, right
+library-cppparse-pieces x86_64-windows 2 | string's insert(pos, s, n) and insert(pos, n, c): after the `basic_string(..)` temporary the read's log lays a second slot of the class where the replay lays a pointer; made from the read, code equal, right
+polymorphic-class-template x86_64-linux 2 | the shell of 6 virtual destructors, its block table: the switch replays all 6 by name (the deleting form), so the shell held here is never emitted; right
+polymorphic-class-template x86_64-windows 2 | the shell of 6 virtual destructors, its block table: the switch replays all 6 by name (the deleting form), so the shell held here is never emitted; right
+std-function x86_64-linux 1 | function's noexcept operator=(nullptr_t): the read lays one slot more at the frame's end than the replay; made from the read, code equal, right
+std-function-ledger x86_64-linux 2 | function's noexcept operator=(function &&) and operator=(nullptr_t): the read lays one slot more at the frame's end than the replay; made from the read, code equal, right
+template-member-not-instantiated x86_64-linux 1 | Box<HasDefault>::copy, `return T();`: the replay lays a slot for the T() temporary, the read none; made from the read, code equal, right
+template-member-not-instantiated x86_64-windows 1 | Box<HasDefault>::copy, `return T();`: the replay lays a slot for the T() temporary, the read none; made from the read, code equal, right
+template-sfinae-leading-decltype x86_64-linux 1 | h6<S> and h7<S>: the replay lays a slot for the T() in the leading `decltype(T().size())` or `decltype(T().v)` before the frame's start, the read none; made from the read, code equal, right
+template-sfinae-leading-decltype x86_64-windows 1 | h6<S> and h7<S>: the replay lays a slot for the T() in the leading `decltype(T().size())` or `decltype(T().v)` before the frame's start, the read none; made from the read, code equal, right
+template-subst-assign-const-result x86_64-linux 1 | Flow<Ins>::held, `d = constOf(e)`: the result's slot is `Control` in the read and `const Control` in the replay, the const alone; made from the read, code equal, right
+template-subst-assign-const-result x86_64-windows 1 | Flow<Ins>::held, `d = constOf(e)`: the result's slot is `Control` in the read and `const Control` in the replay, the const alone; made from the read, code equal, right
+template-subst-delete-incomplete x86_64-linux 1 | VList<Val>::push, `new VNode<T>(v)` and `n->next = head`: the replay lays a char * slot after the local n, the read none; made from the read, code equal, right
+template-subst-delete-incomplete x86_64-windows 1 | VList<Val>::push, `new VNode<T>(v)` and `n->next = head`: the replay lays a char * slot after the local n, the read none; made from the read, code equal, right
+template-subst-madepads x86_64-linux 1 | Box<C>::listed, `throw(int)`: the check meets the switch's own refusal by name (a dynamic exception specification), and the body emitted is the replay's; right
+template-subst-madepads x86_64-windows 1 | Box<C>::listed, `throw(int)`: the check meets the switch's own refusal by name (a dynamic exception specification), and the body emitted is the replay's; right
+template-subst-member-move x86_64-linux 1 | Box<M>'s constructor, `T items[3]`: the replay lays the slots that build the array, the read none; the switch replays it by name (a class-typed member in an array), code equal, right
+template-subst-member-move x86_64-windows 1 | Box<M>'s constructor, `T items[3]`: the replay lays the slots that build the array, the read none; the switch replays it by name (a class-typed member in an array), code equal, right
+template-subst-membertemp-call x86_64-linux 1 | Table<int>::ledger, `return item(pick(p_, 1), b).v;`: the read's next slot is a second `L` where the replay's is the int it returns; made from the read, code equal, right
+template-subst-membertemp-call x86_64-windows 1 | Table<int>::ledger, `return item(pick(p_, 1), b).v;`: the read's next slot is a second `L` where the replay's is the int it returns; made from the read, code equal, right
+template-subst-meminit-base x86_64-linux 2 | the shell of one virtual destructor, its block table: the switch replays it by name (the deleting form), so the shell held here is never emitted; right
+template-subst-meminit-base x86_64-windows 2 | the shell of one virtual destructor, its block table: the switch replays it by name (the deleting form), so the shell held here is never emitted; right
+template-subst-ownlocal x86_64-linux 1 | Box<C>::many, `L ls[3];`: the check meets the switch's own refusal by name (landing pads beside an array), and the body emitted is the replay's; right
+template-subst-ownlocal x86_64-windows 1 | Box<C>::many, `L ls[3];`: the check meets the switch's own refusal by name (landing pads beside an array), and the body emitted is the replay's; right
+template-subst-ownvtable x86_64-linux 2 | the shell of 3 virtual destructors, its block table: the switch replays all 3 by name (the deleting form), so the shell held here is never emitted; right
+template-subst-ownvtable x86_64-windows 2 | the shell of 3 virtual destructors, its block table: the switch replays all 3 by name (the deleting form), so the shell held here is never emitted; right
+template-subst-return-value-init-defaults x86_64-linux 1 | Table<Chain>::fresh, `return V();`: the replay lays three slots, V() and the temporaries of its defaults, the read none; made from the read, code equal, right
+template-subst-return-value-init-defaults x86_64-windows 1 | Table<Chain>::fresh, `return V();`: the replay lays three slots, V() and the temporaries of its defaults, the read none; made from the read, code equal, right
+template-subst-sfinaedecltype x86_64-linux 1 | viaValue<S>: the replay lays a slot for the T() in the leading `decltype(T().size())` before the frame's start, the read none; made from the read, code equal, right
+template-subst-sfinaedecltype x86_64-windows 1 | viaValue<S>: the replay lays a slot for the T() in the leading `decltype(T().size())` before the frame's start, the read none; made from the read, code equal, right
+template-subst-thisref x86_64-linux 1 | Acc<int>::lit, `addTo(out, 2)`: the replay lays an int slot for the 2 a `const T &` binds, the read none; made from the read, code equal, right
+template-subst-thisref x86_64-windows 1 | Acc<int>::lit, `addTo(out, 2)`: the replay lays an int slot for the 2 a `const T &` binds, the read none; made from the read, code equal, right
+template-subst-unaryderef x86_64-linux 1 | Seq<PIt>::len, `it != end()`: the replay lays a slot for the class end() returns, the read none; made from the read, code equal, right
+template-subst-unaryderef x86_64-windows 1 | Seq<PIt>::len, `it != end()`: the replay lays a slot for the class end() returns, the read none; made from the read, code equal, right
+thread-sleep-yield x86_64-linux 1 | sleep_for over three durations: the replay lays a slot for the duration `duration_cast<nanoseconds>(d)` returns, the read none; made from the read, code equal, right
+thread-sleep-yield x86_64-windows 1 | sleep_for over three durations: the replay lays a slot for the duration `duration_cast<nanoseconds>(d)` returns, the read none; made from the read, code equal, right
