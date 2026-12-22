@@ -258,7 +258,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         if (!binding_.empty() && r->second.what == Parser::Resolved::Member)      // the offset the program's class lays it at
             out.serial = p_.tmpl_.offsetUnder(p_.tmpl_.bound_.at(binding_).s, r->second.owner, p_.syntaxTree_.text(id), out.serial);
         if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)
-            out.value = static_cast<long long>(p_.tmpl_.bound_.at(binding_).values.at(id.v)) - 2147483648LL;     // slice 2f: the replay's value
+            out.value = Templates::valueHeld(p_.tmpl_.bound_.at(binding_).values.at(id.v));     // slice 2f: the replay's value
         tree_.setResolution(t, out);
     }
     if (p_.castTypes_.count(id.v) != 0 || p_.refCastTypes_.count(id.v) != 0) {
@@ -289,7 +289,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).s.packSizes.count(id.v) != 0)     // `sizeof...(Ns)` of a value pack
         tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).s.packSizes.at(id.v)), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).folds && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d's
-        tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).values.at(id.v)) - 2147483648LL, TypeTable::id(tree_.node(t).type));
+        tree_.setFolded(t, Templates::valueHeld(p_.tmpl_.bound_.at(binding_).values.at(id.v)), TypeTable::id(tree_.node(t).type));
     // A case label's value as the parser folded it ([stmt.switch]/2), on the `case` node.
     const auto cs = p_.caseFacts_.find(id.v);
     if (cs != p_.caseFacts_.end() && !cs->second.isDefault) tree_.setFolded(t, cs->second.value, TypeId());
@@ -756,7 +756,7 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
             r.symbol != (st ? sm.symbol : binding.empty() ? pr->second.symbol : p.tmpl_.symbolUnder(pr->second.symbol)) ||
             r.serial != (st ? (sm.folded ? 1 : -1) : binding.empty() || pr->second.what != Parser::Resolved::Member ? pr->second.serial
                          : p.tmpl_.offsetUnder(p.tmpl_.bound_.at(binding).s, pr->second.owner, p.syntaxTree_.text(n.syntax), pr->second.serial)) ||
-            r.value != (st ? sm.value : folded ? static_cast<long long>(p.tmpl_.bound_.at(binding).values.at(id)) - 2147483648LL : pr->second.value) || r.isConst != pr->second.isConst || r.isThreadLocal != pr->second.isThreadLocal ||
+            r.value != (st ? sm.value : folded ? Templates::valueHeld(p.tmpl_.bound_.at(binding).values.at(id)) : pr->second.value) || r.isConst != pr->second.isConst || r.isThreadLocal != pr->second.isThreadLocal ||
             r.viaWrapper != pr->second.viaWrapper || r.isVolatile != pr->second.isVolatile ||
             r.hasThis != pr->second.hasThis || r.indirect != pr->second.indirect || r.vslot != pr->second.vslot || r.name != pr->second.name)
             return "the record's fields";
