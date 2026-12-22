@@ -278,7 +278,7 @@ public:
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
     // none and why counted); under the check held against the replay's ids after it (`replayed`: it succeeded). Counted in `valueReport_`.
     void valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
-                    const Packs &packs, std::size_t pos, std::vector<std::string> *keys);
+                    const Packs &packs, std::size_t pos, std::vector<std::string> *keys, bool ownLayer = false);
     void valueHeld(const std::vector<std::string> &keys, bool replayed);
     std::map<std::string, long> valueReport_;
     const char *trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,

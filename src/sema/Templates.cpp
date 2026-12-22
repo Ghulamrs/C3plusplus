@@ -6743,9 +6743,9 @@ std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::ve
 }
 
 void Templates::valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
-                           const Packs &packs, std::size_t pos, std::vector<std::string> *keys) {
+                           const Packs &packs, std::size_t pos, std::vector<std::string> *keys, bool ownLayer) {
     Substituted s;
-    const char *why = trialSubstituted(decl, binding, values, packs, &s);
+    const char *why = trialSubstituted(decl, binding, values, packs, &s, ownLayer);
     std::vector<const Type *> ids;
     if (why == nullptr) patternHolds(decl.pattern, 0, &ids);
     const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);
@@ -13461,23 +13461,24 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     std::vector<std::size_t> *const wasUses = p_.candidateUses_;
     p_.candidateUses_ = &uses;
     const std::string shape = trialShape(mt, defaulted);
-    std::vector<std::string> folded;     // 4d: counted by why; a member template's two layers are 4h's
-    if (substitute_ && shape == "a value over the parameters") valueTrial(mt, binding, values, packs, pos, &folded);
+    bool classBound = !mt.layered;     // a class layer over parameters would share the own layer's numbers
+    for (std::size_t k = 0; k < mt.classBinding.size(); k++) {     // a class pack is bound by its members ([temp.variadic])
+        const Type *c = mt.classBinding[k];
+        const bool pack = k < mt.classParams.size() && mt.classParams[k].isPack && k < mt.classPacks.size();
+        for (std::size_t m = 0; pack && m < mt.classPacks[k].size(); m++)
+            classBound = classBound && mt.classPacks[k][m] != nullptr && !p_.dependentType(mt.classPacks[k][m]);
+        classBound = classBound && (pack ? c == nullptr : c != nullptr && !p_.dependentType(c));
+    }
+    std::vector<std::string> folded;     // 4d: counted by why; a class bound, the own layer's ids folded as a function template's
+    if (substitute_ && shape == "a value over the parameters") valueTrial(mt, binding, values, packs, pos, &folded, classBound);
     // R5 step 2: the pattern read under the class's binding, its own parameters substituted; a failure drops it with no re-read.
     const Type *formed = nullptr;
     std::string failed;
     bool counted = false;
     try {
         Parser::Trial trial(&p_);
-        bool classBound = !mt.layered;     // a class layer over parameters would share the own layer's numbers
-        for (std::size_t k = 0; k < mt.classBinding.size(); k++) {     // a class pack is bound by its members ([temp.variadic])
-            const Type *c = mt.classBinding[k];
-            const bool pack = k < mt.classParams.size() && mt.classParams[k].isPack && k < mt.classPacks.size();
-            for (std::size_t m = 0; pack && m < mt.classPacks[k].size(); m++)
-                classBound = classBound && mt.classPacks[k][m] != nullptr && !p_.dependentType(mt.classPacks[k][m]);
-            classBound = classBound && (pack ? c == nullptr : c != nullptr && !p_.dependentType(c));
-        }
-        if (substitute_ && classBound && (shape == "types alone" || shape == "a default")) failed = sfinaeSubstituted(mt, binding, values, packs, pos, &formed);
+        if (substitute_ && classBound && (shape == "types alone" || shape == "a default" || !folded.empty()))
+            failed = sfinaeSubstituted(mt, binding, values, packs, pos, &formed);
         if (!failed.empty() && !checkBodies_) {
             count(SfinaeFailed);
             p_.candidateUses_ = wasUses;
@@ -13491,6 +13492,7 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
             countWhy(SfinaeTrial, "a member template, " + shape);
             counted = true;
             made = instantiateMemberTemplate(mt, binding, values, args, pos);
+            if (checkBodies_ && !folded.empty()) valueHeld(folded, true);
             if (!failed.empty()) sfinaeReport_["held: differ: a member template's substituted failure, the replay formed it"]++;
             if (formed != nullptr && made != nullptr)
                 sfinaeReport_[p_.types_.functionType(made->returns, made->params, made->variadic)->describe() == formed->describe()
@@ -13506,6 +13508,7 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     } catch (const SubstitutionFailure &f) {
         p_.candidateUses_ = wasUses;
         if (!counted) countWhy(SfinaeTrial, "a member template, " + shape);
+        if (checkBodies_ && !folded.empty()) valueHeld(folded, false);
         if (!failed.empty()) sfinaeReport_[f.why == failed ? "held: a member template, the replay's failure" : "held: a member template, both failed"]++;
         count(SfinaeFailed);
         // This one does not apply - unless it was a refusal, which is a fact about the compiler
