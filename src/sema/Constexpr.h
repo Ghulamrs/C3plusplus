@@ -66,6 +66,13 @@ public:
         const Constexpr &c_;
         bool was_;
     };
+    // While held, a division by zero or a bad shift count is no constant rather than an error: it is left to run.
+    struct FaultsRun {
+        explicit FaultsRun(const Constexpr &c) : c_(c), was_(c.faultsRun_) { c_.faultsRun_ = true; }
+        ~FaultsRun() { c_.faultsRun_ = was_; }
+        const Constexpr &c_;
+        bool was_;
+    };
     // fold's cases over a typed expression (M6d S6, C2); false with `*why` set where this lane does not reach the case.
     bool fold(const TypedTree &t, TypedId id, long long *out, const char **why) const;
     // foldDouble's over a typed expression (3R-d, eighth lane): its own reader, foldDouble's arithmetic.
@@ -89,7 +96,7 @@ private:
     Parser &p_;
     mutable std::vector<std::vector<ConstexprSlot> > constexprFrames_;
     mutable int foldDepth_ = 0, foldAgreed_ = 0, foldDiffer_ = 0;
-    mutable bool standIn_ = false;
+    mutable bool standIn_ = false, faultsRun_ = false;
     mutable std::map<std::string, int> foldNotReached_;
     mutable std::string foldDiffers_;
 };

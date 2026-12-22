@@ -226,11 +226,14 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         }
         if (!fold(u->operand(), &v, pos)) return false;
         switch (u->op()) {
-        case '-': return integerArith(Arith::Neg, v, 0, false, out) == ArithFault::None &&
-                         !(signedType(u->type()) && signedOverflow(Arith::Neg, v, 0, *out, u->type()->size(p_.target_)));
+        case '-':
+            if (integerArith(Arith::Neg, v, 0, false, out) != ArithFault::None ||
+                (signedType(u->type()) && signedOverflow(Arith::Neg, v, 0, *out, u->type()->size(p_.target_)))) return false;
+            *out = narrowTo(*out, u->type());
+            return true;
         case '+': *out = v; return true;
         case '!': *out = !v; return true;
-        case '~': return integerArith(Arith::Not, v, 0, false, out) == ArithFault::None;
+        case '~': *out = narrowTo(~v, u->type()); return true;
         default: return false;
         }
     }
@@ -268,9 +271,14 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         const bool uns = t->isInteger() && !t->isSigned(p_.target_);
         switch (integerArith(arithOf(b->op()), l, r, uns, out)) {
         case ArithFault::None:
+            if (uns) *out = narrowTo(*out, b->type());
             return !(signedType(b->type()) && signedOverflow(arithOf(b->op()), l, r, *out, b->type()->size(p_.target_)));
-        case ArithFault::DivZero: p_.src_.fail(pos, "division by zero in a constant expression");
-        case ArithFault::Shift: p_.src_.fail(pos, "shift count out of range in a constant expression");
+        case ArithFault::DivZero:
+            if (faultsRun_) return false;
+            p_.src_.fail(pos, "division by zero in a constant expression");
+        case ArithFault::Shift:
+            if (faultsRun_) return false;
+            p_.src_.fail(pos, "shift count out of range in a constant expression");
         case ArithFault::NotArith: break;
         }
         return false;
@@ -354,13 +362,13 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (!fold(t, t.child(id, 0), &l, why)) return false;
         if (op == "-") {
             if (integerArith(Arith::Neg, l, 0, false, out) != ArithFault::None) return false;
-            if (!signedType(type) || !signedOverflow(Arith::Neg, l, 0, *out, type->size(p_.target_))) return true;
+            if (!signedType(type) || !signedOverflow(Arith::Neg, l, 0, *out, type->size(p_.target_))) return *out = narrowTo(*out, type), true;
             *why = "a signed overflow";
             return false;
         }
         if (op == "+") { *out = l; return true; }
         if (op == "!") { *out = !l; return true; }
-        if (op == "~") return integerArith(Arith::Not, l, 0, false, out) == ArithFault::None;
+        if (op == "~") { *out = narrowTo(~l, type); return true; }
         return false;
     case syntax::Kind::Binary: {
         if (!integral(a) || !integral(b)) { *why = "an operand not of integer type"; return false; }
@@ -383,6 +391,7 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (lc != a) l = narrowTo(l, lc);
         if (rc != b) r = narrowTo(r, rc);
         if (integerArith(ariths[k], l, r, !lc->isSigned(p_.target_), out) == ArithFault::None) {
+            if (!lc->isSigned(p_.target_)) *out = narrowTo(*out, type);
             if (!signedType(lc) || !signedOverflow(ariths[k], l, r, *out, lc->size(p_.target_))) return true;
             *why = "a signed overflow";
             return false;
@@ -454,7 +463,9 @@ bool Constexpr::constantInitialiser(const Type *t, const Init &in,
                                  long long *out) const {
     if (t == nullptr || !t->isConst() || !t->isInteger()) return false;
     if (in.isList || in.value == nullptr) return false;
-    return fold(*in.value, out, in.pos);
+    if (!fold(*in.value, out, in.pos)) return false;
+    *out = narrowTo(*out, t);
+    return true;
 }
 
 // The floating twin: a const floating object with a foldable initialiser is
@@ -984,13 +995,23 @@ void Constexpr::refuseConstexprClassObject(const std::string &name, std::size_t 
 // Mac, so the fold works in double and flags `past53` and `x87Rounded`.
 bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out,
                         bool *past53, bool *x87Rounded) const {
+    // **An operand of integer type is the integer fold's, at that type, and then converted** ([expr.arith.conv],
+    // [conv.fpint]): only an operator of floating type is folded below.
+    if (e.type() != nullptr && e.type()->isInteger()) {
+        const StandIn standIn(*this, true);
+        const FaultsRun faults(*this);
+        long long i = 0;
+        if (!fold(e, &i, e.syntax().valid() ? p_.syntaxTree_.node(e.syntax()).loc : 0)) return false;
+        numberDouble(e.type(), target, 0, narrowTo(i, e.type()), out, past53);
+        return true;
+    }
     // **A const floating object read back**, the twin of the integral read-back fold() already
     // makes: `const double b = (1 - f) * a;` is dynamic initialisation by the letter of
     // [basic.start.init], and folding it is what every compiler does instead.
     if (const Var *v = dynamic_cast<const Var *>(&e)) {
         if (const ConstexprSlot *slot = constexprSlot(*v)) {
-            if (slot->obj != nullptr) return false;
-            *out = slot->floating ? slot->d : static_cast<long double>(slot->i);
+            if (slot->obj != nullptr || !slot->floating) return false;
+            *out = slot->d;
             return true;
         }
         if (v->isLocal()) {
@@ -1009,10 +1030,8 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
     if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
         (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {
         ConstLeaf leaf;
-        if (!foldLeaf(e, &leaf, 0)) return false;
-        *out = leaf.type->isFloating() ? leaf.d
-             : leaf.type->isSigned(target) ? static_cast<long double>(leaf.i)
-             : static_cast<long double>(static_cast<unsigned long long>(leaf.i));
+        if (!foldLeaf(e, &leaf, 0) || !leaf.type->isFloating()) return false;
+        *out = leaf.d;
         return true;
     }
     if (const Num *n = dynamic_cast<const Num *>(&e)) {
@@ -1020,6 +1039,7 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         return true;
     }
     if (const Cast *c = dynamic_cast<const Cast *>(&e)) {
+        if (!c->type()->isFloating()) return false;
         if (!foldDouble(c->value(), target, out, past53, x87Rounded))
             return false;
         castDouble(c->type(), target, out);
@@ -1036,8 +1056,6 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         const bool ok = fn->made ? (*out = static_cast<long double>(fn->madeValue), true)
                                  : foldDouble(*fn->value, target, out, past53, x87Rounded);
         constexprFrames_.pop_back();
-        if (ok && !e.type()->isFloating())
-            *out = static_cast<long double>(static_cast<long long>(*out));
         return ok;
     }
     if (const Conditional *c = dynamic_cast<const Conditional *>(&e)) {
@@ -1070,10 +1088,11 @@ static void numberDouble(const Type *t, const Target &target, long double d, lon
         *out = inType(t, target, d);
         return;
     }
-    unsigned long long a = i < 0 ? 0ULL - static_cast<unsigned long long>(i) : static_cast<unsigned long long>(i);
+    const bool negative = i < 0 && t->isSigned(target);
+    unsigned long long a = negative ? 0ULL - static_cast<unsigned long long>(i) : static_cast<unsigned long long>(i);
     while (a != 0 && (a & 1) == 0) a >>= 1;
     if (a >= (1ULL << 53)) *past53 = true;
-    *out = static_cast<double>(i);
+    *out = negative ? static_cast<double>(i) : static_cast<double>(static_cast<unsigned long long>(i));
 }
 
 static void castDouble(const Type *ct, const Target &target, long double *out) {
@@ -1081,12 +1100,6 @@ static void castDouble(const Type *ct, const Target &target, long double *out) {
     else if (ct->kind() == Kind::Double) *out = static_cast<double>(*out);
     else if (ct->kind() == Kind::LongDouble && !ct->isX87(target))
                                          *out = static_cast<double>(*out);
-    else if (!ct->isFloating()) {
-        if (ct->isSigned(target))
-            *out = static_cast<long double>(static_cast<long long>(*out));
-        else
-            *out = static_cast<long double>(static_cast<unsigned long long>(*out));
-    }
 }
 
 static bool binaryDouble(Arith op, const Type *type, const Target &target, long double l, long double r, long double *out,
@@ -1148,7 +1161,7 @@ static bool binaryDouble(Arith op, const Type *type, const Target &target, long 
     }
 }
 
-// foldDouble's cases over a typed expression: an integer leaf only as a literal, an operation only of a floating type.
+// foldDouble's cases over a typed expression.
 bool Constexpr::foldFloating(const TypedTree &t, TypedId id, long double *out, bool *past53, bool *x87Rounded, const char **why) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const TypedNode &n = t.node(id);
@@ -1159,16 +1172,17 @@ bool Constexpr::foldFloating(const TypedTree &t, TypedId id, long double *out, b
     if (!constexprFrames_.empty()) { *why = "inside a constexpr call"; return false; }
     long double l = 0, r = 0;
     long long i = 0;
+    if (type->isInteger()) {     // as the Ast's: the integer fold's at its type, then converted
+        if (!fold(t, id, &i, why)) return false;
+        numberDouble(type, p_.target_, 0, narrowTo(i, type), out, past53);
+        return true;
+    }
     switch (kind) {
     case syntax::Kind::Paren:
         return n.count == 1 && foldFloating(t, t.child(id, 0), out, past53, x87Rounded, why);
     case syntax::Kind::FloatLit:
         if (n.literal == 0 || !type->isFloating()) { *why = "a floating literal not recorded"; return false; }
         numberDouble(type, p_.target_, t.literal(id).dvalue, 0, out, past53);
-        return true;
-    case syntax::Kind::IntLit: case syntax::Kind::CharLit:
-        if (!fold(t, id, &i, why)) return false;
-        numberDouble(type, p_.target_, 0, i, out, past53);
         return true;
     case syntax::Kind::Name: {
         const Resolution &res = t.resolution(id);
