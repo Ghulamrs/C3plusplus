@@ -10538,11 +10538,12 @@ bool Templates::readLocalMade(const Substituted &s, const Type *t) const {
     return false;
 }
 
-// The class made for a read's nested class `read`: its enclosing class's made one (in s.needed, or nested in turn), and in it
-// the class classFromRead declared as `<made>::<name>`, complete.
+// The class made for a read's nested class `read`: its enclosing class's made one (readStands' in s, s.needed's, or nested in
+// turn), and in it the class classFromRead declared as `<made>::<name>`, complete.
 const Type *Templates::nestedMade(const Substituted &s, const Type *read) const {
     const Type *outer = read->enclosing();
-    const Type *made = nullptr;
+    const Type *made = substitute(s, outer).type;
+    if (made == outer) made = nullptr;
     for (const std::pair<const Type *, const Type *> &n : s.needed)
         if (n.first == outer) made = n.second;
     if (made == nullptr && outer->enclosing() != nullptr) made = nestedMade(s, outer);
