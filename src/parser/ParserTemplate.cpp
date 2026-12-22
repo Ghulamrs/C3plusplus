@@ -2188,6 +2188,11 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
     if (plain == nullptr) plain = named;
     const std::vector<TemplateDecl> &templates = tmpl_.memberTemplates_[plain->tag() + "::" + name];
     TemplateDecl mt = templates.front();
+    // [over.match.funcs]/4: of two templates apart in const alone, `t.f<int>()` names the one its object's const binds best.
+    for (std::size_t t = 1; object != nullptr && mt.pattern != nullptr && mt.patternConst != obj->isConst() && t < templates.size(); t++)
+        if (templates[t].pattern != nullptr && templates[t].patternConst == obj->isConst() && !templates[t].staticMember && !mt.staticMember &&
+            templates[t].params.size() == mt.params.size() && templates[t].pattern->params() == mt.pattern->params())
+            mt = templates[t];
     // [class.access.base]/5: the member's own access, and every base on the way from the class it was named in.
     if (!insideAccessOf(plain, mt.memberAccess) && !isFriendOf(plain) &&
         !memberReachable(named, plain, mt.memberAccess))
@@ -2217,7 +2222,7 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
             argTypes.push_back(tmpl_.deductionArgType(*deducedArgs[i]));
         std::string why;
         struct Fit { std::size_t t; std::vector<const Type *> binding; std::vector<long long> values; Packs packs; };
-        std::vector<Fit> fits;
+        std::vector<Fit> fits, barred;     // barred: a const object binds no non-const member's implicit object parameter
         for (std::size_t t = 0; t < templates.size(); t++) {
             BoundParams bound(this);
             if (!templates[t].classParams.empty())
@@ -2227,8 +2232,10 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
             f.t = t;
             const bool ok = tmpl_.deduceTemplateArguments(templates[t], argTypes, &f.binding, &f.values, &f.packs, &why);
             bound.unbindNow();
-            if (ok) fits.push_back(f);
+            const bool binds = object == nullptr || !obj->isConst() || templates[t].pattern == nullptr || templates[t].patternConst || templates[t].staticMember;
+            if (ok) (binds ? fits : barred).push_back(f);
         }
+        if (fits.empty()) fits.swap(barred);     // refused by name below
         if (fits.empty())
             src_.fail(pos, "'" + plain->describe() + "::" + name + "' is a "
                            "member function template and " + why);
@@ -2239,7 +2246,9 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
             for (std::size_t y = 0; y < fits.size(); y++) {
                 const Type *px = templates[fits[x].t].pattern, *py = templates[fits[y].t].pattern;
                 if (x == y || px == nullptr || py == nullptr) continue;
-                bool better = false, worse = false;
+                const TemplateDecl &tx = templates[fits[x].t], &ty = templates[fits[y].t];
+                const bool objects = object != nullptr && !tx.staticMember && !ty.staticMember && tx.patternConst != ty.patternConst;
+                bool better = objects && ty.patternConst, worse = objects && tx.patternConst;     // [over.match.funcs]/4: the object's binding too
                 for (std::size_t i = 0; i < argTypes.size() && i < px->params().size() && i < py->params().size(); i++) {
                     bool cx = false, cy = false;
                     const Type *rx = boundReferent(px->params()[i], fits[x].binding, &cx);
