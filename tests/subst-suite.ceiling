@@ -44,6 +44,8 @@
 # reasons 210 -> 211 (member value trials 25 -> 7; the formed ones' bodies made, two naming their own refusal).
 # cx-m87b: a free callee over a class or a reference ranked with ADL's set, a non-template callee's ellipsis and scalar
 # references taken as the read bound them, 861 -> 812; reasons 211 unchanged (`it++` of a class by value now replays).
-x86_64-windows 812 211
-x86_64-linux 812 211
-tms6747 812 211
+# cx-w104pre (coordinator, 2026-12-22): cx/m87b merged over cx/w103's main, 812 -> 831 on all three: +21 static data
+# definitions w103fix sent back to the replay, -2 the w103judge decltype(t.x) trial; reasons 211 (main's 216 emptied there).
+x86_64-windows 831 211
+x86_64-linux 831 211
+tms6747 831 211
