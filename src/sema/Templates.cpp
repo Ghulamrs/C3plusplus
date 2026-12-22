@@ -9321,13 +9321,14 @@ void Templates::instantiatePending() {
                         if (b.which == Parser::PendingBody::npos()) b.which = outOfLineWhich(asked, b.start, b.tag, b.key);
                     for (Parser::PendingBody &b : plain) b.which = outOfLineWhich(asked, b.start, b.tag, b.key);
                 }
-                // Every function or none, so the bodies keep the order they replay in; a static data member's definition replays after them.
-                bool bound = !plain.empty();
-                for (const Parser::PendingBody &b : plain) bound = bound && b.which != Parser::PendingBody::npos();
-                std::vector<std::size_t> dataOnly;
-                for (std::size_t k = 0; bound && k < outsideNow.size(); k++)
-                    if (d.outOfLine[outsideNow[k]].isData) dataOnly.push_back(outsideNow[k]);
-                if (bound) now.insert(now.end(), plain.begin(), plain.end()), outsideNow.swap(dataOnly);
+                // Each function bound to its read is held as an inline one (cx-m87e); the others, and the static data, replay after them.
+                std::vector<std::size_t> rest;
+                for (std::size_t k = 0, f = 0; k < outsideNow.size(); k++) {
+                    const bool held = !d.outOfLine[outsideNow[k]].isData && plain[f++].which != Parser::PendingBody::npos();
+                    if (held) now.push_back(plain[f - 1]);
+                    else rest.push_back(outsideNow[k]);
+                }
+                outsideNow.swap(rest);
                 if (now.empty() && outsideNow.empty()) continue;
             } else {
                 const std::vector<std::size_t> *had =
