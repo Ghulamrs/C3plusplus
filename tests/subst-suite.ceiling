@@ -46,6 +46,12 @@
 # references taken as the read bound them, 861 -> 812; reasons 211 unchanged (`it++` of a class by value now replays).
 # cx-w104pre (coordinator, 2026-12-22): cx/m87b merged over cx/w103's main, 812 -> 831 on all three: +21 static data
 # definitions w103fix sent back to the replay, -2 the w103judge decltype(t.x) trial; reasons 211 (main's 216 emptied there).
-x86_64-windows 831 211
-x86_64-linux 831 211
-tms6747 831 211
+# raised 2026-12-22: x86_64-windows bodies: 831 -> 848 | two new cases, template-subst-packargs 9 and template-subst-datashape 8; the older cases stay at 831 (cx-mend1)
+# raised 2026-12-22: x86_64-windows reasons: 211 -> 212 | two new cases, template-subst-packargs 9 and template-subst-datashape 8; the older cases stay at 831 (cx-mend1)
+# raised 2026-12-22: x86_64-linux bodies: 831 -> 848 | two new cases, template-subst-packargs 9 and template-subst-datashape 8; the older cases stay at 831 (cx-mend1)
+# raised 2026-12-22: x86_64-linux reasons: 211 -> 212 | two new cases, template-subst-packargs 9 and template-subst-datashape 8; the older cases stay at 831 (cx-mend1)
+# raised 2026-12-22: tms6747 bodies: 831 -> 848 | two new cases, template-subst-packargs 9 and template-subst-datashape 8; the older cases stay at 831 (cx-mend1)
+# raised 2026-12-22: tms6747 reasons: 211 -> 212 | two new cases, template-subst-packargs 9 and template-subst-datashape 8; the older cases stay at 831 (cx-mend1)
+x86_64-windows 848 212
+x86_64-linux 848 212
+tms6747 848 212
