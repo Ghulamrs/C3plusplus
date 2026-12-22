@@ -10438,7 +10438,12 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         if (r->polymorphic()) return "a local class polymorphic";
         if (!r->bases().empty()) return "a local class with a base";
         if (!r->staticMembers().empty()) return "a local class with a static member";
-        if (r->enclosing() != nullptr) return "a local class with an enclosing class";
+        if (r->enclosing() != nullptr) {     // the read's nested class: the one classFromRead made in the made enclosing class
+            const Type *nested = nestedMade(*s, r);
+            if (nested == nullptr) return "a nested class of the read whose enclosing class the binding does not carry";
+            s->needed.push_back(std::make_pair(r, nested));
+            continue;
+        }
         for (const Member &m : r->members()) {
             const Type *t = m.type;
             while (t->unqualified() != t || t->isPointer() || t->isArray() || t->isReference())
@@ -10530,6 +10535,19 @@ bool Templates::readLocalMade(const Substituted &s, const Type *t) const {
     for (const std::pair<const Type *, const Type *> &n : s.needed)
         if (n.first == t && Parser::underRead(t->tag())) return true;
     return false;
+}
+
+// The class made for a read's nested class `read`: its enclosing class's made one (in s.needed, or nested in turn), and in it
+// the class classFromRead declared as `<made>::<name>`, complete.
+const Type *Templates::nestedMade(const Substituted &s, const Type *read) const {
+    const Type *outer = read->enclosing();
+    const Type *made = nullptr;
+    for (const std::pair<const Type *, const Type *> &n : s.needed)
+        if (n.first == outer) made = n.second;
+    if (made == nullptr && outer->enclosing() != nullptr) made = nestedMade(s, outer);
+    if (made == nullptr || !made->isStructOrUnion() || Parser::underRead(made->tag())) return nullptr;
+    const Type *t = p_.lookup_.findTypedef(p_.tagKey(read->kind() == Kind::Union ? "union" : "struct", made->tag() + "::" + read->localName()));
+    return t != nullptr && t->isStructOrUnion() && t->isComplete() ? t : nullptr;
 }
 
 // An argument naming the read's own local class or closure, through pointers, references and other ids.

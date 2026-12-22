@@ -316,6 +316,7 @@ public:
     const Type *shallowId(const TemplateDecl &decl, const std::string &tag, const std::vector<TemplateArg> &args) const;     // a pattern's id
     bool overReadLocal(const std::vector<TemplateArg> &args) const;
     bool readLocalMade(const Substituted &s, const Type *t) const;
+    const Type *nestedMade(const Substituted &s, const Type *read) const;     // a read's nested class, as its made enclosing names it
     bool listedExactly(const Type *cls, const std::vector<const Type *> &argTypes) const;
     bool readAggregate(syntax::NodeId call, const Type *cls, const Type *made);
     std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
