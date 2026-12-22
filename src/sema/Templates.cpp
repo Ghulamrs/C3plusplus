@@ -2164,7 +2164,8 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     const std::string written = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
     if (fnTemplates_.count(written) != 0) return defined != nullptr ? std::string("-") : templateCandidates(call, s, &calls);
     std::vector<const Type *> argTypes, given;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes);
+    std::vector<std::size_t> moved;     // `cat(std::forward<T>(x))`: a class's xvalue, by its index
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, false, &moved);
     if (!why.empty()) return "an ADL-only call: " + why;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     const std::vector<std::string> keys = p_.overload_.adlKeys(written, given), prefixes = p_.lookup_.associatedPrefixes(given, false);
@@ -2195,8 +2196,11 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     const Signature *d = cls != nullptr && cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
     const bool byValue = cls != nullptr && cls->kind() == Kind::Struct && cls->isComplete() && !p_.dependentType(cls) &&
                          (d == nullptr || (d->access == Access::Public && !d->deleted));
+    // A forwarded xvalue binds a `T &&` or `const T &` as it is; a scalar's travels as T, a temporary's binding (bindsAsItIs).
+    bool copied = false;     // a class's xvalue by value: the move constructor the replay calls
+    for (std::size_t q = 0; q < moved.size(); q++) copied = copied || (moved[q] < f.params.size() && !f.params[moved[q]]->isReference());
     if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar() || byValue) ||
-        !bindsAsItIs(f, argTypes))
+        copied || !bindsAsItIs(f, argTypes, true))
         return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
     for (std::size_t q = 0; defined != nullptr && q < given.size(); q++) {     // dependentCall's `h(&t)`, a pointer to a class converted
         const Type *to = given[q]->unqualified()->isPointer() ? given[q]->unqualified()->pointee()->unqualified() : nullptr;
