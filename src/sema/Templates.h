@@ -517,7 +517,7 @@ public:
     std::string qualifiedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                               std::size_t *chosen);                                // `ns::f(x)` over the definition's set (R5-c)
     std::string adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                            std::size_t *chosen);                                  // `f(x)` the definition found nothing for (R5-c)
+                            std::size_t *chosen, const std::vector<std::size_t> *defined = nullptr);     // `f(x)` over ADL's set (R5-c)
     std::string scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                            std::size_t *chosen);                                   // `order::less(x)`, `KeyOf::get(x)`: a static (R5-c)
     bool fixedArguments(syntax::NodeId call, std::vector<const Type *> *argTypes) const;     // [temp.nondep]: the read's deduced parameters
