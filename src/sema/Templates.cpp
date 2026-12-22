@@ -1305,7 +1305,11 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     }
     std::vector<const Type *> fixed;
     if (!scalars && templateCallee() && fixedArguments(call, &fixed)) return TemplateCallee;
-    if (!scalars || (byReference && !templateCallee())) return "a call of a function over a class, a reference or variadic arguments";
+    // `printf("%d", tag)`, `take(w)`: no template's callee, its ellipsis and a scalar's references as the read bound them ([temp.nondep])
+    const Type *rt = f.returns()->isReference() ? f.returns()->referent() : f.returns();
+    bool readBound = !templateCallee() && !viaMember && (rt->isVoid() || rt->isScalar());
+    for (const Type *q : f.params()) readBound = readBound && (q->isReference() ? q->referent() : q)->isScalar();
+    if ((!scalars || (byReference && !templateCallee())) && !readBound) return "a call of a function over a class, a reference or variadic arguments";
     for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
     // `value(&head_)`: a function template the read deduced is no specialization the read made - the replay asks for it.
@@ -3089,7 +3093,8 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
     const bool classRet = ret->unqualified()->isStructOrUnion() && ret->unqualified()->isComplete() && !f.returns->isRValueReference() &&
                           (f.returns->isReference() || !ret->unqualified()->hasDestructor());
-    if (f.variadic || f.deleted || f.fromTemplate || !(ret->isVoid() || ret->isScalar() || classRet) ||
+    // `it++` of a class by value: the replay lays its temporary's slot where the read lays none (walk, step of template-subst-unaryderef)
+    if (f.variadic || f.deleted || f.fromTemplate || !(ret->isVoid() || ret->isScalar() || classRet) || (postfix && classRet && !f.returns->isReference()) ||
         f.params.size() != self + (postfix ? 1u : 0u) || (postfix && f.params[self]->unqualified() != p_.types_.intType()) ||
         (!member && (!f.params[0]->isReference() || f.params[0]->isRValueReference() || f.params[0]->referent()->unqualified() != l->unqualified() ||
                      (l->isConst() && !f.params[0]->referent()->isConst()))))
