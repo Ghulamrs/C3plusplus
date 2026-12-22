@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What is left of replay in src/sema, counted: D12 of Fable's M8 direction review (2026-11-26), M8's R0.
+"""What is left of replay in src/sema and the parser's template file, counted: D12 of Fable's M8 direction review (2026-11-26), M8's R0.
 
     tools/replay-residue             every site, file:line and what it is
     tools/replay-residue --count     the counts, per file and in all, one line a kind
@@ -9,13 +9,20 @@
 
 M8.6 deletes replay: a template's tokens indexed from Sema, the parser sent back into them, the parameters shadowed
 by name while it reads, and the trial that catches what a re-read refused. Until then each may only go down, as
-tools/ast-residue's kinds do for Ast.h. The kinds, each a spelling in the code of src/sema (comments, string and
-character literals skipped), counted in lines - a line once a kind, as the review's `grep -c` measured them:
+tools/ast-residue's kinds do for Ast.h. The kinds, each a spelling in the code of src/sema but the last (comments, string
+and character literals skipped), counted in lines - a line once a kind, as the review's `grep -c` measured them:
 
-    tokens     `p_.tokens_[`                    a token read by index
-    at-jumps   `p_.at_ =` (not `p_.at_ ==`)     the parser moved: a re-entry, or the restore after one
-    binds      `bindTemplateParameters(`        a binding opened or (`unbind...`) closed, the declarations included
-    trials     `Parser::Trial`                  a re-read whose refusal is a substitution failure
+    tokens          `p_.tokens_[`               a token read by index; through another name for the vector as well - the line
+                    `&x = p_.tokens_` or `*x = &p_.tokens_`, and each line to its block's end with `x`, but for `x.size()`
+    at-jumps        `p_.at_ =` (not `==`)       the parser moved: a re-entry, or the restore after one
+    binds           `bindTemplateParameters(`   a binding opened or (`unbind...`) closed, the declarations included
+    trials          `Parser::Trial`             a re-read whose refusal is a substitution failure
+    token-refs      `p_.tokens_` otherwise      the vector given whole - to a function (foldBound), a range-for, `.begin()`,
+                    `.at(` - whatever follows it but `[` and `.size()`; not a line that names it again, which is `tokens`
+    parser-entries  `at_ =` (not `==`)          in src/parser/ParserTemplate.cpp alone: the parser's own replay entries
+
+The alias rule, token-refs and parser-entries are of 2026-12-22 (the cx review's finding 1: two functions read 27 tokens
+through `tk` and the count stood still); the two new kinds were first recorded that day and have no start.
 
 The start file holds R0's counts, written when M8 restarted and never edited inside the milestone. A baseline line
 above it must carry the user's mark, `user-approved YYYY-MM-DD` after the count; only the coordinator writes the mark,
@@ -33,9 +40,14 @@ SEMA = os.path.join(ROOT, "src", "sema")
 BASELINE = os.path.join(ROOT, "tools", "replay-residue.baseline")
 START = os.path.join(ROOT, "tools", "replay-residue.start")
 MARK = re.compile(r"\buser-approved \d{4}-\d{2}-\d{2}\b")
-KINDS = ("tokens", "at-jumps", "binds", "trials")
+PARSER = "src/parser/ParserTemplate.cpp"
+KINDS = ("tokens", "at-jumps", "binds", "trials", "token-refs", "parser-entries")
 SPELLED = (("tokens", re.compile(r"\bp_\.tokens_\[")), ("at-jumps", re.compile(r"\bp_\.at_ =(?!=)")),
            ("binds", re.compile(r"bindTemplateParameters\(")), ("trials", re.compile(r"\bParser::Trial\b")))
+VECTOR = r"\bp_\s*\.\s*tokens_\b"
+ALIAS = re.compile(r"(?:&\s*(?:const\s+)?(\w+)\s*(?:=\s*|\(\s*|\{\s*)|\*\s*(?:const\s+)?(\w+)\s*(?:=\s*|\(\s*|\{\s*)&\s*)" + VECTOR + r"(?=\s*[;,)}])")
+WHOLE = re.compile(VECTOR + r"(?!\s*(?:\[|\.\s*size\s*\())")
+ENTRY = re.compile(r"\bat_ =(?!=)")
 
 
 def code_only(text):
@@ -66,8 +78,26 @@ def code_only(text):
     return "".join(out)
 
 
+def aliased(code):
+    """Lines (from 1) that name p_.tokens_ again, and those that use the name before its block ends."""
+    named, read = set(), set()
+    for m in ALIAS.finditer(code):
+        x = m.group(1) or m.group(2)
+        named.add(code.count("\n", 0, m.start(1) if m.group(1) else m.start(2)) + 1)
+        named.add(code.count("\n", 0, m.end()) + 1)
+        depth, end = 0, m.end()
+        while end < len(code) and depth >= 0:
+            depth += {"{": 1, "}": -1}.get(code[end], 0)
+            end += 1
+        for u in re.compile(r"\b%s\b(?!\s*(?:\.|->)\s*size\s*\()" % x).finditer(code, m.end(), end):
+            read.add(code.count("\n", 0, u.start()) + 1)
+    return named, read
+
+
 def sites():
     found = []
+    with open(os.path.join(ROOT, *PARSER.split("/")), encoding="utf-8", errors="replace") as f:
+        entries = [n for n, line in enumerate(code_only(f.read()).split("\n"), 1) if ENTRY.search(line)]
     for top, dirs, names in os.walk(SEMA):
         dirs.sort()
         for name in sorted(names):
@@ -77,11 +107,15 @@ def sites():
             with open(path, encoding="utf-8", errors="replace") as f:
                 code = code_only(f.read())
             rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+            named, read = aliased(code)
             for lineno, line in enumerate(code.split("\n"), 1):
-                for kind, spelled in SPELLED:
-                    if spelled.search(line):     # a line once a kind, as the review's `grep -c` counted
-                        found.append((rel, lineno, kind))
-    return found
+                kinds = [kind for kind, spelled in SPELLED if spelled.search(line)]
+                if (lineno in named or lineno in read) and "tokens" not in kinds:
+                    kinds.append("tokens")
+                if lineno not in named and WHOLE.search(line):
+                    kinds.append("token-refs")
+                found += [(rel, lineno, kind) for kind in kinds]     # a line once a kind, as the review's `grep -c` counted
+    return found + [(PARSER, lineno, "parser-entries") for lineno in entries]
 
 
 def counts(path):
