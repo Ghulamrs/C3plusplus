@@ -1,0 +1,121 @@
+# cx/w104, rows for identical, identlnx, identwin, identa64 and emit: ten new cases against main e4379de2; no older case differs.
+cast-decltype-operand x86_64-linux 0 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand x86_64-linux 1 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand x86_64-linux 2 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand x86_64-windows 0 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand x86_64-windows 1 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand x86_64-windows 2 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand tms6747 0 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand tms6747 1 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand tms6747 2 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand arm64-darwin 0 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand arm64-darwin 1 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+cast-decltype-operand arm64-darwin 2 new case; main refuses it ('a cast not recorded'): a named cast's type-id leaves no operand behind, cx-mend3a 4173572f
+member-template-const-overload x86_64-linux 0 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload x86_64-linux 1 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload x86_64-linux 2 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload x86_64-windows 0 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload x86_64-windows 1 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload x86_64-windows 2 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload tms6747 0 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload tms6747 1 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload tms6747 2 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload arm64-darwin 0 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload arm64-darwin 1 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-const-overload arm64-darwin 2 new case; main refuses it ('ref' is not a const member function): two member templates apart in const alone, [over.match.funcs]/4, cx-mend3b d9c51dac
+member-template-recursive x86_64-linux 0 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive x86_64-linux 1 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive x86_64-linux 2 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive x86_64-windows 0 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive x86_64-windows 1 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive x86_64-windows 2 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive tms6747 0 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive tms6747 1 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive tms6747 2 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive arm64-darwin 0 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive arm64-darwin 1 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+member-template-recursive arm64-darwin 2 new case; main refuses it ('defined twice'): a member template calling itself at its own arguments, cx-mend3b 0f7044cd
+pack-expansion-count x86_64-linux 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count x86_64-linux 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count x86_64-linux 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count x86_64-windows 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count x86_64-windows 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count x86_64-windows 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count tms6747 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count tms6747 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count tms6747 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count arm64-darwin 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count arm64-darwin 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-count arm64-darwin 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-greater x86_64-linux 0 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater x86_64-linux 1 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater x86_64-linux 2 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater x86_64-windows 0 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater x86_64-windows 1 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater x86_64-windows 2 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater tms6747 0 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater tms6747 1 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater tms6747 2 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater arm64-darwin 0 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater arm64-darwin 1 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-greater arm64-darwin 2 new case; main refuses it ('without the ...'): a > inside parentheses is an operator, cx-mend3a c45c3a7c
+pack-expansion-operators x86_64-linux 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators x86_64-linux 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators x86_64-linux 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators x86_64-windows 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators x86_64-windows 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators x86_64-windows 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators tms6747 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators tms6747 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators tms6747 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators arm64-darwin 0 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators arm64-darwin 1 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+pack-expansion-operators arm64-darwin 2 new case; main refuses it (add 'takes these 1 argument(s)'): an expansion is a dependent argument, cx-mend3a ed8c453d
+template-member-renamed x86_64-linux 0 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed x86_64-linux 1 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed x86_64-linux 2 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed x86_64-windows 0 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed x86_64-windows 1 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed x86_64-windows 2 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed tms6747 0 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed tms6747 1 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed tms6747 2 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed arm64-darwin 0 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed arm64-darwin 1 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-renamed arm64-darwin 2 new case; main refuses it ('expected a type'): a member function defined under its own parameter names, cx-mend3b ce5a84e5
+template-member-template-outofline x86_64-linux 0 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline x86_64-linux 1 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline x86_64-linux 2 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline x86_64-windows 0 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline x86_64-windows 1 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline x86_64-windows 2 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline tms6747 0 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline tms6747 1 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline tms6747 2 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline arm64-darwin 0 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline arm64-darwin 1 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-member-template-outofline arm64-darwin 2 new case; main refuses it ('template' not where a type was wanted): an out-of-line member template, cx-m86s d22789ae
+template-static-member-renamed x86_64-linux 0 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed x86_64-linux 1 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed x86_64-linux 2 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed x86_64-windows 0 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed x86_64-windows 1 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed x86_64-windows 2 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed tms6747 0 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed tms6747 1 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed tms6747 2 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed arm64-darwin 0 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed arm64-darwin 1 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-static-member-renamed arm64-darwin 2 new case; main refuses it ('expected a type'): a static data member defined under its own parameter names, cx-mend3b ce5a84e5
+template-subst-datashape x86_64-linux 0 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape x86_64-linux 1 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape x86_64-linux 2 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape x86_64-windows 0 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape x86_64-windows 1 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape x86_64-windows 2 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape tms6747 0 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape tms6747 1 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape tms6747 2 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape arm64-darwin 0 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape arm64-darwin 1 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
+template-subst-datashape arm64-darwin 2 new case; the same lines, Swapped<2, 1>::n defined in its own turn and not while its twin is instantiated, cx-mend3b ce5a84e5
