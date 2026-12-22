@@ -61,6 +61,9 @@
 # cx-m87f: a non-type parameter's value of any integer type made from the read, and an array local whose bounds hold no stand-in,
 # 865 -> 837 (the older cases 865 -> 818; the two new cases replay 19); reasons 219 -> 218.
 # cx/w105 (cx-m87e and cx-m87f merged): cx-m87e's out-of-line static data and members made one by one took 865 -> 831; together 803.
-x86_64-windows 803 218
-x86_64-linux 803 218
-tms6747 803 218
+# raised 2026-12-23: x86_64-windows bodies: 803 -> 819 | cx-w105: two new cases of cx-m87g, template-param-hidden-by-member 14 and static-double-int-operands 2 (0 on tms6747 net of two older bodies whose sizeof now wraps in 32 bits); no older case rose
+# raised 2026-12-23: x86_64-linux bodies: 803 -> 819 | cx-w105: two new cases of cx-m87g, template-param-hidden-by-member 14 and static-double-int-operands 2 (0 on tms6747 net of two older bodies whose sizeof now wraps in 32 bits); no older case rose
+# raised 2026-12-23: tms6747 bodies: 803 -> 817 | cx-w105: two new cases of cx-m87g, template-param-hidden-by-member 14 and static-double-int-operands 2 (0 on tms6747 net of two older bodies whose sizeof now wraps in 32 bits); no older case rose
+x86_64-windows 819 218
+x86_64-linux 819 218
+tms6747 817 218

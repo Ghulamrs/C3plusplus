@@ -1,0 +1,61 @@
+# cx/w105, rows for identical, identlnx, identwin, identa64 and emit: five new cases against main 95eda160; no older case differs.
+static-bool-from-int x86_64-linux 0 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int x86_64-linux 1 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int x86_64-linux 2 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int x86_64-windows 0 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int x86_64-windows 1 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int x86_64-windows 2 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int tms6747 0 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int tms6747 1 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int tms6747 2 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int arm64-darwin 0 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int arm64-darwin 1 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-bool-from-int arm64-darwin 2 new case; main holds the integer's byte in a static bool, [conv.bool], cx-m87g 498d54ce
+static-double-int-operands x86_64-linux 0 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands x86_64-linux 1 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands x86_64-linux 2 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands x86_64-windows 0 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands x86_64-windows 1 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands x86_64-windows 2 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands tms6747 0 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands tms6747 1 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands tms6747 2 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands arm64-darwin 0 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands arm64-darwin 1 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-double-int-operands arm64-darwin 2 new case; main folds a static double's integer operands in floating (7 / 2 as 3.5) and refuses 8u / 3, cx-m87g 270a9ef8
+static-int-constant-in-type x86_64-linux 0 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type x86_64-linux 1 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type x86_64-linux 2 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type x86_64-windows 0 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type x86_64-windows 1 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type x86_64-windows 2 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type tms6747 0 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type tms6747 1 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type tms6747 2 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type arm64-darwin 0 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type arm64-darwin 1 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+static-int-constant-in-type arm64-darwin 2 new case; main's integer fold keeps an unsigned result past its type (~0u / 2), cx-m87g 270a9ef8
+template-param-hidden-by-member x86_64-linux 0 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member x86_64-linux 1 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member x86_64-linux 2 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member x86_64-windows 0 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member x86_64-windows 1 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member x86_64-windows 2 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member tms6747 0 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member tms6747 1 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member tms6747 2 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member arm64-darwin 0 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member arm64-darwin 1 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-param-hidden-by-member arm64-darwin 2 new case; main reads the parameter where the class's member hides it, [temp.local]/7, cx-m87g 705356e1
+template-subst-valuetype x86_64-linux 0 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype x86_64-linux 1 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype x86_64-linux 2 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype x86_64-windows 0 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype x86_64-windows 1 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype x86_64-windows 2 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype tms6747 0 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype tms6747 1 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype tms6747 2 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype arm64-darwin 0 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype arm64-darwin 1 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
+template-subst-valuetype arm64-darwin 2 new case; main typed `T v` as int, so pick(v) chose pick(int), [temp.param]/5, cx-m87f 95b6bc6b
