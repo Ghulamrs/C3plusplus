@@ -9457,6 +9457,7 @@ void Templates::instantiatePending() {
                         const bool renamed = o.renames(sp.params);
                         const std::vector<TemplateParam> own = o.outer;
                         if (renamed) bindAs(own);
+                        const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key);
                         p_.at_ = o.start;
                         reentered("jump: a member defined out of line");
                         p_.topLevel(*p_.current_);

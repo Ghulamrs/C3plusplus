@@ -1748,6 +1748,29 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
     return got;
 }
 
+// [temp.local]/7, [basic.lookup.unqual]/8: past the declarator-id, a member of `cls` or of a class around it, up to the
+// template's, hides a parameter of its name. A base's member is not asked: a dependent base's hides nothing.
+void Parser::hideOutside(const Type *cls) {
+    const Type *last = cls;
+    while (last != nullptr && last->tag() != outsideOf_) last = last->enclosing();
+    if (last == nullptr) return;
+    std::vector<Shadow> kept, hidden;
+    for (const Shadow &s : outsideBound_->undo) {
+        bool declared = false;
+        for (const Type *c = cls; c != nullptr && !declared; c = c->tag() == outsideOf_ ? nullptr : c->enclosing()) {
+            const std::string key = c->tag() + "::" + s.name;
+            declared = lookup_.hasEnumNamed(key) || lookup_.hasTypeNamed(key) || lookup_.hasFunctionNamed(key) ||
+                       tmpl_.memberTemplates_.count(key) != 0;
+            for (const Member &m : c->members()) declared = declared || (m.name == s.name && m.declaredIn == nullptr);
+            for (const Type::StaticMember &m : c->staticMembers()) declared = declared || m.name == s.name;
+        }
+        (declared ? hidden : kept).push_back(s);
+    }
+    tmpl_.unbindTemplateParameters(hidden);
+    outsideBound_->undo.swap(kept);
+    outsideBound_ = nullptr;
+}
+
 // cx-m86q: an out-of-line static data definition's `= v` in [from, end), or cx-m87e its `= { v, ... }`, each v read once by the
 // default's path when it is literals, the template's parameters, `T(v)`, `sizeof(T)` and arithmetic alone; else none is kept.
 void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o) {
