@@ -336,6 +336,10 @@ struct TemplateDecl {
         std::size_t pos = 0;       // its first token's place, for a made definition's diagnostics
         // A member of a nested class, `Tree<T>::It::Deep::count`: "It::Deep", under the specialization.
         std::string nested;
+        // `template <class T> template <class U> void S<T>::f(U)`: a member template, its own list and the token after it.
+        bool memberTemplate = false;
+        std::vector<TemplateParam> outer, own;
+        std::size_t ownAfter = 0;
     };
     std::vector<OutOfLine> outOfLine;
 

@@ -240,6 +240,7 @@ public:
     // The class door's member templates, each read over its own parameters numbered past the class's `outer`.
     void readMemberTemplates(const std::string &readTag, std::size_t outer, Program *pattern, bool keep);
     void readMemberTemplate(const TemplateDecl &mt, std::size_t outer, Program *pattern, bool keep, const Packs *members, std::size_t key);
+    void readMemberTemplateLengths(const TemplateDecl &mt, std::size_t outer, Program *pattern, bool keep);
     // A class template's member template over one type pack of its own, read for each length below this as readArity reads a function's.
     static const std::size_t ownPackLengths = 5;
     static std::size_t ownPack(const TemplateDecl &mt);
@@ -272,12 +273,13 @@ public:
                          std::map<int, std::string> templates;     // a template template parameter's index: the template bound
                          std::vector<std::pair<const Type *, const Type *> > needed;     // ids its door made at first need: the map's
                          std::vector<const Type *> valueTypes;     // 3R-h: a class value parameter's declared type, by index
+                         std::map<std::uint32_t, std::size_t> packSizes;     // a function read's `sizeof...(Ns)` of a value pack: its length
                          const FoldLeaf *leaf = nullptr;
                          std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
     // none and why counted); under the check held against the replay's ids after it (`replayed`: it succeeded). Counted in `valueReport_`.
     void valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
-                    const Packs &packs, std::size_t pos, std::vector<std::string> *keys);
+                    const Packs &packs, std::size_t pos, std::vector<std::string> *keys, bool ownLayer = false);
     void valueHeld(const std::vector<std::string> &keys, bool replayed);
     std::map<std::string, long> valueReport_;
     const char *trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
@@ -294,6 +296,8 @@ public:
     const char *decltypeUnder(const Substituted &s, const Type *fn, const Type *leaf, std::size_t pos, const Type **out);
     const char *memberTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `t.f()`, `t.x`
     const char *scalarTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // a prvalue's
+    const char *lvalueTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // an lvalue's
+    const char *staticTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `T::f()`, `T::v`
     const char *memberDeclared(const Type *cls, const std::string &name, const Type **out) const;     // `decltype(t.x)`
     std::string formedHeld(const TemplateDecl &decl, const Type *formed, const Signature &read) const;     // -check=templates' line
     std::map<std::string, long> sfinaeReport_;
@@ -313,6 +317,7 @@ public:
     const Type *shallowId(const TemplateDecl &decl, const std::string &tag, const std::vector<TemplateArg> &args) const;     // a pattern's id
     bool overReadLocal(const std::vector<TemplateArg> &args) const;
     bool readLocalMade(const Substituted &s, const Type *t) const;
+    const Type *nestedMade(const Substituted &s, const Type *read) const;     // a read's nested class, as its made enclosing names it
     bool listedExactly(const Type *cls, const std::vector<const Type *> &argTypes) const;
     bool readAggregate(syntax::NodeId call, const Type *cls, const Type *made);
     std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
@@ -338,6 +343,7 @@ public:
     const Type *valueUnder(const Substituted &s, const Type *t) const;      // an expression's: a reference reads as its referent
     std::pair<const Type *, bool> castUnder(const Substituted &s, const std::pair<const Type *, bool> &read) const;
     std::pair<TypeId, bool> castRecord(std::uint32_t id, const std::string &binding) const;     // a node's cast, under `binding`
+    bool recordsOperand(syntax::NodeId cast, const Type *v, const Type *to) const;     // a cast made with its operand's record
     const Type *valueInitScalar(syntax::NodeId id, const Type *to) const;     // R5-b: `T()`'s scalar type, whose zero it is, or null
     bool valueInitClass(syntax::NodeId id, const Substituted &s, std::size_t *chosen, std::string *why);     // R5-b: a class's `T()`
     // **M8.2**: a specialization's types and its non-type arguments' values by parameter index; a pack replays by name.
@@ -457,6 +463,7 @@ public:
                                     std::size_t *chosen, const Type **full);     // why such a `f(t)` replays, or empty (R5-c step 12)
     int bodyThis_ = -1;     // the made member body's `this`: 1 const, 0 not, -1 no member body (R5-c step 12)
     const Type *bodyOwner_ = nullptr;     // an ordinary class whose member template's body is made (madeMemberTemplate)
+    const Type *bodyNested_ = nullptr;     // the made nested class whose member's body memberShape makes (cx-m86z)
     const std::vector<TemplateParam> *ownParams_ = nullptr;     // its own parameters, for memberShape's values (cx-m86r)
     std::string valueCast(syntax::NodeId id, const Substituted &s,
                           const std::map<std::uint32_t, std::size_t> *calls = nullptr);     // why a cast to no reference replays, or empty
@@ -501,7 +508,10 @@ public:
     // Slice 2f: each value-dependent name of a read worth its value under `values`, by node; why it is not, or empty.
     // `types`: a parameter's value of a declared type other than int, that type ([temp.param]/5), where the read held int.
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
-                           std::map<std::uint32_t, const Type *> *types = nullptr) const;
+                           std::map<std::uint32_t, const Type *> *types = nullptr,
+                           const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
+    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
+    std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     bool foldUnder(syntax::NodeId id, const std::map<std::string, int> &params, const std::map<std::string, int> &consts,
                    int depth, long long *out) const;
     std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -592,7 +602,8 @@ public:
     // Its positions are the template's own, moved past every token once per pack length, so no two reads share a key.
     static const std::size_t arityApart = static_cast<std::size_t>(1) << 40;
     static std::size_t arityKey(std::size_t start, std::size_t n) { return start + (n + 1) * arityApart; }
-    std::size_t readArity(const TemplateDecl &decl, const Packs &packs);
+    std::size_t readArity(const TemplateDecl &decl, const Packs &packs, bool valuePack = false);
+    std::set<std::string> valueArity_;     // by symbol: a value pack expanded in the body, its read readArity's (a stand-in per member)
     // R5-o: a class over a type pack whose held bodies expand it, read again for one length (a member's body read at its key)
     std::size_t classArity(const TemplateDecl &decl, bool partial, std::size_t which, const std::vector<TemplateParam> &params, const Packs &packs);
     struct CoveredPick { bool partial; std::size_t which, fnFrom, fnTo; };     // a covered class's partial and its own functions

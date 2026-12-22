@@ -264,6 +264,12 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (p_.castTypes_.count(id.v) != 0 || p_.refCastTypes_.count(id.v) != 0) {
         const std::pair<TypeId, bool> c = p_.tmpl_.castRecord(id.v, binding_);
         tree_.setCast(t, c.first, c.second);
+        // `(T)v` and `T(v)`: noteCast hands the replay's no-op conversion its operand's record; a named cast's noteKeywordForm none.
+        const TypedId o = tree_.node(t).count == 1 ? tree_.child(t, 0) : TypedId();
+        const bool keyword = p_.syntaxTree_.text(id).find("_cast<") != std::string::npos;
+        if (!binding_.empty() && o.valid() && !keyword && tree_.node(o).resolved != 0 && p_.refCastTypes_.count(id.v) == 0 &&
+            p_.tmpl_.recordsOperand(id, tree_.node(o).type, p_.types_.type(c.first)))
+            tree_.setResolution(t, tree_.resolution(o));
     }
     const auto form = p_.varForms_.find(id.v);
     if (form != p_.varForms_.end()) tree_.setInitForm(t, form->second);
@@ -280,6 +286,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     // R5-l: a read's dependent `sizeof` at its type's size under the binding (Templates::sizedUnder, substShape's test)
     if (!binding_.empty() && p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id) != nullptr)
         tree_.setFolded(t, p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id)->size(p_.target_), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
+    if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).s.packSizes.count(id.v) != 0)     // `sizeof...(Ns)` of a value pack
+        tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).s.packSizes.at(id.v)), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).folds && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d's
         tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).values.at(id.v)) - 2147483648LL, TypeTable::id(tree_.node(t).type));
     // A case label's value as the parser folded it ([stmt.switch]/2), on the `case` node.
@@ -660,6 +668,12 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     if (pr == p.resolutions_.end() && n.resolved != 0 && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Var) return std::string();
     // A bound class's member the read has no record of: the Typer's (boundMember), held against the replay's by typedApart.
     if (pr == p.resolutions_.end() && n.resolved != 0 && !binding.empty() && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Member) return std::string();
+    // `(T)v` to v's own type under a binding: its operand's record (Typer::record), held against the replay's by typedApart.
+    const TypedId operand = n.count == 1 ? tree.child(t, 0) : TypedId();
+    if (pr == p.resolutions_.end() && n.resolved != 0 && !binding.empty() && p.syntaxTree_.node(n.syntax).kind == syntax::Kind::Cast &&
+        operand.valid() && tree.node(operand).resolved != 0 && tree.resolution(t).what == tree.resolution(operand).what &&
+        tree.resolution(t).serial == tree.resolution(operand).serial && tree.resolution(t).symbol == tree.resolution(operand).symbol)
+        return std::string();
     if (!binding.empty() && p.tmpl_.bound_.at(binding).addresses.count(id) != 0) {     // `&C<T>::f`: Templates::scopedAddress's
         const Resolution want = addressOf(p, p.tmpl_.bound_.at(binding).addresses.at(id));
         return n.resolved != 0 && tree.resolution(t).what == want.what && tree.resolution(t).symbol == want.symbol &&
@@ -722,7 +736,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const std::pair<TypeId, bool> to = p.tmpl_.castRecord(id, binding);
     if (n.castType != to.first || n.castXvalue != to.second) return "the cast's type";
     const auto k = p.keywordValues_.find(id);
-    const bool sized = !binding.empty() && p.tmpl_.sizedUnder(p.tmpl_.bound_.at(binding).s, n.syntax) != nullptr;     // record's R5-l fold
+    const bool sized = !binding.empty() && (p.tmpl_.sizedUnder(p.tmpl_.bound_.at(binding).s, n.syntax) != nullptr ||     // record's R5-l fold
+                                            p.tmpl_.bound_.at(binding).s.packSizes.count(n.syntax.v) != 0);
     if (k != p.keywordValues_.end() && !sized &&
         (!n.folded.has || n.folded.value != k->second.first || p.types_.type(n.folded.type) != k->second.second))
         return "the folded value";

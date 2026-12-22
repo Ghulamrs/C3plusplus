@@ -23,6 +23,25 @@
 # cx-w103fix (coordinator, 2026-12-22): 997 -> 1018 - 21 static data definitions cx-m86p made by re-parsing their tokens where they stand (a replay in disguise, replay-residue tokens 16) go back to the replay site; dataInitRead owes braced lists, pointer and floating initialisers.
 # cx-w103judge: `decltype(t.x)` over a const object read as the member's declared type, so 4f's trial no longer refuses it,
 # 1018 -> 1016 on all three; reasons 216 unchanged.
-x86_64-windows 1016 216
-x86_64-linux 1016 216
-tms6747 1016 216
+# The rounds below were measured on the old line (before cx-w103's mends), from its 997:
+# cx-m86s: an enumerator over a trait of type parameters made from the read, the old suite 997 -> 986; the new case's 11
+# out-of-line member template bodies replay ("no body read at the declaration"), so 997 stands.
+# cx-m86t: an out-of-line member template read bound to the class door's read, 997 -> 987 (its case's 11 -> 1, a cast).
+# cx-m86u: `(T)v` and `T(v)` to the operand's own type made with its record, as noteCast hands the replay's no-op conversion
+# it (a named cast keeping none), 987 -> 937; reasons 216 -> 207 (the seven "its operand's own type" lines emptied, -2 more).
+# cx-m86v: decltype trials over an lvalue (`*p`, `p[i]`, `++t`, `t = v`), `&t`, a comma, `?:`, `decltype(N)`, `T::v` and
+# `T::f()` decided on the read's signature, 937 -> 920; reasons 207 unchanged (sfinae decltype trials 32 -> 15).
+# cx-m86w: an int value pack's `sizeof...(Ns)` folded at the binding's length, `List<Ns...>` in the signature substituted, 920 ->
+# 910; reasons 207 -> 208 (packs by name 46 -> 16; 17 under "a value pack named other than in `sizeof...`", readArity's owed).
+# cx-m86x: an int value pack expanded in a function's body (`f(Ns...)`, `{Ns...}`) made from readArity's read for its
+# length, a stand-in per member, 910 -> 904; reasons 208 -> 209 (value packs in a body 17 -> 6; a template argument's stays).
+# cx-m86y: a read's nested class in a member body is the one made in the made enclosing class (nestedMade), 904 -> 894;
+# reasons 209 -> 211 (the lumped local-class line split; its 29 bodies made or now naming the next refusal, 13 a meminit);
+# 2 bodies replay again: `Sum<(Ns * 2)...>` refused as cx-m86x meant (it was taken and printed 6 for 12).
+# cx-m86z: a made nested class's member's mem-initialisers read against that class, not the enclosing one, 894 -> 881;
+# reasons 211 -> 210 ("a 'meminit' in the body; no member or base of the bound class" emptied).
+# cx-m87a: a member template's value trial folded under its bound class and decided on the read's signature, 881 -> 861;
+# reasons 210 -> 211 (member value trials 25 -> 7; the formed ones' bodies made, two naming their own refusal).
+x86_64-windows 861 211
+x86_64-linux 861 211
+tms6747 861 211
