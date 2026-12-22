@@ -1,0 +1,3 @@
+x86_64-linux  const integers of internal linkage whose every read clang folds, emitted by cxx1 alone - `low` and `cut`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+arm64-darwin  const integers of internal linkage whose every read clang folds, emitted by cxx1 alone - `low` and `cut`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+x86_64-windows  a const integer of internal linkage whose every read clang folds, emitted by cxx1 alone - `cut`: emission, not spelling (tests/open/names-register.txt, "Emission, not names").

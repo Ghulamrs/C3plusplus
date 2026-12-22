@@ -1,0 +1,2 @@
+x86_64-linux  clang 19 spells the type of a non-type parameter written over an earlier one, or its pack, as `TnT_` or `TpTn`, which cxx1, cl and earlier clangs do not (tests/open/names-register.txt, "Clang 19, not cxx1").
+arm64-darwin  clang 19 spells the type of a non-type parameter written over an earlier one, or its pack, as `TnT_` or `TpTn`, which cxx1, cl and earlier clangs do not (tests/open/names-register.txt, "Clang 19, not cxx1").
