@@ -319,6 +319,9 @@ private:
     static TypeId classNewType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t);
     // `T v` (Templates::valueShape's `types`): the value's declared type under `binding`, where the read held int - record's and recordDiffers'.
     static TypeId madeValueType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t);
+    // A `sizeof`'s type and a `sizeof...`'s count as `binding` holds them, for recordDiffers alone: record never asks these.
+    static TypeId boundMeasured(const Parser &p, const std::string &binding, TypeId t);
+    static long long boundCount(const Parser &p, const std::string &binding, const std::string &text);
     const Type *expression(syntax::NodeId id, const std::vector<const Type *> &parts);
     const Type *literal(syntax::NodeId id);
     const Type *named(syntax::NodeId id, syntax::NodeId *decl);
