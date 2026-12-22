@@ -492,6 +492,7 @@ Kept Parser::declarationBody() {
 
         // `int arr[] = {1, 2, 3}` and, [dcl.init.list], `int arr[]{1, 2, 3}` (1.27, 2026-10-21, review of
         // 1.25, item 3: the braces without the '=' left the array "incomplete").
+        const bool openBound = d.type->isArray() && d.type->length() == -1 && !base->unqualified()->isArray();     // `[]` written here
         bool sizedByInitialiser = d.type->isArray() && d.type->length() < 0 &&
                                   (peek().is("=") || atBracedInitialiser(d.name));
         // A read's `const_iterator i` over a class no pattern has made is held as its operands are.
@@ -591,6 +592,7 @@ Kept Parser::declarationBody() {
         }
         locals_[mine].isConst = d.type->isConst();
         locals_[mine].isRegister = (sc == StorageRegister);
+        locals_[mine].sizedByInit = !sizedByInitialiser ? 0 : openBound ? 1 : 2;
         // A const local of a read initialised from a value-dependent name is one too: its constant is the stand-in (M8rev L2).
         locals_[mine].valueDependent = hasInit && locals_[mine].isConst && valueDependentRead(syn(in.value));
         // An initialiser to skip, or a destructor that would run on what was

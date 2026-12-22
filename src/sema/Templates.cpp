@@ -1165,6 +1165,20 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
     return std::string();
 }
 
+bool Templates::boundsRead(syntax::NodeId var, const Local &l) const {
+    const std::unordered_map<std::uint32_t, int>::const_iterator b = p_.varBounds_.find(var.v);
+    const int written = b != p_.varBounds_.end() ? b->second : 0;
+    int extents = 0;
+    for (const Type *t = l.type->unqualified(); t->isArray(); t = t->pointee()->unqualified()) {
+        if (t->length() < 0) return false;
+        extents++;
+    }
+    if (extents != written + (l.sizedByInit == 1 ? 1 : 0)) return false;     // a typedef's extent, whose bound no node here holds
+    for (int k = 0; k < written; k++)
+        if (p_.syntaxTree_.holds(p_.syntaxTree_.child(var, static_cast<std::uint32_t>(k)), syntax::ValueDependent)) return false;
+    return true;
+}
+
 // Slice 2f (M8rev L2): a value-dependent name in the read is worth what the replay folds it to - a non-type parameter its
 // argument, a const int local made from one its initialiser under them; any other mark replays by name.
 std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
@@ -1208,7 +1222,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
             n.kind == syntax::Kind::Var ? p_.declaredLocals_.find(id.v) : p_.declaredLocals_.end();
         if (l == p_.declaredLocals_.end()) continue;
         const Type *t = l->second.type;
-        if (t != nullptr && t->unqualified()->isArray()) return "an array local beside a non-type parameter, its bound the read's stand-in";
+        if (t != nullptr && t->unqualified()->isArray() && !boundsRead(id, l->second)) return "an array local beside a non-type parameter, its bound the read's stand-in";
         if (!l->second.staticName.empty() && st.holds(id, syntax::ValueDependent))
             return "a static local over a non-type parameter, its value the read's stand-in";
         declared[l->second.name]++;
@@ -12709,8 +12723,9 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
             const std::string why = staticUnder(s, r->second.owner, r->second.symbol, r->second.serial == 1, r->second.isThreadLocal, id, made);
             if (!why.empty()) return "replayed: " + why;
         }
+        const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(id.v);
+        if (l != p_.declaredLocals_.end() && l->second.sizedByInit == 2) return "replayed: an array local whose bound a class's typedef over a parameter gives";
         if (!apart.empty()) {
-            const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(id.v);
             // a `sizeof(T)` sizedUnder gives is folded again under the binding (Typer::recordDiffers), no value of the read's
             const bool folded = (p_.keywordValues_.count(id.v) != 0 && sizedUnder(s, id) == nullptr) || p_.caseFacts_.count(id.v) != 0 ||
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||

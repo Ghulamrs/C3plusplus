@@ -47,6 +47,8 @@ struct Local {
     int serial = 0;
     // Its position among a trailing return type's parameters, unnamed ones counted - `fp_`, `fp0_`.
     int trailingParam = -1;
+    // Whose length an array's initialiser gave: 1 an array written `[]`, 2 one a read's bound over a parameter left open.
+    int sizedByInit = 0;
     // A static or extern thread_local in a block, and whether a use goes through its wrapper.
     bool isThreadLocal = false;
     bool tlsViaWrapper = false;
