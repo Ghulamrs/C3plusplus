@@ -686,9 +686,9 @@ public:
     std::string rangesMade(syntax::NodeId body, const Substituted &s, Bound *made);
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
-    static std::size_t heldValue(long long v) { return static_cast<std::size_t>(v) + 2147483648u; }     // Bound::values' form of v
-    static long long valueHeld(std::size_t held) { return static_cast<long long>(held - 2147483648u); }
-    // calls: callee and call nodes; values: 2f's folds, each heldValue's; members: a member call's function type, `this` first;
+    static std::size_t foldedAs(long long v) { return static_cast<std::size_t>(v) + 2147483648u; }     // Bound::values' form of v
+    static long long foldedOf(std::size_t held) { return static_cast<long long>(held - 2147483648u); }
+    // calls: callee and call nodes; values: 2f's folds, each foldedAs's; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;

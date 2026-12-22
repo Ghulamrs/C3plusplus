@@ -1251,7 +1251,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
             !foldUnder(marked[k], params, consts, 0, &v))
             return "a value-dependent name the binding does not fold, bound by name";
         if (p_.resolutions_.at(marked[k].v).what == Parser::Resolved::Local) continue;     // read as the replay reads it, from its slot
-        (*values)[marked[k].v] = heldValue(declared[name] == 0 && whole.count(name) != 0 ? whole.at(name) : v);     // foldUnder's is int
+        (*values)[marked[k].v] = foldedAs(declared[name] == 0 && whole.count(name) != 0 ? whole.at(name) : v);     // foldUnder's is int
         if (typed.count(name) == 0) continue;
         const Type *const held = p_.resolutions_.at(marked[k].v).type;
         if (types == nullptr || held == nullptr || (held != typed.at(name) && !p_.dependentType(held)))
@@ -8363,7 +8363,7 @@ std::string Templates::madeApart(const Function &g, const Function &f) const {
 long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) const {
     const Parser &p = p_;
     *has = true;
-    if (b != nullptr && b->values.count(id.v) != 0) return valueHeld(b->values.at(id.v));
+    if (b != nullptr && b->values.count(id.v) != 0) return foldedOf(b->values.at(id.v));
     if (b != nullptr && p.syntaxTree_.node(id).kind == syntax::Kind::Cast && p.syntaxTree_.node(id).count == 1 && p.castTypes_.count(id.v) != 0) {
         syntax::NodeId o = p.syntaxTree_.child(id, 0);     // `(int)N`: its operand's record where the cast converts nothing, else none
         while (p.syntaxTree_.node(o).kind == syntax::Kind::Paren && p.syntaxTree_.node(o).count == 1) o = p.syntaxTree_.child(o, 0);
