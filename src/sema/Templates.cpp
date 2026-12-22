@@ -10434,8 +10434,11 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         if (readLocalMade(*s, r)) continue;     // a closure's own, in its call operator: made with the body around it
         const std::map<std::string, Parser::ClosureRead>::const_iterator lam = p_.closureRead_.find(r->tag());
         const bool closure = lam != p_.closureRead_.end();
-        if (!r->isComplete() || r->polymorphic() || !r->bases().empty() || !r->staticMembers().empty() || r->enclosing() != nullptr)
-            return "a local class incomplete, polymorphic, or with a base, a static member or an enclosing class";
+        if (!r->isComplete()) return "a local class incomplete";
+        if (r->polymorphic()) return "a local class polymorphic";
+        if (!r->bases().empty()) return "a local class with a base";
+        if (!r->staticMembers().empty()) return "a local class with a static member";
+        if (r->enclosing() != nullptr) return "a local class with an enclosing class";
         for (const Member &m : r->members()) {
             const Type *t = m.type;
             while (t->unqualified() != t || t->isPointer() || t->isArray() || t->isReference())
