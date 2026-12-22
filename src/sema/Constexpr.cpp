@@ -203,7 +203,8 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         if (c->value().type() != nullptr && c->value().type()->isFloating()) {
             long double d = 0;
             if (!foldFloating(c->value(), &d)) return false;
-            v = e.type()->isSigned(p_.target_)
+            v = e.type()->isBool() ? d != 0
+              : e.type()->isSigned(p_.target_)
               ? static_cast<long long>(d)
               : static_cast<long long>(static_cast<unsigned long long>(d));
         } else if (c->value().type() != nullptr && c->value().type()->isPointer()) {
@@ -485,6 +486,7 @@ bool Constexpr::foldFloating(const Expr &e, long double *out) const {
 }
 
 long long Constexpr::narrowTo(long long v, const Type *t) const {
+    if (t->isBool()) return v != 0;     // [conv.bool]
     int bits = t->size(p_.target_) * 8;
     if (bits >= 64) return v;
     unsigned long long mask = (1ULL << bits) - 1;
@@ -891,7 +893,7 @@ bool Constexpr::runConstexprEffect(const Expr &e, std::size_t pos) const {
         if (!foldFloating(a->value(), &leaf.d)) return false;
     } else {
         if (!fold(a->value(), &leaf.i, pos)) return false;
-        leaf.i = t->isBool() ? leaf.i != 0 : narrowTo(leaf.i, t);
+        leaf.i = narrowTo(leaf.i, t);
     }
     storeSubObject(*obj, at, t->size(p_.target_), ConstObject());
     (*obj)[at] = leaf;
@@ -965,7 +967,7 @@ bool Constexpr::constObjectFromInit(const Type *t, const Init &in, int base, Con
     leaf.type = t;
     if (in.value != nullptr && (t->isFloating() ? !foldFloating(*in.value, &leaf.d) : !fold(*in.value, &leaf.i, in.pos)))
         return false;
-    if (!t->isFloating()) leaf.i = t->isBool() ? leaf.i != 0 : narrowTo(leaf.i, t);
+    if (!t->isFloating()) leaf.i = narrowTo(leaf.i, t);
     (*out)[base] = leaf;
     return true;
 }
