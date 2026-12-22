@@ -245,8 +245,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     } else if (r != p_.resolutions_.end()) {
         Resolution out = copied(r->second);
         if (!binding_.empty() && out.type.valid()) out.type = r->second.what == Parser::Resolved::Value ? boundValue(out.type) : bound(out.type);
-        if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).valueTypes.count(id.v) != 0)     // `T v`: its declared type, not the read's int
-            out.type = TypeTable::id(p_.tmpl_.bound_.at(binding_).valueTypes.at(id.v));
+        out.type = madeValueType(p_, binding_, id.v, out.type);     // `T v`: its declared type, not the read's int
         if (out.type.valid() && r->second.what == Parser::Resolved::Local && p_.dependentType(p_.types_.type(out.type)) && autoType(p_, binding_, id) != nullptr)
             out.type = TypeTable::id(autoType(p_, binding_, id));     // m8r5k47
         out.type = classNewType(p_, binding_, id.v, out.type);
@@ -442,8 +441,7 @@ const Type *Typer::named(syntax::NodeId id, syntax::NodeId *decl) {
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Member)     // `bytes[sizeof(T)]`: the made class's bound
         t = p_.tmpl_.boundUnder(p_.tmpl_.bound_.at(binding_).s, r->second.owner, name, t);
     if (t != nullptr && source_[id.v] == 'e' && p_.dependentType(t) && autoType(p_, binding_, id) != nullptr) t = autoType(p_, binding_, id);     // `pad->second * k`
-    if (t != nullptr && source_[id.v] == 'e' && !binding_.empty() && p_.tmpl_.bound_.at(binding_).valueTypes.count(id.v) != 0)
-        t = p_.tmpl_.bound_.at(binding_).valueTypes.at(id.v);     // Templates::valueShape's `types`
+    if (t != nullptr && source_[id.v] == 'e') t = p_.types_.type(madeValueType(p_, binding_, id.v, TypeTable::id(t)));     // valueShape's `types`
     return t;
 }
 
@@ -646,6 +644,11 @@ TypeId Typer::classNewType(const Parser &p, const std::string &binding, std::uin
     return p.types_.type(t) == p.types_.pointerTo(was) ? TypeTable::id(p.types_.pointerTo(now)) : t;
 }
 
+TypeId Typer::madeValueType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t) {
+    if (binding.empty() || p.tmpl_.bound_.at(binding).valueTypes.count(id) == 0) return t;
+    return TypeTable::id(p.tmpl_.bound_.at(binding).valueTypes.at(id));
+}
+
 // **The copy held against its source** (M3b.0): the record, cast type, folded value and literal token the Typer put on
 // typed node `t` against the parser's maps for its syntax node - what is missing, or copied differently, by name.
 std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId t, const std::string &binding) {
@@ -699,8 +702,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const Resolution &r = tree.resolution(t);
         // Under a binding (M8.2's read, no replay) the parser's record names the pattern's parameters, the typed tree its types.
         const bool value = pr->second.what == Parser::Resolved::Value;
-        const TypeId want = classNewType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type)
-                                                                                    : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type));
+        const TypeId want = classNewType(p, binding, id, madeValueType(p, binding, id, TypeTable::id(binding.empty() ? pr->second.type
+            : value ? p.tmpl_.valueUnder(p.tmpl_.bound_.at(binding).s, pr->second.type) : p.tmpl_.substitute(p.tmpl_.bound_.at(binding).s, pr->second.type).type)));
         const bool ac = pr->second.what == Parser::Resolved::Local && p.dependentType(p.types_.type(want)) && autoType(p, binding, n.syntax) != nullptr;
         const TypeId wanted = ac ? TypeTable::id(autoType(p, binding, n.syntax)) : want;     // m8r5k47: the record's auto local
         const bool folded = !binding.empty() && p.tmpl_.bound_.at(binding).values.count(id) != 0;

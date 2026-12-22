@@ -317,6 +317,8 @@ private:
     static std::string recordDiffers(const Parser &p, const TypedTree &tree, TypedId t, const std::string &binding);
     // boundClassNew's `new`: the read's Node<$T0> (or its pointer) is the class need made under `binding` - record's and recordDiffers'.
     static TypeId classNewType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t);
+    // `T v` (Templates::valueShape's `types`): the value's declared type under `binding`, where the read held int - record's and recordDiffers'.
+    static TypeId madeValueType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t);
     const Type *expression(syntax::NodeId id, const std::vector<const Type *> &parts);
     const Type *literal(syntax::NodeId id);
     const Type *named(syntax::NodeId id, syntax::NodeId *decl);
