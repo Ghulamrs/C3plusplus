@@ -352,6 +352,7 @@ private:
     // Where a pattern's `...` ends and how many members it expands to, and one member's tokens bound.
     std::size_t packPatternEnd(bool angle, std::size_t *members) const;
     void bindPatternMember(std::size_t from, std::size_t end, std::size_t m, std::vector<Shadow> *undo);
+    bool countUnknown(const std::vector<Shadow> &bound) const;
     // `template <> int twice<int>(int)` - F31.
     bool functionExplicitSpecialization(std::size_t pos);
     // A deduction left parameter `i` unbound: its default, if it has one, replayed with the earlier ones bound.

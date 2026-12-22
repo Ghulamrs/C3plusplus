@@ -1584,6 +1584,13 @@ void Parser::bindPatternMember(std::size_t from, std::size_t end, std::size_t m,
     at_ = copy;
 }
 
+// Whether the member just bound is a read's whole pack, standing for itself: the pattern read once is then
+// none, one or many, so it is as dependent as `f(xs)...` and the instantiation resolves what it is given to.
+bool Parser::countUnknown(const std::vector<Shadow> &bound) const {
+    for (const Shadow &s : bound) if (s.isPack && s.hadPack.standsForItself()) return true;
+    return false;
+}
+
 // `f(g(a)...)`, `std::forward<A>(a)...`, `f(Ns...)`, `f((Ns * 2)...)`: one argument per member.
 bool Parser::expandPackPattern(std::vector<ExprPtr> &args) {
     std::size_t members = 0;
@@ -1602,6 +1609,7 @@ bool Parser::expandPackPattern(std::vector<ExprPtr> &args) {
         syntaxTree_.markMember(mark, m);
         if (peek().kind != TokenKind::End)
             src_.fail(peek().pos, "this pack expansion's pattern is not one expression");
+        if (countUnknown(undo)) args.back()->setType(dependentResult());
     }
     at_ = end;
     return true;
@@ -1625,6 +1633,7 @@ bool Parser::expandPackInitialiser(std::vector<Init> &items) {
         syntaxTree_.markMember(mark, m);
         if (peek().kind != TokenKind::End)
             src_.fail(peek().pos, "this pack expansion's pattern is not one initialiser");
+        if (items.back().value != nullptr && countUnknown(undo)) items.back().value->setType(dependentResult());
     }
     at_ = end;
     return true;
