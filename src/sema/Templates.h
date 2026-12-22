@@ -506,10 +506,11 @@ public:
     const Type *arrayLocal(syntax::NodeId id, const Substituted &s);     // a scalar local by name (operatorOperands)
     bool overRead(const Type *read) const;     // a read type over the parameters: a class it names comes from the binding
     // Slice 2f: each value-dependent name of a read worth its value under `values`, by node; why it is not, or empty.
-    // `types`: a parameter's value of a declared type other than int, that type ([temp.param]/5), where the read held int.
+    // `types`: a parameter's value of a declared type other than int, that type ([temp.param]/5) - the read's own, or its `T`.
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                            std::map<std::uint32_t, const Type *> *types = nullptr,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
+    bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     std::map<std::size_t, unsigned> valueUses_;     // a function template's read, by its key: what its body did with values (valueUse_)
@@ -684,13 +685,15 @@ public:
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
                    std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
                    std::map<std::uint32_t, RangeMade> ranges;     // a range-for over a dependent range, by its `for`
-                   std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a bool or enumeration value's type
+                   std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a value's declared type other than int
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
     std::string rangesMade(syntax::NodeId body, const Substituted &s, Bound *made);
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
-    // calls: callee and call nodes; values: 2f's folds, each + 2^31; members: a member call's function type, `this` first;
+    static std::size_t foldedAs(long long v) { return static_cast<std::size_t>(v) + 2147483648u; }     // Bound::values' form of v
+    static long long foldedOf(std::size_t held) { return static_cast<long long>(held - 2147483648u); }
+    // calls: callee and call nodes; values: 2f's folds, each foldedAs's; members: a member call's function type, `this` first;
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
