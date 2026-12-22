@@ -111,7 +111,7 @@ other row below is refused as written.
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
-| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2454` |
+| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2451` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:268` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3096`, `src/parser/ParserTopLevel.cpp:835` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:758` |
@@ -157,7 +157,7 @@ is left:
   `tests/cases/nontype-pack-beside-signature-refused.cpp`
 - **a pattern over a pack in a template's signature**, `f(List<(Ns * 2)...>)` -
   the same non-deduced context, spelled `JXspmlT_Li2EEE`; the pattern works
-  wherever the members are known. `src/parser/ParserTemplate.cpp:1551`,
+  wherever the members are known. `src/parser/ParserTemplate.cpp:1557`,
   `tests/cases/nontype-pack-pattern-signature-refused.cpp`
 - **explicit arguments ending at a pack, the parameter after it deduced from the
   call**, `f<1>(L<1>(), L<2>())` for `template <int... Ns, int M>` - the written
@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:10189`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:10214`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:12202`
+  `src/sema/Templates.cpp:12227`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:11898`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:11923`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1238`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -184,7 +184,7 @@ is left:
 - **a template that is neither a class nor a function** -
   `src/parser/ParserTemplate.cpp:389`
 - **explicit instantiation**, `template struct Box<int>;` -
-  `src/parser/ParserTemplate.cpp:460`, `src/parser/ParserTemplate.cpp:2539`; **inside a class** -
+  `src/parser/ParserTemplate.cpp:460`, `src/parser/ParserTemplate.cpp:2554`; **inside a class** -
   `src/parser/ParserType.cpp:57`. The **declaration**, `extern template`, is
   read and suppresses nothing - `docs/CONFORMANCE.md` says what that costs.
 - **two class templates of one name** - that is partial specialization and is
@@ -195,23 +195,23 @@ is left:
   and **a function template's explicit specialization declared without its
   body** - give it the body there. `src/parser/ParserTemplate.cpp:784`
 - **naming a function template without calling it**, and **instantiating one
-  that was only declared** - `src/parser/ParserTemplate.cpp:1994`,
-  `src/parser/ParserTemplate.cpp:2049`, `src/parser/ParserTemplate.cpp:2160`
+  that was only declared** - `src/parser/ParserTemplate.cpp:2009`,
+  `src/parser/ParserTemplate.cpp:2064`, `src/parser/ParserTemplate.cpp:2175`
 - **naming a member through a class template's argument list**,
   `Box<int>::m` in a declaration - the type is made, so a typedef for it
   reaches the member: `typedef Box<int> B; B::m`.
-  `src/parser/ParserTemplate.cpp:2164`, `src/parser/ParserType.cpp:36`
+  `src/parser/ParserTemplate.cpp:2179`, `src/parser/ParserType.cpp:36`
 - **a member function template named without being called** -
-  `src/parser/ParserTemplate.cpp:2292`; **a member class template** -
+  `src/parser/ParserTemplate.cpp:2307`; **a member class template** -
   `src/parser/ParserType.cpp:65`; **an out-of-line constructor template** (every
   other member template, a class template's too, is defined out of line) -
   `src/parser/ParserType.cpp:127`; and of a class template's member template, **one not
   written `C<T>::name(` over the primary's parameters** (a partial specialization's, a nested
   class's, an operator) and **one naming the class's parameters otherwise than its class
-  does** - `src/parser/ParserTemplate.cpp:2567`, `src/parser/ParserTemplate.cpp:2603`
+  does** - `src/parser/ParserTemplate.cpp:2582`, `src/parser/ParserTemplate.cpp:2618`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3884`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3881`
 
 ## Classes, members and friends
 
@@ -250,14 +250,14 @@ is left:
   members are names of the scope, and a bit-field would be a name with no
   object to be a field of. `src/parser/ParserType.cpp:2664`
 - **one name holding both a static and a non-static member**, where overload
-  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2159`
+  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2156`
 - **a covariant return that moves the result** - an override may return a
   pointer or reference to a class derived from the base's, and does when that
   base sits at offset 0; where it sits at an offset the result would need a
   thunk at every call through the base. `src/sema/Classes.cpp:53`
 - **a virtual function of a base after the first with no slot in the class's
   own vtable**, reached through the derived class -
-  `src/parser/ParserExpr.cpp:789`
+  `src/parser/ParserExpr.cpp:786`
 - **an attribute before a statement**, `[[x]] return 0;` - one before a
   declaration is read wherever [dcl.attr.grammar] places it, C++11's two change
   nothing and an unknown one is ignored (/5); `[[deprecated]]` is C++14.
@@ -312,25 +312,25 @@ many, or has no object of its own:
 ## Expressions
 
 - **`static_cast` of a reference to a different type** -
-  `src/parser/ParserExpr.cpp:367`
+  `src/parser/ParserExpr.cpp:376`
 - **a class or a template named with `::` alone in an *expression*** - `::S::f()`,
   `::S::T::k`, `::f<int>()`. A function, a variable and an enumerator are looked up absolutely
   since 2026-10-23 (M1 L11), a temporary `::S(x)` too, a static data member `::S::k`
   since 2026-11-19, and as a *type* `::Lexer *p;` works.
-  `src/parser/ParserExpr.cpp:1733`
+  `src/parser/ParserExpr.cpp:1730`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:9480`
+  deduced one does not - `src/sema/Templates.cpp:9505`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
-  is the backstop for any other - `src/parser/ParserExpr.cpp:874`
+  is the backstop for any other - `src/parser/ParserExpr.cpp:871`
 - **an overloaded function's name where something other than a call's parameter asks for a type** -
   a braced initialiser `T{h}`, an operand of an overloaded operator `o << h`, a default argument
   `= h`; an initialiser, an assignment, a cast, a return and a call's parameter pick one -
-  `src/parser/ParserExpr.cpp:748`
+  `src/parser/ParserExpr.cpp:745`
 - **postfix `++` / `--` on a bit-field** - the prefix form works.
   `src/parser/ParserOperator.cpp:855`
-- **`va_arg` of an aggregate** - `src/parser/ParserExpr.cpp:1490`
+- **`va_arg` of an aggregate** - `src/parser/ParserExpr.cpp:1487`
 - **`?:` with a `throw` arm and an arm of class type** - the class arm would want a temporary the
   `throw` arm never builds; throw in a statement of its own, or give the class arm to a variable
   first. `src/parser/ParserOperator.cpp:973`
@@ -338,11 +338,11 @@ many, or has no object of its own:
 ## `new` and `delete`
 
 - **more than one value in a new-expression** without a constructor -
-  `src/parser/ParserExprNew.cpp:1771`
+  `src/parser/ParserExprNew.cpp:1765`
 - **`new T[n][m]`** - only the first dimension may be given.
-  `src/parser/ParserExprNew.cpp:1688`
+  `src/parser/ParserExprNew.cpp:1682`
 - **`new T[n]{...}`** with values inside - the empty pair value-initialises
-  the elements; `new T{...}` works. `src/parser/ParserExprNew.cpp:1738`
+  the elements; `new T{...}` works. `src/parser/ParserExprNew.cpp:1732`
 
 Plain `new` and `delete`, a class's own `operator new`/`operator delete`, the
 placement forms and `<new>` all work; the entries that said otherwise were
@@ -359,10 +359,10 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
 - **`dynamic_cast` to a reference on x86_64-windows** - a failure throws
   `std::bad_cast`, a class this target neither throws nor catches yet; the
   Itanium targets call `__cxa_bad_cast`. And **to an rvalue reference** on
-  every target. `src/parser/ParserExprNew.cpp:1144`, `src/parser/ParserExprNew.cpp:1141`
+  every target. `src/parser/ParserExprNew.cpp:1138`, `src/parser/ParserExprNew.cpp:1135`
 - **`dynamic_cast` through a class with more than one base, on
   x86_64-windows** - the Microsoft hierarchy is written one base deep; the
-  Itanium targets walk `__vmi_class_type_info`. `src/parser/ParserExprNew.cpp:1243`
+  Itanium targets walk `__vmi_class_type_info`. `src/parser/ParserExprNew.cpp:1237`
 - **catching a pointer by reference** - the runtime hands a handler the pointer
   itself, so catch it by value. `src/parser/ParserStmt.cpp:1765`
 - **throwing a pointer to a function** - it has no `type_info`; the message
@@ -446,7 +446,7 @@ refused (CLAUDE.md, "The volatile sweep"):
 
 Two, from `pending[]` in `src/parser/Parser.cpp`, each refused **by name** at
 the three doors a keyword can arrive at - a name, an expression, a declaration:
-`src/parser/Parser.cpp:114`, `src/parser/ParserExpr.cpp:1414`,
+`src/parser/Parser.cpp:114`, `src/parser/ParserExpr.cpp:1411`,
 `src/parser/ParserType.cpp:2619`; `tests/cases/refused.cpp` holds one.
 
     asm   export
@@ -530,7 +530,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:9428` - a template instantiating itself past
+- `src/sema/Templates.cpp:9453` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 
