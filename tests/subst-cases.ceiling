@@ -1,5 +1,32 @@
+# raised 2026-12-23: door class-members unread: 5 -> 6 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: door class-members shape: 1 -> 4 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: door functions shape: 36 -> 58 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape cast-decltype-operand.cpp:10:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape cast-decltype-operand.cpp:11:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:18:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:19:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:21:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:22:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:23:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:24:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:25:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:26:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-count.cpp:27:28: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-greater.cpp:15:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-greater.cpp:16:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-greater.cpp:20:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-operators.cpp:10:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-operators.cpp:11:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-operators.cpp:12:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-operators.cpp:13:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-operators.cpp:8:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape pack-expansion-operators.cpp:9:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape template-subst-default-rival.cpp:12:33: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: shape template-subst-default-rival.cpp:19:33: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
 1 class-members | '' is a function template and no specialization of it could be made for these arguments
 1 class-members | a braced list is given where this call has no parameter to take it
+1 class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is
 1 class-members | the class: expected a constant, and this is not an integer constant expression
 2 class-members | the class: expected a static member's value, and this is not an integer constant expression
 1 member-templates | a call with a dependent argument, which would instantiate its callee
@@ -14,11 +41,13 @@
 4 | an array whose bound depends on a template parameter
 3 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=47313 read=47308 unread=5 shape=1
-door functions bodies=12818 read=12804 unread=14 shape=36
-door member-templates bodies=1994 read=1992 unread=2 shape=1
-door out-of-line bodies=79 read=78 unread=1 shape=1
+door class-members bodies=47319 read=47313 unread=6 shape=4
+door functions bodies=12864 read=12850 unread=14 shape=58
+door member-templates bodies=2008 read=2006 unread=2 shape=1
+door out-of-line bodies=80 read=79 unread=1 shape=1
 door partial-members bodies=2648 read=2648 unread=0 shape=0
+shape cast-decltype-operand.cpp:10:26
+shape cast-decltype-operand.cpp:11:26
 shape nontype-pack-deduction.cpp:13:26
 shape nontype-pack-deduction.cpp:16:33
 shape nontype-pack-deduction.cpp:18:37
@@ -35,6 +64,24 @@ shape nontype-pack-types.cpp:19:33
 shape nontype-pack-types.cpp:9:27
 shape nontype-pack.cpp:8:26
 shape nontype-parameter-typed-int.cpp:14:46
+shape pack-expansion-count.cpp:18:26
+shape pack-expansion-count.cpp:19:26
+shape pack-expansion-count.cpp:21:26
+shape pack-expansion-count.cpp:22:26
+shape pack-expansion-count.cpp:23:26
+shape pack-expansion-count.cpp:24:26
+shape pack-expansion-count.cpp:25:26
+shape pack-expansion-count.cpp:26:26
+shape pack-expansion-count.cpp:27:28
+shape pack-expansion-greater.cpp:15:26
+shape pack-expansion-greater.cpp:16:26
+shape pack-expansion-greater.cpp:20:26
+shape pack-expansion-operators.cpp:10:26
+shape pack-expansion-operators.cpp:11:26
+shape pack-expansion-operators.cpp:12:26
+shape pack-expansion-operators.cpp:13:26
+shape pack-expansion-operators.cpp:8:26
+shape pack-expansion-operators.cpp:9:26
 shape string-literal-array-reference.cpp:10:42
 shape template-sfinae-misc.cpp:16:32
 shape template-sfinae-misc.cpp:17:32
@@ -50,6 +97,8 @@ shape template-sfinae-unresolved.cpp:10:25
 shape template-sfinae-unresolved.cpp:12:25
 shape template-sfinae-unresolved.cpp:8:34
 shape template-sfinae-unresolved.cpp:9:34
+shape template-subst-default-rival.cpp:12:33
+shape template-subst-default-rival.cpp:19:33
 shape template-subst-sizeof.cpp:8:31
 shape trailing-return-template-decltype.cpp:16:25
 shape trailing-return-template-decltype.cpp:17:25
