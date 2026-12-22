@@ -36,6 +36,8 @@
 # 2 bodies replay again: `Sum<(Ns * 2)...>` refused as cx-m86x meant (it was taken and printed 6 for 12).
 # cx-m86z: a made nested class's member's mem-initialisers read against that class, not the enclosing one, 894 -> 881;
 # reasons 211 -> 210 ("a 'meminit' in the body; no member or base of the bound class" emptied).
-x86_64-windows 881 210
-x86_64-linux 881 210
-tms6747 881 210
+# cx-m87a: a member template's value trial folded under its bound class and decided on the read's signature, 881 -> 861;
+# reasons 210 -> 211 (member value trials 25 -> 7; the formed ones' bodies made, two naming their own refusal).
+x86_64-windows 861 211
+x86_64-linux 861 211
+tms6747 861 211
