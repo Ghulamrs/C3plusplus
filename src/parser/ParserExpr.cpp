@@ -294,17 +294,26 @@ ExprPtr Parser::comparison(BinOp op, ExprPtr lhs, ExprPtr rhs, std::size_t pos) 
     return n;
 }
 
-// `static_cast<T>(e)`, parsed here because [expr.post] makes it a postfix-expression
-// - `static_cast<B &>(d).f()`. **The reference case is what it was written for**:
-// `static_cast<T &&>` is what std::move is. Every other type goes to convert().
-ExprPtr Parser::staticCast(std::size_t pos) {
+// A named cast's `<type-id>`. What it reads as an expression - `decltype(e)`'s operand, an array's bound - is
+// no part of the cast or of what is around it, as castExpr has it.
+const Type *Parser::namedCastType(const char *word, std::size_t pos) {
+    const std::size_t mark = syntaxTree_.size();
     expect("<");
     StorageClass sc;
     const Type *to = specifiers(&sc);
     to = declarator(to, true).type;
     if (!atClosingAngle())
-        src_.fail(peek().pos, "expected '>' to close 'static_cast<'");
+        src_.fail(peek().pos, "expected '>' to close '" + std::string(word) + "<'");
+    syntaxTree_.drop(mark, pos, peek().pos);
     takeClosingAngle();
+    return to;
+}
+
+// `static_cast<T>(e)`, parsed here because [expr.post] makes it a postfix-expression
+// - `static_cast<B &>(d).f()`. **The reference case is what it was written for**:
+// `static_cast<T &&>` is what std::move is. Every other type goes to convert().
+ExprPtr Parser::staticCast(std::size_t pos) {
+    const Type *to = namedCastType("static_cast", pos);
     expect("(");
     ExprPtr v;
     { OverloadTarget hold(*this, to); v = expr(); }
@@ -503,13 +512,7 @@ static bool differOnlyInQualifiers(const Type *a, const Type *b) {
 // may do. It generates nothing: the value is unchanged and what moves is the type,
 // which is why C++ made it a cast of its own rather than letting the C one do it.
 ExprPtr Parser::constCast(std::size_t pos) {
-    expect("<");
-    StorageClass sc;
-    const Type *to = specifiers(&sc);
-    to = declarator(to, true).type;
-    if (!atClosingAngle())
-        src_.fail(peek().pos, "expected '>' to close 'const_cast<'");
-    takeClosingAngle();
+    const Type *to = namedCastType("const_cast", pos);
     expect("(");
     ExprPtr v = expr();
     expect(")");
@@ -554,13 +557,7 @@ ExprPtr Parser::constCast(std::size_t pos) {
 // on any target here, every conversion it allows being between things of one size.
 // **It may not take const off**, which is the line between it and const_cast.
 ExprPtr Parser::reinterpretCast(std::size_t pos) {
-    expect("<");
-    StorageClass sc;
-    const Type *to = specifiers(&sc);
-    to = declarator(to, true).type;
-    if (!atClosingAngle())
-        src_.fail(peek().pos, "expected '>' to close 'reinterpret_cast<'");
-    takeClosingAngle();
+    const Type *to = namedCastType("reinterpret_cast", pos);
     expect("(");
     ExprPtr v = expr();
     expect(")");

@@ -1504,17 +1504,23 @@ const Type *Parser::wrapPackMember(const Type *m, int wrap) {
 // how many members the packs it names have, which must agree; 0 where the tokens are not that.
 std::size_t Parser::packPatternEnd(bool angle, std::size_t *members) const {
     std::size_t end = at_;
-    int depth = 0;
+    // Each bracket open, true for an angle: a `>` closes the angle open innermost and is an operator inside
+    // parentheses ([temp.names]/3), a `>>` closes up to two, and a `)` leaves behind any angle it holds.
+    std::vector<bool> open;
     for (; end < tokens_.size() && tokens_[end].kind != TokenKind::End; end++) {
         const Token &t = tokens_[end];
-        if (t.is("(") || t.is("[") || t.is("{")) depth++;
-        else if (t.is(")") || t.is("]") || t.is("}")) { if (depth == 0) break; depth--; }
-        else if (t.is("<") && end > at_ &&
+        if (t.is("(") || t.is("[") || t.is("{")) open.push_back(false);
+        else if (t.is(")") || t.is("]") || t.is("}")) {
+            while (!open.empty() && open.back()) open.pop_back();
+            if (open.empty()) break;
+            open.pop_back();
+        } else if (t.is("<") && end > at_ &&
                  (isTemplateName(tokens_[end - 1].text) || tokens_[end - 1].text.find("_cast") != std::string::npos))
-            depth++;
-        else if ((t.is(">") || t.is(">>")) && depth > 0) depth--;
-        else if ((t.is(">") || t.is(">>")) && angle) break;
-        else if (t.is(",") && depth == 0) break;
+            open.push_back(true);
+        else if ((t.is(">") || t.is(">>")) && !open.empty()) {
+            for (int closes = t.is(">>") ? 2 : 1; closes > 0 && !open.empty() && open.back(); closes--) open.pop_back();
+        } else if ((t.is(">") || t.is(">>")) && angle) break;
+        else if (t.is(",") && open.empty()) break;
     }
     if (end < at_ + 2 || !tokens_[end - 1].is("...")) return 0;
     *members = 0;
@@ -1583,6 +1589,13 @@ void Parser::bindPatternMember(std::size_t from, std::size_t end, std::size_t m,
     at_ = copy;
 }
 
+// Whether the member just bound is a read's whole pack, standing for itself: the pattern read once is then
+// none, one or many, so it is as dependent as `f(xs)...` and the instantiation resolves what it is given to.
+bool Parser::countUnknown(const std::vector<Shadow> &bound) const {
+    for (const Shadow &s : bound) if (s.isPack && s.hadPack.standsForItself()) return true;
+    return false;
+}
+
 // `f(g(a)...)`, `std::forward<A>(a)...`, `f(Ns...)`, `f((Ns * 2)...)`: one argument per member.
 bool Parser::expandPackPattern(std::vector<ExprPtr> &args) {
     std::size_t members = 0;
@@ -1601,6 +1614,7 @@ bool Parser::expandPackPattern(std::vector<ExprPtr> &args) {
         syntaxTree_.markMember(mark, m);
         if (peek().kind != TokenKind::End)
             src_.fail(peek().pos, "this pack expansion's pattern is not one expression");
+        if (countUnknown(undo)) args.back()->setType(dependentResult());
     }
     at_ = end;
     return true;
@@ -1624,6 +1638,7 @@ bool Parser::expandPackInitialiser(std::vector<Init> &items) {
         syntaxTree_.markMember(mark, m);
         if (peek().kind != TokenKind::End)
             src_.fail(peek().pos, "this pack expansion's pattern is not one initialiser");
+        if (items.back().value != nullptr && countUnknown(undo)) items.back().value->setType(dependentResult());
     }
     at_ = end;
     return true;
