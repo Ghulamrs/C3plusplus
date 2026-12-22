@@ -333,6 +333,10 @@ struct TemplateDecl {
         // cx-m86q: its `= v` read once at the pattern, v literals, parameters and operators (-templates=subst), else null.
         const DepExpr *init = nullptr;
         bool hasInit = false;      // cx-w103fix: written with an initialiser, read or not
+        // A data definition's written type over its own parameters (`outer`), null beside a storage class or constexpr; and
+        // `ownArguments`: its qualifier the template-id of those parameters in order.
+        const Type *type = nullptr;
+        bool ownArguments = false;
         std::size_t pos = 0;       // its first token's place, for a made definition's diagnostics
         // A member of a nested class, `Tree<T>::It::Deep::count`: "It::Deep", under the specialization.
         std::string nested;

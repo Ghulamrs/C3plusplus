@@ -512,6 +512,9 @@ public:
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
+    std::map<std::size_t, unsigned> valueUses_;     // a function template's read, by its key: what its body did with values (valueUse_)
+    const TemplateDecl *functionTemplateOf(const Specialization &sp) const;     // the declaration a specialization's body stands in
+    int packInSignature(const Type *t, std::size_t pack) const;     // 0 not named, 1 in `List<Ns...>` alone, -1 where the type cannot say
     bool foldUnder(syntax::NodeId id, const std::map<std::string, int> &params, const std::map<std::string, int> &consts,
                    int depth, long long *out) const;
     std::string dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -649,7 +652,7 @@ public:
     void putEntries(const ReadEntries &e);
     std::size_t outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key);
     // cx-m86p: why an out-of-line static data member's definition is not made from the class door, "" if it is.
-    std::string staticDataShape(const Specialization &sp, const TemplateDecl::OutOfLine &o, const std::string &tag, std::size_t *declEnd) const;
+    std::string staticDataShape(const Specialization &sp, const TemplateDecl::OutOfLine &o, const std::string &tag) const;
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)

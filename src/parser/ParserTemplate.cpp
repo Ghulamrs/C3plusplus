@@ -332,6 +332,7 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
     Qualifiers quals;
     const Type *base = specifiers(&sc, &quals);
     Declared d = declarator(base);
+    patternPlain_ = sc == StorageNone && !quals.isConstexpr && !quals.isInline && !quals.isThreadLocal && quals.alignAs == 0;
     // `R C::f(Row)`, `T Box<T>::sum(const Box &)`: past the qualifier the parameters are read in C's scope ([basic.lookup.unqual]/8).
     if (signatureClass_ == nullptr && !d.qualifier.empty())
         if (const Type *c = lookup_.findTypedef(d.qualifier) ? lookup_.findTypedef(d.qualifier) : lookup_.findTypedef(d.qualifier.substr(0, d.qualifier.rfind("::"))))
@@ -694,6 +695,16 @@ bool Parser::templateDeclaration() {
         ool.hasInit = sawInit || constructs;
         ool.pos = tokens_[decl.afterParams].pos;
         if (ool.isData && sawInit && tmpl_.substitute_) ool.init = dataInitRead(decl.params, decl.afterParams, at_);
+        if (ool.isData) {
+            ool.outer = decl.params;
+            ool.type = patternPlain_ ? fnPattern : nullptr;
+            ool.ownArguments = of->templateArgs().size() == decl.params.size();
+            for (std::size_t i = 0; ool.ownArguments && i < decl.params.size(); i++) {
+                const TemplateArg &a = of->templateArgs()[i];
+                ool.ownArguments = !a.isPack && (a.isType ? a.type == types_.templateParam(static_cast<int>(i))
+                                                          : a.isParam && a.paramIndex == static_cast<int>(i));
+            }
+        }
         owner->second.outOfLine.push_back(ool);
         if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
@@ -992,6 +1003,24 @@ void Parser::skipTemplateArguments() {
     }
 }
 
+// Whether template arguments just read hold a value over the read's parameters: a parameter, an expression of one, an expansion,
+// or - in the nodes made after `mark`, folded and dropped - a value-dependent name or a pack's size.
+bool Parser::argumentsOverValues(const std::vector<TemplateArg> &args, std::size_t mark) const {
+    if (!patternBody_) return false;
+    for (const TemplateArg &a : args) {
+        if (!a.isType && (a.isParam || a.dependentValue || a.expr != nullptr)) return true;
+        if (a.isPack && a.packIsValue && (a.expandsParam >= 0 || !a.packExprs.empty())) return true;
+        for (std::size_t k = 0; a.isPack && a.packIsValue && k < a.pack.size(); k++)
+            if (a.pack[k]->kind() == Kind::TemplateParam) return true;
+    }
+    for (std::size_t i = mark + 1; i <= syntaxTree_.size(); i++) {
+        const syntax::NodeId id(static_cast<std::uint32_t>(i));
+        if ((syntaxTree_.node(id).marks & syntax::ValueDependent) != 0) return true;
+        if (syntaxTree_.node(id).kind == syntax::Kind::Sizeof && syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0) return true;
+    }
+    return false;
+}
+
 // `<int, 3>` at a use, read against the parameter list it is for. A type parameter
 // takes a type-id and a non-type one a constant expression, so which is which is
 // decided by the template and never by the shape of what is written.
@@ -1284,6 +1313,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                               "call once the pack's arguments are written is not supported yet");
     takeClosingAngle();
     inTemplateArgs_ = wasInArgs;
+    if (argumentsOverValues(*args, argMark)) noteValueUse(ValueFolded);
     // The arguments are types and folded constants: their syntax is no part of the expression or declaration around them.
     syntaxTree_.drop(argMark, argFrom, tokens_[at_ - 1].pos);
 }
@@ -1514,6 +1544,7 @@ void Parser::bindPatternMember(std::size_t from, std::size_t end, std::size_t m,
         auto pk = t.kind == TokenKind::Ident ? packs_.find(t.text) : packs_.end();
         if (pk != packs_.end()) {
             const PackBinding &pb = pk->second;
+            if (pb.isValue && m < pb.types.size() && pb.types[m]->kind() == Kind::TemplateParam) noteValueUse(ValueExpanded);
             // **In a pattern the pack stands for itself** and has no m-th member to bind: a pattern over
             // it in a signature is what Itanium spells `XspmlT_Li2EE`, which is not written here. A read
             // reads the pattern once, the pack's name there its own parameter, no longer a pack.

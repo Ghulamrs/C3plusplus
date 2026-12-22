@@ -2018,6 +2018,13 @@ private:
     std::set<std::size_t> packCounted_;     // R3 3R-k: the name of each `sizeof...(name)` read, by token index
     std::set<std::uint32_t> packSized_;     // a read's `sizeof...(name)` nodes that counted the members of a read for the pack's length
     bool pendingPackSized_ = false;
+    bool patternPlain_ = false;     // readTemplateDeclaration's: its specifiers no storage class, constexpr, inline, thread_local or alignas
+    // What a function template's read met in its body: a value pack expanded over its stand-ins, and a stand-in's value (or a
+    // pack's size) folded where no node keeps it - a template argument, a bound. Kept by Templates::readDeclaration.
+    static const unsigned ValueExpanded = 1, ValueFolded = 2;
+    unsigned valueUse_ = 0;
+    void noteValueUse(unsigned use) { if (patternBody_ && !currentFunction_.empty()) valueUse_ |= use; }
+    bool argumentsOverValues(const std::vector<TemplateArg> &args, std::size_t mark) const;
     std::set<std::size_t> packExpanded_;     // 3R-k: a pack's name read as expanded, `X<Ts...>`, `(Ts &&... ts)`, `f(Ns...)`
     std::set<std::size_t> templateNamed_;     // 3R-k: a name read as a template-id's template, `C<T>`, or as a whole argument for one
     std::map<std::size_t, std::size_t> valueArgs_;     // 3R-k: a non-type template argument read, its first token to its `,` or `>`
