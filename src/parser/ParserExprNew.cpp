@@ -1119,13 +1119,7 @@ ExprPtr Parser::dynamicCastToVoid(ExprPtr v, const Type *to) {
 }
 
 ExprPtr Parser::dynamicCast(std::size_t pos) {
-    expect("<");
-    StorageClass sc;
-    const Type *to = specifiers(&sc);
-    to = declarator(to, true).type;
-    if (!atClosingAngle())
-        src_.fail(peek().pos, "expected '>' to close 'dynamic_cast<'");
-    takeClosingAngle();
+    const Type *to = namedCastType("dynamic_cast", pos);
     expect("(");
     ExprPtr v = expr();
     expect(")");

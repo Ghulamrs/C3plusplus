@@ -2711,6 +2711,7 @@ private:
     ExprPtr boundThis_;
     const Type *boundFn_ = nullptr;
     std::size_t boundAt_ = 0;
+    const Type *namedCastType(const char *word, std::size_t pos);
     ExprPtr staticCast(std::size_t pos);
     ExprPtr constCast(std::size_t pos);
     ExprPtr dynamicCast(std::size_t pos);
