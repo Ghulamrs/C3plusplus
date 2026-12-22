@@ -6319,3 +6319,19 @@ a correction); a made `T v` was typed int for a bool parameter (integral-constan
 the record and -check=typed alike); `decltype(t.x)` through `const T &` is the member's declared type, [dcl.type.simple]/4,
 fixed in the default path (template-subst-sfinaedecided's Microsoft names now cl's and clang's). Four .nonames (the
 emission family). cxw103g 39/3, cxw103h 36/6 (all mended), cxw103i 42/0 at the gated commit.
+
+**2026-12-23 - cx/w104 landed (cx stream): M8.6 rounds 19-30 and the review's mending plan, suite bodies replayed under
+-templates=subst 1,016 -> 865 (219 reasons), the same on x86_64-windows, x86_64-linux and tms6747**
+
+72 of the 865 come from twelve new cases of the mending plan; the older cases stand at 793. The plan's steps: value packs
+and static data shapes decided from the read; tools/replay-residue counts aliases of the token stream; tests/subst.sh writes
+only what falls, a raise wants SUBST_RAISE='<reason>' (tests/subst-record.sh); valid code main refused now compiles
+(named casts, const-only member template overloads, a member template calling itself, renamed parameters of static data and
+member functions, expansions over a read's whole pack, `>` inside parentheses); -check=typed compares sizeof(T) and
+sizeof...(Ns); M8-PLAN's last section says when the replay may be deleted.
+
+cxw104g 37/5 at b5426e96: four identical steps, ten new cases unnamed (nine refused by main, one a definition's order; no
+older case differs), and lldb, whose sessions gave no output on the Mac's first use after a restart, cause not found.
+cxw104h 10/0 at 9870e6af (tests/wave-expected.txt alone changed): the five steps again, lldb 5 of 5.
+Owed: renamed parameters of constructors, destructors and partial specializations' members; `static A many[N];` in a class;
+a mem-initialiser whose constructor takes a default argument; an out-of-line constructor template.
