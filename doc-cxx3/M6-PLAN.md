@@ -6308,3 +6308,14 @@ instance. Four new cases, each with clang's .expected. Mended at the gate: one b
 base), names .nonames for two cases (the C1/D1 emission family). cxw102g 30/12 (winride unreachable), cxw102h 40/2;
 names and winstruct were capped at 25 minutes under winride's load (Defender at 100% CPU) and ran in seven shards
 each on the gated tree: names 1,474 passed, 0 failed; win-structure 0 faults, 0 layout and 0 names differences.
+
+**2026-12-22 - cx/w103 landed (cx stream): M8.6 rounds 9-18, suite bodies replayed under -templates=subst 1,275 -> 1,016**
+(the same on x86_64-windows, x86_64-linux and tms6747). Rounds 9-18 (cx/m86i..r) make from the read: `this` arguments,
+SFINAE value trials, decltype over parameters/literals/sizeof/arithmetic, template template parameters, static data
+definitions with an integer or no initialiser (read from the tree by dataInitRead, compared by -check=templates), bool
+and enum non-type values. Mended at the pre-gate: 21 static data definitions round 16 had made by re-parsing their
+tokens in place went back to the replay site (replay-residue tokens 16 -> 15, at-jumps 15 -> 14; ceiling 997 -> 1018,
+a correction); a made `T v` was typed int for a bool parameter (integral-constant; Typer::madeValueType now answers for
+the record and -check=typed alike); `decltype(t.x)` through `const T &` is the member's declared type, [dcl.type.simple]/4,
+fixed in the default path (template-subst-sfinaedecided's Microsoft names now cl's and clang's). Four .nonames (the
+emission family). cxw103g 39/3, cxw103h 36/6 (all mended), cxw103i 42/0 at the gated commit.
