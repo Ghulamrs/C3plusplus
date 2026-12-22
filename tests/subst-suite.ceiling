@@ -38,6 +38,8 @@
 # reasons 211 -> 210 ("a 'meminit' in the body; no member or base of the bound class" emptied).
 # cx-m87a: a member template's value trial folded under its bound class and decided on the read's signature, 881 -> 861;
 # reasons 210 -> 211 (member value trials 25 -> 7; the formed ones' bodies made, two naming their own refusal).
-x86_64-windows 861 211
-x86_64-linux 861 211
-tms6747 861 211
+# cx-m87b: a free callee over a class or a reference ranked with ADL's set, a non-template callee's ellipsis and scalar
+# references taken as the read bound them, 861 -> 812; reasons 211 unchanged (`it++` of a class by value now replays).
+x86_64-windows 812 211
+x86_64-linux 812 211
+tms6747 812 211
