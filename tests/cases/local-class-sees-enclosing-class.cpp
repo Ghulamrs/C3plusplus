@@ -1,5 +1,5 @@
 // [basic.lookup.unqual]/8: a name in a member of a local class is looked up in the class, the enclosing block,
-// then the enclosing member function's class - so 'twice' is A::twice. cxx3 says it was not declared (M2.12p).
+// then the enclosing member function's class - so 'twice' is A::twice (tests/open's until cx-m87g).
 extern "C" int printf(const char *, ...);
 class A {
 public:

@@ -3310,6 +3310,7 @@ Parser::Declared Parser::declarator(const Type *base, bool nameOptional,
     skipAttributes();
     // `int D::modes_[Count]`: the bound after a class's declarator-id is in its scope.
     const Type *declaredIn = qualifier.empty() ? nullptr : lookup_.findTypedef(qualifier);
+    if (outsideBound_ != nullptr && declaredIn != nullptr) hideOutside(declaredIn);
     const Type *t;
     // cx-m87e: `[3]` or `[N]` asks nothing of the class, and is read here.
     const bool plainBound = peek().is("[") && peekAt(2).is("]") && !peekAt(3).is("[") && (peekAt(1).kind == TokenKind::Num || nonTypePatternParams_.count(peekAt(1).text) != 0);

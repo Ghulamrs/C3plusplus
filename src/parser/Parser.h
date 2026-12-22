@@ -336,6 +336,17 @@ private:
         ~BoundParams() { p->tmpl_.unbindTemplateParameters(undo); }
         void unbindNow() { p->tmpl_.unbindTemplateParameters(undo); undo.clear(); }
     };
+    // The names `bound` a definition outside the class template of key `of` gives its parameters, from its first token to its
+    // declarator-id, where hideOutside takes out those a member of the class hides ([temp.local]/7).
+    struct OutsideNames {
+        Parser *p; BoundParams *wasBound; std::string wasOf;
+        OutsideNames(Parser *parser, BoundParams *bound, const std::string &of)
+            : p(parser), wasBound(parser->outsideBound_), wasOf(parser->outsideOf_) { p->outsideBound_ = bound, p->outsideOf_ = of; }
+        ~OutsideNames() { p->outsideBound_ = wasBound, p->outsideOf_ = wasOf; }
+    };
+    BoundParams *outsideBound_ = nullptr;
+    std::string outsideOf_;
+    void hideOutside(const Type *cls);
     // An argument's type as a parameter sees it.
     const Type *decayedArgument(const Type *a) const;
     // ---- WS-E1 (review 2026-10-08): forwarding references, F30, F31, F34, alias templates ----
