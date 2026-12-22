@@ -462,6 +462,7 @@ public:
                                     std::size_t *chosen, const Type **full);     // why such a `f(t)` replays, or empty (R5-c step 12)
     int bodyThis_ = -1;     // the made member body's `this`: 1 const, 0 not, -1 no member body (R5-c step 12)
     const Type *bodyOwner_ = nullptr;     // an ordinary class whose member template's body is made (madeMemberTemplate)
+    const Type *bodyNested_ = nullptr;     // the made nested class whose member's body memberShape makes (cx-m86z)
     const std::vector<TemplateParam> *ownParams_ = nullptr;     // its own parameters, for memberShape's values (cx-m86r)
     std::string valueCast(syntax::NodeId id, const Substituted &s,
                           const std::map<std::uint32_t, std::size_t> *calls = nullptr);     // why a cast to no reference replays, or empty

@@ -1009,7 +1009,10 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     arrowsHeld_ = &made.arrows, enumeratorsHeld_ = &made.enumerators, plainsHeld_ = &made.plains;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
+    const Type *const outerNested = bodyNested_;     // a function's body is no nested class's member
+    bodyNested_ = nullptr;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
+    bodyNested_ = outerNested;
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
@@ -5166,7 +5169,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::vector<std::string> conditionals;    // R5-g: each `?:` made, by its shape, counted once the body passes
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
     const Type *const madeClass = madeIn(s.from, s.to);
-    const Type *const initClass = madeClass != nullptr ? madeClass : bodyOwner_;     // a mem-initializer's: an ordinary class's member template's is its own
+    // a mem-initializer's: a made nested class's member's is that class; an ordinary class's member template's is its own
+    const Type *const initClass = bodyNested_ != nullptr ? bodyNested_ : madeClass != nullptr ? madeClass : bodyOwner_;
     const auto staticOfBound = [&](syntax::NodeId call) {
         const std::string &f = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
         return madeClass != nullptr && madeClass->isStructOrUnion() && p_.syntaxTree_.node(p_.syntaxTree_.child(call, 0)).kind == Kind::Name &&
@@ -12695,7 +12699,10 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators, plainsHeld_ = &made->plains;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
+    const Type *const ownClass = p_.lookup_.findTypedef(body.tag), *const outerNested = bodyNested_;     // a nested class's member: its own made class
+    bodyNested_ = ownClass != nullptr && ownClass->isStructOrUnion() && ownClass->enclosing() != nullptr && ownClass != madeIn(s.from, s.to) ? ownClass : nullptr;
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
+    bodyNested_ = outerNested;
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);
