@@ -1,0 +1,2 @@
+x86_64-linux  clang 19 spells the pack of a non-type parameter `TpTn`, which cxx1, cl and earlier clangs do not (tests/open/names-register.txt, "Clang 19, not cxx1") - 1 function, <_Z5twiceIJEEiv >_Z5twiceITpTniJEEiv.
+arm64-darwin  clang 19 spells the pack of a non-type parameter `TpTn`, which cxx1, cl and earlier clangs do not (tests/open/names-register.txt, "Clang 19, not cxx1") - 1 function, <__Z5twiceIJEEiv >__Z5twiceITpTniJEEiv.

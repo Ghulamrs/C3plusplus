@@ -1,0 +1,2 @@
+x86_64-linux  cxx1 emits the C1 form of a constructor beside the C2, where clang emits those it calls: the difference implicit-move.nonames records (1 name, `_ZN4HeldIJLi5ELi0EEEC1Ev`): emission, not spelling (tests/open/names-register.txt, "Emission, not names").
+arm64-darwin  cxx1 emits `__Unwind_Resume` and clang does not, on this target only: the landing pad of `new Pt(..)` in made, which frees the storage if the constructor throws - clang -target arm64-apple-darwin writes no exception table for this file, x86_64-linux's clang has the same pad: emission, not spelling.
