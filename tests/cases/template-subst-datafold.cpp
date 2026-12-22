@@ -41,7 +41,7 @@ template <class T> T Outer<T>::In::Deep::count = T(4) + 1;
 template <class T> int Outer<T>::In::Deep::size = sizeof(T);
 
 #define SHOW(X) \
-    printf("%d %d %d %d %d\n", (int)X::zero, (int)X::two, (int)X::sum, (int)X::fixed, X::size); \
+    printf("%d %d %d %d %d\n", (int)X::zero, (int)X::two, (int)X::sum, (int)*&X::fixed, X::size); \
     printf("%g %g %g %d\n", X::half, X::tenth, X::neg, X::none == 0); \
     printf("%d %d %d %d %d\n", (int)X::some[0], (int)X::some[1], X::three[0], X::three[1], X::three[2]); \
     printf("%d %g %d %g\n", X::pod.a, X::pod.b, (int)X::wraps, (double)X::quotient)
