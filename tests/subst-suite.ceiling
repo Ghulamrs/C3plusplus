@@ -42,6 +42,8 @@
 # references taken as the read bound them, 861 -> 812; reasons 211 unchanged (`it++` of a class by value now replays).
 # cx-m87c: a dependent-name call ranked with ADL's set over a call not yet chosen (`sink(std::forward<T>(x))`) held for
 # castsAfter, 812 -> 803; reasons 211 unchanged.
-x86_64-windows 803 211
-x86_64-linux 803 211
-tms6747 803 211
+# cx-m87d: `It<T> i;` of a class whose default constructor is trivial builds nothing (ownedLocal), 803 -> 774; reasons
+# 211 -> 209 ("a class local over the parameters of a class with no constructor of its own" emptied, 29 bodies made).
+x86_64-windows 774 209
+x86_64-linux 774 209
+tms6747 774 209
