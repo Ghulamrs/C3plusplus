@@ -2508,6 +2508,19 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     return l != p_.localBuilt_.end() && l->second.defaulted ? "the read's constructor with default arguments" : std::string();
 }
 
+// [class.ctor]/5: no constructor, destructor, vptr or member initialiser of its own, each base and member the same or a scalar.
+bool Templates::defaultInitNothing(const Type *cls) const {
+    if (!cls->isStructOrUnion() || !cls->isComplete() || p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) != nullptr ||
+        p_.destructorOf(cls) != nullptr || cls->polymorphic() || cls->hasVirtualBase() || p_.hasMemberInitialiser(cls->tag()))
+        return false;
+    for (const Type::BaseSpec &b : cls->bases()) if (!defaultInitNothing(b.type->unqualified())) return false;
+    for (const Member &m : cls->members()) {
+        const Type *e = m.type != nullptr && !m.type->isReference() ? m.type->innermostElement() : nullptr;
+        if (e == nullptr || e->isConst() || (!e->isScalar() && !defaultInitNothing(e->unqualified()))) return false;
+    }
+    return true;
+}
+
 // R5-e: the constructor that builds such a local from its declarator's values typed under the binding, as constructorFor chooses.
 std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
     const Type *cls = need(s, p_.declaredTypes_.at(var.v)).type->unqualified();
@@ -2545,8 +2558,8 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
         for (std::size_t q = 0; copies && q < argTypes.size(); q++)
             if (argTypes[q]->isReference() && argTypes[q]->referent()->unqualified()->isStructOrUnion())
                 copies = argumentSlotRead(p_.syntaxTree_.child(var, static_cast<std::uint32_t>(q)));
-        const bool empty = argTypes.empty() && p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag())) == nullptr && cls->members().empty() &&
-                           cls->bases().empty() && !cls->polymorphic() && !cls->hasDestructor();     // `C c;` of a comparator with no member: nothing built
+        // `C c;` of a comparator with no member, or `It<T> i;` of a class whose default constructor is trivial: nothing built
+        const bool empty = argTypes.empty() && defaultInitNothing(cls);
         if (!empty && (f = constCopy(cls, argTypes)) == nullptr &&     // `T keep(v)` of a const lvalue: its copy constructor, no template's trial
             !(why = constructorFor(cls, argTypes, "a class local over the parameters", &f, Ranking::over(&zeros).withLosersBuilt().withTemplatesMade(made).withCopies(copies))).empty())
             return why;

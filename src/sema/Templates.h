@@ -855,6 +855,7 @@ public:
     const Type *memberTypeCalled(syntax::NodeId callee, const Substituted &s);     // R5-e: the member type a callee names, or null
     const Type *temporarySignature(std::size_t f) const;     // R5-e: constructor `f`'s function type, `this` first
     std::string ownedShape(syntax::NodeId var, const Type *cls, bool array, bool param) const;     // R5-e: a class local over the parameters
+    bool defaultInitNothing(const Type *cls) const;     // [dcl.init]/12: `C c;` of a class whose default constructor is trivial
     std::string ownedLocal(syntax::NodeId var, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     bool movedMember(syntax::NodeId init, const Type *mc, const Substituted &s) const;     // `: m(static_cast<M &&>(x))`
     std::string movedConstructor(const Type *mc, const Signature **chosen);     // the constructor that xvalue builds it by
