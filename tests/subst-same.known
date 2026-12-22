@@ -17,8 +17,6 @@ g3-b0286b84-min-1 | the same results; the default mode builds make's returned te
 g3-b10d09d9-1 | the same results; the default mode builds make_pair's returned temporary and moves it out, where the substitution builds it in place: an elision [class.copy]/31 allows either way
 g3-b10d09d9-2 | at -O2 only: the same functions, optimized apart
 g3-b10d09d9-min-1 | the same results; the default mode builds make_pair's returned temporary and moves it out, where the substitution builds it in place: an elision [class.copy]/31 allows either way
-g3-c06f2f45-1 | older than R5: new T(a) chooses another constructor under substitution
-g3-c06f2f45-min-1 | older than R5: new T(a) chooses another constructor under substitution
 g3-d39c126f-1 | the default mode emits three duration_cast specializations no code calls; the substitution emits none
 g3-d39c126f-2 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g3-d39c126f-min-1 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
