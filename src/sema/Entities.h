@@ -344,6 +344,12 @@ struct TemplateDecl {
         bool memberTemplate = false;
         std::vector<TemplateParam> outer, own;
         std::size_t ownAfter = 0;
+        // Its qualifier the class's parameters in order, one of them under another name than `params`, the class's, give it.
+        bool renames(const std::vector<TemplateParam> &params) const {
+            bool other = false;
+            for (std::size_t i = 0; ownArguments && outer.size() == params.size() && i < params.size(); i++) other = other || outer[i].name != params[i].name;
+            return other;
+        }
     };
     std::vector<OutOfLine> outOfLine;
 

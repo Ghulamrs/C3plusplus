@@ -9255,7 +9255,12 @@ void Templates::instantiatePending() {
 
             std::vector<Shadow> undo;
             const DoorAt bodyDoor(this, sp.isClass ? "member body" : "function body");
-            bindTemplateParameters(sp.params, sp.binding, sp.values, sp.packs, &undo);
+            const auto bindAs = [&](const std::vector<TemplateParam> &names) {
+                unbindTemplateParameters(undo);
+                undo.clear();
+                bindTemplateParameters(names, sp.binding, sp.values, sp.packs, &undo);
+            };
+            bindAs(sp.params);
             const std::string wasKey = p_.instantiationKey_;
             const std::string wasOf = p_.instantiationOf_;
             const std::string wasDisplay = p_.instantiationDisplay_;
@@ -9299,9 +9304,14 @@ void Templates::instantiatePending() {
                     const TemplateDecl::OutOfLine &o = templates_[sp.name].outOfLine[outsideNow[k]];
                     const bool made = madeData.count(outsideNow[k]) != 0;
                     if (!made || checkBodies_) {     // the replay, or under -check=templates the one held against the made
+                        // `template <class U> U S<U>::n = 4;`: the definition's own names for the class's parameters ([temp.mem.class]/1)
+                        const bool renamed = o.renames(sp.params);
+                        const std::vector<TemplateParam> own = o.outer;
+                        if (renamed) bindAs(own);
                         p_.at_ = o.start;
                         reentered("jump: a member defined out of line");
                         p_.topLevel(*p_.current_);
+                        if (renamed) bindAs(sp.params);
                     }
                     // A data definition made: the class door's member type, defined by the path a replay reaches.
                     if (made) {

@@ -695,18 +695,17 @@ bool Parser::templateDeclaration() {
         ool.hasInit = sawInit || constructs;
         ool.pos = tokens_[decl.afterParams].pos;
         if (ool.isData && sawInit && tmpl_.substitute_) ool.init = dataInitRead(decl.params, decl.afterParams, at_);
-        if (ool.isData) {
-            ool.outer = decl.params;
-            ool.type = patternPlain_ ? fnPattern : nullptr;
-            ool.ownArguments = of->templateArgs().size() == decl.params.size();
-            for (std::size_t i = 0; ool.ownArguments && i < decl.params.size(); i++) {
-                const TemplateArg &a = of->templateArgs()[i];
-                ool.ownArguments = !a.isPack && (a.isType ? a.type == types_.templateParam(static_cast<int>(i))
-                                                          : a.isParam && a.paramIndex == static_cast<int>(i));
-            }
+        ool.outer = decl.params;
+        ool.type = ool.isData && patternPlain_ ? fnPattern : nullptr;
+        ool.ownArguments = of->templateArgs().size() == decl.params.size();
+        for (std::size_t i = 0; ool.ownArguments && i < decl.params.size(); i++) {
+            const TemplateArg &a = of->templateArgs()[i];
+            ool.ownArguments = !a.isPack && (a.isType ? a.type == types_.templateParam(static_cast<int>(i))
+                                                      : a.isParam && a.paramIndex == static_cast<int>(i));
         }
         owner->second.outOfLine.push_back(ool);
-        if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
+        // The class door's read binds the class's own names: a function defined under others is replayed under them.
+        if (!ool.isData && owner->second.defined && !ool.renames(owner->second.params)) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
     }
 
