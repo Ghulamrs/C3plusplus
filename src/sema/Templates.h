@@ -896,6 +896,7 @@ private:
     Parser &p_;
     // An instantiation made, keyed by the template's own position and its arguments.
     std::map<std::string, std::size_t> memberTemplateMade_;
+    std::map<std::string, std::size_t> memberTemplateMaking_;     // being replayed: the function count each began at
     struct Owed { std::vector<const Type *> binding; std::vector<long long> values; std::vector<TemplateArg> args; std::size_t pos; };
     std::map<std::string, std::vector<Owed> > owedBodies_;   // by the declaration's "<owner>::<name>@<declaredAt>"
     // R5 step 3: a formed member trial's specialization, declared from its substituted signature at `at`, its body owed.

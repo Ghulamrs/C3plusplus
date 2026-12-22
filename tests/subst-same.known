@@ -1,8 +1,6 @@
 # Sources whose code under -templates=subst is not the default mode's, or that one mode alone refuses: tests/subst.sh same
 # holds the set to exactly these. A line goes when its difference is mended; none is added without its reason.
 algorithm-upper-bound | at -O2 for Windows only: the same functions, optimized apart
-g1-d5bb500d-1 | older than R5: refused in the default mode only; the substitution prints a wrong count, the older fault of a member template overloaded on const alone, which both modes choose for a plain object as for a const one
-g1-d5bb500d-min-4 | older than R5: refused in the default mode only
 g1-f54f6091-3 | older than R5: the default mode emits no main for this program
 g1-f54f6091-min-3 | older than R5: the default mode emits no main for this program
 g2-1269674b-2 | the same results; one mode emits an unwind table for a function with no landing pad, the other none

@@ -13022,6 +13022,11 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
     const std::string made = key + "@" + std::to_string(mt.declaredAt != 0 ? mt.declaredAt : mt.afterParams);
     if (memberTemplateMade_.count(made) != 0) return &p_.lookup_.functions_[memberTemplateMade_[made]];
     const std::size_t before = p_.lookup_.functions_.size();
+    // Asked for again inside its own body (`rec(n - 1)`): the declaration that replay registered, as an ordinary function's is.
+    const std::map<std::string, std::size_t>::const_iterator inside = memberTemplateMaking_.find(made);
+    const std::vector<std::size_t> *const begun = inside != memberTemplateMaking_.end() ? p_.lookup_.overloadsOf(key) : nullptr;
+    for (std::size_t i = 0; begun != nullptr && i < begun->size(); i++)
+        if ((*begun)[i] >= inside->second) return &p_.lookup_.functions_[(*begun)[i]];
     const Parser::ReplayUses replayed(&p_);
     for (std::size_t i = 0; i < binding.size(); i++)     // over a pattern's parameter, it is the pattern's still
         if (binding[i] != nullptr && p_.dependentType(binding[i])) p_.patternUses_ = replayed.was;
@@ -13072,7 +13077,11 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
                                  : mt.classParams.empty() ? "one layer, a body read" : "two layers, a body read");
     memberTemplateWhy_.clear();
     const std::size_t bodiesFrom = p_.syntaxTree_.size();
-    replayMemberTemplate(mt, display, key, args, patternFn, declOnly);
+    {
+        struct MakingBack { std::map<std::string, std::size_t> *of; const std::string *key; ~MakingBack() { of->erase(*key); } } makingBack = { &memberTemplateMaking_, &made };
+        memberTemplateMaking_[made] = before;
+        replayMemberTemplate(mt, display, key, args, patternFn, declOnly);
+    }
     holdBodies(bodiesFrom);
     bound.unbindNow();
 
