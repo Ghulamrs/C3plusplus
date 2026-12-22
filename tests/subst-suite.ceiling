@@ -31,6 +31,9 @@
 # 910; reasons 207 -> 208 (packs by name 46 -> 16; 17 under "a value pack named other than in `sizeof...`", readArity's owed).
 # cx-m86x: an int value pack expanded in a function's body (`f(Ns...)`, `{Ns...}`) made from readArity's read for its
 # length, a stand-in per member, 910 -> 904; reasons 208 -> 209 (value packs in a body 17 -> 6; a template argument's stays).
-x86_64-windows 904 209
-x86_64-linux 904 209
-tms6747 904 209
+# cx-m86y: a read's nested class in a member body is the one made in the made enclosing class (nestedMade), 904 -> 894;
+# reasons 209 -> 211 (the lumped local-class line split; its 29 bodies made or now naming the next refusal, 13 a meminit);
+# 2 bodies replay again: `Sum<(Ns * 2)...>` refused as cx-m86x meant (it was taken and printed 6 for 12).
+x86_64-windows 894 211
+x86_64-linux 894 211
+tms6747 894 211
