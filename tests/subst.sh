@@ -13,12 +13,13 @@
 #      alike, or the same code up to the order of functions; tests/subst-same.known names each exception with its reason.
 # **The ceiling** (M8.1 commit 5's first condition): a body a read declines is a refusal by name, and bodies and self
 # hold each door's count by reason under tests/subst-cases.ceiling and tests/subst-self.ceiling - a reason not recorded
-# or a count above its record fails; a count below asks for the record again (SUBST_RECORD=1 writes both).
+# or a count above its record fails; a count below asks for the record again. How a record is written: hold(), below.
 # It fails on any failed case or a probe that does not count as recorded.
 #   8. check: -check=templates under the switch over every case, both ABIs: each line that says a made body, frame or shell
-#      differs from its replay, or that the check failed, is one tests/subst-check.known records, a count a case and target.
+#      differs from its replay, or that the check failed, is one tests/subst-check.known records, a count a case and target,
+#      with its reason. tests/subst-record.sh tests how all six records are written, with no compiler.
 #   9. suite: the suite's bodies made by replay under the switch and their distinct reasons, for each target that
-#      tests/subst-suite.ceiling names: a count there only goes down.
+#      tests/subst-suite.ceiling holds: a count there only goes down.
 #   tests/subst.sh [run|typed|census|bodies|self|fallbacks|same|check|suite]...   (all nine by default)
 cd "$(dirname "$0")/.."
 CXX1="${CXX1:-./cxx3.exe}"
@@ -27,12 +28,66 @@ OUT=tests/out-subst
 export CXX1 OUT
 steps="${*:-run typed census bodies self fallbacks same check suite}"
 bad=0
+if [ -n "${SUBST_RAISE+set}" ]; then
+    case "$#:$1" in 1:census|1:bodies|1:self|1:fallbacks|1:check|1:suite) ;; *) echo "subst.sh: SUBST_RAISE raises one step's record: name that step alone"; exit 2 ;; esac
+    [ -n "$SUBST_RECORD" ] && [ "$(printf '%s\n' "$SUBST_RAISE" | wc -w)" -ge 3 ] || {
+        echo "subst.sh: SUBST_RAISE stands beside SUBST_RECORD=1 and says why the count rises, in three words or more"; exit 2; }
+    SUBST_RAISE=$(printf '%s' "$SUBST_RAISE" | tr '\r\n' '  '); export SUBST_RAISE
+fi
+TODAY=$(TZ=PKT-5 date +%Y-%m-%d); export TODAY
 mkdir -p "$OUT"
+# **The records' rule, here alone**: a count only goes down (a door's read only up), and a row the record lacks is a raise.
+# SUBST_RECORD=1 writes what fell or went; one raise refuses the whole file, unless SUBST_RAISE='<reason>' stands beside it for
+# that one step - then each raise is a "# raised <date>: <what>: <old> -> <new> | <reason>" line of the record.
+sound=1     # a step sets 0 where its measure is broken: hold() then writes nothing
+# hold <name> <record> <rows now> [a name for each number of a row]
+hold() {
+    name=$1; rec=$2; now=$3; verdict=$OUT/$1.hold; was=$rec; write=
+    [ -f "$rec" ] || was=/dev/null
+    awk -v cols="$4" '
+        function put(key, value, up) { if (!(key in dir)) { dir[key] = up; order[++k] = key } if (side == 1) old[key] = value + 0; else cur[key] = value + 0 }
+        BEGIN { split(cols, col, " ") }
+        { sub(/\r$/, "") }
+        /^#/ || NF == 0 { next }
+        $1 ~ /^[0-9]+$/ { n = $1; sub(/^ *[0-9]+ */, ""); put($0, n, 0); next }
+        $1 == "door" { for (i = 3; i <= NF; i++) { split($i, kv, "="); if (kv[1] != "bodies") put("door " $2 " " kv[1], kv[2], kv[1] == "read") } next }
+        $1 == "shape" { put($0, 1, 0); next }
+        { sub(/ \|.*/, ""); key = ""; c = 0; m = split($0, w, " ")
+          for (i = 1; i <= m; i++) if (w[i] ~ /^[0-9]+$/) { c++; put(key (c in col ? " " col[c] : ""), w[i], 0) } else key = key (key == "" ? "" : " ") w[i] }
+        END { for (i = 1; i <= k; i++) { key = order[i]; up = dir[key]
+                  a = "none"; b = "none"; if (key in old) a = old[key]; if (key in cur) b = cur[key]
+                  if (a == b || (a == "none" && key ~ /^door .* (unread|shape)$/ && b == 0)) continue
+                  worse = a == "none" ? 1 : b == "none" ? up : up ? b < a : b > a
+                  print (worse ? "worse " : "better ") key ": " a " -> " b } }' side=1 "$was" side=2 "$now" > "$verdict"
+    worse=$(grep -c '^worse ' "$verdict"); better=$(grep -c '^better ' "$verdict")
+    if [ -n "$SUBST_RECORD" ] && [ "$sound" -ne 1 ]; then
+        echo "FAIL $name: the measure is not whole: $rec is left as it was"; bad=$((bad + 1))
+    elif [ -n "$SUBST_RECORD" ] && [ $((worse + better)) -gt 0 ]; then
+        [ "$worse" -gt 0 ] && [ -z "$SUBST_RAISE" ] || write=1
+    fi
+    if [ -n "$write" ]; then
+        { grep '^#' "$was"
+          awk '/^worse / { sub(/^worse /, ""); print "# raised " ENVIRON["TODAY"] ": " $0 " | " ENVIRON["SUBST_RAISE"] }' "$verdict"
+          if [ "$name" = check ]; then     # a row keeps its reason, and a new one takes the raise's
+              awk '{ sub(/\r$/, ""); key = $1 " " $2 } side == 1 { if (!/^#/ && (i = index($0, " | "))) why[key] = substr($0, i + 3); next }
+                   { print $0 " | " (key in why ? why[key] : ENVIRON["SUBST_RAISE"]) }' side=1 "$was" side=2 "$now"
+          else cat "$now"; fi; } > "$rec.new" && mv "$rec.new" "$rec" || { echo "FAIL $name: $rec could not be written"; bad=$((bad + 1)); }
+        sed -n 's/^worse /    raised: /p; s/^better /    written: /p' "$verdict"
+    else
+        sed -n "s/^worse /FAIL $name: /p" "$verdict"; bad=$((bad + worse))
+        if [ "$name" = check ]; then sed -n "s/^better /FAIL $name: below its record: /p" "$verdict"; bad=$((bad + better))
+        elif [ "$better" -gt 0 ]; then echo "    $better counts are better than the record: record again (SUBST_RECORD=1, that step)"; fi
+        [ "$worse" -eq 0 ] || echo "    $rec holds as it was: a raise is written by SUBST_RECORD=1 SUBST_RAISE='<reason>' sh tests/subst.sh <that step alone>"
+    fi
+    [ -z "$SUBST_RAISE" ] || [ "$worse" -gt 0 ] || echo "    SUBST_RAISE is given and nothing rose: no raise is written"
+    echo "subst.sh record $name: $worse worse, $better better; $(grep -c '^# raised ' "$rec" 2>/dev/null) raises in $rec"
+    sound=1
+}
 # ceiling <corpus> <suffix>: from $OUT/*.<suffix>, the unread bodies ("count door | reason"), each door's sums ("door <name>
 # bodies= read= unread= shape=") and each read whose tree differs in shape from its replay ("shape <file:line:col>"), against
-# the record: a reason new or above its count, a door's read below or shape above its record, or a new shape fails (M8rev M3).
+# the record (M8rev M3).
 ceiling() {
-    rec=tests/subst-$1.ceiling; now=$OUT/$1.unread
+    rec=tests/subst-$1.ceiling; now=$OUT/$1.unread; old=$rec; [ -f "$rec" ] || old=/dev/null
     { cat "$OUT"/*."$2" | tr -d '\r' | sed -n 's/^-check=templates unread\([^(]*\)(\([0-9]*\)): /\2 \1| /p' |
           awk '{n=$1; $1=""; s[$0]+=n} END {for (k in s) printf "%d%s\n", s[k], k}' | LC_ALL=C sort -t' ' -k2
       cat "$OUT"/*."$2" | tr -d '\r' | sed -n 's/^-check=templates declarations: functions=/door functions bodies=/p
@@ -41,29 +96,10 @@ ceiling() {
                END {for (i = 1; i <= k; i++) printf "door %s bodies=%d read=%d unread=%d shape=%d\n", d[i], v[d[i], "bodies"], v[d[i], "read"], v[d[i], "unread"], v[d[i], "shape"]}' | LC_ALL=C sort
       cat "$OUT"/*."$2" | tr -d '\r' | sed -n 's|^-check=templates declaration shape: \(.*[/\\]\)\{0,1\}\([^/\\ ]*:[0-9]*:[0-9]*\)$|shape \2|p' | LC_ALL=C sort -u
     } > "$now"
-    [ -z "$SUBST_RECORD" ] || cp "$now" "$rec"
-    [ -f "$rec" ] || { echo "FAIL $1: no $rec (SUBST_RECORD=1 writes it)"; bad=$((bad + 1)); return; }
-    awk -v corpus="$1" -v rec="$rec" '
-        function field(line, name,   i, kv, w) { split(line, w, " "); for (i in w) if (split(w[i], kv, "=") == 2 && kv[1] == name) return kv[2] + 0; return 0 }
-        FILENAME == rec && $1 == "door" { door[$2] = $0; next }
-        FILENAME == rec && $1 == "shape" { shape[$2] = 1; ns++; next }
-        FILENAME == rec { n = $1; $1 = ""; c[$0] = n; ct += n; nr++; next }
-        $1 == "door" { sd[$2] = 1
-          if (!($2 in door)) { printf "FAIL %s: a door the ceiling does not record: %s\n", corpus, $0; f++; next }
-          if (field($0, "read") < field(door[$2], "read")) { printf "FAIL %s: door %s read %d, below the floor of %d\n", corpus, $2, field($0, "read"), field(door[$2], "read"); f++ }
-          else if (field($0, "read") > field(door[$2], "read")) low++
-          if (field($0, "shape") > field(door[$2], "shape")) { printf "FAIL %s: door %s shape %d, above the record of %d\n", corpus, $2, field($0, "shape"), field(door[$2], "shape"); f++ }
-          next }
-        $1 == "shape" { if (!($2 in shape)) { printf "FAIL %s: a read differs in shape from its replay at %s, not recorded\n", corpus, $2; f++ } else nsn++; next }
-        { n = $1; $1 = ""; seen[$0] = 1; t += n
-          if (!($0 in c)) { printf "FAIL %s: a reason the ceiling does not record (%d):%s\n", corpus, n, $0; f++ }
-          else if (n > c[$0]) { printf "FAIL %s: %d above the ceiling of %d:%s\n", corpus, n, c[$0], $0; f++ }
-          else if (n < c[$0]) low++ }
-        END { for (k in c) if (!(k in seen)) low++
-              for (k in door) if (!(k in sd)) { if (field(door[k], "read") > 0) { printf "FAIL %s: door %s read nothing, below the floor of %d\n", corpus, k, field(door[k], "read"); f++ } }
-              printf "subst.sh ceiling %s: %d unread under a ceiling of %d in %d reasons; %d shapes of %d recorded\n", corpus, t, ct, nr, nsn, ns
-              if (low) printf "    %d counts are below the record (or read above it): record again (SUBST_RECORD=1 sh tests/subst.sh bodies self)\n", low
-              exit f != 0 }' "$rec" "$now" || bad=$((bad + 1))
+    [ -s "$now" ] || sound=0
+    awk -v corpus="$1" '/^#/ { next } $1 == "door" { next } $1 == "shape" { ns[side]++; next } { t[side] += $1; nr[side]++ }
+        END { printf "subst.sh ceiling %s: %d unread under a ceiling of %d in %d reasons; %d shapes, %d recorded\n", corpus, t[2], t[1], nr[1], ns[2], ns[1] }' side=1 "$old" side=2 "$now"
+    hold "$1" "$rec" "$now"
 }
 for step in $steps; do case "$step" in
 run|typed)
@@ -89,14 +125,10 @@ census)
     # whole in the default mode because their trial failed, each under tests/subst-net.ceiling; neither count rises.
     net="outside $(cat "$OUT"/*.census | tr -d '\r' | sed -n 's/^-check=templates replay (\([0-9]*\)): .*its made body is outside the lowering$/\1/p' | awk '{s += $1} END {print s + 0}')
 whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
-    [ -z "$SUBST_RECORD" ] || echo "$net" > tests/subst-net.ceiling
+    echo "$net" > "$OUT/net.now"
+    [ "$(cat "$OUT"/*.census | grep -c '^template-census:')" -gt 0 ] || sound=0
     echo "subst.sh net: $(echo $net)"
-    echo "$net" | while read what n; do
-        rec=$(sed -n "s/^$what //p" tests/subst-net.ceiling)
-        [ "$n" -le "${rec:--1}" ] || echo "FAIL net: $what $n above the ceiling of ${rec:-none}"
-        [ "$n" -ge "${rec:-0}" ] || echo "    $what $n is below the ceiling of $rec: record again (SUBST_RECORD=1 sh tests/subst.sh census)"
-    done > "$OUT/net.verdict"
-    cat "$OUT/net.verdict"; bad=$((bad + $(grep -c '^FAIL' "$OUT/net.verdict")))
+    hold net tests/subst-net.ceiling "$OUT/net.now"
     # Every function body the replay makes says why: in each unit the function door's reasons sum to its functions=.
     for f in "$OUT"/*.census; do
         tr -d '\r' < "$f" | awk -v u="$(basename "$f" .census)" '
@@ -425,7 +457,7 @@ bodies)
         [ -f "$b.notarget" ] && grep -q "^$host\b" "$b.notarget" && continue; echo "$(basename "$b")"; done > "$OUT/units"
     for b in $(cat "$OUT/units"); do grep -qs '^-check=templates: bodies=' "$OUT/$b.bodies" || echo "    no count: $b"; done > "$OUT/uncounted"
     echo "subst.sh bodies: $(($(wc -l < "$OUT/units") - $(wc -l < "$OUT/uncounted"))) of $(wc -l < "$OUT/units" | tr -d ' ') cases this target compiles reached the count"
-    [ -s "$OUT/uncounted" ] && { head -10 "$OUT/uncounted"; bad=$((bad + 1)); }
+    [ -s "$OUT/uncounted" ] && { head -10 "$OUT/uncounted"; bad=$((bad + 1)); sound=0; }
     cat "$OUT"/*.bodies | grep '^-check=templates: bodies=' | tr ' ' '\n' | grep = | tr '=' ' ' |
         awk -v units="$(cat "$OUT"/*.bodies | grep -c '^-check=templates: bodies=')" '{s[$1]+=$2} END {printf "subst.sh bodies: %d replayed over %d units: %d first reads, %d the same as the first, %d differ in text alone, %d differ in shape\n", s["bodies"], units, s["held"], s["same"], s["text"], s["shape"]}'
     echo "    $(cat "$OUT"/*.bodies | grep -c '^-check=templates shape: ') bodies whose replays differ in shape, in $(grep -l '^-check=templates shape: ' "$OUT"/*.bodies | wc -l | tr -d ' ') units"
@@ -441,7 +473,7 @@ self)
     echo "$srcs" | xargs -P "$JOBS" -n 1 sh -c '$CXX1 -nologo -check=templates -S -I src -DCXX1_INCLUDE_DIR="\"$W/lib\"" -DCXX1_CXX_INCLUDE_DIR="\"$W/include\"" "$0" -o "$OUT/self.$$.s" > "$OUT/$(basename "$0" .cpp).selfbodies" 2> /dev/null; rm -f "$OUT/self.$$.s"'
     n=$(echo "$srcs" | wc -l | tr -d ' '); got=$(cat "$OUT"/*.selfbodies | grep -c '^-check=templates: bodies=')
     echo "subst.sh self: $got of $n sources reached the count"
-    [ "$got" -eq "$n" ] || bad=$((bad + 1))
+    [ "$got" -eq "$n" ] || { bad=$((bad + 1)); sound=0; }
     ceiling self selfbodies ;;
 same)
     # Every case and probe in the default mode and under the switch (tools/same-code): the same refusals and the same code up
@@ -456,45 +488,43 @@ same)
         echo "FAIL same: $n is recorded and differs no longer: its line leaves tests/subst-same.known"; bad=$((bad + 1)); done
     echo "subst.sh same: $(wc -l < "$OUT/same.list" | tr -d ' ') sources, $(wc -l < "$OUT/same.now" | tr -d ' ') differ of $(wc -l < "$OUT/same.rec" | tr -d ' ') recorded" ;;
 fallbacks)
-    # The bodies the compiler's own sources make by replay (tools/census back=), for each ABI the ceiling file names, each
-    # held under its own ceiling, which only goes down.
-    rec=tests/subst-fallbacks.ceiling
-    for arch in $(awk '{print $1}' "$rec"); do
+    # The bodies the compiler's own sources make by replay (tools/census back=), for each ABI, each held under its own ceiling.
+    : > "$OUT/fallbacks.now"
+    for arch in x86_64-windows x86_64-linux; do
         got=$(JOBS=$JOBS tools/census "$CXX1" "$OUT/census-$arch" "$arch" | tr -d '\r')
         echo "subst.sh fallbacks $arch: $got"
-        now=$(echo "$got" | sed -n 's/.* back=\([0-9]*\).*/\1/p')
-        [ -z "$SUBST_RECORD" ] || { awk -v a="$arch" -v n="$now" '$1 == a {$2 = n} {print}' "$rec" > "$rec.new" && mv "$rec.new" "$rec"; }
-        held=$(awk -v a="$arch" '$1 == a {print $2}' "$rec")
-        case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks $arch: a source did not compile"; bad=$((bad + 1)) ;; esac
-        ! grep -q '^-check=templates unit: replayed whole' "$OUT/census-$arch"/*.log || { echo "FAIL fallbacks $arch: a source compiled whole in the default mode, its trial failed"; bad=$((bad + 1)); }
-        if [ "${now:-999999}" -gt "$held" ]; then echo "FAIL fallbacks $arch: $now above the ceiling of $held"; bad=$((bad + 1))
-        elif [ "$now" -lt "$held" ]; then echo "    below the ceiling of $held: record again (SUBST_RECORD=1 sh tests/subst.sh fallbacks)"; fi
-    done ;;
+        echo "$got" | sed -n "s/.* back=\([0-9]*\).*/$arch \1/p" >> "$OUT/fallbacks.now"
+        case "$got" in *" failed=0") ;; *) echo "FAIL fallbacks $arch: a source did not compile"; bad=$((bad + 1)); sound=0 ;; esac
+        ! grep -q '^-check=templates unit: replayed whole' "$OUT/census-$arch"/*.log || { echo "FAIL fallbacks $arch: a source compiled whole in the default mode, its trial failed"; bad=$((bad + 1)); sound=0; }
+        grep -q 'falling back=' "$OUT/census-$arch"/*.log || sound=0
+    done
+    hold fallbacks tests/subst-fallbacks.ceiling "$OUT/fallbacks.now" ;;
 check)
     # -check=templates under the switch over every case, for both ABIs: the lines that say a frame, a shell or a body was made
     # apart from its replay, or that the check failed, counted a case and a target. tests/subst-check.known holds each count
-    # exactly: one not recorded or above its record fails, and so does one below it, whose record then goes down.
+    # exactly: one below its record fails as well.
     rec=tests/subst-check.known
     for arch in x86_64-linux x86_64-windows; do
         ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
             ARCH=$arch xargs -P "$JOBS" -n 1 sh -c '( ulimit -t 60
-                n=$($CXX1 -nologo -arch $ARCH -check=templates -templates=subst -S "$0" $(cat "${0%.cpp}.flags" 2>/dev/null) -o /dev/null 2>&1 | tr -d "\r" |
-                    grep -cE "^-check=templates ((frame|shell|made) \(.*differ|failed: )")
+                o=$($CXX1 -nologo -arch $ARCH -check=templates -templates=subst -S "$0" $(cat "${0%.cpp}.flags" 2>/dev/null) -o /dev/null 2>&1 | tr -d "\r" |
+                    grep -E "^-check=templates(: bodies=| ((frame|shell|made) \(.*differ|failed: ))")
+                n=$(echo "$o" | grep -c "^-check=templates ")
+                case "$o" in *"-check=templates: bodies="*) ;; *) echo "$(basename "$0" .cpp) $ARCH none" ;; esac
                 [ "$n" = 0 ] || echo "$(basename "$0" .cpp) $ARCH $n" )'
-    done | LC_ALL=C sort > "$OUT/check.now"
-    [ -z "$SUBST_RECORD" ] || { { grep '^#' "$rec"; cat "$OUT/check.now"; } > "$rec.new" && mv "$rec.new" "$rec"; }
-    grep -v '^#' "$rec" | LC_ALL=C sort > "$OUT/check.rec"
-    LC_ALL=C comm -23 "$OUT/check.now" "$OUT/check.rec" > "$OUT/check.new"
-    LC_ALL=C comm -13 "$OUT/check.now" "$OUT/check.rec" > "$OUT/check.gone"
-    while read -r c arch n; do echo "FAIL check: $c ($arch): $n lines made apart from the replay, not as recorded"; bad=$((bad + 1)); done < "$OUT/check.new"
-    while read -r c arch n; do grep -q "^$c $arch " "$OUT/check.new" && continue
-        echo "FAIL check: $c ($arch) is recorded with $n lines and has none now: its line leaves $rec"; bad=$((bad + 1)); done < "$OUT/check.gone"
+    done | LC_ALL=C sort > "$OUT/check.all"
+    grep -v ' none$' "$OUT/check.all" > "$OUT/check.now"
+    # A recorded case that reached no count has not fallen: the measure is broken there.
+    sed -n 's/ none$/ /p' "$OUT/check.all" | while read -r c arch; do grep "^$c $arch " "$rec"; done > "$OUT/check.lost"
+    [ ! -s "$OUT/check.lost" ] || { sed 's/^/    no count: /' "$OUT/check.lost"; sound=0; }
+    hold check "$rec" "$OUT/check.now"
+    grep -v '^#' "$rec" | tr -d '\r' > "$OUT/check.rec"
     echo "subst.sh check: $(awk '{s += $3} END {print s + 0}' "$OUT/check.now") lines apart in $(cut -d' ' -f1 "$OUT/check.now" | sort -u | wc -l | tr -d ' ') cases, $(wc -l < "$OUT/check.rec" | tr -d ' ') records" ;;
 suite)
-    # The suite's bodies made by replay under the switch, for each target tests/subst-suite.ceiling names: falling back=
+    # The suite's bodies made by replay under the switch, for each target of tests/subst-suite.ceiling: falling back=
     # summed over every case, and the distinct reasons given for them. Each is held under its record, which only goes down.
-    rec=tests/subst-suite.ceiling
-    for arch in $(awk '!/^#/ {print $1}' "$rec"); do
+    : > "$OUT/suite.now"
+    for arch in x86_64-windows x86_64-linux tms6747; do
         mkdir -p "$OUT/suite-$arch"; find "$OUT/suite-$arch" -name '*.census' -delete
         ls tests/cases/*.cpp | grep -v '\.part\.cpp$' | while read src; do [ -f "${src%.cpp}.error" ] || echo "$src"; done |
             ARCH=$arch xargs -P "$JOBS" -n 1 sh -c '( ulimit -t 60
@@ -503,12 +533,12 @@ suite)
         reasons=$(cat "$OUT/suite-$arch"/*.census | tr -d '\r' |
                   sed -n 's/^-check=templates falling back ([0-9]*): //p; s/^-check=templates replay ([0-9]*): \(.*replayed: .*\)$/\1/p' | LC_ALL=C sort -u | wc -l | tr -d ' ')
         echo "subst.sh suite $arch: $back bodies made by replay, under $reasons reasons"
-        [ -z "$SUBST_RECORD" ] || { awk -v a="$arch" -v n="$back" -v r="$reasons" '$1 == a {$2 = n; $3 = r} {print}' "$rec" > "$rec.new" && mv "$rec.new" "$rec"; }
-        heldBack=$(awk -v a="$arch" '$1 == a {print $2}' "$rec"); heldReasons=$(awk -v a="$arch" '$1 == a {print $3}' "$rec")
-        if [ "$back" -gt "$heldBack" ]; then echo "FAIL suite $arch: $back bodies above the ceiling of $heldBack"; bad=$((bad + 1)); fi
-        if [ "$reasons" -gt "$heldReasons" ]; then echo "FAIL suite $arch: $reasons reasons above the ceiling of $heldReasons"; bad=$((bad + 1)); fi
-        if [ "$back" -lt "$heldBack" ] || [ "$reasons" -lt "$heldReasons" ]; then echo "    below the ceiling of $heldBack and $heldReasons: record again (SUBST_RECORD=1 sh tests/subst.sh suite)"; fi
-    done ;;
+        echo "$arch $back $reasons" >> "$OUT/suite.now"
+        for f in $(grep -LE '^-check=templates (falling back=|unit: replayed whole)' "$OUT/suite-$arch"/*.census); do c=$(basename "$f" .census)
+            grep -qs "^$arch\b" "tests/cases/$c.notarget" || echo "    no count: $c ($arch)"; done > "$OUT/suite.lost"
+        [ ! -s "$OUT/suite.lost" ] || { head -10 "$OUT/suite.lost"; sound=0; }
+    done
+    hold suite tests/subst-suite.ceiling "$OUT/suite.now" "bodies reasons" ;;
 *) echo "subst.sh: no step '$step' (run, typed, census, bodies, self, fallbacks, same, check, suite)"; exit 2 ;;
 esac; done
 echo "subst.sh: $bad failed"
