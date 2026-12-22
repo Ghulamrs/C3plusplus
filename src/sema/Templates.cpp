@@ -1314,7 +1314,11 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     }
     std::vector<const Type *> fixed;
     if (!scalars && templateCallee() && fixedArguments(call, &fixed)) return TemplateCallee;
-    if (!scalars || (byReference && !templateCallee())) return "a call of a function over a class, a reference or variadic arguments";
+    // `printf("%d", tag)`, `take(w)`: no template's callee, its ellipsis and a scalar's references as the read bound them ([temp.nondep])
+    const Type *rt = f.returns()->isReference() ? f.returns()->referent() : f.returns();
+    bool readBound = !templateCallee() && !viaMember && (rt->isVoid() || rt->isScalar());
+    for (const Type *q : f.params()) readBound = readBound && (q->isReference() ? q->referent() : q)->isScalar();
+    if ((!scalars || (byReference && !templateCallee())) && !readBound) return "a call of a function over a class, a reference or variadic arguments";
     for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
     // `value(&head_)`: a function template the read deduced is no specialization the read made - the replay asks for it.
@@ -1359,17 +1363,22 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     }
     const std::vector<std::string> found = st.foundSymbols(callee);
     std::vector<std::size_t> set;
+    const char *wide = nullptr;     // the first function over a class or a reference: the set ranked with ADL's (adlOnlyCall)
     for (std::size_t i = 0; i < found.size(); i++) {
-        if (found[i].empty()) return templateCandidates(call, s, &calls);
+        if (found[i].empty()) return wide != nullptr ? wide : templateCandidates(call, s, &calls);
         std::size_t q = 0;
         while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != found[i]) q++;
         const Signature &f = p_.lookup_.functions_[q < p_.lookup_.functions_.size() ? q : 0];
+        if (wide != nullptr && (q == p_.lookup_.functions_.size() || !f.owner.empty())) return wide;
         if (q == p_.lookup_.functions_.size() || !f.owner.empty()) return "a dependent-name call the definition's lookup found a member (or no recorded function) for";
-        const char *why = f.variadic || f.deleted || p_.overload_.leastArguments(f) != f.params.size() ? "a dependent-name call of a function with a default, variadic arguments or deleted" : !(f.returns->isVoid() || f.returns->isScalar()) ? "a dependent-name call of a function returning a class or a reference" : nullptr;
+        const bool unranked = f.variadic || f.deleted || p_.overload_.leastArguments(f) != f.params.size();
+        if (unranked) return wide != nullptr ? wide : "a dependent-name call of a function with a default, variadic arguments or deleted";
+        const char *why = !(f.returns->isVoid() || f.returns->isScalar()) ? "a dependent-name call of a function returning a class or a reference" : nullptr;
         for (std::size_t k = 0; why == nullptr && k < f.params.size(); k++) why = f.params[k]->isScalar() ? nullptr : "a dependent-name call of a function over a class or a reference";
-        if (why != nullptr) return why;
+        if (wide == nullptr) wide = why;
         set.push_back(q);
     }
+    if (wide != nullptr) return adlOnlyCall(call, s, calls, chosen, &set).empty() ? std::string() : std::string(wide);
     if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
@@ -1384,7 +1393,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         const Type *to = t->isPointer() ? t->pointee()->unqualified() : nullptr;
         if (t->isPointer() && to->isStructOrUnion() && to->isComplete() && !p_.dependentType(to)) searched = true;
         else if ((!t->isArithmetic() || t->isEnumeration()) && (to == nullptr || !(to->isVoid() || (to->isArithmetic() && !to->isEnumeration()))))
-            return "a dependent-name call over an argument whose type ADL would search";
+            return adlOnlyCall(call, s, calls, chosen, &set).empty() ? std::string() : "a dependent-name call over an argument whose type ADL would search";
         given.push_back(t);
     }
     const std::string adds = searched ? adlAdds(st.text(callee), given, set) : std::string();
@@ -2157,18 +2166,18 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
     return std::string();
 }
 
-// [temp.dep.candidate] where the definition found nothing: ADL's set at the instantiation, the keys the replay's definitionAndAdl
-// keeps (Overload::adlKeys) - each also one its candidateSet asks - ranked by rankedBest; a function template's name deduces.
+// [temp.dep.candidate]: ADL's set at the instantiation beside the definition's `defined` (none: it found nothing), the keys the
+// replay's definitionAndAdl keeps (Overload::adlKeys) - each also one its candidateSet asks - ranked by rankedBest.
 std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                   std::size_t *chosen) {
+                                   std::size_t *chosen, const std::vector<std::size_t> *defined) {
     const std::string written = p_.syntaxTree_.text(p_.syntaxTree_.child(call, 0));
-    if (fnTemplates_.count(written) != 0) return templateCandidates(call, s, &calls);
+    if (fnTemplates_.count(written) != 0) return defined != nullptr ? std::string("-") : templateCandidates(call, s, &calls);
     std::vector<const Type *> argTypes, given;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "an ADL-only call: " + why;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     const std::vector<std::string> keys = p_.overload_.adlKeys(written, given), prefixes = p_.lookup_.associatedPrefixes(given, false);
-    std::vector<std::size_t> set;
+    std::vector<std::size_t> set = defined != nullptr ? *defined : std::vector<std::size_t>();     // the definition's, then ADL's
     for (std::size_t k = 0; k < keys.size(); k++) {
         const std::vector<std::size_t> *found = p_.lookup_.overloadsOf(keys[k]);
         if (found == nullptr) continue;
@@ -2198,6 +2207,11 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
     if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar() || byValue) ||
         !bindsAsItIs(f, argTypes))
         return "an ADL-only call of a function over a class, a default, or a reference that binds no local as it is";
+    for (std::size_t q = 0; defined != nullptr && q < given.size(); q++) {     // dependentCall's `h(&t)`, a pointer to a class converted
+        const Type *to = given[q]->unqualified()->isPointer() ? given[q]->unqualified()->pointee()->unqualified() : nullptr;
+        const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
+        if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to))) return "-";
+    }
     if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     *chosen = best;
     return std::string();
@@ -3088,7 +3102,8 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     const Type *ret = f.returns->isReference() ? f.returns->referent() : f.returns;
     const bool classRet = ret->unqualified()->isStructOrUnion() && ret->unqualified()->isComplete() && !f.returns->isRValueReference() &&
                           (f.returns->isReference() || !ret->unqualified()->hasDestructor());
-    if (f.variadic || f.deleted || f.fromTemplate || !(ret->isVoid() || ret->isScalar() || classRet) ||
+    // `it++` of a class by value: the replay lays its temporary's slot where the read lays none (walk, step of template-subst-unaryderef)
+    if (f.variadic || f.deleted || f.fromTemplate || !(ret->isVoid() || ret->isScalar() || classRet) || (postfix && classRet && !f.returns->isReference()) ||
         f.params.size() != self + (postfix ? 1u : 0u) || (postfix && f.params[self]->unqualified() != p_.types_.intType()) ||
         (!member && (!f.params[0]->isReference() || f.params[0]->isRValueReference() || f.params[0]->referent()->unqualified() != l->unqualified() ||
                      (l->isConst() && !f.params[0]->referent()->isConst()))))
