@@ -9253,12 +9253,12 @@ void Templates::instantiatePending() {
             const Parser::Specialization sp = specializations_[i];
             TemplateDecl decl = templates_[sp.name];
 
-            std::vector<Shadow> undo;
+            Parser::BoundParams names(&p_);
             const DoorAt bodyDoor(this, sp.isClass ? "member body" : "function body");
-            const auto bindAs = [&](const std::vector<TemplateParam> &names) {
-                unbindTemplateParameters(undo);
-                undo.clear();
-                bindTemplateParameters(names, sp.binding, sp.values, sp.packs, &undo);
+            // The class's names, or a definition's own for the class's parameters: one set stands at a time.
+            const auto bindAs = [&](const std::vector<TemplateParam> &written) {
+                names.unbindNow();
+                bindTemplateParameters(written, sp.binding, sp.values, sp.packs, &names.undo);
             };
             bindAs(sp.params);
             const std::string wasKey = p_.instantiationKey_;
@@ -9415,7 +9415,7 @@ void Templates::instantiatePending() {
             p_.instantiationOf_ = wasOf;
             p_.instantiationDisplay_ = wasDisplay;
             p_.instantiationDepth_ = wasDepth;
-            unbindTemplateParameters(undo);
+            names.unbindNow();
         }
     }
 }
