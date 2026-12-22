@@ -17417,3 +17417,38 @@ next (a member call on a data member of an element, `s[k].dir.ends()`, once `s[k
 returning a scalar or void), 140 at the
 next (an operator over a class data member of an element or a call's result, `s[j].label == c.target`,
 chosen once `s[j]` is; its operand typed after the walk).
+
+## M8.6 (cx stream): when the replay goes, and what holds the output afterwards (coordinator, 2026-12-22)
+
+The rounds since w90 have worked toward M8.6's row with no entry here and no rule for their end; the review of 2026-12-22
+said so (its findings 6 and 7). The rule, approved by the user on 2026-12-22 with the mending plan:
+
+**The end rule.** The deletion commit is made when `tests/subst-suite.ceiling` reads 0 bodies on x86_64-windows, x86_64-linux
+and tms6747, and `tests/subst-fallbacks.ceiling` reads 0 on both ABIs (it does today). A body that cannot be made yet is work
+left: valid C++ is never refused to reach 0, and a case is never dropped or narrowed for it. The stop of M8.6's row stands:
+the numbers are read, and the user says yes, before the commit.
+
+**What holds the output once there is no replay to compare with.**
+
+| today's check | needs the replay | after the deletion |
+| --- | --- | --- |
+| program output against clang's `.expected`, -O0 and -O2; `names.sh`, `overload.sh`, `win-structure.sh` | no | unchanged |
+| `-check=templates` (the made body against the replayed) | yes | retired; `emit.sh`'s golden, recorded with the last compiler that has the replay |
+| `subst.sh same`, `identical.sh` between the two modes | yes | the same comparison against **the reference compiler**: that last one, built and kept on each box, its commit in this note |
+| `-check=typed` | no | stays, once it compares the values of `sizeof(T)` and `sizeof...(Ns)`, which it skips today |
+| `Driver::compile`'s second compile by replay when a trial cannot finish (`tests/subst-net.ceiling`: outside 1, whole 1) | yes | both counts at 0 first; the net goes in the same commit |
+
+`tests/subst-same.known` may hold no wrong answer at that commit, only arrangement.
+
+**Owed before the deletion**, beside the count: `-check=typed`'s two values; round 19's `outOfLineMemberTemplate`, built on
+`skipTemplatedDefinition`, moved to the read, and its refusal of a parameter named other than the class names it lifted. No
+new language feature is built on the replay from here. Token storage itself stays past M8.6, as the note under the steps
+says: held inline bodies, member initialisers, lambdas and local classes read theirs once by index.
+
+**What each entry leads with**: suite bodies replayed and their reasons; `tools/replay-residue`'s six kinds; the bodies the
+compiler's own sources replay; and, a wave, the self-host's wall time plain against the switch. Every tenth round stops for
+both numbers and the pace to be read.
+
+**Where it stands, 2026-12-22**: main e4379de2 1,016 bodies under 216 reasons; the mending branch 848 under 212, 17 of them
+two new cases'. replay-residue tokens 15, at-jumps 14, binds 24, trials 6, token-refs 1, parser-entries 33. Self-host 0 on
+both ABIs. Rounds 19-28 took 185 bodies, about 18 a round. No replay site has been retired yet.
