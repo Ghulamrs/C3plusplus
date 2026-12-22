@@ -867,11 +867,12 @@ std::string Templates::valuePacksRead(const Specialization &sp, bool *expands) c
         const bool sized = inBody && t >= 3 && tk[t - 1].is("(") && tk[t + 1].is(")") &&
                            (tk[t - 2].is("sizeof...") || (tk[t - 2].is("...") && tk[t - 3].is("sizeof")));
         listedAny = listedAny || listed;
-        // A template argument's expansion (`Sum<(Ns * 2)...>`) folds the stand-ins into a class: it ends at a `>`, not a bracket.
+        // A template argument's expansion (`Sum<(Ns * 2)...>`) folds the stand-ins into a class: a `>` before the `;`, at the depth
+        // of each bracket the scan leaves (the pattern's own `(...)` included), is a template argument list's.
         std::size_t close = t + 1;
         for (int open = 0; close < tk.size() && !(open == 0 && (tk[close].is(">") || tk[close].is(">>") || tk[close].is(";"))); close++) {
             open += tk[close].is("(") || tk[close].is("[") || tk[close].is("{") ? 1 : 0;
-            if ((tk[close].is(")") || tk[close].is("]") || tk[close].is("}")) && --open < 0) break;
+            if ((tk[close].is(")") || tk[close].is("]") || tk[close].is("}")) && --open < 0) open = 0;
         }
         const bool angled = close < tk.size() && (tk[close].is(">") || tk[close].is(">>"));
         if (!listed && !sized && (!inBody || listedAny || typePack || names.size() != 1 || angled))
