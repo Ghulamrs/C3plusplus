@@ -24,6 +24,14 @@
 # raised 2026-12-23: shape pack-expansion-operators.cpp:9:26: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
 # raised 2026-12-23: shape template-subst-default-rival.cpp:12:33: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
 # raised 2026-12-23: shape template-subst-default-rival.cpp:19:33: none -> 1 | the ten new cases of cx-mend3a and cx-mend3b alone, gaps the reader had before them (cx-w104pre2 handover; coordinator 2026-12-23)
+# raised 2026-12-23: | '' has an incomplete type: 1 -> 2 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: | an array whose bound depends on a template parameter: 4 -> 6 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: door functions unread: 14 -> 20 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: door functions shape: 58 -> 61 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: | '' is full, and there are 1 more initialiser(s) after this one: none -> 3 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: shape template-subst-valuearray.cpp:18:22: none -> 1 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: shape template-subst-valuearray.cpp:5:22: none -> 1 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: shape template-subst-valuearray.cpp:7:26: none -> 1 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
 1 class-members | '' is a function template and no specialization of it could be made for these arguments
 1 class-members | a braced list is given where this call has no parameter to take it
 1 class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is
@@ -33,16 +41,17 @@
 1 member-templates | a cast from '' to '' - the two classes are unrelated and '' has no conversion function to '', so the
 1 out-of-line | the class: '' is a function template and no specialization of it could be made for these arguments
 1 | '' casts to a pointer to a class or to '', and '' is neither
-1 | '' has an incomplete type
+2 | '' has an incomplete type
 1 | '' has no member type called ''
+3 | '' is full, and there are 1 more initialiser(s) after this one
 1 | '' is not a class, so '' names no member of anything
 2 | a range-based '' needs an array or a class with '' and '', and this is ''
 1 | a throw of a value whose type waits for the arguments
-4 | an array whose bound depends on a template parameter
+6 | an array whose bound depends on a template parameter
 3 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=47319 read=47313 unread=6 shape=4
-door functions bodies=12864 read=12850 unread=14 shape=58
+door class-members bodies=47331 read=47325 unread=6 shape=4
+door functions bodies=12896 read=12876 unread=20 shape=61
 door member-templates bodies=2008 read=2006 unread=2 shape=1
 door out-of-line bodies=80 read=79 unread=1 shape=1
 door partial-members bodies=2648 read=2648 unread=0 shape=0
@@ -100,6 +109,9 @@ shape template-sfinae-unresolved.cpp:9:34
 shape template-subst-default-rival.cpp:12:33
 shape template-subst-default-rival.cpp:19:33
 shape template-subst-sizeof.cpp:8:31
+shape template-subst-valuearray.cpp:18:22
+shape template-subst-valuearray.cpp:5:22
+shape template-subst-valuearray.cpp:7:26
 shape trailing-return-template-decltype.cpp:16:25
 shape trailing-return-template-decltype.cpp:17:25
 shape trailing-return-template-decltype.cpp:29:25
