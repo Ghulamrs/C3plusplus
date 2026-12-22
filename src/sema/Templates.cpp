@@ -1339,6 +1339,15 @@ std::string Templates::dependentArgumentCause(syntax::NodeId call) const {
     return " - no argument marked";
 }
 
+static const char NotChosen[] = "a call a function template may answer over a call whose function the body and the read have not chosen";
+
+// adlOnlyCall's answer for a set the definition found: empty, NotChosen's (held for castsAfter, heldUnchosen), else `wide`.
+static std::string rankedWithAdl(const std::string &why, const char *wide) {
+    const std::string tail = NotChosen;
+    const bool held = why.size() >= tail.size() && why.compare(why.size() - tail.size(), tail.size(), tail) == 0;
+    return why.empty() || held ? why : std::string(wide);
+}
+
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
 // found and ADL's, which an arithmetic argument has none of ([basic.lookup.argdep]/2), ranked as any call (Overload::bestViable).
 std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1369,7 +1378,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         if (wide == nullptr) wide = why;
         set.push_back(q);
     }
-    if (wide != nullptr) return adlOnlyCall(call, s, calls, chosen, &set).empty() ? std::string() : std::string(wide);
+    if (wide != nullptr) return rankedWithAdl(adlOnlyCall(call, s, calls, chosen, &set), wide);
     if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
     std::vector<std::size_t> viable;
     std::vector<std::vector<Rank> > ranks;
@@ -1384,7 +1393,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         const Type *to = t->isPointer() ? t->pointee()->unqualified() : nullptr;
         if (t->isPointer() && to->isStructOrUnion() && to->isComplete() && !p_.dependentType(to)) searched = true;
         else if ((!t->isArithmetic() || t->isEnumeration()) && (to == nullptr || !(to->isVoid() || (to->isArithmetic() && !to->isEnumeration()))))
-            return adlOnlyCall(call, s, calls, chosen, &set).empty() ? std::string() : "a dependent-name call over an argument whose type ADL would search";
+            return rankedWithAdl(adlOnlyCall(call, s, calls, chosen, &set), "a dependent-name call over an argument whose type ADL would search");
         given.push_back(t);
     }
     const std::string adds = searched ? adlAdds(st.text(callee), given, set) : std::string();
@@ -1415,7 +1424,6 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
 }
 
 static const char DeducedCall[] = "a call a function template answers, deduced at the instantiation";
-static const char NotChosen[] = "a call a function template may answer over a call whose function the body and the read have not chosen";
 
 // An argument's value category by its form ([expr.unary.op]/1, [expr.prim.paren]): 1 an lvalue, 0 a prvalue, -1 not decided here.
 static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
