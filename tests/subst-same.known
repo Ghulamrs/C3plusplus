@@ -1,6 +1,8 @@
 # Sources whose code under -templates=subst is not the default mode's, or that one mode alone refuses: tests/subst.sh same
 # holds the set to exactly these. A line goes when its difference is mended; none is added without its reason.
 algorithm-upper-bound | at -O2 for Windows only: the same functions, optimized apart
+constructor-template | at -O2 only: the same functions, optimized apart - a member template's trial goes through the SFINAE door (2ec7f81a), so its body is emitted after main and the inliner takes the functions in another order
+constructor-template-in-member-template | at -O2 only: the same functions, optimized apart - a member template's trial goes through the SFINAE door (2ec7f81a), so its body is emitted after main and the inliner takes the functions in another order
 g1-f54f6091-3 | older than R5: the default mode emits no main for this program
 g1-f54f6091-min-3 | older than R5: the default mode emits no main for this program
 g2-1269674b-2 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
@@ -22,4 +24,5 @@ g3-d39c126f-2 | the same results; one mode emits an unwind table for a function 
 g3-d39c126f-min-1 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g3-de932c6b-min-1 | older than R5: refused in the default mode only
 library-cppparse-pieces | at -O2 only: the same functions, optimized apart
+template-id-qualified-and-deduced | at -O2 only: the same functions, optimized apart - a member template's trial goes through the SFINAE door (2ec7f81a), so its body is emitted after main and the inliner takes the functions in another order
 thread-sleep-yield | the default mode emits two duration_cast specializations no code calls; the substitution emits neither
