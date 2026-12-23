@@ -1198,6 +1198,8 @@ ExprPtr Parser::primary(Program *program) {
     pendingConstant_.clear();
     markReadName(syn(r), r ? r->type() : nullptr, tokens_[start].is("typename"), scoped, through || valueDependentName(name));
     if (valueDependentName(name) && lookup_.findLocal(name) == nullptr && lookup_.blockEnum(name) != nullptr) blockConstants_.insert(syn(r).v);
+    const EnumConst *const blockOwn = patternBody_ && lookup_.findLocal(name) == nullptr ? lookup_.blockEnum(name) : nullptr;
+    if (blockOwn != nullptr && blockOwn->init != 0) blockValues_[syn(r).v] = std::make_pair(blockOwn->init, blockOwn->past);
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee

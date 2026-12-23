@@ -210,7 +210,7 @@ whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
     probe template-subst-member check "-check=templates subst (1): replayed: a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for"
     probe template-subst-mcall check "-check=templates subst (1): replayed: a bound class's virtual member function, which the replay calls through its slot; its callee a member of a bound class through . or ->"
     probe template-subst-value check "-check=templates subst (2): replayed: a static local, its object the read's under the pattern's name, which the replay defines under its own"
-    probe template-subst-value check "-check=templates subst (1): replayed: a value-dependent name the binding does not fold, bound by name"
+    probe template-subst-value check "-check=templates made (1): equal"     # g's `enum { E = N };`, cx-m87s
     probe template-subst-value check "-check=templates subst (2): replayed: a 'case' in the body, its value over a parameter or a form left to the replay"
     # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
     for pn in template-subst-byvaldtor:3 template-subst-byvaltag:2; do

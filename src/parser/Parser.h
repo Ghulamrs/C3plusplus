@@ -720,6 +720,9 @@ private:
     const Type *pendingSizeof_ = nullptr;
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
     std::set<std::uint32_t> blockConstants_;     // a read's names of a local enumeration's value-dependent enumerator, no class's
+    // cx-m87s: a read's name of an unnamed local enumeration's enumerator, EnumConst's `init` and `past`; and a body's every such `init`
+    std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> > blockValues_;
+    std::vector<std::uint32_t> blockInits_;
     // cx-m87m: a read's `B::k`, k a value-dependent enumerator, by the name's node: k's whole name, "-" for a local enumeration's.
     std::unordered_map<std::uint32_t, std::string> qualifiedConstants_;
     std::string pendingConstant_;     // the same, of the enumerator last read (enumeratorValue); empty for one that depends on nothing
