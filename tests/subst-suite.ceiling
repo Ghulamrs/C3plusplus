@@ -67,6 +67,6 @@
 # raised 2026-12-23: x86_64-windows reasons: 218 -> 230 | cx/w106 (rounds 33-35): member templates and packs refused whole now name each body's own reason, twelve new lines net of those emptied; older cases 819 -> 712 bodies (tms6747 817 -> 710), none rose
 # raised 2026-12-23: x86_64-linux reasons: 218 -> 230 | cx/w106 (rounds 33-35): member templates and packs refused whole now name each body's own reason, twelve new lines net of those emptied; older cases 819 -> 712 bodies (tms6747 817 -> 710), none rose
 # raised 2026-12-23: tms6747 reasons: 218 -> 230 | cx/w106 (rounds 33-35): member templates and packs refused whole now name each body's own reason, twelve new lines net of those emptied; older cases 819 -> 712 bodies (tms6747 817 -> 710), none rose
-x86_64-windows 754 230
-x86_64-linux 754 230
-tms6747 752 230
+x86_64-windows 708 230
+x86_64-linux 708 230
+tms6747 706 230
