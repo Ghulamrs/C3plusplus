@@ -12896,7 +12896,8 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     p_.classStack_.push_back(type);     // the body's scope, as its member templates are declared in it
     templatesFromRead(start, tag, decl, params, binding, values, args, own);
     p_.classStack_.pop_back();
-    const Type *made = p_.completeClass(type, tag, true, laid, pos);
+    // The class's name, where its implicit members stand for -g, as the replay's; a nested class's is `pos` already.
+    const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && start + 1 < p_.tokens_.size() ? p_.tokens_[start + 1].pos : pos);
     p_.namespaceStack_ = outerStack;
     p_.heldForSpecialization_.clear();
     p_.deferSpecializationBodies_ = wasDeferring;
