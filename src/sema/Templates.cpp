@@ -1279,8 +1279,8 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
                 r->second.value >= static_cast<long long>(given.size()))
                 return "a value pack's member the binding does not fold, bound by name";
             (*values)[marked[k].v] = foldedAs(given[static_cast<std::size_t>(r->second.value)]);
-            const std::map<std::string, const Type *>::const_iterator of = memberTypes.find(name);
-            const std::string other = of == memberTypes.end() ? std::string() : valueTyped(marked[k], r->second.type, of->second, operands.count(marked[k].v) != 0, types);
+            const std::map<std::string, const Type *>::const_iterator declaredAs = memberTypes.find(name);
+            const std::string other = declaredAs == memberTypes.end() ? std::string() : valueTyped(marked[k], r->second.type, declaredAs->second, operands.count(marked[k].v) != 0, types);
             if (!other.empty()) return other;
             continue;
         }
