@@ -9899,15 +9899,17 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
 // A covered member's display name under its class's whole name; a constructor's or destructor's C2 or D2 alias on Itanium, as the
 // replay's definition path names it (a covered class has no base, so no virtual base splits it).
 void Templates::memberNamed(const PendingBody &body, Function *g) const {
-    const Type *const cls = p_.lookup_.findTypedef(body.tag);
-    if (cls != nullptr) g->setDisplayName(Type::displaySpelling(cls->displayTag() + "::" + g->name()));
+    const bool own = body.which < p_.lookup_.functions_.size() && p_.lookup_.functions_[body.which].fromTemplate;     // a member template's: `add<int>`
+    const std::string tag = own && body.tag.empty() ? p_.lookup_.functions_[body.which].owner : body.tag;     // one defined out of its class
+    const Type *const cls = p_.lookup_.findTypedef(tag);
+    if (cls != nullptr) g->setDisplayName(Type::displaySpelling(cls->displayTag() + "::" + (own ? p_.lookup_.functions_[body.which].name : g->name())));
     if (cls == nullptr || p_.target_.microsoftNames() || body.which >= p_.lookup_.functions_.size()) return;
     std::string alias, why;
-    if (body.key == Parser::destructorKey(body.tag)) itaniumDestructorName(body.tag, cls, false, &alias);
-    else if (body.key == Parser::constructorKey(body.tag)) {
+    if (body.key == Parser::destructorKey(tag)) itaniumDestructorName(tag, cls, false, &alias);
+    else if (body.key == Parser::constructorKey(tag)) {
         const std::map<std::string, std::string>::const_iterator c2 = p_.constructorC2_.find(g->symbol());
         if (c2 != p_.constructorC2_.end()) alias = c2->second;
-        else itaniumConstructorName(body.tag, cls, p_.types_.functionType(p_.types_.get(Kind::Void), p_.lookup_.functions_[body.which].params, false), false, &alias, &why);
+        else itaniumConstructorName(tag, cls, p_.types_.functionType(p_.types_.get(Kind::Void), p_.lookup_.functions_[body.which].params, false), false, &alias, &why);
     }
     if (!alias.empty()) g->setAlias(alias);
 }
@@ -12897,7 +12899,8 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     templatesFromRead(start, tag, decl, params, binding, values, args, own);
     p_.classStack_.pop_back();
     // The class's name, where its implicit members stand for -g, as the replay's; a nested class's is `pos` already.
-    const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && start + 1 < p_.tokens_.size() ? p_.tokens_[start + 1].pos : pos);
+    const std::size_t named = partial ? start : start + 1;     // a partial specialization's stand at its `{`
+    const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && named < p_.tokens_.size() ? p_.tokens_[named].pos : pos);
     p_.namespaceStack_ = outerStack;
     p_.heldForSpecialization_.clear();
     p_.deferSpecializationBodies_ = wasDeferring;
