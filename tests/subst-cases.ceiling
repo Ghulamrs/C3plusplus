@@ -32,6 +32,21 @@
 # raised 2026-12-23: shape template-subst-valuearray.cpp:18:22: none -> 1 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
 # raised 2026-12-23: shape template-subst-valuearray.cpp:5:22: none -> 1 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
 # raised 2026-12-23: shape template-subst-valuearray.cpp:7:26: none -> 1 | cx-w105: template-subst-valuearray (cx-m87f) alone; main 95eda160 has the same 8 rows on it - array bounds over a parameter its reader never read, no reader changed
+# raised 2026-12-23: door functions shape: 61 -> 75 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packlists.cpp:33:33: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packlists.cpp:34:27: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packlists.cpp:35:33: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:20:27: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:21:27: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:22:28: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:23:31: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:24:31: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:25:27: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:26:56: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:28:29: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:30:33: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:31:33: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
+# raised 2026-12-23: shape template-subst-packtypes.cpp:34:33: none -> 1 | cx/w106: the reads of two new cases, template-subst-packtypes and -packlists, a pack's one read against its replay; main ca46b914's compiler gives the same 15 rows on them
 1 class-members | '' is a function template and no specialization of it could be made for these arguments
 1 class-members | a braced list is given where this call has no parameter to take it
 1 class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is
@@ -50,10 +65,10 @@
 6 | an array whose bound depends on a template parameter
 3 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=47331 read=47325 unread=6 shape=4
-door functions bodies=12898 read=12878 unread=20 shape=61
+door class-members bodies=47333 read=47327 unread=6 shape=4
+door functions bodies=12926 read=12906 unread=20 shape=75
 door member-templates bodies=2030 read=2028 unread=2 shape=1
-door out-of-line bodies=80 read=79 unread=1 shape=1
+door out-of-line bodies=89 read=88 unread=1 shape=1
 door partial-members bodies=2648 read=2648 unread=0 shape=0
 shape cast-decltype-operand.cpp:10:26
 shape cast-decltype-operand.cpp:11:26
@@ -108,6 +123,20 @@ shape template-sfinae-unresolved.cpp:8:34
 shape template-sfinae-unresolved.cpp:9:34
 shape template-subst-default-rival.cpp:12:33
 shape template-subst-default-rival.cpp:19:33
+shape template-subst-packlists.cpp:33:33
+shape template-subst-packlists.cpp:34:27
+shape template-subst-packlists.cpp:35:33
+shape template-subst-packtypes.cpp:20:27
+shape template-subst-packtypes.cpp:21:27
+shape template-subst-packtypes.cpp:22:28
+shape template-subst-packtypes.cpp:23:31
+shape template-subst-packtypes.cpp:24:31
+shape template-subst-packtypes.cpp:25:27
+shape template-subst-packtypes.cpp:26:56
+shape template-subst-packtypes.cpp:28:29
+shape template-subst-packtypes.cpp:30:33
+shape template-subst-packtypes.cpp:31:33
+shape template-subst-packtypes.cpp:34:33
 shape template-subst-sizeof.cpp:8:31
 shape template-subst-valuearray.cpp:18:22
 shape template-subst-valuearray.cpp:5:22
