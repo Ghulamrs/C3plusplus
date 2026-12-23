@@ -287,6 +287,9 @@ public:
     std::map<std::string, long> valueReport_;
     const char *trialSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                                  const Packs &packs, Substituted *s, bool ownLayer = false);
+    std::map<std::size_t, const Type *> readAlias_;     // cx-m87k: an alias template's type-id as its own read typed it, by aliasAt
+    const Type *aliasUnder(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                           const std::vector<TemplateArg> &args, const Packs &packs, std::size_t pos);
     // 4e: a function template's types-alone signature under the deduced binding through the kernel: the replay's words where a
     // complete class it carries lacks the member type named or a qualifier is no class (the candidate drops), else empty; `sfinaeReport_`.
     // `formed`: the whole signature substituted where it forms (the candidate declared from it), else null.
@@ -725,6 +728,9 @@ public:
     std::map<std::size_t, std::size_t> readEnd_;     // 3R-l: by start, the read class's `}` (lastReadEnd_: readClassBody's last)
     std::size_t lastReadEnd_ = 0;
     const std::vector<MemberRecord> &orderOf(std::size_t start) const;
+    bool ownNested(std::size_t start, const Type *t) const;     // cx-m87k: the read's nested classes, asked, held and declared ahead
+    std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const;
+    void declareAhead(std::size_t start, const std::string &tag, const Type *made);
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
     std::vector<std::pair<std::size_t, std::size_t> > nestedByPath(std::size_t start) const;     // slice 3v: `struct N { ... };`, read by path
