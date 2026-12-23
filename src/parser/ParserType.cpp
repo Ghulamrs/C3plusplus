@@ -2099,6 +2099,8 @@ const Type *Parser::enumSpecifier() {
     long long next = 0;
     const std::size_t first = lookup_.enums_.size();
     bool dependent = false;     // a read's `E = N` and those after it: value-dependent, their values the stand-in (M8rev L2)
+    std::uint32_t init = 0;     // cx-m87s: EnumConst::init and past
+    long long past = 0;
     while (!peek().is("}")) {
         std::size_t npos = peek().pos;
         std::string name = expectIdent("an enumerator");
@@ -2123,6 +2125,8 @@ const Type *Parser::enumSpecifier() {
                                 underlying->describe() + "'");
         }
         if (logged != nullptr) logged->listed.push_back(std::make_pair(name, node.v));
+        past = node.valid() ? 0 : past + 1;
+        if (node.valid()) init = node.v;
         // Each key written, and for a local one what it held, put back as its block closes (Parser::leaveScope).
         const auto put = [&](const std::string &key, bool over) {
             const std::unordered_map<std::string, std::size_t>::const_iterator was = lookup_.enumIndex_.find(key);
@@ -2135,6 +2139,10 @@ const Type *Parser::enumSpecifier() {
         put(within_ + name, true);
         lookup_.enums_.back().valueDependent = dependent;
         if (localEnum) lookup_.blockEnums_ = true, lookup_.enums_.back().owner = blockKey, lookup_.enums_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
+        if (localEnum && patternBody_ && valueType == nullptr) {     // its value under a binding, Templates::blockUnder's
+            lookup_.enums_.back().init = init, lookup_.enums_.back().past = past;
+            if (node.valid()) blockInits_.push_back(node.v);
+        }
         made.push_back(lookup_.enums_.size() - 1);
         // C++11's `E::a` for an unscoped E too, [dcl.enum]/11.
         if (!scoped && !tag.empty()) put((renamed.empty() ? prefix + tag : renamed) + "::" + name, true);

@@ -535,7 +535,9 @@ public:
                            std::map<std::uint32_t, const Type *> *types = nullptr,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>(),
                            const std::string &key = std::string(), const std::string &of = std::string(),
-                           const std::string &from = std::string()) const;     // key, of, from: enumeratorsUnder's
+                           const std::string &from = std::string(),     // key, of, from: enumeratorsUnder's; inits: readInits_'s, each to fold
+                           const std::vector<std::uint32_t> &inits = std::vector<std::uint32_t>()) const;
+    std::map<std::size_t, std::vector<std::uint32_t> > readInits_;     // cx-m87s: by `at`, Parser::blockInits_ of its read
     std::string valueTyped(syntax::NodeId id, const Type *held, const Type *to, bool operand, std::map<std::uint32_t, const Type *> *types) const;
     bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
@@ -748,6 +750,7 @@ public:
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
+    bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out);
     bool madeConstant(const Bound &b, syntax::NodeId id, int depth, bool *sized, long long *out) const;     // R5: foldUnder's over constantOf
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag
     // While the function door asks a body's shape: its binding, and each id the id step made over it at first need (R1, m8r1k).

@@ -638,6 +638,7 @@ void Parser::checkNarrowing(const Type *to, const Expr &value, std::size_t pos,
             if (!holdsEvery(from, to, target_)) src_.fail(pos, cannotHoldEvery);
             return;
         }
+        if (!currentFunction_.empty() && foldedInRead(value.syntax()) && !holdsEvery(from, to, target_)) standInLost_ = true;     // cx-m87s
         const std::string shown = fromUnsigned
             ? std::to_string(static_cast<unsigned long long>(v))
             : std::to_string(v);

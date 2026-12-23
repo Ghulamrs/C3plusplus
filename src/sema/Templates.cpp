@@ -1128,7 +1128,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string ranged = rangesMade(read->second, made.s, &made);
     if (!ranged.empty()) return *why = "replayed: " + ranged, false;
     if (standInRead_.count(at) != 0) return *why = "replayed: a value the read folded into a type, a stand-in's", false;
-    const std::string value = valueShape(read->second, sp, &made.values, &made.valueTypes, made.s.packSizes);
+    const std::string value = valueShape(read->second, sp, &made.values, &made.valueTypes, made.s.packSizes, std::string(), std::string(), std::string(), readInits_[at]);
     if (!value.empty()) return *why = "replayed: " + value, false;
     const Specialization outer = sp;     // `sp` may move
     plainsHeld_ = &made.plains;     // a requested call's arguments: a plain class's temporary among them
@@ -1266,7 +1266,7 @@ std::string Templates::valueTyped(syntax::NodeId id, const Type *held, const Typ
 std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                                   std::map<std::uint32_t, const Type *> *types,
                                   const std::map<std::uint32_t, std::size_t> &counted, const std::string &key, const std::string &of,
-                                  const std::string &from) const {
+                                  const std::string &from, const std::vector<std::uint32_t> &inits) const {
     const syntax::Tree &st = p_.syntaxTree_;
     std::map<std::string, int> params;
     std::map<std::string, const Type *> typed;     // a parameter declared other than int, its type under the binding
@@ -1289,6 +1289,17 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
         if (pt != nullptr && pt->unqualified() != p_.types_.get(Kind::Int) && pt->isInteger()) typed[sp.params[q].name] = pt->unqualified();
     }
     if (params.empty() && !packed) return std::string();
+    // cx-m87s: a local enumerator's `= e` folds over the int parameters no enumerator of the class hides; one that does not replays.
+    std::map<std::string, int> plain;
+    const std::map<std::string, int> none;
+    for (const std::pair<const std::string, int> &q : params)
+        if (typed.count(q.first) == 0 && (key.empty() || (p_.lookup_.enumIndex_.count(key + "::" + q.first) == 0 && p_.lookup_.enumIndex_.count(of + "::" + q.first) == 0)))
+            plain.insert(q);
+    for (const std::uint32_t init : inits) {
+        long long worth = 0;
+        if (st.holds(syntax::NodeId(init), syntax::ValueDependent) && !foldUnder(syntax::NodeId(init), plain, none, 0, &worth))
+            return "a value-dependent name the binding does not fold, bound by name";
+    }
     std::map<std::string, int> consts;        // a const local's initialiser, by its node
     std::map<std::string, int> declared;
     std::vector<syntax::NodeId> marked;
@@ -1335,6 +1346,10 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
         }
         // A read of a const local made from a parameter the read left unmarked is the replay's constant as well.
         if ((st.node(marked[k]).marks & syntax::ValueDependent) == 0 && (st.node(marked[k]).kind != syntax::Kind::Name || consts.count(name) == 0)) continue;
+        if (p_.blockValues_.count(marked[k].v) != 0 && foldUnder(marked[k], plain, none, 0, &v)) {
+            (*values)[marked[k].v] = foldedAs(v);
+            continue;
+        }
         std::size_t own = 0;     // cx-m87l: the class's own enumerator beside its non-type parameters, as enumeratorsUnder's
         if (!key.empty() && declared[name] == 0 && params.count(name) == 0 && enumeratorUnder(marked[k], key, of, from, &own).empty()) {
             (*values)[marked[k].v] = own;
@@ -1402,6 +1417,33 @@ std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key
     return std::string();
 }
 
+// cx-m87s: a local enumerator's `= e`, `past` after it, over literals and the class's folded int statics, each the made class's;
+// false, for the replay, where another leaf or no int is. Its names' values and statics into `made`, for madeConstant.
+bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (depth > 64) return false;
+    for (std::vector<syntax::NodeId> work(1, syntax::NodeId(init)); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        if (n.kind == syntax::Kind::IntLit || n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary || n.kind == syntax::Kind::Binary) continue;
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || (n.marks & syntax::ValueDependent) != 0) return false;
+        if (r->second.what == Parser::Resolved::StaticMember) {
+            if (r->second.serial != 1 || r->second.type == nullptr || r->second.type->unqualified() != p_.types_.get(Kind::Int) ||
+                !staticUnder(s, r->second.owner, r->second.symbol, true, r->second.isThreadLocal, id, made).empty()) return false;
+            continue;
+        }
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator b = p_.blockValues_.find(id.v);
+        long long v = 0;
+        if (b == p_.blockValues_.end() || !blockUnder(s, b->second.first, b->second.second, made, depth + 1, &v)) return false;
+        made->values[id.v] = foldedAs(v);
+    }
+    bool sized = false;
+    return madeConstant(*made, syntax::NodeId(init), 0, &sized, out) && (*out += past) <= INT_MAX;
+}
+
 // A constant of type int as [expr.const] folds it from `params` and the const locals `consts`; false past int or a shape not here.
 bool Templates::foldUnder(syntax::NodeId id, const std::map<std::string, int> &params,
                           const std::map<std::string, int> &consts, int depth, long long *out) const {
@@ -1413,6 +1455,9 @@ bool Templates::foldUnder(syntax::NodeId id, const std::map<std::string, int> &p
     if (n.kind == syntax::Kind::Name) {
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         const bool local = r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local;     // a const local: its initialiser
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator block = p_.blockValues_.find(id.v);
+        if (block != p_.blockValues_.end())     // cx-m87s: a local enumerator, `= e` and those after it
+            return foldUnder(syntax::NodeId(block->second.first), params, std::map<std::string, int>(), depth + 1, out) && (*out += block->second.second) <= INT_MAX;
         if (r == p_.resolutions_.end() || (r->second.what != Parser::Resolved::Enumerator && !local)) return false;
         const std::map<std::string, int>::const_iterator p = local ? params.end() : params.find(op);
         if (p != params.end()) { *out = p->second; return true; }
@@ -7504,7 +7549,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         p_.clearFunctionState();
         Type::nameDependentSizes(true);
         classDoor_ = door != ReadFunction;
-        if (outermost) p_.standInLost_ = false;
+        if (outermost) p_.standInLost_ = false, p_.blockInits_.clear();
         try {
             Parser::Trial trial(&p_);
             const std::vector<long long> values(binding.size(), 0);
@@ -7684,7 +7729,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     if ((substitute_ || checkBodies_) && outermost && readShift_ != 0) { shifted[bodies[b].start]; p_.bodyFrames_ = &shifted; }
                     else if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
                     const std::size_t fnsHad = pattern.functions.size();
-                    if (outermost) p_.standInLost_ = false;
+                    if (outermost) p_.standInLost_ = false, p_.blockInits_.clear();
                     try {
                         Parser::Trial one(&p_);
                         p_.replayInlineBodies(std::vector<Parser::PendingBody>(1, bodies[b]));
@@ -8613,6 +8658,7 @@ void Templates::keepRead(std::size_t at, const Function &f) {
     if (p_.standInLost_) standInRead_.insert(at);
     else standInRead_.erase(at);
     p_.standInLost_ = false;
+    readInits_[at] = p_.blockInits_;
 }
 
 // cx-m86f: what the class door's read added to the lookup tables since `base`, each index kept from its table's start; not its
@@ -13611,7 +13657,12 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         }
         const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(id.v);
         if (l != p_.declaredLocals_.end() && l->second.sizedByInit == 2) return "replayed: an array local whose bound a class's typedef over a parameter gives";
-        if (!apart.empty()) {
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator block =
+            !apart.empty() && (n.marks & syntax::ValueDependent) == 0 ? p_.blockValues_.find(id.v) : p_.blockValues_.end();
+        long long worth = 0;
+        if (block != p_.blockValues_.end() && blockUnder(s, block->second.first, block->second.second, made, 0, &worth)) {
+            made->values[id.v] = foldedAs(worth);     // cx-m87s: `enum { M = N + 1 };` of the body's own
+        } else if (!apart.empty()) {
             // a `sizeof(T)` sizedUnder gives is folded again under the binding (Typer::recordDiffers), no value of the read's
             const bool folded = (p_.keywordValues_.count(id.v) != 0 && sizedUnder(s, id) == nullptr) || p_.caseFacts_.count(id.v) != 0 ||
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator &&
@@ -13621,6 +13672,18 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }
         valued = valued || (n.marks & syntax::ValueDependent) != 0;
+    }
+    for (const std::uint32_t init : readInits_[readOf(body)]) {     // cx-m87s: each local enumerator's, used or not, well-formed under the binding
+        long long worth = 0;
+        bool over = false;
+        for (std::vector<syntax::NodeId> work(1, syntax::NodeId(init)); !work.empty(); ) {
+            const syntax::NodeId id = work.back();
+            work.pop_back();
+            for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+            over = over || names(p_.syntaxTree_.text(id));
+        }
+        if (over && !blockUnder(s, init, 0, made, 0, &worth)) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
+        valued = valued || p_.syntaxTree_.holds(syntax::NodeId(init), syntax::ValueDependent);
     }
     // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each an integer or
     // an enumeration, the value typed as declared; a member template's own after the class's, each of a written type.
@@ -13643,7 +13706,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     if (!enums.empty()) return "replayed: " + enums;
     if (valued && nonType != 0 && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
-    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes, std::map<std::uint32_t, std::size_t>(), in, cls.key, from) : std::string();
+    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes, std::map<std::uint32_t, std::size_t>(), in, cls.key, from, readInits_[readOf(body)]) : std::string();
     if (!value.empty()) return "replayed: " + value;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);
