@@ -6349,3 +6349,18 @@ cxw105g 42/0 at c262509c, resumed once with -k: the Mac slept 06:48-07:28 and wi
 gate runs under `caffeinate -i` from now on. Identical: 15 of 4509 and 30 of 9018 differ, all in the five named new cases.
 Owed: tests/open/template-param-hidden-by-base and in-class-constant-not-converted; `noexcept(v > 1)` over a `T v`
 parameter; deduction of `int (*p)[N]`; w104's list stands.
+
+**2026-12-23 - cx/w106 landed (cx stream): M8.6 rounds 33-35, suite bodies replayed under -templates=subst 819 -> 754 on
+x86_64-windows and x86_64-linux, 817 -> 752 on tms6747**
+
+The older cases go 819 -> 712 (tms6747 710) and none rose; seven new cases hold the other 42. Round 33: functions defined
+out of line for a nested class or under their own parameter names. Round 34: member templates made from the read. Round 35:
+value packs of any integer type, and packs in template argument lists. Mended beside them: a member of a non-dependent base
+hides a template parameter in a definition outside the class ([temp.local]/8, the default mode), and under the switch a
+nested class's own enumerator is found first (it printed 2 for 20). Reasons 218 -> 230: what was refused whole now names
+each body's reason; 15 read rows of the two pack cases raised, main's compiler gives the same 15.
+
+cxw106g 42/0 at 8428aed4, with -k once: winpass0's first part passed the 25-minute cap beside names.sh (its 1468 results
+the same); run again alone it took 5 minutes. Identical: 3 of 4530 and 6 of 9060 differ, all template-param-hidden-by-base.
+Owed: tests/open/template-param-hidden-by-base-inside and in-class-constant-not-converted; a class template's `T v`
+parameter in `noexcept(v > 1)`; w104's and w105's lists stand.
