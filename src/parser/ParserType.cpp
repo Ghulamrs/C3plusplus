@@ -3266,13 +3266,15 @@ Parser::Declared Parser::declarator(const Type *base, bool nameOptional,
             const std::string of = qualifier.empty() ? name
                                                      : qualifier + "::" + name;
             const Type *cls = lookup_.findTypedef(of);
-            if (cls == nullptr || !cls->isStructOrUnion())
+            // `int C::*p`, C a parameter of the template read: deduced from the argument's class, [temp.deduct.type]/8.
+            const bool parameter = cls != nullptr && cls->kind() == Kind::TemplateParam && !base->isFunction();
+            if (cls == nullptr || (!cls->isStructOrUnion() && !parameter))
                 src_.fail(pos, "'" + of + "' is not a class, so '" + of +
                                "::*' names no member of anything");
             at_ += 2;                              // the '::' and the '*'
             // cl sizes a member pointer by the class's inheritance model, and an
             // incomplete class takes the three-field "unspecified" form: refused.
-            if (target_.microsoftNames() && !cls->isComplete() && cls->microsoftInheritanceModel() == 3)
+            if (!parameter && target_.microsoftNames() && !cls->isComplete() && cls->microsoftInheritanceModel() == 3)
                 src_.fail(pos, "'" + of + "::*' before '" + of + "' is complete - "
                                "the Microsoft ABI sizes a pointer to a member by "
                                "the class's inheritance model, and an incomplete "

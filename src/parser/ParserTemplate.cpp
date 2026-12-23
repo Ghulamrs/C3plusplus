@@ -2597,6 +2597,7 @@ bool Parser::dependentType(const Type *t) const {
             continue;
         }
         if (t->isPointer() || t->isReference() || t->isArray()) { t = t->pointee(); continue; }
+        if (t->isMemberPointer()) { if (dependentType(t->enclosing())) return true; t = t->pointee(); continue; }     // `int C::*`
         // A read's function parameter pack, `Args &&... args`: read in its pattern as its pattern's type.
         if (patternBody_ && t->kind() == Kind::PackExpansion) { t = t->pointee(); continue; }
         return false;
