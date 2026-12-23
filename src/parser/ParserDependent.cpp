@@ -4,6 +4,7 @@
 #include "Parser.h"
 #include "../Source.h"
 
+#include <climits>
 #include <cstring>
 
 // **Whether the operand ahead mentions a parameter of the pattern being read**, scanning to the
@@ -264,6 +265,25 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id) {
     return depNode(n);
 }
 
+// cx-m87p: a plain name of a static data definition's initialiser, by name; and what it means where the definition is written, a
+// complete type or an enumerator, kept for a class that declares none (Templates::dataNamed).
+const DepExpr *Parser::dataName(const std::string &name) {
+    const Type *const t = lookup_.findTypedef(name);
+    const EnumConst *const e = lookup_.findEnum(name);
+    const bool other = lookup_.findGlobal(name) != nullptr || findTemplate(name) != tmpl_.templates_.end() || tmpl_.fnTemplates_.count(name) != 0 ||
+                       lookup_.overloadsOf(lookup_.qualifyForLookup(name, &sema::Lookup::hasFunctionNamed)) != nullptr;
+    const bool type = t != nullptr && !dependentType(t) && t->isComplete() && !t->isFunction();
+    const bool value = e != nullptr && !e->valueDependent && (e->type != nullptr || (e->value >= INT_MIN && e->value <= INT_MAX));
+    if (!other && type && e == nullptr) (*dataNames_)[name] = TemplateDecl::OutOfLine::Outside{ true, t, 0 };
+    if (!other && value && t == nullptr)
+        (*dataNames_)[name] = TemplateDecl::OutOfLine::Outside{ false, e->type != nullptr ? e->type->unqualified() : types_.get(Kind::Int), e->value };
+    at_++;
+    DepExpr n;
+    n.op = DepExpr::UnresolvedName;
+    n.name = n.text = name;
+    return depNode(n);
+}
+
 const DepExpr *Parser::depUnary(bool angle) {
     const std::size_t pos = peek().pos;
     for (const auto &p : prefix)
@@ -279,6 +299,15 @@ const DepExpr *Parser::depUnary(bool angle) {
         at_++;
         if (peek().is("...")) depRefuse(pos, "'sizeof...'");
         DepExpr n;
+        const std::string &named = peekAt(1).text;
+        if (dataNames_ != nullptr && peek().is("(") && peekAt(1).kind == TokenKind::Ident && peekAt(2).is(")") &&
+            boundTypeParams_.count(named) == 0 && nonTypePatternParams_.count(named) == 0) {     // `sizeof(X)`, X a type or not as the class says
+            at_++;
+            n.op = DepExpr::SizeofExpr;
+            n.kids = { dataName(peek().text) };
+            expect(")");
+            return depNode(n);
+        }
         if (peek().is("(") && parenHoldsTypeId()) {
             at_++;
             StorageClass sc;
@@ -546,12 +575,7 @@ const DepExpr *Parser::depPrimary(bool angle) {
         return depCast(specifiers(&sc));
     }
     if (tok.kind == TokenKind::Ident) {
-        if (dataNames_ && !peekAt(1).is("(") && !peekAt(1).is("::") && !peekAt(1).is("<")) {     // dataInitRead's, the made class's to find
-            at_++;
-            n.op = DepExpr::UnresolvedName;
-            n.name = n.text = tok.text;
-            return depNode(n);
-        }
+        if (dataNames_ != nullptr && !peekAt(1).is("(") && !peekAt(1).is("::") && !peekAt(1).is("<")) return dataName(tok.text);
         if (peekAt(1).is("<") && findTemplate(tok.text) != tmpl_.templates_.end())
             depRefuse(pos, "a template-id");
         if (peekAt(1).is("::")) depRefuse(pos, "a qualified name");
