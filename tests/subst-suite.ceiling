@@ -73,6 +73,6 @@
 # raised 2026-12-23: x86_64-windows reasons: 229 -> 232 | cx/w109: reasons 229 -> 232 by three new cases alone (template-member-pointer-read, -deduced: a member through a pointer to member over a dependent operand; block-function-hides-template: a call a block declaration answers); the older cases 229 -> 226
 # raised 2026-12-23: x86_64-linux reasons: 229 -> 232 | cx/w109: reasons 229 -> 232 by three new cases alone (template-member-pointer-read, -deduced: a member through a pointer to member over a dependent operand; block-function-hides-template: a call a block declaration answers); the older cases 229 -> 226
 # raised 2026-12-23: tms6747 reasons: 229 -> 232 | cx/w109: reasons 229 -> 232 by three new cases alone (template-member-pointer-read, -deduced: a member through a pointer to member over a dependent operand; block-function-hides-template: a call a block declaration answers); the older cases 229 -> 226
-x86_64-windows 596 225
-x86_64-linux 596 225
-tms6747 596 225
+x86_64-windows 569 222
+x86_64-linux 569 222
+tms6747 569 222

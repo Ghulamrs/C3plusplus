@@ -798,6 +798,11 @@ long long Typer::boundExtents(const Parser &p, const std::string &binding, const
     }
     const std::uint32_t at = c == 0 ? 1 : c;     // the next bound's node, counted from one
     const std::vector<long long> &values = p.tmpl_.bound_.at(binding).s.values;
+    if (z.boundIsExpression()) {     // a local typedef's `[N % 5 + 1]`, by the check's own evaluator
+        long long bound = 0;
+        const long long in = boundExtents(p, binding, tree, t, *z.pointee(), at);
+        return in >= 0 && boundWorth(p, binding, *p.types_.boundOf(&z), bound) ? bound * in : -1;
+    }
     const std::size_t param = static_cast<std::size_t>(z.boundParam());
     if (z.boundParam() >= 0) {
         const long long in = boundExtents(p, binding, tree, t, *z.pointee(), at);
