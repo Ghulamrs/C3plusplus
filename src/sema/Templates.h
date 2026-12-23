@@ -284,6 +284,8 @@ public:
     // cx-m87o: a read class's enumerator `whole` (`B<$P0>$read1::k`) in the class `s` binds it to, null for none; its value, 0 to int's end.
     const EnumConst *enumeratorHeld(const Substituted &s, const std::string &whole) const;
     bool enumeratorMade(const Substituted &s, const std::string &code, long long *out) const;
+    bool sizeMade(const Substituted &s, const Type *t, long long *out) const;     // cx-m87u: `sizeof(T)` in a local's bound
+    bool boundFolded(const Substituted &s, const DepExpr *e, long long *out) const;     // a local's bound, above 0
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
     // none and why counted); under the check held against the replay's ids after it (`replayed`: it succeeded). Counted in `valueReport_`.
     void valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
@@ -547,8 +549,12 @@ public:
                            const std::string &from = std::string(),     // key, of, from: enumeratorsUnder's; inits: readInits_'s, each to fold
                            const std::vector<std::uint32_t> &inits = std::vector<std::uint32_t>()) const;
     std::map<std::size_t, std::vector<std::uint32_t> > readInits_;     // cx-m87s: by `at`, Parser::blockInits_ of its read
+    std::map<std::size_t, std::vector<const Type *> > readBounds_;     // cx-m87u: by `at`, Parser::blockBounds_ of its read
+    std::string boundsUnder(syntax::NodeId body, const std::vector<const Type *> &bounds, const std::vector<TemplateParam> &params,
+                            const std::vector<const Type *> &binding, const Substituted &s) const;     // each a bound the binding gives; else why not
     std::string valueTyped(syntax::NodeId id, const Type *held, const Type *to, bool operand, std::map<std::uint32_t, const Type *> *types) const;
-    bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
+    // an array local's every bound is an expression or holds no value-dependent name; `written`: or is a literal
+    bool boundsRead(syntax::NodeId var, const Local &l, bool literal = false) const;
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
                                  std::map<std::uint32_t, std::size_t> *values) const;
     std::string enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from, std::size_t *value) const;

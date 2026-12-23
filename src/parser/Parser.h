@@ -723,6 +723,9 @@ private:
     // cx-m87s: a read's name of an unnamed local enumeration's enumerator, EnumConst's `init` and `past`; and a body's every such `init`
     std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> > blockValues_;
     std::vector<std::uint32_t> blockInits_;
+    // cx-m87u: while a block declaration's declarator is read, its bounds are kept as expressions; and every array type so made.
+    bool boundsHere_ = false;
+    std::vector<const Type *> blockBounds_;
     // cx-m87m: a read's `B::k`, k a value-dependent enumerator, by the name's node: k's whole name, "-" for a local enumeration's.
     std::unordered_map<std::uint32_t, std::string> qualifiedConstants_;
     std::string pendingConstant_;     // the same, of the enumerator last read (enumeratorValue); empty for one that depends on nothing
@@ -1854,7 +1857,13 @@ private:
     const DepExpr *depCast(const Type *to);
     const DepExpr *depNode(DepExpr e);
     // Slice 4g: the tree of an expression the parser's own path read, from its syntax node; null for a shape not carried.
-    const DepExpr *depFromSyntax(syntax::NodeId id);
+    // `bound` (cx-m87u): an array bound's, which carries a const int local, the class's folded static and a `sizeof` as well.
+    const DepExpr *depFromSyntax(syntax::NodeId id, bool bound = false);
+    const DepExpr *boundLeaf(syntax::NodeId id);
+    bool boundAhead() const;
+    Declared blockDeclarator(const Type *base, bool kept);
+    const Type *boundsKept(const Type *t, bool kept);
+    const Type *bracesLaid(const Init &in, const Type *t, std::size_t level, std::vector<long long> *least);
     const DepExpr *enumeratorKept(syntax::NodeId id);
     const DepExpr *argumentKept(syntax::NodeId id, const Type *pt);
     bool valueOperandsAhead() const;

@@ -85,7 +85,9 @@ TypedId Typer::node(syntax::NodeId id) {
     // A declarator's written bounds come first among its parts (varBounds_), the initialiser's items after them.
     if (n.kind == syntax::Kind::Var && p_.declaredTypes_.count(id.v) != 0) {
         const auto b = p_.varBounds_.find(id.v);
-        expectBraces(id, TypeTable::id(p_.declaredTypes_.at(id.v)), b == p_.varBounds_.end() ? 0u : static_cast<std::uint32_t>(b->second));
+        const TypeId read = TypeTable::id(p_.declaredTypes_.at(id.v));     // a bound over an expression: the braces of the type it makes
+        expectBraces(id, declared.valid() && TypeTable::overBound(p_.types_.type(read)) ? declared : read,
+                     b == p_.varBounds_.end() ? 0u : static_cast<std::uint32_t>(b->second));
     }
     if (n.kind == syntax::Kind::Call) expectArguments(id);
     if (n.kind == syntax::Kind::Other && braced_.count(id.v) != 0) expectBraces(id, braced_.at(id.v));
@@ -979,7 +981,7 @@ bool Typer::microsoftUnnamedCaught(syntax::NodeId handler, std::string &descript
 }
 
 // A conversion the read left unchecked, its side waiting for the arguments: a scoped enumeration converts only by a cast,
-// in either direction ([dcl.enum]/10), under the binding as in the replay's convertNode.
+// in either direction ([dcl.enum]/10), and a pointer to no pointer of another type (pointerTaken), as in the replay's convertNode.
 void Typer::scopedCheck(syntax::NodeId id, TypeId from) const {
     const auto c = p_.scopedChecks_.find(id.v);
     if (c == p_.scopedChecks_.end() || !from.valid()) return;
@@ -990,6 +992,26 @@ void Typer::scopedCheck(syntax::NodeId id, TypeId from) const {
     const TypeId f = TypeTable::id(p_.types_.type(from)->unqualified()), t = TypeTable::id(p_.types_.type(to)->unqualified());
     if (f != t && (p_.types_.type(f)->isScopedEnumeration() || p_.types_.type(t)->isScopedEnumeration()))
         p_.refuseScopedConversion(p_.types_.type(from), p_.types_.type(to), p_.syntaxTree_.node(id).loc);
+    if (!pointerTaken(from, t))
+        p_.src_.fail(p_.syntaxTree_.node(id).loc, "'" + p_.types_.type(to)->describe() + "' is wanted and this is '" +
+                     p_.decayedType(p_.types_.type(from))->describe() + "' - a cast says you meant it");
+}
+
+// cx-m87u: whether a pointer or an array converts to pointer `to`, answered no only where nothing converts it: a const dropped
+// at the first level, or pointees apart that are no class, void or function ([conv.ptr], [conv.qual]).
+bool Typer::pointerTaken(TypeId from, TypeId to) const {
+    TypeId a = TypeTable::id(p_.decayedType(p_.types_.type(from))->unqualified()), b = TypeTable::id(p_.types_.type(to)->unqualified());
+    if (!p_.types_.type(a)->isPointer() || !p_.types_.type(b)->isPointer() || a == b) return true;
+    if (p_.types_.type(a)->pointee()->innermostElement()->isConst() && !p_.types_.type(b)->pointee()->innermostElement()->isConst()) return false;
+    for (;;) {
+        const Type &f = *p_.types_.type(a), &t = *p_.types_.type(b);
+        if (&f == &t) return true;
+        const bool levels = f.isPointer() && t.isPointer(), extents = f.isArray() && t.isArray() && f.length() == t.length();
+        if (!levels && !extents)
+            return f.isStructOrUnion() || t.isStructOrUnion() || t.isVoid() || f.isFunction() || t.isFunction() ||
+                   f.isMemberPointer() || t.isMemberPointer();
+        a = TypeTable::id(f.pointee()->unqualified()), b = TypeTable::id(t.pointee()->unqualified());
+    }
 }
 
 int Typer::scopedBody(syntax::NodeId fn) const {

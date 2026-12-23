@@ -2596,6 +2596,7 @@ bool Parser::dependentType(const Type *t) const {
             t = t->returns();
             continue;
         }
+        if (t->boundIsExpression()) return true;     // cx-m87u: a read's local `char a[N + 1]`
         if (t->isPointer() || t->isReference() || t->isArray()) { t = t->pointee(); continue; }
         if (t->isMemberPointer()) { if (dependentType(t->enclosing())) return true; t = t->pointee(); continue; }     // `int C::*`
         // A read's function parameter pack, `Args &&... args`: read in its pattern as its pattern's type.

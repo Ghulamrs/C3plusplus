@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:11312`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:11401`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:13449`
+  `src/sema/Templates.cpp:13538`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:13138`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:13227`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1233`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -184,7 +184,7 @@ is left:
 - **a template that is neither a class nor a function** -
   `src/parser/ParserTemplate.cpp:389`
 - **explicit instantiation**, `template struct Box<int>;` -
-  `src/parser/ParserTemplate.cpp:460`, `src/parser/ParserTemplate.cpp:2627`; **inside a class** -
+  `src/parser/ParserTemplate.cpp:460`, `src/parser/ParserTemplate.cpp:2628`; **inside a class** -
   `src/parser/ParserType.cpp:57`. The **declaration**, `extern template`, is
   read and suppresses nothing - `docs/CONFORMANCE.md` says what that costs.
 - **two class templates of one name** - that is partial specialization and is
@@ -208,7 +208,7 @@ is left:
   `src/parser/ParserType.cpp:127`; and of a class template's member template, **one not
   written `C<T>::name(` over the primary's parameters** (a partial specialization's, a nested
   class's, an operator) and **one naming the class's parameters otherwise than its class
-  does** - `src/parser/ParserTemplate.cpp:2655`, `src/parser/ParserTemplate.cpp:2691`
+  does** - `src/parser/ParserTemplate.cpp:2656`, `src/parser/ParserTemplate.cpp:2692`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
   Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3894`
@@ -265,7 +265,7 @@ is left:
 
 ## Conversion functions and operators
 
-- **`operator->*`** - `src/parser/ParserType.cpp:2878`
+- **`operator->*`** - `src/parser/ParserType.cpp:2896`
 - **an operator that can be named but not reached** - `operator&&`,
   `operator||` and `operator,`: refused at the declaration, because a function
   that links and can never be called is the half-built thing this project
@@ -273,7 +273,7 @@ is left:
   expression, asked of a one-line program each: `+ - * / % & | ^ << >> == != <
   <= > >=` binary, `+ - * & ! ~ ++ --` unary, `() [] = ->`, the ten compound
   assignments, and `operator new`, `operator delete` and the placement forms.
-  `src/parser/ParserType.cpp:3047`
+  `src/parser/ParserType.cpp:3065`
 
 ## Initialisation, and braces
 
@@ -292,7 +292,7 @@ is left:
   (M1 L4), and `= {}` and `= {0}` zero an array. `src/parser/ParserType.cpp:1533`
 - **a braced list for an array of a class with a destructor and no
   constructor** - `src/parser/ParserInit.cpp:1353`,
-  `src/parser/ParserStmt.cpp:250`
+  `src/parser/ParserStmt.cpp:254`
 - **a bit-field initialised at file scope** - `src/parser/ParserInit.cpp:758`
 ## Objects that would run code before `main`
 
@@ -320,7 +320,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1740`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:10599`
+  deduced one does not - `src/sema/Templates.cpp:10688`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:871`
@@ -364,7 +364,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   x86_64-windows** - the Microsoft hierarchy is written one base deep; the
   Itanium targets walk `__vmi_class_type_info`. `src/parser/ParserExprNew.cpp:1237`
 - **catching a pointer by reference** - the runtime hands a handler the pointer
-  itself, so catch it by value. `src/parser/ParserStmt.cpp:1767`
+  itself, so catch it by value. `src/parser/ParserStmt.cpp:1783`
 - **throwing a pointer to a function** - it has no `type_info`; the message
   splices its reason in at run time, so this entry is hand-written.
   `tests/cases/throw-refused.cpp`
@@ -385,13 +385,13 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   a function try block's handlers would. `src/parser/ParserTopLevel.cpp:1132`
 - **a class declared in the condition of a loop** - [stmt.iter]/2 builds it
   afresh on every turn, and only a scalar can be written where the test is; a
-  class in the condition of an `if` works. `src/parser/ParserStmt.cpp:1112`
+  class in the condition of an `if` works. `src/parser/ParserStmt.cpp:1128`
 - **a switch's condition declaring an object of class type** - its value would be the
   conversion function's, and its destructor would run at the switch's end; an integer or an
-  enumeration declared there works. `src/parser/ParserStmt.cpp:1214`
+  enumeration declared there works. `src/parser/ParserStmt.cpp:1230`
 - **a range-based `for` whose range or iterator has a destructor, inside a
   `catch` handler, on x86_64-windows** - the cleanup would be a funclet inside
-  the handler's funclet. `src/parser/ParserStmt.cpp:1037`
+  the handler's funclet. `src/parser/ParserStmt.cpp:1053`
 - **a trailing return type that is itself deduced**, `auto f() -> auto` -
   C++14. `src/parser/ParserTopLevel.cpp:2487`
 - **an expression form the Itanium name was not measured for, over a template's
@@ -404,7 +404,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
 
 - **a namespace alias inside a block** - the alias is a rewrite to the end of
   the enclosing namespace; at namespace scope it works.
-  `src/parser/ParserStmt.cpp:2243`
+  `src/parser/ParserStmt.cpp:2259`
 - **a using-declaration inside a class of a data member, or one that changes
   an access** - `using B::f;` of a base's member functions in the access they
   already have joins them to the class's set (M1 L2).
@@ -419,7 +419,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   - **a constructor taking a class by value whose copy is not trivial** - the
     copy would have to be passed on rather than made twice.
     `src/sema/Classes.cpp:1852`
-- **a using-declaration inside a block** - `src/parser/ParserStmt.cpp:2234`.
+- **a using-declaration inside a block** - `src/parser/ParserStmt.cpp:2250`.
   The one at namespace scope works, and so does `using namespace N;`.
 
 ## Lambdas
@@ -484,7 +484,7 @@ between the two lists.**
 - **a pointer to a member of an incomplete class, on x86_64-windows** - the
   Microsoft ABI sizes one by the class's inheritance model, and an incomplete
   class takes cl's widest form. A class being defined with no base is single
-  and is taken (M1 L13). `src/parser/ParserType.cpp:3298`
+  and is taken (M1 L13). `src/parser/ParserType.cpp:3316`
 - **a `volatile` object with external linkage, on x86_64-windows** - cl
   decorates its name with the qualifier, `?g3HC` for `?g3HA`.
   `src/parser/ParserType.cpp:2313`
@@ -530,7 +530,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:10547` - a template instantiating itself past
+- `src/sema/Templates.cpp:10636` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 

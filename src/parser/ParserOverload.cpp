@@ -772,7 +772,10 @@ void Parser::refuseHeldClass(const Type *a, const Type *b) const {
 
 void Parser::checkAssignable(const Expr &from, const Type *to, std::size_t pos,
                              const std::string &what) const {
-    if (patternBody_ && (dependentType(to) || dependentOperand(from.type()))) return;
+    if (patternBody_ && (dependentType(to) || dependentOperand(from.type()))) {     // under the binding: Typer::scopedCheck
+        if (from.syntax().valid() && to->isPointer() && scopedChecks_.count(from.syntax().v) == 0) scopedChecks_[from.syntax().v] = to;
+        return;
+    }
     const Type *ft = from.type();
 
     if (ft == to) return;

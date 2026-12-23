@@ -403,6 +403,14 @@ Templates::Substitution Templates::substituteIn(const Substituted &s, const Type
         if (d.carried() && d.type->isStructOrUnion() && !p_.dependentType(d.type) && readIds_.count(d.type) == 0 && !overParameters(d.type->tag()))
             return d;
     }
+    if (t->boundIsExpression()) {     // cx-m87u: a function read's local `char a[N + 1]`
+        long long v = 0;
+        const bool folds = boundFolded(s, p_.types_.boundOf(t), &v);
+        r = substituteIn(s, t->pointee(), below, maker, pos);
+        if (!folds && r.carried()) r.why = "an array bound over the parameters the binding does not fold", r.at = t;
+        r.type = folds ? p_.types_.arrayOf(r.type, v) : t;
+        return r;
+    }
     const int bound = t->isArray() ? t->boundParam() : -1;
     if (t->isPointer() || (t->isArray() && bound < 0)) {
         r = substituteIn(s, t->pointee(), below, maker, pos);
@@ -735,7 +743,23 @@ bool Templates::enumeratorMade(const Substituted &s, const std::string &code, lo
     std::string whole = code;     // as Parser::enumeratorKept spelled it
     for (std::size_t at = whole.find("$from"); at != std::string::npos; at = whole.find("$from", at)) whole.replace(at, 5, "$read");
     const EnumConst *const e = enumeratorHeld(s, whole);
+    const std::size_t past = whole.rfind("::");     // cx-m87u: or its folded static, as Parser::boundLeaf spells one
+    for (std::size_t i = 0; e == nullptr && past != std::string::npos && i < s.from.size() && i < s.to.size(); i++) {
+        if (s.from[i] == nullptr || s.to[i] == nullptr || !s.to[i]->isStructOrUnion() || !s.from[i]->isStructOrUnion() ||
+            s.from[i]->tag() != whole.substr(0, past)) continue;
+        const Type::StaticMember *const m = s.to[i]->findStaticMember(whole.substr(past + 2));
+        return m != nullptr && m->folded && m->type->unqualified()->isInteger() && !m->type->unqualified()->isEnumeration() && !m->isVolatile &&
+               (*out = m->value) >= 0 && *out <= INT_MAX;
+    }
     return e != nullptr && (*out = e->value) >= 0 && *out <= INT_MAX;
+}
+
+bool Templates::sizeMade(const Substituted &s, const Type *t, long long *out) const {
+    const Substitution r = substitute(s, t);
+    const Type *to = r.carried() ? r.type : nullptr;
+    if (to != nullptr && to->isReference()) to = to->referent();     // [expr.sizeof]/2
+    if (to == nullptr || p_.dependentType(to) || to->isVoid() || to->isFunction() || !to->isComplete()) return false;
+    return (*out = to->size(p_.target_)) > 0;
 }
 
 namespace {
@@ -749,6 +773,7 @@ public:
         return any;
     }
     bool leaf(const DepExpr *e, long long *out) const {
+        if (e->op == DepExpr::SizeofType) return t_->sizeMade(*s_, e->type, out);
         return e->op == DepExpr::QualifiedParamName && !e->code.empty() && t_->enumeratorMade(*s_, e->code, out);
     }
     bool fits(const Type *pt, long long v) const { return pt != nullptr && t_->argumentFits(pt, v); }
@@ -756,6 +781,11 @@ private:
     const Templates *t_;
     const Templates::Substituted *s_;
 };
+}
+
+bool Templates::boundFolded(const Substituted &s, const DepExpr *e, long long *out) const {
+    const EnumeratorLeaf leaves(this, &s);
+    return foldArg(e, s, out, &leaves) && *out > 0;
 }
 
 // Slice 3t: a value written in a stand-in's list (`C<3>`), which idUnder laid as the bound template's argument.
@@ -1081,6 +1111,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     needing_ = &needing;
     signatureNeeded(read->second, &made.s);
     made.s.needed = needing.made;     // the classes the signature named, the map's from here
+    const std::map<std::size_t, std::vector<const Type *> >::const_iterator lengths = readBounds_.find(at);
+    const std::string bounded = lengths == readBounds_.end() ? std::string() : boundsUnder(read->second, lengths->second, sp.params, sp.binding, made.s);
+    if (!bounded.empty()) return needing_ = outerNeeding, *why = "replayed: " + bounded, false;
     sizesUnder(read->second, nullptr, &made.s);
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator written = p_.declaredReturns_.find(read->second.v);
     readReturns_ = written != p_.declaredReturns_.end() && written->second != nullptr ? written->second     // `const T &min(...)`: as written, not its emitted pointer
@@ -1246,18 +1279,69 @@ std::string Templates::requestAll(const Specialization outer, std::vector<syntax
     return std::string();
 }
 
-bool Templates::boundsRead(syntax::NodeId var, const Local &l) const {
+bool Templates::boundsRead(syntax::NodeId var, const Local &l, bool literal) const {
     const std::unordered_map<std::uint32_t, int>::const_iterator b = p_.varBounds_.find(var.v);
     const int written = b != p_.varBounds_.end() ? b->second : 0;
-    int extents = 0;
+    int k = 0;
+    bool open = l.sizedByInit == 1;     // `[]`, which leaves no node
     for (const Type *t = l.type->unqualified(); t->isArray(); t = t->pointee()->unqualified()) {
-        if (t->length() < 0) return false;
-        extents++;
+        if (open) { open = false; continue; }
+        if (t->boundIsExpression()) { k += k < written ? 1 : 0; continue; }     // the binding's (boundsUnder)
+        if (t->length() < 0 || k >= written) return false;     // a typedef's extent, whose bound no node here holds
+        const syntax::NodeId bound = p_.syntaxTree_.child(var, static_cast<std::uint32_t>(k++));
+        if (literal ? p_.syntaxTree_.node(bound).kind != syntax::Kind::IntLit : p_.syntaxTree_.holds(bound, syntax::ValueDependent)) return false;
     }
-    if (extents != written + (l.sizedByInit == 1 ? 1 : 0)) return false;     // a typedef's extent, whose bound no node here holds
-    for (int k = 0; k < written; k++)
-        if (p_.syntaxTree_.holds(p_.syntaxTree_.child(var, static_cast<std::uint32_t>(k)), syntax::ValueDependent)) return false;
-    return true;
+    return k == written;
+}
+
+// cx-m87u: every array a body's block declarations made over its parameters, used or not: each parameter an int's value, each
+// extent above zero, the whole within what an object is measured in, of elements an array may have, its braces no longer than it.
+std::string Templates::boundsUnder(syntax::NodeId body, const std::vector<const Type *> &bounds, const std::vector<TemplateParam> &params,
+                                   const std::vector<const Type *> &binding, const Substituted &s) const {
+    const std::string why = "an array bound over the parameters the binding gives no length the read can hold";
+    for (const Type *b : bounds) {
+        std::vector<const DepExpr *> work;
+        for (const Type *t = b; t->isArray(); t = t->pointee())
+            if (t->boundIsExpression()) work.push_back(p_.types_.boundOf(t));
+        while (!work.empty()) {
+            const DepExpr *const e = work.back();
+            work.pop_back();
+            work.insert(work.end(), e->kids.begin(), e->kids.end());
+            if (e->op != DepExpr::TemplateParam) continue;
+            const std::size_t q = static_cast<std::size_t>(e->index);
+            if (e->index < 0 || q >= params.size() || q >= s.values.size() || params[q].type == nullptr) return why;
+            const Type *const pt = Parser::paramTypeIn(params[q], binding);
+            if (pt == nullptr || !pt->unqualified()->isInteger() || pt->unqualified()->isEnumeration() || s.values[q] < INT_MIN || s.values[q] > INT_MAX) return why;
+        }
+        const Substitution r = substitute(s, b);
+        if (!r.carried() || p_.dependentType(r.type)) return why;
+        long long many = 1;
+        const Type *of = r.type;
+        for (; of->isArray(); of = of->pointee()) {
+            if (of->length() <= 0 || of->length() > INT_MAX / many) return why;
+            many *= of->length();
+        }
+        of = of->unqualified();
+        if (of->isVoid() || of->isReference() || of->isFunction() || !of->isComplete() || (of->isStructOrUnion() && of->polymorphic()) ||
+            of->size(p_.target_) > INT_MAX / many)
+            return "an array bound over the parameters, of elements the binding gives no array of";
+    }
+    for (std::vector<syntax::NodeId> work(bounds.empty() ? 0 : 1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = p_.syntaxTree_.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        const std::unordered_map<std::uint32_t, Local>::const_iterator l =
+            n.kind == syntax::Kind::Var ? p_.declaredLocals_.find(id.v) : p_.declaredLocals_.end();
+        if (l == p_.declaredLocals_.end() || l->second.leastBounds.empty()) continue;
+        const Type *t = l->second.type;
+        for (std::size_t k = 0; k < l->second.leastBounds.size() && t->isArray(); k++, t = t->pointee()) {
+            long long v = 0;
+            if (t->boundIsExpression() && (!boundFolded(s, p_.types_.boundOf(t), &v) || v < l->second.leastBounds[k]))
+                return "an array bound over the parameters below its initialiser's elements";
+        }
+    }
+    return std::string();
 }
 
 // valueShape's `types`: value name `id`, which the read held as `held`, typed `to` as its parameter declares it; why not, or empty.
@@ -3078,7 +3162,11 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
         if (made != nullptr) element = memberElement(named, s, made);
     }
     if (element != nullptr) return element->isScalar() ? nullptr : element;     // a scalar element is no class's object
-    if (deref && classBound) {     // `m[i][j]`, `*p[i]`: an element of an element
+    if (deref) {     // `m[i][j]`, `*p[i]`: an element of an element, a scalar's no class's object
+        const Type *e = pointedThrough(named, s);
+        if (e != nullptr && e->isArray() && e->pointee()->innermostElement()->isScalar()) return nullptr;
+    }
+    if (deref && classBound) {
         const Type *e = pointedThrough(named, s);
         if (e != nullptr && e->isPointer() && e->pointee()->unqualified()->isStructOrUnion()) return e->pointee();
         if (e != nullptr && e->isPointer() && e->pointee()->isScalar()) return nullptr;     // deque<int>'s `map_[b][i]`: a scalar element
@@ -5703,7 +5791,7 @@ const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = p_.sizeofTypes_.find(id.v);
     if (z == p_.sizeofTypes_.end() || p_.syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0) return nullptr;
     for (const Type *a = z->second; a != nullptr && (a->isArray() || a->isReference()); a = a->isArray() ? a->pointee() : a->referent())
-        if (a->isArray()) return nullptr;     // a bound the read may hold as a value, not as the parameter's
+        if (a->isArray() && !TypeTable::overBound(a)) return nullptr;     // a bound the read may hold as a value, not as the parameter's
     const Type *m = substitute(s, z->second, Keyed).type;
     if (m != nullptr && m->isReference()) m = m->referent();     // [expr.sizeof]/2
     return m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid() ? nullptr : m;
@@ -7725,7 +7813,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         p_.clearFunctionState();
         Type::nameDependentSizes(true);
         classDoor_ = door != ReadFunction;
-        if (outermost) p_.standInLost_ = false, p_.blockInits_.clear();
+        if (outermost) p_.standInLost_ = false, p_.blockInits_.clear(), p_.blockBounds_.clear();
         try {
             Parser::Trial trial(&p_);
             const std::vector<long long> values(binding.size(), 0);
@@ -7905,7 +7993,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     if ((substitute_ || checkBodies_) && outermost && readShift_ != 0) { shifted[bodies[b].start]; p_.bodyFrames_ = &shifted; }
                     else if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
                     const std::size_t fnsHad = pattern.functions.size();
-                    if (outermost) p_.standInLost_ = false, p_.blockInits_.clear();
+                    if (outermost) p_.standInLost_ = false, p_.blockInits_.clear(), p_.blockBounds_.clear();
                     try {
                         Parser::Trial one(&p_);
                         p_.replayInlineBodies(std::vector<Parser::PendingBody>(1, bodies[b]));
@@ -8841,6 +8929,7 @@ void Templates::keepRead(std::size_t at, const Function &f) {
     else standInRead_.erase(at);
     p_.standInLost_ = false;
     readInits_[at] = p_.blockInits_;
+    readBounds_[at] = p_.blockBounds_;
 }
 
 // cx-m86f: what the class door's read added to the lookup tables since `base`, each index kept from its table's start; not its
@@ -13894,6 +13983,15 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
                     return true;
         return false;
     };
+    const std::map<std::size_t, std::vector<const Type *> >::const_iterator lengths = readBounds_.find(readOf(body));
+    if (lengths != readBounds_.end() && !lengths->second.empty()) {     // a member template's own parameters after the class's
+        std::vector<TemplateParam> listed = cls.params;
+        if (ownList != nullptr) listed.insert(listed.end(), ownList->begin(), ownList->end());
+        for (std::size_t q = cls.params.size(); q < listed.size(); q++)
+            if (listed[q].typeOf >= 0 || listed[q].isPack) return "replayed: an array bound over a member template's own parameter of no written type";
+        const std::string bounded = boundsUnder(read->second, lengths->second, listed, cls.binding, s);
+        if (!bounded.empty()) return "replayed: " + bounded;
+    }
     // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
     Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
@@ -13926,7 +14024,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
             const bool folded = (p_.keywordValues_.count(id.v) != 0 && sizedUnder(s, id) == nullptr) || p_.caseFacts_.count(id.v) != 0 ||
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator &&
                                  (n.kind != syntax::Kind::Name || (n.marks & syntax::ValueDependent) == 0)) ||     // a marked name's is folded below
-                                (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray()) ||
+                                (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray() && !boundsRead(id, l->second, true)) ||
                                 (!own && names(p_.syntaxTree_.text(id)));
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }

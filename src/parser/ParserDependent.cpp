@@ -208,15 +208,118 @@ const DepExpr *Parser::argumentKept(syntax::NodeId id, const Type *pt) {
     return e;
 }
 
+// cx-m87u: whether the bound ahead names what a binding may change: a parameter, a constant made from one, a read class's static.
+bool Parser::boundAhead() const {
+    if (dependentAhead(false)) return true;
+    for (std::size_t k = 0, depth = 0; peekAt(k).kind != TokenKind::End; k++) {
+        const Token &t = peekAt(k);
+        if (t.is("(") || t.is("[") || t.is("{")) depth++;
+        else if ((t.is(")") || t.is("]") || t.is("}")) && depth-- == 0) return false;
+        if (t.kind != TokenKind::Ident || (k > 0 && (peekAt(k - 1).is(".") || peekAt(k - 1).is("->")))) continue;
+        if (valueDependentName(t.text)) return true;
+        const Type::StaticMember *const m = currentClass_ != nullptr && currentClass_->tag().find("$read") != std::string::npos &&
+            lookup_.findLocal(t.text) == nullptr && lookup_.blockEnum(t.text) == nullptr ? currentClass_->findStaticMember(t.text) : nullptr;
+        if (m != nullptr && m->folded) return true;
+    }
+    return false;
+}
+
+// A bound's leaf depFromSyntax alone does not carry: a const int local (its initialiser's), a read class's folded static by its
+// name as enumeratorKept spells one, and a dependent `sizeof`; else null.
+const DepExpr *Parser::boundLeaf(syntax::NodeId id) {
+    DepExpr n;
+    if (syntaxTree_.node(id).kind == syntax::Kind::Sizeof) {
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = sizeofTypes_.find(id.v);
+        if (z == sizeofTypes_.end() || z->second->kind() == Kind::DependentExpr) return nullptr;
+        n.op = DepExpr::SizeofType, n.type = z->second;
+        return depNode(n);
+    }
+    const Resolved &r = resolutions_.at(id.v);
+    const std::string &text = syntaxTree_.text(id);
+    if (r.what == Resolved::Local) {
+        const Local *const l = lookup_.findLocal(text);
+        return l != nullptr ? l->worth : nullptr;
+    }
+    const Type *const owner = r.owner != nullptr ? r.owner->unqualified() : currentClass_;
+    const std::string name = text.rfind("::") == std::string::npos ? text : text.substr(text.rfind("::") + 2);
+    if (r.serial != 1 || owner == nullptr || owner->tag().find("$read") == std::string::npos || owner->findStaticMember(name) == nullptr) return nullptr;
+    n.op = DepExpr::QualifiedParamName, n.type = types_.get(Kind::Int), n.name = name, n.code = owner->tag() + "::" + name;
+    for (std::size_t at = n.code.find("$read"); at != std::string::npos; at = n.code.find("$read", at)) n.code.replace(at, 5, "$from");
+    return depNode(n);
+}
+
+// cx-m87u: a block declaration's declarator, its array bounds kept as expressions where `kept`; a static object's are the replay's.
+Parser::Declared Parser::blockDeclarator(const Type *base, bool kept) {
+    struct Here { bool *at, was; ~Here() { *at = was; } } here = { &boundsHere_, boundsHere_ };
+    boundsHere_ = kept && patternBody_;
+    Declared d = declarator(base);
+    d.type = boundsKept(d.type, kept);
+    return d;
+}
+
+// An array a class's typedef made with a parameter for its bound, `typedef char Text[N];`, as one whose bound is an expression.
+const Type *Parser::boundsKept(const Type *t, bool kept) {
+    if (!patternBody_ || t == nullptr || !t->isArray()) return t;
+    if (!kept && types_.overBound(t)) throw SubstitutionFailure("an array whose bound depends on a template parameter");
+    std::vector<long long> lengths;
+    bool any = false;
+    const Type *leaf = t;
+    for (; leaf->isArray(); leaf = leaf->pointee()) {
+        lengths.push_back(leaf->length());
+        if (leaf->boundParam() < 0) continue;
+        DepExpr n;
+        n.op = DepExpr::TemplateParam, n.index = leaf->boundParam();
+        lengths.back() = types_.boundOver(depNode(n)), any = true;
+    }
+    if (!kept || !any) return t;
+    for (std::size_t k = lengths.size(); k-- > 0; ) leaf = types_.arrayOf(leaf, lengths[k]);
+    blockBounds_.push_back(leaf);
+    return leaf;
+}
+
+// cx-m87u: the array the braces of `t`, a bound of it over an expression, are laid in by the read: each such extent as long as
+// its widest list, kept in `least` for the binding to hold. Null for elements other than a plain scalar, or braces left out.
+const Type *Parser::bracesLaid(const Init &in, const Type *t, std::size_t level, std::vector<long long> *least) {
+    if (!in.isList) return nullptr;
+    const Type *const of = t->pointee(), *const elem = of->unqualified();
+    if (least->size() <= level) least->resize(level + 1, 0);
+    if ((*least)[level] < static_cast<long long>(in.items.size())) (*least)[level] = static_cast<long long>(in.items.size());
+    if (!of->isArray() && (!elem->isScalar() || dependentType(elem))) return nullptr;
+    for (const Init &item : in.items) {
+        if (of->isArray()) {
+            if (bracesLaid(item, of, level + 1, least) == nullptr) return nullptr;
+            continue;
+        }
+        const Type *const given = item.isList || !item.value ? nullptr : item.value->type();
+        if (given == nullptr || dependentType(given) || (given->isArray() && !elem->isPointer())) return nullptr;
+        if (valueDependentRead(syn(item.value)) && given->unqualified() != elem) return nullptr;     // the binding's value may narrow
+    }
+    if (level != 0) return t;
+    std::vector<long long> lengths;
+    const Type *laid = t;
+    for (; laid->isArray(); laid = laid->pointee()) {
+        const std::size_t k = lengths.size();
+        lengths.push_back(laid->length() >= 0 ? laid->length() : k < least->size() && (*least)[k] > 0 ? (*least)[k] : 1);
+    }
+    for (std::size_t k = lengths.size(); k-- > 0; ) laid = types_.arrayOf(laid, lengths[k]);
+    return laid;
+}
+
 // A literal of type int or bool, a pattern's non-type parameter, a bound one's value, and the operators: what the reader made.
-const DepExpr *Parser::depFromSyntax(syntax::NodeId id) {
+const DepExpr *Parser::depFromSyntax(syntax::NodeId id, bool bound) {
     if (!id.valid()) return nullptr;
     const syntax::Node s = syntaxTree_.node(id);
     const std::string &text = syntaxTree_.text(id);
     DepExpr n;
     std::vector<const DepExpr *> kids;
+    if (bound && s.kind == syntax::Kind::Sizeof) return boundLeaf(id);
+    if (bound && s.kind == syntax::Kind::Name) {
+        const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
+        if (r == resolutions_.end()) return nullptr;
+        if (r->second.what == Resolved::Local || r->second.what == Resolved::StaticMember) return boundLeaf(id);
+    }
     for (std::uint32_t c = 0; c < s.count; c++) {
-        kids.push_back(depFromSyntax(syntaxTree_.child(id, c)));
+        kids.push_back(depFromSyntax(syntaxTree_.child(id, c), bound));
         if (kids.back() == nullptr) return nullptr;
     }
     switch (s.kind) {
