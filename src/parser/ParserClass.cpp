@@ -2299,6 +2299,7 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
 
     // **A static member takes no slot and overrides nothing.**
     if (isStatic) {
+        checkNoStaticOverride(cls, d.name, params, d.pos);
         const std::string sym = linkage_.memberSymbol(cls, d.name, fn, access, false,
                                              RefQual::None, d.pos, false, true);
         if (!pendingDefaults_.empty()) {
@@ -2411,6 +2412,19 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
     slots.insert(slots.begin() + static_cast<std::ptrdiff_t>(at),
                  VSlot{ d.name, entry, params, constThis, isPure, fn->returns(), virt.isFinal,
                         refThis });
+// [class.static.mfct]/2, [class.virtual]/2: a static member of a base's virtual's name and parameters, whatever its const.
+void Parser::checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params,
+                                   std::size_t pos) const {
+    std::vector<std::string> tables(1, cls);
+    if (const Type *self = lookup_.findTypedef(cls))
+        for (const Type::BaseSpec &b : self->bases()) tables.push_back(b.type->tag());
+    for (const std::string &t : tables) {
+        const std::map<std::string, std::vector<VSlot> >::const_iterator it = classes_.vtables_.find(t);
+        for (std::size_t i = 0; it != classes_.vtables_.end() && i < it->second.size(); i++)
+            if (classes_.overrides(it->second[i], name, params, it->second[i].constThis, it->second[i].refThis))
+                src_.fail(pos, "'" + cls + "::" + name + "' is static and a base declares it virtual with these "
+                               "parameters - a static member function overrides nothing");
+    }
 }
 
 void Parser::checkNotFinal(const VSlot &s, const std::string &cls, const std::string &name,
