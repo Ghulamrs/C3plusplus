@@ -225,7 +225,7 @@ void Parser::logOutline(std::vector<MemberRecord> &log, std::size_t end, std::si
 }
 
 // R3 3R-c: at the read's `}`, each `struct N { ... };` staticsFromRead reads by path, on the record that holds its key: public
-// where it stands in a struct or a class, no member template after it, N named nowhere else, no template in it.
+// where it stands in a struct or a class, no member template after it, no template in it (cx-m87k: N named anywhere, declareAhead).
 void Parser::logNested(std::vector<MemberRecord> &log, std::size_t start) const {
     std::size_t open = start, end = start;
     while (open < tokens_.size() && !tokens_[open].is("{") && !tokens_[open].is(";")) open++;
@@ -253,8 +253,6 @@ void Parser::logNested(std::vector<MemberRecord> &log, std::size_t start) const 
                       n.is("delete") || n.is("constexpr") ||
                       ((n.is("struct") || n.is("class")) && !(tokens_[i + 1].kind == TokenKind::Ident && tokens_[i + 2].is("{"))));
         }
-        for (std::size_t i = open + 1; i < end && plain && !nestedLogging_; i++)     // 3R-g: in a nested body, made with it, named anywhere
-            plain = (i > t && i <= close) || tokens_[i].text != tokens_[t + 1].text;
         for (std::size_t i = close + 2; i < end && plain; i++) plain = !tokens_[i].is("template");     // 3ac: a function after it, held in place
         MemberRecord *on = nullptr;
         for (MemberRecord &r : log) if (r.start <= t) on = &r;

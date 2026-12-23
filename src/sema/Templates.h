@@ -722,6 +722,9 @@ public:
     std::map<std::size_t, std::size_t> readEnd_;     // 3R-l: by start, the read class's `}` (lastReadEnd_: readClassBody's last)
     std::size_t lastReadEnd_ = 0;
     const std::vector<MemberRecord> &orderOf(std::size_t start) const;
+    bool ownNested(std::size_t start, const Type *t) const;     // cx-m87k: the read's nested classes, asked, held and declared ahead
+    std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const;
+    void declareAhead(std::size_t start, const std::string &tag, const Type *made);
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
     std::vector<std::pair<std::size_t, std::size_t> > nestedByPath(std::size_t start) const;     // slice 3v: `struct N { ... };`, read by path
