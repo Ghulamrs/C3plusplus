@@ -128,6 +128,7 @@ public:
     const Type *deductionArgType(const Expr &e) const;
     // Is this pattern parameter `T &&` with T a bare template parameter - a forwarding reference?
     static bool forwardingReference(const Type *pattern);
+    bool argumentFits(const Type *pt, long long v) const;     // an integer argument not narrowed to its parameter
     void checkNonTypeArgument(const Type *pt, long long v, std::size_t argPos) const;
     // ---- Rung 7.1: `auto` ----
     // [dcl.spec.auto] deduces a variable's `auto` **as if by template argument deduction
@@ -274,6 +275,7 @@ public:
                          std::vector<std::pair<const Type *, const Type *> > needed;     // ids its door made at first need: the map's
                          std::vector<const Type *> valueTypes;     // 3R-h: a class value parameter's declared type, by index
                          std::map<std::uint32_t, std::size_t> packSizes;     // a function read's `sizeof...(Ns)` of a value pack: its length
+                         std::map<int, long long> members;     // a value pack's stand-ins in readArity's read, by index: each one's value
                          const FoldLeaf *leaf = nullptr;
                          std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
@@ -510,6 +512,7 @@ public:
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                            std::map<std::uint32_t, const Type *> *types = nullptr,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
+    std::string valueTyped(syntax::NodeId id, const Type *held, const Type *to, bool operand, std::map<std::uint32_t, const Type *> *types) const;
     bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, std::map<std::uint32_t, std::size_t> *values) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries

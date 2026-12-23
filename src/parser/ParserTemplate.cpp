@@ -1003,20 +1003,14 @@ void Parser::skipTemplateArguments() {
     }
 }
 
-// Whether template arguments just read hold a value over the read's parameters: a parameter, an expression of one, an expansion,
-// or - in the nodes made after `mark`, folded and dropped - a value-dependent name or a pack's size.
-bool Parser::argumentsOverValues(const std::vector<TemplateArg> &args, std::size_t mark) const {
+// Whether template arguments just read folded a value over the read's parameters that no argument keeps: in the nodes made
+// after `mark`, dropped with the list, a value-dependent name or the size of a pack not counted for its length.
+bool Parser::argumentsOverValues(std::size_t mark) const {
     if (!patternBody_) return false;
-    for (const TemplateArg &a : args) {
-        if (!a.isType && (a.isParam || a.dependentValue || a.expr != nullptr)) return true;
-        if (a.isPack && a.packIsValue && (a.expandsParam >= 0 || !a.packExprs.empty())) return true;
-        for (std::size_t k = 0; a.isPack && a.packIsValue && k < a.pack.size(); k++)
-            if (a.pack[k]->kind() == Kind::TemplateParam) return true;
-    }
     for (std::size_t i = mark + 1; i <= syntaxTree_.size(); i++) {
         const syntax::NodeId id(static_cast<std::uint32_t>(i));
         if ((syntaxTree_.node(id).marks & syntax::ValueDependent) != 0) return true;
-        if (syntaxTree_.node(id).kind == syntax::Kind::Sizeof && syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0) return true;
+        if (syntaxTree_.node(id).kind == syntax::Kind::Sizeof && syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0 && packSized_.count(id.v) == 0) return true;
     }
     return false;
 }
@@ -1313,7 +1307,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                               "call once the pack's arguments are written is not supported yet");
     takeClosingAngle();
     inTemplateArgs_ = wasInArgs;
-    if (argumentsOverValues(*args, argMark)) noteValueUse(ValueFolded);
+    if (argumentsOverValues(argMark)) noteValueUse(ValueFolded);
     // The arguments are types and folded constants: their syntax is no part of the expression or declaration around them.
     syntaxTree_.drop(argMark, argFrom, tokens_[at_ - 1].pos);
 }
@@ -1659,6 +1653,19 @@ bool Parser::expandPackValues(TemplateArg &a) {
         } unbind{ this, &undo };
         bindPatternMember(from, end, m, &undo);
         const std::size_t argPos = peek().pos;
+        // A value pack's member in a read for its length: kept as its expression, which the binding folds (Templates::argUnder).
+        bool standIn = false;
+        for (const Shadow &s : undo) standIn = standIn || (s.isParamRef && packMemberNamed(s.name));
+        if (standIn) {
+            const std::size_t first = at_;
+            DepExpr tree = *dependentExpression(true, false);
+            tree.text = depText(first, at_);
+            if (peek().kind != TokenKind::End)
+                src_.fail(peek().pos, "this pack expansion's pattern is not one expression");
+            a.packExprs.resize(a.pack.size(), nullptr);
+            a.pack.push_back(a.type), a.packValues.push_back(0), a.packExprs.push_back(types_.intern(tree));
+            continue;
+        }
         const long long v = constantExpression("a template argument");
         if (peek().kind != TokenKind::End)
             src_.fail(peek().pos, "this pack expansion's pattern is not one expression");
@@ -2532,6 +2539,8 @@ bool Parser::dependentArgs(const std::vector<TemplateArg> &args) const {
         if (a.isPack) {
             for (const Type *m : a.pack)
                 if (dependentType(m)) return true;
+            for (const DepExpr *e : a.packExprs)     // a value kept as its expression, `Sum<(Ns * 2)...>`
+                if (e != nullptr) return true;
         } else if (a.isType && dependentType(a.type)) {
             return true;
         }
