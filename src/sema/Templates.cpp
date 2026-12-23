@@ -1217,7 +1217,7 @@ std::string Templates::valueTyped(syntax::NodeId id, const Type *held, const Typ
 // argument, a const int local made from one its initialiser under them; any other mark replays by name.
 std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                                   std::map<std::uint32_t, const Type *> *types,
-                                  const std::map<std::uint32_t, std::size_t> &counted) const {
+                                  const std::map<std::uint32_t, std::size_t> &counted, const std::string &key, const std::string &of) const {
     const syntax::Tree &st = p_.syntaxTree_;
     std::map<std::string, int> params;
     std::map<std::string, const Type *> typed;     // a parameter declared other than int, its type under the binding
@@ -1286,6 +1286,11 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
         }
         // A read of a const local made from a parameter the read left unmarked is the replay's constant as well.
         if ((st.node(marked[k]).marks & syntax::ValueDependent) == 0 && (st.node(marked[k]).kind != syntax::Kind::Name || consts.count(name) == 0)) continue;
+        std::size_t own = 0;     // cx-m87l: the class's own enumerator beside its non-type parameters, as enumeratorsUnder's
+        if (!key.empty() && declared[name] == 0 && params.count(name) == 0 && enumeratorUnder(marked[k], key, of, &own).empty()) {
+            (*values)[marked[k].v] = own;
+            continue;
+        }
         if (st.node(marked[k]).kind != syntax::Kind::Name || declared[name] > 1 || (declared[name] != 0 && params.count(name) != 0) ||
             !foldUnder(marked[k], params, consts, 0, &v))
             return "a value-dependent name the binding does not fold, bound by name";
@@ -1308,22 +1313,34 @@ std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &
         const syntax::Node n = st.node(id);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
         if ((n.marks & syntax::ValueDependent) == 0) continue;
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-        if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
-            return "a value-dependent name the binding does not fold, bound by name";
-        // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
-        std::string in = key;
-        std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
-        while (e == p_.lookup_.enumIndex_.end() && in.size() > of.size()) {
-            in.resize(in.rfind("::"));
-            e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
-        }
-        if (e == p_.lookup_.enumIndex_.end() || p_.lookup_.enums_[e->second].valueDependent)
-            return "a value-dependent enumerator the made class does not hold by its name";
-        const long long v = p_.lookup_.enums_[e->second].value;
-        if (v < INT_MIN || v > INT_MAX) return "a value-dependent enumerator past int";
-        (*values)[id.v] = static_cast<std::size_t>(v + 2147483648LL);     // valueShape's encoding
+        const std::string why = enumeratorUnder(id, key, of, &(*values)[id.v]);
+        if (!why.empty()) return why;
     }
+    return std::string();
+}
+
+// One name's: the made class's enumerator of that name in foldedAs's form, or why not.
+std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, std::size_t *value) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
+        return "a value-dependent name the binding does not fold, bound by name";
+    const std::string &name = st.text(id);     // a read's local enumeration declares one of the name: it may hide the class's ([basic.scope.hiding])
+    for (const EnumConst &c : p_.lookup_.enums_)
+        if (c.valueDependent && !c.owner.empty() && (c.name == name || (c.name.size() > name.size() + 2 && c.name.compare(c.name.size() - name.size() - 2, std::string::npos, "::" + name) == 0)))
+            return "a value-dependent name the binding does not fold, bound by name";
+    // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
+    std::string in = key;
+    std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
+    while (e == p_.lookup_.enumIndex_.end() && in.size() > of.size()) {
+        in.resize(in.rfind("::"));
+        e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
+    }
+    if (e == p_.lookup_.enumIndex_.end() || p_.lookup_.enums_[e->second].valueDependent)
+        return "a value-dependent enumerator the made class does not hold by its name";
+    const long long v = p_.lookup_.enums_[e->second].value;
+    if (v < INT_MIN || v > INT_MAX) return "a value-dependent enumerator past int";
+    *value = foldedAs(v);
     return std::string();
 }
 
@@ -13048,7 +13065,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         if (!apart.empty()) {
             // a `sizeof(T)` sizedUnder gives is folded again under the binding (Typer::recordDiffers), no value of the read's
             const bool folded = (p_.keywordValues_.count(id.v) != 0 && sizedUnder(s, id) == nullptr) || p_.caseFacts_.count(id.v) != 0 ||
-                                (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
+                                (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator &&
+                                 (n.kind != syntax::Kind::Name || (n.marks & syntax::ValueDependent) == 0)) ||     // a marked name's is folded below
                                 (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray()) ||
                                 (!own && names(p_.syntaxTree_.text(id)));
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
@@ -13073,7 +13091,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     if (!enums.empty()) return "replayed: " + enums;
     if (valued && nonType != 0 && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
-    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes) : std::string();
+    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes, std::map<std::uint32_t, std::size_t>(), in, cls.key) : std::string();
     if (!value.empty()) return "replayed: " + value;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);
