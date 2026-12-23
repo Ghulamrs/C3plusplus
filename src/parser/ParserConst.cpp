@@ -194,6 +194,15 @@ void Parser::applyDefaultedAccess(const std::string &tag, const Type *type) {
         if (df.dtor.is) lookup_.functions_[static_cast<std::size_t>(f - &lookup_.functions_[0])].access = df.dtor.access;
 }
 
+// cx-m87s: whether a read's `id` names a constant a binding may give another value: a class's folded static, a local enumerator.
+bool Parser::foldedInRead(syntax::NodeId id) const {
+    if (!patternBody_ || !id.valid()) return false;
+    const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
+    bool found = blockValues_.count(id.v) != 0 || (r != resolutions_.end() && r->second.what == Resolved::StaticMember);
+    for (std::uint32_t c = 0; !found && c < syntaxTree_.node(id).count; c++) found = foldedInRead(syntaxTree_.child(id, c));
+    return found;
+}
+
 bool Parser::staticAssertion() {
     if (!peek().is("static_assert")) return false;
     const std::size_t pos = peek().pos, at = at_;
@@ -234,6 +243,7 @@ bool Parser::staticAssertion() {
     expect(";");
 
     if (!kept && value == 0) src_.fail(pos, "static assertion failed: " + message);
+    if (!kept && !currentFunction_.empty() && foldedInRead(node)) standInLost_ = true;     // the binding's value to assert, by the replay
     return true;
 }
 

@@ -2623,6 +2623,7 @@ private:
     ExprPtr whileConditionDeclaration();
     void resolveGotos();
 
+    bool foldedInRead(syntax::NodeId id) const;
     bool staticAssertion();
     // `V<N>` naming the class whose body is being read: steps to the `(` after it when it does.
     bool atOwnTemplateId(const std::string &tag, const std::string &local);
