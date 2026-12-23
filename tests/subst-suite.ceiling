@@ -67,6 +67,8 @@
 # raised 2026-12-23: x86_64-windows reasons: 218 -> 230 | cx/w106 (rounds 33-35): member templates and packs refused whole now name each body's own reason, twelve new lines net of those emptied; older cases 819 -> 712 bodies (tms6747 817 -> 710), none rose
 # raised 2026-12-23: x86_64-linux reasons: 218 -> 230 | cx/w106 (rounds 33-35): member templates and packs refused whole now name each body's own reason, twelve new lines net of those emptied; older cases 819 -> 712 bodies (tms6747 817 -> 710), none rose
 # raised 2026-12-23: tms6747 reasons: 218 -> 230 | cx/w106 (rounds 33-35): member templates and packs refused whole now name each body's own reason, twelve new lines net of those emptied; older cases 819 -> 712 bodies (tms6747 817 -> 710), none rose
-x86_64-windows 754 230
-x86_64-linux 754 230
-tms6747 752 230
+# cx-m87l: a body's sizeof measured under the binding, a class's own enumerator beside its non-type parameter, 754 -> 710
+# (tms6747 752 -> 708): the older cases 754 -> 708 (706), one new case replays 2; reasons 230 -> 228.
+x86_64-windows 710 228
+x86_64-linux 710 228
+tms6747 708 228
