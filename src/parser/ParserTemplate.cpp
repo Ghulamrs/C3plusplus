@@ -1786,13 +1786,15 @@ void Parser::hideOutside(const Type *cls) {
 }
 
 // cx-m86q: an out-of-line static data definition's `= v` in [from, end), or cx-m87e its `= { v, ... }`, each v read once by the
-// default's path when it is literals, the template's parameters, `T(v)`, `sizeof(T)` and arithmetic alone; else none is kept.
+// default's path when it is literals, the template's parameters, `T(v)`, `sizeof(T)` and arithmetic alone, or a plain name,
+// kept as written for the made class's own constant (Templates::dataFold); else none is kept.
 void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o) {
     std::size_t eq = from;
     while (eq < end && !tokens_[eq].is("=")) eq++;
     if (eq + 2 >= end || !tokens_[end - 1].is(";")) return;
     const bool braced = tokens_[eq + 1].is("{") && tokens_[end - 2].is("}");
     const std::size_t first = eq + (braced ? 2 : 1), last = end - (braced ? 2 : 1);
+    std::vector<std::string> types;
     std::vector<std::size_t> ends;     // where each value stops: a comma of the list's own, or the end
     int depth = 0;
     for (std::size_t k = first; k < last; k++) {
@@ -1807,7 +1809,12 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
         depth += t.is("(") ? 1 : t.is(")") ? -1 : 0;
         const bool comma = braced && depth == 0 && t.is(",");
         if (comma) ends.push_back(k);
-        if (!param && !op && !comma && t.kind != TokenKind::Num) return;
+        const bool sized = tokens_[k - 1].is("(") && tokens_[k - 2].is("sizeof") && tokens_[k + 1].is(")");
+        bool own = false;     // any parameter's name, a type's or a template's too: no name of the class's
+        for (std::size_t i = 0; i < params.size(); i++) own = own || params[i].name == t.text;
+        const bool plain = t.kind == TokenKind::Ident && !own && !tokens_[k + 1].is("(");
+        if (plain && sized) types.push_back(t.text);
+        if (!param && !op && !comma && !plain && t.kind != TokenKind::Num) return;
     }
     for (std::size_t i = 0; i < params.size(); i++)
         if (params[i].isPack) return;
@@ -1818,10 +1825,12 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
         v.type = types_.intType();
         v.defBegin = at, v.defEnd = ends[i];
         long long ignored = 0;
+        struct NamesBack { bool &f; ~NamesBack() { f = false; } } namesBack{ dataNames_ };
+        dataNames_ = true;
         if (at >= ends[i] || defaultReadAs(params, v, true, &ignored, nullptr, true) == nullptr) return;
         read.push_back(v.defExpr);
     }
-    o->init = read, o->braced = braced;
+    o->init = read, o->braced = braced, o->outsideTypes = types;
 }
 
 // Slice 4c: value or template default `p`, just skipped, read once - a constant folded here, a value over the values before it

@@ -257,6 +257,7 @@ private:
     struct QualifiedFound { bool viaUsing = false; std::vector<std::size_t> functions; };
     std::unordered_map<std::uint32_t, QualifiedFound> qualifiedFound_;
     bool readLayout_ = false;       // a class door's read is laying its class out: Type::DependentLayout
+    bool dataNames_ = false;     // dataInitRead's: a plain name is kept as written, the made class's constant to answer
     bool defaultRead_ = false;      // a template default's read: `X<U>::v` folded under the binding, as a layout read's
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
@@ -715,6 +716,9 @@ private:
     const Type *pendingSizeof_ = nullptr;
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
     std::set<std::uint32_t> blockConstants_;     // a read's names of a local enumeration's value-dependent enumerator, no class's
+    // cx-m87m: a read's `B::k`, k a value-dependent enumerator, by the name's node: k's whole name, "-" for a local enumeration's.
+    std::unordered_map<std::uint32_t, std::string> qualifiedConstants_;
+    std::string pendingConstant_;     // the same, of the enumerator last read (enumeratorValue); empty for one that depends on nothing
     std::pair<const Type *, std::string> pendingScoped_;
     // R5-c: a read's `order::less(...)` or `KeyOf::get(...)`, its scope waiting for the arguments - the class and the name, by callee
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedCallees_;
@@ -2041,6 +2045,7 @@ private:
     // pack's size) folded where neither a node nor a template argument keeps it - a bound. Kept by Templates::readDeclaration.
     static const unsigned ValueExpanded = 1, ValueFolded = 2;
     unsigned valueUse_ = 0;
+    bool standInLost_ = false;     // cx-m87m: a body's read folded a stand-in into a type (`Tag<k>`, `char a[k]`), its node kept nowhere
     void noteValueUse(unsigned use) { if (patternBody_ && !currentFunction_.empty()) valueUse_ |= use; }
     bool argumentsOverValues(std::size_t mark) const;
     bool packMemberNamed(const std::string &name) const;

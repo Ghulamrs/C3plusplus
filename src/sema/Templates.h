@@ -527,11 +527,13 @@ public:
     std::string valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                            std::map<std::uint32_t, const Type *> *types = nullptr,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>(),
-                           const std::string &key = std::string(), const std::string &of = std::string()) const;     // key, of: enumeratorsUnder's
+                           const std::string &key = std::string(), const std::string &of = std::string(),
+                           const std::string &from = std::string()) const;     // key, of, from: enumeratorsUnder's
     std::string valueTyped(syntax::NodeId id, const Type *held, const Type *to, bool operand, std::map<std::uint32_t, const Type *> *types) const;
     bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
-    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, std::map<std::uint32_t, std::size_t> *values) const;
-    std::string enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, std::size_t *value) const;
+    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
+                                 std::map<std::uint32_t, std::size_t> *values) const;
+    std::string enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from, std::size_t *value) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     std::map<std::size_t, unsigned> valueUses_;     // a function template's read, by its key: what its body did with values (valueUse_)
     const TemplateDecl *functionTemplateOf(const Specialization &sp) const;     // the declaration a specialization's body stands in
@@ -679,7 +681,8 @@ public:
     Substituted dataBinding(const Specialization &sp) const;     // cx-m87e: sp's binding by position, as its data definitions are read
     // cx-m87e: a value of a definition's initialiser under that binding, typed: `v` an integer's, `d` a floating one's.
     struct DataValue { long long v = 0; long double d = 0; const Type *type = nullptr; };
-    bool dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const DepExpr *e, DataValue *out) const;
+    bool dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const Type *owner, const DepExpr *e, DataValue *out) const;
+    bool dataNamed(const Type *owner, const std::string &name, DataValue *out) const;     // cx-m87m: the class's own constant of the name
     bool dataFolded(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *t, std::vector<DataValue> *out) const;
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
@@ -850,6 +853,7 @@ public:
         readBody_[start] = body, readFrames_[start] = steps;
     }
     void closureDeclared(const Type *read, Type *made, std::size_t at, std::size_t pos, bool constThis, const Type *call, const Substituted &s);
+    std::set<std::size_t> standInRead_;     // by `at`, cx-m87m: the read folded a stand-in into a type it keeps no node of (standInLost_)
     std::set<std::size_t> specRead_;     // by `at`: the read wrote `throw(T...)`, which on the hosts no Function carries
     void memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed);     // slice 3b: frame, shell
     // A replayed body's start where the bodies replayed before it in one call had counted a call that may throw (mayThrow_).

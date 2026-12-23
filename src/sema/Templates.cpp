@@ -1081,6 +1081,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!inPlace.empty()) return *why = "replayed: " + inPlace, false;
     const std::string ranged = rangesMade(read->second, made.s, &made);
     if (!ranged.empty()) return *why = "replayed: " + ranged, false;
+    if (standInRead_.count(at) != 0) return *why = "replayed: a value the read folded into a type, a stand-in's", false;
     const std::string value = valueShape(read->second, sp, &made.values, &made.valueTypes, made.s.packSizes);
     if (!value.empty()) return *why = "replayed: " + value, false;
     const Specialization outer = sp;     // `sp` may move
@@ -1218,7 +1219,8 @@ std::string Templates::valueTyped(syntax::NodeId id, const Type *held, const Typ
 // argument, a const int local made from one its initialiser under them; any other mark replays by name.
 std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
                                   std::map<std::uint32_t, const Type *> *types,
-                                  const std::map<std::uint32_t, std::size_t> &counted, const std::string &key, const std::string &of) const {
+                                  const std::map<std::uint32_t, std::size_t> &counted, const std::string &key, const std::string &of,
+                                  const std::string &from) const {
     const syntax::Tree &st = p_.syntaxTree_;
     std::map<std::string, int> params;
     std::map<std::string, const Type *> typed;     // a parameter declared other than int, its type under the binding
@@ -1288,7 +1290,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
         // A read of a const local made from a parameter the read left unmarked is the replay's constant as well.
         if ((st.node(marked[k]).marks & syntax::ValueDependent) == 0 && (st.node(marked[k]).kind != syntax::Kind::Name || consts.count(name) == 0)) continue;
         std::size_t own = 0;     // cx-m87l: the class's own enumerator beside its non-type parameters, as enumeratorsUnder's
-        if (!key.empty() && declared[name] == 0 && params.count(name) == 0 && enumeratorUnder(marked[k], key, of, &own).empty()) {
+        if (!key.empty() && declared[name] == 0 && params.count(name) == 0 && enumeratorUnder(marked[k], key, of, from, &own).empty()) {
             (*values)[marked[k].v] = own;
             continue;
         }
@@ -1306,7 +1308,8 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
 
 // cx-m86s: with no non-type parameter, a value-dependent name is the class's own enumerator (`isInt = same<T, int>::value`),
 // worth the made class `key`'s enumerator of that name; any other mark replays by name.
-std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, std::map<std::uint32_t, std::size_t> *values) const {
+std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
+                                        std::map<std::uint32_t, std::size_t> *values) const {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -1314,14 +1317,15 @@ std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &
         const syntax::Node n = st.node(id);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
         if ((n.marks & syntax::ValueDependent) == 0) continue;
-        const std::string why = enumeratorUnder(id, key, of, &(*values)[id.v]);
+        const std::string why = enumeratorUnder(id, key, of, from, &(*values)[id.v]);
         if (!why.empty()) return why;
     }
     return std::string();
 }
 
-// One name's: the made class's enumerator of that name in foldedAs's form, or why not.
-std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, std::size_t *value) const {
+// One name's: the made class's enumerator of that name in foldedAs's form, or why not. `from`: the read class's tag, `of` made of it.
+std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from,
+                                       std::size_t *value) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
@@ -1333,6 +1337,13 @@ std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key
     // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
     std::string in = key;
     std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
+    // cx-m87m: `B::k`: the very enumerator the read found, in its class or one nested there; a base's or another's is the replay's
+    const std::unordered_map<std::uint32_t, std::string>::const_iterator q = p_.qualifiedConstants_.find(id.v);
+    if (q != p_.qualifiedConstants_.end()) {
+        if (from.empty() || q->second.compare(0, from.size() + 2, from + "::") != 0)
+            return "a value-dependent enumerator the made class does not hold by its name";
+        in = of, e = p_.lookup_.enumIndex_.find(of + q->second.substr(from.size()));
+    }
     while (e == p_.lookup_.enumIndex_.end() && in.size() > of.size()) {
         in.resize(in.rfind("::"));
         e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
@@ -7356,6 +7367,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         p_.clearFunctionState();
         Type::nameDependentSizes(true);
         classDoor_ = door != ReadFunction;
+        if (outermost) p_.standInLost_ = false;
         try {
             Parser::Trial trial(&p_);
             const std::vector<long long> values(binding.size(), 0);
@@ -7535,6 +7547,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     if ((substitute_ || checkBodies_) && outermost && readShift_ != 0) { shifted[bodies[b].start]; p_.bodyFrames_ = &shifted; }
                     else if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
                     const std::size_t fnsHad = pattern.functions.size();
+                    if (outermost) p_.standInLost_ = false;
                     try {
                         Parser::Trial one(&p_);
                         p_.replayInlineBodies(std::vector<Parser::PendingBody>(1, bodies[b]));
@@ -8448,6 +8461,9 @@ void Templates::keepRead(std::size_t at, const Function &f) {
     g.setHasThis(f.hasThis()); g.setHasLandingPads(f.hasLandingPads()); g.setNoexcept(f.isNoexcept()); g.setExceptionSpec(f.exceptionSpec());
     if (p_.lastDefinedSpec_) specRead_.insert(at);
     else specRead_.erase(at);
+    if (p_.standInLost_) standInRead_.insert(at);
+    else standInRead_.erase(at);
+    p_.standInLost_ = false;
 }
 
 // cx-m86f: what the class door's read added to the lookup tables since `base`, each index kept from its table's start; not its
@@ -9530,9 +9546,26 @@ static long double dataLiteral(const DepExpr *e) {
     return d;
 }
 
+// cx-m87m: a plain name in a static data member's initialiser, looked up in `owner`'s scope first ([basic.lookup.unqual]/13): an
+// enumerator or a folded static the class itself declares, which hides any outside it. A base's or an outside name replays.
+bool Templates::dataNamed(const Type *owner, const std::string &name, DataValue *out) const {
+    const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(owner->tag() + "::" + name);
+    if (e != p_.lookup_.enumIndex_.end()) {
+        const EnumConst &c = p_.lookup_.enums_[e->second];
+        out->type = c.type != nullptr ? c.type->unqualified() : p_.types_.get(Kind::Int), out->v = c.value;
+        return !c.valueDependent;
+    }
+    for (const Type::StaticMember &m : owner->staticMembers()) {
+        if (m.name != name) continue;
+        out->type = m.type->unqualified(), out->v = m.value;
+        return m.folded && m.type->isInteger();
+    }
+    return false;
+}
+
 // A value of a definition's initialiser, exact in every type it passes through or not folded: an integer an int holds
 // once computed with, a floating one a float holds. Anything else replays.
-bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const DepExpr *e, DataValue *out) const {
+bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const Type *owner, const DepExpr *e, DataValue *out) const {
     const long long most = 1LL << 24;     // every integer up to it is a float's
     const Type *const plain = p_.types_.get(Kind::Int);
     if (e->op == DepExpr::Literal) {
@@ -9545,9 +9578,10 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
     if (e->op == DepExpr::TemplateParam) {
         const std::size_t i = static_cast<std::size_t>(e->index);
         if (e->index < 0 || i >= params.size() || i >= s.values.size() || params[i].type == nullptr || !params[i].type->isInteger()) return false;
-        out->type = params[i].type->isEnumeration() ? plain : params[i].type->unqualified(), out->v = s.values[i];
+        out->type = params[i].type->unqualified(), out->v = s.values[i];
         return true;
     }
+    if (e->op == DepExpr::UnresolvedName) return owner != nullptr && dataNamed(owner, e->name, out);
     if (e->op == DepExpr::SizeofType) {
         const Substitution r = substitute(s, e->type);
         const Type *t = r.carried() ? r.type : nullptr;
@@ -9559,7 +9593,7 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
     if (e->kids.size() > 2) return false;
     DataValue k[2];
     for (std::size_t i = 0; i < e->kids.size(); i++)
-        if (!dataFold(s, params, e->kids[i], &k[i])) return false;
+        if (!dataFold(s, params, owner, e->kids[i], &k[i])) return false;
     if ((e->op == DepExpr::Cast && e->kids.size() == 1) || (e->op == DepExpr::CastList && e->kids.empty())) {     // `T(v)`, `T()`
         const Substitution r = substitute(s, e->type);
         const Type *to = r.carried() ? r.type->unqualified() : nullptr;
@@ -9570,11 +9604,13 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
         else k[0].v = static_cast<long long>(k[0].d);
         out->type = to, out->v = k[0].v, out->d = k[0].d;
         if (to->isFloating()) return out->v >= -most && out->v <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
-        return to->isBool() ? out->v == 0 || out->v == 1
-                            : p_.constant_.narrowTo(out->v, to) == out->v && (out->v >= 0 || to->isSigned(p_.target_));
+        if (!k[0].type->isFloating()) out->v = p_.constant_.narrowTo(out->v, to);     // `T(300)` of a char: [conv.integral]/3's value
+        return p_.constant_.narrowTo(out->v, to) == out->v && (out->v >= 0 || to->isSigned(p_.target_));
     }
     if (e->op != DepExpr::Operator || e->kids.empty()) return false;
     const bool two = e->kids.size() == 2;
+    for (std::size_t i = 0; i < 2; i++)     // an operator of the enumeration's own, or none for a scoped one
+        if (k[i].type != nullptr && k[i].type->isEnumeration()) return false;
     out->type = dataMeets(k[0].type, two ? k[1].type : k[0].type, plain, p_.target_);
     if (out->type == nullptr) return false;
     if (out->type->isFloating()) {
@@ -9582,6 +9618,8 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
             if (k[i].type != nullptr && !k[i].type->isFloating() && (k[i].v < -most || k[i].v > most)) return false;
             if (k[i].type != nullptr && !k[i].type->isFloating()) k[i].d = static_cast<long double>(k[i].v);
         }
+        if (two && e->code == "dv" && k[1].d != 0)     // two floats' quotient a float holds is the exact one
+            return out->d = k[0].d / k[1].d, out->d >= -most && out->d <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
         if (two ? e->code != "pl" && e->code != "mi" && e->code != "ml" : e->code != "ng" && e->code != "ps") return false;
         out->d = !two ? (e->code == "ng" ? -k[0].d : k[0].d) : e->code == "pl" ? k[0].d + k[1].d : e->code == "mi" ? k[0].d - k[1].d : k[0].d * k[1].d;
         return out->d >= -most && out->d <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
@@ -9599,6 +9637,8 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
         out->v = e->code == "pl" ? a + b : e->code == "mi" ? a - b : a * b;
     }
     const bool negative = a < 0 || b < 0 || out->v < 0;
+    if (two && a >= 0 && b >= 0 && out->v < 0 && out->type == p_.types_.get(Kind::UInt) && out->type->size(p_.target_) == 4)
+        return out->v += 4294967296LL, true;     // `3 - U`: [basic.fundamental]/4's value, computed with no further
     return out->v >= INT_MIN && out->v <= INT_MAX && (!negative || out->type->isSigned(p_.target_));
 }
 
@@ -9612,16 +9652,19 @@ bool Templates::dataFolded(const Specialization &sp, const TemplateDecl::OutOfLi
         out->push_back(v);
         return true;
     }
+    const Type *owner = p_.lookup_.findTypedef(sp.key + (o.nested.empty() ? "" : "::" + o.nested));
     for (std::size_t k = 0; k < o.init.size(); k++) {
         DataValue v;
-        if (!dataFold(s, sp.params, o.init[k], &v)) return false;
+        if (!dataFold(s, sp.params, owner, o.init[k], &v)) return false;
+        // [dcl.enum]/4, /5: only an unscoped enumeration converts, to no other enumeration; an item of a list is the replay's to check
+        if (v.type->isEnumeration() && (o.braced || v.type->isScopedEnumeration() || t->unqualified()->isEnumeration())) return false;
         out->push_back(v);
     }
     if (o.braced) return !out->empty();
     if (out->size() != 1) return false;
     const DataValue &v = out->front();
     if (t->unqualified()->isPointer()) return o.init[0]->op == DepExpr::Literal && v.v == 0 && v.type->kind() == Kind::Int;
-    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !v.type->isFloating());
+    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !t->unqualified()->isEnumeration() && !v.type->isFloating());
 }
 
 // `X Tag<P..>::n = init;`, from what its declaration's read holds: X over the definition's own parameters, bound by position,
@@ -9645,6 +9688,10 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
              p_.lookup_.overloadsOf(tag + "::" + name) != nullptr || p_.lookup_.findTypedef(tag + "::" + name) != nullptr || !owner->bases().empty()))
             return "a parameter a member of the class may hide";
     }
+    for (const std::string &name : o.outsideTypes)     // cx-m87m: `sizeof(X)`, X read outside the class
+        for (const Type *c = owner; c != nullptr; c = c->enclosing())
+            if (c->dependentBase() || p_.declaresMember(c->unqualified(), name, true) || c->localName() == name || c->templateName() == name)
+                return "a type a member of the class may hide";
     const Substituted s = dataBinding(sp);
     const Type *written = o.type;
     const std::size_t bound = written->isArray() && written->length() < -1 ? static_cast<std::size_t>(-2 - written->length()) : s.values.size();
@@ -12352,6 +12399,20 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
             under.values[id.v] = static_cast<std::size_t>(p_.lookup_.enums_[en->second].value + 2147483648LL);
             continue;
         }
+        // cx-m87m: `B::k`: the made class's own enumerator, or a nested class's, by the read's name for it
+        const std::unordered_map<std::uint32_t, std::string>::const_iterator whole = p_.qualifiedConstants_.find(id.v);
+        const EnumConst *classConstant = nullptr;
+        for (std::size_t i = 0; whole != p_.qualifiedConstants_.end() && classConstant == nullptr && i < s.from.size() && i < s.to.size(); i++) {
+            if (s.to[i] == nullptr || !s.to[i]->isStructOrUnion() || !s.from[i]->isStructOrUnion()) continue;
+            const std::string &tag = s.from[i]->tag();
+            if (whole->second.compare(0, tag.size() + 2, tag + "::") != 0) continue;
+            const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(s.to[i]->tag() + whole->second.substr(tag.size()));
+            if (e != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[e->second].valueDependent) classConstant = &p_.lookup_.enums_[e->second];
+        }
+        if (classConstant != nullptr) {
+            under.values[id.v] = static_cast<std::size_t>(classConstant->value + 2147483648LL);
+            continue;
+        }
         const std::map<std::string, long long>::const_iterator q = n.kind == syntax::Kind::Name ? named.find(st.text(id)) : named.end();
         if (q == named.end()) return staticWhy_[std::string("a dependent ") + syntax::kindName(n.kind) + " '" + st.text(id).substr(0, 40) + "'"]++, false;
         under.values[id.v] = static_cast<std::size_t>(q->second + 2147483648LL);
@@ -13259,6 +13320,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         if (n.second->tag() == body.tag && p_.closureRead_.count(n.first->tag()) != 0) shapedClosure_ = n.first;
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
+    if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
     if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
@@ -13330,11 +13392,14 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     std::size_t nonType = 0;
     for (const TemplateParam &q : held.params) nonType += q.type != nullptr ? 1 : 0;
     const std::string &in = body.tag.compare(0, cls.key.size() + 2, cls.key + "::") == 0 ? body.tag : cls.key;     // a nested class's member
-    const std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, in, cls.key, &made->values) : std::string();
+    std::string from;     // cx-m87m: the tag the read declared the class's enumerators under, for `B::k`
+    for (std::size_t q = 0; q < s.from.size() && q < s.to.size(); q++)
+        if (s.to[q] != nullptr && s.to[q]->isStructOrUnion() && s.to[q]->tag() == cls.key) from = s.from[q]->tag();
+    const std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, in, cls.key, from, &made->values) : std::string();
     if (!enums.empty()) return "replayed: " + enums;
     if (valued && nonType != 0 && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
-    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes, std::map<std::uint32_t, std::size_t>(), in, cls.key) : std::string();
+    const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes, std::map<std::uint32_t, std::size_t>(), in, cls.key, from) : std::string();
     if (!value.empty()) return "replayed: " + value;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);

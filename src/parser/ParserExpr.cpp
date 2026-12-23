@@ -1191,7 +1191,12 @@ ExprPtr Parser::primary(Program *program) {
         return note(std::move(r), syntax::Kind::Call, "{}", tokens_[k + 1].pos, call);
     }
     r = note(std::move(r), syntax::Kind::Name, name, pos);
-    markReadName(syn(r), r ? r->type() : nullptr, tokens_[start].is("typename"), scoped, valueDependentName(name));
+    // cx-m87m: `B::k`, `B<N>::k`, `Self::k`: the enumerator found through the class, [temp.dep.constexpr]/2 as the plain name's is
+    const auto found = patternBody_ && !pendingConstant_.empty() && name.find("::") != std::string::npos ? resolutions_.find(syn(r).v) : resolutions_.end();
+    const bool through = found != resolutions_.end() && found->second.what == Resolved::Enumerator;
+    if (through) qualifiedConstants_[syn(r).v] = pendingConstant_;
+    pendingConstant_.clear();
+    markReadName(syn(r), r ? r->type() : nullptr, tokens_[start].is("typename"), scoped, through || valueDependentName(name));
     if (valueDependentName(name) && lookup_.findLocal(name) == nullptr && lookup_.blockEnum(name) != nullptr) blockConstants_.insert(syn(r).v);
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
@@ -2840,6 +2845,7 @@ ExprPtr Parser::localRef(const std::string &name) {
 // An enumerator as the value it stands for, of its enumeration's type.
 ExprPtr Parser::enumeratorValue(const EnumConst &e) {
     const Type *t = e.type != nullptr ? e.type : types_.intType();
+    pendingConstant_ = !e.valueDependent ? std::string() : e.owner.empty() ? e.name : "-";
     ExprPtr n(new Num(e.value));
     n->setType(t);
     return resolve(std::move(n), resolvedAs(Resolved::Enumerator, t, std::string(), -1, e.value));
