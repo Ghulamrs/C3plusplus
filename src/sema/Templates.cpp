@@ -6801,6 +6801,21 @@ const char *Templates::memberDeclared(const Type *cls, const std::string &name, 
     return nullptr;
 }
 
+// The kept pattern signature under `s`. A qualifier's class not yet made, or an id under a declarator (Declared lays the
+// outermost only), is made at the use, as the replay makes it reading the id.
+Templates::Substitution Templates::signatureUnder(Substituted *s, const TemplateDecl &decl, std::size_t pos) {
+    const Type *const dt = decl.pattern->kind() == Kind::Function ? returnLeaf(decl.pattern->returns()) : nullptr;
+    const Type *typed = nullptr;     // 4f: a return `decltype` typed under the binding is the map's, as an id made at first need
+    const char *const untyped = dt != nullptr && dt->dependentExpr() != nullptr ? decltypeUnder(*s, decl.pattern, dt, pos, &typed) : nullptr;
+    if (typed != nullptr) s->needed.push_back(std::make_pair(dt, typed));
+    if (untyped != nullptr) return Substitution{ nullptr, untyped, dt };
+    const Substitution r = substitute(*s, decl.pattern, Declared);
+    if (!r.carried() && (std::string(r.why) == "a member type whose class the binding does not carry" ||
+                         (std::string(r.why) == "a type over the parameters the binding does not carry" && madeAtUse(r.at))))
+        return substitute(*s, decl.pattern, At{ pos });
+    return r;
+}
+
 std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding,
                                          const std::vector<long long> &values, const Packs &packs, std::size_t pos,
                                          const Type **formed) {
@@ -6813,16 +6828,7 @@ std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::ve
     *formed = nullptr;
     if (why == nullptr) {
         try {
-            // A qualifier's class not yet made, or an id under a declarator (Declared lays the outermost only): made at the use, as
-            // the replay makes it reading the id, in the caller's trial.
-            const Type *const dt = decl.pattern->kind() == Kind::Function ? returnLeaf(decl.pattern->returns()) : nullptr;
-            const Type *typed = nullptr;     // 4f: a return `decltype` typed under the binding is the map's, as an id made at first need
-            const char *const untyped = dt != nullptr && dt->dependentExpr() != nullptr ? decltypeUnder(s, decl.pattern, dt, pos, &typed) : nullptr;
-            if (typed != nullptr) s.needed.push_back(std::make_pair(dt, typed));
-            Substitution r = untyped != nullptr ? Substitution{ nullptr, untyped, dt } : substitute(s, decl.pattern, Declared);
-            if (!r.carried() && (std::string(r.why) == "a member type whose class the binding does not carry" ||
-                                 (std::string(r.why) == "a type over the parameters the binding does not carry" && madeAtUse(r.at))))
-                r = substitute(s, decl.pattern, At{ pos });
+            const Substitution r = signatureUnder(&s, decl, pos);
             why = r.carried() ? formedWhy(decl, r.type) : r.why;
             at = r.at;
             if (why == nullptr) *formed = r.type;
@@ -13257,7 +13263,7 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
     for (std::size_t i = 0; i < args.size() && i < own.size(); i++)
         if (args[i].isPack) { own[i] = args[i].pack; own[i].values = args[i].packValues; }
     const Type *formed = memberTemplateWhich_ == Parser::PendingBody::npos() && memberTemplateWhy_.empty() && !declOnly
-                         ? formedMember(mt, binding, values, own) : nullptr;
+                         ? formedMember(mt, binding, values, own, pos) : nullptr;
     const Signature *declared = formed != nullptr ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed, false) : nullptr;
     if (declared != nullptr)
         memberTemplateWhy_ = madeMemberTemplate(mt, Owed{ binding, values, args, pos }, static_cast<std::size_t>(declared - &p_.lookup_.functions_[0]));
@@ -13347,6 +13353,12 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
         for (std::size_t k = 0; k < set->size(); k++) {
             const Signature &d = p_.lookup_.functions_[(*set)[k]];
             if (!d.fromTemplate) continue;
+            // Another template's of one name and arguments (`take(T)`, `take(T *)` at T = int): an overload, but where the replay would take it.
+            const bool alike = d.constThis == mt.patternConst && d.refThis == mt.patternRef && p_.classes_.sameParameters(d.params, formed->params());
+            bool another = false;
+            for (std::map<std::string, std::size_t>::const_iterator m = memberTemplateMade_.begin(); !alike && !another && m != memberTemplateMade_.end(); ++m)
+                another = m->second == (*set)[k] && m->first != made;
+            if (another) continue;
             if (owe || d.defined || d.params != formed->params() || d.returns != formed->returns()) return nullptr;
             memberTemplateMade_[made] = (*set)[k];     // a call before the definition declared it (definedOutOfLine's owed)
             return &d;
@@ -13386,7 +13398,7 @@ struct Diagnosed {
 
 // R5: a member template's signature under its class's binding and its own, as a formed trial substitutes it; null where it
 // holds what the substitution does not carry, or the made path does not take it (madeMemberTemplate's limits).
-const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values, const Packs &packs) {
+const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values, const Packs &packs, std::size_t pos) {
     if (!substitute_ || checkBodies_ || p_.patternUses_ || !mt.patternPlain || mt.layered || mt.pattern == nullptr) return nullptr;
     const std::size_t pack = ownPack(mt);
     for (std::size_t i = 0; i < mt.params.size(); i++) {
@@ -13405,7 +13417,9 @@ const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<co
     }
     Substituted s;
     if (trialSubstituted(mt, binding, values, pack < mt.params.size() ? packs : Packs(mt.params.size()), &s, true) != nullptr) return nullptr;
-    const Substitution r = substitute(s, mt.pattern, Declared);
+    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);     // `V<N + K>`, folded as a trial's
+    s.leaf = &leaf;
+    const Substitution r = signatureUnder(&s, mt, pos);
     return r.carried() && formedWhy(mt, r.type) == nullptr ? r.type : nullptr;
 }
 
