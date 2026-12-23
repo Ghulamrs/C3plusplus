@@ -2086,7 +2086,9 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
         // **Every function template the name reaches is a candidate** - one namespace's, the nearest.
         std::string named;
         const std::vector<TemplateDecl> reached = tmpl_.templatesNamed(name, scope, &named);
-        tmpl_.instantiateViableTemplates(reached, argTypes, pos);
+        sema::DeducedSet own;
+        for (const TemplateDecl &t : reached) own.patterns.push_back(t.pattern);
+        tmpl_.instantiateViableTemplates(reached, argTypes, pos, nullptr, &own.made);
 
         // Nothing deduced and no ordinary function - so say why the template
         // failed, which beats "not declared". With more than one overload the
@@ -2106,7 +2108,9 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
             src_.fail(pos, "'" + name + "' is a function template and " + why);
         }
 
-        const Signature sig = overload_.resolveOverload(templateCallKey(name, named, decl), callArgs, pos, nullptr, true,
+        const std::string key = templateCallKey(name, named, decl);
+        deducedSet_ = &own;
+        const Signature sig = overload_.resolveOverload(key, callArgs, pos, nullptr, true,
                                                         scope.empty() ? name : std::string());     // ADL: [temp.dep.candidate]
         // **A specialization's defaults, as every ordinary call reads them.**
         applyDefaults(sig, callArgs, pos);

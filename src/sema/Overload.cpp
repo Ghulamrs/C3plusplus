@@ -658,6 +658,19 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
     return set;
 }
 
+const std::vector<std::size_t> *Overload::withoutStale(const std::vector<std::size_t> *set, const DeducedSet &own,
+                                                       std::vector<std::size_t> *kept) const {
+    if (set == nullptr) return nullptr;
+    std::vector<std::size_t> left;
+    for (std::size_t i : *set) {
+        const Signature &f = p_.lookup_.functions_[i];
+        if (!f.fromTemplate || f.pattern == nullptr || std::find(own.patterns.begin(), own.patterns.end(), f.pattern) == own.patterns.end() ||
+            std::find(own.made.begin(), own.made.end(), f.symbol) != own.made.end()) left.push_back(i);
+    }
+    kept->swap(left);
+    return kept;
+}
+
 const std::vector<std::size_t> *Overload::definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
                                                            const std::vector<const Type *> &types, const std::vector<std::size_t> &set,
                                                            std::vector<std::size_t> *kept) const {
@@ -704,6 +717,8 @@ Signature Overload::resolveOverload(const std::string &written,
     p_.definitionCall_ = nullptr;
     const std::string *choice = p_.definitionChoice_;
     p_.definitionChoice_ = nullptr;
+    const DeducedSet *const own = p_.deducedSet_;
+    p_.deducedSet_ = nullptr;
     // A pattern's call with a dependent argument is resolved where it is instantiated: a signature of its own arguments.
     bool dependent = false;
     for (std::size_t i = 0; object == nullptr && i < args.size(); i++) dependent = dependent || p_.dependentOperand(args[i]->type());
@@ -731,6 +746,8 @@ Signature Overload::resolveOverload(const std::string &written,
     }
     std::vector<std::size_t> merged;
     const std::vector<std::size_t> *set = candidateSet(name, written, types, object, &merged, unqualified);
+    std::vector<std::size_t> fresh;
+    if (own != nullptr) set = withoutStale(set, *own, &fresh);
     std::vector<std::size_t> kept;
     if (definition != nullptr && object == nullptr && set != nullptr && definitionAndAdl(*definition, written, types, *set, &kept) == nullptr)
         p_.src_.fail(pos, "call to function '" + written + "' that is neither visible in the template definition nor found by "

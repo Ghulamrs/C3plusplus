@@ -1,3 +1,4 @@
+// A block's function declaration hides the templates of its name, in a function, a template's body, a member's and a lambda's.
 extern "C" int printf(const char *, ...);
 template <class T> int h(T t) { int h(int); return h(t); }
 int h(int) { return 6; }

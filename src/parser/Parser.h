@@ -249,6 +249,8 @@ private:
     // [temp.dep.candidate]: a dependent unqualified callee's functions at the definition, by token; the call's while it resolves.
     std::unordered_map<std::size_t, std::vector<std::string> > definitionFound_;
     const std::vector<std::string> *definitionCall_ = nullptr;
+    // What a deduced call's door made of the templates it reaches, for that call's resolveOverload alone.
+    const sema::DeducedSet *deducedSet_ = nullptr;
     // [temp.nondep]: the function a read chose for an unqualified call with no dependent part, by token; the call's likewise.
     std::unordered_map<std::size_t, std::string> definitionChosen_;
     const std::string *definitionChoice_ = nullptr;

@@ -209,6 +209,10 @@ struct TypedefName {
 // It hides every other declaration of the name, templates included ([basic.scope.hiding]/1).
 struct BlockFunction { std::string name, symbol; std::size_t depth; };
 
+// A deduced call's own specializations, by symbol, of the templates it reaches (their patterns): one an earlier call made of
+// them is no candidate of this one ([temp.over]/1: each template gives the one its deduction makes).
+struct DeducedSet { std::vector<const Type *> patterns; std::vector<std::string> made; };
+
 struct EnumConst {
     std::string name;
     long long value;
