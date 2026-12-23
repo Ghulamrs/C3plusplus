@@ -72,6 +72,9 @@ public:
     const std::vector<std::size_t> *candidateSet(const std::string &name, const std::string &written, const std::vector<const Type *> &types,
                                                  const Type *object, std::vector<std::size_t> *merged,
                                                  const std::string &unqualified = std::string()) const;
+    // `set` without the specializations of `own`'s templates that its call did not make; in `kept` where one is left out.
+    const std::vector<std::size_t> *withoutStale(const std::vector<std::size_t> *set, const DeducedSet &own,
+                                                 std::vector<std::size_t> *kept) const;
     // [temp.dep.candidate]: of a dependent call's set, the definition's functions and what ADL reaches; null if none.
     const std::vector<std::size_t> *definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
                                                      const std::vector<const Type *> &types, const std::vector<std::size_t> &set,

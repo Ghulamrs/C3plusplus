@@ -797,13 +797,21 @@ Parser::Nesting::Nesting(Parser *pp, std::size_t pos, const char *what) : p(pp) 
                       "here rather than run out of stack");
 }
 
-void Parser::carryBlockFunctions(const std::vector<std::pair<std::string, std::size_t> > &outer) {
+void Parser::carryBlockFunctions(const std::vector<sema::BlockFunction> &outer) {
     blockFunctions_ = outer;
-    for (std::size_t i = 0; i < blockFunctions_.size(); i++) blockFunctions_[i].second = 0;
+    std::vector<sema::BlockFunction> seen;     // an outer block's of a name an inner one declares stays hidden
+    for (const sema::BlockFunction &f : outer)
+        if (blockFunction(f.name)->depth == f.depth) seen.push_back(sema::BlockFunction{ f.name, f.symbol, 0 });
+    blockFunctions_.swap(seen);
 }
 
 void Parser::closeBlockFunctions() {
-    while (!blockFunctions_.empty() && blockFunctions_.back().second > scopeStarts_.size()) blockFunctions_.pop_back();
+    while (!blockFunctions_.empty() && blockFunctions_.back().depth > scopeStarts_.size()) blockFunctions_.pop_back();
+}
+
+const sema::BlockFunction *Parser::blockFunction(const std::string &name) const {
+    for (std::size_t i = blockFunctions_.size(); i-- > 0; ) if (blockFunctions_[i].name == name) return &blockFunctions_[i];
+    return nullptr;
 }
 
 void Parser::enterScope() {

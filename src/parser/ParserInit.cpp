@@ -817,6 +817,7 @@ void Parser::flattenInit(const Type *type, Init &in, int base,
 void Parser::flattenScalar(const Type *type, Init &in, int base,
                            std::vector<GlobalPiece> &out) {
     ExprPtr value = decay(std::move(in.value));
+    refuseConvertedConstant(value->type(), type, in.pos);
 
     if (type->isFloating()) {
         long double d;

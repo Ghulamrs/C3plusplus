@@ -731,8 +731,17 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         r.enumerators = lookup_.enums_.size() - r.enumerators, r.functions = lookup_.functions_.size() - r.functions;
         r.typedefs = lookup_.typedefs_.size() - r.typedefs;
     };
+    std::size_t typesNoted = lookup_.typedefs_.size(), enumsNoted = lookup_.enums_.size();
+    const auto noteAccess = [&](const std::string &key) {     // one of this class's own, `tag::name`
+        if (tag.empty() || key.compare(0, tag.size() + 2, tag + "::") != 0 || key.find("::", tag.size() + 2) != std::string::npos) return;
+        if (access == Access::Public) lookup_.memberAccess_.erase(key);
+        else lookup_.memberAccess_[key] = access;
+    };
     while (!peek().is("}")) {
         if (peek().kind == TokenKind::End) src_.fail(pos, "unclosed '{'");
+        // The declaration just read had the access still in force: a label declares nothing.
+        for (; typesNoted < lookup_.typedefs_.size(); typesNoted++) noteAccess(lookup_.typedefs_[typesNoted].name);
+        for (; enumsNoted < lookup_.enums_.size(); enumsNoted++) noteAccess(lookup_.enums_[enumsNoted].name);
         if (log != nullptr) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
@@ -1540,6 +1549,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         }
         if (!heldBody) expect(";");
     }
+    for (; typesNoted < lookup_.typedefs_.size(); typesNoted++) noteAccess(lookup_.typedefs_[typesNoted].name);
+    for (; enumsNoted < lookup_.enums_.size(); enumsNoted++) noteAccess(lookup_.enums_[enumsNoted].name);
     logged();
     if (log != nullptr) logOutline(*log, at_, logFrom, ownHead), logNested(*log, logFrom);
     if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom;
@@ -2516,6 +2527,7 @@ const Type *Parser::unqualifiedSpecifiers(StorageClass *storage, Qualifiers *qua
             }
         }
         if (const Type *t = lookup_.findTypedef(peek().text)) {
+            if (localTypes_.count(peek().text) == 0 && boundPastBase_.count(at_) == 0 && t == lookup_.classScopeType(peek().text)) checkScopeName(peek().text, peek().pos);
             at_++;
             return memberTypeWalk(t);
         }
@@ -2790,7 +2802,7 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
         // `long long`, not `long`: this compiler is built by cl on one of its three
         // machines, where a `long` is 32 bits - so `char a[0x100000001]` silently
         // became `char a[1]` there and kept its full length on the other two.
-        long long n = constantExpression("an array length");
+        long long n = constantExpression("an array length", nullptr, nullptr, types_.intType());
         if (n <= 0)
             src_.fail(dpos, "an array length must be positive, not " +
                             std::to_string(n));
@@ -3266,13 +3278,15 @@ Parser::Declared Parser::declarator(const Type *base, bool nameOptional,
             const std::string of = qualifier.empty() ? name
                                                      : qualifier + "::" + name;
             const Type *cls = lookup_.findTypedef(of);
-            if (cls == nullptr || !cls->isStructOrUnion())
+            // `int C::*p`, C a parameter of the template read: deduced from the argument's class, [temp.deduct.type]/8.
+            const bool parameter = cls != nullptr && cls->kind() == Kind::TemplateParam && !base->isFunction();
+            if (cls == nullptr || (!cls->isStructOrUnion() && !parameter))
                 src_.fail(pos, "'" + of + "' is not a class, so '" + of +
                                "::*' names no member of anything");
             at_ += 2;                              // the '::' and the '*'
             // cl sizes a member pointer by the class's inheritance model, and an
             // incomplete class takes the three-field "unspecified" form: refused.
-            if (target_.microsoftNames() && !cls->isComplete() && cls->microsoftInheritanceModel() == 3)
+            if (!parameter && target_.microsoftNames() && !cls->isComplete() && cls->microsoftInheritanceModel() == 3)
                 src_.fail(pos, "'" + of + "::*' before '" + of + "' is complete - "
                                "the Microsoft ABI sizes a pointer to a member by "
                                "the class's inheritance model, and an incomplete "

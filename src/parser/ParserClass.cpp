@@ -1934,7 +1934,7 @@ void Parser::declareStaticMember(const std::string &cls, Type *owner,
                              "definition outside the class instead");
         if (!s.folded) {
             s.folded = true;
-            s.value = constantExpression("a static member's value", nullptr, &init);
+            s.value = constantExpression("a static member's value", nullptr, &init, d.type);
         }
         if (logging_ != nullptr && !logging_->placed.empty() && logging_->placed.back().name == d.name)
             logging_->placed.back().init = init.v, logging_->placed.back().end = at_;     // R3 3R-d: the read's node, and its end
@@ -2554,8 +2554,18 @@ void Parser::blockFunctionDeclaration(const Declared &d) {
     std::vector<const Type *> params;
     bool variadic = false;
     parameterTypes(params, variadic);
+    // In a specialization's body the name is an ordinary function's, not the specialization's own ([temp.fct]).
+    std::string key;
+    key.swap(instantiationKey_);
     declareFunction(d.name, d.type, params, variadic, false, d.pos);
-    blockFunctions_.push_back(std::make_pair(d.name, scopeStarts_.size()));
+    std::string symbol;
+    if (const std::vector<std::size_t> *set = lookup_.overloadsOf(lookup_.qualifyForLookup(d.name, &sema::Lookup::hasFunctionNamed)))
+        for (std::size_t i : *set) {
+            const Signature &f = lookup_.functions_[i];
+            if (!f.fromTemplate && f.variadic == variadic && classes_.sameParameters(f.params, params)) symbol = f.symbol;
+        }
+    key.swap(instantiationKey_);
+    blockFunctions_.push_back(sema::BlockFunction{ d.name, symbol, scopeStarts_.size() });
 }
 
 // **`Ts... rest` - one thing written, several parameters made.** In a pattern the pack

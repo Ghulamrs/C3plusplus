@@ -249,6 +249,8 @@ private:
     // [temp.dep.candidate]: a dependent unqualified callee's functions at the definition, by token; the call's while it resolves.
     std::unordered_map<std::size_t, std::vector<std::string> > definitionFound_;
     const std::vector<std::string> *definitionCall_ = nullptr;
+    // What a deduced call's door made of the templates it reaches, for that call's resolveOverload alone.
+    const sema::DeducedSet *deducedSet_ = nullptr;
     // [temp.nondep]: the function a read chose for an unqualified call with no dependent part, by token; the call's likewise.
     std::unordered_map<std::size_t, std::string> definitionChosen_;
     const std::string *definitionChoice_ = nullptr;
@@ -1101,10 +1103,11 @@ private:
     bool inParams_ = false;
     std::vector<std::size_t> scopeStarts_;
     // Each live block-scope function declaration and the scope depth it was made at: [basic.lookup.argdep]/3.
-    std::vector<std::pair<std::string, std::size_t> > blockFunctions_;
+    std::vector<sema::BlockFunction> blockFunctions_;
     // The enclosing block's, seen from a lambda or local class body: depth 0, never closed there (N7).
-    void carryBlockFunctions(const std::vector<std::pair<std::string, std::size_t> > &outer);
+    void carryBlockFunctions(const std::vector<sema::BlockFunction> &outer);
     void closeBlockFunctions();
+    const sema::BlockFunction *blockFunction(const std::string &name) const;     // the innermost block's of the name, or null
     std::vector<int> blocks_;
     std::vector<int> blockStack_;
     std::vector<std::size_t> blockAt_;     // where each block of blocks_ opens (its `{` or `for`), 0 unknown: -g under SSA
@@ -1414,7 +1417,7 @@ private:
         std::vector<Local> locals;
         std::vector<::Local> fnVars;
         std::vector<std::size_t> scopeStarts;
-        std::vector<std::pair<std::string, std::size_t> > blockFunctions;
+        std::vector<sema::BlockFunction> blockFunctions;
         std::vector<int> blocks, blockStack;
         std::vector<std::size_t> blockAt;
         std::vector<LabelDef> labels, gotos;
@@ -1884,6 +1887,10 @@ private:
     bool baseStepAccessible(const Type *d, Access how) const;
     // [class.access.base]/5: a member declared in `decl` with `own` access, named in `n`.
     bool memberReachable(const Type *n, const Type *decl, Access own) const;
+    // A base's type or enumerator named unqualified in class scope: refused where private from here, or two bases' ([class.member.lookup]/7).
+    void checkScopeName(const std::string &name, std::size_t pos) const;
+    // The nearest classes among `c`'s bases that declare `name`; false where a base's part in it is not known here.
+    bool basesDeclaring(const Type *c, const std::string &name, std::vector<const Type *> *out) const;
     // A name that is a *capture of the lambda around this one*.
     ExprPtr outerCaptureAccess(const std::string &name);
     const Member *outerCaptureMember(const std::string &name);
@@ -2675,7 +2682,9 @@ private:
     // How many potentially-throwing things the expression being parsed has
     // reached. `noexcept(e)` reads it; nothing else does.
     int mayThrow_ = 0;
-    long long constantExpression(const char *what, bool *dependent = nullptr, syntax::NodeId *node = nullptr);
+    long long constantExpression(const char *what, bool *dependent = nullptr, syntax::NodeId *node = nullptr, const Type *to = nullptr);
+    // [dcl.enum]/10, [conv.ptr]/1: a constant of type `given` that no implicit conversion takes to `to`, an enumeration on either side.
+    void refuseConvertedConstant(const Type *given, const Type *to, std::size_t pos) const;
 
     void typedefFunctionSuffix(Declared &td);
 

@@ -664,7 +664,7 @@ void Parser::applyDefaults(Signature f, std::vector<ExprPtr> &args,
     hidden.swap(locals_);
     std::vector<std::size_t> starts;
     starts.swap(scopeStarts_);
-    std::vector<std::pair<std::string, std::size_t> > blockFns;
+    std::vector<sema::BlockFunction> blockFns;
     blockFns.swap(blockFunctions_);
     // **The enclosing function is hidden for the same reason the locals are.**
     // [dcl.fct.default]/5 reads a default in the scope of the declaration, so what
@@ -873,7 +873,7 @@ void Parser::checkAssignable(const Expr &from, const Type *to, std::size_t pos,
         refuse(" - a cast says you meant it");
     }
     if (to->isPointer() && ft->isInteger()) {
-        if (isNullConstant(from)) return;
+        if (isNullConstant(from) && !(ft->unqualified()->isEnumeration() && !rules().integerConvertsToEnumeration())) return;
         refuse(" - only the constant 0 becomes a pointer on its own");
     }
     // `nullptr` converts to any pointer and any pointer to member, and nothing is emitted: the value is already

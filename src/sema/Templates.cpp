@@ -2113,7 +2113,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     std::vector<const Type *> given;
     for (std::size_t q = 0; q < argTypes.size(); q++) given.push_back(argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q]);
     const std::vector<std::size_t> *set = nullptr;
-    std::vector<std::size_t> merged;
+    std::vector<std::size_t> merged, fresh;
     std::string chose;
     bool member = false;
     const bool wasRequesting = requesting_;
@@ -2124,8 +2124,10 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
         chose = operatorChosen(name, given[0], given[1], true, chosen, &member, prvalue, leftPrvalue);
     } else {
         const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
-        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc, listed ? &explicitTypes : nullptr, listed ? &made : nullptr);
+        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc, listed ? &explicitTypes : nullptr, &made);
         requesting_ = wasRequesting;
+        DeducedSet deduced;     // the replay's door leaves an earlier call's specializations out (Parser::templateCall)
+        for (const TemplateDecl &t : reached) deduced.patterns.push_back(t.pattern);
         const std::string key = p_.templateCallKey(name, named, templates_[name]);
         // [temp.arg.explicit]: the written list picks among the specializations it made, not the name's whole set.
         for (std::size_t m = 0; listed && m < made.size(); m++)
@@ -2135,7 +2137,10 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
         const std::string looked = p_.overload_.lookupName(key, given, nullptr);
         const std::string unqualified = cut == std::string::npos ? name : std::string();
         if (listed) set = merged.empty() ? nullptr : &merged;
-        else set = memberTemplates_.count(looked) != 0 ? nullptr : p_.overload_.candidateSet(looked, key, given, nullptr, &merged, unqualified);
+        else {
+            deduced.made = made;
+            set = memberTemplates_.count(looked) != 0 ? nullptr : p_.overload_.withoutStale(p_.overload_.candidateSet(looked, key, given, nullptr, &merged, unqualified), deduced, &fresh);
+        }
     }
     p_.namespaceStack_ = wasStack, p_.replayingInline_ = wasInline;
     p_.instantiationKey_ = wasKey, p_.instantiationOf_ = wasOf, p_.instantiationDisplay_ = wasDisplay, p_.instantiationDepth_ = wasDepth;
@@ -9663,6 +9668,8 @@ bool Templates::dataReached(const Type *base, const std::string &name) const {
     const std::string key = base->tag() + "::" + name;
     const Type *const t = p_.lookup_.hasTypeNamed(key) ? p_.lookup_.findTypedef(key) : nullptr;
     if (t != nullptr && t->enclosing() == base && t->nestedAccess() == Access::Private) return false;
+    const std::map<std::string, Access>::const_iterator own = p_.lookup_.memberAccess_.find(key);
+    if (own != p_.lookup_.memberAccess_.end() && own->second == Access::Private) return false;
     for (const Type::StaticMember &m : base->staticMembers()) if (m.name == name && m.access == Access::Private) return false;
     return true;
 }

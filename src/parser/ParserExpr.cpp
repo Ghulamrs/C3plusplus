@@ -1247,8 +1247,7 @@ void Parser::noteDefinitionLookup(syntax::NodeId callee, const std::string &writ
             syntaxTree_.noteFound(callee, spelling, f.symbol);
         }
     // cx-m87q: a block's declaration of the name hides the templates ([basic.scope.hiding]): a symbol no table holds, left to the replay
-    for (std::size_t b = 0; owner == nullptr && isTemplateName(name) && b < blockFunctions_.size(); b++)
-        if (blockFunctions_[b].first == name) syntaxTree_.noteFound(callee, "block " + name, "block " + name);
+    if (owner == nullptr && isTemplateName(name) && blockFunction(name) != nullptr) syntaxTree_.noteFound(callee, "block " + name, "block " + name);
     if (owner == nullptr && isTemplateName(name)) syntaxTree_.noteFound(callee, "template " + name, std::string());
 }
 
@@ -1437,7 +1436,8 @@ ExprPtr Parser::primaryNode(Program *program) {
                                             cls->findStaticMember(peek().text) != nullptr)));
         };
         const bool memberFirst = memberOf(currentClass_) || memberOf(lambdaScope());
-        if (!memberFirst && !(peekAt(1).is("(") && tmpl_.functionHidesTemplates(peek().text)))
+        if (!memberFirst && !(peekAt(1).is("(") &&
+                              (blockFunction(peek().text) != nullptr || tmpl_.functionHidesTemplates(peek().text))))
             return templateCall(program);
     }
 
@@ -2324,6 +2324,7 @@ ExprPtr Parser::primaryNode(Program *program) {
             }
 
             if (const EnumConst *e = lookup_.findClassEnum(name)) {
+                if (boundPastBase_.count(at_ - 1) == 0) checkScopeName(name, pos);
                 return enumeratorValue(*e);
             }
         }
@@ -2340,6 +2341,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                 if (ExprPtr v = globalRef(name)) return v;
         }
         if (const EnumConst *e = lookup_.findEnum(name)) {
+            if (boundPastBase_.count(at_ - 1) == 0 && e == lookup_.findClassEnum(name)) checkScopeName(name, pos);
             return enumeratorValue(*e);
         }
         if (ExprPtr v = globalRef(name)) return v;

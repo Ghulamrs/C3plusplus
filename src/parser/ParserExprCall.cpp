@@ -6,6 +6,7 @@
 #include "../Mangle.h"
 #include "../Source.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstring>
 
@@ -1060,6 +1061,77 @@ bool Parser::insideAccessOf(const Type *cls, Access access) const {
         closureOuter_.find(currentClass_->unqualified()->tag());
     return outer != closureOuter_.end() &&
            outer->second->unqualified() == want;
+}
+
+bool Parser::basesDeclaring(const Type *c, const std::string &name, std::vector<const Type *> *out) const {
+    // A class made from a template searches, as its template's name, only the bases that depend on no parameter ([temp.dep]/3).
+    const std::vector<const Type *> *fixed = nullptr;
+    if (c->isSpecialization()) {
+        const std::map<std::string, std::vector<const Type *> >::const_iterator plain = tmpl_.plainBases_.find(c->templateName());
+        if (plain == tmpl_.plainBases_.end()) return false;
+        fixed = &plain->second;
+    }
+    for (const Type::BaseSpec *b : c->directBases()) {
+        const Type *const base = b->type->unqualified();
+        if (dependentType(base) || (fixed != nullptr && std::find(fixed->begin(), fixed->end(), base) == fixed->end())) continue;
+        if (base->isSpecialization() || !base->isComplete()) return false;
+        if (declaresMember(base, name, false)) {
+            if (std::find(out->begin(), out->end(), base) == out->end()) out->push_back(base);
+        } else if (!basesDeclaring(base, name, out)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void Parser::checkScopeName(const std::string &name, std::size_t pos) const {
+    if (absoluteLookup_ || boundTypeParams_.count(name) != 0 || boundValueParams_.count(name) != 0) return;
+    std::vector<const Type *> roots;
+    for (std::size_t i = classStack_.size(); i-- > 0; ) roots.push_back(classStack_[i]);
+    roots.push_back(currentClass_);
+    roots.push_back(lambdaScope());
+    roots.push_back(signatureClass_);
+    if (!inlineOwner_.empty()) roots.push_back(lookup_.findTypedef(inlineOwner_));
+    roots.push_back(localOuterClass_);
+    std::vector<const Type *> scopes;     // each class around the use, nearest first
+    for (const Type *r : roots)
+        for (const Type *c = r; c != nullptr; c = c->enclosing()) scopes.push_back(c->unqualified());
+    std::vector<const Type *> found;
+    const Type *in = nullptr;
+    for (std::size_t i = 0; i < scopes.size() && found.empty(); i++) {
+        in = scopes[i];
+        if (!in->isStructOrUnion() || in->localName() == name || in->templateName() == name || declaresMember(in, name, false) ||
+            (in->enclosing() != nullptr && in->enclosing()->isSpecialization()) || !basesDeclaring(in, name, &found)) return;
+    }
+    if (found.empty()) return;
+    // What each declares: a type, or a value - an enumerator or a static data member; a function or a data member is asked elsewhere.
+    std::size_t types = 0, values = 0;
+    for (const Type *b : found) {
+        const std::string key = b->tag() + "::" + name;
+        const bool type = lookup_.hasTypeNamed(key), value = lookup_.hasEnumNamed(key) || b->findStaticMember(name) != nullptr;
+        if (type == value || lookup_.hasFunctionNamed(key) || tmpl_.memberTemplates_.count(key) != 0) return;
+        (type ? types : values)++;
+    }
+    if (found.size() == 1) {
+        const Type *const b = found[0];
+        const std::map<std::string, Access>::const_iterator own = lookup_.memberAccess_.find(b->tag() + "::" + name);
+        if (own == lookup_.memberAccess_.end() || own->second != Access::Private || insideClass(b) || insideAccessOf(b, Access::Private) || isFriendOf(b)) return;
+        for (const Type *c : scopes) if (c == b) return;
+        // A friend outside the function or class being read, or one a template made, is not told from another here.
+        if ((currentClass_ == nullptr || in->isSpecialization() || patternBody_) &&
+            (friends_.count(b->tag()) != 0 || friendClasses_.count(b->tag()) != 0)) return;
+        src_.fail(pos, "'" + name + "' is private in '" + b->tag() + "', a base of '" + in->tag() + "'");
+    }
+    if (types != 0 && values != 0) return;
+    for (const Type *a : found)
+        for (const Type *b : found)
+            if (a != b && derivesFrom(a, b)) return;     // one may hide the other through a virtual base ([class.member.lookup]/5)
+    const Type *const first = types != 0 ? lookup_.findTypedef(found[0]->tag() + "::" + name) : nullptr;
+    bool same = types != 0;     // one type under both names is one entity ([class.member.lookup]/5's note)
+    for (const Type *b : found) same = same && lookup_.findTypedef(b->tag() + "::" + name) == first;
+    if (!same)
+        src_.fail(pos, "'" + name + "' is ambiguous - '" + found[0]->tag() + "' and '" + found[1]->tag() + "', both bases of '" +
+                       in->tag() + "', declare it ([class.member.lookup]/7); name one with '" + found[0]->tag() + "::" + name + "'");
 }
 
 bool Parser::accessibleFrom(const Type *from, const Type *owner,

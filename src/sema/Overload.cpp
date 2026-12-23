@@ -48,7 +48,7 @@ RankedArgument Overload::ranked(const Expr &arg) {
     if (arg.type() != nullptr) {
         a.function = TypeTable::id(p_.functionDesignated(arg));
         a.lvalue = markedLvalue(arg);
-        a.nullConstant = isNullConstant(arg);
+        a.nullConstant = isNullConstant(arg) && !arg.type()->unqualified()->isEnumeration();     // [conv.ptr]/1: no enumerator
     }
     a.stringLiteral = dynamic_cast<const StrLit *>(&arg) != nullptr;
     a.constructs = [this, &arg](const Type *to) { return p_.convertingConstructor(to, arg) != nullptr; };
@@ -603,6 +603,16 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
                                                        const std::vector<const Type *> &types, const Type *object,
                                                        std::vector<std::size_t> *merged, const std::string &unqualified) const {
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(name);
+    // A block's declarations of an unqualified name hide the rest, ADL's included ([basic.scope.hiding]/1, [basic.lookup.argdep]/3).
+    const std::string &asked = unqualified.empty() ? written : unqualified;
+    const BlockFunction *const block = object == nullptr && !p_.absoluteLookup_ ? p_.blockFunction(asked) : nullptr;
+    if (block != nullptr && set != nullptr && asked.compare(0, 8, "operator") != 0) {
+        for (std::size_t i : *set)
+            for (const BlockFunction &b : p_.blockFunctions_)
+                if (b.depth == block->depth && b.name == asked && b.symbol == p_.lookup_.functions_[i].symbol &&
+                    std::find(merged->begin(), merged->end(), i) == merged->end()) merged->push_back(i);
+        if (!merged->empty()) return merged;
+    }
     // **For an operator the candidate set is the union, not the first scope
     // that answers.**
     if (object == nullptr && !types.empty() &&
@@ -634,10 +644,7 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
             keys.push_back(scope + last);
             keys.push_back(scope + tag + last);
         }
-        const std::string &asked = unqualified.empty() ? written : unqualified;
-        bool blockDeclared = false;
-        for (std::size_t i = 0; i < p_.blockFunctions_.size(); i++) blockDeclared |= p_.blockFunctions_[i].first == asked;
-        if (asked.find("::") == std::string::npos && !types.empty() && !blockDeclared) {
+        if (asked.find("::") == std::string::npos && !types.empty() && p_.blockFunction(asked) == nullptr) {
             const std::vector<std::string> adl = p_.lookup_.lookupKeys(asked, types);
             for (std::size_t i = 0; i < adl.size(); i++) if (adl[i] != asked) keys.push_back(adl[i]);
         }
@@ -649,6 +656,19 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
         if (merged->size() > set->size()) set = merged;
     }
     return set;
+}
+
+const std::vector<std::size_t> *Overload::withoutStale(const std::vector<std::size_t> *set, const DeducedSet &own,
+                                                       std::vector<std::size_t> *kept) const {
+    if (set == nullptr) return nullptr;
+    std::vector<std::size_t> left;
+    for (std::size_t i : *set) {
+        const Signature &f = p_.lookup_.functions_[i];
+        if (!f.fromTemplate || f.pattern == nullptr || std::find(own.patterns.begin(), own.patterns.end(), f.pattern) == own.patterns.end() ||
+            std::find(own.made.begin(), own.made.end(), f.symbol) != own.made.end()) left.push_back(i);
+    }
+    kept->swap(left);
+    return kept;
 }
 
 const std::vector<std::size_t> *Overload::definitionAndAdl(const std::vector<std::string> &found, const std::string &written,
@@ -697,6 +717,8 @@ Signature Overload::resolveOverload(const std::string &written,
     p_.definitionCall_ = nullptr;
     const std::string *choice = p_.definitionChoice_;
     p_.definitionChoice_ = nullptr;
+    const DeducedSet *const own = p_.deducedSet_;
+    p_.deducedSet_ = nullptr;
     // A pattern's call with a dependent argument is resolved where it is instantiated: a signature of its own arguments.
     bool dependent = false;
     for (std::size_t i = 0; object == nullptr && i < args.size(); i++) dependent = dependent || p_.dependentOperand(args[i]->type());
@@ -724,6 +746,8 @@ Signature Overload::resolveOverload(const std::string &written,
     }
     std::vector<std::size_t> merged;
     const std::vector<std::size_t> *set = candidateSet(name, written, types, object, &merged, unqualified);
+    std::vector<std::size_t> fresh;
+    if (own != nullptr) set = withoutStale(set, *own, &fresh);
     std::vector<std::size_t> kept;
     if (definition != nullptr && object == nullptr && set != nullptr && definitionAndAdl(*definition, written, types, *set, &kept) == nullptr)
         p_.src_.fail(pos, "call to function '" + written + "' that is neither visible in the template definition nor found by "
