@@ -2306,7 +2306,7 @@ bool Lowering::objectNode(sema::TypedId id) const {
     if (isLvalueNode(id) || plainTemporary(id) || memberAddressNode(id)) return true;
     const syntax::Kind k = syn(id).kind;
     sema::Resolution conv;
-    if (k == syntax::Kind::Cast) return convertedCast(id, conv);
+    if (k == syntax::Kind::Cast) return convertedCast(id, conv) || zeroedCast(id);
     if (k == syntax::Kind::Paren) return count(id) == 1 && objectNode(child(id, 0));
     if (k == syntax::Kind::Lambda) return closureNode(id);
     // [expr.ass]/1: an assignment's value is its left object, which a plain class's copy assignment hands back.
@@ -2321,7 +2321,7 @@ bool Lowering::objectNode(sema::TypedId id) const {
 Lowering::Val Lowering::object(sema::TypedId id) {
     if (isLvalueNode(id)) return lvalue(id);
     if (memberAddressNode(id)) return memberFunctionPair(id);
-    if (plainTemporary(id)) return temporary(id);
+    if (plainTemporary(id) || zeroedCast(id)) return temporary(id);
     if (syn(id).kind == syntax::Kind::Paren && count(id) == 1) return object(child(id, 0));
     if (syn(id).kind == syntax::Kind::Assign && objectNode(id)) return assign(id);
     if (syn(id).kind == syntax::Kind::Lambda && closureNode(id)) return closure(id);

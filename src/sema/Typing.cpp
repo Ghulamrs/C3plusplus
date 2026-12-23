@@ -158,6 +158,16 @@ Resolution Typer::pointerCallRecord(const Parser &p, const std::string &binding,
     return copied(r);
 }
 
+// [expr.mptr.oper] in a made body (Templates::memberPointersApplied): the parser's noteValue of `o.*p`, or completeCall's record of
+// a member function called through one.
+Resolution Typer::appliedRecord(const Parser &p, const std::string &binding, syntax::NodeId id) {
+    if (binding.empty() || p.tmpl_.bound_.at(binding).applied.count(id.v) == 0) return Resolution();
+    const bool call = p.syntaxTree_.node(id).kind == syntax::Kind::Call;
+    Parser::Resolved r = Parser::resolvedAs(call ? Parser::Resolved::Call : Parser::Resolved::Value, p.tmpl_.bound_.at(binding).applied.at(id.v).type);
+    r.hasThis = r.indirect = call;
+    return copied(r);
+}
+
 // `&C<T>::f` under a binding: the function's address, recorded as the parser's functionAddress records it.
 Resolution Typer::addressOf(const Parser &p, std::size_t f) {
     const Signature &sig = p.lookup_.functions_[f];
@@ -238,6 +248,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (elidedLocal(p_, binding_, id)) r = p_.resolutions_.end();
     if (chosen.what != Resolution::None) {
         tree_.setResolution(t, chosen);
+    } else if (appliedRecord(p_, binding_, id).what != Resolution::None) {
+        tree_.setResolution(t, appliedRecord(p_, binding_, id));
     } else if (pointerCallRecord(p_, binding_, id).what != Resolution::None) {
         tree_.setResolution(t, pointerCallRecord(p_, binding_, id));
     } else if (r == p_.resolutions_.end() && boundMembers_.count(id.v) != 0) {
@@ -364,7 +376,7 @@ const Type *Typer::resolvedType(syntax::NodeId id, syntax::Kind kind) const {
     const Resolution chosen = boundCall(id);
     const Parser::Resolved made = Parser::resolvedAs(chosen.what, p_.types_.type(chosen.type), chosen.symbol);
     std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-    if (chosen.what == Resolution::None && pointerCall(p_, binding_, id)) return nullptr;
+    if (chosen.what == Resolution::None && (pointerCall(p_, binding_, id) || appliedRecord(p_, binding_, id).what != Resolution::None)) return nullptr;
     if (chosen.what == Resolution::None && (r == p_.resolutions_.end() || r->second.type == nullptr)) return nullptr;
     const Parser::Resolved &res = chosen.what != Resolution::None ? made : r->second;
     const Type *t = res.type;
@@ -511,6 +523,7 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
         case syntax::Kind::Postfix:
             return a != nullptr && (a->isArithmetic() || a->isPointer()) ? a->unqualified() : nullptr;
         case syntax::Kind::Binary:
+            if (op == ".*" || op == "->*") return types.type(appliedRecord(p_, binding_, id).type);     // else the parser's own (recordedValue)
             if (a == nullptr || b == nullptr) return nullptr;
             // [expr.eq]/2: a pointer to a member function against nullptr is a truth value.
             if ((op == "==" || op == "!=") && ((a->unqualified()->isMemberFunctionPointer() && b->isNullPtr()) ||
@@ -827,6 +840,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         operand.valid() && tree.node(operand).resolved != 0 && tree.resolution(t).what == tree.resolution(operand).what &&
         tree.resolution(t).serial == tree.resolution(operand).serial && tree.resolution(t).symbol == tree.resolution(operand).symbol)
         return std::string();
+    const Resolution applied = appliedRecord(p, binding, n.syntax);
+    if (applied.what != Resolution::None)
+        return n.resolved != 0 && tree.resolution(t).what == applied.what && tree.resolution(t).type == applied.type && tree.resolution(t).symbol.empty() &&
+               tree.resolution(t).hasThis == applied.hasThis && tree.resolution(t).indirect == applied.indirect ? std::string()
+                                                                                                                : "the record of the pointer to member applied";
     if (!binding.empty() && p.tmpl_.bound_.at(binding).addresses.count(id) != 0) {     // `&C<T>::f`: Templates::scopedAddress's
         const Resolution want = addressOf(p, p.tmpl_.bound_.at(binding).addresses.at(id));
         return n.resolved != 0 && tree.resolution(t).what == want.what && tree.resolution(t).symbol == want.symbol &&
