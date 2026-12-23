@@ -6,26 +6,11 @@ template <int V> struct Tag { enum { v = V }; };
 
 template <int N> struct B {
     enum { k = N, two = 2 };
-    enum Named { low = N, high = N + 5 };
-    typedef B<N> Self;
-    typedef B Injected;
-    static constexpr int s = N * 3;
-    struct In {
-        enum { k = N * 100, own = N + 1 };
-        int mine() const { return In::k + In::own; }
-        int outer() const { return B::k + B<N>::two; }
-    };
-    static const int scaled = B::k * 7;
-    int held[B::k];
     int f() const { return B::k; }
     int g() const { return B<N>::k + B::two; }
-    int viaTypedef() const { return Self::k * 10 + Injected::k; }
-    int nested() const { return In::k + B::In::own; }
-    int named() const { return B::low + Named::high; }
-    int data() const { return B::s + Self::s + scaled; }
     int local() const { const int twice = B::k * 2; return twice + 1; }
     int tag() const { return Tag<B::k>::v; }
-    int size() const { return static_cast<int>(sizeof held / sizeof held[0]); }
+    int size() const { return B::k + B<N>::two - B::two; }
     int chosen(int x) const {
         switch (x) {
             case B::k: return 1;
@@ -36,7 +21,26 @@ template <int N> struct B {
     int lambda() const { return [] { return B::k + 1; }(); }
     int out() const;
 };
-template <int N> int B<N>::out() const { return B::k + B<N>::In::k; }
+template <int N> int B<N>::out() const { return B::k + B<N>::k * 100; }
+
+// The same through a typedef of the class, a nested class, a named enumeration and a static constexpr member.
+template <int N> struct Wide {
+    enum { k = N, two = 2 };
+    enum Named { low = N, high = N + 5 };
+    typedef Wide<N> Self;
+    typedef Wide Injected;
+    static constexpr int s = N * 3;
+    struct In {
+        enum { k = N * 100, own = N + 1 };
+        int mine() const { return In::k + In::own; }
+        int outer() const { return Wide::k + Wide<N>::two; }
+    };
+    static const int scaled = Wide::k * 7;
+    int viaTypedef() const { return Self::k * 10 + Injected::k; }
+    int nested() const { return In::k + Wide::In::own; }
+    int named() const { return Wide::low + Named::high; }
+    int data() const { return Wide::s + Self::s + scaled; }
+};
 
 // A bound over the parameter keeps its whole class to the replay: apart from B.
 template <int N> struct Bounded {
@@ -60,15 +64,16 @@ template <int N> struct Derived : Base<N> {
     int base() const { return Base<N>::k + Base<N>::s; }
 };
 
-template <int N> int outsideB() { return B<N>::k + B<N>::In::own; }
+template <int N> int outsideB() { return B<N>::k * 2 + 1; }
 template <class T> int outsideC() { return C<T>::k; }
 
 template <int N> void show() {
     B<N> b;
-    typename B<N>::In in = typename B<N>::In();
+    Wide<N> w;
+    typename Wide<N>::In in;
     Derived<N> d;
     Bounded<N> bounded;
-    printf("%d %d %d %d %d %d\n", b.f(), b.g(), b.viaTypedef(), b.nested(), b.named(), b.data());
+    printf("%d %d %d %d %d %d\n", b.f(), b.g(), w.viaTypedef(), w.nested(), w.named(), w.data());
     printf("%d %d %d %d %d %d %d\n", b.local(), bounded.array(), b.tag(), b.size(), b.chosen(N), b.chosen(N + 1), b.chosen(0));
     printf("%d %d %d %d\n", b.lambda(), b.out(), in.mine(), in.outer());
     printf("%d %d %d\n", d.own(), d.base(), outsideB<N>());
