@@ -534,7 +534,9 @@ bool Parser::templateDeclaration() {
         at_ = decl.afterParams;
         skipTemplatedDefinition();
         owner.outOfLine.push_back(ool);
-        if (owner.defined) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
+        bool same = owner.params.size() == decl.params.size();     // under other names for the class's parameters it is no read of the class's
+        for (std::size_t i = 0; same && i < decl.params.size(); i++) same = decl.params[i].name == owner.params[i].name;
+        if (owner.defined && same) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
         return true;
     }
 
@@ -704,8 +706,7 @@ bool Parser::templateDeclaration() {
                                                       : a.isParam && a.paramIndex == static_cast<int>(i));
         }
         owner->second.outOfLine.push_back(ool);
-        // The class door's read binds the class's own names: a function defined under others is replayed under them.
-        if (!ool.isData && owner->second.defined && !ool.renames(owner->second.params)) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
+        if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
     }
 
