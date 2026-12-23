@@ -1,1 +1,1 @@
-the destructor of 'A<int>' is private
+the destructor of 'struct A<int>' is private

@@ -1,3 +1,4 @@
-// [class.copy]/32: 'return T();' where only 'Y(Y &)' could copy, which binds no temporary.
-template <class T> struct Y { T v; Y() : v() {} Y(Y &o) : v(o.v) {} }; template <class T> Y<T> f() { return Y<T>(); }
-int main() { return f<int>().v; }
+// [class.copy]/32: 'return Y();' where only 'Y(Y &)' could copy, which binds no temporary.
+struct Y { int v; Y() : v() {} Y(Y &o) : v(o.v) {} };
+Y f() { return Y(); }
+int main() { return f().v; }

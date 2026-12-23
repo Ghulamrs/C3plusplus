@@ -5,6 +5,7 @@ struct S {
     int f() const { return a; }
     int g() const { return a + 1; }
     int h(int x) { return a * x; }
+    int i(int x) { return a - x; }
     int (S::*pm() const)() const { return &S::f; }
     int (S::*pn(int k) const)(int);
     static int (S::*ps())() const;
@@ -12,13 +13,13 @@ struct S {
     int (*fp())(int);
     static int twice(int x) { return x * 2; }
 };
-int (S::*S::pn(int k) const)(int) { if (k) return &S::h; return 0; }
+int (S::*S::pn(int k) const)(int) { if (k) return &S::h; return &S::i; }
 int (S::*S::ps())() const { return &S::g; }
-int (*S::fp())(int) { if (a) return &S::twice; return 0; }
+int (*S::fp())(int) { return &S::twice; }
 int main() {
     S s = { 7 };
     const S &c = s;
-    printf("%d %d %d %d\n", (c.*c.pm())(), (s.*c.pn(1))(6), (s.*S::ps())(), c.pn(0) == 0 && S::pt() != 0);
-    printf("%d\n", s.fp()(5));
+    printf("%d %d %d %d\n", (c.*c.pm())(), (s.*c.pn(1))(6), (s.*c.pn(0))(6), (s.*S::ps())());
+    printf("%d %d\n", (c.*S::pt())(), s.fp()(5));
     return 0;
 }
