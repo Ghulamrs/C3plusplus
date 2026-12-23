@@ -3022,6 +3022,10 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     if (fr != nullptr && fr->isPointer() && !fr->pointee()->unqualified()->isStructOrUnion()) return nullptr;
     if (fr != nullptr && fr->isPointer() && fr->pointee()->unqualified()->isComplete()) return fr->pointee();     // step 12: of a class
     const Type *element = deref && st.node(named).kind == syntax::Kind::Member ? memberElement(named, s) : nullptr;
+    if (element == nullptr && deref && st.node(named).kind == syntax::Kind::Member && p_.resolutions_.count(named.v) == 0) {
+        const Type *made = namedObjectClass(named, s);     // `r.a[i]`, `V<N + M> r`: the class the read named, made at need
+        if (made != nullptr) element = memberElement(named, s, made);
+    }
     if (element != nullptr) return element->isScalar() ? nullptr : element;     // a scalar element is no class's object
     if (deref && classBound) {     // `m[i][j]`, `*p[i]`: an element of an element
         const Type *e = pointedThrough(named, s);
@@ -3216,6 +3220,23 @@ const Type *Templates::scalarLocal(syntax::NodeId id, const Substituted &s) {
     return t != nullptr && !p_.dependentType(t) && t->isScalar() && !t->isMemberPointer() ? t : nullptr;
 }
 
+// `a[i]`, a an array of a complete class under the binding - a local's, or a data member's through implicit `this`, const in a const
+// member function ([class.this]/1): the element's class, its cv kept; else null.
+const Type *Templates::arrayElement(syntax::NodeId id, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    if (st.node(id).kind != syntax::Kind::Subscript || st.node(id).count != 2) return nullptr;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
+    if (st.node(st.child(id, 0)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr ||
+        (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member))
+        return nullptr;
+    const Type *t = need(s, r->second.type).type;
+    if (t != nullptr && t->isReference()) t = t->referent();
+    const Type *e = t != nullptr && !p_.dependentType(t) && t->unqualified()->isArray() ? t->unqualified()->pointee() : nullptr;
+    if (e == nullptr || !e->unqualified()->isStructOrUnion() || !e->unqualified()->isComplete()) return nullptr;
+    return t->isConst() || (r->second.what == Parser::Resolved::Member && bodyThis_ == 1) ? p_.types_.withConst(e) : e;
+}
+
 // R5-d: `a = b` of one class, each a name, `*p` or `p[i]` boundObject answers - the operator= assignValue calls (copyAssignFor,
 // the lvalue's), or the class's bytes; on `assigns` by the value's node, as `a.m = b.m`'s.
 std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
@@ -3228,6 +3249,8 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     const syntax::NodeId v = st.node(id).count == 2 ? st.child(id, 1) : syntax::NodeId();
     bool moved = from == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Call && st.node(v).count == 2 && st.text(st.child(v, 0)) == "std::move";
     if (moved) from = boundObjectType(st.child(v, 1), s, classBound, &unnamed);
+    if (to == nullptr && st.node(id).count == 2) to = arrayElement(st.child(id, 0), s);     // `items[0] = std::move(items[1])`
+    if (from == nullptr && v.valid()) from = arrayElement(moved ? st.child(v, 1) : v, s);
     if (from == nullptr && v.valid()) from = autoLocalType(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
@@ -3817,11 +3840,11 @@ const Type *Templates::memberObjectClass(syntax::NodeId member, const Substitute
 
 // R5-d step 12: `o.p[i]`, `*o.p` or `this->p[i]` - the complete class a data member of a bound object points to, its cv the
 // pointee's; else null. An array member stays the Member case's (substShape: an array of a class would be copied).
-const Type *Templates::memberElement(syntax::NodeId member, const Substituted &s) const {
+const Type *Templates::memberElement(syntax::NodeId member, const Substituted &s, const Type *of) const {
     const syntax::Tree &st = p_.syntaxTree_;
     if (st.node(member).kind != syntax::Kind::Member || p_.resolutions_.count(member.v) != 0) return nullptr;
     syntax::NodeId deeper;
-    const Type *k = boundObjectClass(member, s);
+    const Type *k = of != nullptr ? of : boundObjectClass(member, s);
     if (k == nullptr) k = thisObjectClass(member, s);
     if (k == nullptr) k = memberObjectClass(member, s, &deeper);
     const std::string &t = st.text(member);
@@ -4732,7 +4755,9 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     // R5 (m8r5k25): the function door's local `Str<C> r(a); return r;` the replay's nrvoNamed does not choose - copied as a parameter is.
     const bool copiedLocal = bodyOpen_ != static_cast<std::size_t>(-1) && what == Parser::Resolved::Local && !param && !name.empty() &&
                              p_.nrvoNamed(bodyOpen_) != name;
-    if (!copiedLocal && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
+    // A local by name is elided by the read too (`V<N + M> r; return r;`): no `.rv` copy of it laid there.
+    const bool byName = what == Parser::Resolved::Local && !param && !name.empty();
+    if (!byName && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
         return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
     // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
     // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.

@@ -386,7 +386,8 @@ public:
                            std::map<std::uint32_t, std::size_t> *addresses);     // requests: calls a function template answers
     std::string scopedAddress(const std::pair<const Type *, std::string> &scope, const Substituted &s, std::size_t *chosen);
     const Type *boundObjectType(syntax::NodeId id, const Substituted &s, bool classBound, bool *unnamed);     // boundObject's class
-    const Type *memberElement(syntax::NodeId member, const Substituted &s) const;     // `o.p[i]`'s class, of a bound object's member
+    const Type *memberElement(syntax::NodeId member, const Substituted &s, const Type *of = nullptr) const;     // `o.p[i]`'s class, o of `of` or bound
+    const Type *arrayElement(syntax::NodeId id, const Substituted &s);     // `a[i]`'s class, a an array of one
     const Type *autoLocalType(syntax::NodeId name, const Substituted &s, bool classBound);     // an `auto` local's, by its initialiser
     const Type *autoVarType(syntax::NodeId var, const Substituted &s, bool classBound);     // the same at its `var` (m8r5k47)
     const Type *returnedByFixed(syntax::NodeId call, const Substituted &s);     // `m.find(k)`'s, decayed, `m` of a class no binding changes
