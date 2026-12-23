@@ -716,6 +716,9 @@ private:
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
     std::set<std::uint32_t> blockConstants_;     // a read's names of a local enumeration's value-dependent enumerator, no class's
     std::pair<const Type *, std::string> pendingScoped_;
+    // cx-m87m: a read's `B::k`, k a value-dependent enumerator, by the name's node: k's whole name, "-" for a local enumeration's.
+    std::unordered_map<std::uint32_t, std::string> qualifiedConstants_;
+    std::string pendingConstant_;     // the same, of the enumerator last read (enumeratorValue); empty for one that depends on nothing
     // R5-c: a read's `order::less(...)` or `KeyOf::get(...)`, its scope waiting for the arguments - the class and the name, by callee
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedCallees_;
     std::unordered_map<std::size_t, std::pair<const Type *, std::string> > waitedScope_;     // the same, by the name's token
@@ -2042,6 +2045,7 @@ private:
     static const unsigned ValueExpanded = 1, ValueFolded = 2;
     unsigned valueUse_ = 0;
     void noteValueUse(unsigned use) { if (patternBody_ && !currentFunction_.empty()) valueUse_ |= use; }
+    bool standInLost_ = false;     // cx-m87m: a body's read folded a stand-in into a type (`Tag<k>`, `char a[k]`), its node kept nowhere
     bool argumentsOverValues(std::size_t mark) const;
     bool packMemberNamed(const std::string &name) const;
     std::set<std::size_t> packExpanded_;     // 3R-k: a pack's name read as expanded, `X<Ts...>`, `(Ts &&... ts)`, `f(Ns...)`

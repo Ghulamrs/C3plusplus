@@ -334,6 +334,7 @@ long long Parser::constantExpression(const char *what, bool *dependent, syntax::
     long long v;
     const bool standIn = valueDependentRead(syn(e));
     if (standIn) noteValueUse(ValueFolded);
+    if (standIn && dependent == nullptr && node == nullptr && !currentFunction_.empty()) standInLost_ = true;
     // [temp.dep.constexpr]/2: a type-dependent one (`sizeof(T) * 2`, the read's zero of a dependent type) is value-dependent too.
     if (dependent != nullptr) *dependent = standIn || (patternBody_ && e && dependentType(e->type()));
     const sema::Constexpr::StandIn hold(constant_, standIn);

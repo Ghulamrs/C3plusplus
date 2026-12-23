@@ -2176,7 +2176,9 @@ ExprPtr Parser::enumeratorThroughEnum() {
         src_.fail(peekAt(took + 1).pos, "'" + name + "' is not an enumerator of '" +
                                         found->enumTag() + "'");
     at_ += took + 2;
-    ExprPtr n(new Num(lookup_.enums_[it->second].value));
+    const EnumConst &e = lookup_.enums_[it->second];
+    pendingConstant_ = !e.valueDependent ? std::string() : e.owner.empty() ? e.name : "-";
+    ExprPtr n(new Num(e.value));
     n->setType(found);
     return resolve(std::move(n), resolvedAs(Resolved::Enumerator, found, std::string(), -1, lookup_.enums_[it->second].value));
 }
