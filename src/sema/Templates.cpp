@@ -9352,9 +9352,26 @@ static long double dataLiteral(const DepExpr *e) {
     return d;
 }
 
+// cx-m87m: a plain name in a static data member's initialiser, looked up in `owner`'s scope first ([basic.lookup.unqual]/13): an
+// enumerator or a folded static the class itself declares, which hides any outside it. A base's or an outside name replays.
+bool Templates::dataNamed(const Type *owner, const std::string &name, DataValue *out) const {
+    const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(owner->tag() + "::" + name);
+    if (e != p_.lookup_.enumIndex_.end()) {
+        const EnumConst &c = p_.lookup_.enums_[e->second];
+        out->type = c.type != nullptr ? c.type->unqualified() : p_.types_.get(Kind::Int), out->v = c.value;
+        return !c.valueDependent;
+    }
+    for (const Type::StaticMember &m : owner->staticMembers()) {
+        if (m.name != name) continue;
+        out->type = m.type->unqualified(), out->v = m.value;
+        return m.folded && m.type->isInteger();
+    }
+    return false;
+}
+
 // A value of a definition's initialiser, exact in every type it passes through or not folded: an integer an int holds
 // once computed with, a floating one a float holds. Anything else replays.
-bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const DepExpr *e, DataValue *out) const {
+bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const Type *owner, const DepExpr *e, DataValue *out) const {
     const long long most = 1LL << 24;     // every integer up to it is a float's
     const Type *const plain = p_.types_.get(Kind::Int);
     if (e->op == DepExpr::Literal) {
@@ -9367,9 +9384,10 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
     if (e->op == DepExpr::TemplateParam) {
         const std::size_t i = static_cast<std::size_t>(e->index);
         if (e->index < 0 || i >= params.size() || i >= s.values.size() || params[i].type == nullptr || !params[i].type->isInteger()) return false;
-        out->type = params[i].type->isEnumeration() ? plain : params[i].type->unqualified(), out->v = s.values[i];
+        out->type = params[i].type->unqualified(), out->v = s.values[i];
         return true;
     }
+    if (e->op == DepExpr::UnresolvedName) return owner != nullptr && dataNamed(owner, e->name, out);
     if (e->op == DepExpr::SizeofType) {
         const Substitution r = substitute(s, e->type);
         const Type *t = r.carried() ? r.type : nullptr;
@@ -9381,7 +9399,7 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
     if (e->kids.size() > 2) return false;
     DataValue k[2];
     for (std::size_t i = 0; i < e->kids.size(); i++)
-        if (!dataFold(s, params, e->kids[i], &k[i])) return false;
+        if (!dataFold(s, params, owner, e->kids[i], &k[i])) return false;
     if ((e->op == DepExpr::Cast && e->kids.size() == 1) || (e->op == DepExpr::CastList && e->kids.empty())) {     // `T(v)`, `T()`
         const Substitution r = substitute(s, e->type);
         const Type *to = r.carried() ? r.type->unqualified() : nullptr;
@@ -9392,11 +9410,13 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
         else k[0].v = static_cast<long long>(k[0].d);
         out->type = to, out->v = k[0].v, out->d = k[0].d;
         if (to->isFloating()) return out->v >= -most && out->v <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
-        return to->isBool() ? out->v == 0 || out->v == 1
-                            : p_.constant_.narrowTo(out->v, to) == out->v && (out->v >= 0 || to->isSigned(p_.target_));
+        if (!k[0].type->isFloating()) out->v = p_.constant_.narrowTo(out->v, to);     // `T(300)` of a char: [conv.integral]/3's value
+        return p_.constant_.narrowTo(out->v, to) == out->v && (out->v >= 0 || to->isSigned(p_.target_));
     }
     if (e->op != DepExpr::Operator || e->kids.empty()) return false;
     const bool two = e->kids.size() == 2;
+    for (std::size_t i = 0; i < 2; i++)     // an operator of the enumeration's own, or none for a scoped one
+        if (k[i].type != nullptr && k[i].type->isEnumeration()) return false;
     out->type = dataMeets(k[0].type, two ? k[1].type : k[0].type, plain, p_.target_);
     if (out->type == nullptr) return false;
     if (out->type->isFloating()) {
@@ -9404,6 +9424,8 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
             if (k[i].type != nullptr && !k[i].type->isFloating() && (k[i].v < -most || k[i].v > most)) return false;
             if (k[i].type != nullptr && !k[i].type->isFloating()) k[i].d = static_cast<long double>(k[i].v);
         }
+        if (two && e->code == "dv" && k[1].d != 0)     // two floats' quotient a float holds is the exact one
+            return out->d = k[0].d / k[1].d, out->d >= -most && out->d <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
         if (two ? e->code != "pl" && e->code != "mi" && e->code != "ml" : e->code != "ng" && e->code != "ps") return false;
         out->d = !two ? (e->code == "ng" ? -k[0].d : k[0].d) : e->code == "pl" ? k[0].d + k[1].d : e->code == "mi" ? k[0].d - k[1].d : k[0].d * k[1].d;
         return out->d >= -most && out->d <= most && static_cast<long double>(static_cast<float>(out->d)) == out->d;
@@ -9421,6 +9443,8 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
         out->v = e->code == "pl" ? a + b : e->code == "mi" ? a - b : a * b;
     }
     const bool negative = a < 0 || b < 0 || out->v < 0;
+    if (two && a >= 0 && b >= 0 && out->v < 0 && out->type == p_.types_.get(Kind::UInt) && out->type->size(p_.target_) == 4)
+        return out->v += 4294967296LL, true;     // `3 - U`: [basic.fundamental]/4's value, computed with no further
     return out->v >= INT_MIN && out->v <= INT_MAX && (!negative || out->type->isSigned(p_.target_));
 }
 
@@ -9434,16 +9458,19 @@ bool Templates::dataFolded(const Specialization &sp, const TemplateDecl::OutOfLi
         out->push_back(v);
         return true;
     }
+    const Type *owner = p_.lookup_.findTypedef(sp.key + (o.nested.empty() ? "" : "::" + o.nested));
     for (std::size_t k = 0; k < o.init.size(); k++) {
         DataValue v;
-        if (!dataFold(s, sp.params, o.init[k], &v)) return false;
+        if (!dataFold(s, sp.params, owner, o.init[k], &v)) return false;
+        // [dcl.enum]/4, /5: only an unscoped enumeration converts, to no other enumeration; an item of a list is the replay's to check
+        if (v.type->isEnumeration() && (o.braced || v.type->isScopedEnumeration() || t->unqualified()->isEnumeration())) return false;
         out->push_back(v);
     }
     if (o.braced) return !out->empty();
     if (out->size() != 1) return false;
     const DataValue &v = out->front();
     if (t->unqualified()->isPointer()) return o.init[0]->op == DepExpr::Literal && v.v == 0 && v.type->kind() == Kind::Int;
-    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !v.type->isFloating());
+    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !t->unqualified()->isEnumeration() && !v.type->isFloating());
 }
 
 // `X Tag<P..>::n = init;`, from what its declaration's read holds: X over the definition's own parameters, bound by position,
@@ -9467,6 +9494,10 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
              p_.lookup_.overloadsOf(tag + "::" + name) != nullptr || p_.lookup_.findTypedef(tag + "::" + name) != nullptr || !owner->bases().empty()))
             return "a parameter a member of the class may hide";
     }
+    for (const std::string &name : o.outsideTypes)     // cx-m87m: `sizeof(X)`, X read outside the class
+        for (const Type *c = owner; c != nullptr; c = c->enclosing())
+            if (c->dependentBase() || p_.declaresMember(c->unqualified(), name, true) || c->localName() == name || c->templateName() == name)
+                return "a type a member of the class may hide";
     const Substituted s = dataBinding(sp);
     const Type *written = o.type;
     const std::size_t bound = written->isArray() && written->length() < -1 ? static_cast<std::size_t>(-2 - written->length()) : s.values.size();

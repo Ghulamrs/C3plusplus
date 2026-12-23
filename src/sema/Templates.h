@@ -673,7 +673,8 @@ public:
     Substituted dataBinding(const Specialization &sp) const;     // cx-m87e: sp's binding by position, as its data definitions are read
     // cx-m87e: a value of a definition's initialiser under that binding, typed: `v` an integer's, `d` a floating one's.
     struct DataValue { long long v = 0; long double d = 0; const Type *type = nullptr; };
-    bool dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const DepExpr *e, DataValue *out) const;
+    bool dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const Type *owner, const DepExpr *e, DataValue *out) const;
+    bool dataNamed(const Type *owner, const std::string &name, DataValue *out) const;     // cx-m87m: the class's own constant of the name
     bool dataFolded(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *t, std::vector<DataValue> *out) const;
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's

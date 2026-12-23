@@ -338,6 +338,7 @@ struct TemplateDecl {
         // cx-m86q: its `= v`, or `= { v, ... }` where `braced`, read once at the pattern (dataInitRead, -templates=subst), else none.
         std::vector<const DepExpr *> init;
         bool braced = false;
+        std::vector<std::string> outsideTypes;     // cx-m87m: the types its `sizeof(X)`s name outside the class, which no member may hide
         bool hasInit = false;      // cx-w103fix: written with an initialiser, read or not
         // A data definition's written type over its own parameters (`outer`), null beside a storage class or constexpr; and
         // `ownArguments`: its qualifier the template-id of those parameters in order.

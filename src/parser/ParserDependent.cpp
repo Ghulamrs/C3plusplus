@@ -514,6 +514,12 @@ const DepExpr *Parser::depPrimary(bool angle) {
         return depCast(specifiers(&sc));
     }
     if (tok.kind == TokenKind::Ident) {
+        if (dataNames_ && !peekAt(1).is("(") && !peekAt(1).is("::") && !peekAt(1).is("<")) {     // dataInitRead's, the made class's to find
+            at_++;
+            n.op = DepExpr::UnresolvedName;
+            n.name = n.text = tok.text;
+            return depNode(n);
+        }
         if (peekAt(1).is("<") && findTemplate(tok.text) != tmpl_.templates_.end())
             depRefuse(pos, "a template-id");
         if (peekAt(1).is("::")) depRefuse(pos, "a qualified name");
