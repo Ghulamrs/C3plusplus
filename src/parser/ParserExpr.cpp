@@ -1190,9 +1190,9 @@ ExprPtr Parser::primary(Program *program) {
         call.insert(call.end(), values.begin(), values.end());
         return note(std::move(r), syntax::Kind::Call, "{}", tokens_[k + 1].pos, call);
     }
-    const bool written = tokens_[start].is("typename");
     r = note(std::move(r), syntax::Kind::Name, name, pos);
-    markReadName(syn(r), r ? r->type() : nullptr, written, scoped, valueDependentName(name));
+    markReadName(syn(r), r ? r->type() : nullptr, tokens_[start].is("typename"), scoped, valueDependentName(name));
+    if (valueDependentName(name) && lookup_.findLocal(name) == nullptr && lookup_.blockEnum(name) != nullptr) blockConstants_.insert(syn(r).v);
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
@@ -2027,9 +2027,9 @@ ExprPtr Parser::primaryNode(Program *program) {
         std::size_t pos = peek().pos;
 
         const Local *l = lookup_.findLocal(name);
-        // A bound non-type template parameter hides a member and a namespace's name alike ([temp.local]/6).
-        if (l == nullptr && boundValueParams_.count(name) != 0 && !peekAt(1).is("::"))
-            if (const EnumConst *e = lookup_.findEnum(name)) {
+        // A bound non-type template parameter hides a member and a namespace's name alike ([temp.local]/6), and so does a block's enumerator.
+        if (l == nullptr && !peekAt(1).is("::"))
+            if (const EnumConst *e = boundValueParams_.count(name) != 0 ? lookup_.findEnum(name) : lookup_.blockEnum(name)) {
                 at_++;
                 return enumeratorValue(*e);
             }

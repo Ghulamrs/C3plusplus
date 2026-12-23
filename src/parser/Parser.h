@@ -714,6 +714,7 @@ private:
     std::unordered_map<std::uint32_t, const Type *> destructorNames_;     // R5-b: a read's `p->~T()`, its T, by the `->`'s offset
     const Type *pendingSizeof_ = nullptr;
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
+    std::set<std::uint32_t> blockConstants_;     // a read's names of a local enumeration's value-dependent enumerator, no class's
     std::pair<const Type *, std::string> pendingScoped_;
     // R5-c: a read's `order::less(...)` or `KeyOf::get(...)`, its scope waiting for the arguments - the class and the name, by callee
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedCallees_;
@@ -1403,6 +1404,7 @@ private:
         std::vector<LocalTypeUndo> localTypeUndo;
         std::vector<std::size_t> localTypeUndoStarts;
         std::vector<EnumUndo> enumUndo;
+        std::vector<std::size_t> scopeIds;     // which enumUndo's entries are matched by as their block closes
         std::vector<Local> locals;
         std::vector<::Local> fnVars;
         std::vector<std::size_t> scopeStarts;

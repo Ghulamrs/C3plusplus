@@ -94,6 +94,7 @@ public:
     // parsed is at *class* scope and beats a global, where one at namespace
     // scope does not beat a member.
     const EnumConst *findClassEnum(const std::string &name) const;
+    const EnumConst *blockEnum(const std::string &name, bool around = true) const;     // a local enumeration's, of the function read or one `around` it
     std::vector<std::string> lookupKeys(const std::string &name,
                                         const Type *left,
                                         const Type *right) const;
@@ -114,6 +115,7 @@ public:
     std::unordered_map<std::string, std::size_t> typedefIndex_;
     std::vector<EnumConst> enums_;
     std::unordered_map<std::string, std::size_t> enumIndex_;
+    bool blockEnums_ = false;     // whether a function has declared an enumeration of its own, so blockEnum has one to find
 
     // Namespaces named by a `using namespace` still open here, innermost last.
     std::vector<std::string> usingNamespaces_;

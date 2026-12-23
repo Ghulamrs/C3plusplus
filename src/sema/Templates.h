@@ -731,6 +731,8 @@ public:
     bool ownNested(std::size_t start, const Type *t) const;     // cx-m87k: the read's nested classes, asked, held and declared ahead
     std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const;
     void declareAhead(std::size_t start, const std::string &tag, const Type *made);
+    void enumStands(std::size_t start, const Type *made, Substituted *s) const;     // cx-mend4: the enumerations' halves, a nested class's too
+    void enumsAhead(std::size_t start, const std::string &tag, const Type *made);
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
     std::vector<std::pair<std::size_t, std::size_t> > nestedByPath(std::size_t start) const;     // slice 3v: `struct N { ... };`, read by path

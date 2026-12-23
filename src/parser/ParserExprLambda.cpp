@@ -157,6 +157,7 @@ std::vector<Parser::Local> Parser::constantLocals() const {
     std::vector<Local> out;
     for (std::size_t i = 0; i < locals_.size(); i++) {
         const Local &l = locals_[i];
+        if (lookup_.findLocal(l.name) == nullptr) continue;     // an inner block's enumerator hides it
         if (!l.staticName.empty() && !l.name.empty()) { out.push_back(l); continue; }   // static storage: no capture either
         if (!l.isConstantValue || l.type->isReference() || l.sharesSlot || l.name.empty()) continue;
         Local c = l;
@@ -347,6 +348,7 @@ ExprPtr Parser::lambdaExpression() {
             // [expr.prim.lambda]/11: only a variable of automatic storage is captured; a static one is the body's own name.
             if (have != nullptr && (!have->staticName.empty() || have->isThreadLocal)) continue;
             const Type *raw = have != nullptr ? have->type : nullptr;
+            if (raw == nullptr && lookup_.blockEnum(n) != nullptr) continue;     // a constant, which nothing captures
             if (raw == nullptr) {
                 // **A lambda inside a lambda, taking the outer one's capture.**
                 if (ExprPtr reach = outerCaptureAccess(n)) raw = reach->type();

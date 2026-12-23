@@ -439,7 +439,9 @@ const Type *Typer::recordedValue(syntax::NodeId id) {
 const Type *Typer::named(syntax::NodeId id, syntax::NodeId *decl) {
     const std::string &name = p_.syntaxTree_.text(id);
     const Type *t = nullptr;
-    for (std::size_t i = scopes_.size(); t == nullptr && i > 0; i--) {
+    const auto e = p_.resolutions_.find(id.v);     // a block's enumerator, which hides an outer block's variable ([basic.scope.hiding]/1)
+    const bool constant = e != p_.resolutions_.end() && e->second.what == Parser::Resolved::Enumerator;
+    for (std::size_t i = constant ? 0 : scopes_.size(); t == nullptr && i > 0; i--) {
         std::unordered_map<std::string, Declared>::const_iterator it = scopes_[i - 1].find(name);
         if (it != scopes_[i - 1].end()) { t = it->second.type; *decl = it->second.decl; }
     }

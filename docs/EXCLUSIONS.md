@@ -112,7 +112,7 @@ other row below is refused as written.
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
 | `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2451` |
-| `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:268` |
+| `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:269` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3091`, `src/parser/ParserTopLevel.cpp:835` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:758` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:504` |
@@ -398,7 +398,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   parameters in a function template's signature** - a postfix `++` or `--`, a
   lambda, `new`, `throw`, `typeid`, `noexcept`, a C-style cast to a reference
   among them; the signature is refused naming the form rather than spelled by
-  guess. `src/parser/ParserDependent.cpp:99`
+  guess. `src/parser/ParserDependent.cpp:100`
 
 ## Namespaces and lookup
 
@@ -426,7 +426,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
 
 - **naming a capture after a default one** — `[=]` and `[&]` on their own take
   everything the body reads, `this` included where the body names a member.
-  `src/parser/ParserExprLambda.cpp:235`
+  `src/parser/ParserExprLambda.cpp:236`
 
 ## `volatile`, which is read and dropped
 
@@ -526,7 +526,7 @@ judgement in a program. They are named here instead:
 - `src/parser/ParserType.cpp:545` - a base class that is not yet defined. An
   ordinary error: a derived object contains its base, so the base has to be
   complete.
-- `src/Mangle.cpp:895`, `src/Mangle.cpp:1531` - a type with no Itanium or
+- `src/Mangle.cpp:897`, `src/Mangle.cpp:1533` - a type with no Itanium or
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.

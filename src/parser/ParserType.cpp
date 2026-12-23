@@ -2123,7 +2123,7 @@ const Type *Parser::enumSpecifier() {
                                     scoped ? underlying : valueType });
         put(within_ + name, true);
         lookup_.enums_.back().valueDependent = dependent;
-        if (localEnum) lookup_.enums_.back().owner = blockKey;
+        if (localEnum) lookup_.blockEnums_ = true, lookup_.enums_.back().owner = blockKey, lookup_.enums_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
         made.push_back(lookup_.enums_.size() - 1);
         // C++11's `E::a` for an unscoped E too, [dcl.enum]/11.
         if (!scoped && !tag.empty()) put((renamed.empty() ? prefix + tag : renamed) + "::" + name, true);
@@ -2708,7 +2708,7 @@ void Parser::declareAnonymousUnionObject(const Type *u, StorageClass sc, std::si
     for (std::size_t i = 0; i < ms.size(); i++) {
         locals_.push_back(Local{ ms[i].name, offset, ms[i].type, false, std::string() });
         locals_.back().sharesSlot = true;
-        locals_.back().serial = ++localSerial_;
+        locals_.back().serial = ++localSerial_, locals_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
         fnVars_.push_back(::Local{ ms[i].name, ms[i].type, offset, false, std::string(), currentBlock() });
         fnVars_.back().align = objectAlign(ms[i].type, target_);
     }

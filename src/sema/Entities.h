@@ -45,6 +45,8 @@ struct Local {
     bool sharesSlot = false;
     // Which object this is: two locals of one function may share a frame slot once the first's scope has closed.
     int serial = 0;
+    // The scope that declares it (Parser::scopeIds_, later is inner): an enumerator of an inner block hides it.
+    std::size_t scope = 0;
     // Its position among a trailing return type's parameters, unnamed ones counted - `fp_`, `fp0_`.
     int trailingParam = -1;
     // Whose length an array's initialiser gave: 1 an array written `[]`, 2 one a read's bound over a parameter left open.
@@ -214,6 +216,7 @@ struct EnumConst {
     bool valueDependent = false;
     // A local enumeration's enumerator: its function's symbol and block, `f#3`, the block that declares it ([basic.scope.block]).
     std::string owner;
+    std::size_t scope = 0;     // and that block's Parser::scopeIds_ entry, to order it against a Local's
 
     // C++11 has no aggregate with a member initialiser, so the braces call this.
     EnumConst(std::string name = std::string(), long long value = 0,

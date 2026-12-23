@@ -1325,10 +1325,10 @@ std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
         return "a value-dependent name the binding does not fold, bound by name";
-    const std::string &name = st.text(id);     // a read's local enumeration declares one of the name: it may hide the class's ([basic.scope.hiding])
-    for (const EnumConst &c : p_.lookup_.enums_)
-        if (c.valueDependent && !c.owner.empty() && (c.name == name || (c.name.size() > name.size() + 2 && c.name.compare(c.name.size() - name.size() - 2, std::string::npos, "::" + name) == 0)))
-            return "a value-dependent name the binding does not fold, bound by name";
+    // cx-mend4: the read found a local enumeration's, which hides the class's of the name ([basic.scope.hiding]); the
+    // read's enumerators are gone with its layer, so the name itself carries it.
+    if (p_.blockConstants_.count(id.v) != 0)
+        return "a value-dependent name the binding does not fold, bound by name";
     // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
     std::string in = key;
     std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
@@ -13312,7 +13312,6 @@ std::string Templates::staticUnder(const Substituted &s, const Type *read, const
 // (`inner<$T0>`, made inside `outer`'s read before `inner<int>`'s), which the read's records may name in its place - a partial's
 // own key, never the primary's id over its parameters (`pair<$T0,$T1>` in `pair<const T1, T2>` is another class).
 void Templates::readStands(std::size_t start, const Type *made, Substituted *s) const {
-    const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator k = readMembers_.find(start);
     const std::map<std::size_t, std::string>::const_iterator own = readOwn_.find(start);
     const Type *apart = own == readOwn_.end() || own->second.empty() ? nullptr : p_.lookup_.findTypedef(own->second);
     if (apart != nullptr && apart != readClass_.at(start) && apart->isStructOrUnion()) s->from.push_back(apart), s->to.push_back(made);
@@ -13320,17 +13319,23 @@ void Templates::readStands(std::size_t start, const Type *made, Substituted *s) 
         const std::map<std::size_t, const Type *>::const_iterator in = readClass_.find(n.first);
         if (in == readClass_.end()) continue;
         const Type *theirs = made == nullptr ? nullptr : p_.lookup_.findTypedef(p_.tagKey("struct", made->tag() + "::" + in->second->localName()));
-        if (made == nullptr || theirs != nullptr) s->from.push_back(in->second), s->to.push_back(theirs);
+        if (made == nullptr || theirs != nullptr) s->from.push_back(in->second), s->to.push_back(theirs), enumStands(n.first, theirs, s);
     }
-    for (const MemberRecord &r : orderOf(start)) {     // slice 3r: each named member enumeration the made class's (3R-k: its record's name)
+    enumStands(start, made, s);
+    s->from.push_back(readClass_.at(start));     // the class itself last, as its bodies' door asks
+    s->to.push_back(made);
+}
+
+// Slice 3r: each named member enumeration of the class read at `start` the made class's (3R-k: its record's name).
+void Templates::enumStands(std::size_t start, const Type *made, Substituted *s) const {
+    const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator k = readMembers_.find(start);
+    for (const MemberRecord &r : orderOf(start)) {
         if (r.enumAt == static_cast<std::size_t>(-1) || !r.enumPlain || r.enumTag.empty() || k == readMembers_.end()) continue;
         // The read's, by its tag: never a nested class's of the same name (`N::K` beside `K`).
         const Type *mine = p_.types_.enumType(k->second.first + "::" + r.enumTag, Kind::Int);
         const Type *theirs = made == nullptr ? nullptr : p_.lookup_.findTypedef(p_.tagKey("enum", made->tag() + "::" + r.enumTag));
         if (made == nullptr || theirs != nullptr) s->from.push_back(mine), s->to.push_back(theirs);
     }
-    s->from.push_back(readClass_.at(start));     // the class itself last, as its bodies' door asks
-    s->to.push_back(made);
 }
 
 // Whether `t` is one of the read class's own nested classes (nestedByPath's), the read's.
@@ -13392,7 +13397,12 @@ void Templates::declareAhead(std::size_t start, const std::string &tag, const Ty
         t->setEnclosing(made);
         t->setDeclaredClass(in->second->declaredClass());
         p_.lookup_.declareTypeName(p_.tagKey("struct", t->tag()), t);
+        enumsAhead(n.first, t->tag(), t);     // `typename N::K`
     }
+    enumsAhead(start, tag, made);
+}
+
+void Templates::enumsAhead(std::size_t start, const std::string &tag, const Type *made) {
     for (const MemberRecord &r : orderOf(start)) {
         if (r.enumAt == static_cast<std::size_t>(-1) || !r.enumPlain || r.enumTag.empty()) continue;
         Type *t = p_.types_.enumType(tag + "::" + r.enumTag, Kind::Int);
