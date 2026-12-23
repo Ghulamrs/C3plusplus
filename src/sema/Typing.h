@@ -321,6 +321,10 @@ private:
     static TypeId madeValueType(const Parser &p, const std::string &binding, std::uint32_t id, TypeId t);
     // A `sizeof`'s type and a `sizeof...`'s count as `binding` holds them, for recordDiffers alone: record never asks these.
     static TypeId boundMeasured(const Parser &p, const std::string &binding, TypeId t);
+    static TypeId boundHeld(const Parser &p, const std::string &binding, const Type &t);     // any type under the binding, an id by its key
+    static bool boundArgument(const Parser &p, const std::string &binding, TemplateArg &a);
+    static bool boundWorth(const Parser &p, const std::string &binding, const DepExpr &e, long long &out);
+    static long long boundExtents(const Parser &p, const std::string &binding, const TypedTree &tree, TypedId t, const Type &z, std::uint32_t c);
     static long long boundCount(const Parser &p, const std::string &binding, const std::string &text);
     const Type *expression(syntax::NodeId id, const std::vector<const Type *> &parts);
     const Type *literal(syntax::NodeId id);

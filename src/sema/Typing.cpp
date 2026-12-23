@@ -662,13 +662,133 @@ TypeId Typer::madeValueType(const Parser &p, const std::string &binding, std::ui
 TypeId Typer::boundMeasured(const Parser &p, const std::string &binding, TypeId t) {
     const Type &w = *p.types_.type(t);
     const Type &m = *(w.isReference() ? w.referent() : &w)->unqualified();     // [expr.sizeof]/2
-    if (!p.dependentType(&m) || m.isPointer()) return TypeTable::id(&m);
+    if (m.isPointer()) return TypeTable::id(&m);
+    if (m.isArray()) return p.dependentType(&m) ? TypeId() : TypeTable::id(&m);
+    const TypeId held = boundHeld(p, binding, m);
+    if (!held.valid()) return held;
+    const Type &h = *p.types_.type(held);
+    return TypeTable::id(h.isReference() ? h.referent() : &h);
+}
+
+// `t` rewritten by the binding's pairs, a class template-id over the parameters found by the key its measured arguments spell.
+TypeId Typer::boundHeld(const Parser &p, const std::string &binding, const Type &t) {
     const Templates::Substituted &pairs = p.tmpl_.bound_.at(binding).s;
     for (std::size_t i = 0; i < pairs.from.size(); i++)
-        if (pairs.from[i] == &m) return TypeTable::id(pairs.to[i]);
-    const TypeId owner = m.kind() == Kind::DependentMember ? boundMeasured(p, binding, TypeTable::id(m.pointee())) : TypeId();     // `typename X::type`
-    if (!owner.valid() || p.dependentType(p.types_.type(owner)) || !p.types_.type(owner)->unqualified()->isStructOrUnion()) return TypeId();
-    return TypeTable::id(p.lookup_.lookupInClass(p.types_.type(owner)->unqualified(), m.tag()));
+        if (pairs.from[i] == &t) return TypeTable::id(pairs.to[i]);
+    if (t.unqualified() != &t || t.isPointer()) {
+        const TypeId in = boundHeld(p, binding, t.unqualified() != &t ? *t.unqualified() : *t.pointee());
+        if (!in.valid()) return in;
+        const Type &u = *p.types_.type(in);
+        return TypeTable::id(t.isPointer() ? p.types_.pointerTo(&u) : u.isReference() ? &u : p.types_.withConst(&u));
+    }
+    if (t.kind() == Kind::DependentMember) {     // `typename X::type`
+        const TypeId owner = boundHeld(p, binding, *t.pointee());
+        if (!owner.valid()) return owner;
+        const Type &o = *p.types_.type(owner)->unqualified();
+        return p.dependentType(&o) || !o.isStructOrUnion() ? TypeId() : TypeTable::id(p.lookup_.lookupInClass(&o, t.tag()));
+    }
+    std::string name;
+    std::vector<TemplateArg> args;
+    if (t.isStructOrUnion() && p.tmpl_.idUnder(pairs, &t, &name, &args)) {
+        for (TemplateArg &a : args)
+            if (!boundArgument(p, binding, a)) return TypeId();
+        const std::string key = p.tmpl_.specializationKey(name, args);
+        return p.lookup_.findTypedef(key) != nullptr ? TypeTable::id(p.lookup_.findTypedef(key)) : TypeId();
+    }
+    return p.dependentType(&t) ? TypeId() : TypeTable::id(&t);
+}
+
+// One argument of such an id under the binding: a type by boundHeld, a value by boundWorth, a pack's members each; false where one is not held.
+bool Typer::boundArgument(const Parser &p, const std::string &binding, TemplateArg &a) {
+    const Templates::Substituted &pairs = p.tmpl_.bound_.at(binding).s;
+    if (a.isTemplate) return a.type != nullptr && a.type->isTemplateName();
+    if (a.isPack) {
+        TemplateArg made = a;
+        made.pack.clear(), made.packValues.clear(), made.packExprs.clear(), made.expandsParam = -1;
+        for (std::size_t k = 0; k < a.pack.size(); k++) {
+            const Type &m = *a.pack[k];
+            const std::size_t q = static_cast<std::size_t>(a.expandsParam);
+            long long v = k < a.packValues.size() ? a.packValues[k] : 0;
+            if (a.expandsParam >= 0 && m.kind() == Kind::TemplateParam && m.length() == a.expandsParam) {
+                if (q >= pairs.packs.size()) return false;
+                made.pack.insert(made.pack.end(), pairs.packs[q].begin(), pairs.packs[q].end());
+                made.packValues.insert(made.packValues.end(), pairs.packs[q].values.begin(), pairs.packs[q].values.end());
+                continue;
+            }
+            if (k < a.packExprs.size() && a.packExprs[k] != nullptr) { if (!boundWorth(p, binding, *a.packExprs[k], v)) return false; }
+            else if (a.packIsValue && m.kind() == Kind::TemplateParam) {
+                if (pairs.members.count(static_cast<int>(m.length())) == 0) return false;
+                v = pairs.members.at(static_cast<int>(m.length()));
+            }
+            const TypeId held = a.packIsValue ? TypeId() : boundHeld(p, binding, m);
+            if (!a.packIsValue && !held.valid()) return false;
+            made.pack.push_back(a.packIsValue ? p.types_.get(Kind::Int) : p.types_.type(held));     // a value's type is no part of the key
+            made.packValues.push_back(v);
+        }
+        if (!a.packIsValue) made.packValues.clear();
+        a = made;
+        return true;
+    }
+    if (a.isType) {
+        const TypeId held = boundHeld(p, binding, *a.type);
+        if (held.valid()) a.type = p.types_.type(held);
+        return held.valid();
+    }
+    DepExpr named;
+    named.op = DepExpr::TemplateParam, named.index = a.paramIndex;
+    if (a.expr != nullptr ? !boundWorth(p, binding, *a.expr, a.value) : a.isParam && !boundWorth(p, binding, named, a.value)) return false;
+    a.expr = nullptr, a.isParam = a.dependentValue = false;
+    return true;
+}
+
+// The value of an argument's expression under the binding, by [expr.const]'s operators over the pairs' values; false for any other form.
+bool Typer::boundWorth(const Parser &p, const std::string &binding, const DepExpr &e, long long &out) {
+    const Templates::Substituted &pairs = p.tmpl_.bound_.at(binding).s;
+    if (e.op == DepExpr::Literal) return out = e.value, !e.floating;
+    if (e.op == DepExpr::TemplateParam) {
+        const bool member = pairs.members.count(e.index) != 0;
+        if (!member && (e.index < 0 || static_cast<std::size_t>(e.index) >= pairs.values.size())) return false;
+        return out = member ? pairs.members.at(e.index) : pairs.values[static_cast<std::size_t>(e.index)], true;
+    }
+    if (e.op == DepExpr::SizeofType) {
+        const TypeId of = boundMeasured(p, binding, TypeTable::id(e.type));
+        if (!of.valid() || !p.types_.type(of)->isComplete()) return false;
+        return out = p.types_.type(of)->size(p.target_), true;
+    }
+    if (e.op != DepExpr::Operator || e.kids.empty() || e.kids.size() > 3) return false;
+    std::vector<long long> v(3, 0);
+    for (std::size_t k = 0; k < e.kids.size(); k++)
+        if (!boundWorth(p, binding, *e.kids[k], v[k])) return false;
+    const std::string &c = e.code;
+    if (e.kids.size() == 3) return out = v[0] != 0 ? v[1] : v[2], c == "qu";
+    if (e.kids.size() == 1) return out = c == "ng" ? -v[0] : c == "nt" ? v[0] == 0 : v[0], c == "ng" || c == "nt" || c == "ps";
+    if ((c == "dv" || c == "rm") && v[1] == 0) return false;
+    static const std::string codes[] = { "pl", "mi", "ml", "eq", "ne", "lt", "gt", "le", "ge", "aa", "oo" };
+    const long long worth[] = { v[0] + v[1], v[0] - v[1], v[0] * v[1], v[0] == v[1], v[0] != v[1], v[0] < v[1], v[0] > v[1], v[0] <= v[1], v[0] >= v[1],
+                                v[0] != 0 && v[1] != 0, v[0] != 0 || v[1] != 0 };
+    for (std::size_t k = 0; k < sizeof codes / sizeof codes[0]; k++)
+        if (c == codes[k]) return out = worth[k], true;
+    return out = c == "dv" ? v[0] / (v[1] == 0 ? 1 : v[1]) : v[0] % (v[1] == 0 ? 1 : v[1]), c == "dv" || c == "rm";
+}
+
+// `sizeof(T[N][2])`: the element's size times its bounds, a parameter's of the binding or a literal as typed on the tree; -1 for no such type-id.
+long long Typer::boundExtents(const Parser &p, const std::string &binding, const TypedTree &tree, TypedId t, const Type &z, std::uint32_t c) {
+    if (binding.empty() || (c == 0 && !z.isArray())) return -1;
+    if (!z.isArray()) {     // the element
+        const TypeId of = c == tree.node(t).count + 1 ? boundMeasured(p, binding, TypeTable::id(&z)) : TypeId();
+        return of.valid() && p.types_.type(of)->isComplete() ? p.types_.type(of)->size(p.target_) : -1;
+    }
+    const std::uint32_t at = c == 0 ? 1 : c;     // the next bound's node, counted from one
+    const std::vector<long long> &values = p.tmpl_.bound_.at(binding).s.values;
+    const std::size_t param = static_cast<std::size_t>(z.boundParam());
+    if (z.boundParam() >= 0) {
+        const long long in = boundExtents(p, binding, tree, t, *z.pointee(), at);
+        return param < values.size() && in >= 0 ? values[param] * in : -1;
+    }
+    if (at > tree.node(t).count) return -1;
+    const TypedNode &b = tree.node(tree.child(t, at - 1));
+    const long long in = boundExtents(p, binding, tree, t, *z.pointee(), at + 1);
+    return p.syntaxTree_.node(b.syntax).kind == syntax::Kind::IntLit && b.folded.has && in >= 0 ? b.folded.value * in : -1;
 }
 
 // The members of the pack a `sizeof...(name)` text names in the specialization `binding`, its own pack counted and not
@@ -676,8 +796,10 @@ TypeId Typer::boundMeasured(const Parser &p, const std::string &binding, TypeId 
 long long Typer::boundCount(const Parser &p, const std::string &binding, const std::string &text) {
     const std::size_t at = text.compare(0, 9, "sizeof...") == 0 ? text.find_first_not_of("( ", 9) : std::string::npos;
     if (at == std::string::npos) return -1;
+    std::string owner;     // a member's: its class's packs
+    for (const Signature &f : p.lookup_.functions_) if (f.symbol == binding) owner = f.owner;
     for (const Specialization &sp : p.tmpl_.specializations_)
-        for (std::size_t q = 0; !sp.isClass && sp.symbol == binding && q < sp.params.size() && q < sp.packs.size(); q++) {
+        for (std::size_t q = 0; (sp.isClass ? !owner.empty() && sp.key == owner : sp.symbol == binding) && q < sp.params.size() && q < sp.packs.size(); q++) {
             const std::size_t end = at + sp.params[q].name.size();
             if (sp.params[q].isPack && text.compare(at, end - at, sp.params[q].name) == 0 && (end >= text.size() || text[end] == ')' || text[end] == ' '))
                 return static_cast<long long>(sp.packs[q].size());
@@ -776,7 +898,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     if (!measured.valid() && over != p.sizeofTypes_.end() && operand.valid()) measured = TypeTable::id(tree.node(operand).type);     // `sizeof(x + 1)`: as typed here
     const bool known = measured.valid() && (p.types_.type(measured)->isPointer() ||     // `T *` is any pointer
                                             (!p.dependentType(p.types_.type(measured)) && p.types_.type(measured)->isComplete()));
-    const long long worth = known ? p.types_.type(measured)->size(p.target_) : counts ? boundCount(p, binding, p.syntaxTree_.text(n.syntax)) : -1;
+    const long long listed = over != p.sizeofTypes_.end() ? boundExtents(p, binding, tree, t, *over->second, 0) : -1;     // `sizeof(T[N])`
+    const long long worth = listed >= 0 ? listed : known ? p.types_.type(measured)->size(p.target_) : counts ? boundCount(p, binding, p.syntaxTree_.text(n.syntax)) : -1;
     if (sized && worth < 0) return "a size the binding holds no source for";
     if (worth >= 0 && (!n.folded.has || n.folded.value != worth || p.types_.type(n.folded.type) != p.types_.get(p.target_.sizeType())))
         return "the size under the binding";
