@@ -262,6 +262,19 @@ private:
     // dataInitRead's: a plain name is kept as written, the made class's to answer, with what it means outside the class; else null.
     std::map<std::string, TemplateDecl::OutOfLine::Outside> *dataNames_ = nullptr;
     const DepExpr *dataName(const std::string &name);
+    void noteOutside(const std::string &name, std::map<std::string, TemplateDecl::OutOfLine::Outside> *into);
+    void dataBuildRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o);     // cx-m87w
+    std::size_t patternAt_ = 0;     // where the declarator templatedName last read begins
+    // cx-m87w: what a static data definition is built from in the place of its tokens, the class its `X(...)` names, and the nodes made.
+    struct MadeBuild {
+        TemplateDecl::OutOfLine::Build written;
+        const Type *temporary = nullptr;
+        std::vector<syntax::NodeId> parts;
+    };
+    MadeBuild *madeBuild_ = nullptr;     // taken by the first readConstructorInitialiser, so no nested read finds it
+    ExprPtr noteNumber(ExprPtr n, const Token &t);
+    ExprPtr madeNumber(const Token &t);
+    ExprPtr madeTemporary(const MadeBuild &b);
     bool defaultRead_ = false;      // a template default's read: `X<U>::v` folded under the binding, as a layout read's
     // M8.1: a use met in a pattern's own tokens marks nothing; a replay that read asks for marks as any replay does.
     bool patternUses_ = false;
@@ -1612,6 +1625,8 @@ private:
         std::uint32_t ilPos = 0;
     };
     CtorInit readConstructorInitialiser(const Declared &d);
+    void readConstructorArguments(const Declared &d, CtorInit &ci);     // from the tokens
+    void madeConstructorArguments(MadeBuild &b, CtorInit &ci);          // from a pattern's read
 
     // **Dynamic initialisation** - [basic.start.init]/2 and [stmt.dcl]/4. The
     // statements of _GLOBAL__sub_I_<file>, its frame and its guards, built as
@@ -1716,6 +1731,7 @@ private:
     std::set<std::string> inClassConstexprStatics_;
     // `made`: the initialiser's value, folded from the pattern's read (cx-m86q); `tokens` false: made by Sema, no token read.
     void defineStaticMember(Declared &d, Program &program, bool threadLocal, Init *made = nullptr, bool tokens = true);
+    void defineBuilt(Declared &d, Program &program, MadeBuild &b);     // cx-m87w
     // **What a static member *defined* out of line is worth when read** - the
     // [expr.const]/3 read-back a namespace-scope const already makes.
     struct StaticConst {
@@ -1800,6 +1816,7 @@ private:
     // table keys it as it keys `get`. Then a lambda - rung 7.6 - and `P(1)`, a class
     // temporary built into a slot of this frame.
     ExprPtr classTemporary(const Type *cls, std::size_t pos);
+    ExprPtr classTemporaryOf(const Type *cls, std::vector<ExprPtr> args, std::size_t pos);     // its arguments read already
     ExprPtr lambdaExpression();
     // [expr.prim.lambda]/4 with no trailing return type: a body that is one
     // `return expression;` has that expression's type, and anything else is void. The

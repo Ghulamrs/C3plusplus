@@ -5,6 +5,7 @@
 // a typedef for each, so its code names them as it always did.
 
 #include "../Ast.h"
+#include "../Lexer.h"
 #include "../Type.h"
 
 #include <cstddef>
@@ -358,6 +359,16 @@ struct TemplateDecl {
         // `ownArguments`: its qualifier the template-id of those parameters in order.
         const Type *type = nullptr;
         bool ownArguments = false;
+        // cx-m87w: a class member's initialiser as written (dataBuildRead): `(1, 2)`, `= 1`, `= X()`, `= X(1)` or none, its
+        // arguments numbers, `named` its X - the parameter `param`, if one. `pos`, `at`, `open`: the declarator's place, X's and its `(`'s.
+        struct Build {
+            bool read = false, written = false, copied = false;
+            std::string named;
+            int param = -1;
+            std::size_t pos = 0, at = 0, open = 0;
+            std::vector<Token> args;
+        } build;
+        std::string boundNamed;    // cx-m87w: the plain name an array member's one bound is written as, `arr[Count]`
         std::size_t pos = 0;       // its first token's place, for a made definition's diagnostics
         // A member of a nested class, `Tree<T>::It::Deep::count`: "It::Deep", under the specialization.
         std::string nested;

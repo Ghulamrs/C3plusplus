@@ -11,6 +11,7 @@
 #include <cfloat>
 #include <climits>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 // Whether `base` is a base class of `cls`, at any depth.
@@ -984,8 +985,7 @@ bool Parser::addressOfObject(const Expr &e, std::string *sym, long long *off) co
 // **What a class with constructors is initialised from**, read once for every
 // storage duration: a local, a static local, a file-scope object and a static
 // data member all take the same forms and are refused the same forms.
-Parser::CtorInit Parser::readConstructorInitialiser(const Declared &d) {
-    CtorInit ci;
+void Parser::readConstructorArguments(const Declared &d, CtorInit &ci) {
     bool valueInitCopied = false;
     // **`C c{};` and `C c = {};` value-initialise.** [dcl.init]/11 sends
     // an empty list to /8, which is the default constructor - and the
@@ -1068,6 +1068,15 @@ Parser::CtorInit Parser::readConstructorInitialiser(const Declared &d) {
         ci.copyInit = true;
         args.push_back(assign());
     }
+}
+
+Parser::CtorInit Parser::readConstructorInitialiser(const Declared &d) {
+    CtorInit ci;
+    MadeBuild *const made = madeBuild_;
+    madeBuild_ = nullptr;
+    if (made != nullptr) madeConstructorArguments(*made, ci);
+    else readConstructorArguments(d, ci);
+    std::vector<ExprPtr> &args = ci.args;
 
     // **One argument of another class that converts to this one through
     // a conversion function** becomes a T here - [over.ics.user], and
@@ -1535,8 +1544,8 @@ void Parser::registerDestruction(const Declared &d, const std::string &symbol,
 // weak guard beside it keeps a second unit's copy from building it again.
 void Parser::dynamicInitialise(Declared &d, const std::string &symbol,
                                const std::string &helper, bool once, std::vector<GlobalPiece> *folded) {
-    if (d.type->isConst() && !peek().is("=") && !peek().is("(") &&
-        !peek().is("{"))
+    const bool written = madeBuild_ != nullptr ? madeBuild_->written.written : peek().is("=") || peek().is("(") || peek().is("{");
+    if (d.type->isConst() && !written)
         requireConstInitialised(d.type, d.name, d.pos);
     // A static member's constructor arguments keep its class's scope.
     const Type *scope = currentClass_;
@@ -1930,4 +1939,71 @@ void Parser::bindStaticReference(const Declared &d, const std::string &symbol,
     bind->setType(slot);
     into->push_back(Kept(std::move(bind)));
     flushTemporaries(*into);
+}
+
+// ---- cx-m87w: a static data member of a class, built from its pattern's read --------
+
+// A number's node, its token kept beside it.
+ExprPtr Parser::noteNumber(ExprPtr n, const Token &t) {
+    std::string text = !t.spelling.empty() ? t.spelling : std::to_string(t.value);
+    if (t.spelling.empty() && t.isFloat) {
+        char buf[40];
+        std::snprintf(buf, sizeof buf, "%.17g", static_cast<double>(t.dvalue));
+        text = buf;
+    }
+    const syntax::Kind kind = t.isFloat ? syntax::Kind::FloatLit : t.isChar ? syntax::Kind::CharLit : syntax::Kind::IntLit;
+    n = note(std::move(n), kind, text, t.pos);
+    literalTokens_[n->syntax().v] = LiteralRead{ t, true };
+    return n;
+}
+
+ExprPtr Parser::madeNumber(const Token &t) {
+    ExprPtr n;
+    if (t.isFloat) n = make_owned<Num>(t.dvalue);
+    else n = make_owned<Num>(t.value);
+    n->setType(literalType(t));
+    return noteNumber(std::move(n), t);
+}
+
+// `X(1, 2)` as primary reads and notes it: the call over its callee's name and its arguments.
+ExprPtr Parser::madeTemporary(const MadeBuild &b) {
+    std::vector<ExprPtr> args;
+    for (const Token &t : b.written.args) args.push_back(madeNumber(t));
+    std::vector<syntax::NodeId> call(1);
+    for (const ExprPtr &a : args) call.push_back(syn(a));
+    ExprPtr r = classTemporaryOf(b.temporary, std::move(args), b.written.at);
+    call[0] = syntaxTree_.add(syntax::Kind::Name, b.written.named, b.written.at);
+    noteCallee(call[0], r.get());
+    return note(std::move(r), syntax::Kind::Call, "", b.written.open, call);
+}
+
+void Parser::madeConstructorArguments(MadeBuild &b, CtorInit &ci) {
+    ci.copyInit = b.written.copied;
+    if (b.temporary != nullptr) ci.args.push_back(madeTemporary(b));
+    else for (const Token &t : b.written.args) ci.args.push_back(madeNumber(t));
+    for (const ExprPtr &a : ci.args) b.parts.push_back(syn(a));
+}
+
+// The definition through defineStaticMember's own path, whose checks and records are the replay's, in the frame topLevel
+// opens; then the `var` node a replay's declarator leaves (VarNote), which the init function is lowered from.
+void Parser::defineBuilt(Declared &d, Program &program, MadeBuild &b) {
+    struct BuildBack { Parser *p; MadeBuild *was; ~BuildBack() { p->madeBuild_ = was; } } back = { this, madeBuild_ };
+    frameSize_ = 0;
+    freeSlots_.clear();
+    const std::size_t inits = dynInits_.size();
+    if (hasConstructors(d.type->unqualified()->tag())) {
+        madeBuild_ = &b;
+        defineStaticMember(d, program, false, nullptr, false);
+    } else {
+        Init in;
+        in.pos = b.written.at;
+        in.value = madeTemporary(b);
+        b.parts.push_back(syn(in.value));
+        defineStaticMember(d, program, false, &in, false);
+    }
+    const syntax::NodeId var = syntaxTree_.add(syntax::Kind::Var, d.type->describe() + " " + d.name, d.pos, b.parts);
+    declaredTypes_[var.v] = d.type;
+    if (b.written.written) varForms_[var.v] = 1;
+    if (b.written.written && !b.written.copied) varParens_.insert(var.v);
+    if (dynInits_.size() == inits + 1) dynInits_.back().var = var;
 }

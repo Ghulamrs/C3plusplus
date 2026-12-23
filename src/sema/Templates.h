@@ -724,6 +724,10 @@ public:
     bool dataIn(const Type *cls, const std::string &name) const;     // `cls`, or a base of it, declares the name or has it
     bool dataReached(const Type *base, const std::string &name) const;     // a derived class may name it
     bool dataFolded(const DataScope &d, const Type *t, std::vector<DataValue> *out) const;
+    // cx-m87w: a class member's definition built from its written initialiser; `temporary` the class its `X(...)` names, null for none.
+    bool dataBuilt(const DataScope &d, const Type *t, const Type **temporary) const;
+    bool sameWritten(syntax::NodeId a, syntax::NodeId b) const;
+    std::string defineData(const Type::StaticMember &sm, const std::string &tag, const TemplateDecl::OutOfLine::Build &written, const Type *temporary);
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
