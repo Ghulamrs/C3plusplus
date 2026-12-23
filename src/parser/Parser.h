@@ -2240,6 +2240,7 @@ private:
     void refuseUnrelatedClassCast(const Expr &v, const Type *to,
                                   std::size_t pos, const char *what);
     // `return value;` built through the hidden pointer by the move or copy constructor; `*sret` is the answer.
+    void checkReturnCopy(const Type *cls, bool fromConst, bool lvalue, std::size_t pos) const;     // [class.copy]/32, elided or not
     ExprPtr buildReturned(ExprPtr value, std::size_t pos, bool *named);
     bool pendingTemporaryAt(int slot) const;
     // **Copy-initialise a class into a slot somebody else owns**, as one
