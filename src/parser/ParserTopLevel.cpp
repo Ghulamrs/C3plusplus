@@ -897,7 +897,12 @@ void Parser::topLevel(Program &program) {
         }
     }
     inNamespace.leave();
-    if (resumeAt != 0) at_ = resumeAt;
+    const bool constWithin = resumeAt != 0 && memberOf != nullptr && consume("const");     // paramsAt's: `int (S::*pm() const)()`
+    const RefQual refWithin = resumeAt != 0 ? refQualifier() : RefQual::None;
+    if (resumeAt != 0) {
+        if (!peek().is(")")) src_.fail(peek().pos, "expected ')' after this function's parameters");
+        at_ = resumeAt;
+    }
 
     // Hand what this parameter list collected to whichever declare() runs below, the
     // same way parameterTypes hands over its own. **Before the prototype branch and
@@ -929,8 +934,8 @@ void Parser::topLevel(Program &program) {
     // A member function's constness is written after the parameter list, and
     // it is part of which member this is - Point::get() const and
     // Point::get() are two functions.
-    bool constThis = false;
-    if (memberOf != nullptr && consume("const")) constThis = true;
+    bool constThis = constWithin;
+    if (resumeAt == 0 && memberOf != nullptr && consume("const")) constThis = true;
     // The same C++11 rule the class body applies, to every member function but a constructor - and
     // a static one, which has no `this` to be const: the lookup below lets that one match without.
     const bool impliedConst = memberOf != nullptr && constexprFunction && !constThis &&
@@ -938,7 +943,7 @@ void Parser::topLevel(Program &program) {
     if (impliedConst) constThis = true;
     // [dcl.fct]/6: a ref-qualifier is a non-static member's, so `int f() &` at namespace scope is ill-formed.
     const std::size_t refAt = peek().pos;
-    const RefQual refThis = refQualifier();
+    const RefQual refThis = resumeAt == 0 ? refQualifier() : refWithin;
     if (refThis != RefQual::None && memberOf == nullptr)
         src_.fail(refAt, "non-member function '" + d.name + "' cannot have a ref-qualifier - "
                          "[dcl.fct]/6 allows one on a non-static member function alone");

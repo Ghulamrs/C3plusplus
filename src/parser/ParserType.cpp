@@ -1254,7 +1254,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
 
             // **A static member is not part of the object**, so it leaves the
             // layout untouched and the cursor where it was.
-            if (msc == StorageStatic && !peek().is("(")) {
+            if (msc == StorageStatic && !peek().is("(") && d.paramsAt == 0) {
                 if (logging_ != nullptr) logStatic(d.name, mquals.isConstexpr);
                 declareStaticMember(tag, type, d, access, mquals.isVolatile, mquals.isThreadLocal,
                                     mquals.isConstexpr);
@@ -1330,8 +1330,10 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                 continue;
             }
 
-            // A '(' after the name is a member function and not a member.
-            if (peek().is("(")) {
+            // A '(' after the name is a member function and not a member; `int (*f())(int)` holds its own within (paramsAt).
+            if (peek().is("(") || d.paramsAt != 0) {
+                const std::size_t resumeAt = d.paramsAt != 0 ? at_ : 0;
+                if (resumeAt != 0) at_ = d.paramsAt;
                 // **[class.ctor]/3: a constructor has no return type**, so a
                 // member with the class's own name and one written in front of
                 // it is not a declaration this compiler can make sense of.
@@ -1369,6 +1371,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                 // [dcl.fct]/6: the ref-qualifier, after the cv - `f() &`, `f() const &&`.
                 const std::size_t refAt = peek().pos;
                 const RefQual refThis = refQualifier();
+                if (resumeAt != 0) at_ = resumeAt;
                 // [class.static]/1: a static member function has no `this`, so
                 // there is nothing for either of these to qualify.
                 if (memberIsStatic && constThis)
@@ -3391,6 +3394,8 @@ Parser::Declared Parser::declarator(const Type *base, bool nameOptional,
         std::vector<const Type *> ignored;
         bool ignoredVariadic = false;
         parameterTypes(ignored, ignoredVariadic);
+        consume("const");     // `int (S::*pm() const)()`: the function's own, read again with its parameters from paramsAt
+        refQualifier();
     }
 
     return Declared{ name, t, pos, paramsAt, qualifier };
