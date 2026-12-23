@@ -3225,7 +3225,7 @@ const Type *Templates::arrayElement(syntax::NodeId id, const Substituted &s) {
     if (st.node(id).kind != syntax::Kind::Subscript || st.node(id).count != 2) return nullptr;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(st.child(id, 0).v);
     if (st.node(st.child(id, 0)).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr ||
-        (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member))
+        (r->second.what != Parser::Resolved::Local && (r->second.what != Parser::Resolved::Member || bodyConstructs_)))     // built there: replayed
         return nullptr;
     const Type *t = need(s, r->second.type).type;
     if (t != nullptr && t->isReference()) t = t->referent();
@@ -13670,6 +13670,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     readReturns_ = p_.lookup_.functions_[body.which].returns;
     bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
+    bodyConstructs_ = body.key == Parser::constructorKey(body.tag);
     struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
     copiesHeld_ = &made->copies;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
