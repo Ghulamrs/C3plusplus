@@ -792,7 +792,11 @@ public:
                             std::vector<const Type *> *wanted = nullptr);
     void laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
     std::vector<Type::BaseSpec> basesUnder(const Type *read, const Substituted &s, BasesLaid *bases, const std::string &seed = std::string()) const;
-    std::string vtableHeld(const std::string &readTag, const std::string &tag, const std::map<std::string, std::string> &symbols) const;
+    std::string vtableHeld(const std::string &readTag, const std::string &tag, const std::map<std::string, std::string> &symbols,
+                           const std::map<std::size_t, std::string> &over) const;
+    std::string tableWhy(std::size_t start, const Type *read, const Type *base, const Substituted &s) const;
+    std::size_t overriddenBy(const Signature &f, const Type *base) const;
+    static const Type *tableBase(const Type *read, const std::vector<Type::BaseSpec> &bases);
     std::map<std::size_t, ReadHead> readHeads_;     // R3 3R-j: by start, its pack and alignas as the read took them
     std::string fromReadWhyNot(std::size_t start) const;     // step (1): what a class made from the read cannot carry yet, by name
     const Type *classFromRead(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
