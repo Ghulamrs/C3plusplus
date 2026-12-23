@@ -1797,8 +1797,8 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
     if (eq + 2 >= end || !tokens_[end - 1].is(";")) return;
     const bool braced = tokens_[eq + 1].is("{") && tokens_[end - 2].is("}");
     const std::size_t first = eq + (braced ? 2 : 1), last = end - (braced ? 2 : 1);
-    std::vector<std::string> types;
-    std::vector<std::size_t> ends;     // where each value stops: a comma of the list's own, or the end
+    std::map<std::string, TemplateDecl::OutOfLine::Outside> outside;
+    std::vector<std::size_t> ends;    // where each value stops: a comma of the list's own, or the end
     int depth = 0;
     for (std::size_t k = first; k < last; k++) {
         const Token &t = tokens_[k];
@@ -1816,7 +1816,9 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
         bool own = false;     // any parameter's name, a type's or a template's too: no name of the class's
         for (std::size_t i = 0; i < params.size(); i++) own = own || params[i].name == t.text;
         const bool plain = t.kind == TokenKind::Ident && !own && !tokens_[k + 1].is("(");
-        if (plain && sized) types.push_back(t.text);
+        // `(X)3` and `sizeof X`, X a type or no type as the class says, are no name's value: replayed.
+        if (plain && !sized && lookup_.findTypedef(t.text) != nullptr) return;
+        if (t.is("sizeof") && (!tokens_[k + 1].is("(") || tokens_[k + 2].is("("))) return;
         if (!param && !op && !comma && !plain && t.kind != TokenKind::Num) return;
     }
     for (std::size_t i = 0; i < params.size(); i++)
@@ -1828,12 +1830,12 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
         v.type = types_.intType();
         v.defBegin = at, v.defEnd = ends[i];
         long long ignored = 0;
-        struct NamesBack { bool &f; ~NamesBack() { f = false; } } namesBack{ dataNames_ };
-        dataNames_ = true;
+        struct NamesBack { Parser *p; ~NamesBack() { p->dataNames_ = nullptr; } } namesBack{ this };
+        dataNames_ = &outside;
         if (at >= ends[i] || defaultReadAs(params, v, true, &ignored, nullptr, true) == nullptr) return;
         read.push_back(v.defExpr);
     }
-    o->init = read, o->braced = braced, o->outsideTypes = types;
+    o->init = read, o->braced = braced, o->outside = outside;
 }
 
 // Slice 4c: value or template default `p`, just skipped, read once - a constant folded here, a value over the values before it

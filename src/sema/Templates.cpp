@@ -9587,26 +9587,113 @@ static long double dataLiteral(const DepExpr *e) {
     return d;
 }
 
-// cx-m87m: a plain name in a static data member's initialiser, looked up in `owner`'s scope first ([basic.lookup.unqual]/13): an
-// enumerator or a folded static the class itself declares, which hides any outside it. A base's or an outside name replays.
-bool Templates::dataNamed(const Type *owner, const std::string &name, DataValue *out) const {
-    const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(owner->tag() + "::" + name);
-    if (e != p_.lookup_.enumIndex_.end()) {
+// cx-m87m: what `cls` itself declares as `name`: an enumerator's or a folded static's value, or (cx-m87p) a type; false for any other.
+bool Templates::dataMember(const Type *cls, const std::string &name, DataName *out) const {
+    const std::string key = cls->tag() + "::" + name;
+    const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(key);
+    const bool type = p_.lookup_.hasTypeNamed(key), enumerator = e != p_.lookup_.enumIndex_.end();
+    const Type::StaticMember *held = nullptr;
+    for (const Type::StaticMember &m : cls->staticMembers()) if (m.name == name) held = &m;
+    if ((type ? 1 : 0) + (enumerator ? 1 : 0) + (held != nullptr ? 1 : 0) != 1 || cls->findMember(name) != nullptr || p_.lookup_.hasFunctionNamed(key)) return false;
+    if (type) return (out->named = p_.lookup_.findTypedef(key)) != nullptr;
+    if (enumerator) {
         const EnumConst &c = p_.lookup_.enums_[e->second];
-        out->type = c.type != nullptr ? c.type->unqualified() : p_.types_.get(Kind::Int), out->v = c.value;
-        return !c.valueDependent;
+        if (c.valueDependent || (c.type == nullptr && (c.value < INT_MIN || c.value > INT_MAX))) return false;
+        out->v.type = c.type != nullptr ? c.type->unqualified() : p_.types_.get(Kind::Int), out->v.v = c.value;
+        return true;
     }
-    for (const Type::StaticMember &m : owner->staticMembers()) {
-        if (m.name != name) continue;
-        out->type = m.type->unqualified(), out->v = m.value;
-        return m.folded && m.type->isInteger();
+    if (!held->folded || !held->type->isInteger()) return false;
+    out->v.type = held->type->unqualified(), out->v.v = held->value;
+    return true;
+}
+
+// Whether a class derived from `base` may name its member: no private static or nested class of it.
+bool Templates::dataReached(const Type *base, const std::string &name) const {
+    const std::string key = base->tag() + "::" + name;
+    const Type *const t = p_.lookup_.hasTypeNamed(key) ? p_.lookup_.findTypedef(key) : nullptr;
+    if (t != nullptr && t->enclosing() == base && t->nestedAccess() == Access::Private) return false;
+    for (const Type::StaticMember &m : base->staticMembers()) if (m.name == name && m.access == Access::Private) return false;
+    return true;
+}
+
+bool Templates::dataIn(const Type *cls, const std::string &name) const {
+    if (cls->localName() == name || cls->templateName() == name || p_.declaresMember(cls, name, false)) return true;
+    for (const Type::BaseSpec &b : cls->bases()) if (dataIn(b.type->unqualified(), name)) return true;
+    return false;
+}
+
+// cx-m87p: a plain name in a static data member's definition ([basic.lookup.unqual]/13): the nearest class's own, out to the
+// template's; then a base's of that one, where it depends on no parameter; then what the name means where the definition stands.
+// One in a base over the parameters, in two bases or in a nested class's base is the replay's.
+bool Templates::dataNamed(const DataScope &d, const std::string &name, DataName *out) const {
+    for (const Type *c = d.owner; c != nullptr; c = c->enclosing()) {
+        const Type *const cls = c->unqualified();
+        if (cls->localName() == name || cls->templateName() == name) return false;
+        if (p_.declaresMember(cls, name, false)) return dataMember(cls, name, out);
+        const Type *in = nullptr;
+        for (const Type::BaseSpec &b : cls->bases()) {
+            if (!dataIn(b.type->unqualified(), name)) continue;
+            if (in != nullptr) return false;
+            in = b.type->unqualified();
+        }
+        if (in != nullptr) {
+            const std::map<std::string, std::vector<const Type *> >::const_iterator plain = plainBases_.find(d.sp->name);
+            const bool fixed = plain != plainBases_.end() && std::find(plain->second.begin(), plain->second.end(), in) != plain->second.end();
+            return cls->tag() == d.sp->key && fixed && p_.declaresMember(in, name, false) && dataReached(in, name) && dataMember(in, name, out);
+        }
+        if (cls->tag() != d.sp->key) continue;
+        const std::map<std::string, TemplateDecl::OutOfLine::Outside>::const_iterator o = d.o->outside.find(name);
+        if (o == d.o->outside.end()) return false;
+        if (o->second.isType) out->named = o->second.type;
+        else out->v.type = o->second.type, out->v.v = o->second.value;
+        return true;
     }
     return false;
 }
 
+// cx-m87p: the scope a definition is folded in. Where it renames the class's parameters, one a member of the class, of a class
+// around it or of a base over no parameter hides past the declarator-id ([temp.local]/7, /8) is that member, as hideOutside has it.
+Templates::DataScope Templates::dataScope(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *owner) const {
+    DataScope d;
+    d.s = dataBinding(sp), d.sp = &sp, d.owner = owner, d.o = &o;
+    const std::map<std::string, std::vector<const Type *> >::const_iterator plain = plainBases_.find(sp.name);
+    for (std::size_t q = 0; o.renames(sp.params) && q < o.outer.size(); q++) {
+        const std::string &name = o.outer[q].name;
+        const Type *in = nullptr;
+        for (const Type *c = owner; c != nullptr && in == nullptr; c = c->tag() == sp.key ? nullptr : c->enclosing())
+            if (p_.declaresMember(c->unqualified(), name, false)) in = c->unqualified();
+        std::size_t bases = 0;     // two that declare it, or a private one: a use is ill-formed, the replay's to refuse
+        for (std::size_t b = 0; plain != plainBases_.end() && (in == nullptr || bases != 0) && b < plain->second.size(); b++)
+            if (p_.declaresMember(plain->second[b], name, true)) in = plain->second[b], bases++;
+        if (in == nullptr) continue;
+        DataName is;
+        if (bases > 1 || (bases == 1 && !dataReached(in, name)) || !dataMember(in, name, &is)) is = DataName();
+        d.hidden[static_cast<int>(q)] = is;
+        for (std::size_t k = d.s.from.size(); k-- > 0; ) {
+            if (d.s.from[k] != p_.types_.templateParam(static_cast<int>(q))) continue;
+            if (is.named != nullptr) { d.s.to[k] = is.named; continue; }
+            d.s.from.erase(d.s.from.begin() + static_cast<std::ptrdiff_t>(k));
+            d.s.to.erase(d.s.to.begin() + static_cast<std::ptrdiff_t>(k));
+        }
+    }
+    return d;
+}
+
+// `sizeof` a type under the binding, [expr.sizeof]/1 and /2; false where it has none the fold carries.
+bool Templates::dataSized(const DataScope &d, const Type *t, DataValue *out) const {
+    const Substitution r = substitute(d.s, t);
+    const Type *to = r.carried() ? r.type : nullptr;
+    if (to != nullptr && to->isReference()) to = to->referent();
+    if (to == nullptr || p_.dependentType(to) || to->isVoid() || to->isFunction() || !to->isComplete()) return false;
+    out->type = p_.types_.get(p_.target_.sizeType()), out->v = to->size(p_.target_);
+    return true;
+}
+
 // A value of a definition's initialiser, exact in every type it passes through or not folded: an integer an int holds
 // once computed with, a floating one a float holds. Anything else replays.
-bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const Type *owner, const DepExpr *e, DataValue *out) const {
+bool Templates::dataFold(const DataScope &d, const DepExpr *e, DataValue *out) const {
+    const Substituted &s = d.s;
+    const std::vector<TemplateParam> &params = d.sp->params;
     const long long most = 1LL << 24;     // every integer up to it is a float's
     const Type *const plain = p_.types_.get(Kind::Int);
     if (e->op == DepExpr::Literal) {
@@ -9618,23 +9705,30 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
     }
     if (e->op == DepExpr::TemplateParam) {
         const std::size_t i = static_cast<std::size_t>(e->index);
+        const std::map<int, DataName>::const_iterator hidden = d.hidden.find(e->index);
+        if (hidden != d.hidden.end()) return *out = hidden->second.v, out->type != nullptr;
         if (e->index < 0 || i >= params.size() || i >= s.values.size() || params[i].type == nullptr || !params[i].type->isInteger()) return false;
         out->type = params[i].type->unqualified(), out->v = s.values[i];
         return true;
     }
-    if (e->op == DepExpr::UnresolvedName) return owner != nullptr && dataNamed(owner, e->name, out);
-    if (e->op == DepExpr::SizeofType) {
-        const Substitution r = substitute(s, e->type);
-        const Type *t = r.carried() ? r.type : nullptr;
-        if (t != nullptr && t->isReference()) t = t->referent();
-        if (t == nullptr || p_.dependentType(t) || t->isVoid() || t->isFunction() || !t->isComplete()) return false;
-        out->type = p_.types_.get(p_.target_.sizeType()), out->v = t->size(p_.target_);
-        return true;
+    if (e->op == DepExpr::UnresolvedName) {
+        DataName is;
+        return dataNamed(d, e->name, &is) && is.v.type != nullptr && (*out = is.v, true);
+    }
+    if (e->op == DepExpr::SizeofType) return dataSized(d, e->type, out);
+    if (e->op == DepExpr::SizeofExpr && e->kids.size() == 1) {     // cx-m87p: `sizeof(X)`, X a type as the class says, or a value's type
+        const DepExpr *const of = e->kids[0];
+        const std::map<int, DataName>::const_iterator hidden = of->op == DepExpr::TemplateParam ? d.hidden.find(of->index) : d.hidden.end();
+        DataName is;
+        if (hidden != d.hidden.end()) is = hidden->second;
+        else if (of->op == DepExpr::UnresolvedName ? !dataNamed(d, of->name, &is) : !dataFold(d, of, &is.v)) return false;
+        const Type *const t = is.named != nullptr ? is.named : is.v.type;
+        return t != nullptr && dataSized(d, t, out);
     }
     if (e->kids.size() > 2) return false;
     DataValue k[2];
     for (std::size_t i = 0; i < e->kids.size(); i++)
-        if (!dataFold(s, params, owner, e->kids[i], &k[i])) return false;
+        if (!dataFold(d, e->kids[i], &k[i])) return false;
     if ((e->op == DepExpr::Cast && e->kids.size() == 1) || (e->op == DepExpr::CastList && e->kids.empty())) {     // `T(v)`, `T()`
         const Substitution r = substitute(s, e->type);
         const Type *to = r.carried() ? r.type->unqualified() : nullptr;
@@ -9683,9 +9777,9 @@ bool Templates::dataFold(const Substituted &s, const std::vector<TemplateParam> 
     return out->v >= INT_MIN && out->v <= INT_MAX && (!negative || out->type->isSigned(p_.target_));
 }
 
-// A definition's initialiser under sp's binding, for a member of type `t`: every value it lists folded, or none.
-bool Templates::dataFolded(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *t, std::vector<DataValue> *out) const {
-    const Substituted s = dataBinding(sp);
+// A definition's initialiser in its scope, for a member of type `t`: every value it lists folded, or none.
+bool Templates::dataFolded(const DataScope &d, const Type *t, std::vector<DataValue> *out) const {
+    const TemplateDecl::OutOfLine &o = *d.o;
     // `double` from a `double` literal, `0.1`: the literal's own value, no arithmetic and no conversion.
     if (!o.braced && o.init.size() == 1 && o.init[0]->floating && o.init[0]->type == t->unqualified() && t->unqualified()->kind() == Kind::Double) {
         DataValue v;
@@ -9693,10 +9787,9 @@ bool Templates::dataFolded(const Specialization &sp, const TemplateDecl::OutOfLi
         out->push_back(v);
         return true;
     }
-    const Type *owner = p_.lookup_.findTypedef(sp.key + (o.nested.empty() ? "" : "::" + o.nested));
     for (std::size_t k = 0; k < o.init.size(); k++) {
         DataValue v;
-        if (!dataFold(s, sp.params, owner, o.init[k], &v)) return false;
+        if (!dataFold(d, o.init[k], &v)) return false;
         // [dcl.enum]/4, /5: only an unscoped enumeration converts, to no other enumeration; an item of a list is the replay's to check
         if (v.type->isEnumeration() && (o.braced || v.type->isScopedEnumeration() || t->unqualified()->isEnumeration())) return false;
         out->push_back(v);
@@ -9720,23 +9813,17 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
     if (cls->isStructOrUnion() && (cls->tag().empty() || p_.hasConstructors(cls->tag()))) return "a static member of a class with constructors";
     if (!o.ownArguments || o.outer.size() != sp.params.size() || sp.binding.size() != sp.params.size()) return "a qualifier other than the template's own parameters";
     if (o.type == nullptr) return "a definition with a storage class or constexpr";
-    for (std::size_t q = 0; q < sp.params.size(); q++) {
-        const std::string &name = o.outer[q].name;
+    for (std::size_t q = 0; q < sp.params.size(); q++)
         if (sp.params[q].isPack) return "a class template over a pack";
-        // [temp.local]/7: a member of the class hides a parameter of that name after the declarator-id.
-        if (name != sp.params[q].name && (!o.nested.empty() ||
-            owner->findMember(name) != nullptr || owner->findStaticMember(name) != nullptr || p_.lookup_.enumInClass(owner, name) != nullptr ||
-             p_.lookup_.overloadsOf(tag + "::" + name) != nullptr || p_.lookup_.findTypedef(tag + "::" + name) != nullptr || !owner->bases().empty()))
-            return "a parameter a member of the class may hide";
-    }
-    for (const std::string &name : o.outsideTypes)     // cx-m87m: `sizeof(X)`, X read outside the class
-        for (const Type *c = owner; c != nullptr; c = c->enclosing())
-            if (c->dependentBase() || p_.declaresMember(c->unqualified(), name, true) || c->localName() == name || c->templateName() == name)
-                return "a type a member of the class may hide";
-    const Substituted s = dataBinding(sp);
+    const Substituted s = dataBinding(sp);     // the written type stands before the declarator-id, where nothing hides a parameter
     const Type *written = o.type;
     const std::size_t bound = written->isArray() && written->length() < -1 ? static_cast<std::size_t>(-2 - written->length()) : s.values.size();
-    if (bound < s.values.size()) written = p_.types_.arrayOf(written->pointee(), s.values[bound]);     // `[N]`, Type::parameterBound
+    if (bound < s.values.size()) {     // `[N]`, Type::parameterBound, past it: the member's of the name where one hides it (cx-m87p)
+        const DataScope d = dataScope(sp, o, owner);
+        const std::map<int, DataName>::const_iterator hidden = d.hidden.find(static_cast<int>(bound));
+        if (hidden != d.hidden.end() && (hidden->second.v.type == nullptr || hidden->second.v.v <= 0)) return "a bound a member of the class hides";
+        written = p_.types_.arrayOf(written->pointee(), hidden != d.hidden.end() ? hidden->second.v.v : s.values[bound]);
+    }
     if (substitute(s, written).type != sm->type) return "a written type the binding does not make the member's";
     if (!o.hasInit) return std::string();
     return o.init.empty() ? "an initialiser the declaration's read does not hold" : std::string();
@@ -9890,9 +9977,9 @@ void Templates::instantiatePending() {
                     const std::string tag = specializations_[i].key + (o.nested.empty() ? "" : "::" + o.nested);
                     if (!o.isData || !staticDataShape(specializations_[i], o, tag).empty()) continue;
                     // cx-m86q: the initialiser the pattern read, folded under the class door's binding; any other replays.
-                    const Type *t = p_.lookup_.findTypedef(tag)->findStaticMember(o.member)->type;
+                    const Type *in = p_.lookup_.findTypedef(tag), *t = in->findStaticMember(o.member)->type;
                     std::vector<DataValue> values;
-                    if (o.hasInit && !dataFolded(specializations_[i], o, t, &values)) continue;
+                    if (o.hasInit && !dataFolded(dataScope(specializations_[i], o, in), t, &values)) continue;
                     madeData.insert(outsideNow[k]);
                     if (o.hasInit) madeValue[outsideNow[k]] = values;
                 }

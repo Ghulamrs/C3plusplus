@@ -684,9 +684,24 @@ public:
     Substituted dataBinding(const Specialization &sp) const;     // cx-m87e: sp's binding by position, as its data definitions are read
     // cx-m87e: a value of a definition's initialiser under that binding, typed: `v` an integer's, `d` a floating one's.
     struct DataValue { long long v = 0; long double d = 0; const Type *type = nullptr; };
-    bool dataFold(const Substituted &s, const std::vector<TemplateParam> &params, const Type *owner, const DepExpr *e, DataValue *out) const;
-    bool dataNamed(const Type *owner, const std::string &name, DataValue *out) const;     // cx-m87m: the class's own constant of the name
-    bool dataFolded(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *t, std::vector<DataValue> *out) const;
+    // cx-m87p: what a name in a definition means: a constant, or with `named` the type it names; `type` null where it is neither.
+    struct DataName { DataValue v; const Type *named = nullptr; };
+    // What a definition is folded under: the binding, the class, what its names mean outside it, and each parameter a member hides.
+    struct DataScope {
+        Substituted s;
+        const Specialization *sp = nullptr;
+        const Type *owner = nullptr;
+        const TemplateDecl::OutOfLine *o = nullptr;
+        std::map<int, DataName> hidden;
+    };
+    DataScope dataScope(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *owner) const;
+    bool dataFold(const DataScope &d, const DepExpr *e, DataValue *out) const;
+    bool dataSized(const DataScope &d, const Type *t, DataValue *out) const;
+    bool dataMember(const Type *cls, const std::string &name, DataName *out) const;     // `cls`'s own of the name
+    bool dataNamed(const DataScope &d, const std::string &name, DataName *out) const;
+    bool dataIn(const Type *cls, const std::string &name) const;     // `cls`, or a base of it, declares the name or has it
+    bool dataReached(const Type *base, const std::string &name) const;     // a derived class may name it
+    bool dataFolded(const DataScope &d, const Type *t, std::vector<DataValue> *out) const;
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
