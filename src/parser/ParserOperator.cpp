@@ -390,6 +390,7 @@ ExprPtr Parser::memberPointerExpr() {
             if (dependentOperand(of)) {     // a read's: no type until substitution
                 const syntax::NodeId l = syn(n);
                 n = note(zeroOf(dependentResult()), syntax::Kind::Binary, ".*", pos, {l, syn(memberPointerExpr())});
+                markReadName(syn(n), n->type(), false, false, false);
                 continue;
             }
             if (!of->unqualified()->isStructOrUnion())
@@ -404,6 +405,7 @@ ExprPtr Parser::memberPointerExpr() {
             const syntax::NodeId rs = syn(mp);
             if (dependentOperand(mp->type())) {
                 n = note(zeroOf(dependentResult()), syntax::Kind::Binary, ".*", pos, {l, rs});
+                markReadName(syn(n), n->type(), false, false, false);
                 continue;
             }
             refuseMemberPointerCategory(*mp, lvalue, pos);
@@ -415,6 +417,7 @@ ExprPtr Parser::memberPointerExpr() {
             if (dependentOperand(of)) {
                 const syntax::NodeId l = syn(n);
                 n = note(zeroOf(dependentResult()), syntax::Kind::Binary, "->*", pos, {l, syn(memberPointerExpr())});
+                markReadName(syn(n), n->type(), false, false, false);
                 continue;
             }
             if (!of->isPointer() ||
@@ -427,6 +430,7 @@ ExprPtr Parser::memberPointerExpr() {
             const syntax::NodeId rs = syn(mp);
             if (dependentOperand(mp->type())) {
                 n = note(zeroOf(dependentResult()), syntax::Kind::Binary, "->*", pos, {l, rs});
+                markReadName(syn(n), n->type(), false, false, false);
                 continue;
             }
             n = noteMemberPointer(applyMemberPointer(decay(std::move(n)), std::move(mp), pos, constPointee), "->*", pos, l, rs);
