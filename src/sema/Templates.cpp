@@ -13413,12 +13413,15 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(id.v);
         if (l != p_.declaredLocals_.end() && l->second.sizedByInit == 2) return "replayed: an array local whose bound a class's typedef over a parameter gives";
         if (!apart.empty()) {
+            // cx-m87o: `Self::s` through a class the binding maps whole is that made class's own constant (substShape's)
+            const std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> >::const_iterator through = p_.scopedStatics_.find(id.v);
+            const bool mapped = through != p_.scopedStatics_.end() && std::find(s.from.begin(), s.from.end(), through->second.first) != s.from.end();
             // a `sizeof(T)` sizedUnder gives is folded again under the binding (Typer::recordDiffers), no value of the read's
             const bool folded = (p_.keywordValues_.count(id.v) != 0 && sizedUnder(s, id) == nullptr) || p_.caseFacts_.count(id.v) != 0 ||
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator &&
                                  (n.kind != syntax::Kind::Name || (n.marks & syntax::ValueDependent) == 0)) ||     // a marked name's is folded below
                                 (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray()) ||
-                                (!own && names(p_.syntaxTree_.text(id)));
+                                (!own && !mapped && names(p_.syntaxTree_.text(id)));
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }
         valued = valued || (n.marks & syntax::ValueDependent) != 0;
