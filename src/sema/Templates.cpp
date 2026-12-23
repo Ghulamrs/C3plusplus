@@ -724,7 +724,9 @@ const Parser::EnumConst *Templates::enumeratorHeld(const Substituted &s, const s
     return nullptr;
 }
 
-bool Templates::enumeratorMade(const Substituted &s, const std::string &whole, long long *out) const {
+bool Templates::enumeratorMade(const Substituted &s, const std::string &code, long long *out) const {
+    std::string whole = code;     // as Parser::enumeratorKept spelled it
+    for (std::size_t at = whole.find("$from"); at != std::string::npos; at = whole.find("$from", at)) whole.replace(at, 5, "$read");
     const EnumConst *const e = enumeratorHeld(s, whole);
     return e != nullptr && (*out = e->value) >= 0 && *out <= INT_MAX;
 }

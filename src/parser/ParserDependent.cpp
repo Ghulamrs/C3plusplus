@@ -177,7 +177,7 @@ const DepExpr *Parser::depBinary(int least, bool angle) {
 }
 
 // cx-m87o: a member body's `k` or `B::k`, an unnamed enumeration's enumerator over the parameters, of the read class or one
-// around it: `sr <class> k`, `code` its whole name, which Templates::enumeratorMade finds in the made class; else null.
+// around it: a QualifiedParamName of type int, `code` its whole name, which Templates::enumeratorMade finds in the made class; else null.
 const DepExpr *Parser::enumeratorKept(syntax::NodeId id) {
     const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
     if (!patternBody_ || blockConstants_.count(id.v) != 0 || r == resolutions_.end() || r->second.what != Resolved::Enumerator) return nullptr;
@@ -190,8 +190,9 @@ const DepExpr *Parser::enumeratorKept(syntax::NodeId id) {
     for (const Type *c = currentClass_; c != nullptr; c = c->enclosing()) {
         const std::size_t past = c->tag().size() + 2;
         if (e->name.compare(0, past, c->tag() + "::") != 0 || e->name.find("::", past) != std::string::npos) continue;
-        DepExpr n;
-        n.op = DepExpr::QualifiedParamName, n.type = c->unqualified(), n.name = e->name.substr(past), n.code = e->name;
+        DepExpr n;     // `$from` for `$read`, which underRead would take for a class of the read's own
+        n.op = DepExpr::QualifiedParamName, n.type = types_.get(Kind::Int), n.name = e->name.substr(past), n.code = e->name;
+        for (std::size_t at = n.code.find("$read"); at != std::string::npos; at = n.code.find("$read", at)) n.code.replace(at, 5, "$from");
         return depNode(n);
     }
     return nullptr;
