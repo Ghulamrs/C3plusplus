@@ -6349,3 +6349,36 @@ cxw105g 42/0 at c262509c, resumed once with -k: the Mac slept 06:48-07:28 and wi
 gate runs under `caffeinate -i` from now on. Identical: 15 of 4509 and 30 of 9018 differ, all in the five named new cases.
 Owed: tests/open/template-param-hidden-by-base and in-class-constant-not-converted; `noexcept(v > 1)` over a `T v`
 parameter; deduction of `int (*p)[N]`; w104's list stands.
+
+**2026-12-23 - cx/w106 landed (cx stream): M8.6 rounds 33-35, suite bodies replayed under -templates=subst 819 -> 754 on
+x86_64-windows and x86_64-linux, 817 -> 752 on tms6747**
+
+The older cases go 819 -> 712 (tms6747 710) and none rose; seven new cases hold the other 42. Round 33: functions defined
+out of line for a nested class or under their own parameter names. Round 34: member templates made from the read. Round 35:
+value packs of any integer type, and packs in template argument lists. Mended beside them: a member of a non-dependent base
+hides a template parameter in a definition outside the class ([temp.local]/8, the default mode), and under the switch a
+nested class's own enumerator is found first (it printed 2 for 20). Reasons 218 -> 230: what was refused whole now names
+each body's reason; 15 read rows of the two pack cases raised, main's compiler gives the same 15.
+
+cxw106g 42/0 at 8428aed4, with -k once: winpass0's first part passed the 25-minute cap beside names.sh (its 1468 results
+the same); run again alone it took 5 minutes. Identical: 3 of 4530 and 6 of 9060 differ, all template-param-hidden-by-base.
+Owed: tests/open/template-param-hidden-by-base-inside and in-class-constant-not-converted; a class template's `T v`
+parameter in `noexcept(v > 1)`; w104's and w105's lists stand.
+
+**2026-12-23 - cx/w107 landed (cx stream): M8.6 rounds 36-37 and two old wrong answers mended, suite bodies replayed under
+-templates=subst 754 -> 669 on x86_64-windows and x86_64-linux, 752 -> 667 on tms6747**
+
+Round 36: an alias template's id made from the alias's own read (19 re-readings -> 0); nested classes and named enumerations
+the members around them name (classes replayed whole 34 -> 28, their members 44 -> 17). Round 37: a body's `sizeof` measured
+under the binding, a class's own enumerator beside its non-type parameter; -check=typed measures a made `sizeof` itself. In
+both modes: a `>` inside parentheses in a member template's return type (valid code was refused); a block's enumerator hides
+the class's names (`enum { k = 7 }; return k;` gave the class's); an enumeration of a class nested in a specialization is
+spelled as clang spells it.
+
+tests/subst.sh same, which no gate step runs, caught round 37 accepting `sizeof(t == 3)` over an enum class: such operands are
+left to the replay now (template-sizeof-enum-class-refused, -remainder-refused). It runs before every gate from here on.
+
+cxw107g 42/0 at 761f3376. Its first Linux build passed the 9-minute cap with two lanes beside it; that half was run again
+whole. Identical: 9 of 4551 and 12 of 9102 differ, all in the three named new cases.
+Owed: a size inside a static_assert is not held by -check=typed; enumerations beside a local of the same tag name; a friend's
+local enumeration "declared twice"; w104's, w105's and w106's lists stand.
