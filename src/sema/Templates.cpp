@@ -14371,6 +14371,8 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
         }
         if (t == nullptr || !temporary || t->unqualified() != rt->unqualified())
             return "a return of a class with a copy of its own the read recorded no form for, not by a call giving it";
+        if (p_.classes_.copyConstructorOf(rt->unqualified()) != nullptr && !prvalueCopied(rt->unqualified()))     // [class.copy]/32: the replay's to refuse
+            return "a return of a temporary of a class whose copy takes none";
         made->inPlace.insert(id.v);
     }
     return std::string();
