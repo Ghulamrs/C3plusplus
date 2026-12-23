@@ -603,6 +603,16 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
                                                        const std::vector<const Type *> &types, const Type *object,
                                                        std::vector<std::size_t> *merged, const std::string &unqualified) const {
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(name);
+    // A block's declarations of an unqualified name hide the rest, ADL's included ([basic.scope.hiding]/1, [basic.lookup.argdep]/3).
+    const std::string &asked = unqualified.empty() ? written : unqualified;
+    const BlockFunction *const block = object == nullptr && !p_.absoluteLookup_ ? p_.blockFunction(asked) : nullptr;
+    if (block != nullptr && set != nullptr && asked.compare(0, 8, "operator") != 0) {
+        for (std::size_t i : *set)
+            for (const BlockFunction &b : p_.blockFunctions_)
+                if (b.depth == block->depth && b.name == asked && b.symbol == p_.lookup_.functions_[i].symbol &&
+                    std::find(merged->begin(), merged->end(), i) == merged->end()) merged->push_back(i);
+        if (!merged->empty()) return merged;
+    }
     // **For an operator the candidate set is the union, not the first scope
     // that answers.**
     if (object == nullptr && !types.empty() &&
@@ -634,10 +644,7 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
             keys.push_back(scope + last);
             keys.push_back(scope + tag + last);
         }
-        const std::string &asked = unqualified.empty() ? written : unqualified;
-        bool blockDeclared = false;
-        for (std::size_t i = 0; i < p_.blockFunctions_.size(); i++) blockDeclared |= p_.blockFunctions_[i].first == asked;
-        if (asked.find("::") == std::string::npos && !types.empty() && !blockDeclared) {
+        if (asked.find("::") == std::string::npos && !types.empty() && p_.blockFunction(asked) == nullptr) {
             const std::vector<std::string> adl = p_.lookup_.lookupKeys(asked, types);
             for (std::size_t i = 0; i < adl.size(); i++) if (adl[i] != asked) keys.push_back(adl[i]);
         }
