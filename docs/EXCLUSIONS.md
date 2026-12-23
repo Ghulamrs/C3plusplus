@@ -329,11 +329,11 @@ many, or has no object of its own:
   `= h`; an initialiser, an assignment, a cast, a return and a call's parameter pick one -
   `src/parser/ParserExpr.cpp:745`
 - **postfix `++` / `--` on a bit-field** - the prefix form works.
-  `src/parser/ParserOperator.cpp:855`
+  `src/parser/ParserOperator.cpp:864`
 - **`va_arg` of an aggregate** - `src/parser/ParserExpr.cpp:1495`
 - **`?:` with a `throw` arm and an arm of class type** - the class arm would want a temporary the
   `throw` arm never builds; throw in a statement of its own, or give the class arm to a variable
-  first. `src/parser/ParserOperator.cpp:973`
+  first. `src/parser/ParserOperator.cpp:982`
 
 ## `new` and `delete`
 
