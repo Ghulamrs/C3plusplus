@@ -2725,6 +2725,7 @@ private:
     ExprPtr applyMemberPointer(ExprPtr addr, ExprPtr mp, std::size_t pos,
                                bool constObject);
     ExprPtr noteMemberPointer(ExprPtr e, const char *op, std::size_t pos, syntax::NodeId l, syntax::NodeId r);
+    ExprPtr dependentMemberPointer(const char *op, std::size_t pos, syntax::NodeId l, syntax::NodeId r);
     // `&S::f` - the ABI's pair, built into a slot of this frame.
     // `vtableCode` is Itanium's 1 + slot offset for a virtual function, 0 for
     // a plain one; `code` names the function - or cl's vcall thunk - to hold.

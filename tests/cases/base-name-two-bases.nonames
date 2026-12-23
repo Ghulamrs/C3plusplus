@@ -1,0 +1,2 @@
+arm64-darwin  cxx1 emits the C1 and C2 forms of every constructor it writes, where clang emits only the form a use asks for - the difference implicit-move.nonames and move-constructor.nonames record; every name of clang's is present, and Windows agrees name for name.
+x86_64-linux  cxx1 emits the C1 and C2 forms of every constructor it writes, where clang emits only the form a use asks for - the difference implicit-move.nonames and move-constructor.nonames record; every name of clang's is present, and Windows agrees name for name.
