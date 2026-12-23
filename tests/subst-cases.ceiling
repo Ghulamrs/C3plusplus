@@ -65,10 +65,10 @@
 6 | an array whose bound depends on a template parameter
 3 | the size of a dependent type
 door aliases bodies=11 read=11 unread=0 shape=0
-door class-members bodies=47333 read=47327 unread=6 shape=4
-door functions bodies=12926 read=12906 unread=20 shape=75
-door member-templates bodies=2030 read=2028 unread=2 shape=1
-door out-of-line bodies=89 read=88 unread=1 shape=1
+door class-members bodies=47349 read=47343 unread=6 shape=4
+door functions bodies=12935 read=12915 unread=20 shape=75
+door member-templates bodies=2036 read=2034 unread=2 shape=1
+door out-of-line bodies=91 read=90 unread=1 shape=1
 door partial-members bodies=2648 read=2648 unread=0 shape=0
 shape cast-decltype-operand.cpp:10:26
 shape cast-decltype-operand.cpp:11:26
