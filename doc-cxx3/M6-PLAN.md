@@ -6335,3 +6335,17 @@ older case differs), and lldb, whose sessions gave no output on the Mac's first 
 cxw104h 10/0 at 9870e6af (tests/wave-expected.txt alone changed): the five steps again, lldb 5 of 5.
 Owed: renamed parameters of constructors, destructors and partial specializations' members; `static A many[N];` in a class;
 a mem-initialiser whose constructor takes a default argument; an out-of-line constructor template.
+
+**2026-12-23 - cx/w105 landed (cx stream): M8.6 rounds 31-32 and four wrong answers mended, suite bodies replayed under
+-templates=subst 865 -> 819 on x86_64-windows and x86_64-linux, 817 on tms6747**
+
+Round 31: static data defined out of line is folded from the read, and functions defined out of line are made one by one.
+Round 32: a non-type parameter's value of any integer type, typed as declared; array locals whose bounds hold no stand-in.
+The two rounds took the suite to 803; cx-m87g's two new cases alone add the other 16, and no older case rose. cx-m87g, all
+in the default mode: `double q = 7 / 2;` at static storage was 3.5 (integer operands fold at their own type now), a static
+bool held an integer's low byte, and a member did not hide a template parameter of its name.
+
+cxw105g 42/0 at c262509c, resumed once with -k: the Mac slept 06:48-07:28 and winpass2's connection died with it, so the
+gate runs under `caffeinate -i` from now on. Identical: 15 of 4509 and 30 of 9018 differ, all in the five named new cases.
+Owed: tests/open/template-param-hidden-by-base and in-class-constant-not-converted; `noexcept(v > 1)` over a `T v`
+parameter; deduction of `int (*p)[N]`; w104's list stands.
