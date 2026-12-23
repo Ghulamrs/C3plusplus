@@ -305,8 +305,12 @@ std::string Templates::specializationKey(const std::string &name,
             key += "{";
             for (std::size_t k = 0; k < args[i].pack.size(); k++) {
                 if (k > 0) key += ",";
-                // A pattern's `Ns...` is keyed as the expansion, apart from a pack of the one type `T`.
-                if (args[i].expandsParam >= 0) key += "$T" + std::to_string(args[i].expandsParam) + "...";
+                // A pattern's `Ns...` is keyed as the expansion, apart from a pack of the one type `T`; a member beside it, and
+                // one a read kept as its expression, each by itself: `Sum<0, Ns...>` is not `Sum<1, Ns...>`, nor `Sum<N + 1>` `Sum<0>`.
+                const Type *const m = args[i].pack[k];
+                if (args[i].expandsParam >= 0 && (args[i].pack.size() == 1 || (m->kind() == Kind::TemplateParam && m->length() == args[i].expandsParam)))
+                    key += "$T" + std::to_string(args[i].expandsParam) + "...";
+                else if (k < args[i].packExprs.size() && args[i].packExprs[k] != nullptr) key += "$X" + args[i].packExprs[k]->key;
                 else if (args[i].packIsValue && args[i].pack[k]->kind() == Kind::TemplateParam)
                     key += "$P" + std::to_string(args[i].pack[k]->length());
                 else if (args[i].packIsValue) key += std::to_string(args[i].packValues[k]);
@@ -653,23 +657,30 @@ static bool foldBound(const std::vector<Token> &k, std::size_t *t, std::size_t e
     return true;
 }
 
+// The value `s` gives the non-type parameter numbered `index`: one of its own, or a value pack's member of readArity's read.
+static bool valueAt(const Templates::Substituted &s, int index, long long *out) {
+    const std::map<int, long long>::const_iterator m = s.members.find(index);
+    if (m != s.members.end()) return *out = m->second, true;
+    return index >= 0 && static_cast<std::size_t>(index) < s.values.size() && ((*out = s.values[static_cast<std::size_t>(index)]), true);
+}
+
 // Slice 3h: the read's DepExpr of an argument (`X<N + 1>`) folded under `values` as foldBound folds a bound's tokens. 4d: with
 // `wide`, a `bool` literal, `!`, `&&` `||` and a size or a static member through `wide`'s leaf; 3R-d: a comparison by the
 // evaluator's arithmetic (operands at or above 0 unless `wide`, where signedness cannot differ) and `?:`'s chosen arm.
-static bool foldArg(const DepExpr *e, const std::vector<long long> &values, long long *out, const Templates::FoldLeaf *wide = nullptr) {
+static bool foldArg(const DepExpr *e, const Templates::Substituted &s, long long *out, const Templates::FoldLeaf *wide = nullptr) {
     long long a = 0, b = 0;
     if (e->op == DepExpr::Literal)
         return !e->floating && e->type != nullptr && (e->type->kind() == Kind::Int || (wide != nullptr && e->type->kind() == Kind::Bool)) &&
                (*out = e->value) >= 0;
     if (wide != nullptr && (e->op == DepExpr::SizeofType || e->op == DepExpr::QualifiedParamName)) return wide->leaf(e, out);
     if (e->op == DepExpr::TemplateParam)
-        return e->index >= 0 && static_cast<std::size_t>(e->index) < values.size() && ((*out = values[static_cast<std::size_t>(e->index)]), true);
+        return valueAt(s, e->index, out);
     if (e->op == DepExpr::Operator && e->code == "qu" && e->kids.size() == 3)
-        return foldArg(e->kids[0], values, &a, wide) && foldArg(e->kids[a != 0 ? 1 : 2], values, out, wide);
-    if (e->op != DepExpr::Operator || e->kids.empty() || e->kids.size() > 2 || !foldArg(e->kids[0], values, &a, wide)) return false;
+        return foldArg(e->kids[0], s, &a, wide) && foldArg(e->kids[a != 0 ? 1 : 2], s, out, wide);
+    if (e->op != DepExpr::Operator || e->kids.empty() || e->kids.size() > 2 || !foldArg(e->kids[0], s, &a, wide)) return false;
     if (e->kids.size() == 1)
         return (e->code == "ng" || e->code == "ps" || (wide != nullptr && e->code == "nt")) && ((*out = e->code == "ng" ? -a : e->code == "nt" ? !a : a), true);
-    if (!foldArg(e->kids[1], values, &b, wide) || ((e->code == "dv" || e->code == "rm") && (b <= 0 || a < 0))) return false;
+    if (!foldArg(e->kids[1], s, &b, wide) || ((e->code == "dv" || e->code == "rm") && (b <= 0 || a < 0))) return false;
     static const char *const tests[] = { "eq", "ne", "lt", "gt", "le", "ge" };
     static const Arith compare[] = { Arith::Eq, Arith::Ne, Arith::Lt, Arith::Gt, Arith::Le, Arith::Ge };
     for (std::size_t i = 0; i < sizeof tests / sizeof tests[0]; i++)
@@ -683,11 +694,11 @@ static bool foldArg(const DepExpr *e, const std::vector<long long> &values, long
 // one (a read class's are its stand-ins), no. 4d: `wide` folds as foldArg's.
 static bool argValued(const Templates::Substituted &s, TemplateArg *a, const Templates::FoldLeaf *wide = nullptr) {
     long long v = 0;
-    if (!a->isType && !a->isPack && !a->isTemplate && a->expr != nullptr && a->dependentValue && foldArg(a->expr, s.values, &v, wide) && v >= 0)
+    if (!a->isType && !a->isPack && !a->isTemplate && a->expr != nullptr && a->dependentValue && foldArg(a->expr, s, &v, wide) && v >= 0)
         return a->expr = nullptr, a->dependentValue = false, a->value = v, true;
     if (a->isType || a->isPack || a->isTemplate || a->expr != nullptr || a->dependentValue || !a->isParam) return false;
-    if (a->paramIndex < 0 || static_cast<std::size_t>(a->paramIndex) >= s.values.size()) return false;
-    a->isParam = false, a->value = s.values[static_cast<std::size_t>(a->paramIndex)];
+    if (!valueAt(s, a->paramIndex, &v)) return false;
+    a->isParam = false, a->value = v;
     return true;
 }
 
@@ -732,8 +743,14 @@ bool Templates::argUnder(const Substituted &s, TemplateArg *a, bool bound, Templ
     for (std::size_t k = 0; k < a->pack.size(); k++) {
         const Type *m = a->pack[k];
         long long v = 0;     // 3R-d: a member the read kept as its expression, folded as argValued folds a non-pack one
-        if (k < a->packExprs.size() && a->packExprs[k] != nullptr && !(foldArg(a->packExprs[k], s.values, &v) && v >= 0)) return false;
-        if (k < a->packExprs.size() && a->packExprs[k] != nullptr) { out.push_back(m), out.values.push_back(v); continue; }
+        const bool written = k < a->packExprs.size() && a->packExprs[k] != nullptr;
+        if (written && !(foldArg(a->packExprs[k], s, &v) && v >= 0)) return false;
+        const bool member = !written && a->packIsValue && TypeTable::isPackMember(m);     // a value pack's member, `Sum<Ns...>` at its length
+        if (member && !valueAt(s, m->length(), &v)) return false;
+        const Type *const taken = (written || member) && a->type != nullptr ? substitute(s, a->type).type->unqualified() : nullptr;
+        if (taken != nullptr && !argumentFits(taken, v)) return false;     // narrowed: the replay's to refuse
+        if (written) { out.push_back(m), out.values.push_back(v); continue; }
+        if (member) { out.push_back(substitute(s, m).type), out.values.push_back(v); continue; }
         const bool expansion = a->expandsParam >= 0 && m->kind() == Kind::TemplateParam && m->length() == a->expandsParam;
         const std::size_t q = static_cast<std::size_t>(a->expandsParam);
         if (expansion && (q >= s.packs.size() || s.packs[q].values.size() != (a->packIsValue ? s.packs[q].size() : 0))) return false;
@@ -876,12 +893,12 @@ int Templates::packInSignature(const Type *t, std::size_t pack) const {
     return found;
 }
 
-// A function's int value packs as the read can carry them: sp.packs its arguments (the key they spell is the specialization's);
-// each named in the signature's type only as `List<Ns...>`, and in the body only by its size - or, `expands`, the one pack of a
-// signature that never lists it, expanded in the body for readArity's stand-ins. Why not, or empty.
+// A function's value packs as the read can carry them: sp.packs its arguments (the key they spell is the specialization's);
+// each named in the signature's type only as `List<Ns...>`, and in the body only by its size or as `List<Ns...>` - or, `expands`,
+// the template's one pack, expanded in the body for readArity's stand-ins. Why not, or empty.
 std::string Templates::valuePacksRead(const Specialization &sp, bool *expands) const {
     std::vector<std::size_t> values;
-    bool typePack = false, listedAny = false;
+    bool typePack = false;
     *expands = false;
     for (std::size_t q = 0; q < sp.params.size(); q++) {
         typePack = typePack || (sp.params[q].isPack && sp.params[q].type == nullptr);
@@ -898,16 +915,18 @@ std::string Templates::valuePacksRead(const Specialization &sp, bool *expands) c
     if (decl == nullptr || decl->pattern == nullptr) return "a value pack whose template's signature the read does not hold";
     for (std::size_t q : values) {
         const int named = packInSignature(decl->pattern, q);
-        if (named < 0) return "a value pack beside a signature over an expression, which may name it";
-        listedAny = listedAny || named > 0;
+        if (named < 0)
+            return "a value pack beside a signature over an expression, which may name it";
     }
     // A read refused before its end says nothing of the rest: the pack's length's read, if there is one, does.
     const std::map<std::size_t, unsigned>::const_iterator use = valueUses_.find(sp.start);
     unsigned uses = Parser::ValueExpanded;
     if (use != valueUses_.end()) uses = use->second;
-    if ((uses & Parser::ValueFolded) != 0) return "a value pack beside a value folded into a template argument or a bound of the read";
-    *expands = (uses & Parser::ValueExpanded) != 0;
-    if (*expands && (listedAny || typePack || values.size() != 1)) return "a value pack named other than in `sizeof...` or the signature's expansion";
+    const bool folded = (uses & Parser::ValueFolded) != 0;     // the pattern's stand-in: its length's read may keep each member apart
+    *expands = folded || (uses & Parser::ValueExpanded) != 0;
+    if (*expands && (typePack || values.size() != 1))
+        return folded ? "a value pack beside a value folded into a template argument or a bound of the read"
+                      : "a value pack named other than in `sizeof...` or the signature's expansion";
     return std::string();
 }
 
@@ -924,7 +943,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         if (sp.params[q].isPack) {
             const Type *pt = Parser::paramTypeIn(sp.params[q], sp.binding);
             length = sp.packs[q].size();
-            expands = expands && pt != nullptr && pt->unqualified() == p_.types_.get(Kind::Int);
+            expands = expands && pt != nullptr && pt->unqualified()->isInteger();
         }
     expands = expands && packed.empty();
     const std::size_t at = expands ? arityKey(sp.start, length) : readAt(sp);
@@ -946,9 +965,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         }
         if ((sp.params[q].isPack && sp.params[q].type == nullptr) || sp.params[q].isTemplate) return *why = "replayed: a pack or template parameter, bound by name", false;
         const Type *pt = sp.params[q].type != nullptr ? Parser::paramTypeIn(sp.params[q], sp.binding) : nullptr;
-        if (sp.params[q].isPack && (pt == nullptr || pt->unqualified() != p_.types_.get(Kind::Int) || q >= sp.packs.size()))
+        if (sp.params[q].isPack && (pt == nullptr || !pt->unqualified()->isInteger() || q >= sp.packs.size()))
             return *why = "replayed: a pack or template parameter, bound by name", false;
-        if (sp.params[q].isPack) continue;     // an int value pack: its `sizeof...`, below (valuePacksSized)
+        if (sp.params[q].isPack) continue;     // a value pack: its `sizeof...`, below (valuePacksSized)
         if (pt != nullptr && (!pt->unqualified()->isInteger() || q >= b.values.size()))
             return *why = "replayed: a non-type parameter of a type other than int, bound by name", false;
     }
@@ -987,8 +1006,11 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     // Slice 2b: the replay still lays the frame; the Typer types this read under `b` and the lowering takes it (Typer::typeBody).
     made.read = read->second;
     for (std::size_t q = 0; q < b.types.size(); q++) {
-        if (q < sp.params.size() && sp.params[q].type != nullptr) continue;
-        if (q < sp.params.size() && sp.params[q].isPack) {
+        const bool pack = q < sp.params.size() && sp.params[q].isPack;
+        for (std::size_t m = 0; pack && expands && m < sp.packs[q].size(); m++)     // a value pack's (valuePacksRead: the one pack)
+            made.s.members[p_.types_.packMember(static_cast<int>(q), m)->length()] = sp.packs[q].values[m];
+        if (q < sp.params.size() && sp.params[q].type != nullptr && !(pack && expands)) continue;
+        if (pack) {
             for (std::size_t m = 0; at != sp.start && m < sp.packs[q].size(); m++)
                 made.s.from.push_back(p_.types_.packMember(static_cast<int>(q), m)), made.s.to.push_back(sp.packs[q][m]);
             continue;
@@ -1180,6 +1202,16 @@ bool Templates::boundsRead(syntax::NodeId var, const Local &l) const {
     return true;
 }
 
+// valueShape's `types`: value name `id`, which the read held as `held`, typed `to` as its parameter declares it; why not, or empty.
+std::string Templates::valueTyped(syntax::NodeId id, const Type *held, const Type *to, bool operand, std::map<std::uint32_t, const Type *> *types) const {
+    if (types == nullptr || held == nullptr || (held != to && !p_.dependentType(held)))
+        return "a non-type parameter's value the read typed other than the binding does";
+    if (held != to && to->isEnumeration() && operand)
+        return "an operator over a value of a type parameter bound to an enumeration, which one of the enumeration's own may answer";
+    (*types)[id.v] = to;
+    return std::string();
+}
+
 // Slice 2f (M8rev L2): a value-dependent name in the read is worth what the replay folds it to - a non-type parameter its
 // argument, a const int local made from one its initialiser under them; any other mark replays by name.
 std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp, std::map<std::uint32_t, std::size_t> *values,
@@ -1190,12 +1222,15 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
     std::map<std::string, const Type *> typed;     // a parameter declared other than int, its type under the binding
     std::map<std::string, long long> whole;     // each one's argument whole, past int as well
     std::map<std::string, std::size_t> members;     // a value pack of readArity's read: each stand-in's value its member's index
+    std::map<std::string, const Type *> memberTypes;     // such a pack declared other than int, its type under the binding
     bool packed = false;     // a value pack: any read of it but `counted`'s `sizeof...` and `members`' is refused below
     for (std::size_t q = 0; q < sp.params.size() && q < sp.values.size(); q++) {
         if (sp.params[q].type == nullptr) continue;
         if (sp.params[q].isPack) {
             packed = true;
             if (valueArity_.count(sp.symbol) != 0 && q < sp.packs.size()) members[sp.params[q].name] = q;
+            const Type *const mt = Parser::paramTypeIn(sp.params[q], sp.binding);
+            if (mt != nullptr && mt->unqualified() != p_.types_.get(Kind::Int) && mt->isInteger()) memberTypes[sp.params[q].name] = mt->unqualified();
             continue;
         }
         params[sp.params[q].name] = static_cast<int>(sp.values[q]);
@@ -1240,10 +1275,12 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
             const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(marked[k].v);
             const std::vector<long long> &given = sp.packs[pk->second].values;
             if (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator || r->second.value < 0 ||
-                r->second.value >= static_cast<long long>(given.size()) || given[static_cast<std::size_t>(r->second.value)] < INT_MIN ||
-                given[static_cast<std::size_t>(r->second.value)] > INT_MAX)
+                r->second.value >= static_cast<long long>(given.size()))
                 return "a value pack's member the binding does not fold, bound by name";
-            (*values)[marked[k].v] = static_cast<std::size_t>(given[static_cast<std::size_t>(r->second.value)] + 2147483648LL);
+            (*values)[marked[k].v] = foldedAs(given[static_cast<std::size_t>(r->second.value)]);
+            const std::map<std::string, const Type *>::const_iterator of = memberTypes.find(name);
+            const std::string other = of == memberTypes.end() ? std::string() : valueTyped(marked[k], r->second.type, of->second, operands.count(marked[k].v) != 0, types);
+            if (!other.empty()) return other;
             continue;
         }
         // A read of a const local made from a parameter the read left unmarked is the replay's constant as well.
@@ -1254,12 +1291,8 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
         if (p_.resolutions_.at(marked[k].v).what == Parser::Resolved::Local) continue;     // read as the replay reads it, from its slot
         (*values)[marked[k].v] = foldedAs(declared[name] == 0 && whole.count(name) != 0 ? whole.at(name) : v);     // foldUnder's is int
         if (typed.count(name) == 0) continue;
-        const Type *const held = p_.resolutions_.at(marked[k].v).type;
-        if (types == nullptr || held == nullptr || (held != typed.at(name) && !p_.dependentType(held)))
-            return "a non-type parameter's value the read typed other than the binding does";
-        if (held != typed.at(name) && typed.at(name)->isEnumeration() && operands.count(marked[k].v) != 0)
-            return "an operator over a value of a type parameter bound to an enumeration, which one of the enumeration's own may answer";
-        (*types)[marked[k].v] = typed.at(name);
+        const std::string other = valueTyped(marked[k], p_.resolutions_.at(marked[k].v).type, typed.at(name), operands.count(marked[k].v) != 0, types);
+        if (!other.empty()) return other;
     }
     return std::string();
 }
@@ -6399,7 +6432,7 @@ const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, cons
         made = p.defPattern;
     } else if (why == nullptr && p.type != nullptr) {     // as the replay: the declared type under the binding, the value folded
         made = Parser::paramTypeIn(p, binding), *value = p.defValue;
-        if (p.defExpr != nullptr && !foldArg(p.defExpr, s.values, value)) why = "a value over the parameters before it the fold does not carry";
+        if (p.defExpr != nullptr && !foldArg(p.defExpr, s, value)) why = "a value over the parameters before it the fold does not carry";
     } else if (why == nullptr) {
         const TrialLeaf leaf(this, &s, p.defBegin, &p_.target_, &p_.lookup_);     // R5: `enable_if<X<T>::value>::type`, its value folded as a trial's
         s.leaf = &leaf;
@@ -10169,13 +10202,17 @@ bool Templates::deduceTemplateArguments(const TemplateDecl &decl,
 
 // [temp.arg.nontype]/1: a converted constant expression, which may not narrow. An 8-byte type is
 // left alone: the value's own signedness is not kept here.
-void Templates::checkNonTypeArgument(const Type *pt, long long v, std::size_t argPos) const {
-    if (!(pt->isInteger() && pt->tag().empty() && pt->size(p_.target_) < 8)) return;
+bool Templates::argumentFits(const Type *pt, long long v) const {
+    if (!(pt->isInteger() && pt->tag().empty() && pt->size(p_.target_) < 8)) return true;
     const int bits = pt->kind() == Kind::Bool ? 1 : 8 * pt->size(p_.target_);
     const bool sgn = pt->kind() != Kind::Bool && pt->isSigned(p_.target_);
     const long long lo = sgn ? -(1LL << (bits - 1)) : 0;
     const long long hi = sgn ? (1LL << (bits - 1)) - 1 : (1LL << bits) - 1;
-    if (v < lo || v > hi)
+    return v >= lo && v <= hi;
+}
+
+void Templates::checkNonTypeArgument(const Type *pt, long long v, std::size_t argPos) const {
+    if (!argumentFits(pt, v))
         p_.src_.fail(argPos, "the template argument is " + std::to_string(v) +
                           ", which cannot be narrowed to '" + pt->describe() + "'");
 }

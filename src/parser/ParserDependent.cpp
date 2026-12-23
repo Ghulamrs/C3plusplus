@@ -345,6 +345,12 @@ const DepExpr *Parser::depCast(const Type *to) {
     return depNode(n);
 }
 
+// `name` stands for one member of a value pack, bound by bindPatternMember in a read for the pack's length.
+bool Parser::packMemberNamed(const std::string &name) const {
+    const std::map<std::string, int>::const_iterator np = nonTypePatternParams_.find(name);
+    return np != nonTypePatternParams_.end() && np->second >= TypeTable::packMemberBase;
+}
+
 const DepExpr *Parser::depPrimary(bool angle) {
     (void)angle;
     const Token &tok = peek();
@@ -411,7 +417,7 @@ const DepExpr *Parser::depPrimary(bool angle) {
     }
     if (tok.kind == TokenKind::Ident) {
         const std::string &name = tok.text;
-        if (packs_.count(name) != 0) depRefuse(pos, "a parameter pack");
+        if (packs_.count(name) != 0 && !packMemberNamed(name)) depRefuse(pos, "a parameter pack");
         // A type parameter: `T(x)` is a cast, `T::count` the unresolved `sr T_ 5count`.
         if (boundTypeParams_.count(name) != 0) {
             const Type *t = lookup_.findTypedef(name);
