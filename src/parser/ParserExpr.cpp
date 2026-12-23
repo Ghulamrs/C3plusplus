@@ -2324,6 +2324,7 @@ ExprPtr Parser::primaryNode(Program *program) {
             }
 
             if (const EnumConst *e = lookup_.findClassEnum(name)) {
+                if (boundPastBase_.count(at_ - 1) == 0) checkScopeName(name, pos);
                 return enumeratorValue(*e);
             }
         }
@@ -2340,6 +2341,7 @@ ExprPtr Parser::primaryNode(Program *program) {
                 if (ExprPtr v = globalRef(name)) return v;
         }
         if (const EnumConst *e = lookup_.findEnum(name)) {
+            if (boundPastBase_.count(at_ - 1) == 0 && e == lookup_.findClassEnum(name)) checkScopeName(name, pos);
             return enumeratorValue(*e);
         }
         if (ExprPtr v = globalRef(name)) return v;

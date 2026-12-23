@@ -731,8 +731,17 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         r.enumerators = lookup_.enums_.size() - r.enumerators, r.functions = lookup_.functions_.size() - r.functions;
         r.typedefs = lookup_.typedefs_.size() - r.typedefs;
     };
+    std::size_t typesNoted = lookup_.typedefs_.size(), enumsNoted = lookup_.enums_.size();
+    const auto noteAccess = [&](const std::string &key) {     // one of this class's own, `tag::name`
+        if (tag.empty() || key.compare(0, tag.size() + 2, tag + "::") != 0 || key.find("::", tag.size() + 2) != std::string::npos) return;
+        if (access == Access::Public) lookup_.memberAccess_.erase(key);
+        else lookup_.memberAccess_[key] = access;
+    };
     while (!peek().is("}")) {
         if (peek().kind == TokenKind::End) src_.fail(pos, "unclosed '{'");
+        // The declaration just read had the access still in force: a label declares nothing.
+        for (; typesNoted < lookup_.typedefs_.size(); typesNoted++) noteAccess(lookup_.typedefs_[typesNoted].name);
+        for (; enumsNoted < lookup_.enums_.size(); enumsNoted++) noteAccess(lookup_.enums_[enumsNoted].name);
         if (log != nullptr) {
             logged();
             const std::size_t none = static_cast<std::size_t>(-1);
@@ -1540,6 +1549,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         }
         if (!heldBody) expect(";");
     }
+    for (; typesNoted < lookup_.typedefs_.size(); typesNoted++) noteAccess(lookup_.typedefs_[typesNoted].name);
+    for (; enumsNoted < lookup_.enums_.size(); enumsNoted++) noteAccess(lookup_.enums_[enumsNoted].name);
     logged();
     if (log != nullptr) logOutline(*log, at_, logFrom, ownHead), logNested(*log, logFrom);
     if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom;
@@ -2516,6 +2527,7 @@ const Type *Parser::unqualifiedSpecifiers(StorageClass *storage, Qualifiers *qua
             }
         }
         if (const Type *t = lookup_.findTypedef(peek().text)) {
+            if (localTypes_.count(peek().text) == 0 && boundPastBase_.count(at_) == 0 && t == lookup_.classScopeType(peek().text)) checkScopeName(peek().text, peek().pos);
             at_++;
             return memberTypeWalk(t);
         }

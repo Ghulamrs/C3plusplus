@@ -9668,6 +9668,8 @@ bool Templates::dataReached(const Type *base, const std::string &name) const {
     const std::string key = base->tag() + "::" + name;
     const Type *const t = p_.lookup_.hasTypeNamed(key) ? p_.lookup_.findTypedef(key) : nullptr;
     if (t != nullptr && t->enclosing() == base && t->nestedAccess() == Access::Private) return false;
+    const std::map<std::string, Access>::const_iterator own = p_.lookup_.memberAccess_.find(key);
+    if (own != p_.lookup_.memberAccess_.end() && own->second == Access::Private) return false;
     for (const Type::StaticMember &m : base->staticMembers()) if (m.name == name && m.access == Access::Private) return false;
     return true;
 }
