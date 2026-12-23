@@ -51,6 +51,10 @@ struct Local {
     int trailingParam = -1;
     // Whose length an array's initialiser gave: 1 an array written `[]`, 2 one a read's bound over a parameter left open.
     int sizedByInit = 0;
+    // cx-m87u: a read's const int local's initialiser as its expression, for a bound that names it; and the fewest elements the
+    // braces of an array with a bound over an expression need, a level at a time.
+    const DepExpr *worth = nullptr;
+    std::vector<long long> leastBounds;
     // A static or extern thread_local in a block, and whether a use goes through its wrapper.
     bool isThreadLocal = false;
     bool tlsViaWrapper = false;

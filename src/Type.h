@@ -206,7 +206,13 @@ public:
     // it and withConst carries it like any other length.
     static long long parameterBound(int index) { return -2 - static_cast<long long>(index); }
     int boundParam() const {
-        return kind_ == Kind::Array && length_ <= -2 ? static_cast<int>(-2 - length_) : -1;
+        return kind_ == Kind::Array && length_ <= -2 && length_ > expressionBound(0) ? static_cast<int>(-2 - length_) : -1;
+    }
+    // cx-m87u: a read's local `char a[N + 1]`, past every parameter's: -2 - 2^24 - the expression's place in TypeTable::bounds_.
+    static long long expressionBound(std::size_t at) { return -2 - (1LL << 24) - static_cast<long long>(at); }
+    bool boundIsExpression() const { return kind_ == Kind::Array && length_ <= expressionBound(0); }
+    std::size_t boundPlace() const {
+        return static_cast<std::size_t>(expressionBound(0) - length_);
     }
 
     // The expression a `Kind::DependentExpr` is `decltype` of, and whether it is spelled `Dt`.
@@ -679,6 +685,10 @@ public:
     const Type *referenceTo(const Type *t);
     const Type *rvalueReferenceTo(const Type *t);
     const Type *arrayOf(const Type *t, long long length);
+    // cx-m87u: the length of an array whose bound is `e`, its expression back, and whether any extent of `t` has one.
+    long long boundOver(const DepExpr *e);
+    const DepExpr *boundOf(const Type *t) const { return t->boundIsExpression() ? bounds_[t->boundPlace()] : nullptr; }
+    static bool overBound(const Type *t);
     const Type *functionType(const Type *returns,
                              std::vector<const Type *> params, bool variadic,
                              RefQual ref = RefQual::None, bool constThis = false);
@@ -729,6 +739,7 @@ private:
     std::vector<Type *> derived_;
     std::map<std::pair<int, std::size_t>, const Type *> packMembers_;
     std::vector<DepExpr *> exprs_;
+    std::vector<const DepExpr *> bounds_;
 };
 
 class Target {

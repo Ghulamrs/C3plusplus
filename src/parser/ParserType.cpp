@@ -2777,6 +2777,23 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
     while (!(peek().is("[") && peekAt(1).is("[")) && consume("[")) {
         if (consume("]")) { dims.push_back(-1); skipAttributes(); continue; }
         std::size_t dpos = peek().pos;
+        // cx-m87u: a block declaration's bound over the parameters is kept as its expression, which the binding folds.
+        if (boundsHere_ && !readLayout_ && boundAhead()) {
+            const bool over = dependentAhead(false);
+            const unsigned use = valueUse_;
+            syntax::NodeId node;
+            const long long n = constantExpression("an array length", nullptr, &node, types_.intType());
+            const DepExpr *const e = depFromSyntax(node, true);
+            if (e == nullptr && over) throw SubstitutionFailure("an array whose bound depends on a template parameter");
+            if (e != nullptr) valueUse_ = use;
+            else standInLost_ = true;
+            if (e == nullptr && n <= 0)
+                src_.fail(dpos, "an array length must be positive, not " + std::to_string(n));
+            dims.push_back(e != nullptr ? types_.boundOver(e) : n);
+            expect("]");
+            skipAttributes();
+            continue;
+        }
         // **`T (&)[N]` while a signature is read for deduction**: a bare name that
         // is a pattern non-type parameter is a reference to it, as in `V<N>`, and
         // what deduceOne binds from the argument's length.
@@ -2835,6 +2852,7 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
                            "2147483647 an object here is measured in");
         base = types_.arrayOf(base, dims[i]);
     }
+    if (boundsHere_ && types_.overBound(base)) blockBounds_.push_back(base);
     return base;
 }
 

@@ -570,6 +570,7 @@ void Parser::noteClosure(const MadeLambda &made, const std::string &name, int of
         }
         const Local *l = lookup_.findLocal(made.names[i]);
         const Type *held = made.types[i]->isReference() ? made.types[i]->referent() : made.types[i];
+        if (types_.overBound(held)) throw SubstitutionFailure("an array whose bound depends on a template parameter");
         const Type *source = l != nullptr && l->type->isReference() ? l->type->referent() : l != nullptr ? l->type : nullptr;
         // A class by reference, or by value: by its bytes, or by the copy constructor buildClosureObject calls (M3b.2).
         const Type *leaf = held;

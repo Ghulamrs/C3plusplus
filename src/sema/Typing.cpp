@@ -85,7 +85,9 @@ TypedId Typer::node(syntax::NodeId id) {
     // A declarator's written bounds come first among its parts (varBounds_), the initialiser's items after them.
     if (n.kind == syntax::Kind::Var && p_.declaredTypes_.count(id.v) != 0) {
         const auto b = p_.varBounds_.find(id.v);
-        expectBraces(id, TypeTable::id(p_.declaredTypes_.at(id.v)), b == p_.varBounds_.end() ? 0u : static_cast<std::uint32_t>(b->second));
+        const TypeId read = TypeTable::id(p_.declaredTypes_.at(id.v));     // a bound over an expression: the braces of the type it makes
+        expectBraces(id, declared.valid() && TypeTable::overBound(p_.types_.type(read)) ? declared : read,
+                     b == p_.varBounds_.end() ? 0u : static_cast<std::uint32_t>(b->second));
     }
     if (n.kind == syntax::Kind::Call) expectArguments(id);
     if (n.kind == syntax::Kind::Other && braced_.count(id.v) != 0) expectBraces(id, braced_.at(id.v));

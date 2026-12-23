@@ -119,7 +119,7 @@ Kept Parser::declarationBody() {
     if (sc == StorageTypedef) {
         typedefDeclared_ = !definesType(specStart);
         do {
-            Declared td = declarator(base);
+            Declared td = blockDeclarator(base, true);
             refuseThreadLocalHere(quals.isThreadLocal, td.pos);
             typedefFunctionSuffix(td);
             // [dcl.typedef]/2 lets a typedef-name be redeclared to the same type - the C idiom "typedef struct S S;" -
@@ -176,7 +176,7 @@ Kept Parser::declarationBody() {
     const Type *deducedSoFar = nullptr;
     do {
         const std::size_t varMark = syntaxTree_.size(), varLo = peek().pos;
-        Declared d = declarator(base);
+        Declared d = blockDeclarator(base, sc != StorageStatic);
         VarNote var(*this, varMark, varLo);     // after d, so that it is destroyed - and reads d - first
         var.d = &d;
         var.isVolatile = quals.isVolatile;
@@ -209,6 +209,10 @@ Kept Parser::declarationBody() {
             d.type = deduceAuto(d.type, d.name, d.pos);
             checkOneDeducedType(deducedSoFar, lastDeducedAuto_, d.name, d.pos);
         }
+        // cx-m87u: `char a[N + 1]`: of a class's objects or constexpr, the replay's.
+        const bool overValue = patternBody_ && types_.overBound(d.type);
+        if (overValue && (quals.isConstexpr || d.type->innermostElement()->unqualified()->isStructOrUnion()))
+            throw SubstitutionFailure("an array whose bound depends on a template parameter");
 
         // **A const object has to be initialised where it is declared**, and
         // this is asked before the branch below rather than after it.
@@ -493,7 +497,7 @@ Kept Parser::declarationBody() {
         // `int arr[] = {1, 2, 3}` and, [dcl.init.list], `int arr[]{1, 2, 3}` (1.27, 2026-10-21, review of
         // 1.25, item 3: the braces without the '=' left the array "incomplete").
         const bool openBound = d.type->isArray() && d.type->length() == -1 && !base->unqualified()->isArray();     // `[]` written here
-        bool sizedByInitialiser = d.type->isArray() && d.type->length() < 0 &&
+        bool sizedByInitialiser = d.type->isArray() && d.type->length() < 0 && !d.type->boundIsExpression() &&
                                   (peek().is("=") || atBracedInitialiser(d.name));
         // A read's `const_iterator i` over a class no pattern has made is held as its operands are.
         const bool heldLocal = patternBody_ && !d.type->isComplete() && dependentType(d.type);
@@ -569,6 +573,8 @@ Kept Parser::declarationBody() {
         int off = early ? declare(d.name, d.type, d.pos, quals.alignAs) : 0;
         std::size_t mine = locals_.size() - 1;
         Init in;
+        const Type *bracesAs = d.type;     // the type the initialiser is laid in
+        std::vector<long long> fewest;
         if (hasInit) {
             OverloadTarget hold(*this, d.type);
             if (parenInit) {
@@ -576,11 +582,17 @@ Kept Parser::declarationBody() {
             } else {
             consume("=");
             in = parseInitialiser();
-            if (d.type->isArray() && d.type->length() < 0)
+            if (overValue) {
+                bracesAs = bracesLaid(in, d.type, 0, &fewest);
+                if (bracesAs == nullptr || (openBound && fewest[0] == 0))
+                    throw SubstitutionFailure("an array whose bound depends on a template parameter");
+                if (openBound) d.type = types_.arrayOf(d.type->pointee(), fewest[0]);
+            } else if (d.type->isArray() && d.type->length() < 0) {
                 d.type = types_.arrayOf(d.type->pointee(),
                                         inferredLength(in, d.type->pointee(), d.pos));
             }
-        } else if (d.type->isArray() && d.type->length() < 0) {
+            }
+        } else if (d.type->isArray() && d.type->length() < 0 && !d.type->boundIsExpression()) {
             src_.fail(d.pos, "'" + d.name + "' has no length and no initialiser "
                              "to take one from");
         }
@@ -593,6 +605,9 @@ Kept Parser::declarationBody() {
         locals_[mine].isConst = d.type->isConst();
         locals_[mine].isRegister = (sc == StorageRegister);
         locals_[mine].sizedByInit = !sizedByInitialiser ? 0 : openBound ? 1 : 2;
+        locals_[mine].leastBounds = fewest;
+        if (patternBody_ && hasInit && locals_[mine].isConst && !quals.isVolatile && d.type->unqualified() == types_.get(Kind::Int))
+            locals_[mine].worth = depFromSyntax(syn(in.value), true);
         // A const local of a read initialised from a value-dependent name is one too: its constant is the stand-in (M8rev L2).
         locals_[mine].valueDependent = hasInit && locals_[mine].isConst && valueDependentRead(syn(in.value));
         // An initialiser to skip, or a destructor that would run on what was
@@ -633,7 +648,7 @@ Kept Parser::declarationBody() {
             const bool outerZero = blockZero_;
             blockZero_ = !quals.isConstexpr;
             std::vector<Effect> laid;
-            const ListBuilt made = emitRecordedInit(d.name, path, d.type, in, laid);
+            const ListBuilt made = emitRecordedInit(d.name, path, overValue ? bracesAs : d.type, in, laid);
             blockZero_ = outerZero;
             const Local *rl = lookup_.findLocal(d.name);
             if (made.members && rl != nullptr && listBySerial_.count(rl->serial) == 0) listBySerial_[rl->serial] = made;
@@ -873,6 +888,7 @@ Kept Parser::rangeForStatement() {
     expect(")");
 
     const Type *rt = range->type();
+    if (patternBody_ && types_.overBound(rt)) throw SubstitutionFailure("an array whose bound depends on a template parameter");
     const syntax::NodeId rs = range->syntax();     // `r.v`, `p->v` over a dependent object: a named object's member, an lvalue
     const bool namedMember = rs.valid() && syntaxTree_.node(rs).kind == syntax::Kind::Member && syntaxTree_.node(rs).count > 0 &&
                              (syntaxTree_.text(rs) == "->" || syntaxTree_.node(syntaxTree_.child(rs, 0)).kind == syntax::Kind::Name);

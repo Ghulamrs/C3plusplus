@@ -80,6 +80,7 @@ int Type::size(const Target &t) const {
     // operands overflowed for `static int a[600000000]` and the backend was
     // handed `.zero -1894967296`; the parser refuses it, so this only defines it.
     if (kind_ == Kind::Array) {
+        if (boundIsExpression() && dependentSize(true)) return 0;
         const long long total =
             length_ * static_cast<long long>(pointee_->size(t));
         return total > 2147483647LL ? 2147483647 : static_cast<int>(total);
@@ -112,7 +113,8 @@ std::string Type::parameterList() const {
 static std::string arrayDims(const Type *t) {
     std::string dims;
     for (; t->isArray(); t = t->pointee())
-        dims += "[" + (t->boundParam() >= 0
+        dims += "[" + (t->boundIsExpression() ? std::string("an expression")
+                           : t->boundParam() >= 0
                            ? "template parameter " + std::to_string(t->boundParam())
                            : std::to_string(t->length())) + "]";
     return dims;
@@ -419,6 +421,19 @@ const Type *TypeTable::arrayOf(const Type *t, long long length) {
             return d;
     adopt(new Type(Kind::Array, t, length));
     return derived_.back();
+}
+
+long long TypeTable::boundOver(const DepExpr *e) {
+    std::size_t at = 0;
+    while (at < bounds_.size() && bounds_[at] != e) at++;     // interned: one expression, one node
+    if (at == bounds_.size()) bounds_.push_back(e);
+    return Type::expressionBound(at);
+}
+
+bool TypeTable::overBound(const Type *t) {
+    for (; t != nullptr && t->isArray(); t = t->pointee())
+        if (t->boundIsExpression()) return true;
+    return false;
 }
 
 const Member *Type::findMember(const std::string &name) const {
