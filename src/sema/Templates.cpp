@@ -655,11 +655,11 @@ static bool foldBound(const std::vector<Token> &k, std::size_t *t, std::size_t e
 
 // Slice 3h: the read's DepExpr of an argument (`X<N + 1>`) folded under `values` as foldBound folds a bound's tokens. 4d: with
 // `wide`, a `bool` literal, `!`, `&&` `||` and a size or a static member through `wide`'s leaf; 3R-d: a comparison by the
-// evaluator's arithmetic (operands at or above 0 unless `wide`, where signedness cannot differ) and `?:`'s chosen arm.
+// evaluator's arithmetic (operands at or above 0: below it a `size_t` one wraps, `N - K > 0`) and `?:`'s chosen arm.
 static bool foldArg(const DepExpr *e, const std::vector<long long> &values, long long *out, const Templates::FoldLeaf *wide = nullptr) {
     long long a = 0, b = 0;
-    if (e->op == DepExpr::Literal)
-        return !e->floating && e->type != nullptr && (e->type->kind() == Kind::Int || (wide != nullptr && e->type->kind() == Kind::Bool)) &&
+    if (e->op == DepExpr::Literal)     // wide: a class's `size_t N` bound to 3 too, below int's end
+        return !e->floating && e->type != nullptr && (e->type->kind() == Kind::Int || (wide != nullptr && e->type->isInteger() && !e->type->isEnumeration() && e->value <= INT_MAX)) &&
                (*out = e->value) >= 0;
     if (wide != nullptr && (e->op == DepExpr::SizeofType || e->op == DepExpr::QualifiedParamName)) return wide->leaf(e, out);
     if (e->op == DepExpr::TemplateParam)
@@ -673,7 +673,7 @@ static bool foldArg(const DepExpr *e, const std::vector<long long> &values, long
     static const char *const tests[] = { "eq", "ne", "lt", "gt", "le", "ge" };
     static const Arith compare[] = { Arith::Eq, Arith::Ne, Arith::Lt, Arith::Gt, Arith::Le, Arith::Ge };
     for (std::size_t i = 0; i < sizeof tests / sizeof tests[0]; i++)
-        if (e->code == tests[i]) return (wide != nullptr || (a >= 0 && b >= 0)) && integerArith(compare[i], a, b, false, out) == ArithFault::None;
+        if (e->code == tests[i]) return a >= 0 && b >= 0 && integerArith(compare[i], a, b, false, out) == ArithFault::None;
     if (wide != nullptr && (e->code == "aa" || e->code == "oo")) return (*out = e->code == "aa" ? a && b : a || b), true;
     *out = e->code == "pl" ? a + b : e->code == "mi" ? a - b : e->code == "ml" ? a * b : e->code == "dv" ? a / b : a % b;
     return (e->code == "pl" || e->code == "mi" || e->code == "ml" || e->code == "dv" || e->code == "rm") && *out >= INT_MIN && *out <= INT_MAX;
