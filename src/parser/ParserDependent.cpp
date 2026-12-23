@@ -37,7 +37,8 @@ bool Parser::readStatic(std::size_t k) const {
     const Token &t = peekAt(k);
     const Type *c = classStack_.empty() ? nullptr : classStack_.back();
     return readLayout_ && patternOnly_ && t.kind == TokenKind::Ident && c != nullptr && c->isStructOrUnion() && !peekAt(k + 1).is("::") &&
-           !peekAt(k + 1).is("(") && lookup_.findLocal(t.text) == nullptr && c->findStaticMember(t.text) != nullptr;
+           !peekAt(k + 1).is("(") && lookup_.findLocal(t.text) == nullptr && lookup_.blockEnum(t.text) == nullptr &&
+           c->findStaticMember(t.text) != nullptr;
 }
 
 // 3R-f: the name `k` tokens ahead is a typedef of a dependent type in a layout read's `X<U>::v` - decay's `IsPtr<U>::value`.

@@ -380,6 +380,8 @@ const Parser::EnumConst *Lookup::findEnum(const std::string &name) const {
         auto bound = enumIndex_.find(name);
         if (bound != enumIndex_.end()) return &enums_[bound->second];
     }
+    if (blockEnums_ && !p_.classStack_.empty())     // a local class's own, in its body, before the block's around it
+        if (const EnumConst *e = enumInClass(p_.classStack_.back(), name)) return e;
     auto enumAt = [&](const std::string &key) {
         auto q = enumIndex_.find(key);
         if (q == enumIndex_.end()) return static_cast<const EnumConst *>(nullptr);
@@ -422,9 +424,39 @@ const Parser::EnumConst *Lookup::findClassEnum(const std::string &name) const {
     return nullptr;
 }
 
+const Parser::EnumConst *Lookup::blockEnum(const std::string &name, bool around) const {
+    if (!blockEnums_ || p_.absoluteLookup_) return nullptr;
+    const std::unordered_map<std::string, std::size_t>::const_iterator at = enumIndex_.find(p_.namespacePrefix() + name);
+    if (at == enumIndex_.end() || enums_[at->second].owner.empty()) return nullptr;
+    const EnumConst &e = enums_[at->second];
+    // The function `c`, or the class it is nested in, is local to; empty where it is not, or one of them declares the name.
+    const auto localTo = [&](const Type *c) -> std::string {
+        for (c = c->unqualified(); ; c = c->enclosing()->unqualified()) {
+            if (c->findMember(name) != nullptr || c->findStaticMember(name) != nullptr ||
+                findMemberOwner(c, name) != nullptr || enumInClass(c, name) != nullptr) return std::string();
+            if (c->enclosing() == nullptr) return c->localOwner();
+        }
+    };
+    std::string function = p_.currentFunction_;
+    if (!p_.classStack_.empty() && localTo(p_.classStack_.back()) != function) return nullptr;     // a local class's body being read
+    const Type *cls = p_.currentClass_;
+    while (e.owner.compare(0, function.size() + 1, function + "#") != 0) {     // out to the function around
+        function = around && cls != nullptr ? localTo(cls) : std::string();
+        if (function.empty()) return nullptr;
+        cls = nullptr;
+        for (std::size_t i = functions_.size(); i-- > 0 && cls == nullptr; )
+            if (functions_[i].symbol == function && !functions_[i].owner.empty()) cls = findGlobalTypedef(functions_[i].owner);
+    }
+    return &e;
+}
+
+// The nearest local of the name, unless an enumerator of a block inside its own hides it ([basic.scope.hiding]/1).
 const Parser::Local *Lookup::findLocal(const std::string &name) const {
-    for (std::size_t i = p_.locals_.size(); i-- > 0; )
-        if (p_.locals_[i].name == name) return &p_.locals_[i];
+    for (std::size_t i = p_.locals_.size(); i-- > 0; ) {
+        if (p_.locals_[i].name != name) continue;
+        const EnumConst *const e = blockEnum(name, false);
+        return e != nullptr && e->scope > p_.locals_[i].scope ? nullptr : &p_.locals_[i];
+    }
     return nullptr;
 }
 

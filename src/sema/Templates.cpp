@@ -1325,10 +1325,10 @@ std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
         return "a value-dependent name the binding does not fold, bound by name";
-    const std::string &name = st.text(id);     // a read's local enumeration declares one of the name: it may hide the class's ([basic.scope.hiding])
-    for (const EnumConst &c : p_.lookup_.enums_)
-        if (c.valueDependent && !c.owner.empty() && (c.name == name || (c.name.size() > name.size() + 2 && c.name.compare(c.name.size() - name.size() - 2, std::string::npos, "::" + name) == 0)))
-            return "a value-dependent name the binding does not fold, bound by name";
+    // cx-mend4: the read found a local enumeration's, which hides the class's of the name ([basic.scope.hiding]); the
+    // read's enumerators are gone with its layer, so the name itself carries it.
+    if (p_.blockConstants_.count(id.v) != 0)
+        return "a value-dependent name the binding does not fold, bound by name";
     // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
     std::string in = key;
     std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));

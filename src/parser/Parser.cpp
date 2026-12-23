@@ -473,7 +473,7 @@ Parser::FunctionState Parser::captureFunctionState() const {
     s.localTypes = localTypes_;
     s.localTypeUndo = localTypeUndo_;
     s.localTypeUndoStarts = localTypeUndoStarts_;
-    s.enumUndo = enumUndo_;
+    s.enumUndo = enumUndo_, s.scopeIds = scopeIds_;
     s.locals = locals_;
     s.fnVars = fnVars_;
     s.scopeStarts = scopeStarts_;
@@ -561,7 +561,7 @@ void Parser::restoreFunctionState(const FunctionState &s) {
     localTypes_ = s.localTypes;
     localTypeUndo_ = s.localTypeUndo;
     localTypeUndoStarts_ = s.localTypeUndoStarts;
-    enumUndo_ = s.enumUndo;
+    enumUndo_ = s.enumUndo, scopeIds_ = s.scopeIds;     // a nested body need not have closed its own scopes
     locals_ = s.locals;
     fnVars_ = s.fnVars;
     scopeStarts_ = s.scopeStarts;
@@ -921,6 +921,7 @@ int Parser::declare(const std::string &name, const Type *type, std::size_t pos,
     locals_.push_back(Local{ name, offset, type, false, std::string() });
     locals_.back().isParameter = inParams_;
     locals_.back().serial = ++localSerial_;
+    locals_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
     logFrame('d', type, alignAtLeast, offset, localSerial_, &name, inParams_, currentBlock());
     // The debug record describes the storage, which for a reference is the pointer it really is; DWARF names the reference.
     const Type *stored = type->isReference()
@@ -943,6 +944,7 @@ void Parser::declareStaticLocal(const std::string &name, const Type *type,
         if (locals_[i].name == name)
             src_.fail(pos, "'" + name + "' is declared twice in this block");
     locals_.push_back(Local{ name, 0, type, false, symbol });
+    locals_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
     fnVars_.push_back(::Local{ name, type, 0, false, symbol, currentBlock() });
 }
 
