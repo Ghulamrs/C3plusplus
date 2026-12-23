@@ -721,8 +721,8 @@ void Parser::topLevel(Program &program) {
             const bool dynamic = (dynamicScalar.value != nullptr || dynamicScalar.isList);
             GlobalSym made{ gname, symbol, d.type, objectIsConst,
                             sc != StorageExtern || hasInit || dynamic,
-                            hasInit || dynamic, constantKnown, constantValue };
-            made.isConstantDouble = constantDoubleKnown;
+                            hasInit || dynamic, constantKnown && !quals.isVolatile, constantValue };
+            made.isConstantDouble = constantDoubleKnown && !quals.isVolatile;
             made.constantDouble = constantDoubleValue;
             made.isVolatile = quals.isVolatile;
             if (registered) lookup_.globals_[early] = made;
