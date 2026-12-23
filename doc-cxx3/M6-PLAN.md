@@ -6414,3 +6414,15 @@ no longer emits two duration_cast specializations nothing calls (clang emits nei
 Owed: a base's private static data member, or one two bases declare; a private member's qualified name; a path through a
 private base; an unnamed enumeration's 0 to a pointer; a dependent base's name bound at the definition; an array bound that
 is an expression; w108's list stands.
+
+**2026-12-24 - cx/w110 landed (cx stream): M8.6 rounds 43-45, suite bodies replayed under -templates=subst 632 -> 596 on
+all three targets**
+
+Round 43: a class by value: `T r(a); return r;`, `return T();`, an element assigned. Round 44: a body's own unnamed enumeration
+under the binding. Round 45: `.*` and `->*` over a dependent operand made, which w109 left to the replay. Reasons 232 -> 225.
+
+Repair, in both modes: `char c{N}` over a folded static that does not fit is refused as narrowing.
+
+cxw110g 42/0 at fb4c7c1c, no difference in ordinary output to name.
+Owed: assigning a class with a const member; `T r; return r;` with a deleted or private copy or a deleted move; `return T();`
+with a private defaulted copy or only `Y(Y &)`; w109's list stands.
