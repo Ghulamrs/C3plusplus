@@ -845,8 +845,8 @@ public:
         readBody_[start] = body, readFrames_[start] = steps;
     }
     void closureDeclared(const Type *read, Type *made, std::size_t at, std::size_t pos, bool constThis, const Type *call, const Substituted &s);
-    std::set<std::size_t> specRead_;     // by `at`: the read wrote `throw(T...)`, which on the hosts no Function carries
     std::set<std::size_t> standInRead_;     // by `at`, cx-m87m: the read folded a stand-in into a type it keeps no node of (standInLost_)
+    std::set<std::size_t> specRead_;     // by `at`: the read wrote `throw(T...)`, which on the hosts no Function carries
     void memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed);     // slice 3b: frame, shell
     // A replayed body's start where the bodies replayed before it in one call had counted a call that may throw (mayThrow_).
     std::set<std::size_t> throwsBefore_;

@@ -12205,6 +12205,20 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
             under.values[id.v] = static_cast<std::size_t>(p_.lookup_.enums_[en->second].value + 2147483648LL);
             continue;
         }
+        // cx-m87m: `B::k`: the made class's own enumerator, or a nested class's, by the read's name for it
+        const std::unordered_map<std::uint32_t, std::string>::const_iterator whole = p_.qualifiedConstants_.find(id.v);
+        const EnumConst *classConstant = nullptr;
+        for (std::size_t i = 0; whole != p_.qualifiedConstants_.end() && classConstant == nullptr && i < s.from.size() && i < s.to.size(); i++) {
+            if (s.to[i] == nullptr || !s.to[i]->isStructOrUnion() || !s.from[i]->isStructOrUnion()) continue;
+            const std::string &tag = s.from[i]->tag();
+            if (whole->second.compare(0, tag.size() + 2, tag + "::") != 0) continue;
+            const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(s.to[i]->tag() + whole->second.substr(tag.size()));
+            if (e != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[e->second].valueDependent) classConstant = &p_.lookup_.enums_[e->second];
+        }
+        if (classConstant != nullptr) {
+            under.values[id.v] = static_cast<std::size_t>(classConstant->value + 2147483648LL);
+            continue;
+        }
         const std::map<std::string, long long>::const_iterator q = n.kind == syntax::Kind::Name ? named.find(st.text(id)) : named.end();
         if (q == named.end()) return staticWhy_[std::string("a dependent ") + syntax::kindName(n.kind) + " '" + st.text(id).substr(0, 40) + "'"]++, false;
         under.values[id.v] = static_cast<std::size_t>(q->second + 2147483648LL);
@@ -12236,20 +12250,6 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
     // Another static data member's initialiser, or typedefLate's typedef: staticsFromRead reads each after this one, in order.
     const auto laterInOrder = [&](std::size_t t) {
         const std::map<std::size_t, std::vector<std::pair<std::string, const Type *> > >::const_iterator tds = readTypedefs_.find(start);
-        // cx-m87m: `B::k`: the made class's own enumerator, or a nested class's, by the read's name for it
-        const std::unordered_map<std::uint32_t, std::string>::const_iterator whole = p_.qualifiedConstants_.find(id.v);
-        const EnumConst *classConstant = nullptr;
-        for (std::size_t i = 0; whole != p_.qualifiedConstants_.end() && classConstant == nullptr && i < s.from.size() && i < s.to.size(); i++) {
-            if (s.to[i] == nullptr || !s.to[i]->isStructOrUnion() || !s.from[i]->isStructOrUnion()) continue;
-            const std::string &tag = s.from[i]->tag();
-            if (whole->second.compare(0, tag.size() + 2, tag + "::") != 0) continue;
-            const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(s.to[i]->tag() + whole->second.substr(tag.size()));
-            if (e != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[e->second].valueDependent) classConstant = &p_.lookup_.enums_[e->second];
-        }
-        if (classConstant != nullptr) {
-            under.values[id.v] = static_cast<std::size_t>(classConstant->value + 2147483648LL);
-            continue;
-        }
         for (std::size_t k = 0; tds != readTypedefs_.end() && k < tds->second.size(); k++)
             if (typedefLate(start, s, tds->second[k]) == t) return true;
         const MemberRecord *in = nullptr;     // 3R-l step 6: the record holding `t`; a non-constexpr static's `= v` sets its end
@@ -13126,6 +13126,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         if (n.second->tag() == body.tag && p_.closureRead_.count(n.first->tag()) != 0) shapedClosure_ = n.first;
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
+    if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
     if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
@@ -13157,7 +13158,6 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     sizesUnder(read->second, body.tag == cls.key ? madeOwner : nullptr, &s);
     needing_ = outerNeeding;
     // the class's value pack counted, `sizeof...(Ns)`, where the definition names it as the class does (Typer::boundCount's place)
-    if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
     if (named == readOutParams_.end() || named->second.empty()) valuePacksSized(p_.syntaxTree_, read->second, cls, &s.packSizes);
     bool valued = false;
     for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
