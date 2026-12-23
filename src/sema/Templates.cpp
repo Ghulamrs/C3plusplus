@@ -506,7 +506,7 @@ bool Templates::patternArgs(const Substituted &s, std::vector<TemplateArg> *args
             const Substitution r = substituteIn(s, a.type, Pattern, nullptr, pos);
             if (!r.carried()) return false;
             a.type = r.type;
-        } else if (!argUnder(s, &a, false, nullptr, pos)) {
+        } else if (!argUnder(s, &a, recordWritten_, nullptr, pos)) {
             const DepExpr *e = a.isType || a.isPack || !a.dependentValue ? nullptr : exprPattern(s, a.expr, pos);
             if (e == nullptr) return false;
             a.expr = e;
@@ -7097,7 +7097,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 Parser::StorageClass sc;
                 Parser::Qualifiers quals;
                 const Type *base = p_.specifiers(&sc, &quals);
-                p_.declarator(base, true);
+                const Type *aliased = p_.declarator(base, true).type;
+                if (substitute_ && outermost) readAlias_[decl.aliasAt] = aliased;     // its uses' (aliasUnder)
             } else {
                 // The class over its own parameters, under a tag of this read alone; `C<T>` finds it while the read lasts.
                 const Packs packs = arity_ != nullptr ? *arity_ : Packs(params.size());
@@ -10902,6 +10903,44 @@ bool Templates::overReadLocal(const std::vector<TemplateArg> &args) const {
     return false;
 }
 
+// An alias's kept type every part of which the kernel walks: no array of no kept bound (`T[N + 1]`, `T[]`), no pointer to member.
+static bool aliasWalked(const Type *t, int depth = 0) {
+    for (; t != nullptr && depth < 64; depth++) {
+        if (t->unqualified() != t) { t = t->unqualified(); continue; }
+        if (t->isArray() && t->boundParam() < 0 && t->length() < 0) return false;
+        if (t->isFunction()) {
+            for (const Type *q : t->params())
+                if (!aliasWalked(q, depth + 1)) return false;
+            t = t->returns();
+            continue;
+        }
+        if (!t->isPointer() && !t->isReference() && !t->isArray()) return !partsUnwalked(t);
+        t = t->isReference() ? t->referent() : t->pointee();
+    }
+    return false;
+}
+
+// cx-m87k: an alias template's id from the alias's own read, the use's arguments substituted into its type; null where the read
+// kept none or the kernel does not carry it, and the type-id is read again. In a pattern, type arguments alone (the rest: replayed).
+const Type *Templates::aliasUnder(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                  const std::vector<TemplateArg> &args, const Packs &packs, std::size_t pos) {
+    const std::map<std::size_t, const Type *>::const_iterator read = readAlias_.find(decl.aliasAt);
+    if (!substitute_ || read == readAlias_.end() || !aliasWalked(read->second)) return nullptr;
+    const bool over = p_.patternOnly_ && p_.dependentArgs(args);
+    for (const TemplateArg &a : args)
+        if (over && (!a.isType || a.isPack || a.isTemplate)) return nullptr;
+    Substituted s;
+    if (trialSubstituted(decl, binding, values, packs, &s) != nullptr) return nullptr;
+    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);
+    s.leaf = &leaf;
+    const bool was = recordWritten_;
+    recordWritten_ = true;     // `Arr<T, 3>`: a value written in the type-id is kept
+    const Substitution r = over ? substitute(s, read->second, Pattern) : substitute(s, read->second, At{ pos });
+    recordWritten_ = was;
+    if (!r.carried() || r.type == nullptr || (!over && p_.dependentType(r.type))) return nullptr;
+    return r.type;
+}
+
 const Type *Templates::instantiateClass(const TemplateDecl &decl, std::size_t pos) {
     // Before the arguments are read: `A<A<A<...>>>` instantiates from the inside out, through here.
     const Parser::Nesting deep(&p_, pos, "template instantiation");
@@ -10913,6 +10952,7 @@ const Type *Templates::instantiateClass(const TemplateDecl &decl, std::size_t po
 
     // [temp.alias]/2: an alias template's id is its type-id with the arguments substituted.
     if (decl.isAlias) {
+        if (const Type *read = aliasUnder(decl, binding, values, args, packs, pos)) return read;
         const std::size_t resume = p_.at_;
         std::vector<Shadow> undo;
         struct Unbind {
