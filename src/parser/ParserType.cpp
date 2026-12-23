@@ -67,7 +67,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     // The member's name: the identifier at depth 0 immediately before
     // the parameter list's '(' - the return type's own '<...>' is nested.
     std::string mname;
-    int depth = 0;
+    int depth = 0, inner = 0;     // inner: the brackets among them, in which `>` is the operator ([temp.names]/3)
     for (std::size_t i = at_; i + 1 < tokens_.size(); i++) {
         const Token &t = tokens_[i];
         // **An operator's name is not one token**, and it is spelled
@@ -85,8 +85,8 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
         }
         if (depth == 0 && t.is("(")) break;
         if (depth == 0 && t.is(";")) break;
-        if (t.is("<") || t.is("(") || t.is("[")) depth++;
-        else if (t.is(">") || t.is(")") || t.is("]")) depth--;
+        if (t.is("(") || t.is("[") || t.is(")") || t.is("]")) { const int by = t.is("(") || t.is("[") ? 1 : -1; depth += by; inner += by; }
+        else if (inner == 0 && t.kind == TokenKind::Punct) depth += t.is("<") ? 1 : t.is(">") ? -1 : t.is(">>") ? -2 : 0;
         else if (depth == 0 && t.kind == TokenKind::Ident) mname = t.text;
     }
     if (mname.empty())
