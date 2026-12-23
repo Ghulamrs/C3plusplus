@@ -332,7 +332,7 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
     Qualifiers quals;
     const Type *base = specifiers(&sc, &quals);
     Declared d = declarator(base);
-    patternPlain_ = sc == StorageNone && !quals.isConstexpr && !quals.isInline && !quals.isThreadLocal && quals.alignAs == 0;
+    patternPlain_ = sc == StorageNone && !quals.isConstexpr && !quals.isInline && !quals.isThreadLocal && quals.alignAs == 0, patternAt_ = d.pos;
     // `R C::f(Row)`, `T Box<T>::sum(const Box &)`: past the qualifier the parameters are read in C's scope ([basic.lookup.unqual]/8).
     if (signatureClass_ == nullptr && !d.qualifier.empty())
         if (const Type *c = lookup_.findTypedef(d.qualifier) ? lookup_.findTypedef(d.qualifier) : lookup_.findTypedef(d.qualifier.substr(0, d.qualifier.rfind("::"))))
@@ -697,6 +697,7 @@ bool Parser::templateDeclaration() {
         ool.hasInit = sawInit || constructs;
         ool.pos = tokens_[decl.afterParams].pos;
         if (ool.isData && sawInit && tmpl_.substitute_) dataInitRead(decl.params, decl.afterParams, at_, &ool);
+        if (ool.isData && tmpl_.substitute_) dataBuildRead(decl.params, decl.afterParams, at_, &ool);
         ool.outer = decl.params;
         ool.type = ool.isData && patternPlain_ ? fnPattern : nullptr;
         ool.ownArguments = of->templateArgs().size() == decl.params.size();

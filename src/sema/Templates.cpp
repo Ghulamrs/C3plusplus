@@ -10224,18 +10224,101 @@ bool Templates::dataFolded(const DataScope &d, const Type *t, std::vector<DataVa
         out->push_back(v);
         return true;
     }
+    const Type *const item = o.braced && t->isArray() ? t->innermostElement()->unqualified() : t->unqualified();
     for (std::size_t k = 0; k < o.init.size(); k++) {
         DataValue v;
         if (!dataFold(d, o.init[k], &v)) return false;
-        // [dcl.enum]/4, /5: only an unscoped enumeration converts, to no other enumeration; an item of a list is the replay's to check
-        if (v.type->isEnumeration() && (o.braced || v.type->isScopedEnumeration() || t->unqualified()->isEnumeration())) return false;
+        // [dcl.enum]/4, /5: only an unscoped enumeration converts, to no other enumeration; an item of a list is the replay's to check,
+        // but for a value of the object's own enumeration, or of the array's element's (cx-m87w), which converts to nothing.
+        if (v.type->isEnumeration() && v.type != item && (o.braced || v.type->isScopedEnumeration() || t->unqualified()->isEnumeration())) return false;
         out->push_back(v);
     }
     if (o.braced) return !out->empty();
     if (out->size() != 1) return false;
     const DataValue &v = out->front();
     if (t->unqualified()->isPointer()) return o.init[0]->op == DepExpr::Literal && v.v == 0 && v.type->kind() == Kind::Int;
-    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !t->unqualified()->isEnumeration() && !v.type->isFloating());
+    if (t->unqualified()->isEnumeration()) return v.type == item;
+    return t->unqualified()->isFloating() || (t->unqualified()->isInteger() && !v.type->isFloating());
+}
+
+// cx-m87w: a member of a class whose definition's initialiser its pattern's read kept (dataBuildRead): built by the constructor its
+// numbers choose, or from an `X()` whose X is, under the binding, that very class; one with no constructor from `X()` alone.
+bool Templates::dataBuilt(const DataScope &d, const Type *t, const Type **temporary) const {
+    const TemplateDecl::OutOfLine::Build &b = d.o->build;
+    *temporary = nullptr;
+    if (!b.read || !t->unqualified()->isStructOrUnion() || !t->isComplete()) return false;
+    const bool constructed = p_.hasConstructors(t->unqualified()->tag());
+    if (b.named.empty()) return constructed;
+    DataName is;
+    const std::map<int, DataName>::const_iterator hidden = d.hidden.find(b.param);
+    if (b.param < 0) {
+        if (!dataNamed(d, b.named, &is)) return false;
+    } else if (hidden != d.hidden.end()) {
+        is = hidden->second;
+    } else {
+        for (std::size_t k = 0; k < d.s.from.size(); k++)
+            if (d.s.from[k] == p_.types_.templateParam(b.param)) is.named = d.s.to[k];
+    }
+    if (is.named == nullptr || is.named->unqualified() != t->unqualified()) return false;
+    *temporary = is.named;
+    return constructed || b.args.empty();
+}
+
+// Two initialisers' syntax alike: each node's kind, spelling and place, and the constructor recorded for a temporary.
+bool Templates::sameWritten(syntax::NodeId a, syntax::NodeId b) const {
+    if (!a.valid() || !b.valid()) return a.valid() == b.valid();
+    const syntax::Node &x = p_.syntaxTree_.node(a), &y = p_.syntaxTree_.node(b);
+    if (x.kind != y.kind || x.loc != y.loc || x.count != y.count || p_.syntaxTree_.text(a) != p_.syntaxTree_.text(b)) return false;
+    const auto s = p_.temporaryBuilt_.find(a.v), t = p_.temporaryBuilt_.find(b.v), none = p_.temporaryBuilt_.end();
+    if ((s == none) != (t == none)) return false;
+    if (s != none && (s->second.symbol != t->second.symbol || s->second.zeroFirst != t->second.zeroFirst)) return false;
+    for (std::uint32_t i = 0; i < x.count; i++)
+        if (!sameWritten(p_.syntaxTree_.child(a, i), p_.syntaxTree_.child(b, i))) return false;
+    return true;
+}
+
+static std::string dataApart(const Global &replay, const Global &made);
+
+// cx-m87w: `sm` of the class `tag` defined from its written initialiser. Under -check=templates, after the one its replay left, held
+// against it and taken back out: the object, the init function's step with its guard and its `var`, and the constructor and the
+// destructor's registration; answers what is apart, "" if nothing.
+std::string Templates::defineData(const Type::StaticMember &sm, const std::string &tag, const TemplateDecl::OutOfLine::Build &written, const Type *temporary) {
+    Program &unit = *p_.current_;
+    const std::string &symbol = sm.symbol;
+    Parser::Declared declared(sm.name, sm.type, written.pos, 0, tag);
+    Parser::MadeBuild b;
+    b.written = written, b.temporary = temporary;
+    if (!checkBodies_) return p_.defineBuilt(declared, unit, b), std::string();
+    std::vector<Global> &globals = unit.module.data.globals;
+    std::size_t at = globals.size(), init = p_.dynInits_.size();
+    while (at-- > 0 && globals[at].symbol != symbol) {}
+    while (init-- > 0 && p_.dynInits_[init].symbol != symbol) {}
+    if (at >= globals.size() || init >= p_.dynInits_.size()) return "no replayed definition beside it";
+    const Global replayed = globals[at];
+    const Parser::DynamicInit was = p_.dynInits_[init];
+    const Parser::StaticGuard guard = p_.staticGuards_[symbol];
+    p_.staticGuards_.erase(symbol);
+    globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(at));
+    const std::size_t had = globals.size(), functions = unit.functions.size(), steps = p_.dynInit_.size();
+    const std::size_t inits = p_.dynInits_.size(), guards = p_.dynInitGuards_.size();
+    const int frame = p_.dynInitFrame_;
+    p_.defineBuilt(declared, unit, b);
+    std::string apart = dataApart(replayed, globals.back());
+    const Parser::StaticGuard &made = p_.staticGuards_[symbol];
+    if (apart.empty() && (p_.dynInits_.size() != inits + 1 || p_.dynInits_.back().statements != was.statements)) apart = "its initialisation's steps";
+    if (apart.empty() && !sameWritten(was.var, p_.dynInits_.back().var)) apart = "its initialiser as written";
+    if (apart.empty() && (made.ctor != guard.ctor || made.ctorSig != guard.ctorSig || made.built != guard.built || made.copied != guard.copied ||
+                          made.defaulted != guard.defaulted || made.zeroed != guard.zeroed)) apart = "its constructor";
+    if (apart.empty() && (made.registered != guard.registered || made.helper != guard.helper)) apart = "its destructor's registration";
+    globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(had), globals.end());
+    globals.insert(globals.begin() + static_cast<std::ptrdiff_t>(at), replayed);
+    while (unit.functions.size() > functions) unit.functions.pop_back();
+    while (p_.dynInit_.size() > steps) p_.dynInit_.pop_back();
+    while (p_.dynInits_.size() > inits) p_.dynInits_.pop_back();
+    p_.dynInitGuards_.resize(guards);
+    p_.dynInitFrame_ = frame;
+    p_.staticGuards_[symbol] = guard;
+    return apart;
 }
 
 // `X Tag<P..>::n = init;`, from what its declaration's read holds: X over the definition's own parameters, bound by position,
@@ -10247,7 +10330,7 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
         return "a static member that is constexpr, a reference or thread-local";
     const Type *cls = sm->type;
     while (cls->isArray()) cls = cls->pointee();
-    if (cls->isStructOrUnion() && (cls->tag().empty() || p_.hasConstructors(cls->tag()))) return "a static member of a class with constructors";
+    if (cls->isStructOrUnion() && (cls->tag().empty() || (p_.hasConstructors(cls->tag()) && (!o.build.read || sm->type->isArray())))) return "a static member of a class with constructors";
     if (!o.ownArguments || o.outer.size() != sp.params.size() || sp.binding.size() != sp.params.size()) return "a qualifier other than the template's own parameters";
     if (o.type == nullptr) return "a definition with a storage class or constexpr";
     for (std::size_t q = 0; q < sp.params.size(); q++)
@@ -10261,9 +10344,15 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
         if (hidden != d.hidden.end() && (hidden->second.v.type == nullptr || hidden->second.v.v <= 0)) return "a bound a member of the class hides";
         written = p_.types_.arrayOf(written->pointee(), hidden != d.hidden.end() ? hidden->second.v.v : s.values[bound]);
     }
+    if (written->isArray() && written->length() == -1 && !o.boundNamed.empty()) {     // `[Count]`, which its read passed over: the class's own
+        DataName is;
+        if (!dataNamed(dataScope(sp, o, owner), o.boundNamed, &is) || is.v.type == nullptr || is.v.type->isScopedEnumeration() || is.v.v <= 0)
+            return "a bound the class does not fold";
+        written = p_.types_.arrayOf(written->pointee(), is.v.v);
+    }
     if (substitute(s, written).type != sm->type) return "a written type the binding does not make the member's";
     if (!o.hasInit) return std::string();
-    return o.init.empty() ? "an initialiser the declaration's read does not hold" : std::string();
+    return o.init.empty() && !o.build.read ? "an initialiser the declaration's read does not hold" : std::string();
 }
 
 // What a made static data definition holds apart from the replay's, "" if nothing.
@@ -10389,6 +10478,7 @@ void Templates::instantiatePending() {
             std::map<std::size_t, std::vector<FrameEvent> > memberFrames;     // a covered member body's replayed steps, by its start
             std::set<std::size_t> madeData;     // cx-m86p: a data definition made, by its outOfLine index
             std::map<std::size_t, std::vector<DataValue> > madeValue;     // cx-m86q: of those, an initialiser folded from the pattern's read
+            std::map<std::size_t, const Type *> madeBuild;     // cx-m87w: and one built from its written initialiser, with its `X()`'s class
             const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(specializations_[i].key);
             if (specializations_[i].isClass && substitute_) {
                 for (std::size_t b = 0; b < now.size(); b++) {
@@ -10416,7 +10506,15 @@ void Templates::instantiatePending() {
                     // cx-m86q: the initialiser the pattern read, folded under the class door's binding; any other replays.
                     const Type *in = p_.lookup_.findTypedef(tag), *t = in->findStaticMember(o.member)->type;
                     std::vector<DataValue> values;
-                    if (o.hasInit && !dataFolded(dataScope(specializations_[i], o, in), t, &values)) continue;
+                    const DataScope scope = dataScope(specializations_[i], o, in);
+                    const Type *temporary = nullptr;
+                    if (dataBuilt(scope, t, &temporary)) {
+                        madeData.insert(outsideNow[k]);
+                        madeBuild[outsideNow[k]] = temporary;
+                        continue;
+                    }
+                    if (t->unqualified()->isStructOrUnion() && p_.hasConstructors(t->unqualified()->tag())) continue;
+                    if (o.hasInit && !dataFolded(scope, t, &values)) continue;
                     madeData.insert(outsideNow[k]);
                     if (o.hasInit) madeValue[outsideNow[k]] = values;
                 }
@@ -10510,7 +10608,16 @@ void Templates::instantiatePending() {
                         if (renamed) bindAs(sp.params);
                     }
                     // A data definition made: the class door's member type, defined by the path a replay reaches.
-                    if (made) {
+                    const std::map<std::size_t, const Type *>::const_iterator built = madeBuild.find(outsideNow[k]);
+                    if (built != madeBuild.end()) {     // copies: a constructor's defaults may make a class and grow these tables
+                        const std::string tag = sp.key + (o.nested.empty() ? "" : "::" + o.nested);
+                        const Type::StaticMember sm = *p_.lookup_.findTypedef(tag)->findStaticMember(o.member);
+                        const std::string apart = defineData(sm, tag, o.build, built->second);
+                        if (!checkBodies_) continue;
+                        memberCensus_[apart.empty() ? "checked: a static data member's definition, equal to the replay's"
+                                                    : "checked: a static data member's definition, apart: " + apart]++;
+                        if (!apart.empty()) builtFailed_.push_back(tag + "::" + sm.name + ": a made data definition apart from the replay's: " + apart);
+                    } else if (made) {
                         const std::string tag = sp.key + (o.nested.empty() ? "" : "::" + o.nested);
                         const Type::StaticMember *sm = p_.lookup_.findTypedef(tag)->findStaticMember(o.member);
                         std::vector<Global> &globals = p_.current_->module.data.globals;

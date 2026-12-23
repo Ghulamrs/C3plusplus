@@ -2096,7 +2096,7 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
             const std::string helper = target_.microsoftNames()
                 ? linkage_.atexitHelperName(s->symbol + "@") : std::string();
             dynamicInitialise(m, s->symbol, helper, owner->isSpecialization());
-            expect(";");
+            if (tokens) expect(";");
             // Not isConst whatever the member says: the constructor writes it.
             program.module.data.globals.push_back(Global{ full, s->symbol, s->type,
                                               std::vector<GlobalPiece>(), false,

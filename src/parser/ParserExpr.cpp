@@ -1099,18 +1099,7 @@ ExprPtr Parser::primary(Program *program) {
     ExprPtr r = primaryNode(program);
     if (!r || r->syntax().valid()) return r;
     const Token &first = tokens_[start];
-    if (first.kind == TokenKind::Num) {
-        std::string text = !first.spelling.empty() ? first.spelling : std::to_string(first.value);
-        if (first.spelling.empty() && first.isFloat) {
-            char buf[40];
-            std::snprintf(buf, sizeof buf, "%.17g", static_cast<double>(first.dvalue));
-            text = buf;
-        }
-        r = note(std::move(r), first.isFloat ? syntax::Kind::FloatLit
-                               : first.isChar ? syntax::Kind::CharLit : syntax::Kind::IntLit, text, pos);
-        literalTokens_[r->syntax().v] = LiteralRead{ first, true };
-        return r;
-    }
+    if (first.kind == TokenKind::Num) return noteNumber(std::move(r), first);
     if (first.kind == TokenKind::Str) {
         r = note(std::move(r), syntax::Kind::StringLit, first.text, pos);
         noteValue(r.get());

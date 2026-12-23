@@ -110,7 +110,11 @@ ExprPtr Parser::classTemporary(const Type *cls, std::size_t pos) {
     }
     if (!builtArgs) parseArguments(args);
     if (patternBody_ && dependentType(cls)) return zeroOf(cls);
+    return classTemporaryOf(cls, std::move(args), pos);
+}
 
+ExprPtr Parser::classTemporaryOf(const Type *cls, std::vector<ExprPtr> args, std::size_t pos) {
+    const Type *plain = cls->unqualified();
     const std::string key = constructorKey(plain->tag());
     buildBracedArguments(key, args, pos);
     if (hasConstructors(plain->tag()))

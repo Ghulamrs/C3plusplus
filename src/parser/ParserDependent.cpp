@@ -370,16 +370,68 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id, bool bound) {
 
 // cx-m87p: a plain name of a static data definition's initialiser, by name; and what it means where the definition is written, a
 // complete type or an enumerator, kept for a class that declares none (Templates::dataNamed).
-const DepExpr *Parser::dataName(const std::string &name) {
+void Parser::noteOutside(const std::string &name, std::map<std::string, TemplateDecl::OutOfLine::Outside> *into) {
     const Type *const t = lookup_.findTypedef(name);
     const EnumConst *const e = lookup_.findEnum(name);
     const bool other = lookup_.findGlobal(name) != nullptr || findTemplate(name) != tmpl_.templates_.end() || tmpl_.fnTemplates_.count(name) != 0 ||
                        lookup_.overloadsOf(lookup_.qualifyForLookup(name, &sema::Lookup::hasFunctionNamed)) != nullptr;
     const bool type = t != nullptr && !dependentType(t) && t->isComplete() && !t->isFunction();
     const bool value = e != nullptr && !e->valueDependent && (e->type != nullptr || (e->value >= INT_MIN && e->value <= INT_MAX));
-    if (!other && type && e == nullptr) (*dataNames_)[name] = TemplateDecl::OutOfLine::Outside{ true, t, 0 };
+    if (!other && type && e == nullptr) (*into)[name] = TemplateDecl::OutOfLine::Outside{ true, t, 0 };
     if (!other && value && t == nullptr)
-        (*dataNames_)[name] = TemplateDecl::OutOfLine::Outside{ false, e->type != nullptr ? e->type->unqualified() : types_.get(Kind::Int), e->value };
+        (*into)[name] = TemplateDecl::OutOfLine::Outside{ false, e->type != nullptr ? e->type->unqualified() : types_.get(Kind::Int), e->value };
+}
+
+// cx-m87w: how the static data member defined in [from, end) is initialised, kept where defineBuilt can build a class's with no
+// token - `(1, 2)`, `= 1`, `= X()`, `= X(1)` or nothing, each argument a number - and an array's bound where it is one name.
+void Parser::dataBuildRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o) {
+    std::size_t k = from + 1;
+    while (k + 1 < end && !(tokens_[k].text == o->member && tokens_[k - 1].is("::") &&
+                            (tokens_[k + 1].is("=") || tokens_[k + 1].is("(") || tokens_[k + 1].is(";") || tokens_[k + 1].is("[")))) k++;
+    if (k + 1 >= end || !tokens_[end - 1].is(";")) return;
+    int param = -1;
+    const auto parameter = [&](const std::string &name) {
+        param = -1;
+        for (std::size_t i = 0; i < params.size(); i++) if (params[i].name == name) param = static_cast<int>(i);
+        return param >= 0;
+    };
+    if (tokens_[k + 1].is("[")) {
+        const Token &bound = tokens_[k + 2];
+        if (bound.kind != TokenKind::Ident || !tokens_[k + 3].is("]") || tokens_[k + 4].is("[") || parameter(bound.text)) return;
+        o->boundNamed = bound.text;
+        noteOutside(bound.text, &o->outside);
+        return;
+    }
+    TemplateDecl::OutOfLine::Build b;
+    b.pos = patternAt_;
+    b.copied = tokens_[k + 1].is("=");
+    b.written = b.copied || tokens_[k + 1].is("(");
+    std::size_t at = k + 2;
+    if (b.copied && tokens_[at].kind == TokenKind::Ident) {
+        if (!tokens_[at + 1].is("(")) return;
+        b.named = tokens_[at].text, b.at = tokens_[at].pos, b.open = tokens_[at + 1].pos;
+        if (parameter(b.named) && (params[static_cast<std::size_t>(param)].type != nullptr || params[static_cast<std::size_t>(param)].isTemplate ||
+                                   params[static_cast<std::size_t>(param)].isPack)) return;
+        b.param = param;
+        if (param < 0) noteOutside(b.named, &o->outside);
+        at += 2;
+    }
+    const bool closed = b.written && (!b.copied || !b.named.empty());
+    for (bool more = b.written && !(!b.named.empty() && tokens_[at].is(")")); more; ) {
+        const Token &t = tokens_[at++];
+        if (t.kind != TokenKind::Num || !t.udSuffix.empty() || t.tooLarge || (t.isFloat && t.suffixL)) return;
+        b.args.push_back(t);
+        more = closed && tokens_[at].is(",");
+        if (more) at++;
+    }
+    if (closed && !tokens_[at++].is(")")) return;
+    if (b.written && at + 1 != end) return;
+    b.read = true;
+    o->build = b;
+}
+
+const DepExpr *Parser::dataName(const std::string &name) {
+    noteOutside(name, dataNames_);
     at_++;
     DepExpr n;
     n.op = DepExpr::UnresolvedName;
