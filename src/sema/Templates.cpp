@@ -1768,6 +1768,13 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             if (moved) xvalues->push_back(argTypes->size());
             if (xvalue || moved) t = t->referent();
             else if (!t->isReference() && !t->unqualified()->isStructOrUnion()) t = t->unqualified();
+        } else if (st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1 && p_.refCastTypes_.count(a.v) != 0) {
+            // cx-m87q: `static_cast<A &&>(a)`: an lvalue, or a scalar's xvalue travelling as its type, its cv kept, as a call's above
+            const std::pair<const Type *, bool> to = castUnder(s, p_.refCastTypes_.at(a.v));
+            const Type *bare = to.first->unqualified();
+            if (p_.dependentType(to.first) || !(bare->isScalar() || (!to.second && bare->isStructOrUnion() && bare->isComplete())))
+                return "a call a function template may answer over an argument whose value category the read does not decide here: a cast";
+            t = to.second ? to.first : p_.types_.referenceTo(to.first);
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
@@ -2149,7 +2156,13 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     bool scalars = f.owner.empty() && !f.deleted && p_.overload_.leastArguments(f) == f.params.size() &&
                    (f.returns->isVoid() || ret->isScalar() || moved || temporary || (scalarArray(ret->unqualified()) && f.returns->isReference() && !f.returns->isRValueReference()));
     bool fixed = true;     // no dependent part: the read laid the temporary a scalar prvalue binds (`&r`), as the replay does
-    for (std::uint32_t c = 1; c < st.node(call).count; c++) fixed = fixed && (st.node(st.child(call, c)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0;
+    for (std::uint32_t c = 1; c < st.node(call).count; c++) {
+        const syntax::NodeId a = st.child(call, c);
+        // cx-m87q: a scalar's xvalue by a cast is bound as it is by a reference to its own type, no temporary laid
+        const Type *by = !binary && c <= f.params.size() && f.params[c - 1]->isReference() ? f.params[c - 1]->referent()->unqualified() : nullptr;
+        const bool bound = p_.refCastTypes_.count(a.v) != 0 && c <= argTypes.size() && !argTypes[c - 1]->isReference() && by == argTypes[c - 1]->unqualified();
+        fixed = fixed && (bound || (st.node(a).marks & (syntax::TypeDependent | syntax::DependentName)) == 0);
+    }
     if (!scalars || !bindsAsItIs(f, argTypes, fixed, true)) {
         if (checkBodies_)
             splitCensus_[(!f.owner.empty() ? std::string("a member") : f.deleted ? std::string("deleted")
