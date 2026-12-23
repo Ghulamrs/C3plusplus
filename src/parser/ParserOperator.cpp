@@ -1304,6 +1304,9 @@ ExprPtr Parser::assignValue(ExprPtr n, ExprPtr value, std::size_t pos, bool *byt
                            "deleted and '=' cannot copy one - assign the "
                            "members themselves, or give the class a copy "
                            "assignment operator");
+        if (classes_.assignDeleted(to->unqualified()))
+            src_.fail(pos, "'" + to->unqualified()->describe() + "' cannot be assigned: a const or reference "
+                           "member deletes its copy assignment - [class.copy]/23");
     }
     ExprPtr node(new Assign(std::move(n), convert(std::move(value), to)));
     node->setType(to);

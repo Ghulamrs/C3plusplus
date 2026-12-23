@@ -3423,6 +3423,7 @@ std::string Templates::assignOperator(const Type *cls, bool moved, syntax::NodeI
     if (op == nullptr) {
         const Signature *mv = p_.classes_.moveConstructorOf(cls);
         if (mv != nullptr && !mv->implicit) return "an assignment over a class's object whose copy assignment its move constructor deletes";
+        if (p_.classes_.assignDeleted(cls)) return "an assignment over a class's object whose copy assignment is deleted, which the replay refuses";
     }
     if (op != nullptr) (*assigns)[v.v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
     return std::string();
@@ -6168,6 +6169,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Signature *op = p_.copyAssignFor(cls, false);     // an lvalue member is copied
                 if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty()))
                     return "a class-typed member's operator= other than public, which the replay checks";
+                if (op == nullptr && p_.classes_.assignDeleted(cls)) return "a class-typed member's copy assignment deleted, which the replay refuses";
                 if (op != nullptr) (*assigns)[p_.syntaxTree_.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
                 continue;

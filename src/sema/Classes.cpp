@@ -1605,6 +1605,21 @@ void Classes::synthesizeDestructor(std::size_t which) {
     if (isVirtual) synthesizeDeleting(cls, type, Access::Public, pos);
 }
 
+// [class.copy]/23: a class with no operator= declared here is assigned as bytes, unless a const or reference member
+// of its own deletes the assignment, or a base or member class is one deleted so.
+bool Classes::assignDeleted(const Type *cls) const {
+    for (const Member &m : cls->members()) {
+        if (m.declaredIn != nullptr) continue;     // a base's, asked of the base
+        const Type *t = m.type;
+        while (t->isArray() && !t->isConst()) t = t->pointee();
+        if (t->isConst() || t->isReference()) return true;
+        if (t->isStructOrUnion() && copyAssignOf(t) == nullptr && assignDeleted(t)) return true;
+    }
+    for (const Type::BaseSpec &b : cls->bases())
+        if (copyAssignOf(b.type) == nullptr && assignDeleted(b.type)) return true;
+    return false;
+}
+
 // The copy assignment operator the class did not write. The trivial line is drawn
 // where the others are and measured the same way with cl. A polymorphic class is
 // non-trivial even though the body leaves the vptr alone: it writes into its own.
@@ -1617,13 +1632,10 @@ void Classes::declareImplicitCopyAssign(const std::string &tag, const Type *type
     // [class.copy]/23.
     if (moveConstructorOf(type) != nullptr && !deleted && !df.copyAssign.is) return;
 
-    // **A const member has no assignment to give**, so the operator the compiler would
-    // write is deleted rather than non-trivial and none is declared. Asked over every
-    // member first: the search below stops at the first that gives it work.
-    const std::vector<Member> &ms = type->members();
-    for (std::size_t i = 0; i < ms.size(); i++)
-        if (ms[i].type->isConst()) return;
+    // A const member's is deleted, and none is declared: asked first, as the search below stops at the first with work.
+    if (assignDeleted(type)) return;
 
+    const std::vector<Member> &ms = type->members();
     const std::vector<Type::BaseSpec> &bs = type->bases();
     for (std::size_t i = 0; i < bs.size(); i++)
         if (Parser::deletedSpecial(copyAssignOf(bs[i].type))) deleted = true;

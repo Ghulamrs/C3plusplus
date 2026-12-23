@@ -232,6 +232,7 @@ public:
     void synthesizeCopy(std::size_t which, bool assigning);
     void recordBaseDestructor(const std::string &ctor, const Type *base);
     const Signature *copyAssignOf(const Type *cls) const;
+    bool assignDeleted(const Type *cls) const;     // no operator=, and none by bytes either: [class.copy]/23
     void declareImplicitCopyAssign(const std::string &tag, const Type *type,
                                    std::size_t pos);
     void declareImplicitCopyCtor(const std::string &tag, const Type *type,
