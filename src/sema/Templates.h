@@ -511,7 +511,7 @@ public:
                            std::map<std::uint32_t, const Type *> *types = nullptr,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
     bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
-    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
+    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, std::map<std::uint32_t, std::size_t> *values) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     std::map<std::size_t, unsigned> valueUses_;     // a function template's read, by its key: what its body did with values (valueUse_)
     const TemplateDecl *functionTemplateOf(const Specialization &sp) const;     // the declaration a specialization's body stands in

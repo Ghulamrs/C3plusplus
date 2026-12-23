@@ -1266,7 +1266,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
 
 // cx-m86s: with no non-type parameter, a value-dependent name is the class's own enumerator (`isInt = same<T, int>::value`),
 // worth the made class `key`'s enumerator of that name; any other mark replays by name.
-std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const {
+std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, std::map<std::uint32_t, std::size_t> *values) const {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -1277,7 +1277,13 @@ std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
             return "a value-dependent name the binding does not fold, bound by name";
-        const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(key + "::" + st.text(id));
+        // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
+        std::string in = key;
+        std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
+        while (e == p_.lookup_.enumIndex_.end() && in.size() > of.size()) {
+            in.resize(in.rfind("::"));
+            e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
+        }
         if (e == p_.lookup_.enumIndex_.end() || p_.lookup_.enums_[e->second].valueDependent)
             return "a value-dependent enumerator the made class does not hold by its name";
         const long long v = p_.lookup_.enums_[e->second].value;
@@ -12885,7 +12891,8 @@ std::string Templates::memberShape(const Specialization cls, const PendingBody &
     }
     std::size_t nonType = 0;
     for (const TemplateParam &q : held.params) nonType += q.type != nullptr ? 1 : 0;
-    const std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, cls.key, &made->values) : std::string();
+    const std::string &in = body.tag.compare(0, cls.key.size() + 2, cls.key + "::") == 0 ? body.tag : cls.key;     // a nested class's member
+    const std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, in, cls.key, &made->values) : std::string();
     if (!enums.empty()) return "replayed: " + enums;
     if (valued && nonType != 0 && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
