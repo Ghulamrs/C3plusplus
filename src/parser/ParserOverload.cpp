@@ -477,6 +477,12 @@ static int anyBaseOffset(const Type *derived, const Type *base) {
     return -1;
 }
 
+void Parser::refuseHiddenDowncast(const Type *to, const Type *from, std::size_t pos) const {
+    if (anyBaseOffset(to->pointee(), from->pointee()) < 0) return;
+    src_.fail(pos, "'static_cast<" + to->describe() + ">' of a '" + from->describe() + "' - the base is not "
+                   "accessible here, [expr.static.cast]/11");
+}
+
 static bool publiclyDerivedFrom(const Type *derived, const Type *base) {
     if (derived == nullptr || base == nullptr) return false;
     if (derived->unqualified() == base->unqualified()) return false;

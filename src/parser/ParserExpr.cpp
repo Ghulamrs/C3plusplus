@@ -413,6 +413,7 @@ ExprPtr Parser::staticCast(std::size_t pos) {
                                    v->type()->describe() + "' - a cast does not take const off");
                 return downcastPointer(std::move(v), to, off);
             }
+            refuseHiddenDowncast(to, v->type(), pos);
         }
         refuseUnrelatedClassCast(*v, to, pos, "'static_cast'");
         // [expr.static.cast]: between object pointers only `void *` either way or a base-derived line above;

@@ -2843,6 +2843,7 @@ private:
 
     // `base`'s offset in `derived` by an accessible path, -1 if none; *viaVirtual if it crosses a virtual base.
     int downcastOffset(const Type *derived, const Type *base, bool *viaVirtual) const;
+    void refuseHiddenDowncast(const Type *to, const Type *from, std::size_t pos) const;     // [expr.static.cast]/11: a base not accessible here
     // `(D *)p` for a `B *p`: the pointer moved back by `off` bytes, a null kept null.
     ExprPtr downcastPointer(ExprPtr p, const Type *to, int off);
     // [over.match.list]'s second phase: the braces' elements as a constructor's arguments,
