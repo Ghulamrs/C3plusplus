@@ -873,7 +873,7 @@ void Parser::checkAssignable(const Expr &from, const Type *to, std::size_t pos,
         refuse(" - a cast says you meant it");
     }
     if (to->isPointer() && ft->isInteger()) {
-        if (isNullConstant(from)) return;
+        if (isNullConstant(from) && !(ft->unqualified()->isEnumeration() && !rules().integerConvertsToEnumeration())) return;
         refuse(" - only the constant 0 becomes a pointer on its own");
     }
     // `nullptr` converts to any pointer and any pointer to member, and nothing is emitted: the value is already

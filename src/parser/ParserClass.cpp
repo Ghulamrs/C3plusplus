@@ -1934,7 +1934,7 @@ void Parser::declareStaticMember(const std::string &cls, Type *owner,
                              "definition outside the class instead");
         if (!s.folded) {
             s.folded = true;
-            s.value = constantExpression("a static member's value", nullptr, &init);
+            s.value = constantExpression("a static member's value", nullptr, &init, d.type);
         }
         if (logging_ != nullptr && !logging_->placed.empty() && logging_->placed.back().name == d.name)
             logging_->placed.back().init = init.v, logging_->placed.back().end = at_;     // R3 3R-d: the read's node, and its end

@@ -8,6 +8,7 @@
 #include "../Type.h"
 
 #include <cstddef>
+#include <map>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -116,6 +117,8 @@ public:
     std::vector<EnumConst> enums_;
     std::unordered_map<std::string, std::size_t> enumIndex_;
     bool blockEnums_ = false;     // whether a function has declared an enumeration of its own, so blockEnum has one to find
+    // A class's typedefs, nested types and enumerators it does not make public, by their key `C::name`.
+    std::map<std::string, Access> memberAccess_;
 
     // Namespaces named by a `using namespace` still open here, innermost last.
     std::vector<std::string> usingNamespaces_;

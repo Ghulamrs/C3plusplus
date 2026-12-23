@@ -1887,6 +1887,10 @@ private:
     bool baseStepAccessible(const Type *d, Access how) const;
     // [class.access.base]/5: a member declared in `decl` with `own` access, named in `n`.
     bool memberReachable(const Type *n, const Type *decl, Access own) const;
+    // A base's type or enumerator named unqualified in class scope: refused where private from here, or two bases' ([class.member.lookup]/7).
+    void checkScopeName(const std::string &name, std::size_t pos) const;
+    // The nearest classes among `c`'s bases that declare `name`; false where a base's part in it is not known here.
+    bool basesDeclaring(const Type *c, const std::string &name, std::vector<const Type *> *out) const;
     // A name that is a *capture of the lambda around this one*.
     ExprPtr outerCaptureAccess(const std::string &name);
     const Member *outerCaptureMember(const std::string &name);
@@ -2678,7 +2682,9 @@ private:
     // How many potentially-throwing things the expression being parsed has
     // reached. `noexcept(e)` reads it; nothing else does.
     int mayThrow_ = 0;
-    long long constantExpression(const char *what, bool *dependent = nullptr, syntax::NodeId *node = nullptr);
+    long long constantExpression(const char *what, bool *dependent = nullptr, syntax::NodeId *node = nullptr, const Type *to = nullptr);
+    // [dcl.enum]/10, [conv.ptr]/1: a constant of type `given` that no implicit conversion takes to `to`, an enumeration on either side.
+    void refuseConvertedConstant(const Type *given, const Type *to, std::size_t pos) const;
 
     void typedefFunctionSuffix(Declared &td);
 

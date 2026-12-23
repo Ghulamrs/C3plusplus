@@ -2790,7 +2790,7 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
         // `long long`, not `long`: this compiler is built by cl on one of its three
         // machines, where a `long` is 32 bits - so `char a[0x100000001]` silently
         // became `char a[1]` there and kept its full length on the other two.
-        long long n = constantExpression("an array length");
+        long long n = constantExpression("an array length", nullptr, nullptr, types_.intType());
         if (n <= 0)
             src_.fail(dpos, "an array length must be positive, not " +
                             std::to_string(n));

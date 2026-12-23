@@ -48,7 +48,7 @@ RankedArgument Overload::ranked(const Expr &arg) {
     if (arg.type() != nullptr) {
         a.function = TypeTable::id(p_.functionDesignated(arg));
         a.lvalue = markedLvalue(arg);
-        a.nullConstant = isNullConstant(arg);
+        a.nullConstant = isNullConstant(arg) && !arg.type()->unqualified()->isEnumeration();     // [conv.ptr]/1: no enumerator
     }
     a.stringLiteral = dynamic_cast<const StrLit *>(&arg) != nullptr;
     a.constructs = [this, &arg](const Type *to) { return p_.convertingConstructor(to, arg) != nullptr; };

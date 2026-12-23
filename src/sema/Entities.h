@@ -205,12 +205,10 @@ struct TypedefName {
     const Type *type;
 };
 
-// A block's function declaration still in scope: the function it names by its symbol, and the scope depth it was made at.
-// It hides every other declaration of the name, templates included ([basic.scope.hiding]/1).
+// A block's function declaration still in scope, by its symbol and scope depth: it hides the name's others, templates too.
 struct BlockFunction { std::string name, symbol; std::size_t depth; };
 
-// A deduced call's own specializations, by symbol, of the templates it reaches (their patterns): one an earlier call made of
-// them is no candidate of this one ([temp.over]/1: each template gives the one its deduction makes).
+// A deduced call's specializations, by symbol, of the templates it reaches: an earlier call's is no candidate ([temp.over]/1).
 struct DeducedSet { std::vector<const Type *> patterns; std::vector<std::string> made; };
 
 struct EnumConst {

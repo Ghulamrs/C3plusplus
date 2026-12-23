@@ -1085,8 +1085,8 @@ void Parser::templateArguments(const TemplateDecl &decl,
                 binding->push_back(d.type); values->push_back(0);
                 a.isType = true; a.type = d.type;
             } else {
-                const long long v = constantExpression("a default template argument");
                 const Type *pt = paramTypeIn(p, *binding);
+                const long long v = constantExpression("a default template argument", nullptr, nullptr, pt);
                 binding->push_back(pt); values->push_back(v);
                 a.isType = false; a.type = pt; a.value = v;
             }
@@ -1176,7 +1176,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                         continue;
                     }
                     const std::size_t argPos = peek().pos, valueFrom = at_;
-                    const long long v = constantExpression("a template argument");
+                    const long long v = constantExpression("a template argument", nullptr, nullptr, a.type);
                     valueArgs_[valueFrom] = at_;
                     tmpl_.checkNonTypeArgument(a.type, v, argPos);
                     a.pack.push_back(a.type);
@@ -1275,7 +1275,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                             namesParam = true;
                     }
                 syntax::NodeId read;
-                const long long v = constantExpression("a template argument", nullptr, decl.isClass ? &read : nullptr);
+                const long long v = constantExpression("a template argument", nullptr, decl.isClass ? &read : nullptr, pt);
                 const DepExpr *const kept = decl.isClass ? argumentKept(read, pt) : nullptr;     // cx-m87o: `Tag<k>`
                 if (kept == nullptr) tmpl_.checkNonTypeArgument(pt, v, argPos);
                 binding->push_back(pt);
@@ -1669,7 +1669,7 @@ bool Parser::expandPackValues(TemplateArg &a) {
             a.pack.push_back(a.type), a.packValues.push_back(0), a.packExprs.push_back(types_.intern(tree));
             continue;
         }
-        const long long v = constantExpression("a template argument");
+        const long long v = constantExpression("a template argument", nullptr, nullptr, a.type);
         if (peek().kind != TokenKind::End)
             src_.fail(peek().pos, "this pack expansion's pattern is not one expression");
         tmpl_.checkNonTypeArgument(a.type, v, argPos);
@@ -1748,7 +1748,7 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
             if (read != nullptr) p.defExpr = types_.intern(e), got = p.type;
             else p.defUnread = "a value past the literals, parameters and operators depFromSyntax carries";
         } else {
-            *value = constantExpression("a default template argument"), got = p.type;
+            *value = constantExpression("a default template argument", nullptr, nullptr, p.type), got = p.type;
         }
         if (at_ != p.defEnd) got = nullptr, p.defUnread = "the read stopped short of the default's end";
     } catch (const SubstitutionFailure &) {
@@ -1925,7 +1925,7 @@ bool Parser::defaultTemplateArgument(const TemplateDecl &decl, std::size_t i,
         (*binding)[i] = declarator(base, true).type;
     } else {
         (*binding)[i] = paramTypeIn(p, *binding);
-        (*values)[i] = constantExpression("a default template argument");
+        (*values)[i] = constantExpression("a default template argument", nullptr, nullptr, (*binding)[i]);
     }
     if (made != nullptr) tmpl_.defaultMade_ = tmpl_.defaultHeld(p, made, (*binding)[i], value, (*values)[i]);
     at_ = saved;

@@ -327,10 +327,29 @@ void Parser::refuseVirtSpecifiers(const char *what) {
                              " cannot be virtual");
 }
 
-long long Parser::constantExpression(const char *what, bool *dependent, syntax::NodeId *node) {
+void Parser::refuseConvertedConstant(const Type *given, const Type *to, std::size_t pos) const {
+    if (given == nullptr || to == nullptr || rules().integerConvertsToEnumeration() || dependentType(to)) return;
+    const Type *from = given->unqualified(), *want = to->unqualified();
+    if (from == want) return;
+    if (from->isScopedEnumeration() && !want->isEnumeration()) refuseScopedConversion(from, want, pos);
+    if (patternBody_ && dependentType(from)) return;
+    auto shown = [](const Type *t) {
+        return t->isScopedEnumeration() ? "enum class " + t->enumTag() : t->isEnumeration() ? "enum " + t->enumTag() : t->describe();
+    };
+    if (want->isEnumeration() && from->isArithmetic())
+        src_.fail(pos, "'" + shown(from) + "' does not convert to '" + shown(want) + "' implicitly - only a cast makes a value of an "
+                       "enumeration from a number or another enumeration, [dcl.enum]/10");
+    if (want->isPointer() && from->isEnumeration())
+        src_.fail(pos, "'" + shown(from) + "' does not convert to '" + shown(want) + "' - an enumerator is no null pointer constant, "
+                       "which is an integer's 0 or 'nullptr', [conv.ptr]/1");
+}
+
+// `to` null: no conversion is asked about, only that the expression is a constant.
+long long Parser::constantExpression(const char *what, bool *dependent, syntax::NodeId *node, const Type *to) {
     std::size_t pos = peek().pos;
     ExprPtr e = decay(conditional());
     if (node != nullptr) *node = syn(e);
+    if (e) refuseConvertedConstant(e->type(), to, pos);
     long long v;
     const bool standIn = valueDependentRead(syn(e));
     if (standIn) noteValueUse(ValueFolded);
