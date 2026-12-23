@@ -553,6 +553,7 @@ public:
     std::string scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                            std::size_t *chosen);                                   // `order::less(x)`, `KeyOf::get(x)`: a static (R5-c)
     bool fixedArguments(syntax::NodeId call, std::vector<const Type *> *argTypes) const;     // [temp.nondep]: the read's deduced parameters
+    bool ordinaryRead(syntax::NodeId call) const;     // the read chose a free function that is no specialization
     std::string templateCandidates(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls = nullptr);    // a function template deduced at the instantiation
     std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written);
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
@@ -848,6 +849,8 @@ public:
     // Step 2's end: the function the read made at its declaration, by `afterParams`; the replay's made from it and the shell.
     std::vector<Function> readFns_;
     std::map<std::size_t, std::size_t> readFnAt_;
+    std::map<std::size_t, std::string> readSelf_;     // the read function's own symbol, which its body's recursion found (cx-m87q)
+    std::string bodySelf_;                            // that of the body the function door makes, or empty
     void keepRead(std::size_t at, const Function &f);
     // A read's capturing closure (Parser::lambdaExpression): its call operator's function, body and frame steps, by its first token.
     bool keepsClosures() const { return substitute_; }

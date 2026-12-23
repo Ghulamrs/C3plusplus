@@ -1081,6 +1081,14 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     bodyReturns_ = readReturns_ != nullptr ? substitute(made.s, readReturns_).type : nullptr;
     if (bodyReturns_ != nullptr && p_.dependentType(bodyReturns_)) bodyReturns_ = need(made.s, readReturns_).type;     // `basic_string<C>`
     bodyThis_ = -1;
+    // cx-m87q: its own pattern's symbol, over the parameters: no block's declaration of an ordinary function spells it
+    const std::string wasSelf = bodySelf_;
+    struct SelfBack { std::string *at; const std::string *was; ~SelfBack() { *at = *was; } } selfBack = { &bodySelf_, &wasSelf };
+    const TemplateDecl *const selfDecl = functionTemplateOf(sp);
+    bool overParams = false;
+    for (std::size_t q = 0; selfDecl != nullptr && selfDecl->pattern != nullptr && q < selfDecl->pattern->params().size(); q++)
+        overParams = overParams || p_.dependentType(selfDecl->pattern->params()[q]);
+    bodySelf_ = overParams && readSelf_.count(at) != 0 ? readSelf_.at(at) : std::string();
     struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
     copiesHeld_ = &made.copies;
     int depth = 0;
@@ -1446,6 +1454,8 @@ bool Templates::foldUnder(syntax::NodeId id, const std::map<std::string, int> &p
 static const char TemplateCallee[] =
     "a qualified or explicit-argument call a function template may answer, which the replay deduces or specializes";
 static const char DependentArgument[] = "a call with a type-dependent argument or a dependent-name callee, resolved at the instantiation";
+static const char DeducedCall[] = "a call a function template answers, deduced at the instantiation";
+static const char NoneDeduces[] = "a call no function template it reaches deduces for, which the replay resolves or refuses";
 
 // [temp.nondep]: a call with no type-dependent part is bound at the definition, so the read's record is the replay's - here
 // a named function of scalars that is no specialization; the rest replays by name. The callee's use is made in callsUsed.
@@ -1535,13 +1545,24 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         st.text(callee).find_first_of(":<") != std::string::npos) {
         const std::string why = nondependentCall(call);
         if (why == DependentArgument && p_.qualifiedFound_.count(callee.v) != 0) return qualifiedCall(call, s, calls, chosen);
-        return why == TemplateCallee ? templateCandidates(call, s, &calls) : why == DependentArgument ? why + dependentArgumentCause(call) : why;
+        if (why != TemplateCallee) return why == DependentArgument ? why + dependentArgumentCause(call) : why;
+        // cx-m87q: `total(rest...)` over an empty pack is `total()`: the ordinary function the read chose, ranked again as the replay's
+        const std::string deduced = templateCandidates(call, s, &calls);
+        return deduced == NoneDeduces && ordinaryRead(call) ? std::string(DeducedCall) : deduced;
     }
     const std::vector<std::string> found = st.foundSymbols(callee);
     std::vector<std::size_t> set;
     const char *wide = nullptr;     // the first function over a class or a reference: the set ranked with ADL's (adlOnlyCall)
+    const bool templated = !found.empty() && found.back().empty();     // the name's templates, noted last
     for (std::size_t i = 0; i < found.size(); i++) {
-        if (found[i].empty()) return wide != nullptr ? wide : templateCandidates(call, s, &calls);
+        if (found[i].empty()) {
+            if (wide != nullptr) return wide;
+            // cx-m87q: a recursion's last call, which no template deduces for: requestCall ranks the ordinary functions alone
+            const std::string deduced = templateCandidates(call, s, &calls);
+            return deduced == NoneDeduces && !set.empty() ? std::string(DeducedCall) : deduced;
+        }
+        // cx-m87q: the body's own function, declared in its read's layer: the template beside it stands for it
+        if (templated && !bodySelf_.empty() && found[i] == bodySelf_) continue;
         std::size_t q = 0;
         while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != found[i]) q++;
         const Signature &f = p_.lookup_.functions_[q < p_.lookup_.functions_.size() ? q : 0];
@@ -1598,8 +1619,6 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
-
-static const char DeducedCall[] = "a call a function template answers, deduced at the instantiation";
 
 // An argument's value category by its form ([expr.unary.op]/1, [expr.prim.paren]): 1 an lvalue, 0 a prvalue, -1 not decided here.
 static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
@@ -1879,7 +1898,16 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
         if (!explicitTypes.empty()) binding = explicitTypes, binding.resize(reached[k].params.size(), nullptr), values.assign(reached[k].params.size(), 0);
         if (deduceTemplateArguments(reached[k], argTypes, &binding, &values, &packs, &ignored, explicitTypes.size())) return DeducedCall;
     }
-    return "a call no function template it reaches deduces for, which the replay resolves or refuses";
+    return NoneDeduces;
+}
+
+// The read bound `call` to a free function that is no specialization, declared before it.
+bool Templates::ordinaryRead(syntax::NodeId call) const {
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(call.v);
+    if (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call || r->second.hasThis || r->second.indirect || r->second.symbol.empty()) return false;
+    for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
+        if (p_.lookup_.functions_[q].symbol == r->second.symbol) return !p_.lookup_.functions_[q].fromTemplate && p_.lookup_.functions_[q].owner.empty();
+    return false;
 }
 
 // [temp.arg.explicit]: a call's written list, each type the read noted under `s` - none dependent after it - or why not.
@@ -1964,7 +1992,7 @@ static std::string unboundShape(const Signature &f, const std::vector<const Type
 }
 
 // A dependent-name call by its bare name of a member template of the ordinary class whose member template's body is made:
-// `this->f(...)`, as Parser::memberTemplateCall reads it ([temp.dep]/1), where no ordinary member of the name stands beside it.
+// `this->f(...)`, as Parser::memberTemplateCall reads it ([temp.dep]/1), where no ordinary member of the name takes as many arguments.
 const std::vector<TemplateDecl> *Templates::ownMemberTemplates(syntax::NodeId call) const {
     const syntax::Tree &st = p_.syntaxTree_;
     if (bodyOwner_ == nullptr || st.node(call).kind != syntax::Kind::Call || st.node(call).count == 0) return nullptr;
@@ -1977,8 +2005,11 @@ const std::vector<TemplateDecl> *Templates::ownMemberTemplates(syntax::NodeId ca
     const Type *ordinary = p_.lookup_.findMemberOwner(bodyOwner_, name);
     if (ordinary != nullptr && ordinary->unqualified() != bodyOwner_) return nullptr;
     if (const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(bodyOwner_->tag() + "::" + name))
-        for (std::size_t k = 0; k < set->size(); k++)
-            if (!p_.lookup_.functions_[(*set)[k]].fromTemplate) return nullptr;
+        for (std::size_t k = 0; k < set->size(); k++) {
+            const Signature &f = p_.lookup_.functions_[(*set)[k]];
+            const std::size_t given = st.node(call).count - 1;
+            if (!f.fromTemplate && (f.variadic || (given >= p_.overload_.leastArguments(f) && given <= f.params.size()))) return nullptr;     // [over.match.viable]/2
+        }
     return &m->second;
 }
 
@@ -2006,14 +2037,17 @@ std::string Templates::ownMemberTemplateCall(const std::vector<TemplateDecl> &se
     }
     if (fit == set.size()) return "an own member template's call no template deduces";
     const TemplateDecl &mt = set[fit];
-    for (std::size_t i = 0; i < mt.params.size(); i++)
-        if (mt.params[i].isPack || i >= binding.size() || binding[i] == nullptr || p_.dependentType(binding[i]))
-            return "an own member template's call over a pack or a parameter left unbound";
+    for (std::size_t i = 0; i < mt.params.size(); i++) {
+        bool bound = mt.params[i].isPack ? i == ownPack(mt) && i < packs.size() : i < binding.size() && binding[i] != nullptr && !p_.dependentType(binding[i]);
+        for (std::size_t m = 0; bound && mt.params[i].isPack && m < packs[i].size(); m++) bound = packs[i][m] != nullptr && !p_.dependentType(packs[i][m]);
+        if (!bound) return "an own member template's call over a pack or a parameter left unbound";
+    }
+    const std::vector<TemplateParam> *const wasParams = ownParams_;
     const Type *wasOwner = bodyOwner_, *wasRead = readReturns_, *wasBody = bodyReturns_;
     const int wasThis = bodyThis_;
     const Signature *made = instantiateMemberTemplate(mt, binding, values, argumentsFromBinding(mt.params, binding, values, packs),
                                                       st.node(st.child(call, 0)).loc);
-    bodyOwner_ = wasOwner, readReturns_ = wasRead, bodyReturns_ = wasBody, bodyThis_ = wasThis;
+    bodyOwner_ = wasOwner, readReturns_ = wasRead, bodyReturns_ = wasBody, bodyThis_ = wasThis, ownParams_ = wasParams;
     if (made == nullptr) return "an own member template's call the instantiation answers with nothing";
     const std::size_t at = static_cast<std::size_t>(made - &p_.lookup_.functions_[0]);
     const Signature f = *made;
@@ -5066,7 +5100,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Type *ft = substitute(s, r.type).type;
     const Type *self = ft != nullptr && ft->isFunction() && ft->params()[0]->isPointer() ? ft->params()[0]->pointee() : nullptr;
     const Type *made = self != nullptr ? self->unqualified() : nullptr;
-    bool own = false;
+    bool own = made != nullptr && bodyOwner_ != nullptr && made == bodyOwner_->unqualified();     // an ordinary class's member template: itself
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
     const Type *const into = madeIn(s.from, s.to);
     // A base's function on one public non-virtual direct base at offset zero: `this` is its address, as the lowering's toBase gives it.
@@ -5098,6 +5132,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
         if (!ft->params()[q]->isScalar() && !ft->params()[q]->isReference()) return "a member call through `this` of a function over a class argument";
         refs = refs || !ft->params()[q]->isScalar();
     }
+    if (refs && bodyOwner_ != nullptr && memberTemplates_.count(made->tag() + "::" + name) != 0) return "a member call through `this` of a function the binding does not carry";
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(made->unqualified()->tag() + "::" + name);
     const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
@@ -5142,6 +5177,8 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string name = st.text(st.child(call, 0));
     const Type *into = madeIn(s.from, s.to);
+    // cx-m87q: or the ordinary class itself whose member template's body is made, no template of the name beside its members
+    if (into == nullptr && bodyOwner_ != nullptr && memberTemplates_.count(bodyOwner_->tag() + "::" + name) == 0) into = bodyOwner_->unqualified();
     if (into == nullptr || !into->isStructOrUnion() || bodyThis_ < 0 || name.find_first_of(":<~ ") != std::string::npos)
         return "a dependent-name call of a member outside a bound class's member function, or by an operator or template name";
     const Type *owner = p_.lookup_.findMemberOwner(into, name);
@@ -8496,6 +8533,7 @@ std::string Templates::bodyNamed(std::size_t start, const std::string &symbol) c
 // Step 2's end: the function a read made at its declaration, kept by `at` beside its steps - its records, no body.
 void Templates::keepRead(std::size_t at, const Function &f) {
     readFnAt_[at] = readFns_.size();
+    readSelf_[at] = f.symbol();
     readFns_.push_back(Function(f.name(), f.returns(), f.params(), p_.oneStatement({}), f.frameSize(), f.isStatic(), f.sretSlot(),
                                 f.isVariadic(), f.regSaveSlot(), f.pos()));
     Function &g = readFns_.back();
