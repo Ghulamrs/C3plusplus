@@ -752,6 +752,7 @@ bool Typer::boundWorth(const Parser &p, const std::string &binding, const DepExp
         if (!member && (e.index < 0 || static_cast<std::size_t>(e.index) >= pairs.values.size())) return false;
         return out = member ? pairs.members.at(e.index) : pairs.values[static_cast<std::size_t>(e.index)], true;
     }
+    if (e.op == DepExpr::QualifiedParamName && !e.code.empty()) return p.tmpl_.enumeratorMade(pairs, e.code, &out);
     if (e.op == DepExpr::SizeofType) {
         const TypeId of = boundMeasured(p, binding, TypeTable::id(e.type));
         if (!of.valid() || !p.types_.type(of)->isComplete()) return false;
