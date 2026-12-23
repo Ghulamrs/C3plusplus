@@ -276,6 +276,7 @@ public:
                          std::vector<const Type *> valueTypes;     // 3R-h: a class value parameter's declared type, by index
                          std::map<std::uint32_t, std::size_t> packSizes;     // a function read's `sizeof...(Ns)` of a value pack: its length
                          std::map<int, long long> members;     // a value pack's stand-ins in readArity's read, by index: each one's value
+                         std::map<std::uint32_t, const Type *> sizes;     // cx-m87l: a body's `sizeof`s, by node (sizesUnder)
                          const FoldLeaf *leaf = nullptr;
                          std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
@@ -361,6 +362,9 @@ public:
                      Copies copies; std::size_t defaulted = static_cast<std::size_t>(-1); };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
+    void sizesUnder(syntax::NodeId body, const Type *own, Substituted *s);     // fills Substituted::sizes
+    const Type *operandUnder(syntax::NodeId o, const Type *own, const Substituted &s);
+    bool sizeBounds(syntax::NodeId id, const Type *t, const Substituted &s, std::vector<long long> *bounds) const;     // `T[N][2]`'s
     // The first thing a read body holds apart, or empty; `calls` takes each dependent-name call's function, by its node.
     std::string substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns,

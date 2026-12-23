@@ -1025,6 +1025,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
+    sizesUnder(read->second, nullptr, &made.s);
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator written = p_.declaredReturns_.find(read->second.v);
     readReturns_ = written != p_.declaredReturns_.end() && written->second != nullptr ? written->second     // `const T &min(...)`: as written, not its emitted pointer
                  : fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
@@ -1539,6 +1540,7 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
     if (k == syntax::Kind::Paren && st.node(a).count == 1) return argumentCategory(st, st.child(a, 0));
     if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit || k == syntax::Kind::This) return 0;
     if (k == syntax::Kind::StringLit) return 1;     // [expr.prim.literal]/1
+    if (k == syntax::Kind::Sizeof && op.compare(0, 6, "sizeof") == 0) return 0;     // [expr.sizeof]/6
     if (k == syntax::Kind::WordLit && (op == "true" || op == "false" || op == "nullptr")) return 0;     // [lex.bool], [lex.nullptr]
     if (k == syntax::Kind::Cast && st.node(a).count == 0) return 0;     // `T()`, no operand: a prvalue ([expr.type.conv]/2)
     if (k == syntax::Kind::Unary && st.node(a).count == 1) return op == "*" ? 1 : op == "&" || op == "-" || op == "+" || op == "!" || op == "~" ? 0 : -1;
@@ -5298,12 +5300,82 @@ std::string Templates::literalShape(syntax::NodeId id) const {
 
 // R5-l: a read's dependent `sizeof`'s type under `s` (one the binding has made: Keyed) when complete and no array.
 const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const {
+    const std::map<std::uint32_t, const Type *>::const_iterator found = s.sizes.find(id.v);
+    if (found != s.sizes.end()) return found->second;
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = p_.sizeofTypes_.find(id.v);
     if (z == p_.sizeofTypes_.end() || p_.syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0) return nullptr;
     for (const Type *a = z->second; a != nullptr && (a->isArray() || a->isReference()); a = a->isArray() ? a->pointee() : a->referent())
         if (a->isArray()) return nullptr;     // a bound the read may hold as a value, not as the parameter's
     const Type *m = substitute(s, z->second, Keyed).type;
+    if (m != nullptr && m->isReference()) m = m->referent();     // [expr.sizeof]/2
     return m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid() ? nullptr : m;
+}
+
+// cx-m87l: the type of each `sizeof` of a body sizedUnder's map does not carry, kept in `s`: an id's class made as the replay's
+// read makes it, `T[N]` at its bounds, a member's array as the made class declares it (`own`, or none), an expression's by armUnder.
+void Templates::sizesUnder(syntax::NodeId body, const Type *own, Substituted *s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        if (n.kind != syntax::Kind::Sizeof || p_.sizeofTypes_.count(id.v) == 0 || sizedUnder(*s, id) != nullptr) continue;
+        const Type *t = p_.sizeofTypes_.at(id.v);
+        const bool array = t->isArray();
+        syntax::NodeId o = n.count == 1 ? st.child(id, 0) : syntax::NodeId();
+        while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        std::vector<long long> bounds;
+        if (array && sizeBounds(id, t, *s, &bounds)) {
+            t = need(*s, t->innermostElement()).type;
+            for (std::size_t k = bounds.size(); t != nullptr && k > 0; k--) t = p_.types_.arrayOf(t, bounds[k - 1]);
+        } else if (array || t == p_.dependentResult()) {
+            t = o.valid() ? operandUnder(o, own, *s) : nullptr;
+            if (array && t != nullptr && !t->isArray()) t = nullptr;
+        } else {
+            t = need(*s, t).type;
+        }
+        if (t != nullptr && t->isReference()) t = t->referent();
+        if (t != nullptr && !p_.dependentType(t) && t->isComplete() && !t->isFunction() && !t->isVoid()) s->sizes[id.v] = t;
+    }
+}
+
+// A `sizeof`'s operand under `s`: a data member as the made class declares it, else armUnder's; no other array, whose bound the
+// read may hold as its stand-in.
+const Type *Templates::operandUnder(syntax::NodeId o, const Type *own, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::uint32_t, std::size_t> calls;
+    const std::map<std::uint32_t, const Type *> members;
+    bool lvalue = false;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
+    const bool access = st.node(o).kind == syntax::Kind::Member && st.node(o).count == 1, arrow = access && st.text(o).compare(0, 2, "->") == 0;
+    const Type *in = nullptr;
+    if (access) {     // `r.a`, `p->a`: of the object's class
+        in = armUnder(st.child(o, 0), s, calls, members, &lvalue);
+        if (in != nullptr && arrow) in = in->isPointer() ? in->pointee() : nullptr;
+    } else if (st.node(o).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Member) {
+        in = r->second.owner != nullptr ? need(s, r->second.owner->unqualified()).type : own;
+    }
+    const Member *m = in != nullptr && in->unqualified()->isStructOrUnion() ? in->unqualified()->findMember(st.text(o).substr(arrow ? 2 : access ? 1 : 0)) : nullptr;
+    if (m != nullptr) return m->type;
+    const Type *t = access ? nullptr : armUnder(o, s, calls, members, &lvalue);
+    return t != nullptr && t->isArray() ? nullptr : t;
+}
+
+// Whether `sizeof` node `id` is of an array type-id, each bound a non-type parameter, which leaves no node, or a literal: their values.
+bool Templates::sizeBounds(syntax::NodeId id, const Type *t, const Substituted &s, std::vector<long long> *bounds) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::string, int> none;
+    std::uint32_t c = 0;
+    for (; t->isArray(); t = t->pointee()) {
+        const int param = t->boundParam();
+        long long v = 0;
+        if (param >= 0 && static_cast<std::size_t>(param) < s.values.size()) v = s.values[static_cast<std::size_t>(param)];
+        else if (param >= 0 || c >= st.node(id).count || st.node(st.child(id, c)).kind != syntax::Kind::IntLit || !foldUnder(st.child(id, c++), none, none, 0, &v)) return false;
+        if (v <= 0) return false;
+        bounds->push_back(v);
+    }
+    return c == st.node(id).count;
 }
 
 std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std::map<std::uint32_t, std::size_t> *calls,
@@ -12951,6 +13023,14 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
                     return true;
         return false;
     };
+    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
+    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
+    Needing *const outerNeeding = needing_;
+    needing_ = &needing;
+    sizesUnder(read->second, body.tag == cls.key ? madeOwner : nullptr, &s);
+    needing_ = outerNeeding;
+    // the class's value pack counted, `sizeof...(Ns)`, where the definition names it as the class does (Typer::boundCount's place)
+    if (named == readOutParams_.end() || named->second.empty()) valuePacksSized(p_.syntaxTree_, read->second, cls, &s.packSizes);
     bool valued = false;
     for (std::vector<syntax::NodeId> work(1, read->second); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -13008,9 +13088,6 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     }
     made->closures = closures;
     const std::vector<FrameEvent> &steps = readFrames_[readOf(body)];
-    // A class the read named over the parameter is made at first need, as the function door's (m8r5e9).
-    Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
-    Needing *const outerNeeding = needing_;
     needing_ = &needing;
     for (std::size_t k = 0; k < steps.size(); k++)     // a by-value local's class made where it is declared (m8r5e49: `lock_guard<mutex> h`)
         if (steps[k].kind == 'd' && overRead(s, steps[k].type) && !(steps[k].type->unqualified()->isPointer() || steps[k].type->isReference()) &&
