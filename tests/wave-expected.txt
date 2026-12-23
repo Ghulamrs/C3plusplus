@@ -1,13 +1,37 @@
-# cx/w106, rows for identical, identlnx, identwin, identa64 and emit: one new case against main ca46b914; no older case differs.
-template-param-hidden-by-base x86_64-linux 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base x86_64-linux 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base x86_64-linux 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base x86_64-windows 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base x86_64-windows 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base x86_64-windows 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base tms6747 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base tms6747 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base tms6747 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base arm64-darwin 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base arm64-darwin 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
-template-param-hidden-by-base arm64-darwin 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+# cx/w107, rows for identical, identlnx, identwin, identa64 and emit: three new cases against main 1e08e7ea; no older case differs.
+member-template-return-parenthesised x86_64-linux 0 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised x86_64-linux 1 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised x86_64-linux 2 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised x86_64-windows 0 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised x86_64-windows 1 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised x86_64-windows 2 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised tms6747 0 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised tms6747 1 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised tms6747 2 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised arm64-darwin 0 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised arm64-darwin 1 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+member-template-return-parenthesised arm64-darwin 2 new case; main takes the '>' inside parentheses for the end of a return type's id and refuses it, cx-m87l 374a5aca
+local-enum-hides-class-names x86_64-linux 0 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names x86_64-linux 1 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names x86_64-linux 2 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names x86_64-windows 0 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names x86_64-windows 1 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names x86_64-windows 2 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names tms6747 0 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names tms6747 1 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names tms6747 2 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names arm64-darwin 0 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names arm64-darwin 1 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+local-enum-hides-class-names arm64-darwin 2 new case; main finds the class's name before the block's own enumerator, cx-mend4 b54a8c5c
+template-nested-enum-signature x86_64-linux 0 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature x86_64-linux 1 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature x86_64-linux 2 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature x86_64-windows 0 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature x86_64-windows 1 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature x86_64-windows 2 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature tms6747 0 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature tms6747 1 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature tms6747 2 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature arm64-darwin 0 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature arm64-darwin 1 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
+template-nested-enum-signature arm64-darwin 2 new case; main spells a nested class's enumeration with a symbol the assembler refuses, cx-mend4 08a7e079
