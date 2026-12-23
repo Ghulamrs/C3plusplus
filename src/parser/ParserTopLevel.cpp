@@ -2118,13 +2118,13 @@ void Parser::topLevel(Program &program) {
     // The body's node and the symbol it was emitted under, once that is final - a virtual base's split renamed it.
     syntaxFunctions_[fnSyntax.v] = program.functions.back().symbol();
     definedBodies_.push_back(fnSyntax);
+    program.functions.back().setBlocks(std::move(blocks_), std::move(blockAt_));
     // The deleting form is emitted beside the destructor that was just
     // defined, because that is where its body comes from.
     if (memberOf != nullptr && d.name == "~" + localOf(d.qualifier) &&
         member != nullptr &&
         member->isVirtual)
         classes_.synthesizeDeleting(d.qualifier, memberOf, member->access, d.pos);
-    program.functions.back().setBlocks(std::move(blocks_), std::move(blockAt_));
     // C1 and D1 beside the C2 and D2 just emitted. Last of all, because each
     // pushes a function of its own and every line above wants
     // `functions.back()` to still be the one being defined.
