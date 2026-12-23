@@ -1,0 +1,13 @@
+# cx/w106, rows for identical, identlnx, identwin, identa64 and emit: one new case against main ca46b914; no older case differs.
+template-param-hidden-by-base x86_64-linux 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base x86_64-linux 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base x86_64-linux 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base x86_64-windows 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base x86_64-windows 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base x86_64-windows 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base tms6747 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base tms6747 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base tms6747 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base arm64-darwin 0 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base arm64-darwin 1 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
+template-param-hidden-by-base arm64-darwin 2 new case; main gives a definition outside the class the parameter its non-dependent base's member hides, [temp.local]/8, cx-m87h 78b1b5bd
