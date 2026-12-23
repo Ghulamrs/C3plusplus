@@ -6396,3 +6396,21 @@ cxw108g 42/0 at b4456cc6; ordinary output the same on all four targets, wave-exp
 **The tenth-round stop:** rounds 31-40 took the suite 865 -> 642, about 22 a round with the new cases counted, self-host at 0.
 229 reasons are left, 95 of one body each: the tail is long, and rounds are chosen by shared root from here.
 Owed: an array bound that is an expression; static data out of line 39; N in a nested class's member body; w107's list stands.
+
+**2026-12-24 - cx/w109 landed (cx stream): M8.6 rounds 41-42 and a repair round, suite bodies replayed under
+-templates=subst 642 -> 632 on all three targets**
+
+Round 41: static data defined out of line over plain names, 39 -> 24. Round 42: a pack's recursion and its last call;
+`static_cast<A &&>(a)` as an argument. Older cases fell further than the total: the new cases replay bodies of their own.
+Reasons 229 -> 232, a recorded raise: three new cases alone, the older cases 229 -> 226.
+
+Repairs, in both modes: a block's function declaration in a template of the same name (it overflowed the stack); a template
+called with two bindings in one expression, wrongly "ambiguous"; `int C::*p` deduced; an enumerator given to another
+enumeration, to a pointer or, scoped, to an int, a base's private enumerator or typedef and one that two bases declare, all
+refused now. `t.*p` and `q->*p` over a dependent operand are read at the definition and left to the replay by name.
+
+cxw109g 42/0 at bef66da5. Ordinary output: five cases differ, all named beforehand: four new, and thread-sleep-yield, which
+no longer emits two duration_cast specializations nothing calls (clang emits neither).
+Owed: a base's private static data member, or one two bases declare; a private member's qualified name; a path through a
+private base; an unnamed enumeration's 0 to a pointer; a dependent base's name bound at the definition; an array bound that
+is an expression; w108's list stands.
