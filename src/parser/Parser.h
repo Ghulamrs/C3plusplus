@@ -1741,6 +1741,7 @@ private:
                        bool isStatic = false, bool isPure = false,
                        VirtSpecifiers virt = VirtSpecifiers());
     // [class.virtual]/4: the slot a member is about to take must not be `final`.
+    void checkNotLooser(const VSlot &s, bool noThrow, const std::string &cls, const std::string &name, std::size_t pos) const;     // [except.spec]/5
     void checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params, std::size_t pos) const;
     void checkDestructorAccess(const Type *cls, const Signature &dtor, std::size_t pos) const;
     void checkNotFinal(const VSlot &s, const std::string &cls, const std::string &name,

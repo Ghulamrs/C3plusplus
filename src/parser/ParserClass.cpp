@@ -124,7 +124,10 @@ void Parser::declareDestructor(const std::string &cls, std::size_t pos,
         src_.fail(pos, "a destructor takes no parameters");
     refuseSpecialRefQualifier("destructor");
     // A destructor is `noexcept` in C++11 whether or not it says so.
+    skipAttributes();
+    const bool specified = peek().is("noexcept") || peek().is("throw");
     pendingNoexcept_ = exceptionSpecification();
+    const bool noThrow = pendingNoexcept_;
     const VirtSpecifiers virt = takeVirtSpecifiers();
     const SpecialDef special = takeSpecialDef();
 
@@ -144,6 +147,15 @@ void Parser::declareDestructor(const std::string &cls, std::size_t pos,
         return;
     }
     registerDestructor(cls, pos, access, isVirtual, false, virt);
+    if (!specified) return;
+    if (const Type *self = lookup_.findTypedef(cls))     // [except.spec]/5, asked of every base's written one
+        for (const Type::BaseSpec &b : self->bases()) {
+            const std::map<std::string, std::vector<VSlot> >::const_iterator t = classes_.vtables_.find(b.type->tag());
+            for (std::size_t i = 0; t != classes_.vtables_.end() && i < t->second.size(); i++)
+                if (t->second[i].name == "~") checkNotLooser(t->second[i], noThrow, cls, "~" + localOf(cls), pos);
+        }
+    for (VSlot &s : classes_.vtables_[cls])
+        if (s.name == "~") s.noThrow = noThrow;
 }
 
 // Everything a destructor needs in the tables, whether a program wrote it or
@@ -2334,6 +2346,7 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
         if (!classes_.overrides(slots[i], d.name, params, constThis, refThis)) continue;
         classes_.checkOverrideReturn(slots[i], fn->returns(), cls, d.name, d.pos);
         checkNotFinal(slots[i], cls, d.name, d.pos);
+        checkNotLooser(slots[i], pendingNoexcept_, cls, d.name, d.pos);
         slot = i;
         isVirtual = foundBase = true;
         break;
@@ -2353,6 +2366,7 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
                     if (classes_.overrides(it->second[i], d.name, params, constThis, refThis)) {
                         classes_.checkOverrideReturn(it->second[i], fn->returns(), cls, d.name, d.pos);
                         checkNotFinal(it->second[i], cls, d.name, d.pos);
+                        checkNotLooser(it->second[i], pendingNoexcept_, cls, d.name, d.pos);
                         isVirtual = foundBase = true;
                         break;
                     }
@@ -2387,6 +2401,7 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
     lookup_.functions_.back().refThis = refThis;
     lookup_.functions_.back().isExplicit = explicitConversion;
     if (linkage_.manglingType(fn) != fn) lookup_.functions_.back().written = writtenParams_;
+    const bool noThrow = pendingNoexcept_;
     pendingNoexcept_ = false;
 
     if (!isVirtual) return;
@@ -2398,6 +2413,7 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
         slots[slot].pure = isPure;
         slots[slot].returns = fn->returns();
         slots[slot].isFinal = virt.isFinal;
+        slots[slot].noThrow = noThrow;
         return;
     }
     // **cl groups a class's own overloads of one name at the first one's
@@ -2412,6 +2428,16 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
     slots.insert(slots.begin() + static_cast<std::ptrdiff_t>(at),
                  VSlot{ d.name, entry, params, constThis, isPure, fn->returns(), virt.isFinal,
                         refThis });
+    slots[at].noThrow = noThrow;
+}
+
+// [except.spec]/5: an override allows no exception the function it overrides does not - asked where that one allows none.
+void Parser::checkNotLooser(const VSlot &s, bool noThrow, const std::string &cls, const std::string &name, std::size_t pos) const {
+    if (!s.noThrow || noThrow) return;
+    src_.fail(pos, "'" + cls + "::" + name + "' may throw, and the virtual function it overrides is declared "
+                   "to throw nothing - [except.spec]/5");
+}
+
 // [class.static.mfct]/2, [class.virtual]/2: a static member of a base's virtual's name and parameters, whatever its const.
 void Parser::checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params,
                                    std::size_t pos) const {

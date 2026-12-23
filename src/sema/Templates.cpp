@@ -12728,7 +12728,7 @@ std::string Templates::tableWhy(std::size_t start, const Type *read, const Type 
             bool unknown = open(returns);
             for (const Type *q : params) unknown = unknown || open(q);
             if (unknown || a.isStaticMember || v.isFinal || a.refThis != RefQual::None || v.refThis != RefQual::None ||
-                (p_.classes_.overrides(v, name, params, a.constThis, a.refThis) && returns != v.returns))
+                (p_.classes_.overrides(v, name, params, a.constThis, a.refThis) && (returns != v.returns || (v.noThrow && !a.isNoexcept))))
                 return no + "beside a member of a virtual's name whose override the replay judges";
         }
     }
@@ -13423,9 +13423,13 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
         if (!f.isVirtual) continue;
         const std::vector<VSlot> &readSlots = p_.classes_.vtables_[r.first];     // slice 3v: the slot the read's override took,
         std::vector<VSlot> &slots = p_.classes_.vtables_[tag];                     // in the table layBases seeded from the base
-        if (slot < slots.size()) slots[slot].symbol = f.symbol, slots[slot].pure = false, slots[slot].returns = f.returns;
+        if (slot < slots.size()) slots[slot].symbol = f.symbol, slots[slot].pure = false, slots[slot].returns = f.returns, slots[slot].noThrow = f.isNoexcept;
         for (std::size_t i = 0; i < readSlots.size() && i < slots.size(); i++)
-            if (readSlots[i].symbol == a.symbol) slots[i].symbol = f.symbol, slots[i].pure = false, slots[i].returns = f.returns;
+            if (readSlots[i].symbol == a.symbol) slots[i].symbol = f.symbol, slots[i].pure = false, slots[i].returns = f.returns, slots[i].noThrow = f.isNoexcept;
+    }
+    for (std::size_t i = 0; made->polymorphic() && i < p_.classes_.vtables_[r.first].size() && i < p_.classes_.vtables_[tag].size(); i++) {
+        const VSlot &read = p_.classes_.vtables_[r.first][i];     // a destructor's noThrow is its slot's alone (declareDestructor)
+        if (read.name == "~" && p_.classes_.vtables_[tag][i].name == "~") p_.classes_.vtables_[tag][i].noThrow = read.noThrow;
     }
     for (VSlot &v : own ? p_.classes_.vtables_[tag] : none) {     // each slot's signature under `s`, a deleting destructor this tag's
         v.params = need(s, v.params).types;
