@@ -511,7 +511,7 @@ public:
                            std::map<std::uint32_t, const Type *> *types = nullptr,
                            const std::map<std::uint32_t, std::size_t> &counted = std::map<std::uint32_t, std::size_t>()) const;
     bool boundsRead(syntax::NodeId var, const Local &l) const;     // an array local's every bound holds no value-dependent name
-    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, std::map<std::uint32_t, std::size_t> *values) const;
+    std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, std::map<std::uint32_t, std::size_t> *values) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     std::map<std::size_t, unsigned> valueUses_;     // a function template's read, by its key: what its body did with values (valueUse_)
     const TemplateDecl *functionTemplateOf(const Specialization &sp) const;     // the declaration a specialization's body stands in
@@ -649,7 +649,9 @@ public:
     };
     std::map<std::size_t, ReadEntries> readEntries_;
     std::map<std::size_t, std::string> readOutSymbol_;     // an out-of-line member's read: the class door's member it defines
-    void keepEntries(std::size_t key, const TableSizes &base);
+    std::map<std::string, std::vector<const Type *> > plainBases_;     // each class template's bases that depend on no parameter, from its read
+    std::map<std::size_t, std::vector<TemplateParam> > readOutParams_;    // cx-m87h: and its own names for the class's parameters, none if the class's
+    void keepEntries(std::size_t key, const TableSizes &base, const std::vector<TemplateParam> &params);
     void putEntries(const ReadEntries &e);
     std::size_t outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key);
     // cx-m86p: why an out-of-line static data member's definition is not made from the class door, "" if it is.
@@ -782,7 +784,7 @@ public:
     std::map<std::string, int> memberCensus_;
     std::map<std::string, int> conditionalCensus_;     // R5-g: each `?:` of a body substShape passed, by its shape
     std::map<std::string, int> splitCensus_;     // m8r5e54: each deduced call requestCall refuses, by what it fails and where
-    std::string memberShape(const Specialization cls, const PendingBody &body, const Substituted &s, Bound *made);     // a covered body: typed beside its replay
+    std::string memberShape(Specialization cls, const PendingBody &body, const Substituted &s, Bound *made);     // a covered body: typed beside its replay
     bool classDeclares(const Type *c, const std::string &written) const;
     const Type *chosenType(const std::string &binding, std::uint32_t id) const;     // the function a bound call's node records
     std::map<std::string, int> builtCensus_;

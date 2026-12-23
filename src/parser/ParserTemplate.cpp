@@ -534,7 +534,9 @@ bool Parser::templateDeclaration() {
         at_ = decl.afterParams;
         skipTemplatedDefinition();
         owner.outOfLine.push_back(ool);
-        if (owner.defined) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
+        bool same = owner.params.size() == decl.params.size();     // under other names for the class's parameters it is no read of the class's
+        for (std::size_t i = 0; same && i < decl.params.size(); i++) same = decl.params[i].name == owner.params[i].name;
+        if (owner.defined && same) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
         return true;
     }
 
@@ -704,8 +706,7 @@ bool Parser::templateDeclaration() {
                                                       : a.isParam && a.paramIndex == static_cast<int>(i));
         }
         owner->second.outOfLine.push_back(ool);
-        // The class door's read binds the class's own names: a function defined under others is replayed under them.
-        if (!ool.isData && owner->second.defined && !ool.renames(owner->second.params)) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
+        if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
     }
 
@@ -1748,8 +1749,18 @@ const Type *Parser::defaultReadAs(const std::vector<TemplateParam> &earlier, Tem
     return got;
 }
 
+// Whether class `cls` declares a member `name` itself, or with `bases` one of its bases does.
+bool Parser::declaresMember(const Type *cls, const std::string &name, bool bases) const {
+    const std::string key = cls->tag() + "::" + name;
+    bool declared = lookup_.hasEnumNamed(key) || lookup_.hasTypeNamed(key) || lookup_.hasFunctionNamed(key) || tmpl_.memberTemplates_.count(key) != 0;
+    for (const Member &m : cls->members()) declared = declared || (m.name == name && m.declaredIn == nullptr);
+    for (const Type::StaticMember &m : cls->staticMembers()) declared = declared || m.name == name;
+    for (const Type::BaseSpec &b : cls->bases()) declared = declared || (bases && declaresMember(b.type->unqualified(), name, true));
+    return declared;
+}
+
 // [temp.local]/7, [basic.lookup.unqual]/8: past the declarator-id, a member of `cls` or of a class around it, up to the
-// template's, hides a parameter of its name. A base's member is not asked: a dependent base's hides nothing.
+// template's, hides a parameter of its name; and /8, a member of a base of the template's class, where the base is not dependent.
 void Parser::hideOutside(const Type *cls) {
     const Type *last = cls;
     while (last != nullptr && last->tag() != outsideOf_) last = last->enclosing();
@@ -1757,13 +1768,9 @@ void Parser::hideOutside(const Type *cls) {
     std::vector<Shadow> kept, hidden;
     for (const Shadow &s : outsideBound_->undo) {
         bool declared = false;
-        for (const Type *c = cls; c != nullptr && !declared; c = c->tag() == outsideOf_ ? nullptr : c->enclosing()) {
-            const std::string key = c->tag() + "::" + s.name;
-            declared = lookup_.hasEnumNamed(key) || lookup_.hasTypeNamed(key) || lookup_.hasFunctionNamed(key) ||
-                       tmpl_.memberTemplates_.count(key) != 0;
-            for (const Member &m : c->members()) declared = declared || (m.name == s.name && m.declaredIn == nullptr);
-            for (const Type::StaticMember &m : c->staticMembers()) declared = declared || m.name == s.name;
-        }
+        for (const Type *c = cls; c != nullptr && !declared; c = c->tag() == outsideOf_ ? nullptr : c->enclosing())
+            declared = declaresMember(c, s.name, false);
+        for (const Type *b : outsideBases_) declared = declared || declaresMember(b, s.name, true);
         (declared ? hidden : kept).push_back(s);
     }
     tmpl_.unbindTemplateParameters(hidden);

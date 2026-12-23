@@ -64,6 +64,6 @@
 # raised 2026-12-23: x86_64-windows bodies: 803 -> 819 | cx-w105: two new cases of cx-m87g, template-param-hidden-by-member 14 and static-double-int-operands 2 (0 on tms6747 net of two older bodies whose sizeof now wraps in 32 bits); no older case rose
 # raised 2026-12-23: x86_64-linux bodies: 803 -> 819 | cx-w105: two new cases of cx-m87g, template-param-hidden-by-member 14 and static-double-int-operands 2 (0 on tms6747 net of two older bodies whose sizeof now wraps in 32 bits); no older case rose
 # raised 2026-12-23: tms6747 bodies: 803 -> 817 | cx-w105: two new cases of cx-m87g, template-param-hidden-by-member 14 and static-double-int-operands 2 (0 on tms6747 net of two older bodies whose sizeof now wraps in 32 bits); no older case rose
-x86_64-windows 819 218
-x86_64-linux 819 218
-tms6747 817 218
+x86_64-windows 795 218
+x86_64-linux 795 218
+tms6747 793 218
