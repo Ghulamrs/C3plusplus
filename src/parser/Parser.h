@@ -1741,6 +1741,7 @@ private:
                        bool isStatic = false, bool isPure = false,
                        VirtSpecifiers virt = VirtSpecifiers());
     // [class.virtual]/4: the slot a member is about to take must not be `final`.
+    void checkDestructorAccess(const Type *cls, const Signature &dtor, std::size_t pos) const;
     void checkNotFinal(const VSlot &s, const std::string &cls, const std::string &name,
                        std::size_t pos) const;
     // The entry a pure virtual's slot holds: the runtime routine that reports

@@ -2223,6 +2223,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     // `delete[]` takes the static type - [expr.delete]/3 - and goes below.
     if (dtor != nullptr && dtor->isVirtual && !array) {
         const Type *cls = t->pointee()->unqualified();
+        checkDestructorAccess(cls, *dtor, pos);
         int slot = allocateFrameSlot(t);
         std::string temp = ".dv" + std::to_string(refTemps_++);
         ExprPtr keep(Var::local(temp, slot));
@@ -2241,6 +2242,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     // cookie in front of the array, the elements destroyed last first by
     // the class's loop, and the allocation freed from where it began.
     if (dtor != nullptr && array) {
+        checkDestructorAccess(t->pointee()->unqualified(), *dtor, pos);
         const Type *sizeT = types_.get(target_.sizeType());
         const Type *chars = types_.pointerTo(types_.get(Kind::Char));
         const int cookie = arrayCookie(t->pointee());
