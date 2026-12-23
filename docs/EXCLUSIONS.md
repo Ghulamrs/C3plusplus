@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:11022`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:11024`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:13105`
+  `src/sema/Templates.cpp:13107`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:12799`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:12801`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1233`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -320,7 +320,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1738`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:10309`
+  deduced one does not - `src/sema/Templates.cpp:10311`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:871`
@@ -329,11 +329,11 @@ many, or has no object of its own:
   `= h`; an initialiser, an assignment, a cast, a return and a call's parameter pick one -
   `src/parser/ParserExpr.cpp:745`
 - **postfix `++` / `--` on a bit-field** - the prefix form works.
-  `src/parser/ParserOperator.cpp:864`
+  `src/parser/ParserOperator.cpp:873`
 - **`va_arg` of an aggregate** - `src/parser/ParserExpr.cpp:1495`
 - **`?:` with a `throw` arm and an arm of class type** - the class arm would want a temporary the
   `throw` arm never builds; throw in a statement of its own, or give the class arm to a variable
-  first. `src/parser/ParserOperator.cpp:982`
+  first. `src/parser/ParserOperator.cpp:991`
 
 ## `new` and `delete`
 
@@ -530,7 +530,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:10257` - a template instantiating itself past
+- `src/sema/Templates.cpp:10259` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 

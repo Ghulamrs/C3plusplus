@@ -379,11 +379,6 @@ ExprPtr Parser::noteMemberPointer(ExprPtr e, const char *op, std::size_t pos, sy
     return e;
 }
 
-// A read's `o.*p` over a dependent operand: no type until substitution, held as a dependent operator is.
-ExprPtr Parser::dependentMemberPointer(const char *op, std::size_t pos, syntax::NodeId l, syntax::NodeId r) {
-    return note(zeroOf(dependentResult()), syntax::Kind::Binary, op, pos, {l, r});
-}
-
 // [expr.mptr.oper]: `.*` and `->*` bind tighter than a multiplication and
 // looser than a cast, which is the level this sits at.
 ExprPtr Parser::memberPointerExpr() {
@@ -392,7 +387,11 @@ ExprPtr Parser::memberPointerExpr() {
         std::size_t pos = peek().pos;
         if (consume(".*")) {
             const Type *of = n->type();
-            if (dependentOperand(of)) { const syntax::NodeId l = syn(n); n = dependentMemberPointer(".*", pos, l, syn(memberPointerExpr())); continue; }
+            if (dependentOperand(of)) {     // a read's: no type until substitution
+                const syntax::NodeId l = syn(n);
+                n = note(zeroOf(dependentResult()), syntax::Kind::Binary, ".*", pos, {l, syn(memberPointerExpr())});
+                continue;
+            }
             if (!of->unqualified()->isStructOrUnion())
                 src_.fail(pos, "the left of '.*' has to be an object of class "
                                "type, and this is '" + of->describe() + "'");
@@ -403,14 +402,21 @@ ExprPtr Parser::memberPointerExpr() {
             addr->setType(types_.pointerTo(of->unqualified()));
             ExprPtr mp = memberPointerExpr();
             const syntax::NodeId rs = syn(mp);
-            if (dependentOperand(mp->type())) { n = dependentMemberPointer(".*", pos, l, rs); continue; }
+            if (dependentOperand(mp->type())) {
+                n = note(zeroOf(dependentResult()), syntax::Kind::Binary, ".*", pos, {l, rs});
+                continue;
+            }
             refuseMemberPointerCategory(*mp, lvalue, pos);
             n = noteMemberPointer(applyMemberPointer(std::move(addr), std::move(mp), pos, constObject), ".*", pos, l, rs);
             continue;
         }
         if (consume("->*")) {
             const Type *of = n->type();
-            if (dependentOperand(of)) { const syntax::NodeId l = syn(n); n = dependentMemberPointer("->*", pos, l, syn(memberPointerExpr())); continue; }
+            if (dependentOperand(of)) {
+                const syntax::NodeId l = syn(n);
+                n = note(zeroOf(dependentResult()), syntax::Kind::Binary, "->*", pos, {l, syn(memberPointerExpr())});
+                continue;
+            }
             if (!of->isPointer() ||
                 !of->pointee()->unqualified()->isStructOrUnion())
                 src_.fail(pos, "the left of '->*' has to be a pointer to a "
@@ -419,7 +425,10 @@ ExprPtr Parser::memberPointerExpr() {
             const syntax::NodeId l = syn(n);
             ExprPtr mp = memberPointerExpr();
             const syntax::NodeId rs = syn(mp);
-            if (dependentOperand(mp->type())) { n = dependentMemberPointer("->*", pos, l, rs); continue; }
+            if (dependentOperand(mp->type())) {
+                n = note(zeroOf(dependentResult()), syntax::Kind::Binary, "->*", pos, {l, rs});
+                continue;
+            }
             n = noteMemberPointer(applyMemberPointer(decay(std::move(n)), std::move(mp), pos, constPointee), "->*", pos, l, rs);
             continue;
         }

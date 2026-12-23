@@ -5627,6 +5627,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty())
             return "a static local, its object the read's under the pattern's name, which the replay defines under its own";     // [stmt.dcl]/4
+        if (n.kind == Kind::Binary && (n.marks & syntax::TypeDependent) != 0 && (p_.syntaxTree_.text(id) == ".*" || p_.syntaxTree_.text(id) == "->*"))
+            return "a member reached through a pointer to member, an operand of it dependent";     // [expr.mptr.oper]: no type made here yet
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
                 if (functionOf(read) == p_.lookup_.functions_.size()) return "a construct the read bound to a specialization not made, which the replay asks for";

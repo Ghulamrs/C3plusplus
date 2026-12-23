@@ -16,7 +16,8 @@ template <class T> struct Holder {
 int main() {
     A a; a.a = 3; a.d = 7.5;
     B b; b.a = 40;
-    printf("%d %d %d\n", object(a, &A::a), pointer(&a, &A::a), a.a);
+    const int before = object(a, &A::a), changed = pointer(&a, &A::a);
+    printf("%d %d %d\n", before, changed, a.a);
     printf("%d %d\n", member(a, &a, &A::a), member(a, &a, &A::d));
     printf("%d %.1f %ld\n", both(a, &A::a), both(a, &A::d), both(b, &B::a));
     printf("%d %d\n", call(a, &A::twice), with(a, &A::plus, 4));
