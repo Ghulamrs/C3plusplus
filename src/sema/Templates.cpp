@@ -1091,6 +1091,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     bodySelf_ = overParams && readSelf_.count(at) != 0 ? readSelf_.at(at) : std::string();
     struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
     copiesHeld_ = &made.copies;
+    struct AppliedBack { std::map<std::uint32_t, Applied> *&at, *was; ~AppliedBack() { at = was; } } appliedBack = { appliedHeld_, appliedHeld_ };
+    appliedHeld_ = &made.applied;
     int depth = 0;
     std::size_t bodyAt = sp.start;     // the body's `{`, where the replay's nrvoNamed reads from
     for (; bodyAt < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[bodyAt].is("{") || p_.tokens_[bodyAt].is(";"))); bodyAt++)
@@ -3575,6 +3577,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     under.s = s;
     if (calls != nullptr) under.calls = *calls;
     if (enumeratorsHeld_ != nullptr) under.enumerators = *enumeratorsHeld_;
+    if (appliedHeld_ != nullptr) under.applied = *appliedHeld_;
     bound_[" operand"] = under;
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
@@ -5318,6 +5321,165 @@ static bool comparable(const syntax::Tree &st, syntax::NodeId arm, const Type *a
     return ((a->isPointer() || a->isNullPtr()) && null(1, b)) || ((b->isPointer() || b->isNullPtr()) && null(0, a));
 }
 
+// [conv.arith], [conv.ptr]: a scalar taken as another with no conversion the replay would refuse - arithmetic, or one type.
+bool Templates::scalarTaken(const Type *from, const Type *to) const {
+    if (from == nullptr || to == nullptr || p_.dependentType(from) || p_.dependentType(to) || to->isReference()) return false;
+    if (to->isArithmetic() && !to->unqualified()->isEnumeration()) return from->isArithmetic() && !from->isScopedEnumeration();
+    return (to->isArithmetic() || to->isPointer()) && from->unqualified() == to->unqualified();
+}
+
+// [expr.mptr.oper]: `o.*p` of a class lvalue, or `q->*p`, p a pointer to a member of exactly that class. A temporary object, a
+// class p's derives from or is a base of, a volatile one and any member other than a scalar or a plain function are the replay's.
+bool Templates::memberPointerUnder(syntax::NodeId id, const Substituted &s, Applied *out) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::uint32_t, std::size_t> calls;
+    const std::map<std::uint32_t, const Type *> members;
+    const bool arrow = st.text(id) == "->*";
+    bool lo = false, lp = false;
+    const Type *o = armUnder(st.child(id, 0), s, calls, members, &lo), *p = armUnder(st.child(id, 1), s, calls, members, &lp);
+    if (o == nullptr || p == nullptr || p_.dependentType(o) || (arrow ? !o->isPointer() : !lo)) return false;
+    for (std::vector<syntax::NodeId> work(1, id); !work.empty(); ) {
+        const syntax::NodeId at = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < st.node(at).count; c++) work.push_back(st.child(at, c));
+        if (p_.resolutions_.count(at.v) != 0 && p_.resolutions_.at(at.v).isVolatile) return false;
+    }
+    if (arrow) o = o->pointee();
+    p = p->unqualified();
+    const bool function = p->isMemberFunctionPointer();
+    if ((!function && !p->isMemberPointer()) || p->enclosing() == nullptr || p->pointee() == nullptr) return false;
+    const Type *cls = o->unqualified(), *m = p->pointee();
+    if (!cls->isStructOrUnion() || !cls->isComplete() || cls != p->enclosing()->unqualified() || p_.dependentType(m)) return false;
+    if (!function) {
+        if (m->isReference() || !(m->isArithmetic() || m->isPointer())) return false;
+        out->type = o->isConst() ? p_.types_.withConst(m) : m;
+        return true;
+    }
+    // [expr.mptr.oper]/6, [class.mfct.non-static.cv]/3: a const object calls a const member alone; a ref-qualified one is the replay's
+    if (!m->isFunction() || m->isVariadicFn() || m->refQualifier() != RefQual::None || (o->isConst() && !m->isConstThisFn())) return false;
+    out->type = p_.types_.pointerTo(m), out->pair = p;
+    return true;
+}
+
+// `(o.*f)(x)`: its arguments scalars its parameters take, its result a scalar or none; the record completeCall gives the call.
+bool Templates::memberPointerCalled(syntax::NodeId call, const Substituted &s, Applied *out) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    syntax::NodeId callee = st.node(call).count != 0 ? st.child(call, 0) : syntax::NodeId();
+    while (callee.valid() && st.node(callee).kind == syntax::Kind::Paren && st.node(callee).count == 1) callee = st.child(callee, 0);
+    if (!callee.valid() || appliedHeld_->count(callee.v) == 0 || appliedHeld_->at(callee.v).pair == nullptr) return false;
+    const Type *f = appliedHeld_->at(callee.v).type->pointee(), *nothing = p_.types_.get(Kind::Void);
+    if (f->params().size() + 1 != st.node(call).count || !(f->returns()->isVoid() || f->returns()->isArithmetic() || f->returns()->isPointer())) return false;
+    const std::map<std::uint32_t, std::size_t> calls;
+    const std::map<std::uint32_t, const Type *> members;
+    std::vector<const Type *> full(1, p_.types_.pointerTo(f->isConstThisFn() ? p_.types_.withConst(nothing) : nothing));
+    for (std::size_t q = 0; q < f->params().size(); q++) {
+        bool lvalue = false;
+        if (!scalarTaken(armUnder(st.child(call, static_cast<std::uint32_t>(q + 1)), s, calls, members, &lvalue), f->params()[q])) return false;
+        full.push_back(f->params()[q]);
+    }
+    out->type = p_.types_.functionType(f->returns(), full, false), out->pair = appliedHeld_->at(callee.v).pair;
+    return true;
+}
+
+// Whether what uses value `at` takes it with nothing refused under the binding: the operators over it typed (armUnder), then a
+// statement, a return, a declarator, an assignment or such a call's argument, each a conversion scalarTaken answers.
+bool Templates::appliedTaken(syntax::NodeId at, const Substituted &s, const std::unordered_map<std::uint32_t, syntax::NodeId> &up) {
+    typedef syntax::Kind SK;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::map<std::uint32_t, std::size_t> calls;
+    const std::map<std::uint32_t, const Type *> members;
+    bool lvalue = false;
+    const auto number = [](const Type *t) { return t != nullptr && t->isArithmetic() && !t->isScopedEnumeration(); };
+    for (;;) {
+        const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+        if (u == up.end()) return false;
+        const syntax::NodeId by = u->second;
+        const syntax::Node n = st.node(by);
+        const std::string &op = st.text(by);
+        const Type *t = armUnder(at, s, calls, members, &lvalue);
+        if (t == nullptr) return false;
+        switch (n.kind) {
+        case SK::ExprStmt: return true;
+        case SK::If: case SK::While: case SK::Do: return number(t) || t->isPointer();
+        case SK::Return: return !t->isVoid() && scalarTaken(t, bodyReturns_);
+        case SK::Var: {
+            const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(by.v);
+            return n.count == 1 && d != p_.declaredTypes_.end() && d->second != nullptr && scalarTaken(t, need(s, d->second).type);
+        }
+        case SK::Call: return appliedHeld_->count(by.v) != 0 && st.child(by, 0).v != at.v;     // its parameters asked where it was made
+        case SK::Assign: {
+            bool from = false;
+            const Type *to = n.count == 2 ? armUnder(st.child(by, 0), s, calls, members, &lvalue) : nullptr;
+            const Type *v = n.count == 2 ? armUnder(st.child(by, 1), s, calls, members, &from) : nullptr;
+            if (!lvalue || to == nullptr || to->isConst() || !scalarTaken(v, to)) return false;
+            const bool whole = op == "%=" || op == "&=" || op == "|=" || op == "^=" || op == "<<=" || op == ">>=";
+            if (op != "=" && (!number(to) || to->unqualified()->isEnumeration() || !number(v) || (whole && !(to->isInteger() && v->isInteger())))) return false;
+            const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator stmt = up.find(by.v);
+            return stmt != up.end() && st.node(stmt->second).kind == SK::ExprStmt;
+        }
+        case SK::Cast: {
+            const Type *to = armUnder(by, s, calls, members, &lvalue);
+            if (!number(t) || to == nullptr || !to->isArithmetic()) return false;
+            break;
+        }
+        case SK::Unary: case SK::Postfix: case SK::Binary: case SK::Subscript:
+            for (std::uint32_t c = 0; c < n.count; c++) {
+                const Type *operand = armUnder(st.child(by, c), s, calls, members, &lvalue);
+                if (operand == nullptr || operand->unqualified()->isEnumeration()) return false;     // an enumeration's may be its own operator
+                const Type *to = operand->isPointer() ? operand->pointee()->unqualified() : nullptr;     // [expr.add]/1, [expr.unary.op]/1
+                const bool compared = op == "!" || op == "&" || op == "&&" || op == "||" || op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=";
+                if (to != nullptr && !compared && (to->isVoid() || to->isFunction() || (to->isStructOrUnion() && !to->isComplete()))) return false;
+                if (op == "--" && operand->unqualified() == p_.types_.get(Kind::Bool)) return false;     // [expr.pre.incr]/2
+            }
+            if (armUnder(by, s, calls, members, &lvalue) == nullptr) return false;
+            break;
+        case SK::Paren: case SK::Conditional:
+            if (armUnder(by, s, calls, members, &lvalue) == nullptr) return false;
+            break;
+        default: return false;
+        }
+        at = by;
+    }
+}
+
+// Each dependent `.*` and `->*` of a body and each call through one, on appliedHeld_ by node, its operands' before its own; where
+// one is ill-formed under the binding, or not proved well-formed here, the whole body is the replay's to take or refuse.
+std::string Templates::memberPointersApplied(syntax::NodeId body, const Substituted &s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (appliedHeld_ == nullptr) return std::string();
+    const auto applies = [&](syntax::NodeId id) {
+        return st.node(id).kind == syntax::Kind::Binary && (st.node(id).marks & syntax::TypeDependent) != 0 && (st.text(id) == ".*" || st.text(id) == "->*");
+    };
+    std::unordered_map<std::uint32_t, syntax::NodeId> up;
+    std::vector<std::uint32_t> found;
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; st.node(id).kind != syntax::Kind::Lambda && c < st.node(id).count; c++) work.push_back(st.child(id, c)), up[st.child(id, c).v] = id;
+        if (applies(id)) found.push_back(id.v);
+    }
+    std::sort(found.begin(), found.end());
+    const std::string why = "a member reached through a pointer to member, an operand of it dependent";
+    std::vector<syntax::NodeId> values;
+    for (std::size_t q = 0; q < found.size(); q++) {
+        syntax::NodeId at(found[q]);
+        Applied made;
+        if (!memberPointerUnder(at, s, &made)) return why;
+        (*appliedHeld_)[at.v] = made;
+        if (made.pair != nullptr) {
+            while (up.count(at.v) != 0 && st.node(up.at(at.v)).kind == syntax::Kind::Paren) at = up.at(at.v);
+            Applied call;
+            if (up.count(at.v) == 0 || st.node(up.at(at.v)).kind != syntax::Kind::Call || !memberPointerCalled(up.at(at.v), s, &call)) return why;
+            at = up.at(at.v);
+            (*appliedHeld_)[at.v] = call;
+        }
+        values.push_back(at);
+    }
+    for (std::size_t q = 0; q < values.size(); q++)
+        if (!appliedTaken(values[q], s, up)) return why;
+    return std::string();
+}
+
 // R5-g: a `?:` arm's type under `s`, `*lvalue` set for an lvalue: the read's record of a name, member or call, the bound class's
 // member, a made call's function, or a built-in operator's rule over such operands; null where none answers.
 const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -5329,8 +5491,14 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(arm.v);
     const Type *read = r != p_.resolutions_.end() ? r->second.type : nullptr;
     *lvalue = false;
+    if (appliedHeld_ != nullptr && appliedHeld_->count(arm.v) != 0) {     // `o.*p`, or a call through one (memberPointersApplied)
+        const Applied &made = appliedHeld_->at(arm.v);
+        if (n.kind == SK::Call) return made.type->returns();
+        *lvalue = made.pair == nullptr;
+        return *lvalue ? made.type : nullptr;
+    }
     bool la = false, lb = false;
-    const auto arithmetic = [](const Type *t) { return t->isArithmetic() && !t->isScopedEnumeration(); };     // [dcl.enum]/10
+    const auto arithmetic =[](const Type *t) { return t->isArithmetic() && !t->isScopedEnumeration(); };     // [dcl.enum]/10
     const Type *a = n.count > 0 && n.kind != SK::Call ? armUnder(st.child(arm, 0), s, calls, members, &la) : nullptr;
     const Type *b = n.count > 1 && n.kind != SK::Call ? armUnder(st.child(arm, 1), s, calls, members, &lb) : nullptr;
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && n.kind != SK::Call) return nullptr;     // a class's operator
@@ -5567,6 +5735,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                   std::vector<syntax::NodeId> *requests, std::map<std::uint32_t, Deleted> *deletes,
                                   std::map<std::uint32_t, std::size_t> *addresses) {
     typedef syntax::Kind Kind;
+    const std::string applied = memberPointersApplied(body, s);
+    if (!applied.empty()) return applied;
     std::vector<std::uint32_t> assigned;      // the class-typed members an assignment below calls operator= over
     std::vector<std::string> conditionals;    // R5-g: each `?:` made, by its shape, counted once the body passes
     // `f(x)` the read resolved with no `this` where the bound class declares a member function `f`: a static member.
@@ -5672,8 +5842,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty())
             return "a static local, its object the read's under the pattern's name, which the replay defines under its own";     // [stmt.dcl]/4
-        if (n.kind == Kind::Binary && (n.marks & syntax::TypeDependent) != 0 && (p_.syntaxTree_.text(id) == ".*" || p_.syntaxTree_.text(id) == "->*"))
-            return "a member reached through a pointer to member, an operand of it dependent";     // [expr.mptr.oper]: no type made here yet
+        if (appliedHeld_ != nullptr && appliedHeld_->count(id.v) != 0) continue;     // its operands walked as any value
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
                 if (functionOf(read) == p_.lookup_.functions_.size()) return "a construct the read bound to a specialization not made, which the replay asks for";
@@ -8371,8 +8540,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         }
         if (r.kind == 'O') {     // a read's dependent binary operator: completeCall's result slot where the bound operator returns a class
             const std::map<std::uint32_t, std::size_t>::const_iterator c = b != nullptr ? b->calls.find(static_cast<std::uint32_t>(r.serial)) : std::map<std::uint32_t, std::size_t>::const_iterator();
-            if (b == nullptr || c == b->calls.end() || !p_.lookup_.functions_[c->second].returns->isStructOrUnion()) continue;
-            r.kind = 'a', r.type = p_.lookup_.functions_[c->second].returns->unqualified(), r.serial = 0, castOf = nullptr;
+            const Type *pair = b != nullptr && b->applied.count(static_cast<std::uint32_t>(r.serial)) != 0 ? b->applied.at(static_cast<std::uint32_t>(r.serial)).pair : nullptr;
+            if (pair != nullptr) {     // `o.*f` of a member function: applyMemberPointer's copy of the pair, and Itanium's moved `this`
+                if (p_.target_.microsoftNames() && pair->findMember("$adj") == nullptr) continue;
+                r.type = pair;
+                if (!p_.target_.microsoftNames()) bound.push_back(p_.types_.pointerTo(p_.types_.get(Kind::Char)));
+            } else if (b == nullptr || c == b->calls.end() || !p_.lookup_.functions_[c->second].returns->isStructOrUnion()) continue;
+            else r.type = p_.lookup_.functions_[c->second].returns->unqualified();
+            r.kind = 'a', r.serial = 0, castOf = nullptr;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
             const std::map<std::uint32_t, std::pair<std::size_t, const Type *> >::const_iterator cv =
@@ -13685,6 +13860,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
     copiesHeld_ = &made->copies;
+    struct AppliedBack { std::map<std::uint32_t, Applied> *&at, *was; ~AppliedBack() { at = was; } } appliedBack = { appliedHeld_, appliedHeld_ };
+    appliedHeld_ = &made->applied;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
     std::vector<Passed> passes, *const outerPassed = passedHeld_;

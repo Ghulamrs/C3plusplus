@@ -345,6 +345,7 @@ private:
     // A made body's `o.fp(x)` (Templates::pointerCallee): no record - record's and recordDiffers'.
     static bool pointerCall(const Parser &p, const std::string &binding, syntax::NodeId id);
     static Resolution pointerCallRecord(const Parser &p, const std::string &binding, syntax::NodeId id);
+    static Resolution appliedRecord(const Parser &p, const std::string &binding, syntax::NodeId id);     // `o.*p`'s and its call's
     static bool elidedLocal(const Parser &p, const std::string &binding, syntax::NodeId id);
     // The kind of boundCall's record for node `id`, chosen function `c` - one answer, which recordDiffers holds it to.
     static Resolution::What boundWhat(const Parser &p, syntax::NodeId id, std::size_t c);

@@ -414,6 +414,15 @@ public:
     std::size_t fixedStaticCall(syntax::NodeId call) const;     // `C::f(a)`, C no binding changes: the read's function
     const Type *overReadObject(syntax::NodeId member, const Substituted &s);     // `a.m`'s, `a` of a class read over the parameters
     const Type *pointerCallee(syntax::NodeId call, const Substituted &s) const;     // `o.fp(x)`'s function type (R5, m8r5e16)
+    // [expr.mptr.oper]: a dependent `o.*p` or `q->*p` and a call through one, typed under the binding: a data member's lvalue, or
+    // the code pointer and the call's function type with `this` first, `pair` the pointer to member function itself (cx-m87t).
+    struct Applied { const Type *type = nullptr, *pair = nullptr; };
+    std::map<std::uint32_t, Applied> *appliedHeld_ = nullptr;     // the doors' Bound::applied, filled as substShape begins
+    std::string memberPointersApplied(syntax::NodeId body, const Substituted &s);     // why the body replays, or empty
+    bool memberPointerUnder(syntax::NodeId id, const Substituted &s, Applied *out);
+    bool memberPointerCalled(syntax::NodeId call, const Substituted &s, Applied *out);
+    bool appliedTaken(syntax::NodeId at, const Substituted &s, const std::unordered_map<std::uint32_t, syntax::NodeId> &up);
+    bool scalarTaken(const Type *from, const Type *to) const;     // a scalar converts with nothing the replay would refuse
     // [expr.cond]/7: `c ? p : 0` - the pointer arm's type when the other is a literal 0 or a nullptr_t, else null (m8r5e18).
     static const Type *pointerBesideNull(const syntax::Tree &st, syntax::NodeId cond, const Type *x, const Type *y);
     static bool zeroLiteral(const syntax::Tree &st, syntax::NodeId id);     // an integer literal whose value is 0
@@ -730,6 +739,7 @@ public:
                    std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
                    std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
+                   std::map<std::uint32_t, Applied> applied;     // `o.*p` and its call, by node (memberPointersApplied)
                    std::map<std::uint32_t, RangeMade> ranges;     // a range-for over a dependent range, by its `for`
                    std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a value's declared type other than int
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
