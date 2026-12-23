@@ -11669,7 +11669,10 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         const Type *bare = t;
         while (bare->isArray() || bare->unqualified() != bare) bare = bare->isArray() ? bare->pointee() : bare->unqualified();
         const bool standIn = bare->isSpecialization() && ttRefName(bare->templateName(), &tt) && s->templates.count(tt) != 0;
-        if (p_.dependentType(t) && !standIn) return "replayed: a data member of a type the binding does not carry";
+        // cx-m87k: so does an id a function's signature named too (`Holder<T> first;` beside `unwrap(Holder<T>)`): made below, as `over`
+        // (an array of one replays by name: a constructor's `r[i] = V<N>(..)` over it has another frame in the read).
+        const bool idOver = !t->isArray() && bare->isStructOrUnion() && bare != read && readId(bare, nullptr, nullptr) && overParameters(bare->tag());
+        if (p_.dependentType(t) && !standIn && !idOver) return "replayed: a data member of a type the binding does not carry";
         while (e->isArray()) e = e->pointee();
         if (!m.type->isReference() && e->isReference()) return "replayed: a data member the binding makes a reference";
         const Type *u = e->unqualified();
