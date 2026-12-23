@@ -70,6 +70,6 @@
 # cx-m87l: a body's sizeof measured under the binding, a class's own enumerator beside its non-type parameter, 754 -> 710
 # (tms6747 752 -> 708): the older cases 754 -> 708 (706), one new case replays 2; reasons 230 -> 228.
 # cx/w107 (rounds 36-37, cx-mend4): aliases, nested classes and named enumerations made from the read; the last cases' own bodies are in 669.
-x86_64-windows 658 229
-x86_64-linux 658 229
-tms6747 658 229
+x86_64-windows 642 229
+x86_64-linux 642 229
+tms6747 642 229
