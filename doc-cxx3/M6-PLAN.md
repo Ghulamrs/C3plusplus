@@ -6382,3 +6382,17 @@ cxw107g 42/0 at 761f3376. Its first Linux build passed the 9-minute cap with two
 whole. Identical: 9 of 4551 and 12 of 9102 differ, all in the three named new cases.
 Owed: a size inside a static_assert is not held by -check=typed; enumerations beside a local of the same tag name; a friend's
 local enumeration "declared twice"; w104's, w105's and w106's lists stand.
+
+**2026-12-23 - cx/w108 landed (cx stream): M8.6 rounds 38-40, suite bodies replayed under -templates=subst 669 -> 642 on
+x86_64-windows and x86_64-linux, 667 -> 642 on tms6747**
+
+Round 38: a class's enumerator named through its class (`B::k`, `B<N>::k`, through a typedef or a nested class) gives the made
+class's value; it read 0 under the switch. Round 39: trailing decltypes 18 -> 0, SFINAE trials 36 -> 3, 'var' of an uncarried
+type 5 -> 0, a parameter bound to void 4 -> 0. Round 40: a class's enumerator as a template argument keeps its expression; a
+nested class's plain enumeration over the class's parameter no longer keeps the class to the replay (15 -> 3).
+Older cases 669 -> 602; the seven new cases bring 40 (round 38's first 32, 18 of them gone at round 40).
+
+cxw108g 42/0 at b4456cc6; ordinary output the same on all four targets, wave-expected empty throughout.
+**The tenth-round stop:** rounds 31-40 took the suite 865 -> 642, about 22 a round with the new cases counted, self-host at 0.
+229 reasons are left, 95 of one body each: the tail is long, and rounds are chosen by shared root from here.
+Owed: an array bound that is an expression; static data out of line 39; N in a nested class's member body; w107's list stands.
