@@ -1,0 +1,12 @@
+call 7 -1 -1 5 -1
+data 6 -2 -2
+bump 8 -3 -3
+through 7 -4 -4 -4
+made -5 -5 -5
+sum 10 -6
+minus -5 -7
+times 20 -8 -12
+free 6 98 3 -9
+slot 30 40
+chained 30 -10 -10
+element 40 5 -11

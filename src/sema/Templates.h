@@ -269,7 +269,9 @@ public:
     std::set<std::string> replayed_;     // by symbol: a body kept on the replay, its made form outside the lowering (Driver::compile)
     // A specialization's binding as types: each of `from` (the pattern's parameters) is `to`; `values`, a class's by index, bound `T a[N]`.
     // `bounds`: a data member's first bound over the values (`T a[N + 1]`), folded by classShape, by the member's name; packs: by parameter, or none.
-    struct FoldLeaf { virtual ~FoldLeaf() {} virtual bool leaf(const DepExpr *e, long long *out) const = 0; };     // 4d: a size, a static
+    struct FoldLeaf { virtual ~FoldLeaf() {} virtual bool leaf(const DepExpr *e, long long *out) const = 0;     // 4d: a size, a static
+                      virtual bool typed(const DepExpr *, long long *) const { return false; }     // cx-m87n: the whole value in its operands' types
+                      virtual bool fits(const Type *, long long) const { return true; } };     // and whether its parameter's type holds it
     struct Substituted { std::vector<const Type *> from, to; std::vector<long long> values; std::map<std::string, long long> bounds; Packs packs;
                          std::map<int, std::string> templates;     // a template template parameter's index: the template bound
                          std::vector<std::pair<const Type *, const Type *> > needed;     // ids its door made at first need: the map's
@@ -305,6 +307,11 @@ public:
     const char *lvalueTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // an lvalue's
     const char *staticTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `T::f()`, `T::v`
     const char *memberDeclared(const Type *cls, const std::string &name, const Type **out) const;     // `decltype(t.x)`
+    const char *freeTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `f(t)`, one function
+    bool valueInitialised(const Type *cls) const;     // `C()` well-formed as a prvalue
+    const TemplateDecl *trialDecl_ = nullptr;    // cx-m87n: the template whose signature signatureUnder forms, for its scope
+    // cx-m87n: an integer constant over the parameters in its operands' own types, wrapped or refused as the evaluator does; its type.
+    const Type *foldTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const FoldLeaf &wide, long long *out);
     std::string formedHeld(const TemplateDecl &decl, const Type *formed, const Signature &read) const;     // -check=templates' line
     std::map<std::string, long> sfinaeReport_;
     bool idUnder(const Substituted &s, const Type *e, std::string *name, std::vector<TemplateArg> *args) const;     // `$TT<i>` renamed, its list laid

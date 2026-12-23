@@ -407,6 +407,15 @@ Templates::Substitution Templates::substituteIn(const Substituted &s, const Type
         r.type = p_.types_.arrayOf(r.type, s.values[bound]);
         return r;
     }
+    if (t->isMemberPointer() && t->enclosing() != nullptr) {     // `T S::*`, `int C::*`: [dcl.mptr]/3 lets neither a reference nor void in
+        r = substituteIn(s, t->pointee(), below, maker, pos);
+        const Substitution c = substituteIn(s, t->enclosing(), below, maker, pos);
+        if (r.carried()) r.why = c.why, r.at = c.at;
+        if (r.carried() && (!c.type->isStructOrUnion() || r.type->isReference() || r.type->isVoid() || r.type->isFunction()))
+            r.why = "a pointer to member the binding cannot form", r.at = t;
+        if (r.carried()) r.type = p_.types_.memberPointerTo(c.type, r.type);
+        return r;
+    }
     if (t->isReference()) {
         r = substituteIn(s, t->referent(), below, maker, pos);
         const Type *u = r.type;
@@ -694,7 +703,8 @@ static bool foldArg(const DepExpr *e, const Templates::Substituted &s, long long
 // one (a read class's are its stand-ins), no. 4d: `wide` folds as foldArg's.
 static bool argValued(const Templates::Substituted &s, TemplateArg *a, const Templates::FoldLeaf *wide = nullptr) {
     long long v = 0;
-    if (!a->isType && !a->isPack && !a->isTemplate && a->expr != nullptr && a->dependentValue && foldArg(a->expr, s, &v, wide) && v >= 0)
+    if (!a->isType && !a->isPack && !a->isTemplate && a->expr != nullptr && a->dependentValue &&
+        (foldArg(a->expr, s, &v, wide) || (wide != nullptr && wide->typed(a->expr, &v))) && v >= 0 && (wide == nullptr || wide->fits(a->type, v)))
         return a->expr = nullptr, a->dependentValue = false, a->value = v, true;
     if (a->isType || a->isPack || a->isTemplate || a->expr != nullptr || a->dependentValue || !a->isParam) return false;
     if (!valueAt(s, a->paramIndex, &v)) return false;
@@ -757,6 +767,11 @@ bool Templates::argUnder(const Substituted &s, TemplateArg *a, bool bound, Templ
         if (expansion) out.insert(out.end(), s.packs[q].begin(), s.packs[q].end());
         if (expansion) out.values.insert(out.values.end(), s.packs[q].values.begin(), s.packs[q].values.end());
         if (expansion) continue;
+        const bool one = a->packIsValue && s.leaf != nullptr && a->expandsParam < 0 && m->kind() == Kind::TemplateParam;     // a trial's `List<M>`
+        if (one && valueAt(s, m->length(), &v) && a->type != nullptr && a->type->isInteger() && v >= 0 && argumentFits(a->type, v)) {
+            out.push_back(a->type), out.values.push_back(v);
+            continue;
+        }
         if (a->packIsValue && (m->kind() == Kind::TemplateParam || k >= a->packValues.size())) return false;
         const Type *u = m;
         if (!argTypeUnder(s, &u, maker, pos)) return false;
@@ -6453,12 +6468,22 @@ void Templates::countDefault(const TemplateParam &p, bool deduced) const {
                     (deduced ? ", deduced" : ", the class door's list")]++;
 }
 
+static int patternHolds(const Type *t, int depth = 0, std::vector<const Type *> *ids = nullptr);
+
 namespace {
 // 4d: a trial fold's leaf under the binding - `sizeof` a complete type, a class's static constant - its class made as the replay makes it.
 class TrialLeaf : public Templates::FoldLeaf {
 public:
-    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target, const Lookup *lookup)
-        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target), lookup_(lookup) {}
+    TrialLeaf(Templates *t, const Templates::Substituted *s, std::size_t pos, const Target *target, const Lookup *lookup, const Type *fn = nullptr)
+        : why(nullptr), t_(t), s_(s), pos_(pos), target_(target), lookup_(lookup), fn_(fn) {}
+    bool typed(const DepExpr *e, long long *out) const {
+        const char *const was = why;
+        why = nullptr;
+        const bool made = t_->foldTyped(*s_, fn_, e, pos_, *this, out) != nullptr;
+        if (why == nullptr) why = was;
+        return made;
+    }
+    bool fits(const Type *pt, long long v) const { return pt == nullptr || t_->argumentFits(pt, v); }
     bool leaf(const DepExpr *e, long long *out) const {
         const bool size = e->op == DepExpr::SizeofType;
         const Templates::Substitution r = t_->substitute(*s_, e->type, Templates::At{ pos_ });
@@ -6487,7 +6512,85 @@ private:
     std::size_t pos_;
     const Target *target_;
     const Lookup *lookup_;
+    const Type *fn_;     // the pattern signature the value stands in, whose parameters a `sizeof(t + 1)` names
 };
+
+// The Itanium codes foldTyped folds by the evaluator's arithmetic, each with its operands.
+struct FoldOp { const char *code; std::size_t kids; Arith op; };
+const FoldOp foldOps[] = {
+    { "ps", 1, Arith::Add }, { "ng", 1, Arith::Neg }, { "co", 1, Arith::Not }, { "pl", 2, Arith::Add }, { "mi", 2, Arith::Sub },
+    { "ml", 2, Arith::Mul }, { "dv", 2, Arith::Div }, { "rm", 2, Arith::Mod }, { "ls", 2, Arith::Shl }, { "rs", 2, Arith::Shr },
+    { "an", 2, Arith::And }, { "or", 2, Arith::Or }, { "eo", 2, Arith::Xor }, { "eq", 2, Arith::Eq }, { "ne", 2, Arith::Ne },
+    { "lt", 2, Arith::Lt }, { "le", 2, Arith::Le }, { "gt", 2, Arith::Gt }, { "ge", 2, Arith::Ge } };
+}
+
+// A size, a cast to an integer type and the operators over values so typed, by the evaluator's arithmetic ([expr]/10, [expr.const]);
+// null where an operand is another shape, a class's or an enumeration's, or the arithmetic has no value: the replay's to refuse.
+const Type *Templates::foldTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const FoldLeaf &wide, long long *out) {
+    const auto plain = [](const Type *t) { return t != nullptr && t->isInteger() && !t->isEnumeration() ? t->unqualified() : nullptr; };
+    const auto held = [this](const Type *t, long long v) { return canonical(v, t->size(p_.target_), t->isSigned(p_.target_), t->kind() == Kind::Bool); };
+    const Type *const boolean = p_.types_.get(Kind::Bool);
+    const bool signature = fn != nullptr && fn->isFunction();
+    if (e->op == DepExpr::Literal) return e->floating || plain(e->type) == nullptr ? nullptr : (*out = held(plain(e->type), e->value), plain(e->type));
+    if (e->op == DepExpr::TemplateParam) {
+        const std::size_t i = static_cast<std::size_t>(e->index);
+        const Type *const t = e->index >= 0 && i < s.values.size() && i < s.valueTypes.size() ? plain(s.valueTypes[i]) : nullptr;
+        return t == nullptr ? nullptr : (*out = held(t, s.values[i]), t);
+    }
+    if (e->op == DepExpr::QualifiedParamName) {
+        const Type *t = nullptr;
+        return signature && staticTyped(s, fn, e, pos, &t) == nullptr && plain(t) != nullptr && wide.leaf(e, out) ? plain(t) : nullptr;
+    }
+    if (e->op == DepExpr::SizeofType || e->op == DepExpr::SizeofExpr) {
+        const Type *t = nullptr;
+        if (e->op == DepExpr::SizeofType) {
+            const Substitution r = substitute(s, e->type, At{ pos });
+            t = r.carried() ? r.type : nullptr;
+        } else if (!signature || e->kids.size() != 1 || scalarTyped(s, fn, e->kids[0], pos, &t) != nullptr) return nullptr;
+        if (t != nullptr && t->isReference()) t = t->referent();
+        const Type *element = t;     // [expr.sizeof]/2: an array of known bounds, all its elements
+        while (element != nullptr && element->isArray() && element->length() > 0) element = element->pointee();
+        if (element == nullptr || p_.dependentType(element) || !(element->isScalar() || (element->isStructOrUnion() && element->isComplete()))) return nullptr;
+        *out = t->size(p_.target_);
+        return p_.types_.get(p_.target_.sizeType());
+    }
+    if ((e->op == DepExpr::Cast || e->op == DepExpr::StaticCast) && e->kids.size() == 1) {
+        const Substitution r = substitute(s, e->type, At{ pos });
+        const Type *const t = r.carried() ? plain(r.type) : nullptr;
+        const DepExpr *const from = e->kids[0];
+        if (t == nullptr) return nullptr;
+        if (from->op == DepExpr::Literal && from->floating && from->type->kind() == Kind::Double && t->kind() != Kind::Bool) {
+            double d = 0;     // [conv.fpint]/1: the fraction dropped, a value past the type undefined
+            std::memcpy(&d, &from->value, sizeof d);
+            if (!(d > -1e18 && d < 1e18)) return nullptr;
+            *out = static_cast<long long>(d);
+            return held(t, *out) == *out ? t : nullptr;
+        }
+        return foldTyped(s, fn, from, pos, wide, out) == nullptr ? nullptr : (*out = held(t, *out), t);
+    }
+    if (e->op != DepExpr::Operator || e->kids.empty() || e->kids.size() > 3) return nullptr;
+    long long v[3] = { 0, 0, 0 };
+    const Type *t[3] = { nullptr, nullptr, nullptr };
+    for (std::size_t k = 0; k < e->kids.size(); k++)     // an operand a `&&` or a `?:` leaves unevaluated is typed all the same
+        if ((t[k] = foldTyped(s, fn, e->kids[k], pos, wide, &v[k])) == nullptr) return nullptr;
+    const std::string &c = e->code;
+    if (e->kids.size() == 3) {
+        const Type *const both = t[1] == t[2] ? t[1] : p_.usualArithmetic(t[1], t[2]);
+        return c != "qu" ? nullptr : (*out = held(both, v[0] != 0 ? v[1] : v[2]), both);
+    }
+    if (c == "nt" && e->kids.size() == 1) return *out = v[0] == 0, boolean;
+    if (e->kids.size() == 2 && (c == "aa" || c == "oo")) return *out = c == "aa" ? v[0] != 0 && v[1] != 0 : v[0] != 0 || v[1] != 0, boolean;
+    for (const FoldOp &o : foldOps) {
+        if (c != o.code || e->kids.size() != o.kids) continue;
+        const bool shift = o.op == Arith::Shl || o.op == Arith::Shr, compare = o.op >= Arith::Eq;
+        const Type *const by = o.kids == 1 || shift ? p_.promote(t[0]) : p_.usualArithmetic(t[0], t[1]);
+        const bool sign = by->isSigned(p_.target_);
+        const long long l = held(by, v[0]), r = shift ? held(p_.promote(t[1]), v[1]) : held(by, v[1]);
+        if (shift && (r < 0 || r >= 8 * by->size(p_.target_))) return nullptr;
+        if (integerArith(o.op, l, r, !sign, out) != ArithFault::None || (sign && signedOverflow(o.op, l, r, *out, by->size(p_.target_)))) return nullptr;
+        return compare ? boolean : (*out = held(by, *out), by);
+    }
+    return nullptr;
 }
 
 const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, const std::vector<const Type *> &binding,
@@ -6551,7 +6654,7 @@ void Templates::countAhead(const std::string &tag, bool constructor, bool made) 
 
 // What a kept pattern signature holds beyond types the binding carries: 1 a `decltype`, 2 a value over the parameters (4d: each
 // id holding one into `ids`).
-static int patternHolds(const Type *t, int depth = 0, std::vector<const Type *> *ids = nullptr) {
+static int patternHolds(const Type *t, int depth, std::vector<const Type *> *ids) {
     int held = 0;
     for (; t != nullptr && depth < 64; depth++) {
         if (t->kind() == Kind::DependentExpr) return held | 1;
@@ -6618,6 +6721,7 @@ const char *Templates::trialSubstituted(const TemplateDecl &decl, const std::vec
     for (std::size_t k = 0; why == nullptr && k < decl.params.size(); k++) {
         const TemplateParam &q = decl.params[k];
         s->values.push_back(k < values.size() ? values[k] : 0);
+        s->valueTypes.push_back(q.type != nullptr && !q.isPack && k < binding.size() ? Parser::paramTypeIn(q, binding) : nullptr);
         if (q.isPack || q.type != nullptr) continue;
         if (k >= binding.size() || binding[k] == nullptr) why = "a parameter unbound";
         else if (q.isTemplate) {
@@ -6633,14 +6737,19 @@ const char *Templates::trialSubstituted(const TemplateDecl &decl, const std::vec
     return why;
 }
 
-// A pointer to member or a pack's expansion, whose parts dependentType does not walk (`int (template parameter S::*)`, check-held).
-static bool partsUnwalked(const Type *t, int depth = 0) {
+// A pack's expansion, or a pointer to member with a part over the parameters, which dependentType does not walk (`int (T::*)`).
+static bool partsUnwalked(const Type *t, int depth = 0, bool member = false) {     // `member`: below a pointer to member
     for (; t != nullptr && depth < 64; depth++) {
         if (t->unqualified() != t) { t = t->unqualified(); continue; }
-        if (t->isMemberPointer() || t->kind() == Kind::PackExpansion) return true;
+        if (t->kind() == Kind::PackExpansion || (member && (t->kind() == Kind::TemplateParam || t->kind() == Kind::DependentMember))) return true;
+        if (t->isMemberPointer()) {
+            if (t->enclosing() == nullptr || partsUnwalked(t->enclosing(), depth + 1, true)) return true;
+            member = true, t = t->pointee();
+            continue;
+        }
         if (t->kind() == Kind::Function) {
             for (const Type *q : t->params())
-                if (partsUnwalked(q, depth + 1)) return true;
+                if (partsUnwalked(q, depth + 1, member)) return true;
             t = t->returns();
             continue;
         }
@@ -6720,6 +6829,7 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
         *out = leaf->dependentIdExpression() ? r.type : p_.types_.referenceTo(r.type->isReference() ? r.type->referent() : r.type);
         return nullptr;
     }
+    if (e->op == DepExpr::Call && !e->kids.empty() && e->kids[0]->op == DepExpr::UnresolvedName) return freeTyped(s, fn, e, pos, out);
     const bool data = e->op == DepExpr::Member || e->op == DepExpr::Arrow;
     if (data && !leaf->dependentIdExpression()) return "a 'decltype' of a parenthesised member access";
     const bool call = e->op == DepExpr::Call && e->kids.size() == 1 && (e->kids[0]->op == DepExpr::Member || e->kids[0]->op == DepExpr::Arrow);
@@ -6732,6 +6842,34 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
     const char *const why = lvalueTyped(s, fn, e, pos, &t);
     if (why == nullptr) *out = p_.types_.referenceTo(t);
     return why;
+}
+
+// `decltype(f(t))` of a global template: the one function of the name there is, declared above the template, each argument its
+// parameter's own arithmetic type or an lvalue of the plain global class its reference names - no conversion, no namespace to search.
+const char *Templates::freeTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out) {
+    const std::string &name = e->kids[0]->name;
+    const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(name);
+    *out = nullptr;
+    if (trialDecl_ == nullptr || !trialDecl_->ns.empty() || trialDecl_->isMember || set == nullptr || set->size() != 1 || fnTemplates_.count(name) != 0 ||
+        p_.lookup_.findGlobal(name) != nullptr || p_.lookup_.findTypedef(name) != nullptr)
+        return "a 'decltype' of a free function's call, which the read resolves";
+    const Signature f = p_.lookup_.functions_[(*set)[0]];
+    if (!f.owner.empty() || f.fromTemplate || f.deleted || f.variadic || f.implicit || f.params.size() + 1 != e->kids.size() || f.returns == nullptr ||
+        p_.dependentType(f.returns) || !(f.returns->isReference() || f.returns->unqualified()->isScalar()) || trialDecl_->params.empty() || f.pos >= trialDecl_->params[0].pos)
+        return "a 'decltype' of a free function's call the read would rank";
+    for (std::size_t q = 0; q < f.params.size(); q++) {
+        const Type *const to = f.params[q], *a = nullptr;
+        bool same = false;
+        if (!to->isReference()) same = scalarTyped(s, fn, e->kids[q + 1], pos, &a) == nullptr && a->isArithmetic() && !a->isEnumeration() && a == to->unqualified();
+        else if (!to->isRValueReference() && lvalueTyped(s, fn, e->kids[q + 1], pos, &a) == nullptr) {
+            const Type *const cls = a->unqualified(), *const wants = to->referent();
+            same = cls->isStructOrUnion() && cls == wants->unqualified() && cls->isComplete() && !cls->isSpecialization() && cls->bases().empty() &&
+                   cls->tag().find("::") == std::string::npos && (a == cls ? wants == cls || wants == p_.types_.withConst(cls) : a == wants);
+        }
+        if (!same) return "a 'decltype' of a free function's call over an argument the read would convert";
+    }
+    *out = f.returns->isReference() ? f.returns : f.returns->unqualified();
+    return nullptr;
 }
 
 // `decltype(T::v)`, a public static data member's declared type, or `T::f()`, the return of the one public static member
@@ -6776,7 +6914,15 @@ const char *Templates::lvalueTyped(const Substituted &s, const Type *fn, const D
     }
     if (!namesLvalue(e)) return "a 'decltype' of no lvalue decided alone";
     const std::string &c = e->code;
-    if (c == "de" || c == "ix") {     // [expr.unary.op]/1, [expr.sub]/1: a pointer to a complete object, an integer index
+    const DepExpr *const array = c == "ix" && e->kids[0]->op == DepExpr::Member && e->kids[0]->kids[0]->op == DepExpr::FunctionParam ? e->kids[0] : nullptr;
+    if (array != nullptr && memberTyped(s, fn, array, pos, &a) == nullptr && a->isArray()) {     // `t.arr[0]`, t an object of no cv
+        const Type *object = nullptr;
+        if (lvalueTyped(s, fn, array->kids[0], pos, &object) != nullptr || object->unqualified() != object || a->length() <= 0 ||
+            !a->pointee()->isScalar() || a->pointee()->unqualified() != a->pointee() || scalarTyped(s, fn, e->kids[1], pos, &b) != nullptr ||
+            !b->isInteger() || b->isEnumeration())
+            return "a 'decltype' of an array member's element the read would rank";
+        *out = a->pointee();
+    } else if (c == "de" || c == "ix") {     // [expr.unary.op]/1, [expr.sub]/1: a pointer to a complete object, an integer index
         if (scalarTyped(s, fn, e->kids[0], pos, &a) != nullptr || (c == "ix" && scalarTyped(s, fn, e->kids[1], pos, &b) != nullptr))
             return "a 'decltype' of an indirection over an operand not decided alone";
         const Type *to = a->isPointer() ? a->pointee() : nullptr;
@@ -6805,6 +6951,17 @@ const char *Templates::lvalueTyped(const Substituted &s, const Type *fn, const D
     return nullptr;
 }
 
+// [over.match.oper]/1: over arithmetic types and pointers alone only a built-in operator is meant, and `p + q`, `-p`, `p * 2`
+// and `1.5 % 2` have none ([expr.unary.op]/7, [expr.mul]/2, [expr.add]/1, [expr.shift]/1, [expr.bit.and]).
+static bool noBuiltin(const Type *a, const Type *b, const std::string &c) {
+    const bool pa = a->isPointer(), pb = b != nullptr && b->isPointer();
+    if ((!pa && (!a->isArithmetic() || a->isEnumeration())) || (b != nullptr && !pb && (!b->isArithmetic() || b->isEnumeration()))) return false;
+    const bool floating = a->isFloating() || (b != nullptr && b->isFloating());
+    if (b == nullptr) return (c == "ng" && pa) || (c == "co" && (pa || floating));
+    const bool whole = c == "rm" || c == "an" || c == "or" || c == "eo" || c == "ls" || c == "rs";
+    return (whole && (pa || pb || floating)) || ((c == "ml" || c == "dv") && (pa || pb)) || (c == "pl" && pa && pb);
+}
+
 // A prvalue of arithmetic or pointer type the read's signature types alone - a literal, `sizeof`, `T()`, a cast to a scalar, a
 // parameter or member read, and the built-in arithmetic, comparisons and logic over arithmetic operands no enumeration.
 const char *Templates::scalarTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out) {
@@ -6817,8 +6974,7 @@ const char *Templates::scalarTyped(const Substituted &s, const Type *fn, const D
     else if (member) why = memberTyped(s, fn, e, pos, &t);
     else if (e->op == DepExpr::QualifiedParamName || (e->op == DepExpr::Call && e->kids.size() == 1 && e->kids[0]->op == DepExpr::QualifiedParamName))
         why = staticTyped(s, fn, e, pos, &t);
-    else if (e->op == DepExpr::Call && !e->kids.empty() && e->kids[0]->op == DepExpr::UnresolvedName)
-        return "a 'decltype' of a free function's call, which the read resolves";
+    else if (e->op == DepExpr::Call && !e->kids.empty() && e->kids[0]->op == DepExpr::UnresolvedName) why = freeTyped(s, fn, e, pos, &t);
     else if (e->op == DepExpr::TemplateParam) {     // `N`: a prvalue of the non-type parameter's type
         const std::size_t i = static_cast<std::size_t>(e->index);
         if (e->index < 0 || i >= s.valueTypes.size() || s.valueTypes[i] == nullptr) return "a 'decltype' of a non-type parameter the binding does not carry";
@@ -6871,7 +7027,7 @@ const char *Templates::scalarTyped(const Substituted &s, const Type *fn, const D
         else if (numbers && b != nullptr && (c == "pl" || c == "mi" || c == "ml" || c == "dv")) t = p_.usualArithmetic(a, b);
         else if (numbers && (c == "nt" || (b != nullptr && (c == "lt" || c == "gt" || c == "le" || c == "ge" || c == "eq" || c == "ne" || c == "aa" || c == "oo"))))
             t = p_.types_.get(Kind::Bool);
-        else return "a 'decltype' of an operator the read would rank";
+        else return noBuiltin(a, b, c) ? "failed: an operator no built-in one takes over these operands" : "a 'decltype' of an operator the read would rank";
     } else return "a 'decltype' of no shape decided alone";
     if (why != nullptr) return why;
     if (t == nullptr || p_.dependentType(t)) return "a 'decltype' operand the binding does not carry";
@@ -6879,6 +7035,17 @@ const char *Templates::scalarTyped(const Substituted &s, const Type *fn, const D
     if (!t->unqualified()->isScalar()) return "a 'decltype' operand of no scalar type";
     *out = t->unqualified();     // [basic.lval]/4: a prvalue of no class has no cv
     return nullptr;
+}
+
+// [expr.type.conv]/2: `C()` of a class with no constructor to run, or a public default one, and no destructor out of reach.
+bool Templates::valueInitialised(const Type *cls) const {
+    const std::vector<std::size_t> *const ctors = p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag()));
+    const Signature *const gone = p_.destructorOf(cls);
+    if (cls->abstract() || (gone != nullptr && (gone->deleted || gone->access != Access::Public))) return false;
+    if (ctors == nullptr) return !p_.needsConstruction(cls);
+    for (std::size_t i : *ctors)
+        if (p_.lookup_.functions_[i].params.empty()) return !p_.lookup_.functions_[i].deleted && p_.lookup_.functions_[i].access == Access::Public;
+    return false;
 }
 
 // `decltype(t.f())` or `decltype(T().f())`, `decltype(t.x)`: the member call's return or the data member's declared type.
@@ -6894,15 +7061,28 @@ const char *Templates::memberTyped(const Substituted &s, const Type *fn, const D
         r = substitute(s, fn->params()[static_cast<std::size_t>(object->index)], At{ pos });
     else if (object->op == DepExpr::CastList && object->kids.empty() && access->op == DepExpr::Member)
         r = substitute(s, object->type, At{ pos });
+    else if (access->op == DepExpr::Arrow && object->op == DepExpr::Member && scalarTyped(s, fn, object, pos, &r.type) == nullptr) r.why = nullptr;     // `t.next->v`
     if (!r.carried() || r.type == nullptr) return r.why != nullptr ? r.why : "a 'decltype' over an object the binding does not carry";
     const Type *o = r.type->isReference() ? r.type->referent() : r.type;
+    // [expr.ref]/2: the object is of a class, or `->`'s a pointer to one; a class's own `->` is the read's to find.
+    const Type *const reached = access->op == DepExpr::Arrow && o->unqualified()->isPointer() ? o->unqualified()->pointee()->unqualified() : nullptr;
+    if (!p_.dependentType(o) && o->unqualified()->isScalar() && (access->op == DepExpr::Member || reached == nullptr || reached->isScalar()))
+        return "failed: a member of an object of no class";
     if (access->op == DepExpr::Arrow) o = o->unqualified()->isPointer() ? o->unqualified()->pointee() : nullptr;
     const Type *cls = o != nullptr ? o->unqualified() : nullptr;
     if (cls == nullptr || !cls->isStructOrUnion() || !cls->isComplete() || p_.dependentType(cls)) return "a 'decltype' over an object no complete class";
     if (o != cls && o != p_.types_.withConst(cls)) return "a 'decltype' over a volatile object";
-    if (data) return memberDeclared(cls, access->name, out);     // over a const object too, as decltypeSpecifier reads it
     const std::string key = cls->tag() + "::" + access->name;
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
+    if (set == nullptr && memberTemplates_.count(key) == 0 && cls->bases().empty() && !cls->dependentBase() && cls->findMember(access->name) == nullptr &&
+        cls->findStaticMember(access->name) == nullptr && p_.lookup_.lookupInClass(cls, access->name) == nullptr && p_.lookup_.enumInClass(cls, access->name) == nullptr)
+        return "failed: a member its class has none of the name of";
+    if (object->op == DepExpr::CastList && !valueInitialised(cls)) return "a 'decltype' over a temporary the read would construct";
+    if (data) return memberDeclared(cls, access->name, out);     // over a const object too, as decltypeSpecifier reads it
+    if (set != nullptr && set->size() == 1 && memberTemplates_.count(key) == 0 && o->isConst()) {     // [over.match.funcs]/4: no const object binds its `this`
+        const Signature &only = p_.lookup_.functions_[(*set)[0]];
+        if (!only.isStaticMember && !only.constThis && only.refThis == RefQual::None) return "failed: a non-const member function of a const object";
+    }
     if (set == nullptr || set->size() != 1 || memberTemplates_.count(key) != 0) return "a 'decltype' of a member call not one function";
     const Signature &f = p_.lookup_.functions_[(*set)[0]];
     if (!f.params.empty() || f.variadic || f.refThis != RefQual::None || f.deleted || f.access != Access::Public || f.returns == nullptr ||
@@ -6929,6 +7109,8 @@ const char *Templates::memberDeclared(const Type *cls, const std::string &name, 
 // The kept pattern signature under `s`. A qualifier's class not yet made, or an id under a declarator (Declared lays the
 // outermost only), is made at the use, as the replay makes it reading the id.
 Templates::Substitution Templates::signatureUnder(Substituted *s, const TemplateDecl &decl, std::size_t pos) {
+    struct Back { Templates *t; const TemplateDecl *was; bool written; ~Back() { t->trialDecl_ = was; t->recordWritten_ = written; } } back = { this, trialDecl_, recordWritten_ };
+    trialDecl_ = &decl, recordWritten_ = true;     // `enable_if<true, T>::type`: a value a signature writes is the program's
     const Type *const dt = decl.pattern->kind() == Kind::Function ? returnLeaf(decl.pattern->returns()) : nullptr;
     const Type *typed = nullptr;     // 4f: a return `decltype` typed under the binding is the map's, as an id made at first need
     const char *const untyped = dt != nullptr && dt->dependentExpr() != nullptr ? decltypeUnder(*s, decl.pattern, dt, pos, &typed) : nullptr;
@@ -6946,7 +7128,7 @@ std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::ve
                                          const Type **formed) {
     Substituted s;     // R5 step 2: a member template's pattern not layered has its class bound already, its own parameters from 0
     const char *why = trialSubstituted(decl, binding, values, packs, &s, !decl.layered);
-    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);     // a value over the parameters folded as valueTrial folds it
+    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_, decl.pattern);     // a value over the parameters folded as valueTrial folds it
     s.leaf = &leaf;
     std::string failed;
     const Type *at = nullptr;
@@ -6959,7 +7141,11 @@ std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::ve
             if (why == nullptr) *formed = r.type;
             const Type *cls = nullptr;
             if (!r.carried() && r.at != nullptr && r.at->kind() == Kind::DependentMember) {
-                const Substitution q = substitute(s, r.at->pointee(), Declared);
+                Substitution q = substitute(s, r.at->pointee(), Declared);
+                if (!q.carried() && std::string(why) == "a member type its class lacks") {     // `enable_if<false, T>`: the class signatureUnder found
+                    struct Back { Templates *t; bool was; ~Back() { t->recordWritten_ = was; } } back = { this, recordWritten_ };
+                    recordWritten_ = true, q = substitute(s, r.at->pointee(), At{ pos });
+                }
                 if (q.carried() && q.type != nullptr && !p_.dependentType(q.type)) cls = q.type->unqualified();
             }
             // [temp.deduct]/8: a complete class the binding carries that lacks the member type named (said as the replay says
@@ -6969,6 +7155,7 @@ std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::ve
                 failed = "'" + cls->tag() + "' has no member type called '" + r.at->tag() + "'";
             else if (cls != nullptr && !cls->isStructOrUnion() && !cls->isTemplateName())
                 failed = "a qualifier that is no class has no member type called '" + r.at->tag() + "'";
+            else if (why != nullptr && std::strncmp(why, "failed: ", 8) == 0) failed = why + 8;     // a `decltype` no binding of the kind forms
         } catch (const SubstitutionFailure &) {     // [temp.deduct]/8: a class made at the use that cannot be made; the trial puts back
             sfinaeReport_["substituted: a class made at the use failed"]++;     // what its read left, and a refusal is re-raised there
             throw;
@@ -6986,7 +7173,7 @@ void Templates::valueTrial(const TemplateDecl &decl, const std::vector<const Typ
     const char *why = trialSubstituted(decl, binding, values, packs, &s, ownLayer);
     std::vector<const Type *> ids;
     if (why == nullptr) patternHolds(decl.pattern, 0, &ids);
-    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_);
+    const TrialLeaf leaf(this, &s, pos, &p_.target_, &p_.lookup_, decl.pattern);
     try {
         for (std::size_t i = 0; why == nullptr && i < ids.size(); i++) {
             std::string name;
@@ -13914,13 +14101,17 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
         // 4e: a signature of types the kernel shows cannot be formed drops the candidate with no re-read; the check replays it beside.
         const Type *formed = nullptr;     // and one that forms is declared from its substituted signature, with no re-read
         std::string failed;
+        bool forming = false;     // the kernel's own step: a failure thrown there decided the trial with no re-read
         try {
             bool declare = false;
             {
                 // The kernel's ids made at the use inside the replay's trial: a class that cannot be made is a failure, its read put back.
                 Parser::Trial trial(&p_);
-                if (substitute_ && shape != "no pattern signature kept" && (shape != "a value over the parameters" || !folded.empty()))
+                if (substitute_ && shape != "no pattern signature kept" && (shape != "a value over the parameters" || !folded.empty())) {
+                    forming = true;
                     failed = sfinaeSubstituted(decl, binding, values, packs, pos, &formed);
+                    forming = false;
+                }
                 if (!failed.empty() && !checkBodies_) { count(SfinaeFailed); continue; }
                 declare = formed != nullptr && !checkBodies_;
                 if (!declare) {
@@ -13938,7 +14129,7 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
                 if (made != nullptr) made->push_back(symbol);
             }
         } catch (const SubstitutionFailure &f) {
-            fellBack();
+            if (!forming) fellBack();
             if (checkBodies_ && !folded.empty()) valueHeld(folded, false);
             if (!failed.empty()) sfinaeReport_[f.why == failed ? "held: the replay's failure" : "held: both failed, in other words: " + f.why]++;
             if (formed != nullptr) sfinaeReport_["held: differ: substituted a formed signature, the replay failed: " + f.why]++;
