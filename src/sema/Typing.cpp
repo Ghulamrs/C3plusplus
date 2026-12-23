@@ -1266,6 +1266,7 @@ bool Typer::returnBuilt(syntax::NodeId ret, int &form, std::string &symbol, Type
         while (v.valid() && st.node(v).kind == syntax::Kind::Paren && st.node(v).count == 1) v = st.child(v, 0);
         const auto &calls = p_.tmpl_.bound_.at(under).calls;
         const bool built = v.valid() && calls.count(v.v) != 0 && p_.tmpl_.boundTemporary(calls.at(v.v)) != nullptr;
+        if (v.valid() && st.node(v).kind == syntax::Kind::Name) return form = 1, true;     // Templates::namedReturn's local
         return form = built ? 3 : 2, true;
     }
     const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator i = p_.returnBuilt_.find(ret.v);
@@ -1278,6 +1279,8 @@ bool Typer::returnBuilt(syntax::NodeId ret, int &form, std::string &symbol, Type
 
 // A by-value parameter is the only other local that reads through its slot's address.
 bool Typer::namedReturnLocal(syntax::NodeId var) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;     // a made body's, Templates::namedReturn's
+    if (!under.empty() && p_.tmpl_.bound_.at(under).named.count(var.v) != 0) return true;
     const std::unordered_map<std::uint32_t, Local>::const_iterator i = p_.declaredLocals_.find(var.v);
     return i != p_.declaredLocals_.end() && i->second.byValueByAddress && !i->second.isParameter;
 }

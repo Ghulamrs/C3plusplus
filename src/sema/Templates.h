@@ -446,7 +446,9 @@ public:
     std::size_t bodyOpen_ = static_cast<std::size_t>(-1);     // the function door's body `{` while its walk runs, else -1
     const Type *readReturns_ = nullptr;     // that body's return type as the read declared it, before the binding
     std::string returnsCopied(syntax::NodeId body, const Substituted &s, std::vector<std::uint32_t> *operators);     // the function door's: why a by-value class replays
-    std::set<std::uint32_t> returnedCasts_;     // `return To(r)`'s casts returnsCopied let through: layFrame's 'P' lays their temporaries
+    bool valueInitCopied(syntax::NodeId e, const Substituted &s, const Type *cls);     // `T()` whose elided copy `cls` allows
+    bool prvalueCopied(const Type *cls) const;     // the move or copy constructor a prvalue of `cls` takes, usable from anywhere
+    std::set<std::uint32_t> returnedCasts_;   // `return To(r)`'s casts returnsCopied let through: layFrame's 'P' lays their temporaries
     std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)
     std::string newShape(syntax::NodeId id, const Substituted &s);     // a `new`'s or `delete`'s form and type, for the census (R5-i)
@@ -727,12 +729,15 @@ public:
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > arrows;     // `it->m`: the operand's operator->
                    std::map<std::uint32_t, std::pair<long long, const Type *> > enumerators;     // `T::e`: an enumerator of the bound class
                    std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
+                   std::set<std::uint32_t> named;     // the `var` of a local `return r;` names, built in the caller's object ([class.copy]/31)
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
                    std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
                    std::map<std::uint32_t, RangeMade> ranges;     // a range-for over a dependent range, by its `for`
                    std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a value's declared type other than int
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
-    std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made) const;
+    std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made, std::size_t open);     // open: the body's `{`
+    syntax::NodeId namedReturn(syntax::NodeId body, syntax::NodeId name, const Type *cls, const Bound &made, std::size_t open) const;
+    std::size_t bodyBrace(std::size_t start) const;     // the `{` (or `;`) after a function's parameters, where nrvoNamed reads from
     std::string rangesMade(syntax::NodeId body, const Substituted &s, Bound *made);
     bool inPlaceCallee(const Bound *b, std::uint32_t callee) const;
     std::string staticUnder(const Substituted &s, const Type *owner, const std::string &symbol, bool folded, bool tls, syntax::NodeId id, Bound *made);
