@@ -337,16 +337,20 @@ private:
         void unbindNow() { p->tmpl_.unbindTemplateParameters(undo); undo.clear(); }
     };
     // The names `bound` a definition outside the class template of key `of` gives its parameters, from its first token to its
-    // declarator-id, where hideOutside takes out those a member of the class hides ([temp.local]/7).
+    // declarator-id, where hideOutside takes out those a member of the class, or of one of `bases`, hides ([temp.local]/7 and /8).
     struct OutsideNames {
-        Parser *p; BoundParams *wasBound; std::string wasOf;
-        OutsideNames(Parser *parser, BoundParams *bound, const std::string &of)
-            : p(parser), wasBound(parser->outsideBound_), wasOf(parser->outsideOf_) { p->outsideBound_ = bound, p->outsideOf_ = of; }
-        ~OutsideNames() { p->outsideBound_ = wasBound, p->outsideOf_ = wasOf; }
+        Parser *p; BoundParams *wasBound; std::string wasOf; std::vector<const Type *> wasBases;
+        OutsideNames(Parser *parser, BoundParams *bound, const std::string &of, const std::vector<const Type *> &bases)
+            : p(parser), wasBound(parser->outsideBound_), wasOf(parser->outsideOf_), wasBases(parser->outsideBases_) {
+            p->outsideBound_ = bound, p->outsideOf_ = of, p->outsideBases_ = bases;
+        }
+        ~OutsideNames() { p->outsideBound_ = wasBound, p->outsideOf_ = wasOf, p->outsideBases_ = wasBases; }
     };
     BoundParams *outsideBound_ = nullptr;
     std::string outsideOf_;
+    std::vector<const Type *> outsideBases_;     // the class template's bases that depend on no parameter (Templates::plainBases_)
     void hideOutside(const Type *cls);
+    bool declaresMember(const Type *cls, const std::string &name, bool bases) const;
     // An argument's type as a parameter sees it.
     const Type *decayedArgument(const Type *a) const;
     // ---- WS-E1 (review 2026-10-08): forwarding references, F30, F31, F34, alias templates ----

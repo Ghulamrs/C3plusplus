@@ -649,6 +649,7 @@ public:
     };
     std::map<std::size_t, ReadEntries> readEntries_;
     std::map<std::size_t, std::string> readOutSymbol_;     // an out-of-line member's read: the class door's member it defines
+    std::map<std::string, std::vector<const Type *> > plainBases_;     // each class template's bases that depend on no parameter, from its read
     std::map<std::size_t, std::vector<TemplateParam> > readOutParams_;    // cx-m87h: and its own names for the class's parameters, none if the class's
     void keepEntries(std::size_t key, const TableSizes &base, const std::vector<TemplateParam> &params);
     void putEntries(const ReadEntries &e);

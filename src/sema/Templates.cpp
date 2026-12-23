@@ -7115,6 +7115,11 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     readingRead_ = readMembers_[decl.afterParams].first;
                 }
                 if (!own.empty()) readPattern_[own] = made;
+                if (door == ReadClass && outermost && arity_ == nullptr) {
+                    std::vector<const Type *> &plain = plainBases_[decl.name];
+                    plain.clear();
+                    for (const Type::BaseSpec &b : made->bases()) if (!p_.dependentType(b.type)) plain.push_back(b.type->unqualified());
+                }
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
                 if ((substitute_ || checkBodies_) && outermost && door != ReadOutOfLine) {
                     const std::size_t key = (partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_;
@@ -7148,7 +7153,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     Parser::BoundParams names(&p_);
                     const bool renamed = o.renames(params);
                     names.undo.swap(undo);
-                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, readingRead_);
+                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, readingRead_, plainBases_[decl.name]);
                     if (entries != readEntries_.end()) readFrames_[start].clear();
                     if (entries != readEntries_.end() && !o.constructor && !o.destructor && !o.memberTemplate) p_.frameLog_ = &readFrames_[start];
                     const TemplateDecl *record = nullptr;     // a member template: the record the class door's read declared, defined by o
@@ -9528,7 +9533,7 @@ void Templates::instantiatePending() {
                     for (std::size_t k = 0; renamed && k < templates_[sp.name].outOfLine.size(); k++)
                         if (templates_[sp.name].outOfLine[k].start == now[from].start) own = templates_[sp.name].outOfLine[k].outer;
                     if (renamed) bindAs(own);
-                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key);
+                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key, plainBases_[sp.name]);
                     p_.replayInlineBodies(std::vector<Parser::PendingBody>(now.begin() + static_cast<std::ptrdiff_t>(from), now.begin() + static_cast<std::ptrdiff_t>(end)));
                     if (renamed) bindAs(sp.params);
                 }
@@ -9549,7 +9554,7 @@ void Templates::instantiatePending() {
                         const bool renamed = o.renames(sp.params);
                         const std::vector<TemplateParam> own = o.outer;
                         if (renamed) bindAs(own);
-                        const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key);
+                        const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key, plainBases_[sp.name]);
                         p_.at_ = o.start;
                         reentered("jump: a member defined out of line");
                         p_.topLevel(*p_.current_);
