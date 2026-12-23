@@ -1,0 +1,2 @@
+x86_64-linux  the inline C1/D1 forms beside C2/D2, which clang emits only for a use: emission, not spelling (as template-subst-named-return.nonames); no clang name missing, and Windows agrees name for name (w111's names step, winride, 2026-12-24)
+arm64-darwin  the inline C1/D1 forms beside C2/D2, which clang emits only for a use: emission, not spelling (as template-subst-named-return.nonames); no clang name missing, and Windows agrees name for name (w111's names step, winride, 2026-12-24)
