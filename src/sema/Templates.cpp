@@ -823,16 +823,6 @@ bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::siz
     return true;
 }
 
-// A dependent decltype's operand the read holds as an expression and notes no syntax for, so its parts are not the replay's.
-static bool unnotedOperand(const DepExpr *e) {
-    if (e == nullptr) return false;
-    if (e->op == DepExpr::SizeofType || e->op == DepExpr::SizeofExpr || e->op == DepExpr::Cast || e->op == DepExpr::CastList ||
-        e->op == DepExpr::StaticCast || e->op == DepExpr::QualifiedParamName || e->op == DepExpr::TemplateParam)
-        return true;
-    for (std::size_t k = 0; k < e->kids.size(); k++) if (unnotedOperand(e->kids[k])) return true;
-    return false;
-}
-
 static bool scalarArray(const Type *t) { return t->isArray() && t->pointee()->unqualified()->isScalar(); }
 
 // The pack a `sizeof...(name)` node's text names; empty for any other text.
@@ -1035,12 +1025,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
     copiesHeld_ = &made.copies;
     int depth = 0;
-    bool trailing = false;
     std::size_t bodyAt = sp.start;     // the body's `{`, where the replay's nrvoNamed reads from
-    for (; bodyAt < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[bodyAt].is("{") || p_.tokens_[bodyAt].is(";"))); bodyAt++) {
+    for (; bodyAt < p_.tokens_.size() && !(depth == 0 && (p_.tokens_[bodyAt].is("{") || p_.tokens_[bodyAt].is(";"))); bodyAt++)
         depth += p_.tokens_[bodyAt].is("(") ? 1 : p_.tokens_[bodyAt].is(")") ? -1 : 0;
-        trailing = trailing || (depth == 0 && p_.tokens_[bodyAt].is("->"));
-    }
     std::vector<std::uint32_t> returnedOperators;
     const std::string copies = classByValue ? returnsCopied(read->second, made.s, &returnedOperators) : std::string();
     if (!copies.empty()) return needing_ = outerNeeding, *why = "replayed: " + copies, false;
@@ -1078,10 +1065,6 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!ranged.empty()) return *why = "replayed: " + ranged, false;
     const std::string value = valueShape(read->second, sp, &made.values, &made.valueTypes, made.s.packSizes);
     if (!value.empty()) return *why = "replayed: " + value, false;
-    // A trailing decltype's operand the read keeps no syntax for leaves the function other parts than the replay's.
-    const std::unordered_map<std::uint32_t, const Type *>::const_iterator ret = p_.declaredReturns_.find(read->second.v);
-    if (trailing && ret != p_.declaredReturns_.end() && ret->second != nullptr && unnotedOperand(ret->second->unqualified()->dependentExpr()))
-        return *why = "replayed: a trailing 'decltype' over a sizeof, cast or qualified name, which the read notes in other parts", false;
     const Specialization outer = sp;     // `sp` may move
     plainsHeld_ = &made.plains;     // a requested call's arguments: a plain class's temporary among them
     const std::string asked = requestAll(outer, &requests, made.s, &made.calls, &needing);
