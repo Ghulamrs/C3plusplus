@@ -334,6 +334,7 @@ private:
     std::string lowered_;     // the binding of the read typeBody last returned, which the lowering asks after binding_ is cleared
     TypeId bound(TypeId t) const;
     void scopedCheck(syntax::NodeId id, TypeId from) const;
+    bool pointerTaken(TypeId from, TypeId to) const;     // cx-m87u
     static const Type *autoType(const Parser &p, const std::string &binding, syntax::NodeId id);     // m8r5k47: an `auto` local's type
     TypeId boundValue(TypeId t) const;      // an expression's type under the binding (Templates::valueUnder)
     // Where two typed bodies differ for the lowering, empty if nowhere; a local's serial, a frame fact, is the replay's (`serials`).
