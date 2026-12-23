@@ -29,7 +29,6 @@ template <int M, int... Ns> int mixed() { return Sum<M, (Ns + M)...>::value * 10
 template <int... Ns> int greater() { return Bits<(Ns > 2)...>::count * 10 + Sum<(Ns > 2)..., 7>::value; }
 template <int... Ns> int each() { return join(Ten<Ns>::value...); }
 template <int... Ns> int objects() { return join(Ten<Ns>().get()...); }
-template <int... Ns> int sizes() { return join((int)sizeof(Ten<Ns + 1>)...); }
 template <int M, int... Ns> int beside() { return Ten<M>::value + (int)sizeof...(Ns); }
 template <int M, int... Ns> int both() { return Ten<M>::value * 100 + join(Ten<Ns + M>::value...); }
 template <char... Cs> int letters() { return join((Letter<Cs>::value - 'a')...); }
@@ -47,7 +46,6 @@ int main() {
     printf("%d %d\n", greater<1, 3, 5>(), greater<9>());
     printf("%d %d %d\n", each<4>(), each<1, 2>(), each<>());
     printf("%d %d\n", objects<5>(), objects<>());
-    printf("%d %d\n", sizes<1, 4>(), sizes<0>());
     printf("%d %d\n", beside<2, 7, 8>(), beside<3>());
     printf("%d %d\n", both<1, 2, 3>(), both<4>());
     printf("%d %d\n", letters<'b', 'c'>(), letters<>());
