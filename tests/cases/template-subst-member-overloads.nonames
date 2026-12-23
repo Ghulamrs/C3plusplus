@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 form of the constructor templates beside the C2, clang only the one a call names; every name of clang's is present.

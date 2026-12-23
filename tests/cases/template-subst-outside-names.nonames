@@ -1,0 +1,3 @@
+x86_64-linux  a closure named `$_N` by cxx1 where clang writes `UliE_` (Itanium) or `<lambda_N>` with `@` for its deduced return (Microsoft) - the numbering and spelling lambda.nonames records.
+x86_64-windows  a closure named `$_N` by cxx1 where clang writes `UliE_` (Itanium) or `<lambda_N>` with `@` for its deduced return (Microsoft) - the numbering and spelling lambda.nonames records.
+arm64-darwin  a closure named `$_N` by cxx1 where clang writes `UliE_` (Itanium) or `<lambda_N>` with `@` for its deduced return (Microsoft) - the numbering and spelling lambda.nonames records.
