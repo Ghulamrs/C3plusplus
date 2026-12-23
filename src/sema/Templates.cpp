@@ -3423,6 +3423,7 @@ std::string Templates::assignOperator(const Type *cls, bool moved, syntax::NodeI
     if (op == nullptr) {
         const Signature *mv = p_.classes_.moveConstructorOf(cls);
         if (mv != nullptr && !mv->implicit) return "an assignment over a class's object whose copy assignment its move constructor deletes";
+        if (p_.classes_.assignDeleted(cls)) return "an assignment over a class's object whose copy assignment is deleted, which the replay refuses";
     }
     if (op != nullptr) (*assigns)[v.v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
     return std::string();
@@ -6168,6 +6169,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Signature *op = p_.copyAssignFor(cls, false);     // an lvalue member is copied
                 if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty()))
                     return "a class-typed member's operator= other than public, which the replay checks";
+                if (op == nullptr && p_.classes_.assignDeleted(cls)) return "a class-typed member's copy assignment deleted, which the replay refuses";
                 if (op != nullptr) (*assigns)[p_.syntaxTree_.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
                 continue;
@@ -9899,15 +9901,17 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
 // A covered member's display name under its class's whole name; a constructor's or destructor's C2 or D2 alias on Itanium, as the
 // replay's definition path names it (a covered class has no base, so no virtual base splits it).
 void Templates::memberNamed(const PendingBody &body, Function *g) const {
-    const Type *const cls = p_.lookup_.findTypedef(body.tag);
-    if (cls != nullptr) g->setDisplayName(Type::displaySpelling(cls->displayTag() + "::" + g->name()));
+    const bool own = body.which < p_.lookup_.functions_.size() && p_.lookup_.functions_[body.which].fromTemplate;     // a member template's: `add<int>`
+    const std::string tag = own && body.tag.empty() ? p_.lookup_.functions_[body.which].owner : body.tag;     // one defined out of its class
+    const Type *const cls = p_.lookup_.findTypedef(tag);
+    if (cls != nullptr) g->setDisplayName(Type::displaySpelling(cls->displayTag() + "::" + (own ? p_.lookup_.functions_[body.which].name : g->name())));
     if (cls == nullptr || p_.target_.microsoftNames() || body.which >= p_.lookup_.functions_.size()) return;
     std::string alias, why;
-    if (body.key == Parser::destructorKey(body.tag)) itaniumDestructorName(body.tag, cls, false, &alias);
-    else if (body.key == Parser::constructorKey(body.tag)) {
+    if (body.key == Parser::destructorKey(tag)) itaniumDestructorName(tag, cls, false, &alias);
+    else if (body.key == Parser::constructorKey(tag)) {
         const std::map<std::string, std::string>::const_iterator c2 = p_.constructorC2_.find(g->symbol());
         if (c2 != p_.constructorC2_.end()) alias = c2->second;
-        else itaniumConstructorName(body.tag, cls, p_.types_.functionType(p_.types_.get(Kind::Void), p_.lookup_.functions_[body.which].params, false), false, &alias, &why);
+        else itaniumConstructorName(tag, cls, p_.types_.functionType(p_.types_.get(Kind::Void), p_.lookup_.functions_[body.which].params, false), false, &alias, &why);
     }
     if (!alias.empty()) g->setAlias(alias);
 }
@@ -12833,7 +12837,7 @@ std::string Templates::tableWhy(std::size_t start, const Type *read, const Type 
             bool unknown = open(returns);
             for (const Type *q : params) unknown = unknown || open(q);
             if (unknown || a.isStaticMember || v.isFinal || a.refThis != RefQual::None || v.refThis != RefQual::None ||
-                (p_.classes_.overrides(v, name, params, a.constThis, a.refThis) && returns != v.returns))
+                (p_.classes_.overrides(v, name, params, a.constThis, a.refThis) && (returns != v.returns || (v.noThrow && !a.isNoexcept))))
                 return no + "beside a member of a virtual's name whose override the replay judges";
         }
     }
@@ -13004,7 +13008,8 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     templatesFromRead(start, tag, decl, params, binding, values, args, own);
     p_.classStack_.pop_back();
     // The class's name, where its implicit members stand for -g, as the replay's; a nested class's is `pos` already.
-    const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && start + 1 < p_.tokens_.size() ? p_.tokens_[start + 1].pos : pos);
+    const std::size_t named = partial ? start : start + 1;     // a partial specialization's stand at its `{`
+    const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && named < p_.tokens_.size() ? p_.tokens_[named].pos : pos);
     p_.namespaceStack_ = outerStack;
     p_.heldForSpecialization_.clear();
     p_.deferSpecializationBodies_ = wasDeferring;
@@ -13527,9 +13532,13 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
         if (!f.isVirtual) continue;
         const std::vector<VSlot> &readSlots = p_.classes_.vtables_[r.first];     // slice 3v: the slot the read's override took,
         std::vector<VSlot> &slots = p_.classes_.vtables_[tag];                     // in the table layBases seeded from the base
-        if (slot < slots.size()) slots[slot].symbol = f.symbol, slots[slot].pure = false, slots[slot].returns = f.returns;
+        if (slot < slots.size()) slots[slot].symbol = f.symbol, slots[slot].pure = false, slots[slot].returns = f.returns, slots[slot].noThrow = f.isNoexcept;
         for (std::size_t i = 0; i < readSlots.size() && i < slots.size(); i++)
-            if (readSlots[i].symbol == a.symbol) slots[i].symbol = f.symbol, slots[i].pure = false, slots[i].returns = f.returns;
+            if (readSlots[i].symbol == a.symbol) slots[i].symbol = f.symbol, slots[i].pure = false, slots[i].returns = f.returns, slots[i].noThrow = f.isNoexcept;
+    }
+    for (std::size_t i = 0; made->polymorphic() && i < p_.classes_.vtables_[r.first].size() && i < p_.classes_.vtables_[tag].size(); i++) {
+        const VSlot &read = p_.classes_.vtables_[r.first][i];     // a destructor's noThrow is its slot's alone (declareDestructor)
+        if (read.name == "~" && p_.classes_.vtables_[tag][i].name == "~") p_.classes_.vtables_[tag][i].noThrow = read.noThrow;
     }
     for (VSlot &v : own ? p_.classes_.vtables_[tag] : none) {     // each slot's signature under `s`, a deleting destructor this tag's
         v.params = need(s, v.params).types;

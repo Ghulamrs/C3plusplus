@@ -1757,6 +1757,9 @@ private:
                        bool isStatic = false, bool isPure = false,
                        VirtSpecifiers virt = VirtSpecifiers());
     // [class.virtual]/4: the slot a member is about to take must not be `final`.
+    void checkNotLooser(const VSlot &s, bool noThrow, const std::string &cls, const std::string &name, std::size_t pos) const;     // [except.spec]/5
+    void checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params, std::size_t pos) const;
+    void checkDestructorAccess(const Type *cls, const Signature &dtor, std::size_t pos) const;
     void checkNotFinal(const VSlot &s, const std::string &cls, const std::string &name,
                        std::size_t pos) const;
     // The entry a pure virtual's slot holds: the runtime routine that reports
@@ -2254,6 +2257,7 @@ private:
     void refuseUnrelatedClassCast(const Expr &v, const Type *to,
                                   std::size_t pos, const char *what);
     // `return value;` built through the hidden pointer by the move or copy constructor; `*sret` is the answer.
+    void checkReturnCopy(const Type *cls, bool fromConst, bool lvalue, std::size_t pos) const;     // [class.copy]/32, elided or not
     ExprPtr buildReturned(ExprPtr value, std::size_t pos, bool *named);
     bool pendingTemporaryAt(int slot) const;
     // **Copy-initialise a class into a slot somebody else owns**, as one
@@ -2858,6 +2862,7 @@ private:
 
     // `base`'s offset in `derived` by an accessible path, -1 if none; *viaVirtual if it crosses a virtual base.
     int downcastOffset(const Type *derived, const Type *base, bool *viaVirtual) const;
+    void refuseHiddenDowncast(const Type *to, const Type *from, std::size_t pos) const;     // [expr.static.cast]/11: a base not accessible here
     // `(D *)p` for a `B *p`: the pointer moved back by `off` bytes, a null kept null.
     ExprPtr downcastPointer(ExprPtr p, const Type *to, int off);
     // [over.match.list]'s second phase: the braces' elements as a constructor's arguments,

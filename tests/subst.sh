@@ -503,8 +503,10 @@ check)
     # -check=templates under the switch over every case, for both ABIs: the lines that say a frame, a shell or a body was made
     # apart from its replay, or that the check failed, counted a case and a target. tests/subst-check.known holds each count
     # exactly - one below its record fails as well - and says why each row stands: a row with no reason fails.
-    # -g over a made class's implicit members and virtual destructors: the replay's lines and block tables, to the byte.
-    for c in polymorphic-class-template template-subst-meminit-base template-subst-polymorphic-base; do
+    # -g over a made class's implicit members and virtual destructors, a partial specialization's among them, and over member
+    # templates' names: the replay's lines, names and block tables, to the byte.
+    for c in polymorphic-class-template template-subst-meminit-base template-subst-polymorphic-base template-subst-auto-call \
+             template-subst-functor-class-copy template-subst-out-of-line-member-template; do
         for arch in x86_64-linux x86_64-windows tms6747 arm64-darwin; do
             $CXX1 -nologo -arch $arch -g -S tests/cases/$c.cpp -o "$OUT/g-replay.s" > /dev/null 2>&1 &&
                 $CXX1 -nologo -arch $arch -g -templates=subst -S tests/cases/$c.cpp -o "$OUT/g-made.s" > /dev/null 2>&1 &&

@@ -618,11 +618,11 @@ Kept Parser::declarationBody() {
             long double dvalue = 0;
             const sema::Constexpr::StandIn standIn(constant_, locals_[mine].valueDependent);     // the read's stand-in, under the mark
             if (constant_.constantInitialiser(d.type, in, &value)) {
-                locals_[mine].isConstantValue = true;
+                locals_[mine].isConstantValue = !quals.isVolatile;     // [expr.const]/2: a volatile object's value is read, never folded
                 locals_[mine].constantValue = value;
             } else if (constant_.constantFloatingInitialiser(d.type, in, &dvalue)) {
                 // A const floating local reads back the same way a global does.
-                locals_[mine].isConstantDouble = true;
+                locals_[mine].isConstantDouble = !quals.isVolatile;
                 locals_[mine].constantDouble = dvalue;
             } else if (quals.isConstexpr && d.type->innermostElement()->unqualified()->isStructOrUnion()) {
                 if (d.type->isArray()) constant_.refuseConstexprClassObject(d.name, d.pos);

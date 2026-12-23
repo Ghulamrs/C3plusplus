@@ -484,6 +484,7 @@ struct VSlot {
     const Type *returns;     // checked when an override takes the slot
     bool isFinal;            // [class.virtual]/4: no later override may take it
     RefQual refThis;         // `f() &` and `f() &&` take two slots
+    bool noThrow = false;    // declared to throw nothing: [except.spec]/5, no override may be looser
 
     // C++11 has no aggregate with a member initialiser, so the braces call this.
     VSlot(std::string name = std::string(), std::string symbol = std::string(),

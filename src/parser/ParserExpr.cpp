@@ -413,6 +413,7 @@ ExprPtr Parser::staticCast(std::size_t pos) {
                                    v->type()->describe() + "' - a cast does not take const off");
                 return downcastPointer(std::move(v), to, off);
             }
+            refuseHiddenDowncast(to, v->type(), pos);
         }
         refuseUnrelatedClassCast(*v, to, pos, "'static_cast'");
         // [expr.static.cast]: between object pointers only `void *` either way or a base-derived line above;
@@ -440,6 +441,13 @@ ExprPtr Parser::staticCast(std::size_t pos) {
     }();
     r->setDeclCategory(Expr::Category::Prvalue);
     return r;
+}
+
+// [class.access]: a destructor named, or run by a `delete`, from outside what may name it.
+void Parser::checkDestructorAccess(const Type *cls, const Signature &dtor, std::size_t pos) const {
+    if (dtor.access == Access::Public || insideAccessOf(cls, dtor.access) || isFriendOf(cls)) return;
+    const char *how = dtor.access == Access::Private ? "private" : "protected";
+    src_.fail(pos, "the destructor of '" + cls->describe() + "' is " + how + ", and this is outside the class");
 }
 
 int Parser::downcastOffset(const Type *derived, const Type *base, bool *viaVirtual) const {
@@ -3027,12 +3035,7 @@ ExprPtr Parser::explicitDestructorCall(ExprPtr &object, std::size_t pos) {
         c->setType(types_.get(Kind::Void));
         return c;
     }
-    if (dtor->access != Access::Public && !insideAccessOf(cls, dtor->access) &&
-        !isFriendOf(cls)) {
-        const char *how = dtor->access == Access::Private ? "private" : "protected";
-        src_.fail(pos, "the destructor of '" + cls->describe() + "' is " + how +
-                       ", and this is outside the class");
-    }
+    checkDestructorAccess(cls, *dtor, pos);
     const Type *thisType = types_.pointerTo(obj->isConst() ? types_.withConst(cls) : cls);
     if (cls != plain) addr = convert(std::move(addr), thisType);
     else addr->setType(thisType);

@@ -810,6 +810,36 @@ bool Parser::pendingTemporaryAt(int slot) const {
     return false;
 }
 
+// [class.copy]/31-32: the constructor an elided return would call must be there to call - not deleted, and accessible here.
+// `lvalue`: a named local, tried as an rvalue first and then as itself, which alone may take a `Y(Y &)`.
+void Parser::checkReturnCopy(const Type *cls, bool fromConst, bool lvalue, std::size_t pos) const {
+    const Signature *use = fromConst ? nullptr : classes_.moveConstructorOf(cls);
+    bool converts = false;     // `Y(R)` by an `operator R()`, or a constructor template: another way in
+    const std::vector<std::size_t> *const set = lookup_.overloadsOf(constructorKey(cls->tag()));
+    for (std::size_t i = 0; use == nullptr && set != nullptr && i < set->size(); i++) {
+        const Signature &f = lookup_.functions_[(*set)[i]];
+        if (f.params.empty() || f.fromTemplate) { converts = converts || f.fromTemplate; continue; }
+        const Type *const p = f.params[0];
+        if (p->isReference() && !p->isRValueReference() && p->referent()->unqualified() == cls && p->referent()->isConst()) use = &f;
+    }
+    if (use == nullptr) {
+        const Signature *const only = classes_.copyConstructorOf(cls);     // `Y(Y &)`, or none: a class with neither is asked below
+        for (const Signature &f : lookup_.functions_) converts = converts || (f.owner == cls->tag() && isConversionName(f.name));
+        if (only == nullptr || converts || tmpl_.memberTemplates_.count(constructorKey(cls->tag())) != 0 ||
+            tmpl_.memberTemplates_.count(cls->tag() + "::" + localOf(cls->tag())) != 0) return;
+        if (!lvalue || fromConst)
+            src_.fail(pos, "'" + cls->describe() + "' cannot be returned by value from here - its copy constructor takes a "
+                           "'" + only->params[0]->describe() + "', which binds no temporary, and it is asked though the copy is elided");
+        use = only;
+    }
+    if (use->deleted)
+        src_.fail(pos, "'" + cls->describe() + "' cannot be returned by value from here - the copy or move constructor "
+                       "'return' chooses is deleted, and it is asked though the copy is elided");
+    if (use->access != Access::Public && !insideAccessOf(cls, use->access) && !isFriendOf(cls))
+        src_.fail(pos, "'" + cls->describe() + "' cannot be returned by value from here - the copy or move constructor "
+                       "'return' chooses is " + (use->access == Access::Private ? "private" : "protected"));
+}
+
 // **`return value;` for a class with a copy or move constructor of its own**: the caller's object is
 // constructed through the hidden pointer from the value, a local or parameter as an rvalue first -
 // [class.copy]/32 - and the value is destroyed as any object, its address never having been handed out.
@@ -833,7 +863,7 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
             if (u->op() == '*') { operand = const_cast<Expr *>(&u->operand()); viaDeref = true; }
         if (const Var *v = dynamic_cast<const Var *>(operand)) {
             // The named return value is in the caller's storage already, and is not destroyed here.
-            if (viaDeref && v->isLocal() && v->offset() == sretSlot_) { *named = true; pendingReturnBuilt_.form = 1; return value; }
+            if (viaDeref && v->isLocal() && v->offset() == sretSlot_) { checkReturnCopy(cls, value->type()->isConst(), true, pos); *named = true; pendingReturnBuilt_.form = 1; return value; }
             if (v->isLocal())
                 if (const Local *l = lookup_.findLocal(v->name()))
                     if (viaDeref ? (l->isParameter && l->byValueByAddress) : !l->type->isReference())
@@ -845,6 +875,7 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
     if (Call *c = producingCall(value.get()))
         if (c->resultSlot() != 0 && c->type()->unqualified() == cls && abi_.returnsIndirectly(*cls, target_, c->hasThis()) &&
             pendingTemporaryAt(c->resultSlot())) {
+            checkReturnCopy(cls, false, false, pos);
             claimCallResult(*c, sretSlot_);
             c->setResultIndirect(true);
             noteCallSlots(*c);
@@ -860,6 +891,7 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
                 for (std::size_t i = 0; tmp != nullptr && tmp->isLocal() && i < pendingTemps_.size(); i++)
                     if (pendingTemps_[i].slot == tmp->offset()) made = pendingTemps_[i];
                 if (made.plain) {
+                    checkReturnCopy(cls, false, false, pos);
                     releaseTemporary(*value);
                     pendingReturnBuilt_.form = 3;
                     // `return {}` by a constructor of defaults: they go under "$ret:" for the SSA lowering (M3b.7).
@@ -877,6 +909,8 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
                     }
                     return value;
                 }
+                if (tmp != nullptr && lookup_.findLocal(tmp->name()) == nullptr && value->type()->unqualified() == cls)
+                    checkReturnCopy(cls, false, false, pos);     // a temporary not pending: its class has no destructor
             }
     // A const one binds no `T &&`, so [class.copy]/32's first try fails and the copy is taken.
     const Signature *mv = classes_.moveConstructorOf(cls);
@@ -891,6 +925,9 @@ ExprPtr Parser::buildReturned(ExprPtr value, std::size_t pos, bool *named) {
                        (use == mv ? "move" : "copy") + " constructor, so it cannot be returned by value - "
                        "'return' copy-initialises the caller's object, and that may not pick an "
                        "explicit constructor even where the copy is elided");
+    if (use->access != Access::Public && !insideAccessOf(cls, use->access) && !isFriendOf(cls))
+        src_.fail(pos, "'" + cls->describe() + "' cannot be returned by value from here - the copy or move constructor "
+                       "'return' chooses is " + (use->access == Access::Private ? "private" : "protected"));
     markUsed(use);
     ExprPtr held(Var::local(".sret", sretSlot_));
     held->setType(ptr);
@@ -2227,6 +2264,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     // `delete[]` takes the static type - [expr.delete]/3 - and goes below.
     if (dtor != nullptr && dtor->isVirtual && !array) {
         const Type *cls = t->pointee()->unqualified();
+        checkDestructorAccess(cls, *dtor, pos);
         int slot = allocateFrameSlot(t);
         std::string temp = ".dv" + std::to_string(refTemps_++);
         ExprPtr keep(Var::local(temp, slot));
@@ -2245,6 +2283,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     // cookie in front of the array, the elements destroyed last first by
     // the class's loop, and the allocation freed from where it began.
     if (dtor != nullptr && array) {
+        checkDestructorAccess(t->pointee()->unqualified(), *dtor, pos);
         const Type *sizeT = types_.get(target_.sizeType());
         const Type *chars = types_.pointerTo(types_.get(Kind::Char));
         const int cookie = arrayCookie(t->pointee());
