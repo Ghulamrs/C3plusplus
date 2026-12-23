@@ -348,8 +348,7 @@ ExprPtr Parser::staticCast(std::size_t pos) {
                 if (v->type()->isConst() && !referent->isConst())
                     src_.fail(pos, "'static_cast<" + to->describe() + ">' of a '" +
                                    v->type()->describe() + "' - a cast does not take const off");
-                const Type *dst = v->type()->isConst() ? types_.withConst(referent->unqualified())
-                                                       : referent->unqualified();
+                const Type *dst = referent->isConst() ? types_.withConst(referent->unqualified()) : referent->unqualified();
                 const Type *srcPtr = types_.pointerTo(v->type());
                 ExprPtr addr(new Unary('&', std::move(v)));
                 addr->setType(srcPtr);
@@ -369,6 +368,7 @@ ExprPtr Parser::staticCast(std::size_t pos) {
                 src_.fail(pos, "'static_cast<" + to->describe() + ">' of a '" +
                                v->type()->describe() + "' - a cast does not take const off");
             ExprPtr sub = baseSubobject(std::move(v), referent->unqualified());
+            if (referent->isConst()) sub->setType(types_.withConst(sub->type()));
             if (to->isRValueReference()) sub->setXvalue();
             return sub;
         }
@@ -382,8 +382,9 @@ ExprPtr Parser::staticCast(std::size_t pos) {
                            v->type()->describe() + "' - a cast does not take "
                            "const off; 'const_cast' is what does, and the two "
                            "are written separately on purpose");
-        // An lvalue reference cast leaves an lvalue and there is nothing to
-        // mark; an rvalue reference cast is the whole point of this function.
+        // An lvalue reference cast leaves an lvalue, `const` where the cast adds it: `static_cast<const D &>(d).f()`
+        // is the const `f`. An rvalue reference cast is the whole point of this function.
+        if (referent->isConst()) v->setType(types_.withConst(v->type()));
         if (to->isRValueReference()) v->setXvalue();
         v->setDeclCategory(Expr::Category::Natural);   // a reference cast names the object
         return v;
