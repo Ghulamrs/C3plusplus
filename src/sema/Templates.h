@@ -312,6 +312,7 @@ public:
     const TemplateDecl *trialDecl_ = nullptr;    // cx-m87n: the template whose signature signatureUnder forms, for its scope
     // cx-m87n: an integer constant over the parameters in its operands' own types, wrapped or refused as the evaluator does; its type.
     const Type *foldTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const FoldLeaf &wide, long long *out);
+    void signatureNeeded(syntax::NodeId read, Substituted *s);     // cx-m87n: a body's parameter and return types asked first, as the trial formed them
     std::string formedHeld(const TemplateDecl &decl, const Type *formed, const Signature &read) const;     // -check=templates' line
     std::map<std::string, long> sfinaeReport_;
     bool idUnder(const Substituted &s, const Type *e, std::string *name, std::vector<TemplateArg> *args) const;     // `$TT<i>` renamed, its list laid

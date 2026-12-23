@@ -986,6 +986,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         const Type &bt = *p_.types_.type(b.types[q])->unqualified();
         const Type *to = bt.isReference() && !bt.isRValueReference() ? bt.referent()->unqualified() : nullptr;   // `T &&` from an lvalue
         const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) || scalarArray(to != nullptr ? to : &bt) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
+        if (bt.isVoid() && q < sp.params.size() && sp.params[q].name.compare(0, 3, "$tp") == 0) continue;     // unnamed, `class = typename enable_if<...>::type`: no body names it
         if (!plain.empty()) return *why = "replayed: a type parameter bound to " + plain, false;
     }
     for (std::size_t q = 0; at != sp.start && q < sp.params.size(); q++)
@@ -1030,6 +1031,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
+    signatureNeeded(read->second, &made.s);
+    made.s.needed = needing.made;     // the classes the signature named, the map's from here
     sizesUnder(read->second, nullptr, &made.s);
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator written = p_.declaredReturns_.find(read->second.v);
     readReturns_ = written != p_.declaredReturns_.end() && written->second != nullptr ? written->second     // `const T &min(...)`: as written, not its emitted pointer
@@ -6591,6 +6594,27 @@ const Type *Templates::foldTyped(const Substituted &s, const Type *fn, const Dep
         return compare ? boolean : (*out = held(by, *out), by);
     }
     return nullptr;
+}
+
+// A function read's parameter and return types that hold a value over the parameters (`enable_if<sizeof(T) == 4, T>::type`), asked
+// here with the trial's leaf: the ids they name are the map's from here on, which its later doors read with none.
+void Templates::signatureNeeded(syntax::NodeId read, Substituted *s) {
+    const TrialLeaf leaf(this, s, p_.at_, &p_.target_, &p_.lookup_);
+    struct Back { Templates *t; Substituted *s; bool was; ~Back() { t->recordWritten_ = was; s->leaf = nullptr; } } back = { this, s, recordWritten_ };
+    recordWritten_ = true, s->leaf = &leaf;     // `enable_if<true, T>`: a value written there is the program's
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator ret = p_.declaredReturns_.find(read.v);
+    std::vector<const Type *> asked(ret != p_.declaredReturns_.end() && ret->second != nullptr ? 1 : 0, ret != p_.declaredReturns_.end() ? ret->second : nullptr);
+    for (std::uint32_t c = 0; c < p_.syntaxTree_.node(read).count; c++) {
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(p_.syntaxTree_.child(read, c).v);
+        if (p_.syntaxTree_.node(p_.syntaxTree_.child(read, c)).kind == syntax::Kind::Var && v != p_.declaredTypes_.end() && v->second != nullptr) asked.push_back(v->second);
+    }
+    for (const Type *t : asked) {
+        while (t->unqualified() != t || t->isPointer() || t->isReference()) t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+        if (t->kind() == Kind::DependentMember && t->pointee()->isStructOrUnion() && patternHolds(t) == 2) {
+            const Substitution r = need(*s, t);     // the member type itself is held: a door that reads an id asks the program by its key
+            if (r.carried() && r.type != nullptr && !p_.dependentType(r.type)) needing_->made.push_back(std::make_pair(t, r.type));
+        }
+    }
 }
 
 const Type *Templates::defaultMade(const TemplateDecl &decl, std::size_t i, const std::vector<const Type *> &binding,
