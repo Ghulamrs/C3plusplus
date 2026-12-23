@@ -281,6 +281,9 @@ public:
                          std::map<std::uint32_t, const Type *> sizes;     // cx-m87l: a body's `sizeof`s, by node (sizesUnder)
                          const FoldLeaf *leaf = nullptr;
                          std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
+    // cx-m87o: a read class's enumerator `whole` (`B<$P0>$read1::k`) in the class `s` binds it to, null for none; its value, 0 to int's end.
+    const EnumConst *enumeratorHeld(const Substituted &s, const std::string &whole) const;
+    bool enumeratorMade(const Substituted &s, const std::string &code, long long *out) const;
     // R2, slice 4d: a value trial's ids, their value arguments folded under the deduced binding (`keys`: each id's, all folded; else
     // none and why counted); under the check held against the replay's ids after it (`replayed`: it succeeded). Counted in `valueReport_`.
     void valueTrial(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,

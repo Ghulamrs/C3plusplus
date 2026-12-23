@@ -540,6 +540,7 @@ const DepExpr *Templates::exprPattern(const Substituted &s, const DepExpr *e, st
         else return nullptr;
         return p_.types_.intern(n);
     }
+    if (e->op == DepExpr::QualifiedParamName && !e->code.empty()) return nullptr;     // a read class's enumerator: argUnder's
     if (e->op == DepExpr::QualifiedParamName) {     // R5: `Same<U, T>::value` in a member default's id, its class by Pattern
         const Substitution r = substituteIn(s, e->type, Pattern, nullptr, pos);
         if (!r.carried() || r.type == nullptr) return nullptr;
@@ -712,6 +713,44 @@ static bool argValued(const Templates::Substituted &s, TemplateArg *a, const Tem
     return true;
 }
 
+const Parser::EnumConst *Templates::enumeratorHeld(const Substituted &s, const std::string &whole) const {
+    for (std::size_t i = 0; i < s.from.size() && i < s.to.size(); i++) {
+        if (s.from[i] == nullptr || s.to[i] == nullptr || !s.to[i]->isStructOrUnion() || !s.from[i]->isStructOrUnion()) continue;
+        const std::string &tag = s.from[i]->tag();
+        if (whole.compare(0, tag.size() + 2, tag + "::") != 0) continue;
+        const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(s.to[i]->tag() + whole.substr(tag.size()));
+        if (e != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[e->second].valueDependent) return &p_.lookup_.enums_[e->second];
+    }
+    return nullptr;
+}
+
+bool Templates::enumeratorMade(const Substituted &s, const std::string &code, long long *out) const {
+    std::string whole = code;     // as Parser::enumeratorKept spelled it
+    for (std::size_t at = whole.find("$from"); at != std::string::npos; at = whole.find("$from", at)) whole.replace(at, 5, "$read");
+    const EnumConst *const e = enumeratorHeld(s, whole);
+    return e != nullptr && (*out = e->value) >= 0 && *out <= INT_MAX;
+}
+
+namespace {
+// cx-m87o: the leaf of an argument over a class's enumerators (Parser::enumeratorKept), `Tag<k + 1>` in a member body.
+class EnumeratorLeaf : public Templates::FoldLeaf {
+public:
+    EnumeratorLeaf(const Templates *t, const Templates::Substituted *s) : t_(t), s_(s) {}
+    static bool in(const DepExpr *e) {
+        bool any = e->op == DepExpr::QualifiedParamName && !e->code.empty();
+        for (std::size_t k = 0; !any && k < e->kids.size(); k++) any = in(e->kids[k]);
+        return any;
+    }
+    bool leaf(const DepExpr *e, long long *out) const {
+        return e->op == DepExpr::QualifiedParamName && !e->code.empty() && t_->enumeratorMade(*s_, e->code, out);
+    }
+    bool fits(const Type *pt, long long v) const { return pt != nullptr && t_->argumentFits(pt, v); }
+private:
+    const Templates *t_;
+    const Templates::Substituted *s_;
+};
+}
+
 // Slice 3t: a value written in a stand-in's list (`C<3>`), which idUnder laid as the bound template's argument.
 static bool writtenValue(const TemplateArg &a) {
     return !a.isType && !a.isPack && !a.isTemplate && a.expr == nullptr && !a.isParam && !a.dependentValue;
@@ -744,7 +783,9 @@ bool Templates::argTypeUnder(const Substituted &s, const Type **t, Templates *ma
 // other member substituted. False where one stays a parameter, `s` binds no such pack or a member does (`List<M>` of a non-type M).
 bool Templates::argUnder(const Substituted &s, TemplateArg *a, bool bound, Templates *maker, std::size_t pos) const {
     if (!a->isPack || a->isTemplate) {
-        if (!a->isType && (argValued(s, a, s.leaf) || (bound && writtenValue(*a)))) return true;
+        const EnumeratorLeaf enumerators(this, &s);
+        const bool over = s.leaf == nullptr && !a->isType && a->expr != nullptr && EnumeratorLeaf::in(a->expr);
+        if (!a->isType && (argValued(s, a, over ? &enumerators : s.leaf) || (bound && writtenValue(*a)))) return true;
         if (a->isTemplate && a->type->isTemplateName()) return true;     // a class template, bound or written
         if (!a->isType || a->isPack || a->isTemplate || a->expr != nullptr || a->isParam) return false;
         return argTypeUnder(s, &a->type, maker, pos);
@@ -11835,6 +11876,19 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
         return false;
     };
+    // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made
+    const auto inNested = [&](std::size_t t) {
+        std::vector<std::pair<std::size_t, std::size_t> > in = nestedByPath(start);
+        for (std::size_t i = 0; i < in.size(); i++) {
+            const std::pair<std::size_t, std::size_t> at = in[i];
+            if (t <= at.first || t >= at.second) continue;
+            for (const MemberRecord &r : orderOf(at.first))
+                if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
+            const std::vector<std::pair<std::size_t, std::size_t> > below = nestedByPath(at.first);
+            in.insert(in.end(), below.begin(), below.end());
+        }
+        return false;
+    };
     // Slice 3n: in a class of no member function an enumerator over a parameter is read under the binding, and nothing reads the read's;
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
@@ -11877,7 +11931,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         for (std::size_t q = 0; q < params.size() && ident; q++)
             if (params[q].type != nullptr && !params[q].name.empty() && k->text == params[q].name &&
                 !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
-                !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)))
+                !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)) && !(depth > 1 && inNested(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
     if (!sized.empty()) return "replayed: a pack or template parameter, bound by name";     // one the second scan did not reach
@@ -12401,14 +12455,7 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
         }
         // cx-m87m: `B::k`: the made class's own enumerator, or a nested class's, by the read's name for it
         const std::unordered_map<std::uint32_t, std::string>::const_iterator whole = p_.qualifiedConstants_.find(id.v);
-        const EnumConst *classConstant = nullptr;
-        for (std::size_t i = 0; whole != p_.qualifiedConstants_.end() && classConstant == nullptr && i < s.from.size() && i < s.to.size(); i++) {
-            if (s.to[i] == nullptr || !s.to[i]->isStructOrUnion() || !s.from[i]->isStructOrUnion()) continue;
-            const std::string &tag = s.from[i]->tag();
-            if (whole->second.compare(0, tag.size() + 2, tag + "::") != 0) continue;
-            const std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(s.to[i]->tag() + whole->second.substr(tag.size()));
-            if (e != p_.lookup_.enumIndex_.end() && !p_.lookup_.enums_[e->second].valueDependent) classConstant = &p_.lookup_.enums_[e->second];
-        }
+        const EnumConst *const classConstant = whole != p_.qualifiedConstants_.end() ? enumeratorHeld(s, whole->second) : nullptr;
         if (classConstant != nullptr) {
             under.values[id.v] = static_cast<std::size_t>(classConstant->value + 2147483648LL);
             continue;

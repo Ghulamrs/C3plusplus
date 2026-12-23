@@ -176,6 +176,37 @@ const DepExpr *Parser::depBinary(int least, bool angle) {
     }
 }
 
+// cx-m87o: a member body's `k` or `B::k`, an unnamed enumeration's enumerator over the parameters, of the read class or one
+// around it: a QualifiedParamName of type int, `code` its whole name, which Templates::enumeratorMade finds in the made class; else null.
+const DepExpr *Parser::enumeratorKept(syntax::NodeId id) {
+    const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
+    if (!patternBody_ || blockConstants_.count(id.v) != 0 || r == resolutions_.end() || r->second.what != Resolved::Enumerator) return nullptr;
+    const std::string &text = syntaxTree_.text(id);
+    const std::unordered_map<std::uint32_t, std::string>::const_iterator q = qualifiedConstants_.find(id.v);
+    const bool through = q != qualifiedConstants_.end();
+    if (!through && text.find("::") != std::string::npos) return nullptr;
+    const EnumConst *e = lookup_.findEnum(through ? q->second : text);
+    if (e == nullptr || !e->valueDependent || e->type != nullptr || !e->owner.empty() || (through && e->name != q->second)) return nullptr;
+    for (const Type *c = currentClass_; c != nullptr; c = c->enclosing()) {
+        const std::size_t past = c->tag().size() + 2;
+        if (e->name.compare(0, past, c->tag() + "::") != 0 || e->name.find("::", past) != std::string::npos) continue;
+        DepExpr n;     // `$from` for `$read`, which underRead would take for a class of the read's own
+        n.op = DepExpr::QualifiedParamName, n.type = types_.get(Kind::Int), n.name = e->name.substr(past), n.code = e->name;
+        for (std::size_t at = n.code.find("$read"); at != std::string::npos; at = n.code.find("$read", at)) n.code.replace(at, 5, "$from");
+        return depNode(n);
+    }
+    return nullptr;
+}
+
+// cx-m87o: a class template's value argument the read folded at a stand-in, as its expression; null, the body's read marked,
+// where depFromSyntax does not carry it.
+const DepExpr *Parser::argumentKept(syntax::NodeId id, const Type *pt) {
+    if (!valueDependentRead(id) || currentFunction_.empty()) return nullptr;
+    const DepExpr *const e = pt->isInteger() && !pt->isEnumeration() ? depFromSyntax(id) : nullptr;
+    if (e == nullptr) standInLost_ = true;
+    return e;
+}
+
 // A literal of type int or bool, a pattern's non-type parameter, a bound one's value, and the operators: what the reader made.
 const DepExpr *Parser::depFromSyntax(syntax::NodeId id) {
     if (!id.valid()) return nullptr;
@@ -206,6 +237,7 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id) {
             n.op = DepExpr::TemplateParam, n.index = np->second;
             return depNode(n);
         }
+        if (const DepExpr *const kept = enumeratorKept(id)) return kept;
         const EnumConst *e = boundValueParams_.count(text) != 0 ? lookup_.findEnum(text) : nullptr;
         if (e == nullptr || e->paramType == nullptr || !e->paramType->isInteger()) return nullptr;
         n.type = e->paramType, n.value = e->value;

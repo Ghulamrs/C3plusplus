@@ -1274,14 +1274,17 @@ void Parser::templateArguments(const TemplateDecl &decl,
                                  (nonTypePatternParams_.count(t.text) != 0 || boundTypeParams_.count(t.text) != 0))
                             namesParam = true;
                     }
-                const long long v = constantExpression("a template argument");
-                tmpl_.checkNonTypeArgument(pt, v, argPos);
+                syntax::NodeId read;
+                const long long v = constantExpression("a template argument", nullptr, decl.isClass ? &read : nullptr);
+                const DepExpr *const kept = decl.isClass ? argumentKept(read, pt) : nullptr;     // cx-m87o: `Tag<k>`
+                if (kept == nullptr) tmpl_.checkNonTypeArgument(pt, v, argPos);
                 binding->push_back(pt);
-                values->push_back(v);
+                values->push_back(kept != nullptr ? 0 : v);
                 a.isType = false;
                 a.type = pt;
-                a.value = v;
-                a.dependentValue = namesParam;
+                a.value = values->back();
+                a.expr = kept;
+                a.dependentValue = namesParam || kept != nullptr;
             }
             valueArgs_[valueFrom] = at_;
         }

@@ -1847,6 +1847,8 @@ private:
     const DepExpr *depNode(DepExpr e);
     // Slice 4g: the tree of an expression the parser's own path read, from its syntax node; null for a shape not carried.
     const DepExpr *depFromSyntax(syntax::NodeId id);
+    const DepExpr *enumeratorKept(syntax::NodeId id);
+    const DepExpr *argumentKept(syntax::NodeId id, const Type *pt);
     bool valueOperandsAhead() const;
     void depRefuse(std::size_t pos, const std::string &what);
     std::string depText(std::size_t from, std::size_t to) const;
