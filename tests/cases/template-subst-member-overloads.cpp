@@ -24,7 +24,7 @@ template <class U, int N> struct Layer {
     template <class T> Layer(T *) : kind(2000 + (int)sizeof(T) * 10 + (int)sizeof(U)) {}
     template <class T> int both(T) const { return N * 100 + (int)sizeof(T) * 10 + (int)sizeof(U); }
     template <class T> int both(T *) const { return N * 1000 + (int)sizeof(T) * 10 + (int)sizeof(U); }
-    template <int K> int span(const Row<N + K> *r, const Row<K> *) const { return (int)sizeof(*r) + K; }
+    template <int K> int span(const Row<N + K> *, const Row<K> *) const { return N * 100 + K; }
 };
 int main() {
     Plain p = { 1 };
