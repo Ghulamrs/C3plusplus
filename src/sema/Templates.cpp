@@ -11835,6 +11835,19 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
         return false;
     };
+    // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made
+    const auto inNested = [&](std::size_t t) {
+        std::vector<std::pair<std::size_t, std::size_t> > in = nestedByPath(start);
+        for (std::size_t i = 0; i < in.size(); i++) {
+            const std::pair<std::size_t, std::size_t> at = in[i];
+            if (t <= at.first || t >= at.second) continue;
+            for (const MemberRecord &r : orderOf(at.first))
+                if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
+            const std::vector<std::pair<std::size_t, std::size_t> > below = nestedByPath(at.first);
+            in.insert(in.end(), below.begin(), below.end());
+        }
+        return false;
+    };
     // Slice 3n: in a class of no member function an enumerator over a parameter is read under the binding, and nothing reads the read's;
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
@@ -11877,7 +11890,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         for (std::size_t q = 0; q < params.size() && ident; q++)
             if (params[q].type != nullptr && !params[q].name.empty() && k->text == params[q].name &&
                 !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
-                !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)))
+                !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)) && !(depth > 1 && inNested(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
     if (!sized.empty()) return "replayed: a pack or template parameter, bound by name";     // one the second scan did not reach
