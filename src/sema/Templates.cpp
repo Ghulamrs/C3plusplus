@@ -5155,6 +5155,16 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     return std::string();
 }
 
+// [expr.rel], [expr.eq]: whether binary `arm` compares an `a` with a `b` with no conversion but the arithmetic ones, a null
+// pointer's or `void *`'s; pointers up and down a hierarchy are left to the replay.
+static bool comparable(const syntax::Tree &st, syntax::NodeId arm, const Type *a, const Type *b) {
+    if (a->isScopedEnumeration() || b->isScopedEnumeration()) return a->unqualified() == b->unqualified();
+    if (a->isArithmetic() && b->isArithmetic()) return true;
+    const auto null = [&](std::uint32_t c, const Type *t) { return t->isNullPtr() || (st.node(st.child(arm, c)).kind == syntax::Kind::IntLit && st.text(st.child(arm, c)) == "0"); };
+    if (a->isPointer() && b->isPointer()) return a->pointee()->unqualified() == b->pointee()->unqualified() || a->pointee()->isVoid() || b->pointee()->isVoid();
+    return ((a->isPointer() || a->isNullPtr()) && null(1, b)) || ((b->isPointer() || b->isNullPtr()) && null(0, a));
+}
+
 // R5-g: a `?:` arm's type under `s`, `*lvalue` set for an lvalue: the read's record of a name, member or call, the bound class's
 // member, a made call's function, or a built-in operator's rule over such operands; null where none answers.
 const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -5167,16 +5177,17 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
     const Type *read = r != p_.resolutions_.end() ? r->second.type : nullptr;
     *lvalue = false;
     bool la = false, lb = false;
+    const auto arithmetic = [](const Type *t) { return t->isArithmetic() && !t->isScopedEnumeration(); };     // [dcl.enum]/10
     const Type *a = n.count > 0 && n.kind != SK::Call ? armUnder(st.child(arm, 0), s, calls, members, &la) : nullptr;
     const Type *b = n.count > 1 && n.kind != SK::Call ? armUnder(st.child(arm, 1), s, calls, members, &lb) : nullptr;
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call && n.kind != SK::Call) return nullptr;     // a class's operator
     if (n.kind == SK::Conditional) {     // a nested `?:` (string's compare): scalar arms of one type, or arithmetic by the usual conversions
         bool lc = false;
         const Type *c = n.count == 3 ? armUnder(st.child(arm, 2), s, calls, members, &lc) : nullptr;
-        if (b == nullptr || c == nullptr || !(b->isArithmetic() || b->isEnumeration() || b->isPointer()) ||
-            !(c->isArithmetic() || c->isEnumeration() || c->isPointer())) return nullptr;
+        if (a == nullptr || !a->isScalar() || a->isScopedEnumeration() || b == nullptr || c == nullptr ||
+            !(b->isArithmetic() || b->isPointer()) || !(c->isArithmetic() || c->isPointer())) return nullptr;
         if (b->unqualified() == c->unqualified()) return lb && lc && b == c ? (*lvalue = true, b) : b->unqualified();
-        return b->isArithmetic() && c->isArithmetic() ? p_.usualArithmetic(b, c) : nullptr;
+        return arithmetic(b) && arithmetic(c) ? p_.usualArithmetic(b, c) : nullptr;
     }
     if (a != nullptr && a->isArray()) a = p_.types_.pointerTo(a->pointee());
     if (b != nullptr && b->isArray()) b = p_.types_.pointerTo(b->pointee());
@@ -5219,16 +5230,19 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         if (a == nullptr || n.count != 1) return nullptr;
         if (op == "*") return a->isPointer() && !a->pointee()->isFunction() ? (*lvalue = true, a->pointee()) : nullptr;
         if (op == "&") return la ? p_.types_.pointerTo(a) : nullptr;
-        if (op == "!") return a->isScalar() ? p_.rules().truthType() : nullptr;
-        if (op == "++" || op == "--") return la && (a->isArithmetic() || a->isPointer()) ? (*lvalue = true, a) : nullptr;
-        return (op == "-" || op == "+" || op == "~") && a->isArithmetic() ? p_.promote(a) : nullptr;
-    case SK::Postfix: return a != nullptr && la && (a->isArithmetic() || a->isPointer()) ? a->unqualified() : nullptr;
+        if (op == "!") return a->isScalar() && !a->isScopedEnumeration() ? p_.rules().truthType() : nullptr;
+        if (op == "++" || op == "--") return la && !a->isConst() && (arithmetic(a) || a->isPointer()) ? (*lvalue = true, a) : nullptr;
+        return ((op == "-" || op == "+") && arithmetic(a)) || (op == "~" && arithmetic(a) && a->isInteger()) ? p_.promote(a) : nullptr;
+    case SK::Postfix: return a != nullptr && la && !a->isConst() && (arithmetic(a) || a->isPointer()) ? a->unqualified() : nullptr;
     case SK::Subscript:
-        if (a != nullptr && b != nullptr && a->isPointer() && b->isInteger()) return *lvalue = true, a->pointee();
-        return a != nullptr && b != nullptr && b->isPointer() && a->isInteger() ? (*lvalue = true, b->pointee()) : nullptr;
+        if (a != nullptr && b != nullptr && a->isPointer() && arithmetic(b) && b->isInteger()) return *lvalue = true, a->pointee();
+        return a != nullptr && b != nullptr && b->isPointer() && arithmetic(a) && a->isInteger() ? (*lvalue = true, b->pointee()) : nullptr;
     case SK::Binary:
         if (a == nullptr || b == nullptr || !a->isScalar() || !b->isScalar()) return nullptr;
-        if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=" || op == "&&" || op == "||") return p_.rules().truthType();
+        if (op == "==" || op == "!=" || op == "<" || op == "<=" || op == ">" || op == ">=") return comparable(st, arm, a, b) ? p_.rules().truthType() : nullptr;
+        if (a->isScopedEnumeration() || b->isScopedEnumeration()) return nullptr;
+        if (op == "&&" || op == "||") return p_.rules().truthType();
+        if ((op == "%" || op == "&" || op == "|" || op == "^") && !(a->isInteger() && b->isInteger())) return nullptr;
         if (op == "<<" || op == ">>") return a->isInteger() && b->isInteger() ? p_.promote(a) : nullptr;
         if (a->isArithmetic() && b->isArithmetic()) return p_.usualArithmetic(a, b);
         if ((op == "+" || op == "-") && a->isPointer() && b->isInteger()) return a->unqualified();

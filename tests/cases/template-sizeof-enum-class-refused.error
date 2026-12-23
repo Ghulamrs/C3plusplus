@@ -1,0 +1,1 @@
+a scoped enumeration converts only with a cast, [dcl.enum]/10
