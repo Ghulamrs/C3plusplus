@@ -4855,11 +4855,6 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     const bool byName = what == Parser::Resolved::Local && !param && !name.empty();
     if (!byName && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
         return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
-    // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
-    // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.
-    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && readReturns_->unqualified() != cls &&
-        (deref || declared == nullptr || declared->isReference()))
-        return "by value, the read's own class copied from `*this` or a reference, whose read lays a local the replay does not";
     const bool member = what == Parser::Resolved::Member && !deref && declared != nullptr && !declared->isReference() && !cls->nonTrivialCopy() &&
                         !cls->hasDestructor();     // `return d_;`: its bytes
     if (what != Parser::Resolved::Local && what != Parser::Resolved::This && !member) return "by value, of what is no local, parameter or `this`";
@@ -6380,11 +6375,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 std::string classWhy;
                 if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
                     if (!classWhy.empty()) return classWhy + castShape(id, s);
-                    const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;     // the replay's elided temporaries
-                    // R5 (m8r5e79): or a call's argument, `value_type(k, V())`, its temporary the lowering's own (map:97)
+                    // One with a destructor is built where the replay keeps no slot of it, or as a statement that ends with it.
+                    const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;
                     const bool argument = at == Kind::Call && p_.syntaxTree_.child(up.at(id.v), 0).v != id.v;
-                    if (at != Kind::Return && at != Kind::Var && !argument)     // m8r5e62: split by where it stands
-                        return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for, under " +
+                    if (at != Kind::Return && at != Kind::Var && at != Kind::ExprStmt && !argument &&
+                        p_.destructorOf(substitute(s, p_.castTypes_.at(id.v)).type->unqualified()) != nullptr)
+                        return "a value-initialised class `T()` with a destructor inside an expression, whose pad the read lays none for, under " +
                                std::string(syntax::kindName(at)) + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
                     continue;
@@ -8811,7 +8807,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         // A parameter the Microsoft ABI's callee destroys is alive_ as such a local is.
         const bool calleeOwned = r.param && byValue != nullptr && Abi::calleeDestroys(*byValue, p_.target_);
         const Type *ownedType = calleeOwned ? byValue : t;     // an `auto` local's is the class it deduced
-        if (r.kind == 'd' && (!r.param || calleeOwned) && t != nullptr && (t->isStructOrUnion() || calleeOwned) && p_.dependentType(r.type) &&
+        const bool result = !r.param && r.name.compare(0, 3, ".rv") == 0;     // `return *this;`: the caller's object, which is not this body's to destroy
+        if (r.kind == 'd' && !result && (!r.param || calleeOwned) && t != nullptr && (t->isStructOrUnion() || calleeOwned) && p_.dependentType(r.type) &&
             p_.destructorOf(ownedType->unqualified()) != nullptr) owned.back().insert(r.serial), ownedPads_ = ownedPads_ || saved.empty();
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
@@ -14160,9 +14157,6 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         if (r != p_.resolutions_.end() && (unmade(r->second.owner) || unmade(r->second.type)))
             return "replayed: a member of a class the read named over its parameter, which the walk did not make";
     }
-    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &r : made->inits)     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
-        if (!itself(r.second) && p_.syntaxTree_.node(syntax::NodeId(r.first)).kind == syntax::Kind::Return)
-            return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = bodyOwner_ != nullptr ? bodyOwner_ : !s.to.empty() ? boundTo(s.to.back()) : nullptr;     // an ordinary class's: itself
     for (std::size_t q = 0; q < requests.size(); q++)
