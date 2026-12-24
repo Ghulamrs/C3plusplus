@@ -321,7 +321,8 @@ ExprPtr Parser::staticCast(std::size_t pos) {
         if (to->isPointer() && v->type() != nullptr && v->type()->isPointer())     // downcastPointer's slot, if bound to one
             logFrame('C', to, 0, frameSize_, 0, nullptr, false, 0, v->type());
         auto z = zeroOf(to);
-        if (!dependentType(to) && to->isArithmetic()) z->setType(to);     // `static_cast<const int>(t)`: its written type, as the replay converts to
+        // `static_cast<const int>(t)`: its written type, as the replay converts to; `static_cast<void>(t)` discards, converting nothing.
+        if (!dependentType(to) && (to->isArithmetic() || to->isVoid())) z->setType(to);
         return z;
     }
 

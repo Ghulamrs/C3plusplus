@@ -3986,9 +3986,10 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     // `(void)t`, t a local or a parameter of a class: a discarded lvalue ([expr.static.cast]/6), nothing read and nothing converted;
-    // the C-style form alone - a named cast to void does not come here.
+    // the C-style form and `static_cast<void>(t)`, which the read records void as written (Parser::staticCast).
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator local = p_.resolutions_.find(o.v);
-    const bool written = !named && st.node(id).loc < p_.src_.text().size() && p_.src_.text()[st.node(id).loc] == '(';     // C-style, as castShape reads it
+    const bool written = t.compare(0, 12, "static_cast<") == 0 ||
+                         (!named && st.node(id).loc < p_.src_.text().size() && p_.src_.text()[st.node(id).loc] == '(');     // C-style, as castShape reads it
     if (written && to->isVoid() && v != nullptr && v->isStructOrUnion() && st.node(o).kind == syntax::Kind::Name &&
         local != p_.resolutions_.end() && local->second.what == Parser::Resolved::Local)
         return std::string();
