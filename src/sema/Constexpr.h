@@ -55,6 +55,8 @@ public:
     bool foldDeclaredObject(const std::vector<Effect> &init, const Var &target, ConstObject *out,
                             std::size_t pos);
     bool constObjectFromInit(const Type *t, const Init &in, int base, ConstObject *out) const;
+    bool everyLeafSet(const Type *t, int at, const ConstObject &o) const;
+    const Expr *chosenLvalue(const Expr &e, std::size_t pos) const;
     void constObjectPieces(const ConstObject &o, std::vector<GlobalPiece> &out);
     void refuseConstexprClassObject(const std::string &name, std::size_t pos) const;
     bool foldPointerConstant(const Expr &e, long long *out, std::size_t pos) const;

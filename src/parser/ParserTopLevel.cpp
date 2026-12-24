@@ -1360,6 +1360,7 @@ void Parser::topLevel(Program &program) {
     // **Every member, in declaration order, by the first of three rules that applies to
     // it** - [class.base.init]/8, /9 and /11: named in the list, its own initialiser, or
     // a class with constructors default-constructed. A union's members are not built.
+    std::string unsetMember;     // the first member or base left uninitialised, which a constexpr constructor may not do
     if (memberOf != nullptr && isCtor && !delegates) {
         const std::vector<Member> &all = memberOf->members();
         // [class.base.init]/8: the list names at most one member of a union, named or anonymous, and
@@ -1402,6 +1403,9 @@ void Parser::topLevel(Program &program) {
                 MemberStep step;
                 bool one = memberInitialiser(d.qualifier, memberOf, *m, thisOffset_, d.pos, step.effects);
                 memberDefaultFor_.clear();
+                const bool variant = m->anonUnion != nullptr || memberOf->kind() == Kind::Union;
+                if (one && variant) namedUnions.insert(m->anonUnion);     // by its own initialiser
+                if (!one && !variant && unsetMember.empty() && !classes_.constDefaultInitialisable(m->type)) unsetMember = m->name;
                 std::vector<ExprPtr> none;
                 if (!one && memberOf->kind() != Kind::Union && m->anonUnion == nullptr) {
                     Effect built = constructMember(d.qualifier, memberOf, *m, thisOffset_, none, d.pos, false);
@@ -1527,6 +1531,12 @@ void Parser::topLevel(Program &program) {
             addStep(Effect(std::move(assign)));
         }
         settle();
+        for (const Member &left : all)     // an anonymous union, or the union itself, none of whose members is given a value
+            if (unsetMember.empty() && left.declaredIn == nullptr && namedUnions.count(left.anonUnion) == 0 &&
+                (left.anonUnion != nullptr || (memberOf->kind() == Kind::Union && unionEntries == 0))) unsetMember = left.name;
+        for (const Type::BaseSpec &under : memberOf->bases())
+            if (unsetMember.empty() && under.direct && baseArgs.count(under.type->tag()) == 0 && !classes_.constDefaultInitialisable(under.type))
+                unsetMember = under.type->tag();
     }
 
     returnType_ = d.type;
@@ -1750,6 +1760,7 @@ void Parser::topLevel(Program &program) {
             const int baseAt = memberOf->bases()[which].offset;
             // **A virtual base is not built here.**
             if (memberOf->bases()[which].isVirtual) continue;
+            bool valued = building && !patternBody_ && baseArgs.count(base->tag()) != 0 && baseArgs[base->tag()].empty();
             const std::string key = building ? constructorKey(base->tag())
                                              : destructorKey(base->tag());
 
@@ -1912,6 +1923,26 @@ void Parser::topLevel(Program &program) {
                     wrapped.push_back(effectStatement(std::move(call)));
                 }
                 body = Kept(std::move(wrapped));
+                if (valued && !chosen.implicit) valued = false;
+            }
+            if (valued) {
+                // [dcl.init]/7: `: B()` of a class with no constructor of its own zeroes it first, which a constexpr object's fold runs here.
+                ExprPtr me(Var::local("this", thisOffset_));
+                me->setType(types_.pointerTo(baseAt == 0 ? base : memberOf));
+                if (baseAt != 0) me = convert(std::move(me), types_.pointerTo(base));
+                ExprPtr there(new Unary('*', std::move(me)));
+                there->setType(base);
+                ExprPtr none(new Num(0LL));
+                none->setType(types_.intType());
+                ExprPtr zeros(new Cast(base, std::move(none)));     // the class's zero bytes, as runConstexprEffect reads it
+                zeros->setType(base);
+                Effect zero(make_owned<Assign>(std::move(there), std::move(zeros)));
+                zero.expr->setType(base);
+                ahead(zero);
+                std::vector<Kept> wrapped;
+                wrapped.push_back(effectStatement(std::move(zero)));
+                wrapped.push_back(std::move(body));
+                body = Kept(std::move(wrapped));
             }
         }
 
@@ -1980,6 +2011,11 @@ void Parser::topLevel(Program &program) {
 
     const bool constexprCtor = isCtor && body &&
                                (constexprFunction || constant_.constexprCtorSymbols_.count(definedSymbol));
+    // [dcl.constexpr]/4; an instantiation's is only no constant constructor (/6), which everyLeafSet asks of its objects.
+    if (constexprCtor && !unsetMember.empty() && !patternBody_ && instantiatingParams_.empty() && boundTypeParams_.empty() &&
+        boundValueParams_.empty() && packs_.empty())
+        src_.fail(d.pos, "a constexpr constructor that does not initialise '" + unsetMember + "' - in C++11 it initialises every "
+                         "member and base of '" + memberOf->describe() + "'");
     const int ctorThis = thisOffset_;
     const bool constexprBody = constexprFunction && body && !isCtor;
     currentClass_ = nullptr;
