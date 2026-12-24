@@ -1281,6 +1281,10 @@ ExprPtr Parser::assignValue(ExprPtr n, ExprPtr value, std::size_t pos, bool *byt
     // not by moving its bytes - the one for the value's category, an lvalue
     // taking `const T &` and an xvalue or prvalue `T &&` (review A22).
     if (const Signature *op = copyAssignFor(to->unqualified(), !isLvalue(*value) && !value->type()->isConst())) {     // a const prvalue is copied
+        // [class.access]/4: the operator= the assignment chose is checked where the assignment stands.
+        if (op->access != Access::Public && !insideAccessOf(to->unqualified(), op->access) && !isFriendOf(to->unqualified()))
+            src_.fail(pos, "'" + to->unqualified()->describe() + "' cannot be assigned from here - the assignment operator '=' chooses is " +
+                           (op->access == Access::Private ? "private" : "protected"));
         markUsed(op);
         const Type *selfPtr = types_.pointerTo(to->unqualified());
         ExprPtr addr(new Unary('&', std::move(n)));
