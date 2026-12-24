@@ -1610,11 +1610,26 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
     std::map<int, syntax::NodeId> locals;     // each local's `var`, by its serial
     std::vector<syntax::NodeId> named;     // cx-m87af: the names of a local enumerator, each valued under the binding (blockUnder)
     bool any = false;
+    const char *const unheld = "a static_assert over the parameters, whose condition the replay folds";
+    std::vector<syntax::NodeId> asserted;     // cx-m87aj: each `static_assert` condition that waits (Parser::assertWaits_)
+    // Whether a waiting assertion stands under `top`, or (statics) a class's static is named there, a stand-in's value.
+    const auto within = [&](syntax::NodeId top, bool statics) {
+        for (std::vector<syntax::NodeId> in(1, top); !in.empty(); ) {
+            const syntax::NodeId u = in.back();
+            in.pop_back();
+            const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(u.v);
+            if (statics ? r != p_.resolutions_.end() && r->second.what == Parser::Resolved::StaticMember : p_.assertWaits_.count(u.v) != 0) return true;
+            for (std::uint32_t c = 0; c < st.node(u).count; c++) in.push_back(st.child(u, c));
+        }
+        return false;
+    };
     for (std::vector<std::pair<syntax::NodeId, std::uint32_t> > work(1, std::make_pair(body, std::uint32_t(0))); !work.empty(); ) {
         const std::pair<syntax::NodeId, std::uint32_t> w = work.back();
         work.pop_back();
         const syntax::Node n = st.node(w.first);
+        if (n.kind == SK::Lambda && within(w.first, false)) return unheld;     // its locals are not this walk's
         if (n.kind == SK::Lambda) continue;     // a body of its own
+        if (p_.assertWaits_.count(w.first.v) != 0) asserted.push_back(w.first);
         if (n.kind == SK::Var && p_.declaredLocals_.count(w.first.v) != 0) locals[p_.declaredLocals_.at(w.first.v).serial] = w.first;
         if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
         if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
@@ -1628,7 +1643,7 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         if (!plainLabel(syntax::NodeId(own.first)) && blockUnder(made->s, own.first, own.second, made, 0, &v)) made->values[id.v] = foldedAs(v);
     }
     if (enumeratorsFolded(body, *made)) return "a local enumerator whose value the read folded and a binding may change";
-    if (!any && held.empty() && braced.empty()) return std::string();
+    if (!any && held.empty() && braced.empty() && asserted.empty()) return std::string();
     struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
     bound_[" case"] = *made;
     bound_[" case"].folds = true;
@@ -1654,6 +1669,10 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         long long v = 0;
         if (!known || !to->isInteger() || !worth(id, &v) || p_.constant_.narrowTo(v, to) != v || (v < 0 && !(from->isSigned(p_.target_) && to->isSigned(p_.target_))))
             return "a braced value over the parameters, whose narrowing the replay checks";
+    }
+    for (const syntax::NodeId id : asserted) {     // [dcl.dcl]/4: true under the binding, or the replay's to refuse
+        long long v = 0;
+        if (within(id, true) || !worth(id, &v) || v == 0) return unheld;
     }
     for (const syntax::NodeId id : held) {
         long long v = 0;
@@ -5700,8 +5719,10 @@ std::string Templates::bindingChecked(syntax::NodeId id, const Substituted &s, c
         over = p_.sizeofTypes_.count(at.v) != 0;
         for (std::uint32_t c = 0; c < st.node(at).count; c++) work.push_back(st.child(at, c));
     }
-    if (st.node(id).kind == syntax::Kind::DeclStmt)
+    if (st.node(id).kind == syntax::Kind::DeclStmt) {
+        for (std::uint32_t c = 0; c < st.node(id).count; c++) over = over && p_.assertWaits_.count(st.child(id, c).v) == 0;     // casesUnder's
         return over && st.text(id) == "static_assert" ? "a static_assert over the parameters, whose condition the replay folds" : "";
+    }
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(id.v);
     if (st.node(id).kind != syntax::Kind::Var || st.node(id).count != 1 || v == p_.declaredTypes_.end()) return std::string();
     const Type *to = need(s, v->second).type;
