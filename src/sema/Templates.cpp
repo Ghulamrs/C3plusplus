@@ -3605,6 +3605,9 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 1 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    const Type *const result = l == nullptr && st.node(id).count == 1 ? unaryResult(st.child(id, 0), s, classBound) : nullptr;
+    if (result != nullptr && !result->isReference()) return "a unary operator over a class's object another unary operator returns by value";
+    if (result != nullptr) l = result->referent();
     if (l == nullptr || !l->unqualified()->isComplete()) return "a unary operator over a class's object other than of a class lvalue by name, `*p` or `p[i]`";
     const std::string name = "operator" + st.text(id);
     const bool postfix = st.node(id).kind == syntax::Kind::Postfix;
@@ -3650,6 +3653,20 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     params.insert(params.end(), f.params.begin(), f.params.end());     // a postfix's int, which the lowering passes as 0
     (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
     return std::string();
+}
+
+// cx-mend11: `*++at`, `++*it`: what an inner unary operator boundUnary picks returns, a class or an lvalue of one; null otherwise.
+const Type *Templates::unaryResult(syntax::NodeId id, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const std::string &spelt = st.text(id);
+    const bool unary = st.node(id).kind == syntax::Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--");
+    if (st.node(id).count != 1 || (!unary && (st.node(id).kind != syntax::Kind::Postfix || (spelt != "++" && spelt != "--")))) return nullptr;
+    std::map<std::uint32_t, std::size_t> calls;
+    std::map<std::uint32_t, const Type *> members;
+    if (!boundUnary(id, s, classBound, &calls, &members).empty() || calls.count(id.v) == 0) return nullptr;
+    const Type *r = p_.lookup_.functions_[calls[id.v]].returns;
+    return (r->isReference() ? r->referent() : r)->unqualified()->isStructOrUnion() ? r : nullptr;
 }
 
 // R5 (m8r5e67): a Binary with an operand boundUnary picks a class lvalue for (`*i == *j`, __tree_equal's pair) and a function
@@ -6122,7 +6139,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair || compound;     // prvaluePair asks Binary itself
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
-                               boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+                               (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) || unaryResult(p_.syntaxTree_.child(id, 0), s, classBound) != nullptr);
             const bool negated = n.kind == Kind::Unary && n.count == 1 && spelt == "!" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
             const Type *given = nullptr;     // `return (*this)[i];` of the reference its own operator[] gives
             const std::string own = n.kind == Kind::Return && n.count == 1 && bodyReturns_ != nullptr && bodyReturns_->isReference()
