@@ -1559,6 +1559,42 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
     return ok && (*out += past) <= INT_MAX;
 }
 
+// cx-m87ag: the constant `e` under " case", an integer or an unscoped enumeration's: each const integer local it names is worth its
+// own initialiser there ([expr.const]/2), put on the name; false where a leaf is what the read alone folded, one is static, whose
+// reader the replay initialises before main, or none folds.
+bool Templates::constantWorth(syntax::NodeId e, const Substituted &s, const std::map<int, syntax::NodeId> &locals, int depth, long long *out) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (depth > 64) return false;     // `const int k = k;`
+    for (std::vector<syntax::NodeId> work(1, e); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        if (n.kind == syntax::Kind::Sizeof) {     // its operand unevaluated
+            const bool pack = st.text(id).compare(0, 9, "sizeof...") == 0, size = st.text(id).compare(0, 6, "sizeof") == 0;
+            if (!size || (pack ? s.packSizes.count(id.v) == 0 : p_.sizeofTypes_.count(id.v) != 0 && sizedUnder(s, id) == nullptr)) return false;
+            continue;
+        }
+        if (n.kind != syntax::Kind::WordLit && p_.keywordValues_.count(id.v) != 0) return false;     // a trait's
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local) continue;
+        const std::map<int, syntax::NodeId>::const_iterator at = locals.find(r->second.serial);
+        if (at == locals.end() || st.node(at->second).count != 1) return false;
+        const Local &l = p_.declaredLocals_.at(at->second.v);
+        const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(at->second.v);
+        const Type *const t = substitute(s, l.type).type;
+        long long v = 0;
+        if (!l.isConst || !l.staticName.empty() || l.isVolatile || l.isThreadLocal || t == nullptr || p_.dependentType(t) || !t->isInteger() || t->isBool() || t->isEnumeration() ||
+            (form != p_.varForms_.end() && form->second >= 2) || !constantWorth(st.child(at->second, 0), s, locals, depth + 1, &v)) return false;
+        bound_[" case"].values[id.v] = foldedAs(p_.constant_.narrowTo(v, t));
+    }
+    sema::Typer typer(p_);
+    const sema::TypedId t = typer.typedUnder(e, " case");
+    const Type *u = typer.tree().node(t).type;
+    const char *whyNot = nullptr;
+    return u != nullptr && (u->isInteger() || u->isEnumeration()) && !u->isScopedEnumeration() && p_.constant_.fold(typer.tree(), t, out, &whyNot);
+}
+
 // [stmt.switch]/2: each `case` over the parameters at its value under the binding, and each static integer's initialiser, by the one
 // evaluator, into `made`; one that does not fold, converts to another value or enumeration, or stands twice in its switch replays,
 // and so does a braced value the binding may narrow.
@@ -1568,12 +1604,14 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
     const char *const no = "a 'case' in the body, its value over a parameter one the binding does not fold";
     std::map<std::uint32_t, std::vector<syntax::NodeId> > labels;     // each switch's own
     std::vector<syntax::NodeId> held, braced;     // the statics, and the braced values that wait (Parser::narrowWaits_)
+    std::map<int, syntax::NodeId> locals;     // each local's `var`, by its serial
     bool any = false;
     for (std::vector<std::pair<syntax::NodeId, std::uint32_t> > work(1, std::make_pair(body, std::uint32_t(0))); !work.empty(); ) {
         const std::pair<syntax::NodeId, std::uint32_t> w = work.back();
         work.pop_back();
         const syntax::Node n = st.node(w.first);
         if (n.kind == SK::Lambda) continue;     // a body of its own
+        if (n.kind == SK::Var && p_.declaredLocals_.count(w.first.v) != 0) locals[p_.declaredLocals_.at(w.first.v).serial] = w.first;
         if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
         if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
         if (p_.narrowWaits_.count(w.first.v) != 0) braced.push_back(w.first);
@@ -1584,13 +1622,7 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
     struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
     bound_[" case"] = *made;
     bound_[" case"].folds = true;
-    const auto worth = [&](syntax::NodeId e, long long *v) {
-        sema::Typer typer(p_);
-        const sema::TypedId t = typer.typedUnder(e, " case");
-        const Type *u = typer.tree().node(t).type;
-        const char *whyNot = nullptr;
-        return u != nullptr && (u->isInteger() || u->isEnumeration()) && !u->isScopedEnumeration() && p_.constant_.fold(typer.tree(), t, v, &whyNot);
-    };
+    const auto worth = [&](syntax::NodeId e, long long *v) { return constantWorth(e, made->s, locals, 0, v); };
     // cx-mend10: [dcl.init.list]/7 under the binding: a value of the type itself, of one it holds whole, or a constant it holds.
     for (const syntax::NodeId id : braced) {
         const Type *const to = substitute(made->s, p_.narrowWaits_.at(id.v)).type;
@@ -1678,12 +1710,11 @@ bool Templates::staticWaits(syntax::NodeId var) const {
            (p_.syntaxTree_.holds(var, syntax::TypeDependent | syntax::ValueDependent) || readFolded(var));
 }
 
-// A static local laid as one integer, `= e` or `(e)`: its value alone waits for the binding (staticsMade); one over a `sizeof`
-// or a local constant, whose value the read folded, replays.
+// A static local laid as one integer, `= e` or `(e)`: its value alone waits for the binding (staticsMade), folded by constantWorth.
 bool Templates::staticValued(syntax::NodeId var) const {
     const Local &l = p_.declaredLocals_.at(var.v);
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
-    return l.staticRead >= 0 && !readFolded(var) && p_.syntaxTree_.node(var).count == 1 && l.type->isInteger() && !l.type->isBool() &&
+    return l.staticRead >= 0 && p_.syntaxTree_.node(var).count == 1 && l.type->isInteger() && !l.type->isBool() &&
            (form == p_.varForms_.end() || form->second < 2) && readStatics_[static_cast<std::size_t>(l.staticRead)].object.init.size() == 1;
 }
 
