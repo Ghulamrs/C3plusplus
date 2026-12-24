@@ -211,7 +211,7 @@ public:
     void countAhead(const std::string &tag, bool constructor, bool made);     // constexpr-ahead, by whether its class was made; made: a member body
     // R5, cx-m87x: empty = made, `node` its return's operand, which madeCall folds at each call and converts to `returned`
     std::string constexprMade(const PendingBody &body, const std::string &symbol, syntax::NodeId *node, const Type **returned) const;
-    bool madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out) const;
+    bool madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out, long double *floating) const;
     // cx-m87aa: a made constexpr constructor - its read, its Bound's symbol, its class, each parameter's serial to its frame slot.
     struct MadeCtor { syntax::NodeId node; std::string bound; const Type *cls; std::map<int, int> params; };
     std::map<std::string, MadeCtor> madeCtors_;

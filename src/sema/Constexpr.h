@@ -80,6 +80,8 @@ public:
     // a parameter worth 1 and every arm walked; `named` and `enums` say what the walk met. `self`: the member's class, or null.
     struct TypedFrame { const std::map<int, int> *params; const std::vector<ConstexprSlot> *slots; bool named, enums; const Type *self; };
     bool foldOver(const TypedTree &t, TypedId id, long long *out, const char **why, TypedFrame *frame) const;
+    bool foldFloatingOver(const TypedTree &t, TypedId id, const Type *as, long double *out, const char **why, TypedFrame *frame) const;
+    bool framed(const TypedTree &t, TypedId id, bool floating, ConstLeaf *out, const char **why) const;     // a frame's slot or leaf
     // foldDouble's over a typed expression (3R-d, eighth lane): its own reader, foldDouble's arithmetic.
     bool foldFloating(const TypedTree &t, TypedId id, long double *out, bool *past53, bool *x87Rounded, const char **why) const;
     bool foldObject(const TypedTree &t, TypedId id, ConstObject *out, const char **why) const;     // a typed `T(a, b)` (ninth lane)

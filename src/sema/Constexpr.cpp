@@ -170,7 +170,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, pos)) return false;
         long long result = 0;
-        const bool ok = fn->value == nullptr ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &result) : fold(*fn->value, &result, pos);
+        const bool ok = fn->value == nullptr ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &result, nullptr) : fold(*fn->value, &result, pos);
         constexprFrames_.pop_back();
         if (!ok) return false;
         *out = result;
@@ -323,38 +323,9 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (n.folded.has) { *out = n.folded.value; return true; }     // R3 3R-d: another class's static, its value under a binding
         const Resolution &res = t.resolution(id);
         if (res.what == Resolution::Enumerator) { *out = res.value; return true; }
-        // cx-m87aa: a made member's own data member, `k` or `this->k` - the leaf of the object the call's `this`, its first slot,
-        // points into, as foldLeaf reads one; a bit-field, a union's member or a leaf no constant set is no constant.
-        if (typedFrame_ != nullptr && res.what == Resolution::Member &&
-            (kind == syntax::Kind::Name || (n.count == 1 && st.node(t.node(t.child(id, 0)).syntax).kind == syntax::Kind::This))) {
-            const Type *cls = typedFrame_->self, *written = p_.types_.type(res.type);
-            const std::size_t from = op.find_first_not_of(".->");
-            const ::Member *m = cls == nullptr || from == std::string::npos ? nullptr : cls->unqualified()->findMember(op.substr(from));
-            typedFrame_->named = true;
-            *why = "a member that is no integer leaf of the call's object";
-            if (m == nullptr || m->isBitField() || m->isVolatile || m->anonUnion != nullptr || m->inVirtualBase != nullptr || m->offset != res.serial ||
-                cls->unqualified()->kind() != Kind::Struct || !integral(type) || written == nullptr || written->isReference()) return false;
-            if (shape) { *out = 1; return true; }
-            if (typedFrame_->slots->empty() || !typedFrame_->slots->front().pointer || typedFrame_->slots->front().obj == nullptr) return false;
-            const ConstexprSlot &self = typedFrame_->slots->front();
-            const ConstObject::const_iterator leaf = self.obj->find(static_cast<int>(self.i) + res.serial);
-            if (leaf == self.obj->end() || leaf->second.type->isFloating() || leaf->second.type->size(p_.target_) != type->size(p_.target_)) return false;
-            *out = leaf->second.i;
-            return true;
-        }
-        if (typedFrame_ != nullptr && res.what == Resolution::Local) {     // a made member's parameter: its slot in the call's frame
-            const Type *declared = p_.types_.type(res.type);
-            typedFrame_->named = true;
-            *why = "a parameter that is no integer by value";
-            if (!integral(type) || (declared != nullptr && declared->isReference())) return false;
-            if (shape) { *out = 1; return true; }
-            const std::map<int, int>::const_iterator k = typedFrame_->params->find(res.serial);
-            if (k == typedFrame_->params->end() || static_cast<std::size_t>(k->second) >= typedFrame_->slots->size()) return false;
-            const ConstexprSlot &slot = (*typedFrame_->slots)[static_cast<std::size_t>(k->second)];
-            if (slot.floating || slot.pointer || slot.obj != nullptr) return false;
-            *out = slot.i;
-            return true;
-        }
+        ConstLeaf held;
+        if (framed(t, id, false, &held, why)) { *out = held.i; return true; }
+        if (*why != nullptr) return false;
         if (res.what == Resolution::Local) {
             const Local *loc = p_.lookup_.findLocal(op);
             if (loc == nullptr || !loc->isConstantValue) return false;
@@ -448,6 +419,56 @@ bool Constexpr::foldOver(const TypedTree &t, TypedId id, long long *out, const c
     struct Held { TypedFrame *&at, *was; ~Held() { at = was; } } held = { typedFrame_, typedFrame_ };
     typedFrame_ = frame;
     return fold(t, id, out, why);
+}
+
+// The floating twin: the value converted to `as`, the member or the return it initialises, as the Ast's cast converts it;
+// the host-precision flags folded away, as foldFloating(const Expr &) folds them.
+bool Constexpr::foldFloatingOver(const TypedTree &t, TypedId id, const Type *as, long double *out, const char **why, TypedFrame *frame) const {
+    struct Held { TypedFrame *&at, *was; ~Held() { at = was; } } held = { typedFrame_, typedFrame_ };
+    bool past53 = false, x87 = false;
+    typedFrame_ = frame;
+    if (!foldFloating(t, id, out, &past53, &x87, why)) return false;
+    castDouble(as, p_.target_, out);
+    return true;
+}
+
+// cx-m87aa: under a typed frame, a made member's parameter by value or its own data member, `k` or `this->k` - the slot of
+// the call's frame, or the leaf of the object its `this`, the first slot, points into, as foldLeaf reads one; the shape's is
+// worth 1. False with *why null: neither. A bit-field, a union's member, a reference or a leaf no constant set is no constant.
+bool Constexpr::framed(const TypedTree &t, TypedId id, bool floating, ConstLeaf *out, const char **why) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const TypedNode &n = t.node(id);
+    const Resolution &res = t.resolution(id);
+    const Type *written = p_.types_.type(res.type), *type = n.type;
+    const bool own = res.what == Resolution::Member &&
+                     (st.node(n.syntax).kind == syntax::Kind::Name || (n.count == 1 && st.node(t.node(t.child(id, 0)).syntax).kind == syntax::Kind::This));
+    *why = nullptr;
+    if (typedFrame_ == nullptr || (!own && res.what != Resolution::Local)) return false;
+    typedFrame_->named = true;
+    *why = "a parameter by value or a member that is no leaf of the call's frame at its type";
+    if ((floating ? !type->isFloating() : !type->isInteger()) || (written != nullptr ? written->isReference() : own)) return false;
+    const std::string &op = st.text(n.syntax);
+    const std::size_t from = op.find_first_not_of(".->");
+    const Type *cls = typedFrame_->self == nullptr ? nullptr : typedFrame_->self->unqualified();
+    const ::Member *m = !own || cls == nullptr || from == std::string::npos ? nullptr : cls->findMember(op.substr(from));
+    if (own && (m == nullptr || m->isBitField() || m->isVolatile || m->anonUnion != nullptr || m->inVirtualBase != nullptr || m->offset != res.serial ||
+                cls->kind() != Kind::Struct)) return false;
+    out->i = 1, out->d = 1;
+    if (typedFrame_->slots == nullptr) return true;
+    const std::vector<ConstexprSlot> &slots = *typedFrame_->slots;
+    const std::map<int, int>::const_iterator k = typedFrame_->params->find(res.serial);
+    if (own) {
+        if (slots.empty() || !slots.front().pointer || slots.front().obj == nullptr) return false;
+        const ConstObject::const_iterator leaf = slots.front().obj->find(static_cast<int>(slots.front().i) + res.serial);
+        if (leaf == slots.front().obj->end() || leaf->second.type->isFloating() != floating || leaf->second.type->size(p_.target_) != type->size(p_.target_)) return false;
+        *out = leaf->second;
+        return true;
+    }
+    if (k == typedFrame_->params->end() || static_cast<std::size_t>(k->second) >= slots.size()) return false;
+    const ConstexprSlot &slot = slots[static_cast<std::size_t>(k->second)];
+    if (slot.floating != floating || slot.pointer || slot.obj != nullptr) return false;
+    out->i = slot.i, out->d = slot.d;
+    return true;
 }
 
 void Constexpr::checkFold(syntax::NodeId s, bool ok, long long value, const Type *asked) const {
@@ -1144,9 +1165,8 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         if (!enterConstexprCall(*c, &fn, it == constexprFns_.end() ? 0 : it->second.pos))
             return false;
         long long whole = 0;
-        const bool ok = fn->value == nullptr ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &whole)
+        const bool ok = fn->value == nullptr ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &whole, out)
                                              : foldDouble(*fn->value, target, out, past53, x87Rounded);
-        if (ok && fn->value == nullptr) *out = static_cast<long double>(whole);
         constexprFrames_.pop_back();
         return ok;
     }
@@ -1259,7 +1279,7 @@ bool Constexpr::foldFloating(const TypedTree &t, TypedId id, long double *out, b
     const std::string &op = st.text(n.syntax);
     const Type *type = n.type;
     if (type == nullptr) { *why = "untyped"; return false; }
-    if (!constexprFrames_.empty()) { *why = "inside a constexpr call"; return false; }
+    if (typedFrame_ == nullptr && !constexprFrames_.empty()) { *why = "inside a constexpr call"; return false; }
     long double l = 0, r = 0;
     long long i = 0;
     if (type->isInteger()) {     // as the Ast's: the integer fold's at its type, then converted
@@ -1274,8 +1294,11 @@ bool Constexpr::foldFloating(const TypedTree &t, TypedId id, long double *out, b
         if (n.literal == 0 || !type->isFloating()) { *why = "a floating literal not recorded"; return false; }
         numberDouble(type, p_.target_, t.literal(id).dvalue, 0, out, past53);
         return true;
-    case syntax::Kind::Name: {
+    case syntax::Kind::Name: case syntax::Kind::Member: {
         const Resolution &res = t.resolution(id);
+        ConstLeaf held;     // a made member's parameter or its own member, as fold reads one
+        if (framed(t, id, true, &held, why)) { *out = held.d; return true; }
+        if (*why != nullptr) return false;
         const Parser::StaticConst *sc = res.what == Resolution::StaticMember ? p_.findStaticConst(res.symbol) : nullptr;
         const GlobalSym *g = res.what == Resolution::Global ? p_.lookup_.findGlobal(res.name.empty() ? op : res.name) : nullptr;
         if (type->isFloating() && sc != nullptr && sc->dknown) { *out = sc->dvalue; return true; }

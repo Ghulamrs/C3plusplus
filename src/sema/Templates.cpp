@@ -9420,15 +9420,19 @@ void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
 
 // cx-m87x: a made constexpr member's value at one call - its return's operand typed under its Bound and folded by the one
 // evaluator (Constexpr::fold over the typed tree) with the call's frame, then converted to the return type.
-bool Templates::madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out) const {
-    if (bound_.count(fn.madeBound) == 0) return false;
+bool Templates::madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out, long double *floating) const {
+    if (bound_.count(fn.madeBound) == 0 || (fn.madeType->isFloating() && floating == nullptr)) return false;
     sema::Typer typer(p_);
     const sema::TypedId id = typer.typedUnder(fn.madeNode, fn.madeBound);
     Constexpr::TypedFrame over = { &fn.madeParams, &frame, false, false, nullptr };
     for (const Signature &f : p_.lookup_.functions_)     // the class whose member it is: its own leaves are read through `this`
         if (f.symbol == fn.madeBound) over.self = p_.lookup_.findTypedef(f.owner);
     const char *whyNot = nullptr;
-    return p_.constant_.foldOver(typer.tree(), id, out, &whyNot, &over) && (*out = p_.constant_.narrowTo(*out, fn.madeType), true);
+    if (fn.madeType->isFloating()) return p_.constant_.foldFloatingOver(typer.tree(), id, fn.madeType, floating, &whyNot, &over);
+    if (!p_.constant_.foldOver(typer.tree(), id, out, &whyNot, &over)) return false;
+    *out = p_.constant_.narrowTo(*out, fn.madeType);
+    if (floating != nullptr) *floating = static_cast<long double>(*out);
+    return true;
 }
 
 // cx-m87aa: a made constexpr constructor kept for the evaluator, as the definition's path keeps one (ParserTopLevel's constexprCtor):
@@ -9449,7 +9453,7 @@ void Templates::madeKept(const std::string &symbol, syntax::NodeId read, const s
 
 // The typed twin of Constexpr::runConstructor's steps: each `meminit` of the read typed under the Bound and folded into its
 // member's leaf of the object the frame's first slot points into, in the members' order. With no frame it is the shape's
-// question: integer members of a class with no base, each by one operand or none - anything else replays.
+// question: integer and floating members of a class with no base, each by one operand or none - anything else replays.
 bool Templates::madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *frame) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const Type *cls = c.cls == nullptr ? nullptr : c.cls->unqualified();
@@ -9460,8 +9464,8 @@ bool Templates::madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *f
         const ::Member *m = st.node(s).kind == syntax::Kind::MemInit ? cls->findMember(st.text(s)) : nullptr;
         if (st.node(s).kind == syntax::Kind::Block && st.node(s).count != 0) return false;
         if (st.node(s).kind != syntax::Kind::MemInit) continue;
-        if (m == nullptr || m->isBitField() || m->isVolatile || m->anonUnion != nullptr || m->declaredIn != nullptr || !m->type->unqualified()->isInteger() ||
-            m->type->unqualified()->isEnumeration() || st.node(s).count > 1 || steps.count(m->offset) != 0) return false;
+        if (m == nullptr || m->isBitField() || m->isVolatile || m->anonUnion != nullptr || m->declaredIn != nullptr || m->type->isReference() ||
+            !(m->type->unqualified()->isInteger() || m->type->unqualified()->isFloating()) || m->type->unqualified()->isEnumeration() || st.node(s).count > 1 || steps.count(m->offset) != 0) return false;
         steps[m->offset] = s;
     }
     sema::Typer typer(p_);
@@ -9473,9 +9477,11 @@ bool Templates::madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *f
         const char *whyNot = nullptr;
         ConstLeaf leaf;
         leaf.type = t, over.named = false;
-        if (a == nullptr || (id.valid() && !p_.constant_.foldOver(typer.tree(), id, &leaf.i, &whyNot, &over))) return false;
+        const bool fl = t->isFloating();
+        if (a == nullptr || (id.valid() && (fl ? !p_.constant_.foldFloatingOver(typer.tree(), id, t, &leaf.d, &whyNot, &over)
+                                               : !p_.constant_.foldOver(typer.tree(), id, &leaf.i, &whyNot, &over)))) return false;
         // the read does not say `k{a}` from `k(a)`: another type's value is taken where the braces take it too ([dcl.init.list]/7)
-        if (frame == nullptr && (a->isReference() ? a->referent() : a)->unqualified() != t && (over.named || p_.constant_.narrowTo(leaf.i, t) != leaf.i)) return false;
+        if (frame == nullptr && (a->isReference() ? a->referent() : a)->unqualified() != t && (over.named || fl || p_.constant_.narrowTo(leaf.i, t) != leaf.i)) return false;
         if (frame == nullptr) continue;
         if (frame->empty() || !frame->front().pointer || frame->front().obj == nullptr) return false;
         const int at = static_cast<int>(frame->front().i) + s->first;
@@ -9498,7 +9504,8 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
     const std::string no = "a constexpr member, whose constant the definition's path keeps: ";
     const bool ctor = p_.constant_.constexprCtorSymbols_.count(symbol) != 0;
     const Type *r = body.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[body.which].returns : nullptr;
-    if (!ctor && (r == nullptr || p_.dependentType(r) || !r->unqualified()->isInteger())) return no + "a return type other than an integer";
+    const bool floating = r != nullptr && r->unqualified()->isFloating();
+    if (!ctor && (r == nullptr || p_.dependentType(r) || !(floating || r->unqualified()->isInteger()))) return no + "a return type other than an integer";
     const syntax::Tree &st = p_.syntaxTree_;
     const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(readOf(body));
     if (fn == readBody_.end() || bound_.count(symbol) == 0) return no + "no bound read";
@@ -9514,7 +9521,9 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
     Constexpr::TypedFrame shape = { nullptr, nullptr, false, false, p_.lookup_.findTypedef(body.tag) };
     const char *whyNot = nullptr;
     long long v = 0;
-    if (!p_.constant_.foldOver(typer.tree(), id, &v, &whyNot, &shape) || (shape.named && (shape.enums || r->unqualified()->isEnumeration())))
+    long double d = 0;
+    if ((floating ? !p_.constant_.foldFloatingOver(typer.tree(), id, r->unqualified(), &d, &whyNot, &shape) : !p_.constant_.foldOver(typer.tree(), id, &v, &whyNot, &shape)) ||
+        (shape.named && (shape.enums || r->unqualified()->isEnumeration())))
         return no + "a return the typed tree folds to no constant";
     *node = st.child(st.child(block, 0), 0);
     *returned = r->unqualified();
