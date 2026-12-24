@@ -166,7 +166,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, pos)) return false;
         long long result = 0;
-        const bool ok = fn->made ? (result = fn->madeValue, true) : fold(*fn->value, &result, pos);
+        const bool ok = fn->made ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &result) : fold(*fn->value, &result, pos);
         constexprFrames_.pop_back();
         if (!ok) return false;
         *out = result;
@@ -1055,8 +1055,10 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, it == constexprFns_.end() ? 0 : it->second.pos))
             return false;
-        const bool ok = fn->made ? (*out = static_cast<long double>(fn->madeValue), true)
+        long long whole = 0;
+        const bool ok = fn->made ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &whole)
                                  : foldDouble(*fn->value, target, out, past53, x87Rounded);
+        if (ok && fn->made) *out = static_cast<long double>(whole);
         constexprFrames_.pop_back();
         return ok;
     }

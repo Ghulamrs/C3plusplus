@@ -552,6 +552,10 @@ struct ConstexprFn {
     std::size_t pos = 0;
     bool made = false;             // R5 (m8r5k8): made from its read, `value` null - the return's constant, folded on the typed tree
     long long madeValue = 0;
+    // cx-m87x: a made return over its int parameters - the read's operand, its Bound's symbol, each parameter's serial to its slot.
+    syntax::NodeId madeNode;
+    std::string madeBound;
+    std::map<int, int> madeParams;
 };
 
 // **A constant object of literal class type** - [basic.types]/10, [expr.const]/2: its scalar
