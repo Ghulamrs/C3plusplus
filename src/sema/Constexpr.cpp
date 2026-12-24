@@ -124,6 +124,17 @@ bool Constexpr::foldPointerConstant(const Expr &e, long long *out, std::size_t p
     return true;
 }
 
+// [expr.cond]/4: `c ? a : b` over two lvalues of one type is built `*(c ? &a : &b)`. The object it names where `c` folds,
+// null for any other shape: a parameter's slot has a value and no address (`a > b ? a : b`).
+const Expr *Constexpr::chosenLvalue(const Expr &e, std::size_t pos) const {
+    const Unary *u = dynamic_cast<const Unary *>(&e);
+    const Conditional *c = u != nullptr && u->op() == '*' ? dynamic_cast<const Conditional *>(&u->operand()) : nullptr;
+    long long t = 0;
+    if (c == nullptr || !fold(c->cond(), &t, pos)) return nullptr;
+    const Unary *arm = dynamic_cast<const Unary *>(t != 0 ? &c->thenArm() : &c->elseArm());
+    return arm != nullptr && arm->op() == '&' ? &arm->operand() : nullptr;
+}
+
 bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
     // -check=fold: an ask from outside the fold is folded again from its expression typed on demand, and the two held.
     if (checkFold_ && foldDepth_ == 0) {
@@ -185,6 +196,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         if (!fold(c->left(), &dropped, pos) && !runConstexprEffect(c->left(), pos)) return false;
         return fold(c->right(), out, pos);
     }
+    if (const Expr *arm = chosenLvalue(e, pos)) return fold(*arm, out, pos);
     // **A member of a constant object**, or what a pointer into one reaches.
     if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
         (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {
@@ -1089,6 +1101,7 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
             if (sc->dknown) { *out = sc->dvalue; return true; }
         return false;
     }
+    if (const Expr *arm = chosenLvalue(e, 0)) return foldDouble(*arm, target, out, past53, x87Rounded);
     // A member of a constant object, as fold() reads one.
     if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
         (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {
