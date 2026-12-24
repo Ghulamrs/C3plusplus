@@ -9705,7 +9705,8 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
     const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(readOf(body));
     if (fn == readBody_.end() || bound_.count(symbol) == 0) return no + "no bound read";
     const MadeCtor steps = { fn->second, symbol, p_.lookup_.findTypedef(body.tag), std::map<int, int>() };
-    if (ctor) return *node = fn->second, madeSteps(steps, nullptr) ? std::string() : no + "a constructor's steps";
+    if (ctor) *node = fn->second;
+    if (ctor) return madeSteps(steps, nullptr) ? std::string() : no + "a constructor's steps";
     std::uint32_t n = st.node(fn->second).count;
     while (n > 0 && st.node(st.child(fn->second, n - 1)).kind != syntax::Kind::Block) n--;
     const syntax::NodeId block = n > 0 ? st.child(fn->second, n - 1) : syntax::NodeId();
@@ -14559,7 +14560,8 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
         while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
         const syntax::NodeId var = o.valid() && st.node(o).kind == syntax::Kind::Name ? namedReturn(body, o, rt->unqualified(), *made, open) : syntax::NodeId();
         if (var.valid()) {     // `T r(a); return r;`: buildReturned's form 1
-            made->inits[id.v] = made->inits[var.v] = elided;
+            made->inits[var.v] = elided;
+            made->inits[id.v] = elided;
             continue;
         }
         bool temporary = false;
