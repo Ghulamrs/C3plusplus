@@ -32,7 +32,8 @@
 # only on 0 failed, every expected difference named in a file the gate reads (the user, 2026-11-15, QA). baselines: the
 # judges' files at the Mac's HEAD are the gated commit's - one changed after the run fails it. census: tools/ssa-census
 # -arch tms6747 at -O2 (outside=), its own status the verdict (N1; no walker to count since M6d). release:
-# tools/c6747/release-check-box.py on the Windows box (N5). ssa1/ssa2: tests/ssa.sh at SSA_LEVEL 1, 2; run2: run.sh -O2.
+# tools/c6747/release-check-box.py on the Windows box (N5), or on Linux's CCS 5.5 and 7.4 by `-B release=linux`.
+# ssa1/ssa2: tests/ssa.sh at SSA_LEVEL 1, 2; run2: run.sh -O2.
 # subst, subst2, subst3: tests/subst.sh's steps in three parts, -templates=subst against off (R109). declines: tools/c6x-declines --check, the count only down (R108, Q5). asm<L>: tests/asm6x.sh at -O<L>, -O1 included. selfc: stage 0 compiles every
 # src/*.cpp. run1/winpass1: the x86 cases at -O1. cdb wants the LINK a winpass builds (winout-tools).
 # **sim: tests/tms6747.sh -O2 with SIM=1** (asm6x, lnk6x, sim6747; RTS6x on Linux, TI's rts6740 on Windows), the six shards, in every wave gate -
@@ -114,7 +115,7 @@ if [ "${1:-}" = --box ]; then
         PY=${WAVEGATE_PYTHON:-/c/Program Files/Python312/python.exe}; mkdir -p "$T/../$N-py3"
         [ -x "$T/../$N-py3/python3" ] || { printf '#!/bin/sh\nexec "%s" "$@"\n' "$PY" > "$T/../$N-py3/p.$$"; chmod +x "$T/../$N-py3/p.$$"; mv "$T/../$N-py3/p.$$" "$T/../$N-py3/python3"; }; PATH=$T/../$N-py3:$PATH
     else T=$HOME/$N; V=$HOME/$N-verdicts.txt; LOG=$HOME/$N; X=$HOME/ti6x
-        # TI's own tools and rts6740 are the Windows box's alone (the user, 2026-11-25): Linux links with RTS6x
+        # Linux links with RTS6x (the user, 2026-11-25); TI's own tools and rts6740 are `release`'s alone here (2026-12-24)
         export TMPDIR=$T/tmp TIRTS=$X/RTS6x/build RTSLIB=rts6x.lib
         [ -x "$HOME/slot" ] || { printf '%s\n' "$SLOT" > "$HOME/slot.$$" && chmod +x "$HOME/slot.$$" && mv "$HOME/slot.$$" "$HOME/slot"; }
         job() { c=$1; shift; "$HOME/slot" timeout "$c" "$@"; }       # one box job: either slot, then the cap
@@ -237,6 +238,8 @@ if [ "${1:-}" = --box ]; then
         asm2) suite asm2 '^asm6x.sh: ' env CXX1_FLAGS=-O2 sh tests/asm6x.sh ;;
         declines) if [ -f tools/c6x-declines ]; then suite declines '^c6x-declines: ' env CXX1="${CXX1:-./cxx3.exe}" sh tools/c6x-declines --check
             else verdict declines "NOT RUN" "tools/c6x-declines is not in this tree (R108, lane r6e)"; fi ;;
+        # Linux only, by -B release=linux: Windows runs it from the Mac's side; "not on this box" has no count line, a FAIL
+        release) suite release '^release-check-box: \(PASS\|FAIL\) in ' python3 -u tools/c6747/release-check-box.py "$T" "$T/cxx3.exe" "$ASM6X" "$VM" ;;
         gdb) suite gdb '^debug.sh gdb' sh tests/debug.sh gdb ./cxx3.exe ;;
         selfc) res=; : > "$LOG-selfc.log"
             for try in 1 2 3; do job 1500 env SELFHOST_RESUME=$res sh tools/self-host "$HOME/$N-selfc" "" 0 >> "$LOG-selfc.log" 2>&1; rc=$?; [ $rc -eq 124 ] || break; res=1; done

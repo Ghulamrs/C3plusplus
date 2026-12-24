@@ -4,10 +4,10 @@
 # is there, each linked by 7.4.4's linker against the same library and run on the C6747
 # cycle-accurate simulator through DSS. Writes out/<prog>.<box>.stdout and .result
 # beside this script; prints the result lines.
-# CCS 5.5 is 32-bit and runs here on the i686 runtime in /opt/i386 (see CLAUDE.md).
+# Each run is sim-run.sh's: capped at RUNCAP (180) seconds, a /tmp of its own; a crash is written as crashed=<signal>.
 set -u
 W=$(cd "$(dirname "$0")" && pwd)
-CCS=${CCS55:-$HOME/ti/ccsv5}
+CCS=${CCS55:-$HOME/ti/ccs5.5/ccsv5}; export CCS55=$CCS
 CG=$CCS/tools/compiler/c6000_7.4.4
 EHLIB=${C6747_EHLIB:-$HOME/c6747-lib}   # rts6740_elf_eh.lib, made once by 7.4.4's mklib
 BOX=linux-ccs55
@@ -17,10 +17,8 @@ mkdir -p "$W/out"
 status=0
 LINK="-z --heap_size=0x800 --stack_size=0x800 -i$EHLIB --rom_model $W/C6747.cmd -lrts6740_elf_eh.lib"
 run() {   # run <prog> <box> <.out> : the simulator, and the result line
-    r=$("$CCS/ccs_base/scripting/bin/dss.sh" "$W/runca.js" "$W/c6747ca-linux.ccxml" "$3" "$W/out/$1.$2.stdout" 0 \
-        2>&1 | grep '^RESULT')
-    echo "BOX $2 $1 build=ok ${r#RESULT }" | tee "$W/out/$1.$2.result"
-    [ -n "$r" ] || status=1
+    r=$(sh "$W/sim-run.sh" "$3" "$W/out/$1.$2.stdout" "${RUNCAP:-180}") || status=1
+    echo "BOX $2 $1 build=ok ${r#* }" | tee "$W/out/$1.$2.result"
 }
 for src in "$@"; do
     n=$(basename "$src"); n=${n%.*}; o=$W/out/$n.$BOX
