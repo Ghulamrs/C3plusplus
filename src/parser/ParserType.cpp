@@ -2155,6 +2155,10 @@ const Type *Parser::enumSpecifier() {
                 src_.fail(npos, "'" + name + " = " + std::to_string(given) +
                                 "' does not fit the enum-base '" +
                                 underlying->describe() + "'");
+        } else if (underlying != nullptr && !dependent && constant_.narrowTo(next, narrowAs) != next) {
+            // [dcl.enum]/5: one more than the enumerator before it must fit the base, as a written value must.
+            src_.fail(npos, "'" + name + "', one more than the enumerator before it, is " + std::to_string(next) +
+                            ", which does not fit the enum-base '" + underlying->describe() + "'");
         }
         if (logged != nullptr) logged->listed.push_back(std::make_pair(name, node.v));
         past = node.valid() ? 0 : past + 1;
