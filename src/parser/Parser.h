@@ -2631,6 +2631,10 @@ private:
     // scalar a braced list reaches, for a local and at file scope alike.
     void checkNarrowing(const Type *to, const Expr &value, std::size_t pos,
                         const std::string &what);
+    // cx-mend10: a read's braced values whose conversion waits for the binding, each one's node and the type it is converted to,
+    // which Templates::casesUnder checks; and whether arithmetic `from` has a value that `to` has not.
+    std::unordered_map<std::uint32_t, const Type *> narrowWaits_;
+    bool mayNarrow(const Type *from, const Type *to) const;
 
     void flattenScalar(const Type *type, Init &in, int base,
                        std::vector<GlobalPiece> &out);

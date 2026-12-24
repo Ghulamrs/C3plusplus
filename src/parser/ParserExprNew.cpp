@@ -320,6 +320,8 @@ Parser::Signature Parser::listConstructor(const Type *plain, Init &in,
     // [dcl.init.list]/7 holds for each element against the parameter it reaches.
     for (std::size_t i = 0; i < args.size() && i < ctor.params.size(); i++)
         checkNarrowing(ctor.params[i], *args[i], where[i], std::string());
+    if (ctor.symbol.compare(0, 9, "$pattern$") == 0)     // a read's, no constructor chosen yet: each value against the class's
+        for (const ExprPtr &a : args) if (a->syntax().valid()) narrowWaits_[a->syntax().v] = plain;
     return ctor;
 }
 

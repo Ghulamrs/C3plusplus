@@ -1546,13 +1546,14 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
 }
 
 // [stmt.switch]/2: each `case` over the parameters at its value under the binding, and each static integer's initialiser, by the one
-// evaluator, into `made`; one that does not fold, converts to another value or enumeration, or stands twice in its switch replays.
+// evaluator, into `made`; one that does not fold, converts to another value or enumeration, or stands twice in its switch replays,
+// and so does a braced value the binding may narrow.
 std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
     typedef syntax::Kind SK;
     const syntax::Tree &st = p_.syntaxTree_;
     const char *const no = "a 'case' in the body, its value over a parameter one the binding does not fold";
     std::map<std::uint32_t, std::vector<syntax::NodeId> > labels;     // each switch's own
-    std::vector<syntax::NodeId> held;     // the statics
+    std::vector<syntax::NodeId> held, braced;     // the statics, and the braced values that wait (Parser::narrowWaits_)
     bool any = false;
     for (std::vector<std::pair<syntax::NodeId, std::uint32_t> > work(1, std::make_pair(body, std::uint32_t(0))); !work.empty(); ) {
         const std::pair<syntax::NodeId, std::uint32_t> w = work.back();
@@ -1561,10 +1562,11 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         if (n.kind == SK::Lambda) continue;     // a body of its own
         if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
         if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
+        if (p_.narrowWaits_.count(w.first.v) != 0) braced.push_back(w.first);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(w.first, c), n.kind == SK::Switch ? w.first.v : w.second));
     }
     if (enumeratorsFolded(body, *made)) return "a local enumerator whose value the read folded and a binding may change";
-    if (!any && held.empty()) return std::string();
+    if (!any && held.empty() && braced.empty()) return std::string();
     struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
     bound_[" case"] = *made;
     bound_[" case"].folds = true;
@@ -1575,6 +1577,28 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         const char *whyNot = nullptr;
         return u != nullptr && (u->isInteger() || u->isEnumeration()) && !u->isScopedEnumeration() && p_.constant_.fold(typer.tree(), t, v, &whyNot);
     };
+    // cx-mend10: [dcl.init.list]/7 under the binding: a value of the type itself, of one it holds whole, or a constant it holds.
+    for (const syntax::NodeId id : braced) {
+        const Type *const to = substitute(made->s, p_.narrowWaits_.at(id.v)).type;
+        sema::Typer typer(p_);
+        const Type *from = typer.tree().node(typer.typedUnder(id, " case")).type;
+        if (from != nullptr && from->isReference()) from = from->referent();
+        bool known = to != nullptr && from != nullptr && !p_.dependentType(to) && !p_.dependentType(from);
+        if (known && to->isStructOrUnion() && from->isArithmetic()) {     // a constructor's argument: against every one of the class
+            const std::string key = Parser::constructorKey(to->unqualified()->tag());
+            const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(key);
+            known = memberTemplates_.count(key) == 0;
+            for (std::size_t k = 0; set != nullptr && k < set->size(); k++)
+                for (const Type *q : p_.lookup_.functions_[(*set)[k]].params) {
+                    const Type *const at = q->isReference() ? q->referent() : q;
+                    known = known && (!at->isArithmetic() || at->unqualified() == from->unqualified() || !p_.mayNarrow(from, at));
+                }
+        }
+        if (known && (!to->isArithmetic() || !from->isArithmetic() || from->unqualified() == to->unqualified() || !p_.mayNarrow(from, to))) continue;
+        long long v = 0;
+        if (!known || !to->isInteger() || !worth(id, &v) || p_.constant_.narrowTo(v, to) != v || (v < 0 && !(from->isSigned(p_.target_) && to->isSigned(p_.target_))))
+            return "a braced value over the parameters, whose narrowing the replay checks";
+    }
     for (const syntax::NodeId id : held) {
         long long v = 0;
         if (!worth(st.child(id, 0), &v)) return "a static local over the parameters, whose value the binding does not fold";
