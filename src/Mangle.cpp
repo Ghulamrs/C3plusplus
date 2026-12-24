@@ -1385,12 +1385,14 @@ private:
         // A return type that is not a pointer carries its top-level cv in front: `?A` for a class or an
         // enumeration, `?B` for any const one - `const int f()` is `?f@@YA?BHXZ`, measured with clang for
         // this ABI. A pointer writes its own cv, `QEAH` for `int *const`; the rest is written as it stands.
-        if (t->isConst() && !t->isPointer() && !t->isReference() && !t->isMemberPointer()) {
+        // So does a pointer to member, a function's among them for all its struct's shape: `P8S@@EBAHXZ`.
+        const bool pointer = t->isPointer() || t->isReference() || t->isMemberPointer() || t->isMemberFunctionPointer();
+        if (t->isConst() && !pointer) {
             out += "?B";
             type(t->unqualified());
             return;
         }
-        if (t->isStructOrUnion() || t->isEnumeration()) out += "?A";
+        if (!pointer && (t->isStructOrUnion() || t->isEnumeration())) out += "?A";
         type(t);
     }
 
@@ -1453,7 +1455,7 @@ private:
         if (t->isMemberFunctionPointer()) {
             const Type *plain = t->unqualified();
             const Type *fn = plain->pointee();
-            out += "P8";
+            out += t->isConst() ? "Q8" : "P8";
             scopeOf(plain->enclosing(), plain->enclosing()->tag());
             out += 'E';
             out += refQualifier(fn->refQualifier());    // `P8Buffer@@EGAAHXZ`, measured

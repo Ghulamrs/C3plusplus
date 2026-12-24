@@ -1,2 +1,27 @@
-7 42 1 8
-7 10
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-bool-from-int.out:1 1 0 1 1 1 0
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-bool-from-int.out:1 2 2 1 2 1
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-bool-from-int.out:1 1 1 0 1
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-bool-from-int.out:11
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-bool-from-int.out:1
+/private/tmp/claude-501/s/210078913520/scratchpad/o/hide2.out:90 91 70 71
+/private/tmp/claude-501/s/210078913520/scratchpad/o/hide2.out:3 4 6 6 8
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-base.out:90
+/private/tmp/claude-501/s/210078913520/scratchpad/o/m1.out:4
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-int-constant-in-type.out:4294967295 4294967294 9223372036854775807 4294967296
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-int-constant-in-type.out:44 44 4464 1 44
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-int-constant-in-type.out:1 3 1 1 44
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-int-constant-in-type.out:4294967294 1 44 2147483648 4294967295
+/private/tmp/claude-501/s/210078913520/scratchpad/o/local-class-sees-enclosing-class.out:42
+/private/tmp/claude-501/s/210078913520/scratchpad/o/probe.out:2147483647 2147483647 2147483647 5
+/private/tmp/claude-501/s/210078913520/scratchpad/o/probe.out:44 44 4464 1 44 4294967295 4294967294 1
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-double-int-operands.out:2 4 0
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-double-int-operands.out:3 6 2 3
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-double-int-operands.out:34
+/private/tmp/claude-501/s/210078913520/scratchpad/o/static-double-int-operands.out:3 6
+/private/tmp/claude-501/s/210078913520/scratchpad/o/probe2.out:1 44 4294967294 1 44 44 1
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-member.out:51 52 53
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-member.out:40 21
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-member.out:11 24
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-member.out:8 9
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-member.out:70 71
+/private/tmp/claude-501/s/210078913520/scratchpad/o/template-param-hidden-by-member.out:3 4 6 6 8

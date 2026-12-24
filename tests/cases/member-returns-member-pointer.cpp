@@ -16,10 +16,15 @@ struct S {
 int (S::*S::pn(int k) const)(int) { if (k) return &S::h; return &S::i; }
 int (S::*S::ps())() const { return &S::g; }
 int (*S::fp())(int) { return &S::twice; }
+typedef int (S::*Get)() const;
+Get byTypedef() { return &S::f; }
+Get const byConst() { return &S::g; }
+int through(Get (*from)(), const S &s) { return (s.*from())(); }
 int main() {
     S s = { 7 };
     const S &c = s;
     printf("%d %d %d %d\n", (c.*c.pm())(), (s.*c.pn(1))(6), (s.*c.pn(0))(6), (s.*S::ps())());
     printf("%d %d\n", (c.*S::pt())(), s.fp()(5));
+    printf("%d %d\n", through(&byTypedef, s), (s.*byConst())());
     return 0;
 }
