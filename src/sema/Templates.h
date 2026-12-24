@@ -399,7 +399,7 @@ public:
     const Type *autoFrameType(const FrameEvent &d, const Substituted &s);     // the same at a read frame's 'd'
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns, std::vector<std::uint32_t> *byCall);
-    std::string assignOperator(const Type *cls, bool moved, syntax::NodeId v, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
+    std::string assignOperator(const Type *cls, bool moved, bool constant, syntax::NodeId v, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
     std::string boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
@@ -461,6 +461,7 @@ public:
     std::string returnsCopied(syntax::NodeId body, const Substituted &s, std::vector<std::uint32_t> *operators);     // the function door's: why a by-value class replays
     bool valueInitCopied(syntax::NodeId e, const Substituted &s, const Type *cls);     // `T()` whose elided copy `cls` allows
     bool prvalueCopied(const Type *cls) const;     // the move or copy constructor a prvalue of `cls` takes, usable from anywhere
+    const Signature *copyOrMove(const Type *cls, bool rvalue, bool constant, bool direct, bool *refused = nullptr) const;     // [class.copy]
     std::set<std::uint32_t> returnedCasts_;   // `return To(r)`'s casts returnsCopied let through: layFrame's 'P' lays their temporaries
     std::string returnCopy(const Type *obj, int what, int serial, const Type *declared, bool deref, syntax::NodeId ret);
     const char *memInitShape(syntax::NodeId init, const Type *cls) const;     // a mem-initialiser's, for the census (R5-m)

@@ -3352,14 +3352,16 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
-    return assignOperator(to->unqualified(), moved, v, assigns);
+    return assignOperator(to->unqualified(), moved, from->isConst(), v, assigns);
 }
 
-// R5-d: the operator= `a = b` of class `cls` calls (copyAssignFor, the move one for an rvalue), on `assigns` by the value's node.
-std::string Templates::assignOperator(const Type *cls, bool moved, syntax::NodeId v,
+// R5-d: the operator= `a = b` of class `cls` calls (copyAssignFor, the move one for an rvalue), on `assigns` by the value's node;
+// `C &` takes no rvalue and no const object ([over.match.oper]): the replay's to refuse, as one deleted or not public.
+std::string Templates::assignOperator(const Type *cls, bool moved, bool constant, syntax::NodeId v,
                                       std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) {
     const Signature *op = p_.copyAssignFor(cls, moved);
-    if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference()))
+    if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference() ||
+                          ((moved || constant) && !op->params[0]->isRValueReference() && !op->params[0]->referent()->isConst())))
         return "an assignment over a class's object whose operator= is other than public or by reference, which the replay checks";
     if (op == nullptr) {
         const Signature *mv = p_.classes_.moveConstructorOf(cls);
@@ -4361,16 +4363,16 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
         const std::uint32_t at = p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v;
         (*returnsConverted_)[at] = std::make_pair(conv, temporarySignature(conv));
         if (pq->isReference()) continue;
-        const Signature *mv = p_.classes_.moveConstructorOf(pc), *use = mv != nullptr ? mv : p_.classes_.copyConstructorOf(pc);
-        if (!pc->nonTrivialCopy() || use == nullptr || use->deleted || use->isExplicit || use->access != Access::Public) return false;
+        const Signature *use = copyOrMove(pc, true, false, false);
+        if (!pc->nonTrivialCopy() || use == nullptr) return false;
         copies[at] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
     }
     for (std::size_t q : moved) {
         const Type *pc = q < c->params.size() && !c->params[q]->isReference() ? c->params[q]->unqualified() : nullptr;
         if (pc == nullptr) continue;
         if (q >= p_.syntaxTree_.node(id).count) return false;     // a pack the read kept as one value: no argument of its own
-        const Signature *mv = p_.classes_.moveConstructorOf(pc);
-        if (mv == nullptr || mv->access != Access::Public || mv->deleted || mv->isExplicit) return false;
+        const Signature *mv = copyOrMove(pc, true, false, false);
+        if (mv == nullptr || !mv->params[0]->isRValueReference()) return false;     // a copy for an xvalue: the replay's
         copies[p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v] = std::make_pair(static_cast<std::size_t>(mv - &p_.lookup_.functions_[0]), pc);
     }
     Deleted d;
@@ -4398,12 +4400,8 @@ std::string Templates::xvalueConstructor(const Type *u, const Type *xr, const Si
         return false;
     };
     if (v == u) {     // [over.ics.rank]/3.2.3: T's own `T(T &&)` over its `T(const T &)`; any other constructor needs a conversion
-        const bool rvalue = xr->isRValueReference() && !xr->referent()->isConst();
-        const Signature *mv = rvalue ? p_.classes_.moveConstructorOf(u) : nullptr;
-        const Signature *cp = mv == nullptr ? p_.classes_.copyConstructorOf(u) : nullptr;
-        *chosen = mv != nullptr ? mv : cp != nullptr && cp->params.size() == 1 && cp->params[0]->referent()->isConst() ? cp : nullptr;
-        if (*chosen == nullptr || (*chosen)->params.size() != 1 || (*chosen)->access != Access::Public || (*chosen)->deleted) return "a 'new' from an xvalue: no constructor binds it";
-        return std::string();
+        *chosen = copyOrMove(u, xr->isRValueReference(), xr->referent()->isConst(), true);
+        return *chosen == nullptr ? "a 'new' from an xvalue: no constructor binds it" : std::string();
     }
     const Signature *moves = nullptr, *copies = nullptr;
     for (std::size_t k = 0; k < set->size(); k++) {
@@ -4854,10 +4852,8 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     if (!param && !copiedLocal && cls->nonTrivialCopy()) return std::string();
     if (!cls->nonTrivialCopy()) return cls->hasDestructor() ? "by value, a class with a destructor copied by its bytes" : std::string();
     const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
-    const Signature *mv = p_.classes_.moveConstructorOf(cls), *use = xvalue && mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
-    if (use == nullptr || use->deleted || use->isExplicit || use->fromTemplate || use->access != Access::Public || use->params.size() != 1 ||
-        !use->params[0]->isReference())
-        return "by value, by a copy or move constructor absent, deleted, explicit, a template's or not public";
+    const Signature *use = copyOrMove(cls, xvalue && p_.classes_.moveConstructorOf(cls) != nullptr, obj->isConst(), false);     // else again, an lvalue
+    if (use == nullptr) return "by value, by a copy or move constructor absent, deleted, explicit, a template's or not public";
     std::vector<const Type *> ps(1, p_.types_.pointerTo(cls));
     ps.push_back(use->params[0]);
     if (returnsHeld_ != nullptr && ret.valid()) (*returnsHeld_)[ret.v] = std::make_pair(use->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false));
@@ -4876,10 +4872,22 @@ bool Templates::valueInitCopied(syntax::NodeId e, const Substituted &s, const Ty
 
 // That constructor's half: what a prvalue of `cls` may be copied by, asked with no regard to where, so a friend's private one replays.
 bool Templates::prvalueCopied(const Type *cls) const {
-    const Signature *mv = p_.classes_.moveConstructorOf(cls), *use = mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
-    if (use == nullptr) return !cls->nonTrivialCopy() && !cls->hasDestructor();
-    return !use->deleted && !use->isExplicit && !use->fromTemplate && use->access == Access::Public && use->params.size() == 1 &&
-           use->params[0]->isReference() && (use->params[0]->isRValueReference() || use->params[0]->referent()->isConst());
+    bool refused = false;
+    const Signature *use = copyOrMove(cls, true, false, false, &refused);
+    return !refused && (use != nullptr || (!cls->nonTrivialCopy() && !cls->hasDestructor()));
+}
+
+// [class.copy], [over.ics.rank]/3.2.3: the constructor that copies or moves an object of `cls` from one of its class - an rvalue's
+// the move constructor where its parameter binds it, else the copy. Null: none declared, or with `refused` one deleted, not
+// public, explicit where the copy is no direct-initialisation, or `C(C &)` over a const object or an rvalue.
+const Parser::Signature *Templates::copyOrMove(const Type *cls, bool rvalue, bool constant, bool direct, bool *refused) const {
+    const Signature *mv = rvalue ? p_.classes_.moveConstructorOf(cls) : nullptr;
+    if (mv != nullptr && constant && !mv->params[0]->referent()->isConst()) mv = nullptr;
+    const Signature *use = mv != nullptr ? mv : p_.classes_.copyConstructorOf(cls);
+    const bool bad = use != nullptr && (use->deleted || use->access != Access::Public || (use->isExplicit && !direct) ||
+                                        (mv == nullptr && (rvalue || constant) && !use->params[0]->referent()->isConst()));
+    if (refused != nullptr) *refused = bad;
+    return bad ? nullptr : use;
 }
 
 // The function door's `T f(...)`, T bound to a class: every `return e;` one returnCopy takes, else the replay's.
@@ -5185,9 +5193,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         const Type *pc = f.params[q]->isStructOrUnion() && !argTypes[q]->isReference() && std::find(moved.begin(), moved.end(), q) == moved.end()
                          ? f.params[q]->unqualified() : nullptr;
         if (pc == nullptr || !pc->nonTrivialCopy()) continue;
-        const Signature *mv = p_.classes_.moveConstructorOf(pc), *use = mv != nullptr ? mv : p_.classes_.copyConstructorOf(pc);
-        const Signature *d = p_.destructorOf(pc);
-        if (use == nullptr || use->deleted || use->fromTemplate || use->access != Access::Public || (d != nullptr && (d->deleted || d->access != Access::Public)))
+        const Signature *use = copyOrMove(pc, true, argTypes[q]->isConst(), false), *d = p_.destructorOf(pc);
+        if (use == nullptr || (d != nullptr && (d->deleted || d->access != Access::Public)))
             return "a member call on a bound class over a class's prvalue by value whose move or copy constructor or destructor is not public";
         if (!use->used) p_.noteUsed(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]));
         if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
@@ -6097,11 +6104,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     to[0]->isConst())
                     return "an assignment over a bound class's class-typed member other than `a.m = b.m` of one class, which the replay converts";
                 const Type *cls = to[0]->unqualified();
-                const Signature *op = p_.copyAssignFor(cls, false);     // an lvalue member is copied
-                if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty()))
-                    return "a class-typed member's operator= other than public, which the replay checks";
-                if (op == nullptr && p_.classes_.assignDeleted(cls)) return "a class-typed member's copy assignment deleted, which the replay refuses";
-                if (op != nullptr) (*assigns)[p_.syntaxTree_.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
+                const std::string memberAssign = assignOperator(cls, false, to[1]->isConst(), p_.syntaxTree_.child(id, 1), assigns);     // an lvalue member is copied
+                if (!memberAssign.empty()) return memberAssign;
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
                 continue;
             }
@@ -6684,7 +6688,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (to == nullptr) to = fixedLvalueClass(p_.syntaxTree_.child(id, 0));
         if (m == nullptr || m->type->isReference() || to == nullptr || to->unqualified() != m->type->unqualified() || to->isConst() || !to->unqualified()->isComplete())
             return "an assignment from a class data member of a call's result to other than an lvalue of its class";
-        const std::string why = assignOperator(to->unqualified(), false, v, assigns);
+        const std::string why = assignOperator(to->unqualified(), false, cls->isConst() || m->type->isConst(), v, assigns);
         if (!why.empty()) return why;
     }
     for (std::size_t q = 0; q < memberOperators.size(); q++) {
@@ -6805,7 +6809,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *r = c != calls->end() ? p_.lookup_.functions_[c->second].returns : nullptr;
         if (r == nullptr || r->isReference() || to == nullptr || r->unqualified() != to->unqualified())
             return "an operator, an assignment or a return over a class's object; an assignment of a call the walk chose no function of its class for";
-        const std::string why = assignOperator(to->unqualified(), !r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
+        const std::string why = assignOperator(to->unqualified(), !r->isConst(), r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
         if (!why.empty()) return "an operator, an assignment or a return over a class's object; " + why;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
@@ -9747,12 +9751,8 @@ std::string Templates::movedConstructor(const Type *mc, const Signature **chosen
 const Parser::Signature *Templates::constCopy(const Type *cls, const std::vector<const Type *> &argTypes) const {
     const Type *a = argTypes.size() == 1 ? argTypes[0] : nullptr;
     if (a == nullptr || !a->isReference() || a->isRValueReference() || !a->referent()->isConst() || a->referent()->unqualified() != cls) return nullptr;
-    const Signature *cc = p_.classes_.copyConstructorOf(cls);
-    const Type *p = cc != nullptr && cc->params.size() == 1 ? cc->params[0] : nullptr;
-    if (p == nullptr || !p->isReference() || p->isRValueReference() || !p->referent()->isConst() || p->referent()->unqualified() != cls ||
-        cc->access != Access::Public || cc->deleted || cc->fromTemplate || cc->variadic)
-        return nullptr;
-    return cc;
+    const Signature *cc = copyOrMove(cls, false, true, true);
+    return cc != nullptr && !cc->variadic ? cc : nullptr;
 }
 
 // A constructor template of `key` that deduces from the arguments is the replay's candidate, which the read does not rank yet.
@@ -14278,8 +14278,8 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
         }
         if (t == nullptr || !temporary || t->unqualified() != rt->unqualified())
             return "a return of a class with a copy of its own the read recorded no form for, not by a call giving it";
-        if (p_.classes_.copyConstructorOf(rt->unqualified()) != nullptr && !prvalueCopied(rt->unqualified()))     // [class.copy]/32: the replay's to refuse
-            return "a return of a temporary of a class whose copy takes none";
+        bool refused = false;     // [class.copy]/32: the replay's to refuse
+        if (copyOrMove(rt->unqualified(), true, false, false, &refused) == nullptr && refused) return "a return of a temporary of a class whose copy takes none";
         made->inPlace.insert(id.v);
     }
     return std::string();
