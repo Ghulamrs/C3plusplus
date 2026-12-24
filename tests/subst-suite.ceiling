@@ -76,6 +76,12 @@
 # raised 2026-12-24: x86_64-windows reasons: 222 -> 223 | static-cast-adds-const-base alone, a const lvalue's member call in a function template; older cases 222 (coordinator 2026-12-24)
 # raised 2026-12-24: x86_64-linux reasons: 222 -> 223 | static-cast-adds-const-base alone, a const lvalue's member call in a function template; older cases 222 (coordinator 2026-12-24)
 # raised 2026-12-24: tms6747 reasons: 222 -> 223 | static-cast-adds-const-base alone, a const lvalue's member call in a function template; older cases 222 (coordinator 2026-12-24)
-x86_64-windows 560 223
-x86_64-linux 560 223
-tms6747 560 223
+# raised 2026-12-24: x86_64-windows bodies: 560 -> 578 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+# raised 2026-12-24: x86_64-windows reasons: 223 -> 227 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+# raised 2026-12-24: x86_64-linux bodies: 560 -> 578 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+# raised 2026-12-24: x86_64-linux reasons: 223 -> 227 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+# raised 2026-12-24: tms6747 bodies: 560 -> 578 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+# raised 2026-12-24: tms6747 reasons: 223 -> 227 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+x86_64-windows 578 227
+x86_64-linux 578 227
+tms6747 578 227
