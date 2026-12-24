@@ -775,17 +775,16 @@ bool Parser::functionExplicitSpecialization(std::size_t pos) {
         src_.fail(peek().pos, "an explicit specialization of anything but a class template or a "
                               "namespace-scope function template is not supported yet");
     const std::string name = tokens_[nameAt].text;
+    if (!skipTemplatedDefinition())
+        src_.fail(pos, "an explicit specialization of '" + name + "' declared without its "
+                       "definition is not supported yet - give it its body here");
+    const std::size_t defEnd = at_;
     std::size_t argsEnd = nameAt + 1;
     if (tokens_[nameAt + 1].is("<")) {
         at_ = nameAt + 1;
         skipTemplateArguments();
         argsEnd = at_;
     }
-    at_ = declStart;
-    if (!skipTemplatedDefinition())
-        src_.fail(pos, "an explicit specialization of '" + name + "' declared without its "
-                       "definition is not supported yet - give it its body here");
-    const std::size_t defEnd = at_;
 
     // The declaration again without its `<...>`, appended to the stream, as a lambda's body is.
     const std::size_t copy = tokens_.size();
@@ -861,8 +860,23 @@ bool Parser::functionExplicitSpecialization(std::size_t pos) {
         if (lookup_.functions_.size() == before)
             src_.fail(pos, "'" + tmpl_.specializationKey(name, m.args) + "' has already been used further up, "
                            "so specializing it here is too late - the specialization goes before the first use");
-        tmpl_.specializations_.back().start = copy;
+        // Read here, where it is written, as the ordinary function it is: no parameter is left to bind, no body
+        // waits for the file's end, and nothing is made. Its key is the name its definition declares.
+        Specialization &written = tmpl_.specializations_.back();
+        written.start = copy;
+        written.emitted = true;
         lookup_.functions_.back().used = true;          // a definition the program wrote, emitted as one
+        const std::string wasKey = instantiationKey_, wasOf = instantiationOf_, wasDisplay = instantiationDisplay_;
+        instantiationKey_ = written.key, instantiationOf_ = written.name, instantiationDisplay_ = written.display;
+        const bool wasInline = replayingInline_;
+        const std::vector<std::string> wasStack = namespaceStack_;
+        namespaceStack_ = namespacePathStack(overloads[m.which].ns);
+        replayingInline_ = true;
+        at_ = copy;
+        topLevel(*current_);
+        namespaceStack_ = wasStack;
+        replayingInline_ = wasInline;
+        instantiationKey_ = wasKey, instantiationOf_ = wasOf, instantiationDisplay_ = wasDisplay;
         at_ = defEnd;
         return true;
     }

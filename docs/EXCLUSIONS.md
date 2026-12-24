@@ -149,20 +149,20 @@ is left:
 - **a non-type parameter pack whose type is not integral or an enumeration**,
   at its declaration and where its arguments are read - C++11 allows no other
   kind but the pointers above, so this is `double`, which clang refuses too.
-  `src/parser/ParserTemplate.cpp:102`, `src/parser/ParserTemplate.cpp:1115`,
+  `src/parser/ParserTemplate.cpp:102`, `src/parser/ParserTemplate.cpp:1129`,
   `tests/cases/nontype-pack-double-refused.cpp`
 - **a pack expanded beside other arguments in a template's signature**,
   `f(List<Ns..., 4>)` - a non-deduced context Itanium spells `JXspT_ELi4EE`;
-  `List<Ns...>` alone deduces and is spelled. `src/parser/ParserTemplate.cpp:1198`,
+  `List<Ns...>` alone deduces and is spelled. `src/parser/ParserTemplate.cpp:1212`,
   `tests/cases/nontype-pack-beside-signature-refused.cpp`
 - **a pattern over a pack in a template's signature**, `f(List<(Ns * 2)...>)` -
   the same non-deduced context, spelled `JXspmlT_Li2EEE`; the pattern works
-  wherever the members are known. `src/parser/ParserTemplate.cpp:1556`,
+  wherever the members are known. `src/parser/ParserTemplate.cpp:1570`,
   `tests/cases/nontype-pack-pattern-signature-refused.cpp`
 - **explicit arguments ending at a pack, the parameter after it deduced from the
   call**, `f<1>(L<1>(), L<2>())` for `template <int... Ns, int M>` - the written
   list stops at the pack and the rest would come from the call.
-  `src/parser/ParserTemplate.cpp:1309`,
+  `src/parser/ParserTemplate.cpp:1323`,
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
@@ -175,7 +175,7 @@ is left:
 - **a nested class of a class template whose read kept no record of it** - the class body is not
   read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:13536`
 - **a non-type template parameter that is not an integer type** -
-  `src/parser/ParserTemplate.cpp:1234`
+  `src/parser/ParserTemplate.cpp:1248`
 - **a non-type template parameter whose type is built from an earlier one**,
   `template <class T, T *p>` - `T v` itself works, `std::integral_constant` with
   it. `src/parser/ParserTemplate.cpp:118`
@@ -184,7 +184,7 @@ is left:
 - **a template that is neither a class nor a function** -
   `src/parser/ParserTemplate.cpp:389`
 - **explicit instantiation**, `template struct Box<int>;` -
-  `src/parser/ParserTemplate.cpp:460`, `src/parser/ParserTemplate.cpp:2629`; **inside a class** -
+  `src/parser/ParserTemplate.cpp:460`, `src/parser/ParserTemplate.cpp:2643`; **inside a class** -
   `src/parser/ParserType.cpp:57`. The **declaration**, `extern template`, is
   read and suppresses nothing - `docs/CONFORMANCE.md` says what that costs.
 - **two class templates of one name** - that is partial specialization and is
@@ -193,22 +193,22 @@ is left:
 - **an explicit specialization of anything but a class template or a
   namespace-scope function template** - `src/parser/ParserTemplate.cpp:775`;
   and **a function template's explicit specialization declared without its
-  body** - give it the body there. `src/parser/ParserTemplate.cpp:786`
+  body** - give it the body there. `src/parser/ParserTemplate.cpp:779`
 - **naming a function template without calling it**, and **instantiating one
-  that was only declared** - `src/parser/ParserTemplate.cpp:2076`,
-  `src/parser/ParserTemplate.cpp:2135`, `src/parser/ParserTemplate.cpp:2246`
+  that was only declared** - `src/parser/ParserTemplate.cpp:2090`,
+  `src/parser/ParserTemplate.cpp:2149`, `src/parser/ParserTemplate.cpp:2260`
 - **naming a member through a class template's argument list**,
   `Box<int>::m` in a declaration - the type is made, so a typedef for it
   reaches the member: `typedef Box<int> B; B::m`.
-  `src/parser/ParserTemplate.cpp:2250`, `src/parser/ParserType.cpp:36`
+  `src/parser/ParserTemplate.cpp:2264`, `src/parser/ParserType.cpp:36`
 - **a member function template named without being called** -
-  `src/parser/ParserTemplate.cpp:2378`; **a member class template** -
+  `src/parser/ParserTemplate.cpp:2392`; **a member class template** -
   `src/parser/ParserType.cpp:65`; **an out-of-line constructor template** (every
   other member template, a class template's too, is defined out of line) -
   `src/parser/ParserType.cpp:127`; and of a class template's member template, **one not
   written `C<T>::name(` over the primary's parameters** (a partial specialization's, a nested
   class's, an operator) and **one naming the class's parameters otherwise than its class
-  does** - `src/parser/ParserTemplate.cpp:2657`, `src/parser/ParserTemplate.cpp:2693`
+  does** - `src/parser/ParserTemplate.cpp:2671`, `src/parser/ParserTemplate.cpp:2707`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
   Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3889`
@@ -282,9 +282,9 @@ is left:
   `T{...}`. `src/parser/ParserExprCall.cpp:713`
 - **`auto x{...}`** - C++11 makes it `std::initializer_list`, N3922 the
   element's type, and compilers apply N3922 to C++11; `auto x = {...}` deduces
-  the list. `src/parser/ParserTemplate.cpp:1452`
+  the list. `src/parser/ParserTemplate.cpp:1466`
 - **`auto &` or `auto *` from a braced list** - only `auto` and `const auto`
-  deduce `std::initializer_list` here. `src/parser/ParserTemplate.cpp:1443`
+  deduce `std::initializer_list` here. `src/parser/ParserTemplate.cpp:1457`
 - **a `std::initializer_list` with static storage made from braces** - its
   backing array would need static storage too. `src/parser/ParserInit.cpp:1298`
 - **a braced member initialiser with values on a reference or an array of a
