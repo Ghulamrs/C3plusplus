@@ -33,7 +33,8 @@ public:
     // `written` an explicit list's types ([temp.arg.explicit]/3), `made` each specialization's symbol.
     void instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
                                     const std::vector<const Type *> &argTypes, std::size_t pos,
-                                    const std::vector<const Type *> *written = nullptr, std::vector<std::string> *made = nullptr);
+                                    const std::vector<const Type *> *written = nullptr, std::vector<std::string> *made = nullptr,
+                                    const std::vector<long long> *writtenValues = nullptr);
     // The function templates a call of `name` names, [basic.lookup.qual] and [basic.lookup.unqual]:
     // the nearest namespace declaring one - or the one a qualifier names - in `*ns`; else every one.
     // A `scope` is the namespace a qualifier resolved to, absolute: `m` for `m::twice(2)`.
@@ -589,7 +590,7 @@ public:
     bool fixedArguments(syntax::NodeId call, std::vector<const Type *> *argTypes) const;     // [temp.nondep]: the read's deduced parameters
     bool ordinaryRead(syntax::NodeId call) const;     // the read chose a free function that is no specialization
     std::string templateCandidates(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls = nullptr);    // a function template deduced at the instantiation
-    std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written);
+    std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written, std::vector<long long> *values);
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     // How a set is ranked: `nulls`, which arguments are a literal 0; converting, another class's object goes to the constructors;

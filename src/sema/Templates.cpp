@@ -2171,8 +2171,9 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
     const syntax::Tree &st = p_.syntaxTree_;
     const std::string spelled = st.text(st.child(call, 0)), written = spelled.substr(0, spelled.find('<'));
     std::vector<const Type *> explicitTypes;
+    std::vector<long long> explicitValues;
     if (written != spelled) {
-        const std::string why = explicitUnder(call, s, &explicitTypes);
+        const std::string why = explicitUnder(call, s, &explicitTypes, &explicitValues);
         if (!why.empty()) return why;
     }
     std::vector<const Type *> argTypes;
@@ -2195,7 +2196,7 @@ std::string Templates::templateCandidates(syntax::NodeId call, const Substituted
         Packs packs;
         std::string ignored;
         if (explicitTypes.size() > reached[k].params.size()) continue;
-        if (!explicitTypes.empty()) binding = explicitTypes, binding.resize(reached[k].params.size(), nullptr), values.assign(reached[k].params.size(), 0);
+        if (!explicitTypes.empty()) binding = explicitTypes, binding.resize(reached[k].params.size(), nullptr), values = explicitValues, values.resize(reached[k].params.size(), 0);
         if (deduceTemplateArguments(reached[k], argTypes, &binding, &values, &packs, &ignored, explicitTypes.size())) return DeducedCall;
     }
     return NoneDeduces;
@@ -2210,14 +2211,20 @@ bool Templates::ordinaryRead(syntax::NodeId call) const {
     return false;
 }
 
-// [temp.arg.explicit]: a call's written list, each type the read noted under `s` - none dependent after it - or why not.
-std::string Templates::explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written) {
-    const std::unordered_map<std::uint32_t, std::vector<const Type *> >::const_iterator e = p_.explicitArgs_.find(p_.syntaxTree_.child(call, 0).v);
+// [temp.arg.explicit]: a call's written list, each type the read noted under `s` - none dependent after it - and each value folded
+// (its parameter's type in `written`, as templateArguments binds one); or why not.
+std::string Templates::explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written, std::vector<long long> *values) {
+    const std::unordered_map<std::uint32_t, std::vector<TemplateArg> >::const_iterator e = p_.explicitArgs_.find(p_.syntaxTree_.child(call, 0).v);
     if (e == p_.explicitArgs_.end()) return "an explicit-argument call of a function template, which the replay specializes";
-    for (const Type *t : e->second) {
-        const Substitution u = need(s, t);
+    for (const TemplateArg &t : e->second) {
+        const Substitution u = need(s, t.type);
         if (!u.carried() || u.type == nullptr || p_.dependentType(u.type)) return "an explicit-argument call whose written types the binding does not carry";
-        written->push_back(u.type);
+        TemplateArg v = t;
+        long long bare = 0;     // `f<N>()` of a negative N: the parameter alone, which no arithmetic folded
+        if (!t.isType && t.expr != nullptr && t.expr->op == DepExpr::TemplateParam && foldArg(t.expr, s, &bare)) v.expr = nullptr, v.dependentValue = false, v.value = bare;
+        else if (!t.isType && (t.expr != nullptr || t.isParam) && !argUnder(s, &v, false)) return "an explicit-argument call whose written values the binding does not fold";
+        if (!t.isType && !argumentFits(u.type, v.value)) return "an explicit-argument call whose written value its parameter narrows, which the replay refuses";
+        written->push_back(u.type), values->push_back(t.isType ? 0 : v.value);
     }
     return std::string();
 }
@@ -2379,9 +2386,10 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     const std::string spelled = binary ? "operator" + st.text(call) : st.text(st.child(call, 0));
     const std::string written = binary ? spelled : spelled.substr(0, spelled.find('<'));
     std::vector<const Type *> explicitTypes;
+    std::vector<long long> explicitValues;
     std::vector<std::string> made;
     if (written != spelled) {
-        const std::string why = explicitUnder(call, s, &explicitTypes);
+        const std::string why = explicitUnder(call, s, &explicitTypes, &explicitValues);
         if (!why.empty()) return why;
     }
     const bool listed = written != spelled;
@@ -2421,7 +2429,7 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
         chose = operatorChosen(name, given[0], given[1], true, chosen, &member, prvalue, leftPrvalue);
     } else {
         const std::vector<TemplateDecl> reached = templatesNamed(name, scope, &named);
-        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc, listed ? &explicitTypes : nullptr, &made);
+        instantiateViableTemplates(reached, argTypes, st.node(st.child(call, 0)).loc, listed ? &explicitTypes : nullptr, &made, listed ? &explicitValues : nullptr);
         requesting_ = wasRequesting;
         DeducedSet deduced;     // the replay's door leaves an earlier call's specializations out (Parser::templateCall)
         for (const TemplateDecl &t : reached) deduced.patterns.push_back(t.pattern);
@@ -2472,6 +2480,13 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
                           : !(f.returns->isVoid() || ret->isScalar() || moved) ? std::string("returns a class") : unboundShape(f, argTypes)) +
                          " @ " + p_.src_.where(st.node(call).loc)]++;
         return "a deduced call of a function over a class, a default, or a reference that binds no local as it is";
+    }
+    // `f<N>()`, `f<int>(4)` with no dependent argument: the read typed it, and what it is passed to, by the function it chose.
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator own = p_.resolutions_.find(call.v);
+    if (listed && own != p_.resolutions_.end() && own->second.what == Parser::Resolved::Call && own->second.type != nullptr && own->second.type->isFunction()) {
+        const Type *as = need(s, own->second.type).type;
+        if (as == nullptr || !as->isFunction() || as->returns() != f.returns || as->params() != f.params)
+            return "an explicit-argument call the read resolved to a function of another type than the binding's";
     }
     *chosen = best;
     return std::string();
@@ -15556,7 +15571,8 @@ bool Templates::trialAgain(std::size_t start, const std::vector<const Type *> &b
 
 void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
                                         const std::vector<const Type *> &argTypes, std::size_t pos,
-                                        const std::vector<const Type *> *written, std::vector<std::string> *made) {
+                                        const std::vector<const Type *> *written, std::vector<std::string> *made,
+                                        const std::vector<long long> *writtenValues) {
     for (std::size_t k = 0; k < overloads.size(); k++) {
         const TemplateDecl &decl = overloads[k];
         const DoorAt trialDoor(this, "SFINAE trial");
@@ -15567,7 +15583,9 @@ void Templates::instantiateViableTemplates(const std::vector<TemplateDecl> &over
         const long defaultsBefore = deducedDefaults_;
         const std::size_t explicitCount = written != nullptr ? written->size() : 0;
         if (explicitCount > decl.params.size()) continue;
-        if (written != nullptr) binding = *written, binding.resize(decl.params.size(), nullptr), values.assign(decl.params.size(), 0);
+        if (written != nullptr) binding = *written, binding.resize(decl.params.size(), nullptr);
+        if (writtenValues != nullptr) values = *writtenValues;
+        if (written != nullptr) values.resize(decl.params.size(), 0);
         if (!deduceTemplateArguments(decl, argTypes, &binding, &values, &packs,
                                      &why, explicitCount))
             continue;

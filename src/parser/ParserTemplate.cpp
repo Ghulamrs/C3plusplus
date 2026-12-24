@@ -1292,8 +1292,8 @@ void Parser::templateArguments(const TemplateDecl &decl,
                             namesParam = true;
                     }
                 syntax::NodeId read;
-                const long long v = constantExpression("a template argument", nullptr, decl.isClass ? &read : nullptr, pt);
-                const DepExpr *const kept = decl.isClass ? argumentKept(read, pt) : nullptr;     // cx-m87o: `Tag<k>`
+                const long long v = constantExpression("a template argument", nullptr, decl.isClass || keepingList_ ? &read : nullptr, pt);
+                const DepExpr *const kept = decl.isClass || keepingList_ ? argumentKept(read, pt) : nullptr;     // cx-m87o: `Tag<k>`
                 if (kept == nullptr) tmpl_.checkNonTypeArgument(pt, v, argPos);
                 binding->push_back(pt);
                 values->push_back(kept != nullptr ? 0 : v);
@@ -2162,7 +2162,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     // **The call's arguments are read first**, past the list, so a list that leaves parameters to the call
     // ([temp.arg.explicit]/3, `duration_cast<To>(d)`) can deduce them from these.
     const std::size_t listAt = at_;
-    const std::vector<const Type *> written = patternBody_ ? writtenTypes(overloads[0]) : std::vector<const Type *>();
+    const std::vector<TemplateArg> written = patternBody_ ? writtenList(overloads[0], overloads.size() == 1) : std::vector<TemplateArg>();
     if (at_ == listAt) skipTemplateArguments();
     const std::string explicitArgs = spelledTokens(listAt, at_);
     if (!peek().is("("))
@@ -2241,31 +2241,51 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
                                                         pos, std::vector<syntax::NodeId>()));
     kids.insert(kids.end(), callArgs_.begin(), callArgs_.end());
     ExprPtr called = completeCall(sig.name, sig.symbol, nullptr, sig.returns, sig.params, sig.variadic, pos, std::move(callArgs));
+    if (!written.empty()) explicitArgs_[kids[0].v] = written;     // `f<N>()`, `f<int>(4)`: no argument dependent, the list read again under a binding
     noteCallee(kids[0], called.get());
     return note(std::move(called), syntax::Kind::Call, "", pos, kids);
 }
 
-// The written list at the parser, as types where every argument is one, else empty. The parser is left past a list
-// it read and at one it could not.
-std::vector<const Type *> Parser::writtenTypes(const TemplateDecl &decl) {
+// The written list at the parser, where every argument is a type or, of a name's one template (`alone`), an integer value, one
+// over the parameters kept as its expression; else empty. The parser is left past a list it read and at one it could not.
+std::vector<TemplateArg> Parser::writtenList(const TemplateDecl &decl, bool alone) {
     std::vector<const Type *> binding;
     std::vector<long long> values;
     std::vector<TemplateArg> args;
     Packs packs;
     std::size_t end = 0, split = 0;
+    struct KeepBack { bool *at, was; ~KeepBack() { *at = was; } } keepBack = { &keepingList_, keepingList_ };
+    keepingList_ = alone && !currentFunction_.empty();
     try {
         Trial trial(this);
         templateArguments(decl, &binding, &values, &args, &packs);
         end = at_;
         split = angleSplit_;
     } catch (const SubstitutionFailure &) {
-        return std::vector<const Type *>();
+        return std::vector<TemplateArg>();
     }
     at_ = end;
     angleSplit_ = split;
-    bool types = !binding.empty() && binding.size() == args.size();
-    for (std::size_t i = 0; types && i < args.size(); i++) types = args[i].isType && !args[i].isPack && binding[i] != nullptr;
-    return types ? binding : std::vector<const Type *>();
+    bool read = !binding.empty() && binding.size() == args.size();
+    for (std::size_t i = 0; read && i < args.size(); i++)
+        read = !args[i].isPack && binding[i] != nullptr &&
+               (args[i].isType || (keepingList_ && args[i].type->isInteger() && !args[i].type->isEnumeration() && args[i].dependentValue == (args[i].expr != nullptr)));
+    for (std::size_t i = 0; read && i < args.size(); i++) if (args[i].isType) args[i].type = binding[i];
+    return read ? args : std::vector<TemplateArg>();
+}
+
+// The arguments written in the list whose `<` is token `t`, counted: one that leaves the primary's defaults out names no partial.
+std::size_t Parser::listLength(std::size_t t) const {
+    std::size_t commas = 0, depth = 0;
+    for (; t < tokens_.size(); t++) {
+        const Token &k = tokens_[t];
+        if (k.is("<") || k.is("(") || k.is("[")) depth++;
+        else if (k.is(")") || k.is("]")) depth--;
+        else if (k.is(">") || k.is(">>")) depth -= k.is(">>") && depth > 1 ? 2 : 1;
+        else if (k.is(",") && depth == 1) commas++;
+        if (depth == 0) break;
+    }
+    return commas + 1;
 }
 
 void Parser::refuseTemplateId() {
