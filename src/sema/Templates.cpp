@@ -1751,66 +1751,17 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     return std::string();
 }
 
-// An argument's value category by its form ([expr.unary.op]/1, [expr.prim.paren]): 1 an lvalue, 0 a prvalue, -1 not decided here.
-static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
-    static const char *const prvalues[] = { "+", "-", "*", "/", "%", "<<", ">>", "<", ">", "<=", ">=", "==", "!=", "&", "|", "^",
-                                            "&&", "||" };
-    const syntax::Kind k = st.node(a).kind;
-    const std::string &op = st.text(a);
-    if (k == syntax::Kind::Paren && st.node(a).count == 1) return argumentCategory(st, st.child(a, 0));
-    if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit || k == syntax::Kind::This) return 0;
-    if (k == syntax::Kind::StringLit) return 1;     // [expr.prim.literal]/1
-    if (k == syntax::Kind::Sizeof && op.compare(0, 6, "sizeof") == 0) return 0;     // [expr.sizeof]/6
-    if (k == syntax::Kind::WordLit && (op == "true" || op == "false" || op == "nullptr")) return 0;     // [lex.bool], [lex.nullptr]
-    if (k == syntax::Kind::Cast && st.node(a).count == 0) return 0;     // `T()`, no operand: a prvalue ([expr.type.conv]/2)
-    if (k == syntax::Kind::Unary && st.node(a).count == 1) return op == "*" ? 1 : op == "&" || op == "-" || op == "+" || op == "!" || op == "~" ? 0 : -1;
-    if (k == syntax::Kind::Member && st.node(a).count == 1)      // `p->m` names an object; `o.m` one where `o` is a name or `o.n` such an object
-        return op.compare(0, 2, "->") == 0 || (op.compare(0, 1, ".") == 0 && (st.node(st.child(a, 0)).kind == syntax::Kind::Name ||
-                                                                              argumentCategory(st, st.child(a, 0)) == 1)) ? 1 : -1;
-    for (std::size_t q = 0; k == syntax::Kind::Binary && st.node(a).count == 2 && q < sizeof prvalues / sizeof *prvalues; q++)
-        if (op == prvalues[q]) return 0;
-    return -1;
-}
-
-// R5: a name of an object - a data member (implicit `this`), a static member or a global - an lvalue, or `m[i]` of such a name
-// or a local, built in over a pointer or an array as the binding types it ([expr.prim.id]/2, [expr.sub]/1); else -1.
-int Templates::objectCategory(syntax::NodeId a) {
-    const syntax::Tree &st = p_.syntaxTree_;
-    if (st.node(a).kind == syntax::Kind::Paren && st.node(a).count == 1) return objectCategory(st.child(a, 0));     // [expr.prim.paren]
-    if (st.node(a).kind == syntax::Kind::Comma && st.node(a).count == 2) {
-        // [expr.comma]/1: built in where the left operand is no class or enumeration under the binding - the right operand's
-        const Type *l = p_.types_.type(Typer(p_).typeUnder(st.child(a, 0), " argument"));
-        if (l == nullptr || l->isReference() || l->unqualified()->isEnumeration() || !(l->isVoid() || l->unqualified()->isScalar())) return -1;
-        const int right = argumentCategory(st, st.child(a, 1));
-        return right >= 0 ? right : objectCategory(st.child(a, 1));
-    }
-    if (st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2) {     // `v[i]`, the read's operator[] returning `T &`
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator e = p_.resolutions_.find(a.v);
-        const Type *f = e != p_.resolutions_.end() && e->second.what == Parser::Resolved::Call ? e->second.type : nullptr;
-        if (f != nullptr && f->isFunction() && !p_.dependentType(f) && f->returns()->isReference() && !f->returns()->isRValueReference()) return 1;
-    }
-    if (st.node(a).kind == syntax::Kind::Member && st.node(a).count == 1 && st.text(a).compare(0, 1, ".") == 0) {
-        // [expr.ref]/4: `v[i].m` of a class no binding changes, the read's operator[] returning an lvalue reference - an lvalue
-        syntax::NodeId o = st.child(a, 0);
-        while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
-        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator m = p_.resolutions_.find(a.v), e = p_.resolutions_.find(o.v);
-        const Type *f = st.node(o).kind == syntax::Kind::Subscript && e != p_.resolutions_.end() && e->second.what == Parser::Resolved::Call ? e->second.type : nullptr;
-        return m != p_.resolutions_.end() && m->second.what == Parser::Resolved::Member && m->second.type != nullptr && !p_.dependentType(m->second.type) &&
-               f != nullptr && f->isFunction() && !p_.dependentType(f) && f->returns()->isReference() && !f->returns()->isRValueReference() ? 1 : -1;
-    }
-    const bool element = st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2;
-    const syntax::NodeId of = element ? st.child(a, 0) : a;
-    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(of.v);
-    // R5 (m8r5k5): `o.m[i]`, `p->m[i]` - a member access's element, built in where the binding types the access a pointer or an array.
-    const bool access = element && st.node(of).kind == syntax::Kind::Member && st.node(of).count == 1;
-    if (!access && (st.node(of).kind != syntax::Kind::Name || r == p_.resolutions_.end())) return -1;
-    const Parser::Resolved::What w = access ? Parser::Resolved::Member : r->second.what;
-    if (!element && w == Parser::Resolved::Enumerator) return 0;     // [expr.prim.id.unqual]/2: an enumerator is a prvalue
-    if (!element) return w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember || w == Parser::Resolved::Global || w == Parser::Resolved::Local ? 1 : -1;
-    if (w != Parser::Resolved::Member && w != Parser::Resolved::StaticMember && w != Parser::Resolved::Global && w != Parser::Resolved::Local) return -1;
-    const Type *b = p_.types_.type(Typer(p_).typeUnder(of, " argument"));
-    if (b != nullptr && b->isReference()) b = b->referent();
-    return b != nullptr && (b->isPointer() || b->isArray()) ? 1 : -1;
+// The argument `a` typed under `under`, the typed tree's answer: its value category ([basic.lval]) and its type in `*t`.
+static ValueCategory categoryUnder(Parser &p, std::map<std::string, Templates::Bound> &all, syntax::NodeId a, const Templates::Bound &under, const Type **t) {
+    const std::map<std::string, Templates::Bound>::const_iterator outer = all.find(" argument");     // an `auto` local's type asked inside (returnedByFixed)
+    const Templates::Bound held = outer != all.end() ? outer->second : Templates::Bound();
+    const bool nested = outer != all.end();
+    all[" argument"] = under;
+    Typer typer(p);
+    const TypedNode &typed = typer.tree().node(typer.typedUnder(a, " argument"));
+    if (nested) all[" argument"] = held; else all.erase(" argument");
+    if (t != nullptr) *t = typed.type;
+    return typed.category;
 }
 
 // What a call passed returns by its record (the body's, asked first, or the read's), in `*t`; else why not - an xvalue (`T &&`)
@@ -1882,9 +1833,11 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         }
         if (temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && made != calls->end() && boundTemporary(made->second) != nullptr) {
             const Signature &ctor = p_.lookup_.functions_[made->second];     // R5 (m8r5e39): memberTypeTemporary's class prvalue
+            Bound over;
+            over.s = s, over.calls = *calls;
             for (std::size_t q = 0; q < ctor.params.size() && q + 1 < st.node(a).count; q++)
                 if (ctor.params[q]->isReference() && !ctor.params[q]->referent()->unqualified()->isScalar() &&     // m8r5e42: a scalar's laid
-                    argumentCategory(st, st.child(a, static_cast<std::uint32_t>(q + 1))) == 0 &&
+                    categoryUnder(p_, bound_, st.child(a, static_cast<std::uint32_t>(q + 1)), over, nullptr) == ValueCategory::Prvalue &&
                     !valueInitBound(st.child(a, static_cast<std::uint32_t>(q + 1)), ctor.params[q]))     // m8r5e81: `V()`'s laid
                     return "a class prvalue whose constructor binds a prvalue by its own temporary, a slot the replay lays apart";
             argTypes->push_back(boundTemporary(made->second));     // m8r5e85: map:97's block slot, a declaration's flush (layFrame's 'X')
@@ -1917,8 +1870,6 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
-        } else if (thisClass(a, s) != nullptr) {
-            t = p_.types_.pointerTo(thisClass(a, s));     // [expr.prim.this]: a prvalue, cv as the member function's
         } else if (temporaries && classCastTarget(a, s) != nullptr) {
             t = classCastTarget(a, s);     // R5: `C(e)`, a class prvalue its converting constructor builds (classCastTemporary)
         } else if (st.node(a).kind == syntax::Kind::New && p_.newFacts_.count(a.v) != 0 && p_.newFacts_.at(a.v).made != nullptr &&
@@ -1941,7 +1892,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             const Type *castTo = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1 && p_.refCastTypes_.count(a.v) == 0 &&
                                  p_.castTypes_.count(a.v) != 0 ? need(s, p_.castTypes_.at(a.v)).type : nullptr;
             const bool scalarCast = castTo != nullptr && !p_.dependentType(castTo) && castTo->isArithmetic();     // `static_cast<rep>(d.count() * k)`, a prvalue
-            const bool overChosen = calls != nullptr && ((argumentCategory(st, a) == 0 && st.node(a).kind == syntax::Kind::Binary) || scalarCast || element || ofElement);
+            const bool overChosen = calls != nullptr && (st.node(a).kind == syntax::Kind::Binary || scalarCast || element || ofElement);
             for (std::vector<syntax::NodeId> work(1, a); !work.empty(); ) {
                 const syntax::NodeId id = work.back();
                 work.pop_back();
@@ -1950,31 +1901,16 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
                     return "a call a function template may answer over an argument that holds a call";
                 for (std::uint32_t k = 0; st.node(id).kind != syntax::Kind::Call && k < st.node(id).count; k++) work.push_back(st.child(id, k));
             }
-            int lvalue = argumentCategory(st, a);
             Bound under;
             under.s = s;
             if (overChosen) under.calls = *calls;
             if (arrowsHeld_ != nullptr) under.arrows = *arrowsHeld_;     // `pad->second * k`: the body's operator-> its walk chose
-            const std::map<std::string, Bound>::const_iterator outer = bound_.find(" argument");     // an `auto` local's type asked inside (returnedByFixed)
-            const Bound held = outer != bound_.end() ? outer->second : Bound();
-            const bool nested = outer != bound_.end();
-            const auto restore = [&]() { if (nested) bound_[" argument"] = held; else bound_.erase(" argument"); };
-            bound_[" argument"] = under;
-            if (lvalue < 0) lvalue = element || ofElement ? 1 : objectCategory(a);
-            if (lvalue < 0 && st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1) {     // `(const T *)p`: a prvalue ([expr.cast]/1)
-                const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(a.v);
-                const Substitution to = c != p_.castTypes_.end() && c->second != nullptr && !c->second->isReference() ? need(s, c->second) : Substitution{ nullptr, "", nullptr };
-                if (to.carried() && to.type != nullptr && !to.type->isReference() && to.type->unqualified()->isScalar()) lvalue = 0;
-            }
-            if (lvalue < 0) {
-                restore();
+            const ValueCategory is = categoryUnder(p_, bound_, a, under, &t);
+            if (is != ValueCategory::Lvalue && is != ValueCategory::Prvalue)     // an xvalue, or what the typed tree does not say: replayed
                 return std::string("a call a function template may answer over an argument whose value category the read does not decide here: a ") +
                        syntax::kindName(st.node(a).kind);
-            }
-            t = p_.types_.type(Typer(p_).typeUnder(a, " argument"));
-            restore();
             if (t == nullptr || t->isReference()) return "a call a function template may answer over an argument the typed tree does not type";
-            t = lvalue == 1 ? p_.types_.referenceTo(t) : t->unqualified();
+            t = is == ValueCategory::Lvalue ? p_.types_.referenceTo(t) : t->unqualified();
         }
         // Every argument's namespaces searched as the replay's (Overload::candidateSet); a class prvalue's temporary replays.
         const Type *u = (t->isReference() ? t->referent() : t)->unqualified();
@@ -3836,7 +3772,8 @@ const Type *Templates::fixedLvalueClass(syntax::NodeId id) {
         p_.dependentType(r->second.type) || overRead(r->second.type) ||
         (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member))
         return nullptr;
-    if (k == syntax::Kind::Member && argumentCategory(st, id) != 1 && objectCategory(id) != 1) return nullptr;
+    Typer typer(p_);     // a member access that the typed tree calls no lvalue names no object here
+    if (k == syntax::Kind::Member && typer.tree().node(typer.typeExpression(id)).category != ValueCategory::Lvalue) return nullptr;
     const Type *t = r->second.type->isReference() && !r->second.type->isRValueReference() ? r->second.type->referent() : r->second.type;
     const Type *u = t->unqualified();
     return !t->isReference() && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() ? t : nullptr;
@@ -15196,12 +15133,16 @@ std::vector<const Type *> Templates::prvaluesBound(syntax::NodeId call, std::siz
     const syntax::Tree &st = p_.syntaxTree_;
     const Signature &ctor = p_.lookup_.functions_[f];
     std::vector<const Type *> out;
+    std::string under;     // the binding `b` is, to type an argument under it
+    for (const std::pair<const std::string, Bound> &e : bound_)
+        if (&e.second == &b) under = e.first;
+    Typer typer(p_);
     for (std::size_t q = 0; q < ctor.params.size() && q + first < st.node(call).count; q++) {
         syntax::NodeId a = st.child(call, static_cast<std::uint32_t>(q + first));
         while (st.node(a).kind == syntax::Kind::Paren && st.node(a).count == 1) a = st.child(a, 0);
         const bool scalarCast = st.node(a).kind == syntax::Kind::Cast && st.node(a).count == 1 && p_.refCastTypes_.count(a.v) == 0;     // `static_cast<rep>(n)`
         if (ctor.params[q]->isReference() && ctor.params[q]->referent()->unqualified()->isScalar() &&
-            (argumentCategory(st, a) == 0 || returnsValue(a, b) || scalarCast))
+            (typer.tree().node(typer.typedUnder(a, under)).category == ValueCategory::Prvalue || returnsValue(a, b) || scalarCast))
             out.push_back(ctor.params[q]->referent()->unqualified());
     }
     return out;

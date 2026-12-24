@@ -442,7 +442,6 @@ public:
     const Type *arrowAnswer(const Type *c, syntax::NodeId o);    // `it->m` over a class's operator->, recorded
     const Type *namedObjectClass(syntax::NodeId member, const Substituted &s);    // `a.m` of `const pair<T1, T2> &a`, made at need
     const Type *memberOperand(syntax::NodeId id, const Substituted &s);    // `a.first` a binary operator binds by reference
-    int objectCategory(syntax::NodeId a);     // `m` or `m[i]` an lvalue, as the binding types it (R5), else -1
     const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census
     const char *accessShape(const Member &m, const Type *c, const Type *madeClass) const;     // a refused non-public `o.m`, by where it is named
     const char *elementShape(syntax::NodeId named, bool arrow, const Substituted &s) const;     // its `a[i]` or `*p` by `a`'s type

@@ -127,6 +127,9 @@ struct Folded {
     Folded() : value(0), has(false) {}
 };
 
+// [basic.lval]: an expression's value category as the Typer can say it; Unknown where it cannot - never a guess.
+enum class ValueCategory : std::uint8_t { Unknown, Lvalue, Xvalue, Prvalue };
+
 struct TypedNode {
     syntax::NodeId syntax;
     const Type *type;           // null where the subset does not reach
@@ -136,7 +139,7 @@ struct TypedNode {
     // TypedTree::resolution, 0 none), a cast's named type, what it folded to, and a literal's token (0 none).
     std::uint32_t resolved;
     TypeId castType;            // a cast's type as named; a static_cast or const_cast to a reference keeps its `&`
-    bool castXvalue;            // such a reference cast's operand is an xvalue: `static_cast<T &&>`
+    ValueCategory category;     // set where `type` is (Typer::category); a cast's by its record: `static_cast<T &&>` an xvalue
     Folded folded;
     std::uint32_t literal;
     std::uint8_t initForm;      // a `var`'s initialiser form: 0 none, 1 `= e` or `(e)`, 2 a braced list, 3 empty braces
@@ -154,7 +157,8 @@ public:
     std::size_t size() const { return nodes_.size() - 1; }
     // The record and the other facts of node `id`, each set once as the Typer types it (M3b.0).
     void setResolution(TypedId id, const Resolution &r);
-    void setCast(TypedId id, TypeId to, bool xvalue);
+    void setCast(TypedId id, TypeId to, ValueCategory is);
+    void setCategory(TypedId id, ValueCategory is) { nodes_[id.v].category = is; }
     void setFolded(TypedId id, long long value, TypeId type);
     void setInitForm(TypedId id, int form) { nodes_[id.v].initForm = static_cast<std::uint8_t>(form); }
     void setForParts(TypedId id, int parts) { nodes_[id.v].forParts = static_cast<std::uint8_t>(parts | 8); }
@@ -192,6 +196,7 @@ public:
     // M8.2: an argument of a read body typed under Templates::bound_'s `binding` before the body is (Templates::callArgTypes).
     TypeId typeUnder(syntax::NodeId e, const std::string &binding);
     TypedId typedUnder(syntax::NodeId e, const std::string &binding);     // the same, its node kept for the constant evaluator
+    ValueCategory category(syntax::NodeId id, TypedId made, const std::vector<TypedId> &kids) const;
     // The body of `symbol` - its own, or M8.2's read typed under its binding where Templates made it so.
     TypedId typeBody(syntax::NodeId fn, const std::string &symbol);
     TypeId declaredReturnOf(syntax::NodeId fn, const std::string &symbol) const;
