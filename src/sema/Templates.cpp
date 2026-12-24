@@ -2168,6 +2168,10 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
         if (temporaries && to != nullptr && (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && to != given &&
             to->isArithmetic() && !to->isEnumeration() && given->isArithmetic() && !given->isEnumeration())
             continue;
+        // [dcl.init.ref]/4: `const char (&)[N]` over a `char [N]` lvalue, the array itself at its elements' greater cv
+        if (to != nullptr && !f.params[k]->isRValueReference() && argTypes[k]->isReference() && scalarArray(to) && scalarArray(given) &&
+            to->length() == given->length() && to->pointee()->unqualified() == given->pointee()->unqualified() && to->pointee()->isConst())
+            continue;
         if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
                                              (!given->isScalar() && f.params[k]->isRValueReference())
                                        : !f.params[k]->isScalar()) return false;
@@ -3761,6 +3765,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
     if (v != nullptr && v->isReference()) v = v->referent();
+    if (v != nullptr && v->isArray() && pointer) v = p_.types_.pointerTo(v->pointee());     // [conv.array]: `reinterpret_cast<T *>(buf)`
     syntax::NodeId o = st.child(id, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     // `(T *)f(n)` or `(int)a.size()`: the walk reaches the cast before it chooses the call, so it is asked again over the chosen calls (castsAfter).
@@ -6633,6 +6638,23 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::unordered_map<std::uint32_t, Parser::LambdaFacts>::const_iterator f = p_.lambdaFacts_.find(id.v);
                 if (f != p_.lambdaFacts_.end() && f->second.type != nullptr && readLocalMade(s, f->second.type)) continue;
                 return "a 'lambda' in the body";
+            }
+            case Kind::Try: continue;     // its handlers' types below; its pads and chain the lowering's
+            case Kind::Catch: {     // `...`, or a scalar no binding changes, named or not: its type_info the runtime's, nothing copied
+                const syntax::NodeId v = n.count == 2 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = v.valid() ? p_.declaredTypes_.find(v.v) : p_.declaredTypes_.end();
+                const Type *t = d != p_.declaredTypes_.end() ? (d->second->isReference() ? d->second->referent() : d->second)->unqualified() : nullptr;
+                if (n.count == 1 && p_.syntaxTree_.text(id) == "...") continue;
+                if (t != nullptr && !p_.dependentType(t) && t->isArithmetic() && !t->isEnumeration()) continue;
+                return "a 'catch' in the body, of a type other than a fundamental one";
+            }
+            case Kind::Other: {     // `int a[2][N] = { { 1 }, { N } };`: a row's braces, its values each walked, none of a type to narrow
+                syntax::NodeId of = id;
+                while (p_.syntaxTree_.node(of).kind == Kind::Other && p_.syntaxTree_.text(of) == "{}" && up.count(of.v) != 0) of = up.at(of.v);
+                const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(of.v);
+                if (p_.syntaxTree_.node(of).kind == Kind::Var && l != p_.declaredLocals_.end() && l->second.type->isArray() &&
+                    l->second.type->innermostElement()->unqualified() == p_.types_.intType() && !p_.syntaxTree_.holds(id, syntax::TypeDependent)) continue;
+                return std::string("a 'other' in the body") + literalShape(id);
             }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
