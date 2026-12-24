@@ -112,7 +112,7 @@ being no function at all; the parser numbering selectors as `Regions::lsdaTable`
 - **What runs where** is the user's box split (history: "The box split: what runs where"); names, overload and
   win-structure run on Windows in every wave gate (Q9).
 - **Linux**: `ec2-user@52.202.164.123`, g++, 4 vCPU in two slots; every job through `~/slot` (the first free of two
-  locks, `-j2`, `JOBS=2` each; its source is `tools/wave-gate`'s SLOT) and `timeout 1500`; TI's tools in `~/ti6x`, CCS 5.5 in `~/ti/ccsv5`, the TI runtime in `~/c6747-lib`.
+  locks, `-j2`, `JOBS=2` each; its source is `tools/wave-gate`'s SLOT) and `timeout 1500`; TI's tools in `~/ti6x`, CCS 5.5 in `~/ti/ccs5.5/ccsv5`, the TI runtime in `~/c6747-lib`.
 - **Windows**: `ssh winride` (`xrotrxt@192.168.100.84`), shared with another session - **at most 10
   processors and 24 GB**, every job pinned with `start /affinity 3FF`, never kill a process by name;
   `C:\Users\GRA\work` is a junction to the user's work folder; VS 2022 Build Tools (cl 19.44, clang
@@ -425,3 +425,4 @@ them too; read a section with `sed -n '<line>,<line+N>p'` or by searching its ti
 - A debugger in the gates on three targets, 2026-11-14 (line 15388)
 - A static reference's temporary has static storage of its own, 2026-11-13 (line 15407)
 - The Ast residue's five raises, accepted, and the mark a raise needs now, 2026-11-15 (line 15422)
+- release-check on the Linux box's own CCS 5.5 and 7.4, and why two simulators crashed, 2026-12-24 (line 15694)
