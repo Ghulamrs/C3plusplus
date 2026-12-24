@@ -34,6 +34,21 @@ bool Classes::overrides(const VSlot &s, const std::string &name,
     return sameParameters(s.params, params);
 }
 
+// [class.virtual]/2: the slot a member so declared overrides in the table of any base of `cls`, the nearest
+// first, at any depth ("~" for a destructor); null for none.
+const VSlot *Classes::overriddenInBases(const Type *cls, const std::string &name, const std::vector<const Type *> &params,
+                                        bool constThis, RefQual refThis) const {
+    const std::vector<Type::BaseSpec> &bs = cls->bases();
+    for (std::size_t bi = 0; bi < bs.size(); bi++) {
+        const std::map<std::string, std::vector<VSlot> >::const_iterator t = vtables_.find(bs[bi].type->tag());
+        for (std::size_t i = 0; t != vtables_.end() && i < t->second.size(); i++)
+            if (overrides(t->second[i], name, params, constThis, refThis)) return &t->second[i];
+    }
+    for (std::size_t bi = 0; bi < bs.size(); bi++)
+        if (const VSlot *below = overriddenInBases(bs[bi].type, name, params, constThis, refThis)) return below;
+    return nullptr;
+}
+
 int Classes::slotOf(const Type *cls, const Signature &f) const {
     const std::map<std::string, std::vector<VSlot> >::const_iterator t = vtables_.find(cls->tag());
     for (std::size_t i = 0; t != vtables_.end() && i < t->second.size(); i++)

@@ -1933,6 +1933,21 @@ const Type *Parser::completeClass(Type *type, const std::string &tag, bool speci
         const std::vector<VSlot> &slots = classes_.vtables_[tag];
         for (std::size_t i = 0; i < slots.size(); i++)
             if (slots[i].pure) { type->setAbstract(true); break; }
+        // [class.abstract]/2: and a pure virtual a base off the primary chain brought in, whose final overrider
+        // here is still the pure one (the Itanium group's own walk; the Microsoft target refuses such a base).
+        std::vector<sema::Subobject> all;
+        std::set<const Type *> met;
+        if (!target_.microsoftNames() && !type->abstract()) classes_.subobjectsOf(type, 0, type, met, all);
+        for (std::size_t n = 1; n < all.size() && !type->abstract(); n++) {
+            const std::vector<VSlot> &theirs = classes_.vtables_[all[n].cls->tag()];
+            const Type *first = all[n].cls->primaryBase();
+            for (std::size_t i = first != nullptr ? classes_.vtables_[first->tag()].size() : 0; i < theirs.size(); i++)
+                if (theirs[i].pure && theirs[i].name[0] != '~' &&
+                    classes_.finalOverrider(type, 0, theirs[i], all[n].cls, all[n].at, type, pos).pure) {
+                    type->setAbstract(true);
+                    break;
+                }
+        }
     }
     // A class with a virtual base needs a table though it has no virtual
     // function: the table is where the offset to that base is kept.

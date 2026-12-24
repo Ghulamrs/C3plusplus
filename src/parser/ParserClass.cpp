@@ -182,19 +182,11 @@ void Parser::registerDestructor(const std::string &cls, std::size_t pos,
     // And a base off the primary chain - a second base, a virtual one - whose
     // destructor is virtual makes this one virtual too, in a slot of its own.
     if (!isVirtual)
-        if (const Type *self = lookup_.findTypedef(cls)) {
-            const std::vector<Type::BaseSpec> &bs = self->bases();
-            for (std::size_t bi = 0; bi < bs.size() && !isVirtual; bi++) {
-                std::map<std::string, std::vector<VSlot> >::const_iterator it =
-                    classes_.vtables_.find(bs[bi].type->tag());
-                if (it == classes_.vtables_.end()) continue;
-                for (std::size_t i = 0; i < it->second.size(); i++)
-                    if (it->second[i].name == "~") {
-                        checkNotFinal(it->second[i], cls, name, pos);
-                        isVirtual = foundBase = true; break;
-                    }
+        if (const Type *self = lookup_.findTypedef(cls))
+            if (const VSlot *below = classes_.overriddenInBases(self, "~", params, false, RefQual::None)) {
+                checkNotFinal(*below, cls, name, pos);
+                isVirtual = foundBase = true;
             }
-        }
     // [class.virtual]/4, for the destructor: `override` wants a base's virtual one and `final` a virtual one.
     if (virt.isOverride && !foundBase)
         src_.fail(virt.overrideAt, "'" + cls + "::" + name + "' is marked 'override' but overrides "
@@ -2368,22 +2360,13 @@ void Parser::declareMember(const std::string &cls, const Declared &d,
     // override a virtual of any base - a second one, or a virtual one, whose
     // function then takes a new slot here and a thunk in that base's table.
     if (!isVirtual)
-        if (const Type *self = lookup_.findTypedef(cls)) {
-            const std::vector<Type::BaseSpec> &bs = self->bases();
-            for (std::size_t bi = 0; bi < bs.size() && !isVirtual; bi++) {
-                std::map<std::string, std::vector<VSlot> >::const_iterator it =
-                    classes_.vtables_.find(bs[bi].type->tag());
-                if (it == classes_.vtables_.end()) continue;
-                for (std::size_t i = 0; i < it->second.size(); i++)
-                    if (classes_.overrides(it->second[i], d.name, params, constThis, refThis)) {
-                        classes_.checkOverrideReturn(it->second[i], fn->returns(), cls, d.name, d.pos);
-                        checkNotFinal(it->second[i], cls, d.name, d.pos);
-                        checkNotLooser(it->second[i], pendingNoexcept_, cls, d.name, d.pos);
-                        isVirtual = foundBase = true;
-                        break;
-                    }
+        if (const Type *self = lookup_.findTypedef(cls))
+            if (const VSlot *below = classes_.overriddenInBases(self, d.name, params, constThis, refThis)) {
+                classes_.checkOverrideReturn(*below, fn->returns(), cls, d.name, d.pos);
+                checkNotFinal(*below, cls, d.name, d.pos);
+                checkNotLooser(*below, pendingNoexcept_, cls, d.name, d.pos);
+                isVirtual = foundBase = true;
             }
-        }
     // [class.virtual]/4: `override` wants a base's virtual to replace, and `final` a virtual to mark.
     if (virt.isOverride && !foundBase)
         src_.fail(virt.overrideAt, "'" + cls + "::" + d.name + "' is marked 'override' but "
@@ -2454,8 +2437,10 @@ void Parser::checkNotLooser(const VSlot &s, bool noThrow, const std::string &cls
 void Parser::checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params,
                                    std::size_t pos) const {
     std::vector<std::string> tables(1, cls);
-    if (const Type *self = lookup_.findTypedef(cls))
-        for (const Type::BaseSpec &b : self->bases()) tables.push_back(b.type->tag());
+    std::vector<const Type *> below;                   // every base, at any depth
+    if (const Type *self = lookup_.findTypedef(cls)) below.push_back(self);
+    for (std::size_t n = 0; n < below.size(); n++)
+        for (const Type::BaseSpec &b : below[n]->bases()) { tables.push_back(b.type->tag()); below.push_back(b.type); }
     for (const std::string &t : tables) {
         const std::map<std::string, std::vector<VSlot> >::const_iterator it = classes_.vtables_.find(t);
         for (std::size_t i = 0; it != classes_.vtables_.end() && i < it->second.size(); i++)
