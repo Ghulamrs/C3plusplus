@@ -995,7 +995,9 @@ void Parser::skipTemplateArguments() {
         if (peek().kind == TokenKind::End)
             src_.fail(peek().pos, "this template argument list is never closed");
         if (atClosingAngle()) { takeClosingAngle(); return; }
-        if (peek().kind == TokenKind::Ident && isTemplateName(peek().text) &&
+        // A list of its own, a template's or a named cast's: `f<int, static_cast<int>(N)>(2)` ends at the outer `>`.
+        const bool cast = peek().is("static_cast") || peek().is("const_cast") || peek().is("reinterpret_cast") || peek().is("dynamic_cast");
+        if ((cast || (peek().kind == TokenKind::Ident && isTemplateName(peek().text))) &&
             peekAt(1).is("<")) {
             at_++;
             skipTemplateArguments();
