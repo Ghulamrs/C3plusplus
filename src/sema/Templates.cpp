@@ -2797,9 +2797,10 @@ std::string Templates::adlAdds(const std::string &written, const std::vector<con
 }
 
 // [temp.dep.type]: `order::less(x)` or `KeyOf::get(x)`, a scope the read waited for (Parser::scopedCallees_) made under the binding;
-// its static members of the name ranked over the bound argument types (rankedBest), a reference returned an lvalue (R5-c).
+// its static members of the name ranked over the bound argument types (rankedBest), a reference returned an lvalue (R5-c); a member
+// other than static, `Base<T>::f(x)`, on the body's `this` ([class.mfct.non-static]/3), ranked by memberCallOn, `full` its type.
 std::string Templates::scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                                  std::size_t *chosen) {
+                                  std::size_t *chosen, const Type **full) {
     const std::pair<const Type *, std::string> &w = p_.scopedCallees_.at(p_.syntaxTree_.child(call, 0).v);
     const Type *cls = w.first != nullptr ? need(s, w.first).type : nullptr;
     cls = cls == nullptr ? nullptr : (cls->isReference() ? cls->referent() : cls)->unqualified();
@@ -2807,8 +2808,19 @@ std::string Templates::scopedCall(syntax::NodeId call, const Substituted &s, con
         return "a static call through a scope the binding makes no complete class of";
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(cls->tag() + "::" + w.second);
     if (set == nullptr) return "a static call through a scope the binding makes, whose class declares no function of the name";
-    for (std::size_t k = 0; k < set->size(); k++)
-        if (!p_.lookup_.functions_[(*set)[k]].isStaticMember) return "a call through a scope the binding makes of a member other than static";
+    bool onThis = false;
+    for (std::size_t k = 0; k < set->size(); k++) onThis = onThis || !p_.lookup_.functions_[(*set)[k]].isStaticMember;
+    if (onThis) {
+        const Type *into = madeIn(s.from, s.to);
+        if (into == nullptr || bodyThis_ < 0 || (cls != into && !oneBase(into, cls))) return "a call through a scope the binding makes of a member other than static";
+        const std::string why = memberCallOn(call, s, calls, bodyThis_ == 1 ? p_.types_.withConst(cls) : cls, w.second, chosen, full);
+        if (!why.empty()) return "a call through a scope the binding makes of a member other than static: " + why;
+        const Signature &f = p_.lookup_.functions_[*chosen];
+        const Type *rt = f.returns->isReference() ? f.returns->referent() : f.returns;
+        bool plain = !f.isStaticMember && (rt->isVoid() || rt->isScalar() || f.returns->isReference());
+        for (const Type *q : f.params) plain = plain && (q->isScalar() || q->isReference());
+        return plain ? std::string() : std::string("a call through a scope the binding makes of a member other than static, over or returning a class by value");
+    }
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a static call through a scope the binding makes: " + why;
@@ -6907,9 +6919,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
     std::sort(scoped.begin(), scoped.end());     // an argument's call before the call it is passed to, as requestAll orders
     for (std::size_t q = 0; q < scoped.size(); q++) {
         std::size_t chosen = 0;
-        const std::string why = scopedCall(syntax::NodeId(scoped[q]), s, *calls, &chosen);
+        const Type *full = nullptr;
+        const std::string why = scopedCall(syntax::NodeId(scoped[q]), s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(syntax::NodeId(scoped[q]), s);
-        (*calls)[scoped[q]] = (*calls)[p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v] = chosen;
+        const std::uint32_t callee = p_.syntaxTree_.child(syntax::NodeId(scoped[q]), 0).v;
+        (*calls)[scoped[q]] = (*calls)[callee] = chosen;
+        if (full != nullptr) (*members)[scoped[q]] = (*members)[callee] = full;
     }
     std::sort(functors.begin(), functors.end());
     for (std::size_t q = 0; q < functors.size(); q++) {

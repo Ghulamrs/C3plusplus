@@ -285,7 +285,8 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     out.hasThis = p_.tmpl_.bound_.at(binding_).members.count(id.v) != 0;     // a member call's (Templates::boundMemberCall)
     out.symbol = f.symbol;
     // [class.virtual]/9: a virtual function's call, the parser's record of it - the slot it reads in the table of the class `this` is.
-    if (out.hasThis && f.isVirtual && out.what == Resolution::Call) {
+    // `Base<T>::f()` names the function itself ([expr.call]/1): no slot.
+    if (out.hasThis && f.isVirtual && out.what == Resolution::Call && p_.scopedCallees_.count(p_.syntaxTree_.child(id, 0).v) == 0) {
         out.vslot = p_.classes_.slotOf(p_.types_.type(out.type)->params()[0]->pointee()->unqualified(), f);
         out.indirect = true;
     }
