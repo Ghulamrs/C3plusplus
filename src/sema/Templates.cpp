@@ -1533,8 +1533,14 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
         if (b == p_.blockValues_.end() || !blockUnder(s, b->second.first, b->second.second, made, depth + 1, &v)) return false;
         made->values[id.v] = foldedAs(v);
     }
-    bool sized = false;
-    return madeConstant(*made, syntax::NodeId(init), 0, &sized, out, nullptr) && (*out += past) <= INT_MAX;
+    bound_[" block"] = *made;     // cx-m87x: typed under what the walk gathered, and folded by the one evaluator; an int or a bool
+    sema::Typer typer(p_);
+    const sema::TypedId t = typer.typedUnder(syntax::NodeId(init), " block");
+    const Type *ty = typer.tree().node(t).type;
+    const char *whyNot = nullptr;
+    const bool ok = ty != nullptr && (ty->isBool() || ty->unqualified() == p_.types_.get(Kind::Int)) && p_.constant_.fold(typer.tree(), t, out, &whyNot);
+    bound_.erase(" block");
+    return ok && (*out += past) <= INT_MAX;
 }
 
 // A constant of type int as [expr.const] folds it from `params` and the const locals `consts`; false past int or a shape not here.
@@ -9414,9 +9420,9 @@ bool Templates::madeMember(const PendingBody &body) {
     std::vector<std::string> guards, pads;     // pads: every base's and class member's destructor the replay's pads call
     bool cx = p_.constant_.constexprCtorSymbols_.count(sp.symbol) != 0;     // slice 3y: a constexpr member replays by name
     for (std::size_t t = body.start; t < p_.tokens_.size() && !p_.tokens_[t].is("(") && !cx; t++) cx = p_.tokens_[t].is("constexpr");
-    long long folded = 0;     // R5 (m8r5k8): a constexpr member's constant, folded on the typed tree under the binding
-    syntax::NodeId foldedAt;     // cx-m87x: or its return's operand over its parameters
-    why = cx ? constexprMade(body, sp.symbol, &folded, &foldedAt) : std::string();
+    syntax::NodeId foldedAt;     // R5 (m8r5k8), cx-m87x: a constexpr member's return operand, which the typed fold reaches under the binding
+    const Type *returned = nullptr;
+    why = cx ? constexprMade(body, sp.symbol, &foldedAt, &returned) : std::string();
     if (why.empty()) why = wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s, &pads);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
@@ -9441,13 +9447,11 @@ bool Templates::madeMember(const PendingBody &body) {
         for (std::size_t q = pads.size(); q-- > 0;) p_.noteChosen(pads[q]);     // used where the replay's pads use them, the read's too
         if (!cx) return true;
         ConstexprFn fn;     // what the definition's path keeps (ParserTopLevel's constexprBody), its value the fold's
-        fn.made = true;
-        fn.madeValue = folded;
         fn.pos = p_.current_->functions.back().pos();
         for (const Param &q : p_.current_->functions.back().params()) fn.slots.push_back(q.offset);
-        fn.madeNode = foldedAt, fn.madeBound = sp.symbol;
+        fn.madeNode = foldedAt, fn.madeBound = sp.symbol, fn.madeType = returned;
         for (const ::Local &l : p_.current_->functions.back().locals())
-            for (std::size_t k = 0; foldedAt.valid() && l.isParam && k < fn.slots.size(); k++)
+            for (std::size_t k = 0; l.isParam && k < fn.slots.size(); k++)
                 if (fn.slots[k] == l.offset) fn.madeParams[l.serial] = static_cast<int>(k);
         p_.constant_.constexprFns_[sp.symbol] = fn;
         return true;
@@ -9469,123 +9473,44 @@ void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
     memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, made.s);
 }
 
-// R5 (m8r5k8): foldUnder's operators over constantOf's leaves and int literals, each value in int; a `sizeof` leaf is unsigned,
-// as an unsigned parameter's value, so a value below 0 beside one refuses rather than fold as int would.
-bool Templates::madeConstant(const Bound &b, syntax::NodeId id, int depth, bool *sized, long long *out, const MadeOver *over) const {
-    const syntax::Tree &st = p_.syntaxTree_;
-    const syntax::Node n = st.node(id);
-    const std::string op = st.text(id);
-    bool has = false;
-    long long a = 0, c = 0;
-    if (depth > 64) return false;
-    *out = constantOf(&b, id, &has);
-    const bool shape = over != nullptr && over->frame == nullptr;     // cx-m87x: no value is judged, the call's fold judges each
-    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator own =
-        !has && over != nullptr && n.kind == syntax::Kind::Name ? p_.resolutions_.find(id.v) : p_.resolutions_.end();
-    if (own != p_.resolutions_.end()) {     // a parameter of type int under the binding: its slot in the call's frame
-        const Type *pt = own->second.type != nullptr && p_.dependentType(own->second.type) ? substitute(b.s, own->second.type).type : own->second.type;
-        if (own->second.what != Parser::Resolved::Local || pt == nullptr) return false;
-        pt = pt->unqualified();
-        if (!pt->isInteger() || pt->isBool() || pt->isEnumeration() || !pt->isSigned(p_.target_) || pt->size(p_.target_) != 4) return false;
-        if (shape) return over->serials->insert(own->second.serial), true;
-        const std::map<int, int>::const_iterator k = over->params->find(own->second.serial);
-        if (k == over->params->end() || static_cast<std::size_t>(k->second) >= over->frame->size()) return false;
-        const ConstexprSlot &slot = (*over->frame)[static_cast<std::size_t>(k->second)];
-        if (slot.floating || slot.pointer || slot.obj != nullptr) return false;
-        return *out = slot.i, *out >= INT_MIN && *out <= INT_MAX;
-    }
-    if (over != nullptr && n.kind == syntax::Kind::Binary && n.count == 2 && (op == "&&" || op == "||")) {     // the right operand only where it decides
-        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a, over)) return false;
-        if (!shape && (op == "&&") != (a != 0)) return *out = a != 0, true;
-        if (!madeConstant(b, st.child(id, 1), depth + 1, sized, &c, over)) return false;
-        return *out = c != 0, true;
-    }
-    if (n.kind == syntax::Kind::Sizeof) *sized = true;
-    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = has ? p_.resolutions_.find(id.v) : p_.resolutions_.end();
-    const Type *t = b.valueTypes.count(id.v) != 0 ? b.valueTypes.at(id.v) : r != p_.resolutions_.end() ? r->second.type : nullptr;
-    if (has && over != nullptr && (t == nullptr || !t->isInteger() || t->isEnumeration())) return false;     // beside a parameter, an integer's leaf alone
-    if (has && t != nullptr && t->isInteger() && !t->isBool() && !t->isSigned(p_.target_) && t->size(p_.target_) >= 4) *sized = true;
-    if (has) {
-    } else if (n.kind == syntax::Kind::IntLit) {
-        const std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator lit = p_.literalTokens_.find(id.v);
-        if (lit == p_.literalTokens_.end()) return false;
-        const Token &w = lit->second.token;
-        if (w.kind != TokenKind::Num || w.isFloat || w.isChar || w.suffixU || w.suffixL || w.suffixLL || w.value < 0) return false;
-        *out = w.value;
-    } else if ((n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary) && n.count == 1) {
-        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a, over)) return false;
-        if (n.kind == syntax::Kind::Paren || op == "+") *out = a;
-        else if (op == "-") *out = -a;
-        else if (op == "!") *out = !a;
-        else return false;
-    } else if (n.kind == syntax::Kind::Binary && n.count == 2) {
-        if (!madeConstant(b, st.child(id, 0), depth + 1, sized, &a, over) || !madeConstant(b, st.child(id, 1), depth + 1, sized, &c, over)) return false;
-        if (shape) return op == "+" || op == "-" || op == "*" || op == "/" || op == "%" || op == "&" || op == "|" || op == "^" || op == "<" ||
-                          op == ">" || op == "<=" || op == ">=" || op == "==" || op == "!=";
-        if ((op == "/" || op == "%") && (c == 0 || (a == INT_MIN && c == -1))) return false;
-        if (op == "+") *out = a + c; else if (op == "-") *out = a - c; else if (op == "*") *out = a * c;
-        else if (op == "/") *out = a / c; else if (op == "%") *out = a % c;
-        else if (op == "&") *out = a & c; else if (op == "|") *out = a | c; else if (op == "^") *out = a ^ c;
-        else if (op == "<") *out = a < c; else if (op == ">") *out = a > c; else if (op == "<=") *out = a <= c;
-        else if (op == ">=") *out = a >= c; else if (op == "==") *out = a == c; else if (op == "!=") *out = a != c;
-        else if (op == "&&") *out = a && c; else if (op == "||") *out = a || c;
-        else return false;
-        if (*sized && (a < 0 || c < 0)) return false;
-    } else {
-        return false;
-    }
-    return shape || (*out >= (*sized ? 0 : INT_MIN) && *out <= INT_MAX);
-}
-
-// cx-m87x: a made constexpr member's value at one call - its constant, or its return's operand folded over the call's frame.
+// cx-m87x: a made constexpr member's value at one call - its return's operand typed under its Bound and folded by the one
+// evaluator (Constexpr::fold over the typed tree) with the call's frame, then converted to the return type.
 bool Templates::madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out) const {
-    if (!fn.madeNode.valid()) return *out = fn.madeValue, true;
-    const std::map<std::string, Bound>::const_iterator b = bound_.find(fn.madeBound);
-    const MadeOver over = { nullptr, &fn.madeParams, &frame };
-    bool sized = false;
-    return b != bound_.end() && madeConstant(b->second, fn.madeNode, 0, &sized, out, &over);
+    if (bound_.count(fn.madeBound) == 0) return false;
+    sema::Typer typer(p_);
+    const sema::TypedId id = typer.typedUnder(fn.madeNode, fn.madeBound);
+    Constexpr::TypedFrame over = { &fn.madeParams, &frame, false, false };
+    const char *whyNot = nullptr;
+    if (!p_.constant_.foldOver(typer.tree(), id, out, &whyNot, &over)) return false;
+    *out = p_.constant_.narrowTo(*out, fn.madeType);
+    return true;
 }
 
-// R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding (constantOf), made from
-// its read; what folds to no constant, a constructor's steps, and a value no integer return holds replay, by name.
-std::string Templates::constexprMade(const PendingBody &body, const std::string &symbol, long long *out, syntax::NodeId *node) const {
+// R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding, made from its read -
+// `node` its operand, which each call folds (madeCall). What the evaluator does not reach, a constructor's steps, and a value
+// no integer return holds replay, by name; so does an enumeration beside a parameter, which the binding may make ill-formed.
+std::string Templates::constexprMade(const PendingBody &body, const std::string &symbol, syntax::NodeId *node, const Type **returned) const {
     const std::string no = "a constexpr member, whose constant the definition's path keeps: ";
     if (p_.constant_.constexprCtorSymbols_.count(symbol) != 0) return no + "a constructor's steps";
     const Type *r = body.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[body.which].returns : nullptr;
     if (r == nullptr || p_.dependentType(r) || !r->unqualified()->isInteger()) return no + "a return type other than an integer";
     const syntax::Tree &st = p_.syntaxTree_;
     const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(readOf(body));
-    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
-    if (fn == readBody_.end() || b == bound_.end()) return no + "no bound read";
+    if (fn == readBody_.end() || bound_.count(symbol) == 0) return no + "no bound read";
     std::uint32_t n = st.node(fn->second).count;
     while (n > 0 && st.node(st.child(fn->second, n - 1)).kind != syntax::Kind::Block) n--;
     const syntax::NodeId block = n > 0 ? st.child(fn->second, n - 1) : syntax::NodeId();
     if (!block.valid() || st.node(block).count != 1 || st.node(st.child(block, 0)).kind != syntax::Kind::Return ||
         st.node(st.child(block, 0)).count != 1) return no + "a body other than one return of a value";
-    bool sized = false;
+    sema::Typer typer(p_);
+    const sema::TypedId id = typer.typedUnder(st.child(st.child(block, 0), 0), symbol);
+    Constexpr::TypedFrame shape = { nullptr, nullptr, false, false };
+    const char *whyNot = nullptr;
     long long v = 0;
-    const Type *t = r->unqualified();
-    const int size = t->size(p_.target_);
-    if (!madeConstant(b->second, st.child(st.child(block, 0), 0), 0, &sized, &v, nullptr)) {
-        // cx-m87x: an int over int parameters, whose value each call's fold gives (madeCall); an unsigned leaf beside one replays
-        std::set<int> serials;
-        const MadeOver over = { &serials, nullptr, nullptr };
-        const bool whole = !t->isBool() && !t->isEnumeration() && t->isSigned(p_.target_) && size == 4;
-        sized = false;
-        if (!whole || !madeConstant(b->second, st.child(st.child(block, 0), 0), 0, &sized, &v, &over) || sized || serials.empty())
-            return no + "a return the typed tree folds to no constant";
-        *node = st.child(st.child(block, 0), 0);
-        return std::string();
-    }
-    if (size >= 8 && !t->isBool() && !t->isSigned(p_.target_) && v < 0) return no + "an unsigned value past long long's";
-    if (t->isBool() || size >= 8) {
-        *out = t->isBool() ? (v != 0 ? 1 : 0) : v;
-        return std::string();
-    }
-    const unsigned long long mask = (1ULL << (size * 8)) - 1;
-    unsigned long long u = static_cast<unsigned long long>(v) & mask;
-    if (t->isSigned(p_.target_) && (u >> (size * 8 - 1)) != 0) u |= ~mask;
-    *out = static_cast<long long>(u);
+    if (!p_.constant_.foldOver(typer.tree(), id, &v, &whyNot, &shape) || (shape.named && (shape.enums || r->unqualified()->isEnumeration())))
+        return no + "a return the typed tree folds to no constant";
+    *node = st.child(st.child(block, 0), 0);
+    *returned = r->unqualified();
     return std::string();
 }
 

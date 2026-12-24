@@ -73,7 +73,7 @@ bool Constexpr::enterConstexprCall(const Call &c, const ConstexprFn **out,
     if (it == constexprFns_.end() && instantiateForConstant(c.symbol(), false)) it = constexprFns_.find(c.symbol());
     if (it == constexprFns_.end()) return false;
     const ConstexprFn &fn = it->second;
-    if ((fn.value == nullptr && !fn.made) || c.args().size() != fn.slots.size())
+    if ((fn.value == nullptr && !fn.madeNode.valid()) || c.args().size() != fn.slots.size())
         return false;
 
     // A recursion that does not end is a compiler that does not either.
@@ -166,7 +166,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         const ConstexprFn *fn = nullptr;
         if (!enterConstexprCall(*c, &fn, pos)) return false;
         long long result = 0;
-        const bool ok = fn->made ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &result) : fold(*fn->value, &result, pos);
+        const bool ok = fn->value == nullptr ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &result) : fold(*fn->value, &result, pos);
         constexprFrames_.pop_back();
         if (!ok) return false;
         *out = result;
@@ -301,7 +301,9 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
     const std::string &op = st.text(n.syntax);
     const Type *type = n.type;
     if (type == nullptr) { *why = "untyped"; return false; }
-    if (!constexprFrames_.empty()) { *why = "inside a constexpr call"; return false; }
+    if (typedFrame_ == nullptr && !constexprFrames_.empty()) { *why = "inside a constexpr call"; return false; }
+    const bool shape = typedFrame_ != nullptr && typedFrame_->slots == nullptr;
+    if (typedFrame_ != nullptr && type->isEnumeration()) typedFrame_->enums = true;
     const Type *a = n.count > 0 ? t.node(t.child(id, 0)).type : nullptr;
     const Type *b = n.count > 1 ? t.node(t.child(id, 1)).type : nullptr;
     long long l = 0, r = 0;
@@ -318,6 +320,19 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (n.folded.has) { *out = n.folded.value; return true; }     // R3 3R-d: another class's static, its value under a binding
         const Resolution &res = t.resolution(id);
         if (res.what == Resolution::Enumerator) { *out = res.value; return true; }
+        if (typedFrame_ != nullptr && res.what == Resolution::Local) {     // a made member's parameter: its slot in the call's frame
+            const Type *declared = p_.types_.type(res.type);
+            typedFrame_->named = true;
+            *why = "a parameter that is no integer by value";
+            if (!integral(type) || (declared != nullptr && declared->isReference())) return false;
+            if (shape) { *out = 1; return true; }
+            const std::map<int, int>::const_iterator k = typedFrame_->params->find(res.serial);
+            if (k == typedFrame_->params->end() || static_cast<std::size_t>(k->second) >= typedFrame_->slots->size()) return false;
+            const ConstexprSlot &slot = (*typedFrame_->slots)[static_cast<std::size_t>(k->second)];
+            if (slot.floating || slot.pointer || slot.obj != nullptr) return false;
+            *out = slot.i;
+            return true;
+        }
         if (res.what == Resolution::Local) {
             const Local *loc = p_.lookup_.findLocal(op);
             if (loc == nullptr || !loc->isConstantValue) return false;
@@ -345,6 +360,7 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         return fold(t, t.child(id, 1), out, why);
     case syntax::Kind::Conditional: {
         if (!fold(t, t.child(id, 0), &l, why)) return false;
+        if (shape && (!fold(t, t.child(id, 1), &r, why) || !fold(t, t.child(id, 2), &r, why))) return false;
         const TypedId arm = t.child(id, l ? 1 : 2);
         if (!fold(t, arm, out, why)) return false;
         if (t.node(arm).type != type && integral(type)) *out = narrowTo(*out, type);
@@ -375,7 +391,7 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (!integral(a) || !integral(b)) { *why = "an operand not of integer type"; return false; }
         if (op == "&&" || op == "||") {
             if (!fold(t, t.child(id, 0), &l, why)) return false;
-            if ((op == "&&") != (l != 0)) { *out = l != 0; return true; }
+            if (!shape && (op == "&&") != (l != 0)) { *out = l != 0; return true; }
             if (!fold(t, t.child(id, 1), &r, why)) return false;
             *out = r != 0;
             return true;
@@ -404,6 +420,12 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         *why = syntax::kindName(kind);
         return false;
     }
+}
+
+bool Constexpr::foldOver(const TypedTree &t, TypedId id, long long *out, const char **why, TypedFrame *frame) const {
+    struct Held { TypedFrame *&at, *was; ~Held() { at = was; } } held = { typedFrame_, typedFrame_ };
+    typedFrame_ = frame;
+    return fold(t, id, out, why);
 }
 
 void Constexpr::checkFold(syntax::NodeId s, bool ok, long long value, const Type *asked) const {
@@ -681,7 +703,7 @@ bool Constexpr::foldObject(const Expr &e, ConstObject *out, std::size_t pos) con
     if (const Call *c = dynamic_cast<const Call *>(&e)) {
         const ConstexprFn *fn = nullptr;
         if (enterConstexprCall(*c, &fn, pos)) {
-            ok = !fn->made && foldObject(*fn->value, out, pos);
+            ok = fn->value != nullptr && foldObject(*fn->value, out, pos);
             constexprFrames_.pop_back();
         }
     } else if (const Cast *c = dynamic_cast<const Cast *>(&e)) {
@@ -1056,9 +1078,9 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         if (!enterConstexprCall(*c, &fn, it == constexprFns_.end() ? 0 : it->second.pos))
             return false;
         long long whole = 0;
-        const bool ok = fn->made ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &whole)
-                                 : foldDouble(*fn->value, target, out, past53, x87Rounded);
-        if (ok && fn->made) *out = static_cast<long double>(whole);
+        const bool ok = fn->value == nullptr ? p_.tmpl_.madeCall(*fn, constexprFrames_.back(), &whole)
+                                             : foldDouble(*fn->value, target, out, past53, x87Rounded);
+        if (ok && fn->value == nullptr) *out = static_cast<long double>(whole);
         constexprFrames_.pop_back();
         return ok;
     }

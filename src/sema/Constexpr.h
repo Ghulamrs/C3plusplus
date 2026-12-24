@@ -75,6 +75,10 @@ public:
     };
     // fold's cases over a typed expression (M6d S6, C2); false with `*why` set where this lane does not reach the case.
     bool fold(const TypedTree &t, TypedId id, long long *out, const char **why) const;
+    // cx-m87x: a made constexpr member's call - each parameter's serial to its slot in `slots`. slots null: the shape is asked,
+    // a parameter worth 1 and every arm walked; `named` and `enums` say what the walk met.
+    struct TypedFrame { const std::map<int, int> *params; const std::vector<ConstexprSlot> *slots; bool named, enums; };
+    bool foldOver(const TypedTree &t, TypedId id, long long *out, const char **why, TypedFrame *frame) const;
     // foldDouble's over a typed expression (3R-d, eighth lane): its own reader, foldDouble's arithmetic.
     bool foldFloating(const TypedTree &t, TypedId id, long double *out, bool *past53, bool *x87Rounded, const char **why) const;
     bool foldObject(const TypedTree &t, TypedId id, ConstObject *out, const char **why) const;     // a typed `T(a, b)` (ninth lane)
@@ -97,6 +101,7 @@ private:
     mutable std::vector<std::vector<ConstexprSlot> > constexprFrames_;
     mutable int foldDepth_ = 0, foldAgreed_ = 0, foldDiffer_ = 0;
     mutable bool standIn_ = false, faultsRun_ = false;
+    mutable TypedFrame *typedFrame_ = nullptr;     // foldOver's, while it folds
     mutable std::map<std::string, int> foldNotReached_;
     mutable std::string foldDiffers_;
 };

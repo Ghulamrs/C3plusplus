@@ -208,10 +208,8 @@ public:
     std::string defaultFailure_;     // 4c: the kernel's answer that the default does not substitute, in the replay's words
     mutable std::map<std::string, long> defaultReport_;
     void countAhead(const std::string &tag, bool constructor, bool made);     // constexpr-ahead, by whether its class was made; made: a member body
-    // R5: empty = made, `out` its constant; cx-m87x: or `node` its return's operand over int parameters, folded at each call
-    std::string constexprMade(const PendingBody &body, const std::string &symbol, long long *out, syntax::NodeId *node) const;
-    // cx-m87x: madeConstant over parameters. frame null: the shape alone is asked, each parameter's serial into `serials`.
-    struct MadeOver { std::set<int> *serials; const std::map<int, int> *params; const std::vector<ConstexprSlot> *frame; };
+    // R5, cx-m87x: empty = made, `node` its return's operand, which madeCall folds at each call and converts to `returned`
+    std::string constexprMade(const PendingBody &body, const std::string &symbol, syntax::NodeId *node, const Type **returned) const;
     bool madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out) const;
     void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;
@@ -775,7 +773,6 @@ public:
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
     bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out);
-    bool madeConstant(const Bound &b, syntax::NodeId id, int depth, bool *sized, long long *out, const MadeOver *over) const;     // R5: foldUnder's over constantOf
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag
     // While the function door asks a body's shape: its binding, and each id the id step made over it at first need (R1, m8r1k).
     struct Needing { const Substituted *s; std::vector<std::pair<const Type *, const Type *> > made; };

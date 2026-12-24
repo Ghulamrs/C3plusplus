@@ -550,11 +550,11 @@ struct ConstexprFn {
     const Expr *value = nullptr;   // owned by the Function in the Program
     std::vector<int> slots;        // parameter frame slots, in order
     std::size_t pos = 0;
-    bool made = false;             // R5 (m8r5k8): made from its read, `value` null - the return's constant, folded on the typed tree
-    long long madeValue = 0;
-    // cx-m87x: a made return over its int parameters - the read's operand, its Bound's symbol, each parameter's serial to its slot.
+    // R5 (m8r5k8), cx-m87x: made from its read, `value` null - the read's return operand, its Bound's symbol, the return
+    // type, and each parameter's serial to its slot; the typed fold gives each call's value (Templates::madeCall).
     syntax::NodeId madeNode;
     std::string madeBound;
+    const Type *madeType = nullptr;
     std::map<int, int> madeParams;
 };
 
