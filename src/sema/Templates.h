@@ -453,9 +453,7 @@ public:
     std::string boundReturn(syntax::NodeId operand, const Substituted &s, bool classBound,
                             syntax::NodeId ret = syntax::NodeId());     // R5-f: `return e;` over a bound class
     const Type *bodyReturns_ = nullptr;     // the return type, under the binding, of the body substShape is asked of (R5-f)
-    // R5-f (m8r5f4): a copied return's constructor and its type, `T *` first, by the `return` node; the read's frame it asks.
-    std::map<std::uint32_t, std::pair<std::string, const Type *> > *returnsHeld_ = nullptr;
-    const std::vector<FrameEvent> *returnFrames_ = nullptr;
+    const std::vector<FrameEvent> *returnFrames_ = nullptr;     // R5-f (m8r5f4): the read's frame a copied return asks
     std::size_t bodyOpen_ = static_cast<std::size_t>(-1);     // the function door's body `{` while its walk runs, else -1
     const Type *readReturns_ = nullptr;     // that body's return type as the read declared it, before the binding
     std::string returnsCopied(syntax::NodeId body, const Substituted &s, std::vector<std::uint32_t> *operators);     // the function door's: why a by-value class replays
@@ -509,7 +507,8 @@ public:
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *arrowsHeld_ = nullptr;     // the function door's Bound::arrows
     std::map<std::uint32_t, std::pair<long long, const Type *> > *enumeratorsHeld_ = nullptr;     // and its Bound::enumerators
     std::map<std::uint32_t, const Type *> *plainsHeld_ = nullptr;     // and its Bound::plains
-    Copies *copiesHeld_ = nullptr;     // and its Bound::copies
+    Copies *initsHeld_ = nullptr;     // and its Bound::inits
+    static bool itself(const std::pair<std::size_t, const Type *> &i) { return i.first == static_cast<std::size_t>(-1); }     // no constructor: elided
     bool plainTemporaryClass(const Type *cls) const;     // `C()` its zeroed bytes, the parser's plain temporary
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *convertsHeld_ = nullptr;     // m8r5k29: the function door's Bound::converts
     std::unordered_map<std::uint32_t, const Type *> operandTypes_;     // `s[j].label == t`: an operand typed after the walk
@@ -749,15 +748,15 @@ public:
     struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
-                   Copies copies;     // a member call's class temporary passed by value: the constructor that copies it, by the argument's node
+                   // cx-m87z: how an object of class type is initialised, by node - its constructor and class: an argument by value's
+                   // temporary, a `return e;`'s copy or move (form 4); no constructor, the object itself (itself()): a `return` built in
+                   // the caller's object (forms 1-3, m8r5k46) and the `var` of the local it names ([class.copy]/31).
+                   Copies inits;
                    std::vector<std::size_t> shapeUses;     // what substShape itself marked used (an exception object's copy, a temporary's destructor)
-                   std::map<std::uint32_t, std::pair<std::string, const Type *> > returns;     // R5-f: returnsHeld_'s
                    std::map<std::uint32_t, Type::StaticMember> statics;     // m8r5e14: a static member of its own class, the made class's
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts;     // m8r5k29: a cast's class operand's conversion
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > arrows;     // `it->m`: the operand's operator->
                    std::map<std::uint32_t, std::pair<long long, const Type *> > enumerators;     // `T::e`: an enumerator of the bound class
-                   std::set<std::uint32_t> inPlace;     // m8r5k46: `return f(...);` the read recorded no form for - buildReturned's form 2
-                   std::set<std::uint32_t> named;     // the `var` of a local `return r;` names, built in the caller's object ([class.copy]/31)
                    std::map<std::uint32_t, std::size_t> addresses;     // `&C<T>::f`: the static member function named, by the name and its `&`
                    std::map<std::uint32_t, const Type *> plains;     // `C<T>()` of a class no constructor builds, by the call and its callee
                    std::map<std::uint32_t, Applied> applied;     // `o.*p` and its call, by node (memberPointersApplied)
