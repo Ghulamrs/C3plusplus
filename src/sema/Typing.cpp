@@ -865,6 +865,9 @@ bool Typer::boundWorth(const Parser &p, const std::string &binding, const DepExp
         if (!of.valid() || !p.types_.type(of)->isComplete()) return false;
         return out = p.types_.type(of)->size(p.target_), true;
     }
+    // cx-m87ao: `const int k = sizeof(T)`, the local's worth as the parser casts it: its operand's value in that integer type ([conv.integral])
+    if ((e.op == DepExpr::StaticCast || e.op == DepExpr::Cast) && e.kids.size() == 1 && e.type != nullptr && e.type->isInteger() && !p.dependentType(e.type))
+        return boundWorth(p, binding, *e.kids[0], out) && (out = p.constant_.narrowTo(out, e.type), true);
     if (e.op != DepExpr::Operator || e.kids.empty() || e.kids.size() > 3) return false;
     std::vector<long long> v(3, 0);
     for (std::size_t k = 0; k < e.kids.size(); k++)
