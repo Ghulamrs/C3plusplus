@@ -25,3 +25,4 @@ g3-d39c126f-min-1 | the same results; one mode emits an unwind table for a funct
 g3-de932c6b-min-1 | older than R5: refused in the default mode only
 library-cppparse-pieces | at -O2 only: the same functions, optimized apart
 template-id-qualified-and-deduced | at -O2 only: the same functions, optimized apart - a member template's trial goes through the SFINAE door (2ec7f81a), so its body is emitted after main and the inliner takes the functions in another order
+template-subst-valueinit-class | discard<Tracked>, `T();`: the same calls in the same order; the replay lays one slot more and an unwind table with no landing pad in it, the made body neither, as clang
