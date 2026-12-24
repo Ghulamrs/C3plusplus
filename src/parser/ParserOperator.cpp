@@ -1277,9 +1277,7 @@ ExprPtr Parser::assignValue(ExprPtr n, ExprPtr value, std::size_t pos, bool *byt
         if (ExprPtr made = userConversion(to->unqualified(), value, pos)) value = std::move(made);
     checkAssignable(*value, to, pos, "the left of '='");
 
-    // **A class with a copy assignment of its own is assigned by calling it**,
-    // not by moving its bytes - the one for the value's category, an lvalue
-    // taking `const T &` and an xvalue or prvalue `T &&` (review A22).
+    // A class with an assignment operator of its own is assigned by calling it: `const T &` for an lvalue, else `T &&` (review A22).
     if (const Signature *op = copyAssignFor(to->unqualified(), !isLvalue(*value) && !value->type()->isConst())) {     // a const prvalue is copied
         // [class.access]/4: the operator= the assignment chose is checked where the assignment stands.
         if (op->access != Access::Public && !insideAccessOf(to->unqualified(), op->access) && !isFriendOf(to->unqualified()))
