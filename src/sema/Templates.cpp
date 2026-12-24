@@ -1870,8 +1870,6 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         } else if (calls != nullptr && st.node(a).kind == syntax::Kind::Conditional && st.node(a).count == 3) {
             const std::string why = conditionalArgument(a, s, *calls, &t);
             if (!why.empty()) return why;
-        } else if (thisClass(a, s) != nullptr) {
-            t = p_.types_.pointerTo(thisClass(a, s));     // [expr.prim.this]: a prvalue, cv as the member function's
         } else if (temporaries && classCastTarget(a, s) != nullptr) {
             t = classCastTarget(a, s);     // R5: `C(e)`, a class prvalue its converting constructor builds (classCastTemporary)
         } else if (st.node(a).kind == syntax::Kind::New && p_.newFacts_.count(a.v) != 0 && p_.newFacts_.at(a.v).made != nullptr &&
