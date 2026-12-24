@@ -123,34 +123,43 @@ TypedId Typer::node(syntax::NodeId id) {
     if (declared.valid()) type = p_.types_.type(declared);
     if (scoped) scopes_.pop_back();
     const TypedId made = tree_.add(id, type, kids, decl);
-    if (isExpression(n.kind) || n.kind == syntax::Kind::Name) tree_.setCategory(made, category(id, type != nullptr, kids));
     record(id, made);
+    // A cast's category is its record's (setCast); any other expression's is asked once its own record is on the node.
+    if ((isExpression(n.kind) || n.kind == syntax::Kind::Name) && tree_.node(made).category == ValueCategory::Unknown)
+        tree_.setCategory(made, category(id, made, kids));
     return made;
 }
 
-// [basic.lval]: the category of an expression by its form and its parts', a built-in operator's alone - an operand of a class
-// or an enumeration (an operator function may answer), a call under a binding and whatever is not listed are Unknown.
-ValueCategory Typer::category(syntax::NodeId id, bool typed, const std::vector<TypedId> &kids) const {
+// [basic.lval]: the category of a typed expression. A call or an operator function's by what the function on the node's
+// record returns - under a binding the one the instantiation chose; else the built-in form's, by its parts. A dependent
+// operand, a class arm of `?:` and whatever is not listed are Unknown.
+ValueCategory Typer::category(syntax::NodeId id, TypedId made, const std::vector<TypedId> &kids) const {
     static const std::string prvalues = " + - * / % << >> < > <= >= == != & | ^ && || ";
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Kind k = st.node(id).kind;
     const std::string &op = st.text(id);
-    if (!typed) return ValueCategory::Unknown;
-    // Each part's type, no reference or cv: `plain` where it is typed and no class, enumeration or dependent type.
-    std::vector<bool> plain, pointer, array, none;
+    const Resolution &rec = tree_.resolution(made);
+    if (tree_.node(made).type == nullptr) return ValueCategory::Unknown;
+    if (rec.what == Resolution::Temporary) return ValueCategory::Prvalue;     // a class temporary its constructor builds
+    if (rec.what == Resolution::Call && k != syntax::Kind::Name) {     // [expr.call]/10, [over.match.oper]/2
+        if (!rec.type.valid() || !p_.types_.type(rec.type)->isFunction() || p_.dependentType(p_.types_.type(rec.type))) return ValueCategory::Unknown;
+        const Type &ret = *p_.types_.type(rec.type)->returns();
+        return !ret.isReference() ? ValueCategory::Prvalue
+             : !ret.isRValueReference() || ret.referent()->isFunction() ? ValueCategory::Lvalue : ValueCategory::Xvalue;
+    }
+    // Each part's type, no reference or cv: `plain` where it is typed and not dependent - an operator typed with no record is built in.
+    std::vector<bool> plain, pointer, array, arm;
     std::vector<ValueCategory> of;
     for (std::size_t i = 0; i < kids.size(); i++) {
         const TypedNode &part = tree_.node(kids[i]);
         const TypeId b = part.type == nullptr ? TypeId() : TypeTable::id((part.type->isReference() ? part.type->referent() : part.type)->unqualified());
-        plain.push_back(b.valid() && !p_.dependentType(p_.types_.type(b)) && !p_.types_.type(b)->isStructOrUnion() && !p_.types_.type(b)->isEnumeration());
+        plain.push_back(b.valid() && !p_.dependentType(p_.types_.type(b)));
         pointer.push_back(plain.back() && p_.types_.type(b)->isPointer());
         array.push_back(plain.back() && p_.types_.type(b)->isArray());
-        none.push_back(plain.back() && p_.types_.type(b)->isVoid());
+        arm.push_back(plain.back() && !p_.types_.type(b)->isStructOrUnion() && !p_.types_.type(b)->isVoid());
         of.push_back(part.category);
     }
     const bool one = plain.size() == 1 && plain[0], two = plain.size() == 2 && plain[0] && plain[1];
-    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-    const bool recorded = r != p_.resolutions_.end();
     if (k == syntax::Kind::IntLit || k == syntax::Kind::FloatLit || k == syntax::Kind::CharLit || k == syntax::Kind::This ||
         k == syntax::Kind::New || k == syntax::Kind::Lambda)
         return ValueCategory::Prvalue;
@@ -159,11 +168,9 @@ ValueCategory Typer::category(syntax::NodeId id, bool typed, const std::vector<T
     if (k == syntax::Kind::StringLit) return ValueCategory::Lvalue;     // [expr.prim.literal]/1
     if (k == syntax::Kind::Paren && kids.size() == 1) return of[0];     // [expr.prim.paren]
     if (k == syntax::Kind::Comma) return two ? of[1] : ValueCategory::Unknown;     // [expr.comma]/1
-    if (k == syntax::Kind::Name && recorded) {     // [expr.prim.id]: a variable or a data member an lvalue, an enumerator a prvalue
-        const Parser::Resolved::What w = r->second.what;
-        return w == Parser::Resolved::Local || w == Parser::Resolved::Global || w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember
-               ? ValueCategory::Lvalue : w == Parser::Resolved::Enumerator ? ValueCategory::Prvalue : ValueCategory::Unknown;
-    }
+    if (k == syntax::Kind::Name)     // [expr.prim.id]: a variable or a data member an lvalue, an enumerator a prvalue
+        return rec.what == Resolution::Local || rec.what == Resolution::Global || rec.what == Resolution::Member || rec.what == Resolution::StaticMember
+               ? ValueCategory::Lvalue : rec.what == Resolution::Enumerator ? ValueCategory::Prvalue : ValueCategory::Unknown;
     if (one && k == syntax::Kind::Unary) {     // [expr.unary.op]/1, [expr.pre.incr]/1
         if (op == "*") return pointer[0] ? ValueCategory::Lvalue : ValueCategory::Unknown;
         if (op == "++" || op == "--") return ValueCategory::Lvalue;
@@ -174,14 +181,15 @@ ValueCategory Typer::category(syntax::NodeId id, bool typed, const std::vector<T
     if (two && k == syntax::Kind::Assign) return ValueCategory::Lvalue;     // [expr.ass]/1
     if (two && k == syntax::Kind::Subscript)     // [expr.sub]/1: `*(p + i)`; an array's element where the array is an lvalue
         return pointer[0] || pointer[1] || (array[0] && of[0] == ValueCategory::Lvalue) ? ValueCategory::Lvalue : ValueCategory::Unknown;
-    if (recorded && kids.size() == 1 && k == syntax::Kind::Member) {     // [expr.ref]/4
-        if (r->second.what == Parser::Resolved::StaticMember) return ValueCategory::Lvalue;
-        if (r->second.what != Parser::Resolved::Member || r->second.type == nullptr) return ValueCategory::Unknown;
-        if (op.compare(0, 2, "->") == 0) return pointer[0] ? ValueCategory::Lvalue : ValueCategory::Unknown;
-        if (op.compare(0, 1, ".") != 0 || of[0] == ValueCategory::Unknown || p_.dependentType(r->second.type)) return ValueCategory::Unknown;
-        return of[0] == ValueCategory::Lvalue || r->second.type->isReference() ? ValueCategory::Lvalue : ValueCategory::Xvalue;
+    if (kids.size() == 1 && k == syntax::Kind::Member) {     // [expr.ref]/4; `p->m` is `(*p).m`, an operator->'s pointer too
+        if (rec.what == Resolution::StaticMember) return ValueCategory::Lvalue;
+        if (rec.what == Resolution::Enumerator) return ValueCategory::Prvalue;
+        if (rec.what != Resolution::Member || !rec.type.valid()) return ValueCategory::Unknown;
+        if (op.compare(0, 2, "->") == 0 || of[0] == ValueCategory::Lvalue) return ValueCategory::Lvalue;
+        if (op.compare(0, 1, ".") != 0 || of[0] == ValueCategory::Unknown || p_.dependentType(p_.types_.type(rec.type))) return ValueCategory::Unknown;
+        return p_.types_.type(rec.type)->isReference() ? ValueCategory::Lvalue : ValueCategory::Xvalue;
     }
-    if (kids.size() == 3 && plain[1] && plain[2] && !none[1] && !none[2] && k == syntax::Kind::Conditional) {
+    if (kids.size() == 3 && arm[1] && arm[2] && k == syntax::Kind::Conditional) {
         // [expr.cond]/4-6: two glvalues of one type and category are that; a prvalue beside a prvalue or an lvalue a prvalue
         const bool same = tree_.node(kids[1]).type == tree_.node(kids[2]).type;
         if (of[1] == of[2] && of[1] != ValueCategory::Prvalue) return same ? of[1] : ValueCategory::Unknown;
@@ -190,12 +198,6 @@ ValueCategory Typer::category(syntax::NodeId id, bool typed, const std::vector<T
         return prvalue && (glvalue || of[1] == of[2]) ? ValueCategory::Prvalue : ValueCategory::Unknown;
     }
     if (k == syntax::Kind::Cast && kids.empty()) return ValueCategory::Prvalue;     // `T()`: [expr.type.conv]/2
-    if (k == syntax::Kind::Call && binding_.empty() && recorded && r->second.what == Parser::Resolved::Call && r->second.type != nullptr &&
-        r->second.type->isFunction() && !p_.dependentType(r->second.type)) {     // [expr.call]/10: by what the function returns
-        const Type &ret = *r->second.type->returns();
-        return !ret.isReference() ? ValueCategory::Prvalue
-             : !ret.isRValueReference() || ret.referent()->isFunction() ? ValueCategory::Lvalue : ValueCategory::Xvalue;
-    }
     return ValueCategory::Unknown;
 }
 
