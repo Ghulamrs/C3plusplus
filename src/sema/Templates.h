@@ -827,10 +827,10 @@ public:
                             std::vector<const Type *> *wanted = nullptr);
     int laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
     std::vector<Type::BaseSpec> basesUnder(const Type *read, const Substituted &s, BasesLaid *bases, const std::string &seed = std::string()) const;
-    std::string vtableHeld(const std::string &readTag, const std::string &tag, const std::map<std::string, std::string> &symbols,
-                           const std::map<std::size_t, std::string> &over) const;
+    std::string vtableHeld(const std::vector<VSlot> &mine, const std::string &tag, const std::map<std::string, std::string> &symbols) const;
     std::string tableWhy(std::size_t start, const Type *read, const Type *base, const Substituted &s) const;
-    std::size_t overriddenBy(const Signature &f, const Type *base) const;
+    void claimSlot(const Signature &a, const Signature &f, const std::string &readTag, const std::string &tag, std::size_t ownFrom,
+                   std::vector<VSlot> *slots) const;
     static const Type *tableBase(const std::vector<Type::BaseSpec> &bases);
     std::vector<const VSlot *> virtualsNamed(const Type *base, const std::string &name) const;
     bool overParameterTypes(const Type *t) const;
