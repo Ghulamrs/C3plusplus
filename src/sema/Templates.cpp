@@ -12366,6 +12366,15 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
         std::vector<const Type *> wanted;
         const std::string first = classBefore(start, useParams, useBinding, &s, &wanted);
         met = first.compare(0, 18, "made from the read") != 0 ? first : fromReadWhyNot(start);
+        if (met.empty() && !wanted.empty()) {     // its tag declared before its ids are made, as the replay's head declares it: one may name it back
+            Type *named = p_.types_.structType(readClass_.at(start)->kind(), tag);
+            if (!named->isSpecialization()) {
+                named->setSpecialization(decl.name, args);
+                named->setTemplateNamespace(decl.ns);
+                named->noteClassKey(decl.classKey);
+            }
+            p_.lookup_.declareTypeName(tag, named);
+        }
         for (std::size_t k = 0; met.empty() && k < wanted.size(); k++) {
             const Substitution m = substitute(s, wanted[k], At{pos});
             if (m.carried()) s.from.push_back(wanted[k]), s.to.push_back(m.type);     // an id's argument, as the next one reads it
@@ -12494,6 +12503,20 @@ bool Templates::readId(const Type *e, std::string *name, std::vector<TemplateArg
     if (name != nullptr) *name = e->isSpecialization() ? e->templateName() : k->second.name;
     if (args != nullptr) *args = e->isSpecialization() ? e->templateArgs() : k->second.args;
     return true;
+}
+
+// The classes a type names under its pointers, references, arrays and function types, each once, in the order written.
+static void classesNamed(const Type *t, std::vector<const Type *> *out) {
+    t = t->unqualified();
+    if (t->isPointer() || t->isArray()) classesNamed(t->pointee(), out);
+    else if (t->isReference()) classesNamed(t->referent(), out);
+    else if (t->isMemberPointer()) {
+        if (t->enclosing() != nullptr) classesNamed(t->enclosing(), out);
+        classesNamed(t->pointee(), out);
+    } else if (t->isFunction()) {
+        classesNamed(t->returns(), out);
+        for (const Type *p : t->params()) classesNamed(p, out);
+    } else if (t->isStructOrUnion() && std::find(out->begin(), out->end(), t) == out->end()) out->push_back(t);
 }
 
 // Slice 3s: readId's, a template template parameter's stand-in `$TT<i>` named as the template `s` binds to it (as `templates_[C]`).
@@ -12998,6 +13021,20 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             wanted->push_back(u);
             continue;
         }
+        std::vector<const Type *> under;     // cx-mend11: `Tree<Pair<V, K> > *back_`, `void (*f)(A<T> *)`: the ids the member's type names
+        if (!over) classesNamed(e, &under);
+        for (const Type *w : under) {
+            if (ownEnum(w) || (readIds_.count(w) == 0 && !overParameters(w->tag()))) continue;     // readStands's, or the program's own
+            if (wanted != nullptr && std::find(wanted->begin(), wanted->end(), w) != wanted->end()) continue;
+            argsCarried(s, w, read, early);
+            const Type *had = w != read && readId(w, nullptr, nullptr) ? carriedId(*s, w, early) : nullptr;
+            std::vector<TemplateArg> with;
+            if (had != nullptr) s->from.push_back(w), s->to.push_back(had);
+            else if (wanted != nullptr && w != read && readId(w, nullptr, nullptr) && earlyArgs(*s, w, read, &name, &with, false, wanted, false, true))
+                dataAt.push_back(memberAt(m.name)), wanted->push_back(w);
+            else return "replayed: a data member naming, under a pointer, a class the read named over its parameters";
+        }
+        if (!under.empty()) t = dataUnder(*s, m);
         if (e->unqualified()->isEnumeration() && overParameters(e->unqualified()->tag()))
             return "replayed: a data member of a member enumeration the read named over its parameters";
         if (!t->isComplete()) return "replayed: a data member of an incomplete type";
