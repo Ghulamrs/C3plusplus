@@ -1820,25 +1820,35 @@ bool Driver::health(const std::string &input, std::vector<sema::HealthFinding> &
 bool Driver::compile(const Job &job) {
     const bool subst = templateSubst_ || std::getenv("CXX1_TEMPLATE_SUBST") != nullptr;
     if (!subst || checkTemplates_ || checkFold_ || dumpSyntax_)    // these report the making itself, before the lowering
-        return compileOnce(job, std::set<std::string>(), false, nullptr);
+        return compileOnce(job, std::set<std::string>(), false, nullptr, std::string());
     std::set<std::string> replayed;
+    std::string net, why;     // for the census: each body the lowering refused, and what the last trial met
     for (int round = 0; round < 4; round++) {
         Trial trial;
         bool ok = false;
         try {
-            ok = compileOnce(job, replayed, false, &trial);
+            ok = compileOnce(job, replayed, false, &trial, net);
         } catch (const CompileFailed &) {
             if (trial.settled) throw;
             trial.other = true;
         }
         if (ok || trial.settled) return ok;
+        const std::size_t error = trial.err.find(": error: ");     // past the census's own line
+        why = error == std::string::npos ? std::string() : trial.err.substr(error + 2, trial.err.find('\n', error) - error - 2);
+        for (const std::string &o : trial.outside) net += "-check=templates unit: the lowering refused a body: " + o + "\n";
         if (trial.other || trial.outsideMade.empty()) break;
         replayed.insert(trial.outsideMade.begin(), trial.outsideMade.end());
     }
-    return compileOnce(job, std::set<std::string>(), true, nullptr);
+    net += "-check=templates unit: replayed whole, its trial under -templates=subst failed" + (why.empty() ? why : ": " + why) + "\n";
+    try {
+        return compileOnce(job, std::set<std::string>(), true, nullptr, net);
+    } catch (const CompileFailed &) {     // ill-formed in the default mode too: the census keeps what the trial said of it
+        if (std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) std::printf("-check=templates unit: refused in both modes, its trial by: %s\n", why.c_str());
+        throw;
+    }
 }
 
-bool Driver::compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial) {
+bool Driver::compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial, const std::string &net) {
     using Clock = std::chrono::steady_clock;
     auto ms = [](Clock::time_point a, Clock::time_point b) {
         return std::chrono::duration<double, std::milli>(b - a).count();
@@ -1912,12 +1922,12 @@ bool Driver::compileOnce(const Job &job, const std::set<std::string> &replayed, 
         const std::string report = lowerSsa(src, parser, program, types, target, program.module, checkSsa_, level, !debug_, dumpSsa_,
                                             dumpSsaAfter_, dumped, failures, outside, refused);
         if (checkTemplates_ || std::getenv("CXX1_TEMPLATE_CENSUS") != nullptr) {      // the env: bodies built with no replay
-            std::string built = parser.templatesBuiltReport();
-            if (whole) built += "-check=templates unit: replayed whole, its trial under -templates=subst failed\n";
+            const std::string built = parser.templatesBuiltReport() + net;
             if (trial != nullptr) trial->out += built;
             else std::fwrite(built.data(), 1, built.size(), stdout);
         }
         if (trial != nullptr && (selects || c6x) && !outside.empty()) {
+            trial->outside = outside;
             for (const std::string &symbol : refused)
                 if (parser.madeFromRead(symbol)) trial->outsideMade.insert(symbol);
                 else trial->other = true;
