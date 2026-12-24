@@ -5375,6 +5375,23 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     return std::string();
 }
 
+// [dcl.enum]/10, [conv.ptr]: a variable's initialiser or an assignment over the read's own local enumeration takes that type alone.
+bool Templates::localEnumTaken(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                               const std::map<std::uint32_t, const Type *> &members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool var = st.node(id).kind == syntax::Kind::Var;
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(id.v);
+    bool lvalue = false;
+    const Type *to = !var ? armUnder(st.child(id, 0), s, calls, members, &lvalue) : v != p_.declaredTypes_.end() ? v->second : nullptr;
+    const Type *leaf = to;
+    while (leaf != nullptr && (leaf->isPointer() || leaf->isArray() || leaf->isReference())) leaf = leaf->isReference() ? leaf->referent() : leaf->pointee();
+    if (leaf == nullptr || !leaf->unqualified()->isEnumeration() || !Parser::underRead(leaf->unqualified()->tag())) return true;
+    if (var ? st.node(id).count != 1 : st.node(id).count != 2 || st.text(id) != "=") return false;
+    const Type *from = armUnder(st.child(id, var ? 0 : 1), s, calls, members, &lvalue);
+    if (to->isReference()) return lvalue && from == to->referent();
+    return from != nullptr && from->unqualified() == to->unqualified();
+}
+
 // [expr.rel], [expr.eq]: whether binary `arm` compares an `a` with a `b` with no conversion but the arithmetic ones, a null
 // pointer's or `void *`'s; pointers up and down a hierarchy are left to the replay.
 static bool comparable(const syntax::Tree &st, syntax::NodeId arm, const Type *a, const Type *b) {
@@ -5906,6 +5923,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty())
             return "a static local, its object the read's under the pattern's name, which the replay defines under its own";     // [stmt.dcl]/4
+        if (n.count != 0 && (n.kind == Kind::Var || n.kind == Kind::Assign) && !localEnumTaken(id, s, *calls, *members))
+            return "a local enumeration of the read given a value the typed tree does not type as its own";
         if (appliedHeld_ != nullptr && appliedHeld_->count(id.v) != 0) continue;     // its operands walked as any value
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
@@ -6615,9 +6634,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (n.kind == Kind::Var && declared != nullptr && ((p_.dependentType(declared) && autoVarType(id, s, false) == nullptr) ||     // a member pointer `substituted` keeps as written
             (declared->unqualified()->isMemberPointer() && p_.dependentType(declared->unqualified()->pointee()))))
             return "a 'var' declared with a type the binding does not carry";
-        // The read's own local enumeration (`$read$f::E`) is no instance's: the replay declares its own ([basic.scope.block]).
-        if (n.kind == Kind::Var && declared != nullptr && declared->unqualified()->isEnumeration() && Parser::underRead(declared->unqualified()->tag()))
-            return "a 'var' of the read's own local enumeration, which the replay declares anew";
     }
     std::sort(scoped.begin(), scoped.end());     // an argument's call before the call it is passed to, as requestAll orders
     for (std::size_t q = 0; q < scoped.size(); q++) {
