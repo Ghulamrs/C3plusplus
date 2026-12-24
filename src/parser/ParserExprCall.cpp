@@ -910,26 +910,11 @@ ExprPtr Parser::memberCallWith(ExprPtr object, const Type *cls,
     // **A qualified call is never dispatched** - [expr.call]/1 - which is the
     // whole reason an override writes `Base::f(...)` to reach what it replaced.
     if (sig.isVirtual && forceOwner == nullptr) {
-        int index = -1;
-        const std::vector<VSlot> &slots = classes_.vtables_[plain->tag()];
-        for (std::size_t i = 0; i < slots.size(); i++) {
-            if (classes_.overrides(slots[i], name, sig.params, sig.constThis, sig.refThis)) {
-                index = static_cast<int>(i);
-                break;
-            }
-        }
+        int index = classes_.slotOf(plain, sig);
         // **A function of a base off the primary chain** - a second base, a
         // virtual one - is not in this class's table: `addr` is that base's
         // subobject by now, and its own vptr and slot are what dispatch it.
-        if (index < 0 && owner != plain) {
-            const std::vector<VSlot> &theirs = classes_.vtables_[owner->tag()];
-            for (std::size_t i = 0; i < theirs.size(); i++) {
-                if (classes_.overrides(theirs[i], name, sig.params, sig.constThis, sig.refThis)) {
-                    index = static_cast<int>(i);
-                    break;
-                }
-            }
-        }
+        if (index < 0 && owner != plain) index = classes_.slotOf(owner, sig);
         if (index < 0)
             src_.fail(pos, "'" + name + "' is virtual but has no vtable slot in "
                            "'" + plain->describe() + "'");

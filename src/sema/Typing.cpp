@@ -284,6 +284,11 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
     if (p_.tmpl_.boundTemporary(c->second) != nullptr) out.type = TypeTable::id(p_.tmpl_.boundTemporary(c->second));     // R5-e's class
     out.hasThis = p_.tmpl_.bound_.at(binding_).members.count(id.v) != 0;     // a member call's (Templates::boundMemberCall)
     out.symbol = f.symbol;
+    // [class.virtual]/9: a virtual function's call, the parser's record of it - the slot it reads in the table of the class `this` is.
+    if (out.hasThis && f.isVirtual && out.what == Resolution::Call) {
+        out.vslot = p_.classes_.slotOf(p_.types_.type(out.type)->params()[0]->pointee()->unqualified(), f);
+        out.indirect = true;
+    }
     return out;
 }
 

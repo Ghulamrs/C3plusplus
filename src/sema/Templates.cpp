@@ -1740,7 +1740,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     const std::string ranked = rankedBest(set, byValue, "a dependent-name call", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base at an offset: the replay lays its null test's slot
+    for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base ([conv.ptr]/3): the lowering's null test and step
         const Type *to = given[q]->isPointer() ? given[q]->pointee()->unqualified() : nullptr;
         const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
         if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to)))
@@ -4705,9 +4705,12 @@ std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, con
     const Signature *dtor = p_.destructorOf(d);
     if (dtor == nullptr || dtor->deleted || dtor->access != Access::Public)
         return "a bound class's destructor called by name other than public, whose access the replay checks";
-    if (dtor->isVirtual) return "a bound class's virtual destructor called by name, whose `this` the replay keeps in a slot no local names";
+    if (dtor->isVirtual && p_.syntaxTree_.text(member).find("::") != std::string::npos) return "a bound class's virtual destructor called by a qualified name";
     (*calls)[member.v] = static_cast<std::size_t>(dtor - &p_.lookup_.functions_[0]);
-    (*members)[member.v] = p_.types_.functionType(p_.types_.voidType(), std::vector<const Type *>(1, p_.types_.pointerTo(d)), false);
+    std::vector<const Type *> params(1, p_.types_.pointerTo(d));     // a virtual one's slot: Microsoft's ??_G and its flag (virtualDestructorCall)
+    const bool flagged = dtor->isVirtual && p_.target_.microsoftNames();
+    if (flagged) params.push_back(p_.types_.get(Kind::UInt));
+    (*members)[member.v] = p_.types_.functionType(flagged ? p_.types_.pointerTo(p_.types_.voidType()) : p_.types_.voidType(), params, false);
     return std::string();
 }
 
@@ -5213,7 +5216,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         *full = nullptr, *chosen = picked;
         return std::string();
     }
-    if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
+    if (f.isVirtual && p_.syntaxTree_.node(call).kind != syntax::Kind::Call) return "a bound class's virtual operator, which the lowering does not call";
     if (obj->isConst() && !f.constThis) return "a bound class's non-const member function on a const object, which the replay refuses";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
@@ -5230,7 +5233,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Parser::Resolved &r = p_.resolutions_.at(call.v);
     const std::string &t = st.text(st.child(call, 0));
     const std::string name = st.node(st.child(call, 0)).kind == syntax::Kind::Member ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : t;
-    if (r.indirect || r.vslot >= 0) return "a virtual member function called through `this`, which the replay calls through its slot";
+    if (r.indirect && r.vslot < 0) return "a member function called through a member pointer";
     if (r.type == nullptr || !r.type->isFunction() || r.type->params().empty() || name.find_first_of(":<~ ") != std::string::npos)
         return "a member call through `this` by a qualified, operator or template name, or one the read recorded no function type for";
     const Type *ft = substitute(s, r.type).type;
@@ -5273,7 +5276,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
-        if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.isVirtual || f.deleted || f.returns != ft->returns()) continue;
+        if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.deleted || f.returns != ft->returns()) continue;
         // A reference parameter or a type-dependent argument: the set ranked over the bound argument types as requestCall ranks it,
         // the read's choice its best, each reference binding its lvalue as it is (bindsAsItIs) - a class's by `&` alone.
         std::vector<const Type *> argTypes;
@@ -5359,7 +5362,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         for (std::uint32_t k = id.v != call.v ? 0 : 1; k < st.node(id).count; k++) work.push_back(st.child(id, k));
     }
     if (temporary) ownLosers_[st.child(call, 0).v] = ownLoserClass_;
-    if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
+    if (f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a deleted or base-private member";
     // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T');
     // an lvalue reference returned is its referent's lvalue ([expr.call]/11) and lays nothing, as memberCallWith's (R5-b).
     const bool lref = f.returns->isReference() && !f.returns->isRValueReference();
@@ -6281,8 +6284,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
-                const Type *held = callee.valid() ? heldMemberObject(callee, s) : nullptr;
-                if (held != nullptr) {     // `edges.push_back(e)`: a data member through implicit this, of a class under the binding
+                // `edges.push_back(e)`: a data member through implicit this, of a class under the binding; or `this->f(x)`, f a dependent base's
+                const Type *held = viaThis ? thisObjectClass(callee, s) : callee.valid() ? heldMemberObject(callee, s) : nullptr;
+                if (held != nullptr) {
                     const Type *full = nullptr;
                     const std::string &t = p_.syntaxTree_.text(callee);
                     const std::string why = memberCallOn(id, s, *calls, held, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);

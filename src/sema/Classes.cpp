@@ -34,6 +34,13 @@ bool Classes::overrides(const VSlot &s, const std::string &name,
     return sameParameters(s.params, params);
 }
 
+int Classes::slotOf(const Type *cls, const Signature &f) const {
+    const std::map<std::string, std::vector<VSlot> >::const_iterator t = vtables_.find(cls->tag());
+    for (std::size_t i = 0; t != vtables_.end() && i < t->second.size(); i++)
+        if (f.name[0] == '~' ? t->second[i].name == "~" : overrides(t->second[i], f.name, f.params, f.constThis, f.refThis)) return static_cast<int>(i);
+    return -1;
+}
+
 // **[class.virtual]/8: an override returns the same type, or a pointer or
 // reference to a class derived from the one the base's returns.** The slot was
 // taken on name and parameters alone: `double f()` over `virtual int f()` ran.
