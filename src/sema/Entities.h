@@ -56,6 +56,7 @@ struct Local {
     // braces of an array with a bound over an expression need, a level at a time.
     const DepExpr *worth = nullptr;
     std::vector<long long> leastBounds;
+    int staticRead = -1;     // a read's static local laid down as data: its object, by index (Templates::keepStatic)
     // A static or extern thread_local in a block, and whether a use goes through its wrapper.
     bool isThreadLocal = false;
     bool tlsViaWrapper = false;

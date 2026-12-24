@@ -557,6 +557,8 @@ Kept Parser::declarationBody() {
             current_->module.data.globals.back().isInline = sharedStaticLocal(symbol);
             current_->module.data.globals.back().align = quals.alignAs;
             current_->module.data.globals.back().isThreadLocal = quals.isThreadLocal;
+            if (patternBody_ && !stored && !registers && !quals.isThreadLocal)     // its data, which each made body lays under its own name
+                locals_[at].staticRead = tmpl_.keepStatic(current_->module.data.globals.back(), d.name, currentBlock());
             if (stored || registers) {
                 std::vector<Kept> body;
                 if (stored) {

@@ -1674,6 +1674,19 @@ static std::string rankedWithAdl(const std::string &why, const char *wide) {
     return why.empty() || held ? why : std::string(wide);
 }
 
+// Whether `base` is one subobject of `cls`, reached by public, non-virtual steps alone ([class.member.lookup], [conv.ptr]/3).
+static bool oneBase(const Type *cls, const Type *base) {
+    std::vector<std::pair<const Type *, bool> > work(1, std::make_pair(cls->unqualified(), true));
+    int found = 0;
+    for (std::size_t k = 0; k < work.size(); k++)
+        for (const Type::BaseSpec &b : work[k].first->bases()) {
+            const bool open = work[k].second && b.direct && !b.isVirtual && b.access == Access::Public;
+            if (b.type->unqualified() == base->unqualified()) found += open ? 1 : 2;
+            work.push_back(std::make_pair(b.type->unqualified(), open));
+        }
+    return found == 1 && !cls->unqualified()->hasVirtualBase();
+}
+
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
 // found and ADL's, which an arithmetic argument has none of ([basic.lookup.argdep]/2), ranked as any call (Overload::bestViable).
 std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1740,11 +1753,11 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     const std::string ranked = rankedBest(set, byValue, "a dependent-name call", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
-    for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base at an offset: the replay lays its null test's slot
+    for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base ([conv.ptr]/3): the lowering's null test and step
         const Type *to = given[q]->isPointer() ? given[q]->pointee()->unqualified() : nullptr;
         const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
-        if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to)))
-            return "a dependent-name call converting a pointer to a class to another pointer, which the replay adjusts";
+        if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to && !oneBase(to, into))))
+            return "a dependent-name call converting a pointer to a class to what is no base of it by one public path";
     }
     *chosen = best;
     return std::string();
@@ -4705,9 +4718,12 @@ std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, con
     const Signature *dtor = p_.destructorOf(d);
     if (dtor == nullptr || dtor->deleted || dtor->access != Access::Public)
         return "a bound class's destructor called by name other than public, whose access the replay checks";
-    if (dtor->isVirtual) return "a bound class's virtual destructor called by name, whose `this` the replay keeps in a slot no local names";
+    if (dtor->isVirtual && p_.syntaxTree_.text(member).find("::") != std::string::npos) return "a bound class's virtual destructor called by a qualified name";
     (*calls)[member.v] = static_cast<std::size_t>(dtor - &p_.lookup_.functions_[0]);
-    (*members)[member.v] = p_.types_.functionType(p_.types_.voidType(), std::vector<const Type *>(1, p_.types_.pointerTo(d)), false);
+    std::vector<const Type *> params(1, p_.types_.pointerTo(d));     // a virtual one's slot: Microsoft's ??_G and its flag (virtualDestructorCall)
+    const bool flagged = dtor->isVirtual && p_.target_.microsoftNames();
+    if (flagged) params.push_back(p_.types_.get(Kind::UInt));
+    (*members)[member.v] = p_.types_.functionType(flagged ? p_.types_.pointerTo(p_.types_.voidType()) : p_.types_.voidType(), params, false);
     return std::string();
 }
 
@@ -4839,11 +4855,6 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     const bool byName = what == Parser::Resolved::Local && !param && !name.empty();
     if (!byName && readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && overRead(readReturns_))
         return "by value, a class the read named over its parameters, whose read lays locals the replay does not";
-    // m8r5f5: the member door's own class (the read class, which the binding maps) copied from `*this` or a reference: its read
-    // lays a local the replay does not (Box<int>::self, from - frame differ); a parameter by value is the replay's frame.
-    if (readReturns_ != nullptr && readReturns_->unqualified()->isStructOrUnion() && readReturns_->unqualified() != cls &&
-        (deref || declared == nullptr || declared->isReference()))
-        return "by value, the read's own class copied from `*this` or a reference, whose read lays a local the replay does not";
     const bool member = what == Parser::Resolved::Member && !deref && declared != nullptr && !declared->isReference() && !cls->nonTrivialCopy() &&
                         !cls->hasDestructor();     // `return d_;`: its bytes
     if (what != Parser::Resolved::Local && what != Parser::Resolved::This && !member) return "by value, of what is no local, parameter or `this`";
@@ -5129,15 +5140,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::vector<std::size_t> *set = owner != nullptr ? p_.lookup_.overloadsOf(owner->tag() + "::" + name) : nullptr;
     if (set == nullptr || set->empty()) return "a member call on a bound class that names no member function of it";
     if (owner != plain) {
-        int paths = 0;
-        bool moved = false;     // `this` converted to a base at a nonzero offset: the replay lays a `.bp` slot for it, the read none
-        for (std::size_t q = 0; q < plain->bases().size(); q++) {
-            const Type::BaseSpec &b = plain->bases()[q];
-            if (b.type->unqualified() == owner) paths += b.direct && !b.isVirtual && b.access == Access::Public && !plain->hasVirtualBase() ? 1 : 2;
-            moved = moved || (b.type->unqualified() == owner && b.offset != 0);
-        }
-        if (paths != 1) return "a member call on a bound class of a function its base declares other than as one public, non-virtual direct base";
-        if (moved) return "a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for";
+        if (!oneBase(plain, owner)) return "a member call on a bound class of a function of a base that is not one public, non-virtual subobject";
     }
     std::vector<const Type *> argTypes, given;
     std::vector<std::size_t> moved;
@@ -5213,7 +5216,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         *full = nullptr, *chosen = picked;
         return std::string();
     }
-    if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
+    if (f.isVirtual && p_.syntaxTree_.node(call).kind != syntax::Kind::Call) return "a bound class's virtual operator, which the lowering does not call";
     if (obj->isConst() && !f.constThis) return "a bound class's non-const member function on a const object, which the replay refuses";
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
@@ -5230,7 +5233,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const Parser::Resolved &r = p_.resolutions_.at(call.v);
     const std::string &t = st.text(st.child(call, 0));
     const std::string name = st.node(st.child(call, 0)).kind == syntax::Kind::Member ? t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1) : t;
-    if (r.indirect || r.vslot >= 0) return "a virtual member function called through `this`, which the replay calls through its slot";
+    if (r.indirect && r.vslot < 0) return "a member function called through a member pointer";
     if (r.type == nullptr || !r.type->isFunction() || r.type->params().empty() || name.find_first_of(":<~ ") != std::string::npos)
         return "a member call through `this` by a qualified, operator or template name, or one the read recorded no function type for";
     const Type *ft = substitute(s, r.type).type;
@@ -5239,15 +5242,10 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     bool own = made != nullptr && bodyOwner_ != nullptr && made == bodyOwner_->unqualified();     // an ordinary class's member template: itself
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
     const Type *const into = madeIn(s.from, s.to);
-    // A base's function on one public non-virtual direct base at offset zero: `this` is its address, as the lowering's toBase gives it.
-    int base = 0;     // 1: that path; 2: any other path to it
-    for (std::size_t q = 0; !own && made != nullptr && into != nullptr && into->isStructOrUnion() && q < into->bases().size(); q++) {
-        const Type::BaseSpec &b = into->bases()[q];
-        if (b.type->unqualified() == made)
-            base += b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0 ? 1 : 2;
-    }
-    own = own || base == 1;
-    if (!own && base != 0) return "a member call through `this` of a base's function at a nonzero offset or by another path";
+    // A base's function on one public non-virtual subobject: `this` steps to it, as the lowering's toBase gives it.
+    const bool based = !own && made != nullptr && into != nullptr && into->isStructOrUnion() && derivesFromClass(into, made);
+    if (based && !oneBase(into, made)) return "a member call through `this` of a function of a base that is not one public, non-virtual subobject";
+    own = own || based;
     if (!own || p_.dependentType(ft)) return "a member call through `this` of a function the binding does not carry";
     if (ft->isVariadicFn()) return "a member call through `this` of a function with variadic arguments";
     if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
@@ -5273,7 +5271,7 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     const std::vector<const Type *> params(ft->params().begin() + 1, ft->params().end());
     for (std::size_t k = 0; set != nullptr && k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
-        if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.isVirtual || f.deleted || f.returns != ft->returns()) continue;
+        if (f.params != params || f.constThis != self->isConst() || f.isStaticMember || f.deleted || f.returns != ft->returns()) continue;
         // A reference parameter or a type-dependent argument: the set ranked over the bound argument types as requestCall ranks it,
         // the read's choice its best, each reference binding its lvalue as it is (bindsAsItIs) - a class's by `&` alone.
         std::vector<const Type *> argTypes;
@@ -5318,13 +5316,9 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (into == nullptr || !into->isStructOrUnion() || bodyThis_ < 0 || name.find_first_of(":<~ ") != std::string::npos)
         return "a dependent-name call of a member outside a bound class's member function, or by an operator or template name";
     const Type *owner = p_.lookup_.findMemberOwner(into, name);
-    bool base = owner == into;
-    for (std::size_t q = 0; !base && owner != nullptr && q < into->bases().size(); q++) {
-        const Type::BaseSpec &b = into->bases()[q];
-        base = b.type->unqualified() == owner->unqualified() && b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0;
-    }
+    const bool base = owner == into || (owner != nullptr && oneBase(into, owner));
     const std::vector<std::size_t> *set = owner != nullptr ? p_.lookup_.overloadsOf(owner->unqualified()->tag() + "::" + name) : nullptr;
-    if (!base || set == nullptr) return "a dependent-name call of a member of a base at a nonzero offset or by another path, or of none";
+    if (!base || set == nullptr) return "a dependent-name call of a member of a base that is not one public, non-virtual subobject, or of none";
     // The implied object: a const body's `this` reaches the const members alone; a non-const one prefers a non-const twin.
     std::vector<std::size_t> viable;
     bool allConst = true;     // a non-const body's `this` binds each the same way ([over.match.funcs]/4), so the arguments alone rank them
@@ -5359,7 +5353,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         for (std::uint32_t k = id.v != call.v ? 0 : 1; k < st.node(id).count; k++) work.push_back(st.child(id, k));
     }
     if (temporary) ownLosers_[st.child(call, 0).v] = ownLoserClass_;
-    if (f.isVirtual || f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a virtual, deleted or base-private member";
+    if (f.deleted || (owner != into && f.access == Access::Private)) return "a dependent-name call of a deleted or base-private member";
     // R5: a class returned is the call's temporary (R5-f's rule), its slot laid where the read logged the call (layFrame's 'T');
     // an lvalue reference returned is its referent's lvalue ([expr.call]/11) and lays nothing, as memberCallWith's (R5-b).
     const bool lref = f.returns->isReference() && !f.returns->isRValueReference();
@@ -5379,6 +5373,23 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     *full = p_.types_.functionType(f.returns, params, f.variadic);
     *chosen = best;
     return std::string();
+}
+
+// [dcl.enum]/10, [conv.ptr]: a variable's initialiser or an assignment over the read's own local enumeration takes that type alone.
+bool Templates::localEnumTaken(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                               const std::map<std::uint32_t, const Type *> &members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const bool var = st.node(id).kind == syntax::Kind::Var;
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(id.v);
+    bool lvalue = false;
+    const Type *to = !var ? armUnder(st.child(id, 0), s, calls, members, &lvalue) : v != p_.declaredTypes_.end() ? v->second : nullptr;
+    const Type *leaf = to;
+    while (leaf != nullptr && (leaf->isPointer() || leaf->isArray() || leaf->isReference())) leaf = leaf->isReference() ? leaf->referent() : leaf->pointee();
+    if (leaf == nullptr || !leaf->unqualified()->isEnumeration() || !Parser::underRead(leaf->unqualified()->tag())) return true;
+    if (var ? st.node(id).count != 1 : st.node(id).count != 2 || st.text(id) != "=") return false;
+    const Type *from = armUnder(st.child(id, var ? 0 : 1), s, calls, members, &lvalue);
+    if (to->isReference()) return lvalue && from == to->referent();
+    return from != nullptr && from->unqualified() == to->unqualified();
 }
 
 // [expr.rel], [expr.eq]: whether binary `arm` compares an `a` with a `b` with no conversion but the arithmetic ones, a null
@@ -5910,8 +5921,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         for (std::uint32_t c = from; c < to; c++) work.push_back(p_.syntaxTree_.child(id, c)), up[p_.syntaxTree_.child(id, c).v] = id;
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
-        if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty())
-            return "a static local, its object the read's under the pattern's name, which the replay defines under its own";     // [stmt.dcl]/4
+        if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty() &&
+            (p_.declaredLocals_.at(id.v).staticRead < 0 || p_.syntaxTree_.holds(id, syntax::TypeDependent | syntax::ValueDependent) ||
+             p_.dependentType(p_.declaredLocals_.at(id.v).type)))
+            return "a static local over the parameters, built at run time, thread_local or whose data names another object";     // [stmt.dcl]/4
+        if (n.count != 0 && (n.kind == Kind::Var || n.kind == Kind::Assign) && !localEnumTaken(id, s, *calls, *members))
+            return "a local enumeration of the read given a value the typed tree does not type as its own";
         if (appliedHeld_ != nullptr && appliedHeld_->count(id.v) != 0) continue;     // its operands walked as any value
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
@@ -5978,11 +5993,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
             if (by != nullptr && p_.dependentType(by) && autoVarType(id, s, false) != nullptr) by = autoVarType(id, s, false);     // m8r5k47
-            // `const B &r = t`, B a base of the bound class at a nonzero offset: the replay's conversion lays a `.bp` slot the read does not.
+            // `const B &r = t`, B a base of the bound class: one it converts to ([dcl.init.ref]/5, [conv.ptr]/3).
             const Type *at = by != nullptr && (by->isReference() || by->isPointer()) ? (by->isReference() ? by->referent() : by->pointee())->unqualified() : nullptr;
             for (std::size_t q = 0; at != nullptr && n.count != 0 && at->isStructOrUnion() && q < s.to.size(); q++)     // a parameter converts nothing
-                for (std::size_t k = 0; boundTo(s.to[q])->isStructOrUnion() && k < boundTo(s.to[q])->bases().size(); k++)
-                    if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
+                if (derivesFromClass(boundTo(s.to[q]), at) && !oneBase(boundTo(s.to[q]), at)) return "a reference or pointer to a base of a bound class that is not one public, non-virtual subobject";
             const bool array = by != nullptr && by->isArray();
             while (by != nullptr && by->isArray()) by = by->pointee();
             // `auto f = [&](...) {...};`: its closure built in the local's slot from the lambda's facts, by no constructor
@@ -6281,8 +6295,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
-                const Type *held = callee.valid() ? heldMemberObject(callee, s) : nullptr;
-                if (held != nullptr) {     // `edges.push_back(e)`: a data member through implicit this, of a class under the binding
+                // `edges.push_back(e)`: a data member through implicit this, of a class under the binding; or `this->f(x)`, f a dependent base's
+                const Type *held = viaThis ? thisObjectClass(callee, s) : callee.valid() ? heldMemberObject(callee, s) : nullptr;
+                if (held != nullptr) {
                     const Type *full = nullptr;
                     const std::string &t = p_.syntaxTree_.text(callee);
                     const std::string why = memberCallOn(id, s, *calls, held, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
@@ -6381,11 +6396,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 std::string classWhy;
                 if (c == p_.refCastTypes_.end() && n.count == 0 && p_.castTypes_.count(id.v) != 0 && valueInitClass(id, s, &built, &classWhy)) {
                     if (!classWhy.empty()) return classWhy + castShape(id, s);
-                    const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;     // the replay's elided temporaries
-                    // R5 (m8r5e79): or a call's argument, `value_type(k, V())`, its temporary the lowering's own (map:97)
+                    // One with a destructor is built where the replay keeps no slot of it, or as a statement that ends with it.
+                    const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;
                     const bool argument = at == Kind::Call && p_.syntaxTree_.child(up.at(id.v), 0).v != id.v;
-                    if (at != Kind::Return && at != Kind::Var && !argument)     // m8r5e62: split by where it stands
-                        return "a value-initialised class `T()` but a return's or a declarator's, whose temporary the replay lays a slot for, under " +
+                    if (at != Kind::Return && at != Kind::Var && at != Kind::ExprStmt && !argument &&
+                        p_.destructorOf(substitute(s, p_.castTypes_.at(id.v)).type->unqualified()) != nullptr)
+                        return "a value-initialised class `T()` with a destructor inside an expression, whose pad the read lays none for, under " +
                                std::string(syntax::kindName(at)) + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
                     continue;
@@ -6620,9 +6636,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (n.kind == Kind::Var && declared != nullptr && ((p_.dependentType(declared) && autoVarType(id, s, false) == nullptr) ||     // a member pointer `substituted` keeps as written
             (declared->unqualified()->isMemberPointer() && p_.dependentType(declared->unqualified()->pointee()))))
             return "a 'var' declared with a type the binding does not carry";
-        // The read's own local enumeration (`$read$f::E`) is no instance's: the replay declares its own ([basic.scope.block]).
-        if (n.kind == Kind::Var && declared != nullptr && declared->unqualified()->isEnumeration() && Parser::underRead(declared->unqualified()->tag()))
-            return "a 'var' of the read's own local enumeration, which the replay declares anew";
     }
     std::sort(scoped.begin(), scoped.end());     // an argument's call before the call it is passed to, as requestAll orders
     for (std::size_t q = 0; q < scoped.size(); q++) {
@@ -8812,7 +8825,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         // A parameter the Microsoft ABI's callee destroys is alive_ as such a local is.
         const bool calleeOwned = r.param && byValue != nullptr && Abi::calleeDestroys(*byValue, p_.target_);
         const Type *ownedType = calleeOwned ? byValue : t;     // an `auto` local's is the class it deduced
-        if (r.kind == 'd' && (!r.param || calleeOwned) && t != nullptr && (t->isStructOrUnion() || calleeOwned) && p_.dependentType(r.type) &&
+        const bool result = !r.param && r.name.compare(0, 3, ".rv") == 0;     // `return *this;`: the caller's object, which is not this body's to destroy
+        if (r.kind == 'd' && !result && (!r.param || calleeOwned) && t != nullptr && (t->isStructOrUnion() || calleeOwned) && p_.dependentType(r.type) &&
             p_.destructorOf(ownedType->unqualified()) != nullptr) owned.back().insert(r.serial), ownedPads_ = ownedPads_ || saved.empty();
         if (r.kind == 'f') owned.back().erase(r.serial);
         laid[k] = at;
@@ -9033,6 +9047,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
         locals.back().serial = r.serial;
         if (t->isReference()) locals.back().declared = t;
     }
+    for (const StaticRead &r : staticsMade(sp.symbol))
+        locals.insert(locals.begin() + static_cast<std::ptrdiff_t>(std::min(r.at, locals.size())), ::Local(r.name, p_.types_.type(r.object.type), 0, false, r.object.symbol, r.block));
     const std::map<std::size_t, std::size_t>::const_iterator at = readFnAt_.find(readAt(sp));
     const Function *f = at != readFnAt_.end() ? &readFns_[at->second] : nullptr;
     // A reference return is emitted as a pointer (emittedReturn): substituted as written, so `T &&` or `T` with T = U & is U *.
@@ -9278,6 +9294,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
     if (wraps) p_.typeIndexFor(std::string()), p_.noexceptWraps_.insert(sp.symbol), p_.wrappedBodies_.insert(sp.symbol);
     p_.current_->functions.push_back(std::move(own.back()));
+    for (StaticRead &r : staticsMade(sp.symbol)) r.object.name = r.object.symbol, p_.current_->module.data.globals.push_back(r.object);
     for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
         if (p_.lookup_.functions_[q].symbol == sp.symbol) p_.lookup_.functions_[q].defined = true;
     if (member == nullptr) p_.discardableInline_.insert(sp.symbol);     // a specialization's member is not discardable
@@ -14161,9 +14178,6 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         if (r != p_.resolutions_.end() && (unmade(r->second.owner) || unmade(r->second.type)))
             return "replayed: a member of a class the read named over its parameter, which the walk did not make";
     }
-    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &r : made->inits)     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
-        if (!itself(r.second) && p_.syntaxTree_.node(syntax::NodeId(r.first)).kind == syntax::Kind::Return)
-            return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = bodyOwner_ != nullptr ? bodyOwner_ : !s.to.empty() ? boundTo(s.to.back()) : nullptr;     // an ordinary class's: itself
     for (std::size_t q = 0; q < requests.size(); q++)
@@ -14429,6 +14443,51 @@ bool Templates::overRead(const Substituted &s, const Type *t) const {
 const std::string &Templates::symbolUnder(const std::string &symbol) const {
     const std::map<std::string, std::string>::const_iterator m = readSymbol_.find(symbol);
     return m == readSymbol_.end() ? symbol : m->second;
+}
+
+int Templates::keepStatic(const Global &object, const std::string &name, int block) {
+    for (const GlobalPiece &piece : object.init) if (!piece.symbol.empty()) return -1;
+    std::size_t at = 0;
+    while (at < p_.fnVars_.size() && p_.fnVars_[at].staticName != object.symbol) at++;
+    readStatics_.push_back(StaticRead{ object, name, block, at });
+    return static_cast<int>(readStatics_.size()) - 1;
+}
+
+// [stmt.dcl]/4: the static locals of the body made for `binding`, in order - each its own object, laid as the read laid it and
+// named where the instance's definition stands, as its replay names it (Linkage::uniqueStaticSymbol).
+std::vector<Templates::StaticRead> Templates::staticsMade(const std::string &binding) const {
+    std::vector<StaticRead> out;
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(binding);
+    for (std::vector<syntax::NodeId> work(b != bound_.end() && b->second.read.valid() ? 1 : 0, b != bound_.end() ? b->second.read : syntax::NodeId()); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        if (p_.syntaxTree_.node(id).kind == syntax::Kind::Lambda) continue;     // a body of its own
+        for (std::uint32_t c = p_.syntaxTree_.node(id).count; c-- > 0; ) work.push_back(p_.syntaxTree_.child(id, c));
+        const std::unordered_map<std::uint32_t, sema::Local>::const_iterator l = p_.declaredLocals_.find(id.v);
+        if (l != p_.declaredLocals_.end() && l->second.staticRead >= 0) out.push_back(readStatics_[static_cast<std::size_t>(l->second.staticRead)]);
+    }
+    if (out.empty()) return out;
+    bool internal = binding.find("_GLOBAL__N_1") != std::string::npos || binding.find("?A0x") != std::string::npos;
+    for (const std::pair<const std::size_t, syntax::NodeId> &r : readBody_)
+        if (r.second.v == b->second.read.v && readFnAt_.count(r.first) != 0) internal = internal || readFns_[readFnAt_.at(r.first)].isStatic();
+    const std::string wasFunction = p_.currentFunction_;
+    const bool wasInline = p_.currentFunctionInline_;
+    const std::vector<int> wasBlocks = p_.blockStack_;
+    const std::vector<std::string> wasSymbols = p_.linkage_.staticSymbols_;
+    p_.currentFunction_ = binding, p_.currentFunctionInline_ = !internal, p_.linkage_.staticSymbols_.clear();
+    for (StaticRead &r : out) {
+        p_.blockStack_.assign(1, r.block);
+        r.object.symbol = p_.linkage_.uniqueStaticSymbol(r.name, p_.types_.type(r.object.type));
+        r.object.isInline = p_.sharedStaticLocal(r.object.symbol), r.object.isStatic = !r.object.isInline;
+    }
+    p_.currentFunction_ = wasFunction, p_.currentFunctionInline_ = wasInline, p_.blockStack_ = wasBlocks, p_.linkage_.staticSymbols_ = wasSymbols;
+    return out;
+}
+
+std::string Templates::localUnder(const std::string &binding, const std::string &symbol) const {
+    if (!symbol.empty() && !binding.empty())
+        for (const StaticRead &r : staticsMade(binding)) if (r.object.name == symbol) return r.object.symbol;
+    return symbol;
 }
 
 // A data member of the read class, named `m`, `.m` or `->m`, at its offset in the class `s` puts in its place; else `offset`.

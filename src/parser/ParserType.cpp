@@ -2060,7 +2060,7 @@ const Type *Parser::enumSpecifier() {
             localTypeUndo_.push_back(LocalTypeUndo{ tagKey("enum", tag), was == localTypes_.end() ? nullptr : was->second });
             localTypes_[tagKey("enum", tag)] = self;
         }
-        else if (readLocal) renamed = named;
+        else if (readLocal) renamed = named, self->setDisplayTag(prefix + tag);
         // [dcl.enum]/3: a redeclaration says the same thing about scope and base as the first.
         if (before != nullptr && before->unqualified() == self &&
             (self->isScopedEnumeration() != scoped ||

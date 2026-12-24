@@ -525,6 +525,7 @@ public:
     std::string passedFits(const std::map<std::uint32_t, std::size_t> &calls, const Passed &p) const;
     std::string passedAfter(const std::map<std::uint32_t, std::size_t> &calls, const std::vector<Passed> &held) const;
     std::string pointerCallsBind(syntax::NodeId body, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
+    bool localEnumTaken(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, const std::map<std::uint32_t, const Type *> &members);
     const Type *armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
     std::string conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -737,6 +738,12 @@ public:
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
     const std::string &symbolUnder(const std::string &symbol) const;     // readSymbol_'s for a read member's, else `symbol`
+    // A read's static local laid down as data: its object, the name written, the block that declares it, its place among the locals.
+    struct StaticRead { Global object; std::string name; int block; std::size_t at; };
+    std::vector<StaticRead> readStatics_;
+    int keepStatic(const Global &object, const std::string &name, int block);     // -1 where its data names another object
+    std::vector<StaticRead> staticsMade(const std::string &binding) const;     // each object's `name` the read's symbol
+    std::string localUnder(const std::string &binding, const std::string &symbol) const;     // staticsMade's name for it, else `symbol`
     bool overRead(const Substituted &s, const Type *t) const;     // a class the read named over its parameter, the map lacks
     void readStands(std::size_t start, const Type *made, Substituted *s) const;     // the read class, and one declared apart, for `made`
     int offsetUnder(const Substituted &s, const Type *owner, const std::string &spelled, int offset) const;     // a read member's in `s`'s class

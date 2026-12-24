@@ -30,6 +30,8 @@ public:
     static bool overrides(const VSlot &s, const std::string &name,
                           const std::vector<const Type *> &params,
                           bool constThis, RefQual refThis);
+    // Where `f`, or what overrides it, stands in the class's own table - a destructor's complete-object slot; -1 for none.
+    int slotOf(const Type *cls, const Signature &f) const;
     void vptrSites(const Type *cls, int at, bool morally, const Type *vbase,
                    int fromVBase, const Type *layout,
                    std::set<const Type *> &seen,
