@@ -1144,6 +1144,7 @@ template <class Record> void Typer::copyStaticGuard(const Record &r, StaticGuard
     out.registered = r.registered;
     out.vectorLoop = r.vectorLoop;
     out.array = r.array;
+    out.laid = r.laid;
     out.temporary = r.temporary;
     out.temporaryHelper = r.temporaryHelper;
 }

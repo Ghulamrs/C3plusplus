@@ -146,7 +146,7 @@ FuncId Builder::initFunction(const FunctionFacts &facts, bool tls) {
         }
         if (l.tree_.node(e.var).type == nullptr) l.outside("an init function's object not typed");
         if (tls && (l.tree_.node(e.var).type->isReference() || !l.threadLocalGlobal(e.symbol))) l.outside("a thread_local reference, or no thread_local, in __tls_init");
-        if (l.tree_.node(e.var).type->isArray() && !e.built.array && !e.built.elements.recorded()) l.outside("an array built at run time before main");
+        if (l.tree_.node(e.var).type->isArray() && !e.built.array && !e.built.laid && !e.built.elements.recorded()) l.outside("an array built at run time before main");
         l.staticConstruction(e.var, e.symbol, e.built);
         if (done.valid()) { l.br(done); l.place(done); }
     }

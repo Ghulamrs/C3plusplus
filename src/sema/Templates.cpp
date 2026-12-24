@@ -10248,15 +10248,18 @@ static std::string dataApart(const Global &replay, const Global &made);
 // against it and taken back out: the object, the init function's step with its guard and its `var`, and the constructor and the
 // destructor's registration; answers what is apart, "" if nothing.
 std::string Templates::defineData(const Type::StaticMember &sm, const std::string &tag, const TemplateDecl::OutOfLine::Build &written, const Type *temporary) {
-    Program &unit = *p_.current_;
-    const std::string &symbol = sm.symbol;
     Parser::Declared declared(sm.name, sm.type, written.pos, 0, tag);
     Parser::MadeBuild b;
     b.written = written, b.temporary = temporary;
+    return heldDefinition(sm.symbol, [&]() { p_.defineBuilt(declared, *p_.current_, b); });
+}
+
+std::string Templates::heldDefinition(const std::string &symbol, const std::function<void()> &define) {
     if (!checkBodies_) {
-        p_.defineBuilt(declared, unit, b);
+        define();
         return std::string();
     }
+    Program &unit = *p_.current_;
     std::vector<Global> &globals = unit.module.data.globals;
     std::size_t at = globals.size(), init = p_.dynInits_.size();
     while (at-- > 0 && globals[at].symbol != symbol) {}
@@ -10270,12 +10273,12 @@ std::string Templates::defineData(const Type::StaticMember &sm, const std::strin
     const std::size_t had = globals.size(), functions = unit.functions.size(), steps = p_.dynInit_.size();
     const std::size_t inits = p_.dynInits_.size(), guards = p_.dynInitGuards_.size();
     const int frame = p_.dynInitFrame_;
-    p_.defineBuilt(declared, unit, b);
+    define();
     std::string apart = dataApart(replayed, globals.back());
     const Parser::StaticGuard &made = p_.staticGuards_[symbol];
     if (apart.empty() && (p_.dynInits_.size() != inits + 1 || p_.dynInits_.back().statements != was.statements)) apart = "its initialisation's steps";
-    if (apart.empty() && !sameWritten(was.var, p_.dynInits_.back().var)) apart = "its initialiser as written";
-    if (apart.empty() && (made.ctor != guard.ctor || made.ctorSig != guard.ctorSig || made.built != guard.built || made.copied != guard.copied ||
+    if (apart.empty() && !made.laid && !sameWritten(was.var, p_.dynInits_.back().var)) apart = "its initialiser as written";
+    if (apart.empty() && (made.laid != guard.laid || made.ctor != guard.ctor || made.ctorSig != guard.ctorSig || made.built != guard.built || made.copied != guard.copied ||
                           made.defaulted != guard.defaulted || made.zeroed != guard.zeroed)) apart = "its constructor";
     if (apart.empty() && (made.registered != guard.registered || made.helper != guard.helper)) apart = "its destructor's registration";
     globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(had), globals.end());
@@ -10589,8 +10592,9 @@ void Templates::instantiatePending() {
                         const std::string tag = sp.key + (o.nested.empty() ? "" : "::" + o.nested);
                         const Type::StaticMember *sm = p_.lookup_.findTypedef(tag)->findStaticMember(o.member);
                         std::vector<Global> &globals = p_.current_->module.data.globals;
+                        const bool registers = p_.memberHasDestructor(sm->type);     // its init step made beside the replay's too
                         Global replayed;     // -check=templates: the replay's definition, taken out and held against the made one
-                        if (checkBodies_)
+                        if (checkBodies_ && !registers)
                             for (std::size_t g = globals.size(); g-- > 0; )
                                 if (globals[g].symbol == sm->symbol) { replayed = globals[g]; globals.erase(globals.begin() + static_cast<std::ptrdiff_t>(g)); break; }
                         Parser::Declared declared(o.member, sm->type, o.pos, 0, tag);
@@ -10606,9 +10610,11 @@ void Templates::instantiatePending() {
                             if (o.braced) values.items.push_back(std::move(one));
                             else values.value = std::move(one.value);
                         }
-                        p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() ? &values : nullptr, false);
+                        const auto define = [&]() { p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() ? &values : nullptr, false); };
+                        std::string apart;
+                        if (registers) apart = heldDefinition(sm->symbol, define); else define();
                         if (checkBodies_) {
-                            const std::string apart = dataApart(replayed, globals.back());
+                            if (!registers) apart = dataApart(replayed, globals.back());
                             memberCensus_[apart.empty() ? "checked: a static data member's definition, equal to the replay's"
                                                         : "checked: a static data member's definition, apart: " + apart]++;
                             if (!apart.empty()) builtFailed_.push_back(sp.key + "::" + o.member + ": a made data definition apart from the replay's: " + apart);

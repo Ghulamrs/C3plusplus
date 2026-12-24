@@ -85,11 +85,12 @@ struct ListBuilt {
 struct StaticGuard {
     std::string guard, ctor, helper, vectorLoop; TypeId ctorSig; bool aborts, built, defaulted, zeroed, copied, list, registered;
     bool array;     // an array of a class built by its loop, vectorLoop, if any; `helper` destroys it at exit
+    bool laid;      // laid down as data, no constructor to run: the registration alone
     ListBuilt elements;     // an array of a class built from a braced list, or an initializer_list's backing array: each element
     TypeId listOf;          // the initializer_list the braces were made into, where a constructor took one
     std::string temporary, temporaryHelper;     // a reference's [class.temporary]/5 object, and cl's helper destroying it
     StaticGuard() : aborts(false), built(false), defaulted(false), zeroed(false), copied(false), list(false), registered(false),
-                    array(false) {}
+                    array(false), laid(false) {}
 };
 
 // One object of the init function (M3b.3): its `var` typed, its symbol, how it was built, and a template static's guard.

@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -731,6 +732,7 @@ public:
     // cx-m87w: a class member's definition built from its written initialiser; `temporary` the class its `X(...)` names, null for none.
     bool dataBuilt(const DataScope &d, const Type *t, const Type **temporary) const;
     bool sameWritten(syntax::NodeId a, syntax::NodeId b) const;
+    std::string heldDefinition(const std::string &symbol, const std::function<void()> &define);
     std::string defineData(const Type::StaticMember &sm, const std::string &tag, const TemplateDecl::OutOfLine::Build &written, const Type *temporary);
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's

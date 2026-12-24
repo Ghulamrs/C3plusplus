@@ -235,7 +235,8 @@ Kept Parser::declarationBody() {
                 plain->isStructOrUnion() && !plain->tag().empty() &&
                 destructorOf(plain) != nullptr;
             // An array of aggregates from a list is filled member by member, [dcl.init.aggr].
-            const bool aggregates = arrayCtor && !arrayDtor && isAggregateClass(plain) && bracedInitialiserAhead();
+            // A static one with a destructor and no constructor is laid down below, and registered under its guard.
+            const bool aggregates = (arrayCtor ? !arrayDtor : sc == StorageStatic) && isAggregateClass(plain) && bracedInitialiserAhead();
             if ((arrayCtor || arrayDtor) && !aggregates) {
                 // [stmt.dcl]/4: a static one is built once, under a guard,
                 // and its elements destroyed at exit - as one object is.
@@ -539,6 +540,8 @@ Kept Parser::declarationBody() {
                 src_.fail(d.pos, "'" + d.name + "' has no length and no initialiser "
                                  "to take one from");
             }
+            // [stmt.dcl]/4: its destructor is registered where control first passes, and writes even a const object.
+            const bool stored = dynamic.value != nullptr || dynamic.isList, registers = memberHasDestructor(d.type);
             const std::size_t at = early ? mine : locals_.size();
             if (!early) declareStaticLocal(d.name, d.type, d.pos, symbol);
             locals_[at].isConst = d.type->isConst();
@@ -550,18 +553,21 @@ Kept Parser::declarationBody() {
             current_->module.data.globals.push_back(Global{ symbol, symbol, d.type,
                                                 std::move(pieces), hasInit,
                                                 !sharedStaticLocal(symbol),
-                                                locals_[at].isConst &&
-                                                    dynamic.value == nullptr && !dynamic.isList });
+                                                locals_[at].isConst && !stored && !registers });
             current_->module.data.globals.back().isInline = sharedStaticLocal(symbol);
             current_->module.data.globals.back().align = quals.alignAs;
             current_->module.data.globals.back().isThreadLocal = quals.isThreadLocal;
-            if (dynamic.value != nullptr || dynamic.isList) {
+            if (stored || registers) {
                 std::vector<Kept> body;
-                std::vector<InitStep> path;
-                std::vector<Effect> laid;
-                emitInit(d.name, path, d.type, dynamic, laid);
-                appendEffects(laid, body);
-                flushTemporaries(body);
+                if (stored) {
+                    std::vector<InitStep> path;
+                    std::vector<Effect> laid;
+                    emitInit(d.name, path, d.type, dynamic, laid);
+                    appendEffects(laid, body);
+                    flushTemporaries(body);
+                }
+                staticGuards_[symbol].laid = !stored;
+                registerAtExit(d, symbol, staticLocalHelper(d.name), body);
                 inits.push_back(guardOnce(symbol, std::move(body)));
             }
             continue;

@@ -482,9 +482,9 @@ void Parser::topLevel(Program &program) {
                 (d.type->isStructOrUnion() && !d.type->tag().empty())) {
                 // **Built before main**, [basic.start.init]/2, in the init function and in declaration
                 // order; destroyed at exit in reverse. `extern S s;` alone builds nothing, and an aggregate
-                // from a list is filled member by member below, its members' constructors run there.
+                // from a list is filled member by member below, one with a destructor and no constructor registered too.
                 const Type *each = arrayClass != nullptr ? arrayClass : d.type;
-                const bool aggregate = isAggregateClass(each) && destructorOf(each) == nullptr &&
+                const bool aggregate = isAggregateClass(each) && (destructorOf(each) == nullptr || !hasConstructors(each->tag())) &&
                                        bracedInitialiserAhead();
                 if ((arrayClass != nullptr ||
                      hasConstructors(d.type->tag())) &&
@@ -505,24 +505,6 @@ void Parser::topLevel(Program &program) {
                     const std::string symbol = prev != nullptr
                         ? prev->symbol
                         : linkage_.dataSymbol(gname, d.type, internal, d.pos);
-                    // The Microsoft helper is scoped innermost first:
-                    // ??__Fmg@M@N@@YAXXZ for N::M::mg, measured.
-                    std::string helper;
-                    if (target_.microsoftNames()) {
-                        std::vector<std::string> parts;
-                        std::size_t from = 0;
-                        for (;;) {
-                            const std::size_t at = gname.find("::", from);
-                            parts.push_back(gname.substr(from, at == std::string::npos
-                                                               ? at : at - from));
-                            if (at == std::string::npos) break;
-                            from = at + 2;
-                        }
-                        std::string scoped;
-                        for (std::size_t i = parts.size(); i-- > 0; )
-                            scoped += parts[i] + "@";
-                        helper = linkage_.atexitHelperName(scoped);
-                    }
                     // In scope in its own initialiser - `S s(&s);` - [basic.scope.pdecl]/1.
                     const bool early = prev == nullptr && initialiserNames(d.name);
                     if (early) {
@@ -535,7 +517,7 @@ void Parser::topLevel(Program &program) {
                     const ThreadLocalObject tlo(this, quals.isThreadLocal);
                     if (quals.isThreadLocal) tlsDefining(symbol, !internal);
                     std::vector<GlobalPiece> folded;
-                    dynamicInitialise(d, symbol, helper, false, quals.isConstexpr ? &folded : nullptr);
+                    dynamicInitialise(d, symbol, fileScopeHelper(gname), false, quals.isConstexpr ? &folded : nullptr);
                     if (quals.isConstexpr) constant_.constObjects_[gname] = constant_.constObjects_[symbol];
                     if (prev != nullptr) {
                         prev->emitted = true;
@@ -677,9 +659,11 @@ void Parser::topLevel(Program &program) {
                 if (hasInit || (dynamicScalar.value != nullptr || dynamicScalar.isList)) prev->hasInit = true;
                 const ThreadLocalObject tlo(this, quals.isThreadLocal);
                 const bool stored = dynamicScalar.value != nullptr || dynamicScalar.isList;     // before main, so no read-only object
-                if (stored)
-                    dynamicInitialiseScalar(gname, prev->symbol, d.type, dynamicScalar);
-                noteThreadLocal(*prev, true, quals.isThreadLocal, d.name, (dynamicScalar.value != nullptr || dynamicScalar.isList) || !defines,
+                const bool registers = defines && memberHasDestructor(d.type);     // nor is one its destructor writes at exit
+                const Declared object(gname, d.type, d.pos);
+                if (stored) dynamicInitialiseScalar(object, prev->symbol, fileScopeHelper(gname), dynamicScalar);
+                else if (registers) registerLaidDown(object, prev->symbol, fileScopeHelper(gname), false);
+                noteThreadLocal(*prev, true, quals.isThreadLocal, d.name, stored || registers || !defines,
                                 !internalLinkage(sc), defines, d.pos);
 
                 // `extern` with an initialiser defines - [dcl.stc]/6 - and
@@ -690,7 +674,7 @@ void Parser::topLevel(Program &program) {
                         program.module.data.globals.push_back(Global{ d.name, prev->symbol,
                                                           d.type, pieces, hasInit,
                                                           internalLinkage(sc),
-                                                          prev->isConst && !stored });
+                                                          prev->isConst && !stored && !registers });
                         program.module.data.globals.back().isThreadLocal = quals.isThreadLocal;
                     } else {
                         for (Global &g : program.module.data.globals)
@@ -730,14 +714,17 @@ void Parser::topLevel(Program &program) {
             if (registered) lookup_.globals_[early] = made;
             else lookup_.globals_.push_back(made);
             const bool definesHere = sc != StorageExtern || hasInit || dynamic;
+            const bool registers = definesHere && memberHasDestructor(d.type);
             noteThreadLocal(registered ? lookup_.globals_[early] : lookup_.globals_.back(), false, quals.isThreadLocal, d.name,
-                            dynamic || !definesHere, !internal, definesHere, d.pos);
+                            dynamic || registers || !definesHere, !internal, definesHere, d.pos);
             const ThreadLocalObject tlo(this, quals.isThreadLocal);
-            if (dynamic) dynamicInitialiseScalar(gname, symbol, d.type, dynamicScalar);
+            const Declared object(gname, d.type, d.pos);
+            if (dynamic) dynamicInitialiseScalar(object, symbol, fileScopeHelper(gname), dynamicScalar);
+            else if (registers) registerLaidDown(object, symbol, fileScopeHelper(gname), false);
             if (definesHere) {
                 program.module.data.globals.push_back(Global{ gname, symbol, d.type,
                                                   std::move(pieces), hasInit,
-                                                  internal, objectIsConst && !dynamic });
+                                                  internal, objectIsConst && !dynamic && !registers });
                 program.module.data.globals.back().align = quals.alignAs;
                 program.module.data.globals.back().isThreadLocal = quals.isThreadLocal;
                 refuseWeakAlignas(quals.alignAs, d.type, d.pos);

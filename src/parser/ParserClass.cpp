@@ -2090,6 +2090,9 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
                              "twice");
 
     staticDestructorAccess(s->type, d.pos);
+    const bool once = owner->isSpecialization(), registers = memberHasDestructor(s->type);
+    const std::string helper = target_.microsoftNames() ? linkage_.atexitHelperName(s->symbol + "@") : std::string();
+    const std::size_t inits = dynInits_.size();
     // **A static member of class type is built before main** - [basic.start.init]
     // - in the init function, under a guard where the class is a specialization
     // so a second translation unit's copy does not build it twice.
@@ -2106,9 +2109,7 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
             Declared m = d;
             m.name = full;
             m.type = s->type;
-            const std::string helper = target_.microsoftNames()
-                ? linkage_.atexitHelperName(s->symbol + "@") : std::string();
-            dynamicInitialise(m, s->symbol, helper, owner->isSpecialization());
+            dynamicInitialise(m, s->symbol, helper, once);
             if (tokens) expect(";");
             // Not isConst whatever the member says: the constructor writes it.
             program.module.data.globals.push_back(Global{ full, s->symbol, s->type,
@@ -2168,8 +2169,7 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
             flattenInit(s->type, in, 0, pieces);
             hasInit = true;
         } else {
-            dynamicInitialiseStaticMember(d.qualifier + "::" + d.name, s->symbol,
-                                          s->type, in, owner->isSpecialization());
+            dynamicInitialiseStaticMember(Declared(d.qualifier + "::" + d.name, s->type, d.pos), s->symbol, helper, in, once);
             stored = true;
         }
     } else if (s->folded) {
@@ -2186,15 +2186,24 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
         requireConstInitialised(s->type, d.qualifier + "::" + d.name, d.pos);     // [dcl.init]/7: `const Q C::m;`
     }
     if (tokens) expect(";");
+    if (registers && !stored) {
+        registerLaidDown(Declared(d.qualifier + "::" + d.name, s->type, d.pos), s->symbol, helper, once);
+        if (!tokens && dynInits_.size() == inits + 1) {     // the `var` node a declarator leaves (VarNote)
+            const syntax::NodeId var = syntaxTree_.add(syntax::Kind::Var, s->type->describe() + " " + d.name, d.pos);
+            declaredTypes_[var.v] = s->type;
+            dynInits_.back().var = var;
+        }
+    }
 
+    // Its destructor writes a const object too, so one that is registered is no read-only data.
     program.module.data.globals.push_back(Global{ d.qualifier + "::" + d.name, s->symbol,
                                       s->type, std::move(pieces), hasInit, false,
-                                      s->type->isConst() && !stored });
+                                      s->type->isConst() && !stored && !registers });
     // A template's static member is defined by every unit that uses it, and
     // the linker keeps one - a weak object, as its vtable is.
     program.module.data.globals.back().isInline = owner->isSpecialization();
     program.module.data.globals.back().isThreadLocal = threadLocal;
-    if (threadLocal && stored) tlsDynamic_.insert(s->symbol);
+    if (threadLocal && (stored || registers)) tlsDynamic_.insert(s->symbol);
 }
 
 // [expr.prim.general]/13: nothing reads it, so an lvalue of the member's type at no

@@ -826,6 +826,7 @@ private:
     struct StaticGuard {
         std::string guard, ctor, helper, vectorLoop; const Type *ctorSig = nullptr;
         bool aborts = false, built = false, defaulted = false, zeroed = false, copied = false, list = false, registered = false;
+        bool laid = false;      // laid down as data, no constructor to run: the registration alone
         bool array = false;     // an array of a class built by its loop, vectorLoop, if any; `helper` destroys it at exit
         ListBuilt elements;     // an array of a class built from a braced list, or an initializer_list's backing array: each element
         const Type *listOf = nullptr;   // the initializer_list the braces were made into, where a constructor took one
@@ -1683,6 +1684,14 @@ private:
     void registerDestruction(const Declared &d, const std::string &symbol,
                              const std::string &helper,
                              std::vector<Effect> &into);
+    void registerArrayDestruction(const Declared &d, const std::string &symbol, const std::string &helper, std::vector<Kept> &out);
+    void registerAtExit(const Declared &d, const std::string &symbol, const std::string &helper, std::vector<Kept> &into);
+    void registerLaidDown(const Declared &d, const std::string &symbol, const std::string &helper, bool once);
+    void intoInitFunction(const std::string &symbol, std::vector<Kept> built, bool once);
+    std::string fileScopeHelper(const std::string &gname) const;
+    std::string staticLocalHelper(const std::string &name) const;
+    ExprPtr firstElement(const Declared &d, const std::string &symbol);
+    ExprPtr exitRegistration(const std::string &function, const Type *param, ExprPtr object);
     ExprPtr functionAddress(const std::string &symbol, const Type *fnType);
     // A file-scope object with a constructor, and a static data member of one.
     void dynamicInitialise(Declared &d, const std::string &symbol,
@@ -2562,9 +2571,8 @@ private:
     bool staticallyInitialisable(const Type *t, Init &in);
     bool leavesFold(const Type *elem, Init &in);
     bool classLeavesFold(Init &in);
-    void dynamicInitialiseScalar(const std::string &name, const std::string &symbol, const Type *type, Init &in);
-    void dynamicInitialiseStaticMember(const std::string &name,
-                                       const std::string &symbol, const Type *type,
+    void dynamicInitialiseScalar(const Declared &d, const std::string &symbol, const std::string &helper, Init &in);
+    void dynamicInitialiseStaticMember(const Declared &d, const std::string &symbol, const std::string &helper,
                                        Init &in, bool once);
     // The weak guard a template's static member is built under, so a second
     // unit's copy does not build it again; wraps `body` and returns the test.

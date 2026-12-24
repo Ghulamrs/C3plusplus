@@ -1131,9 +1131,13 @@ Parser::CtorInit Parser::readConstructorInitialiser(const Declared &d) {
 // cleared and the frame put in its place - holding the slots a namespace-scope initialiser read before
 // this made its temporaries in: `int g = f(S(3));` wrote past it.
 Parser::FunctionState Parser::enterInitFunction() {
+    const Type *scope = currentClass_;     // a static member's construction and destruction keep its class's scope
+    const bool scopeStatic = inStaticMember_;
     const int parsed = atFunctionBody_ ? 0 : frameSize_;
     FunctionState outer = captureFunctionState();
     clearFunctionState();
+    currentClass_ = scope;
+    inStaticMember_ = scopeStatic;
     frameSize_ = std::max(tlsObject_ ? tlsInitFrame_ : dynInitFrame_, parsed);
     functionName_ = tlsObject_ ? "__tls_init" : linkage_.initFunctionSymbol();
     currentFunction_ = functionName_;
@@ -1324,11 +1328,8 @@ std::vector<Parser::Effect> Parser::buildStaticConstruction(const Declared &d, c
 std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
                                                           const std::string &symbol,
                                                           const std::string &helper) {
-    const Type *elem = d.type;
-    while (elem->isArray()) elem = elem->pointee();
-    const Type *plain = elem->unqualified();
-    const Type *ptr = types_.pointerTo(plain);
-    const Type *sizeT = types_.get(target_.sizeType());
+    long long count = 0;
+    const Type *plain = memberElements(d.type, &count)->unqualified();
     if (peek().is("("))
         src_.fail(d.pos, "an array is initialised from a braced list - "
                          "write '" + d.name + "[...] = { ... }'");
@@ -1336,7 +1337,7 @@ std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
     if (peek().is("=") && !listed)
         src_.fail(d.pos, "an array of '" + plain->describe() + "' is "
                          "initialised from a braced list, '= { ... }'");
-    if (listed && !hasConstructors(plain->tag()))
+    if (listed && !hasConstructors(plain->tag()))     // an aggregate's list never comes here
         src_.fail(d.pos, "a braced list for an array of '" + plain->describe() +
                          "', a class with a destructor and no constructor, is "
                          "not supported yet");
@@ -1349,38 +1350,41 @@ std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
         consume("=");
         out.push_back(constructLocalArrayFromList(d, 0, [] { return 0; }, symbol));
     }
-    long long count = 1;
-    for (const Type *t = d.type; t->isArray(); t = t->pointee()) count *= t->length();
-
-    // The array's address, which is its first element's.
-    auto arrayAddress = [&]() {
-        ExprPtr addr(new Unary('&', objectAt(d, symbol, 0)));
-        addr->setType(types_.pointerTo(d.type));
-        ExprPtr first(new Cast(ptr, std::move(addr)));
-        first->setType(ptr);
-        return first;
-    };
     staticGuards_[symbol].array = !listed;     // for the SSA lowering (M3b.2)
     if (!listed && hasConstructors(plain->tag())) {
-        ExprPtr base = arrayAddress();
-        ExprPtr n(new Num(count));
-        n->setType(sizeT);
         const std::string loop = vectorConstructor(plain, d.pos);
         staticGuards_[symbol].vectorLoop = loop;
-        out.push_back(Kept(callVectorLoop(loop, plain, std::move(base), std::move(n), d.pos)));
+        out.push_back(Kept(callVectorLoop(loop, plain, firstElement(d, symbol),
+                                          typedAs(make_owned<Num>(count), types_.get(target_.sizeType())), d.pos)));
     }
-    if (destructorOf(plain) == nullptr) return out;
+    registerAtExit(d, symbol, helper, out);
+    return out;
+}
 
-    // The helper, in a frame of its own: `(void *)` on Itanium, the array's
-    // address arriving as the argument __cxa_atexit was given; nothing on
-    // Microsoft, where it names the array itself.
+// A static array's address as its first element's.
+ExprPtr Parser::firstElement(const Declared &d, const std::string &symbol) {
+    const Type *ptr = types_.pointerTo(d.type->innermostElement()->unqualified());
+    ExprPtr addr(new Unary('&', objectAt(d, symbol, 0)));
+    addr->setType(types_.pointerTo(d.type));
+    ExprPtr first(new Cast(ptr, std::move(addr)));
+    first->setType(ptr);
+    return first;
+}
+
+// The array's helper, in a frame of its own: `(void *)` on Itanium, the array's address arriving as the argument
+// __cxa_atexit was given; nothing on Microsoft, where it names the array itself.
+void Parser::registerArrayDestruction(const Declared &d, const std::string &symbol, const std::string &helper, std::vector<Kept> &out) {
+    long long count = 0;
+    const Type *plain = memberElements(d.type, &count)->unqualified();
+    const Type *ptr = types_.pointerTo(plain);
+    const Type *sizeT = types_.get(target_.sizeType());
     const bool ms = target_.microsoftNames();
     const std::string fn = ms ? helper : "__cxx1_vec_exit_" + symbol;
     const FrameSave savedFrame = openFrame();
     std::vector<Param> params;
     ExprPtr first;
     if (ms) {
-        first = arrayAddress();
+        first = firstElement(d, symbol);
     } else {
         const Type *voidPtr = types_.pointerTo(types_.get(Kind::Void));
         const int argSlot = allocateFrameSlot(voidPtr);
@@ -1390,8 +1394,6 @@ std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
         first.reset(new Cast(ptr, std::move(arg)));
     }
     first->setType(ptr);
-    ExprPtr n2(new Num(count));
-    n2->setType(sizeT);
     std::vector<Kept> body;
     const std::string loop = vectorDestructor(plain, d.pos);
     // For the SSA builder (M3b.3): the loop the helper calls, "~elements", and the array it destroys, "$array", by its type.
@@ -1399,7 +1401,7 @@ std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
     memberBuilt_[fn + "|~elements|0"] = u;
     const MemberBuilt a = { symbol, d.type, false, false };
     memberBuilt_[fn + "|$array|0"] = a;
-    body.push_back(Kept(callVectorLoop(loop, plain, std::move(first), std::move(n2), d.pos)));
+    body.push_back(Kept(callVectorLoop(loop, plain, std::move(first), typedAs(make_owned<Num>(count), sizeT), d.pos)));
     body.push_back(returnStatement(nullptr));
     current_->functions.push_back(Function(fn, types_.get(Kind::Void),
                                            std::move(params),
@@ -1412,31 +1414,24 @@ std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
     staticGuards_[symbol].registered = true;
     staticGuards_[symbol].helper = fn;
 
+    out.push_back(Kept(exitRegistration(fn, types_.pointerTo(types_.get(Kind::Void)), ms ? nullptr : firstElement(d, symbol))));
+}
+
+// What registers `function` for the exit, or for the thread's: atexit(function), or __cxa_atexit(function, object,
+// &__dso_handle), the function given `object` as a `param`. __cxa_thread_atexit and _tlv_atexit take the same three.
+ExprPtr Parser::exitRegistration(const std::string &function, const Type *param, ExprPtr object) {
+    const bool ms = object == nullptr;
+    std::vector<const Type *> params;
+    if (!ms) params.push_back(param);
     std::vector<ExprPtr> args;
-    if (ms) {
-        const Type *helperType = types_.functionType(types_.get(Kind::Void),
-                                                     std::vector<const Type *>(), false);
-        args.push_back(functionAddress(fn, helperType));
-        out.push_back(Kept(runtimeCall(tlsObject_ ? target_.threadAtexit() : "atexit",
-                                                       types_.intType(), std::move(args))));
-        return out;
+    args.push_back(functionAddress(function, types_.functionType(types_.get(Kind::Void), params, false)));
+    if (!ms) {
+        const Type *voidPtr = types_.pointerTo(types_.get(Kind::Void));
+        args.push_back(typedAs(make_owned<Cast>(voidPtr, std::move(object)), voidPtr));
+        args.push_back(typedAs(functionAddress("__dso_handle", types_.get(Kind::Char)), voidPtr));
+        current_->module.data.usesDsoHandle = true;
     }
-    const Type *voidPtr = types_.pointerTo(types_.get(Kind::Void));
-    std::vector<const Type *> ps;
-    ps.push_back(voidPtr);
-    args.push_back(functionAddress(fn, types_.functionType(types_.get(Kind::Void), ps, false)));
-    ExprPtr asVoid(new Cast(voidPtr, arrayAddress()));
-    asVoid->setType(voidPtr);
-    args.push_back(std::move(asVoid));
-    Var *dso = Var::global("__dso_handle");
-    dso->setSymbol("__dso_handle");
-    ExprPtr handle(dso);
-    handle->setType(types_.get(Kind::Char));
-    args.push_back(typedAs(make_owned<Unary>('&', std::move(handle)), voidPtr));
-    current_->module.data.usesDsoHandle = true;
-    out.push_back(Kept(runtimeCall(tlsObject_ ? target_.threadAtexit() : "__cxa_atexit",
-                                                   types_.intType(), std::move(args))));
-    return out;
+    return runtimeCall(tlsObject_ ? target_.threadAtexit() : ms ? "atexit" : "__cxa_atexit", types_.intType(), std::move(args));
 }
 
 // Itanium: __cxa_atexit(&D1, &object, &__dso_handle), the complete-object
@@ -1452,31 +1447,10 @@ void Parser::registerDestruction(const Declared &d, const std::string &symbol,
     markUsed(dtor);
     staticGuards_[symbol].registered = true;
     staticGuards_[symbol].helper = helper;
-    const Type *voidPtr = types_.pointerTo(types_.get(Kind::Void));
     const Type *clsPtr = types_.pointerTo(cls);
 
     if (!target_.microsoftNames()) {
-        std::vector<const Type *> ps;
-        ps.push_back(clsPtr);
-        const Type *dtorType = types_.functionType(types_.get(Kind::Void), ps, false);
-        std::vector<ExprPtr> args;
-        args.push_back(functionAddress(dtor->symbol, dtorType));
-
-        ExprPtr addr(new Unary('&', objectAt(d, symbol, 0)));
-        addr->setType(clsPtr);
-        ExprPtr asVoid(new Cast(voidPtr, std::move(addr)));
-        args.push_back(std::move(asVoid));
-
-        Var *dso = Var::global("__dso_handle");
-        dso->setSymbol("__dso_handle");
-        ExprPtr handle(dso);
-        handle->setType(types_.get(Kind::Char));
-        args.push_back(typedAs(make_owned<Unary>('&', std::move(handle)), voidPtr));
-        current_->module.data.usesDsoHandle = true;
-
-        // __cxa_thread_atexit and _tlv_atexit take the same three arguments, measured from clang.
-        into.push_back(Effect{ runtimeCall(tlsObject_ ? target_.threadAtexit() : "__cxa_atexit",
-                                           types_.intType(), std::move(args)), 0 });
+        into.push_back(Effect{ exitRegistration(dtor->symbol, clsPtr, typedAs(make_owned<Unary>('&', objectAt(d, symbol, 0)), clsPtr)), 0 });
         return;
     }
 
@@ -1506,12 +1480,7 @@ void Parser::registerDestruction(const Declared &d, const std::string &symbol,
     current_->functions.back().setSymbol(helper);
     closeFrame(savedFrame);
 
-    const Type *helperType = types_.functionType(types_.get(Kind::Void),
-                                                 std::vector<const Type *>(),
-                                                 false);
-    std::vector<ExprPtr> args;
-    args.push_back(functionAddress(helper, helperType));
-    into.push_back(Effect{ runtimeCall(tlsObject_ ? target_.threadAtexit() : "atexit", types_.intType(), std::move(args)), 0 });
+    into.push_back(Effect{ exitRegistration(helper, clsPtr, nullptr), 0 });
 }
 
 // A file-scope object with a constructor, or a static data member of one,
@@ -1522,12 +1491,7 @@ void Parser::dynamicInitialise(Declared &d, const std::string &symbol,
     const bool written = madeBuild_ != nullptr ? madeBuild_->written.written : peek().is("=") || peek().is("(") || peek().is("{");
     if (d.type->isConst() && !written)
         requireConstInitialised(d.type, d.name, d.pos);
-    // A static member's constructor arguments keep its class's scope.
-    const Type *scope = currentClass_;
-    const bool scopeStatic = inStaticMember_;
     const FunctionState outer = enterInitFunction();
-    currentClass_ = scope;
-    inStaticMember_ = scopeStatic;
     std::vector<Kept> built;
     std::vector<Effect> steps;
     if (d.type->isArray()) built = buildStaticArrayConstruction(d, symbol, helper);
@@ -1546,14 +1510,46 @@ void Parser::dynamicInitialise(Declared &d, const std::string &symbol,
         return;
     }
     appendEffects(steps, built);
-    if (once) {
-        Kept guarded = guardTemplateMember(symbol, std::move(built));
-        built.clear();
-        built.push_back(std::move(guarded));
-    }
-    for (std::size_t i = 0; i < built.size(); i++)
-        initSink().push_back(std::move(built[i]));
+    intoInitFunction(symbol, std::move(built), once);
     leaveInitFunction(outer, symbol);
+}
+
+// One object's steps, a template's static member's under its once-guard.
+void Parser::intoInitFunction(const std::string &symbol, std::vector<Kept> built, bool once) {
+    if (once) {
+        initSink().push_back(guardTemplateMember(symbol, std::move(built)));
+        return;
+    }
+    for (Kept &step : built) initSink().push_back(std::move(step));
+}
+
+// [basic.start.term]/1: a static object's destructor, or its elements', registered where its class has one.
+void Parser::registerAtExit(const Declared &d, const std::string &symbol, const std::string &helper, std::vector<Kept> &into) {
+    if (!memberHasDestructor(d.type)) return;
+    if (d.type->isArray()) { registerArrayDestruction(d, symbol, helper, into); return; }
+    std::vector<Effect> steps;
+    registerDestruction(d, symbol, helper, steps);
+    appendEffects(steps, into);
+}
+
+// An object laid down as data: its bytes stay in the image, and the registration alone is made before main.
+void Parser::registerLaidDown(const Declared &d, const std::string &symbol, const std::string &helper, bool once) {
+    const FunctionState outer = enterInitFunction();
+    std::vector<Kept> built;
+    staticGuards_[symbol].laid = true;
+    registerAtExit(d, symbol, helper, built);
+    intoInitFunction(symbol, std::move(built), once);
+    leaveInitFunction(outer, symbol);
+}
+
+// The Microsoft helper of a file-scope object is scoped innermost first: ??__Fmg@M@N@@YAXXZ for N::M::mg, measured.
+std::string Parser::fileScopeHelper(const std::string &gname) const {
+    if (!target_.microsoftNames()) return std::string();
+    std::string scoped;
+    std::size_t end = gname.size();
+    for (std::size_t at; (at = gname.rfind("::", end - 1)) != std::string::npos && at < end; end = at)
+        scoped += gname.substr(at + 2, end - at - 2) + "@";
+    return linkage_.atexitHelperName(scoped + gname.substr(0, end) + "@");
 }
 
 // The shapes flattenInit lays down as bytes. A class object here has no
@@ -1610,14 +1606,15 @@ bool Parser::classLeavesFold(Init &in) {
     return true;
 }
 
-void Parser::dynamicInitialiseScalar(const std::string &name, const std::string &symbol, const Type *type, Init &in) {
+void Parser::dynamicInitialiseScalar(const Declared &d, const std::string &symbol, const std::string &helper, Init &in) {
     const FunctionState outer = enterInitFunction();
     std::vector<InitStep> path;
     std::vector<Effect> laid;
-    const ListBuilt made = emitRecordedInit(name, path, type, in, laid);
+    const ListBuilt made = emitRecordedInit(d.name, path, d.type, in, laid);
     appendEffects(laid, initSink());
     if (made.members) staticGuards_[symbol].elements = made;     // for the SSA builder (M3b.3)
     flushTemporaries(initSink());
+    registerAtExit(d, symbol, helper, initSink());
     leaveInitFunction(outer, symbol);
 }
 
@@ -1660,9 +1657,12 @@ Kept Parser::guardTemplateMember(const std::string &symbol,
                           Kept());
 }
 
-void Parser::dynamicInitialiseStaticMember(const std::string &name,
-                                           const std::string &symbol,
-                                           const Type *type, Init &in, bool once) {
+void Parser::dynamicInitialiseStaticMember(const Declared &d, const std::string &symbol, const std::string &helper,
+                                           Init &in, bool once) {
+    const std::string &name = d.name;
+    const Type *type = d.type;
+    if (in.isList)
+        src_.fail(d.pos, "a static data member initialised from a braced list whose values are not constants is not supported yet");
     const FunctionState outer = enterInitFunction();
     std::vector<Kept> built;
     Var *v = Var::global(name);
@@ -1675,13 +1675,8 @@ void Parser::dynamicInitialiseStaticMember(const std::string &name,
     a->setType(type);
     built.push_back(Kept(std::move(a)));
     flushTemporaries(built);
-    if (once) {
-        Kept guarded = guardTemplateMember(symbol, std::move(built));
-        built.clear();
-        built.push_back(std::move(guarded));
-    }
-    for (std::size_t i = 0; i < built.size(); i++)
-        initSink().push_back(std::move(built[i]));
+    registerAtExit(d, symbol, helper, built);
+    intoInitFunction(symbol, std::move(built), once);
     leaveInitFunction(outer, symbol);
 }
 
@@ -1810,16 +1805,16 @@ Kept Parser::guardOnce(const std::string &symbol, std::vector<Kept> body) {
 
 // The Microsoft helper for a static local is scoped to its function -
 // `??__Floc@?1??f@@YAHXZ@YAXXZ` - with an undecorated owner written ?name@@9.
+std::string Parser::staticLocalHelper(const std::string &name) const {
+    if (!target_.microsoftNames()) return std::string();
+    const std::string owner = !currentFunction_.empty() && currentFunction_[0] == '?' ? currentFunction_ : "?" + currentFunction_ + "@@9";
+    return linkage_.atexitHelperName(name + "@?1?" + owner);
+}
+
 void Parser::staticLocalWithConstructor(Declared &d,
                                         std::vector<Kept> &inits) {
     const std::string symbol = linkage_.uniqueStaticSymbol(d.name, tlsObject_ ? nullptr : d.type);
-    std::string helper;
-    if (target_.microsoftNames()) {
-        const std::string owner =
-            !currentFunction_.empty() && currentFunction_[0] == '?'
-                ? currentFunction_ : "?" + currentFunction_ + "@@9";
-        helper = linkage_.atexitHelperName(d.name + "@?1?" + owner);
-    }
+    const std::string helper = staticLocalHelper(d.name);
     const bool early = initialiserNames(d.name);
     if (early) declareStaticLocal(d.name, d.type, d.pos, symbol);
     const std::size_t mine = locals_.size() - 1;

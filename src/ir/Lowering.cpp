@@ -1401,7 +1401,7 @@ void Lowering::guard(ValueId slot, const Type &c, const std::string &dtor) {
 // An array a guard builds: by its class's loop, from its braced list, or of scalars placed leaf by leaf.
 void Lowering::builtAtRunTime(const Type &t, const sema::StaticGuard &g, const std::string &what) {
     const Type &e = *t.innermostElement()->unqualified();
-    if (t.isArray() && !g.array && !g.elements.recorded() && !scalar(e) && !plainClass(e))
+    if (t.isArray() && !g.array && !g.laid && !g.elements.recorded() && !scalar(e) && !bytesClass(e))
         outside(what + " array built at run time");
 }
 
@@ -1500,6 +1500,9 @@ void Lowering::threadStatic(sema::TypedId var, const std::string &symbol) {
 void Lowering::staticConstruction(sema::TypedId var, const std::string &symbol, const sema::StaticGuard &g) {
     const sema::TypedNode &v = tree_.node(var);
     const Type &c = *v.type->unqualified();
+    // [basic.start.term]: one laid down as data has its destructor to register and nothing to build.
+    if (g.laid && c.isArray()) { registeredArray(staticAddr(symbol, tid(*types_.pointerTo(c.innermostElement()->unqualified()))), symbol, g); return; }
+    if (g.laid) { registeredObject(staticAddr(symbol, tid(*types_.pointerTo(&c))), symbol, c, g); return; }
     // An aggregate whose members' classes have constructors: each member as emitRecordedInit recorded building it.
     if (g.elements.members) {
         if (!recordedAggregate(var, staticAddr(symbol, tid(*types_.pointerTo(&c))), c, g.elements)) outside("a static aggregate built otherwise");
@@ -1551,10 +1554,18 @@ void Lowering::staticConstruction(sema::TypedId var, const std::string &symbol, 
             outside("a static local's default constructor of parameters");
         }
         directCall(g.ctor, msFlagged(g.ctor, g.ctorSig, ops, 1), ops);     // a complete object: cl's most-derived flag set
-    } else if (plainClass(c) && !(v.count == 1 && objectNode(child(var, 0)))) {
+    } else if ((plainClass(c) && !(v.count == 1 && objectNode(child(var, 0)))) || (v.initForm == 2 && bytesClass(c) && c.hasDestructor())) {
         std::vector<sema::TypedId> parts;     // [stmt.dcl]/4: `static P p = { g(x), 1 };`, placed leaf by leaf
         for (std::uint32_t i = 0; i < v.count; i++) parts.push_back(child(var, i));
         aggregateInit(obj, c, parts);
+    } else if (c.isStructOrUnion() && v.count == 1 && zeroedTemporary(child(var, 0))) {
+        zeroBlock(obj, c.size(target_));     // `T x = T();`, the temporary elided ([class.copy]/31)
+    } else if (c.isStructOrUnion() && v.count == 1 && !c.nonTrivialCopy() && destroyedResult(child(var, 0)) &&
+               T(tree_.resolution(child(var, 0)).type).returns()->unqualified() == &c) {
+        // `T x = f();`: the result comes back into a slot of this frame that nothing destroys, and its bytes are the object's.
+        const ValueId slot = entryAlloca(tid(c), "$tmp");
+        elidedCall(child(var, 0), slot);
+        copyObject(obj, slot, c);
     } else if (c.isStructOrUnion()) {
         if (v.count != 1) outside("a static class of " + std::to_string(v.count) + " parts");
         const Val o = classValue(child(var, 0), c);
@@ -1565,6 +1576,10 @@ void Lowering::staticConstruction(sema::TypedId var, const std::string &symbol, 
         store(obj, exprTo(child(var, 0), tid(c)).v);
     }
     closeFull();
+    registeredObject(obj, symbol, c, g);
+}
+
+void Lowering::registeredObject(ValueId obj, const std::string &symbol, const Type &c, const sema::StaticGuard &g) {
     if (!c.isStructOrUnion() || !c.hasDestructor()) return;
     if (!g.registered) outside("a static local whose destructor the parser registered none for");
     destroyedAtExit(obj, c, g.helper, symbol);
@@ -1621,7 +1636,7 @@ void Lowering::staticArray(sema::TypedId var, const std::string &symbol, const T
     if (g.elements.recorded()) {
         closeFull();     // each element is a full expression of its own; nothing destroys one built, the guard aborting instead
         listArray(var, first, *T(elem).unqualified(), n, g.elements, std::string());
-    } else if (g.vectorLoop.empty() && (scalar(*T(elem).unqualified()) || plainClass(*T(elem).unqualified()))) {
+    } else if (g.vectorLoop.empty() && !g.array && (scalar(*T(elem).unqualified()) || bytesClass(*T(elem).unqualified()))) {
         // [stmt.dcl]/4: an array of scalars or plain classes whose list is not constant - its values after the written bounds, placed leaf by leaf.
         const sema::TypedNode &v = tree_.node(var);
         std::vector<sema::TypedId> parts;
@@ -1638,6 +1653,11 @@ void Lowering::staticArray(sema::TypedId var, const std::string &symbol, const T
         }
         closeFull();
     }
+    registeredArray(first, symbol, g);
+}
+
+// The array's registration, by its helper: `first`, its first element's address.
+void Lowering::registeredArray(ValueId first, const std::string &symbol, const sema::StaticGuard &g) {
     if (!g.registered) return;
     const TypeId voidPtr = tid(*types_.pointerTo(types_.voidType())), intT = tid(*types_.get(Kind::Int));
     const bool ms = target_.microsoftNames();

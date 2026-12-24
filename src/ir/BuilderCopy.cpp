@@ -267,8 +267,8 @@ void Builder::arrayHelper(const FunctionFacts &facts) {
     if (ft.params().size() != 2 || ft.params()[0]->pointee()->unqualified() != l.T(et).unqualified()) l.outside(what + " whose loop takes other parameters");
     ValueId first;
     if (l.target_.microsoftNames()) {
-        if (facts.paramCount != 0 || l.threadLocalGlobal(array)) l.outside(what + " of a thread_local array");
-        first = l.addrOf(array, l.tid(*ft.params()[0]));
+        if (facts.paramCount != 0) l.outside(what + " with parameters it does not take");
+        first = l.staticAddr(array, l.tid(*ft.params()[0]));     // a thread_local's, the exiting thread's own
     } else {
         if (facts.paramCount != 1 || facts.paramTypes.size() != 1) l.outside(what + " with parameters it does not take");
         const ValueId a0 = l.param(l.F().entry, facts.paramTypes[0]);
