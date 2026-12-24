@@ -619,6 +619,11 @@ Kept Parser::declarationBody() {
         locals_[mine].leastBounds = fewest;
         if (patternBody_ && hasInit && locals_[mine].isConst && !quals.isVolatile && d.type->unqualified() == types_.get(Kind::Int))
             locals_[mine].worth = depFromSyntax(syn(in.value), true);
+        if (locals_[mine].worth != nullptr && (in.value->type() == nullptr || in.value->type()->unqualified() != types_.get(Kind::Int))) {
+            DepExpr as;     // cx-m87am: `const int k = sizeof(T)` is an int, where `k - 5 < 0` may be true
+            as.op = DepExpr::StaticCast, as.type = types_.get(Kind::Int), as.kids.push_back(locals_[mine].worth);
+            locals_[mine].worth = depNode(as);
+        }
         // A const local of a read initialised from a value-dependent name is one too: its constant is the stand-in (M8rev L2).
         locals_[mine].valueDependent = hasInit && locals_[mine].isConst && valueDependentRead(syn(in.value));
         const syntax::NodeId given = in.isList && in.items.size() == 1 ? syn(in.items[0].value) : syn(in.value);     // `const int k{sizeof(T)};` too

@@ -387,7 +387,7 @@ void Typer::record(syntax::NodeId id, TypedId t) {
     if (zero.valid()) tree_.setFolded(t, 0, zero);
     // R5-l: a read's dependent `sizeof` at its type's size under the binding (Templates::sizedUnder, substShape's test)
     if (!binding_.empty() && p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id) != nullptr)
-        tree_.setFolded(t, p_.tmpl_.sizedUnder(p_.tmpl_.bound_.at(binding_).s, id)->size(p_.target_), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
+        tree_.setFolded(t, p_.tmpl_.sizedWorth(p_.tmpl_.bound_.at(binding_).s, id), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).s.packSizes.count(id.v) != 0)     // `sizeof...(Ns)` of a value pack
         tree_.setFolded(t, static_cast<long long>(p_.tmpl_.bound_.at(binding_).s.packSizes.at(id.v)), TypeTable::id(p_.types_.get(p_.target_.sizeType())));
     if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).folds && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)     // R3 3R-d's
@@ -1023,7 +1023,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
     const bool known = measured.valid() && (p.types_.type(measured)->isPointer() ||     // `T *` is any pointer
                                             (!p.dependentType(p.types_.type(measured)) && p.types_.type(measured)->isComplete()));
     const long long listed = over != p.sizeofTypes_.end() ? boundExtents(p, binding, tree, t, *over->second, 0) : -1;     // `sizeof(T[N])`
-    const long long worth = listed >= 0 ? listed : known ? p.types_.type(measured)->size(p.target_) : counts ? boundCount(p, binding, p.syntaxTree_.text(n.syntax)) : -1;
+    const bool aligned = counts && p.syntaxTree_.text(n.syntax).compare(0, 7, "alignof") == 0;     // cx-m87am: never an array's
+    const long long worth = listed >= 0 ? listed : known && aligned ? p.types_.type(measured)->align(p.target_) : known ? p.types_.type(measured)->size(p.target_) : counts ? boundCount(p, binding, p.syntaxTree_.text(n.syntax)) : -1;
     if (sized && worth < 0) return "a size the binding holds no source for";
     if (worth >= 0 && (!n.folded.has || n.folded.value != worth || p.types_.type(n.folded.type) != p.types_.get(p.target_.sizeType())))
         return "the size under the binding";

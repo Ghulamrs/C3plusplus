@@ -2232,6 +2232,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     };
     std::vector<std::size_t> made;
     (void)program;
+    const bool wasLost = standInLost_;     // the list read again at the stand-in: `written` holds it for the binding
     for (std::size_t k = 0; k < overloads.size(); k++) {
         const bool wasInArgs = inTemplateArgs_;
         std::string symbol, why;
@@ -2246,6 +2247,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
         for (std::size_t i = 0; i < lookup_.functions_.size() && !symbol.empty(); i++)
             if (lookup_.functions_[i].symbol == symbol) { made.push_back(i); break; }
     }
+    if (!written.empty()) standInLost_ = wasLost;
     // Nothing applied: read the one template outside the trial, so its own diagnostic is printed.
     if (made.empty()) {
         std::string why;

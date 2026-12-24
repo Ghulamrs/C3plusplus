@@ -1193,6 +1193,8 @@ ExprPtr Parser::primary(Program *program) {
     if (valueDependentName(name) && lookup_.findLocal(name) == nullptr && lookup_.blockEnum(name) != nullptr) blockConstants_.insert(syn(r).v);
     const EnumConst *const blockOwn = patternBody_ && lookup_.findLocal(name) == nullptr ? lookup_.blockEnum(name) : nullptr;
     if (blockOwn != nullptr && blockOwn->init != 0) blockValues_[syn(r).v] = std::make_pair(blockOwn->init, blockOwn->past);
+    if (blockOwn == nullptr && patternBody_ && pendingBlock_.first != 0 && name.find("::") != std::string::npos) blockValues_[syn(r).v] = pendingBlock_;
+    pendingBlock_.first = 0;
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee
@@ -3787,6 +3789,11 @@ ExprPtr Parser::unaryNode() {
         const Type *measured = declarator(specifiers(&sc), true).type;
         expect(")");
         if (measured->isReference()) measured = measured->referent();
+        if (patternBody_ && !currentFunction_.empty() && dependentType(measured)) {     // cx-m87am: the binding's, as a `sizeof` is
+            while (measured->isArray()) measured = measured->pointee();     // [expr.alignof]/3
+            pendingSizeof_ = measured;
+            return zeroOf(dependentResult());
+        }
         if (!measured->isComplete())
             src_.fail(pos, "alignof needs a complete type");
         ExprPtr n(new Num(static_cast<long long>(measured->align(target_))));

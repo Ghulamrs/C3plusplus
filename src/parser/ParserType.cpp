@@ -2129,6 +2129,7 @@ const Type *Parser::enumSpecifier() {
     bool dependent = false;     // a read's `E = N` and those after it: value-dependent, their values the stand-in (M8rev L2)
     std::uint32_t init = 0;     // cx-m87s: EnumConst::init and past
     long long past = 0;
+    const bool fitted = localEnum && patternBody_ && underlying != nullptr && !dependentType(underlying);     // blockFits_ takes what waits
     while (!peek().is("}")) {
         std::size_t npos = peek().pos;
         std::string name = expectIdent("an enumerator");
@@ -2148,8 +2149,8 @@ const Type *Parser::enumSpecifier() {
             next = constant_.narrowTo(given, narrowAs);
             // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it
             dependent = dependent || (localEnum && patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node));
-            // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped; a local one's that waits is the replay's to check.
-            if (!currentFunction_.empty() && underlying != nullptr && (valueWaits(node) || dependentType(underlying))) standInLost_ = true;
+            // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped; one that waits is casesUnder's to fit, or the replay's.
+            if (!currentFunction_.empty() && underlying != nullptr && !fitted && (valueWaits(node) || dependentType(underlying))) standInLost_ = true;
             if (underlying != nullptr && next != given)
                 src_.fail(npos, "'" + name + " = " + std::to_string(given) +
                                 "' does not fit the enum-base '" +
@@ -2170,9 +2171,12 @@ const Type *Parser::enumSpecifier() {
         put(within_ + name, true);
         lookup_.enums_.back().valueDependent = dependent;
         if (localEnum) lookup_.blockEnums_ = true, lookup_.enums_.back().owner = blockKey, lookup_.enums_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
-        if (localEnum && patternBody_ && valueType == nullptr) {     // its value under a binding, Templates::blockUnder's
+        if (localEnum && patternBody_) {     // its value under a binding, Templates::blockUnder's
             lookup_.enums_.back().init = init, lookup_.enums_.back().past = past;
             if (node.valid()) blockInits_.push_back(node.v);
+            // one of no base folds all the same, named or not; over a non-type parameter that is valueShape's to ask
+            const bool folds = underlying == nullptr && node.valid() && !syntaxTree_.holds(node, syntax::ValueDependent);
+            if ((fitted || folds) && init != 0 && valueWaits(syntax::NodeId(init))) blockFits_.push_back(sema::EnumFit{ init, past, underlying });
         }
         made.push_back(lookup_.enums_.size() - 1);
         // C++11's `E::a` for an unscoped E too, [dcl.enum]/11.
@@ -2228,6 +2232,7 @@ ExprPtr Parser::enumeratorThroughEnum() {
     at_ += took + 2;
     const EnumConst &e = lookup_.enums_[it->second];
     pendingConstant_ = !e.valueDependent ? std::string() : e.owner.empty() ? e.name : "-";
+    pendingBlock_ = std::make_pair(e.init, e.past);
     ExprPtr n(new Num(e.value));
     n->setType(found);
     return resolve(std::move(n), resolvedAs(Resolved::Enumerator, found, std::string(), -1, lookup_.enums_[it->second].value));
