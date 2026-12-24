@@ -1934,9 +1934,7 @@ void Parser::topLevel(Program &program) {
                 if (baseAt != 0) me = convert(std::move(me), types_.pointerTo(base));
                 ExprPtr there(new Unary('*', std::move(me)));
                 there->setType(base);
-                ExprPtr none(new Num(0LL));
-                none->setType(types_.intType());
-                ExprPtr zeros(new Cast(base, std::move(none)));     // the class's zero bytes, as runConstexprEffect reads it
+                ExprPtr zeros(new Num(0LL));     // the class's zero bytes, as runConstexprEffect reads a 0 of its type
                 zeros->setType(base);
                 Effect zero(make_owned<Assign>(std::move(there), std::move(zeros)));
                 zero.expr->setType(base);

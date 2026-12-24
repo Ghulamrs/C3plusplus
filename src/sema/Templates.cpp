@@ -2660,9 +2660,8 @@ bool Templates::zeroLiteral(const syntax::Tree &st, syntax::NodeId id) {
 }
 
 const Type *Templates::pointerBesideNull(const syntax::Tree &st, syntax::NodeId cond, const Type *x, const Type *y) {
-    auto pointer = [](const Type *t) { return t->isPointer() || t->unqualified()->isMemberPointer() || t->unqualified()->isMemberFunctionPointer(); };
-    if (pointer(x) && (y->isNullPtr() || zeroLiteral(st, st.child(cond, 2)))) return x->unqualified();
-    if (pointer(y) && (x->isNullPtr() || zeroLiteral(st, st.child(cond, 1)))) return y->unqualified();
+    if ((x->isPointer() || x->pointsToMember()) && (y->isNullPtr() || zeroLiteral(st, st.child(cond, 2)))) return x->unqualified();
+    if ((y->isPointer() || y->pointsToMember()) && (x->isNullPtr() || zeroLiteral(st, st.child(cond, 1)))) return y->unqualified();
     return nullptr;
 }
 

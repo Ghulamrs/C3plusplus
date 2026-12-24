@@ -592,6 +592,7 @@ public:
     bool isMemberFunctionPointer() const {
         return cls().memberFn_;
     }
+    bool pointsToMember() const { return isMemberPointer() || isMemberFunctionPointer(); }     // a pointer to a member of either kind
     void setMemberFunctionPointer() { memberFn_ = true; }
     bool isFunctionPointer() const {
         return kind_ == Kind::Pointer && pointee_ != nullptr && pointee_->isFunction();

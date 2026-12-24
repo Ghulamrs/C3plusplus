@@ -453,6 +453,7 @@ private:
     TypeId conditionalClass(sema::TypedId id) const;
     bool constApartScalars(sema::TypedId id) const;
     bool constApartClasses(sema::TypedId id) const;
+    bool memberFunctionObject(sema::TypedId p) const;
     bool memberFunctionAgainstNull(sema::TypedId p, sema::TypedId null) const;
     Val codeWord(sema::TypedId p);
     Val tested(sema::TypedId id);

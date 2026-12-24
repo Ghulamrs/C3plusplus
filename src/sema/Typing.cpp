@@ -473,9 +473,6 @@ static bool isClass(const Type *t) { return t->unqualified()->isStructOrUnion();
 
 static bool scalarOrArray(const Type *t) { return t != nullptr && (t->isArithmetic() || t->isPointer() || t->isArray()); }
 
-// [expr.log.and]/1 with [conv.bool]: what `&&` and `||` test, a pointer to a member among them.
-static bool truthOperand(const Type *t) { return scalarOrArray(t) || t->isMemberPointer() || t->unqualified()->isMemberFunctionPointer(); }
-
 const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *> &parts) {
     const syntax::Tree &st = p_.syntaxTree_;
     const syntax::Kind kind = st.node(id).kind;
@@ -516,9 +513,8 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
             if (op == "*" && da->isPointer() && !da->pointee()->isFunction()) return da->pointee();
             // [conv.func]: `*f` of a pointer to a function designates it, and is that pointer again wherever it is read.
             if (op == "*" && da->isPointer()) return da;
-            if (op == "!" && truthOperand(a)) return p_.rules().truthType();     // [conv.bool], a pointer to a member function's too
+            if (op == "!" && (a->pointsToMember() || !isClass(a))) return p_.rules().truthType();     // [conv.bool], a pointer to a member function's too
             if (isClass(a)) return nullptr;
-            if (op == "!") return p_.rules().truthType();
             if ((op == "+" || op == "-") && a->isArithmetic()) return p_.promote(a);
             if (op == "+" && da->isPointer()) return da;      // [expr.unary.op]/7
             if (op == "~" && a->isInteger()) return p_.promote(a);
@@ -536,7 +532,9 @@ const Type *Typer::expression(syntax::NodeId id, const std::vector<const Type *>
                 ((a->unqualified()->isMemberFunctionPointer() && (b->isNullPtr() || Templates::zeroLiteral(st, st.child(id, 1)))) ||
                  (b->unqualified()->isMemberFunctionPointer() && (a->isNullPtr() || Templates::zeroLiteral(st, st.child(id, 0))))))
                 return p_.rules().truthType();
-            if ((op == "&&" || op == "||") && truthOperand(a) && truthOperand(b)) return p_.rules().truthType();     // [conv.bool]
+            // [expr.log.and]/1 with [conv.bool]: a pointer to a member of either kind is a truth value too.
+            if ((op == "&&" || op == "||") && (scalarOrArray(a) || a->pointsToMember()) && (scalarOrArray(b) || b->pointsToMember()))
+                return p_.rules().truthType();
             if (isClass(a) || isClass(b)) return nullptr;
             // [expr.eq]/2: a pointer to a data member compares for equality alone, with one or with a null.
             if ((op == "==" || op == "!=") && (a->isMemberPointer() || b->isMemberPointer())) return p_.rules().truthType();

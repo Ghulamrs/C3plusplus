@@ -149,7 +149,7 @@ std::string Linkage::dataSymbol(const std::string &name, const Type *type,
 const Type *Linkage::parameterAsWritten(const Type *declared,
                                        const Type *adjusted) {
     // A pointer to a member too, as any pointer: cl's `?tkd@@YAXQEQS@@H@Z` and `?tk@@YAXQ8S@@EBAHXZ@Z`.
-    if (!adjusted->isPointer() && !adjusted->isMemberPointer() && !adjusted->isMemberFunctionPointer()) return adjusted;
+    if (!adjusted->isPointer() && !adjusted->pointsToMember()) return adjusted;
     // An array of const elements is a const *array*, so isConst() answers for
     // `const int a[]` as well.
     if (declared->isArray() || declared->isConst())

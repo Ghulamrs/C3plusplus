@@ -100,6 +100,12 @@ bool Constexpr::enterConstexprCall(const Call &c, const ConstexprFn **out,
     return true;
 }
 
+// The operand of `e` where `e` is the unary operator `op`, null where it is anything else.
+static const Expr *operandOf(const Expr &e, char op) {
+    const Unary *u = dynamic_cast<const Unary *>(&e);
+    return u != nullptr && u->op() == op ? &u->operand() : nullptr;
+}
+
 // **An address built on a constant pointer is a constant**, `(size_t)&((S *)0)->m` - offsetof,
 // [support.types]/4: a cast of an integer to a pointer, `*` of it, members of that, and `&`.
 bool Constexpr::foldPointerConstant(const Expr &e, long long *out, std::size_t pos) const {
@@ -108,31 +114,18 @@ bool Constexpr::foldPointerConstant(const Expr &e, long long *out, std::size_t p
             return foldPointerConstant(c->value(), out, pos);
         return c->value().type() != nullptr && c->value().type()->isInteger() && fold(c->value(), out, pos);
     }
-    const Unary *u = dynamic_cast<const Unary *>(&e);
-    if (u == nullptr || u->op() != '&') return false;
-    const Expr *at = &u->operand();
+    const Expr *at = operandOf(e, '&');
+    if (at == nullptr) return false;
     long long offset = 0;
     while (const MemberAccess *m = dynamic_cast<const MemberAccess *>(at)) {
         if (m->isBitField()) return false;
         offset += m->offset();
         at = &m->object();
     }
-    const Unary *deref = dynamic_cast<const Unary *>(at);
-    if (deref == nullptr || deref->op() != '*' || !foldPointerConstant(deref->operand(), out, pos))
-        return false;
+    at = operandOf(*at, '*');
+    if (at == nullptr || !foldPointerConstant(*at, out, pos)) return false;
     *out += offset;
     return true;
-}
-
-// [expr.cond]/4: `c ? a : b` over two lvalues of one type is built `*(c ? &a : &b)`. The object it names where `c` folds,
-// null for any other shape: a parameter's slot has a value and no address (`a > b ? a : b`).
-const Expr *Constexpr::chosenLvalue(const Expr &e, std::size_t pos) const {
-    const Unary *u = dynamic_cast<const Unary *>(&e);
-    const Conditional *c = u != nullptr && u->op() == '*' ? dynamic_cast<const Conditional *>(&u->operand()) : nullptr;
-    long long t = 0;
-    if (c == nullptr || !fold(c->cond(), &t, pos)) return nullptr;
-    const Unary *arm = dynamic_cast<const Unary *>(t != 0 ? &c->thenArm() : &c->elseArm());
-    return arm != nullptr && arm->op() == '&' ? &arm->operand() : nullptr;
 }
 
 bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
@@ -196,10 +189,8 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         if (!fold(c->left(), &dropped, pos) && !runConstexprEffect(c->left(), pos)) return false;
         return fold(c->right(), out, pos);
     }
-    if (const Expr *arm = chosenLvalue(e, pos)) return fold(*arm, out, pos);
     // **A member of a constant object**, or what a pointer into one reaches.
-    if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
-        (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {
+    if (dynamic_cast<const MemberAccess *>(&e) != nullptr || operandOf(e, '*') != nullptr) {
         ConstLeaf leaf;
         if (!foldLeaf(e, &leaf, pos) || leaf.type->isFloating()) return false;
         *out = leaf.i;
@@ -591,8 +582,7 @@ bool Constexpr::objectAddress(const Expr &e, ConstObjectPtr *obj, int *at, std::
         *at += m->offset();
         return true;
     }
-    if (const Unary *u = dynamic_cast<const Unary *>(&e))
-        if (u->op() == '*') return foldObjectPointer(u->operand(), obj, at, pos);
+    if (const Expr *pointer = operandOf(e, '*')) return foldObjectPointer(*pointer, obj, at, pos);
     return false;
 }
 
@@ -606,12 +596,11 @@ bool Constexpr::foldObjectPointer(const Expr &e, ConstObjectPtr *obj, int *at, s
         *at = static_cast<int>(slot->i);
         return true;
     }
-    if (const Unary *u = dynamic_cast<const Unary *>(&e)) {
-        if (u->op() != '&') return false;
-        if (objectAddress(u->operand(), obj, at, pos)) return true;
+    if (const Expr *named = operandOf(e, '&')) {
+        if (objectAddress(*named, obj, at, pos)) return true;
         // The address of a value - `make().get()` calls get on the object make returned.
         ConstObject value;
-        if (!foldObject(u->operand(), &value, pos)) return false;
+        if (!foldObject(*named, &value, pos)) return false;
         *obj = std::make_shared<ConstObject>(std::move(value));
         *at = 0;
         return true;
@@ -738,6 +727,15 @@ bool Constexpr::foldObject(const Expr &e, ConstObject *out, std::size_t pos) con
 bool Constexpr::foldLeaf(const Expr &e, ConstLeaf *out, std::size_t pos) const {
     const Type *t = e.type();
     if (t == nullptr || !t->isArithmetic()) return false;
+    // [expr.cond]/4: `c ? a : b` over two lvalues is built `*(c ? &a : &b)`, and is the arm it names where `c` folds: a
+    // parameter's slot has a value and no address (`a > b ? a : b`).
+    const Conditional *c = dynamic_cast<const Conditional *>(operandOf(e, '*'));
+    long long which = 0;
+    if (c != nullptr && fold(c->cond(), &which, pos)) {
+        const Expr *arm = operandOf(which != 0 ? c->thenArm() : c->elseArm(), '&');
+        out->type = t;
+        if (arm != nullptr) return t->isFloating() ? foldFloating(*arm, &out->d) : fold(*arm, &out->i, pos);
+    }
     const MemberAccess *m = dynamic_cast<const MemberAccess *>(&e);
     if (m != nullptr && m->isBitField()) return false;
     const bool scratch = constexprFrames_.empty();
@@ -777,8 +775,7 @@ bool Constexpr::constructConst(const Call &c, std::size_t pos) const {
     self.pointer = true;
     int at = 0;
     if (!foldObjectPointer(*c.args()[0], &self.obj, &at, pos)) {
-        const Unary *u = dynamic_cast<const Unary *>(c.args()[0].get());
-        const Var *v = u != nullptr && u->op() == '&' ? dynamic_cast<const Var *>(&u->operand()) : nullptr;
+        const Var *v = dynamic_cast<const Var *>(operandOf(*c.args()[0], '&'));
         if (v == nullptr || !v->isLocal() || constexprFrames_.empty()) return false;
         ConstexprSlot made;
         made.offset = v->offset();
@@ -932,8 +929,8 @@ bool Constexpr::runConstexprEffect(const Expr &e, std::size_t pos) const {
     int at = 0;
     if (!objectAddress(a->target(), &obj, &at, pos)) return false;
     if (t->isStructOrUnion()) {
-        const Cast *zeros = dynamic_cast<const Cast *>(&a->value());     // `: B()`, zeroed
-        if (zeros != nullptr && dynamic_cast<const Num *>(&zeros->value()) != nullptr) { zeroLeavesAt(t, at, p_.target_, obj.get()); return true; }
+        // `: B()`, zeroed: the number 0 of the class's own type
+        if (dynamic_cast<const Num *>(&a->value()) != nullptr) { zeroLeavesAt(t, at, p_.target_, obj.get()); return true; }
         ConstObject value;
         if (!foldObject(a->value(), &value, pos)) return false;
         storeSubObject(*obj, at, t->size(p_.target_), value);
@@ -1101,10 +1098,8 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
             if (sc->dknown) { *out = sc->dvalue; return true; }
         return false;
     }
-    if (const Expr *arm = chosenLvalue(e, 0)) return foldDouble(*arm, target, out, past53, x87Rounded);
     // A member of a constant object, as fold() reads one.
-    if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
-        (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {
+    if (dynamic_cast<const MemberAccess *>(&e) != nullptr || operandOf(e, '*') != nullptr) {
         ConstLeaf leaf;
         if (!foldLeaf(e, &leaf, 0) || !leaf.type->isFloating()) return false;
         *out = leaf.d;
@@ -1141,12 +1136,10 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
         if (!fold(c->cond(), &t, 0)) return false;
         return foldDouble(t ? c->thenArm() : c->elseArm(), target, out, past53, x87Rounded);
     }
-    if (const Unary *u = dynamic_cast<const Unary *>(&e)) {
-        if (u->op() == '-' &&
-            foldDouble(u->operand(), target, out, past53, x87Rounded)) {
-            *out = -*out;
-            return true;
-        }
+    if (const Expr *negated = operandOf(e, '-')) {
+        if (!foldDouble(*negated, target, out, past53, x87Rounded)) return false;
+        *out = -*out;
+        return true;
     }
 
     if (const Binary *b = dynamic_cast<const Binary *>(&e)) {

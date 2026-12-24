@@ -1013,7 +1013,7 @@ ExprPtr Parser::conditionalNode() {
     for (int side = 0; side < 2; side++) {
         const Type *mp = (side == 0 ? ta : tb)->unqualified();
         ExprPtr &null = side == 0 ? b : a;
-        if ((!mp->isMemberPointer() && !mp->isMemberFunctionPointer()) || !isNullConstant(*null)) continue;
+        if (!mp->pointsToMember() || !isNullConstant(*null)) continue;
         null = convert(std::move(null), mp);
         null->setDeclCategory(Expr::Category::Prvalue);
         ta = a->type();

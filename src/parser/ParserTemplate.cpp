@@ -1951,7 +1951,7 @@ bool mentionsParam(const Type *t, std::size_t i) {
         for (const Type *p : t->params()) if (mentionsParam(p, i)) return true;
         return false;
     }
-    if (t->isMemberPointer() || t->isMemberFunctionPointer())
+    if (t->pointsToMember())
         return mentionsParam(t->pointee(), i) || mentionsParam(t->enclosing(), i);
     if (t->isSpecialization()) {
         int tt;

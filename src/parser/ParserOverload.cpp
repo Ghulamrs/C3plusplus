@@ -430,8 +430,7 @@ void Parser::requireScalar(const Expr &e, std::size_t pos, const char *what) {
     if (e.type()->unqualified()->isScopedEnumeration() && !atSwitchCondition())
         refuseScopedConversion(e.type(), types_.get(Kind::Bool), pos);
     // [conv.bool]: a pointer to a member is a truth value too - but no operand of unary +, [expr.unary.op]/7.
-    const Type *u = e.type()->unqualified();
-    if (!e.type()->isScalar() && !((u->isMemberPointer() || u->isMemberFunctionPointer()) && std::string(what) != "unary '+'" && !atSwitchCondition()))
+    if (!e.type()->isScalar() && !(e.type()->pointsToMember() && std::string(what) != "unary '+'" && !atSwitchCondition()))
         src_.fail(pos, std::string(what) + " needs a number or a pointer, not '" +
                        e.type()->describe() + "'");
 }
@@ -897,10 +896,8 @@ void Parser::checkAssignable(const Expr &from, const Type *to, std::size_t pos,
     // `nullptr` converts to any pointer and any pointer to member, and nothing is emitted: the value is already
     // a pointer-sized zero, the type only carrying the front end's knowledge that it is not the number 0. A member
     // function pointer is a pointer to a member too, [conv.mem]/1, and the constant 0 reaches both (1.27, item 3).
-    if (ft->isNullPtr() &&
-        (to->isPointer() || to->isMemberPointer() || to->isMemberFunctionPointer())) return;
-    if ((to->isMemberPointer() || to->isMemberFunctionPointer()) && ft->isInteger() &&
-        isNullConstant(from)) return;
+    if (ft->isNullPtr() && (to->isPointer() || to->pointsToMember())) return;
+    if (to->pointsToMember() && ft->isInteger() && isNullConstant(from)) return;
     if (to->isNullPtr()) {
         if (isNullConstant(from)) return;
         refuse(" - the only values of that type are 'nullptr' and the "

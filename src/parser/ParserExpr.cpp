@@ -251,15 +251,14 @@ ExprPtr Parser::comparison(BinOp op, ExprPtr lhs, ExprPtr rhs, std::size_t pos) 
                        "order - only '==' and '!=' are written with 'nullptr'");
     // A pointer to a member function compares as a pointer to a member does, [expr.eq]/2 (1.27,
     // 2026-10-21, review of 1.25, item 3: `mf == nullptr` was refused as mismatched types).
-    auto toMember = [](const Type *t) { return t->isMemberPointer() || t->isMemberFunctionPointer(); };
     if (null || lhs->type()->isPointer() || rhs->type()->isPointer() ||
-        toMember(lhs->type()) || toMember(rhs->type())) {
+        lhs->type()->pointsToMember() || rhs->type()->pointsToMember()) {
         // **A pointer beside an integer: only a null pointer constant** -
         // [expr.eq], [expr.rel]; `p == 1` was accepted (cl C2446, review A26).
         for (int side = 0; side < 2; side++) {
             const Expr &ptr = side == 0 ? *lhs : *rhs;
             const Expr &other = side == 0 ? *rhs : *lhs;
-            if ((ptr.type()->isPointer() || toMember(ptr.type())) &&
+            if ((ptr.type()->isPointer() || ptr.type()->pointsToMember()) &&
                 other.type()->isArithmetic() && !isNullConstant(other))
                 src_.fail(pos, "'" + ptr.type()->describe() + "' is compared with '" +
                                other.type()->describe() + "' - a pointer compares with "
@@ -267,8 +266,8 @@ ExprPtr Parser::comparison(BinOp op, ExprPtr lhs, ExprPtr rhs, std::size_t pos) 
         }
         // The null a data member pointer holds is -1, so nullptr - or the constant 0 - becomes that first.
         auto nullish = [](const Expr &e) { return e.type()->isNullPtr() || (e.type()->isInteger() && isNullConstant(e)); };
-        if (nullish(*lhs) && toMember(rhs->type())) lhs = convert(std::move(lhs), rhs->type());
-        if (nullish(*rhs) && toMember(lhs->type())) rhs = convert(std::move(rhs), lhs->type());
+        if (nullish(*lhs) && rhs->type()->pointsToMember()) lhs = convert(std::move(lhs), rhs->type());
+        if (nullish(*rhs) && lhs->type()->pointsToMember()) rhs = convert(std::move(rhs), lhs->type());
         // Two pointers to member functions are equal when they name one function: the code word of
         // each pair is compared, and a null one has none (1.27, 2026-10-21, review of 1.25, item 3).
         if (lhs->type()->isMemberFunctionPointer() && rhs->type()->isMemberFunctionPointer()) {

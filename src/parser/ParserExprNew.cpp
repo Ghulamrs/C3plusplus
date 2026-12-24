@@ -554,8 +554,7 @@ ExprPtr Parser::contextualScalar(ExprPtr e, std::size_t pos, const char *what, s
     }
     requireScalar(*e, pos, what);
     // [conv.bool]: a member pointer is tested against its null, a data member's -1, which only the conversion to bool knows.
-    const Type *u = e->type()->unqualified();
-    if (u->isMemberPointer() || u->isMemberFunctionPointer()) return convert(std::move(e), types_.get(Kind::Bool));
+    if (e->type()->pointsToMember()) return convert(std::move(e), types_.get(Kind::Bool));
     return e;
 }
 

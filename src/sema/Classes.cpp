@@ -838,7 +838,7 @@ std::string Classes::emitPointerTypeInfo(const Type *ptr, std::size_t pos,
                                         std::string *why) {
     const Type *pointee = ptr->pointee();
     const Type *plain = pointee->unqualified();
-    if (plain->isFunction() || plain->isMemberPointer() || plain->isMemberFunctionPointer()) {
+    if (plain->isFunction() || plain->pointsToMember()) {
         *why = "a pointer to a function has no type_info this compiler can "
                "emit - '" + ptr->describe() + "' would need a "
                "__function_type_info for what it points at";

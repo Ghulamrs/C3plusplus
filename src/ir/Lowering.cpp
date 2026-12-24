@@ -6182,11 +6182,16 @@ Lowering::Val Lowering::memberFunctionPair(sema::TypedId id) {
     return Val(slot, r.type);
 }
 
-// A pointer to a member function that is an object, beside a null pointer constant.
-bool Lowering::memberFunctionAgainstNull(sema::TypedId p, sema::TypedId null) const {
+// A pointer to a member function that is an object, its code word there to read.
+bool Lowering::memberFunctionObject(sema::TypedId p) const {
     const sema::TypedNode &n = tree_.node(p);
     return n.type != nullptr && n.type->unqualified()->isMemberFunctionPointer() &&
-           n.type->unqualified()->findMember("$fn") != nullptr && classObjectNode(p) && isNullConstant(null);
+           n.type->unqualified()->findMember("$fn") != nullptr && classObjectNode(p);
+}
+
+// One beside a null pointer constant.
+bool Lowering::memberFunctionAgainstNull(sema::TypedId p, sema::TypedId null) const {
+    return memberFunctionObject(p) && isNullConstant(null);
 }
 
 // [conv.mem]/1: a null pointer constant where a pointer to a member function `t` is wanted, whose null is zero bytes.
@@ -6202,9 +6207,7 @@ Lowering::Val Lowering::zeroMemberFunction(const Type &t) {
 
 // What a condition tests, [conv.bool]: a pointer to a member function's code word, any other expression's value.
 Lowering::Val Lowering::tested(sema::TypedId id) {
-    const Type *t = tree_.node(id).type;
-    const bool pair = t != nullptr && t->unqualified()->isMemberFunctionPointer() && t->unqualified()->findMember("$fn") != nullptr;
-    return pair && classObjectNode(id) ? codeWord(id) : decay(expr(id));
+    return memberFunctionObject(id) ? codeWord(id) : decay(expr(id));
 }
 
 // Its code word read: the function's address, Itanium's 1 + a vtable offset, or null for the null member pointer.
