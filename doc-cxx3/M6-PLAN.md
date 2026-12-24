@@ -6442,3 +6442,23 @@ cxw112h 42/0 at 2ff4cc61; three new cases main answers otherwise, no older case'
 bodies of our own sources back on the replay (`typedAs` as a template over `unique_ptr<N>`); the pre-gate runs `fallbacks` now.
 Owed: that template form; const pointer-to-member variables and parameters in Windows names; a constexpr constructor that leaves
 a member uninitialised is accepted; `pmf == 0` and `return a, b;` of a class outside the lowering; w110's list stands.
+
+**2026-12-24 - cx/w113 landed (cx stream): static objects are destroyed, and M8.6 rounds 50-51's first step; older suite bodies
+replayed under -templates=subst 560 -> 556 on all three targets**
+
+The suite reads 578 bodies under 227 reasons: the older cases 556, the wave's eleven new cases 22 of their own (a type parameter
+bound to a pointer to member holds most). Round 50: a made constexpr member's return is folded by the one evaluator over the typed
+tree, `madeConstant` deleted. Round 51, first step: one ranking for a made call, and the category of a parenthesis and a comma.
+
+A silent wrong answer, in main until now: an object of static storage whose class has a destructor and no constructor was never
+destroyed. File scope, static members, templates' members, arrays, function locals (refused by name before) and thread_local are
+destroyed now, in clang's order. A static array whose elements' destructor is out of reach is refused.
+
+Other repairs, both modes: constexpr constructors that leave a member unset are refused; a constexpr conditional of two lvalues;
+const pointer-to-member names on x86_64-windows; a null pointer to member function from the literal 0; const statics with no
+initialiser, and statics with a private destructor, are refused where clang refuses them.
+
+cxw113g 42/0 at 77cba7ff, 219 minutes with winride held to two processors; nine new cases main answers otherwise, no older case's
+output changed. Owed: accepted though ill-formed - an abstract class returned, an ambiguous copy, a private `operator=` in
+`a.m = b.m`, a private base's member called, `T();` with a private destructor, a hard error outside a trial's immediate context;
+`& | ^ << >>` trials formed over a double or a pointer by the replay; w112's list stands but for what is mended here.
