@@ -372,6 +372,8 @@ struct TemplateDecl {
             std::vector<Token> args;
         } build;
         std::string boundNamed;    // cx-m87w: the plain name an array member's one bound is written as, `arr[Count]`
+        // [temp.class.spec.mfunc]: the partial specialization its qualifier names, by its place in `partials`; -1: the primary.
+        int partial = -1;
         std::size_t pos = 0;       // its first token's place, for a made definition's diagnostics
         // A member of a nested class, `Tree<T>::It::Deep::count`: "It::Deep", under the specialization.
         std::string nested;
@@ -653,8 +655,8 @@ struct Specialization {
     bool isClass = false;
     // Written out rather than made, so there are no parameters to bind and no primary template to replay.
     bool explicitly = false;
-    // From a partial specialization: the primary's out-of-line members are not its (A16).
-    bool fromPartial = false;
+    // The partial specialization it is from, by its place, else -1: only the out-of-line members naming it are its (A16).
+    int partial = -1;
     // The parameters `binding` and `values` are for. Usually the
     // template's own; for a partial specialization they are its.
     std::vector<TemplateParam> params;

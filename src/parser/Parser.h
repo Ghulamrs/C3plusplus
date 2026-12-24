@@ -726,9 +726,11 @@ private:
     std::unordered_set<std::uint32_t> scopedNewValues_;     // of those, `new T(args...)`'s values: a class T's constructor takes them
     std::unordered_map<std::uint32_t, const Type *> templateIdCallees_;     // R5 (m8r5e74): a read's `C<T>(a, b)`, its class by the callee
     // R5: a read's `f<A>(a)` over dependent arguments, its written types by the callee (by the list's `<` while it reads).
-    std::unordered_map<std::uint32_t, std::vector<const Type *> > explicitArgs_;
-    std::unordered_map<std::size_t, std::vector<const Type *> > explicitAt_;
-    std::vector<const Type *> writtenTypes(const TemplateDecl &decl);
+    std::unordered_map<std::uint32_t, std::vector<TemplateArg> > explicitArgs_;
+    std::unordered_map<std::size_t, std::vector<TemplateArg> > explicitAt_;
+    std::vector<TemplateArg> writtenList(const TemplateDecl &decl, bool alone);
+    std::size_t listLength(std::size_t t) const;
+    bool keepingList_ = false;     // writtenList's: a value over the parameters kept as its expression, a class's argument's way
     const Type *literalType(const Token &t) const;      // a number's: [lex.fcon]'s suffix, or the dialect's integer ladder
     const Type *literalType(syntax::NodeId id) const;   // a literal node's, by its token; null for none
     // What a sizeof, alignof or noexcept node folded to, and its type: the constant the adapter writes (M2.12).

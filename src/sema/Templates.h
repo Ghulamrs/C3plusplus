@@ -33,7 +33,8 @@ public:
     // `written` an explicit list's types ([temp.arg.explicit]/3), `made` each specialization's symbol.
     void instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
                                     const std::vector<const Type *> &argTypes, std::size_t pos,
-                                    const std::vector<const Type *> *written = nullptr, std::vector<std::string> *made = nullptr);
+                                    const std::vector<const Type *> *written = nullptr, std::vector<std::string> *made = nullptr,
+                                    const std::vector<long long> *writtenValues = nullptr);
     // The function templates a call of `name` names, [basic.lookup.qual] and [basic.lookup.unqual]:
     // the nearest namespace declaring one - or the one a qualifier names - in `*ns`; else every one.
     // A `scope` is the namespace a qualifier resolved to, absolute: `m` for `m::twice(2)`.
@@ -104,6 +105,9 @@ public:
                               const TemplateDecl::Partial &b) const;
     bool moreSpecialized(const TemplateDecl::Partial &a,
                          const TemplateDecl::Partial &b) const;
+    // The partial an out-of-line member's qualifier names, by the list read for it; -1 where it is the primary's.
+    int partialNamed(const TemplateDecl &decl, const TemplateDecl::Partial &named) const;
+    int partialNamed(const TemplateDecl &decl, const std::vector<TemplateParam> &params, const std::vector<TemplateArg> &args) const;
     static bool mentionsPackExpansion(const Type *t);
     // `Box<T *>` after `template <class T> struct` - the argument list of a
     // partial specialization, read as patterns.
@@ -449,6 +453,7 @@ public:
     bool constThisCast(syntax::NodeId member) const;     // `const_cast<C *>(this)->m` (m8r5e78)
     const Type *arrowObjectClass(syntax::NodeId member, const Substituted &s);
     const Type *arrowAnswer(const Type *c, syntax::NodeId o);    // `it->m` over a class's operator->, recorded
+    const Type *reachedObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner);     // `x.v.w`, `it.at->w`
     const Type *namedObjectClass(syntax::NodeId member, const Substituted &s);    // `a.m` of `const pair<T1, T2> &a`, made at need
     const Type *memberOperand(syntax::NodeId id, const Substituted &s);    // `a.first` a binary operator binds by reference
     const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census
@@ -585,11 +590,11 @@ public:
     std::string adlOnlyCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             std::size_t *chosen, const std::vector<std::size_t> *defined = nullptr);     // `f(x)` over ADL's set (R5-c)
     std::string scopedCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
-                           std::size_t *chosen);                                   // `order::less(x)`, `KeyOf::get(x)`: a static (R5-c)
+                           std::size_t *chosen, const Type **full);                                   // `order::less(x)`, `KeyOf::get(x)`: a static (R5-c)
     bool fixedArguments(syntax::NodeId call, std::vector<const Type *> *argTypes) const;     // [temp.nondep]: the read's deduced parameters
     bool ordinaryRead(syntax::NodeId call) const;     // the read chose a free function that is no specialization
     std::string templateCandidates(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls = nullptr);    // a function template deduced at the instantiation
-    std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written);
+    std::string explicitUnder(syntax::NodeId call, const Substituted &s, std::vector<const Type *> *written, std::vector<long long> *values);
     std::string requestCall(const Specialization sp, syntax::NodeId call, const Substituted &s,
                             const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     // How a set is ranked: `nulls`, which arguments are a literal 0; converting, another class's object goes to the constructors;
