@@ -159,27 +159,9 @@ long long Parser::inferredLength(const Init &in, const Type *element, std::size_
 
 ExprPtr Parser::targetFor(const std::string &name,
                           const std::vector<InitStep> &path) {
-    ExprPtr e = memberRoot_ != nullptr && name.empty()
-                    ? thisMember(memberRoot_->thisSlot, memberRoot_->cls, *memberRoot_->member)
-                    : objectRef(name);
-    for (const InitStep &s : path) {
-        if (s.member != nullptr) {
-            const Member *m = s.member;
-            ExprPtr acc(new MemberAccess(std::move(e), m->name, m->offset,
-                                         m->width, m->bitOffset));
-            acc->setType(m->type);
-            e = std::move(acc);
-        } else {
-            const Type *elem = e->type()->pointee();
-            ExprPtr index(new Num(s.index));
-            index->setType(types_.intType());
-            ExprPtr sum = pointerAdd(decay(std::move(e)), std::move(index));
-            ExprPtr deref(new Unary('*', std::move(sum)));
-            deref->setType(elem);
-            e = std::move(deref);
-        }
-    }
-    return e;
+    return pathAccess(memberRoot_ != nullptr && name.empty()
+                          ? thisMember(memberRoot_->thisSlot, memberRoot_->cls, *memberRoot_->member)
+                          : objectRef(name), path);
 }
 
 // [dcl.init.aggr]/1: no constructor the program wrote, no private or protected member, no base, no
@@ -255,9 +237,7 @@ void Parser::initConstruct(const std::string &name, std::vector<InitStep> &path,
                                 std::move(all));
     if (valueInit && ctor.implicit)
         if (ExprPtr chain = zeroChain(*targetFor(name, path), cls)) {
-            ExprPtr seq(new Comma(std::move(chain), std::move(call)));
-            seq->setType(types_.get(Kind::Void));
-            call = std::move(seq);
+            call = typedAs(make_owned<Comma>(std::move(chain), std::move(call)), types_.get(Kind::Void));
         }
     out.push_back(Effect{ std::move(call), 0 });
 }
@@ -462,9 +442,7 @@ void Parser::emitFill(const std::string &name, std::vector<InitStep> &path,
         ExprPtr field = targetFor(name, path);
         const Type *held = types_.pointerTo(type->referent());
         field->setType(held);
-        ExprPtr bind(new Assign(std::move(field), bindReference(type, std::move(item.value), item.pos, "'" + name + "'")));
-        bind->setType(held);
-        out.push_back(Effect{ std::move(bind), 0 });
+        out.push_back(Effect{ typedAs(make_owned<Assign>(std::move(field), bindReference(type, std::move(item.value), item.pos, "'" + name + "'")), held), 0 });
         return;
     }
     checkNarrowing(type, *item.value, item.pos, "'" + name + "'");
@@ -1454,9 +1432,7 @@ std::vector<Kept> Parser::buildStaticArrayConstruction(Declared &d,
     dso->setSymbol("__dso_handle");
     ExprPtr handle(dso);
     handle->setType(types_.get(Kind::Char));
-    ExprPtr handleAddr(new Unary('&', std::move(handle)));
-    handleAddr->setType(voidPtr);
-    args.push_back(std::move(handleAddr));
+    args.push_back(typedAs(make_owned<Unary>('&', std::move(handle)), voidPtr));
     current_->module.data.usesDsoHandle = true;
     out.push_back(Kept(runtimeCall(tlsObject_ ? target_.threadAtexit() : "__cxa_atexit",
                                                    types_.intType(), std::move(args))));
@@ -1494,9 +1470,7 @@ void Parser::registerDestruction(const Declared &d, const std::string &symbol,
         dso->setSymbol("__dso_handle");
         ExprPtr handle(dso);
         handle->setType(types_.get(Kind::Char));
-        ExprPtr handleAddr(new Unary('&', std::move(handle)));
-        handleAddr->setType(voidPtr);
-        args.push_back(std::move(handleAddr));
+        args.push_back(typedAs(make_owned<Unary>('&', std::move(handle)), voidPtr));
         current_->module.data.usesDsoHandle = true;
 
         // __cxa_thread_atexit and _tlv_atexit take the same three arguments, measured from clang.
@@ -1772,9 +1746,7 @@ Kept Parser::guardOnce(const std::string &symbol, std::vector<Kept> body) {
         g->setSymbol(guard);
         ExprPtr e(g);
         e->setType(guardType);
-        ExprPtr a(new Unary('&', std::move(e)));
-        a->setType(guardPtr);
-        return a;
+        return typedAs(make_owned<Unary>('&', std::move(e)), guardPtr);
     };
     auto guardIs = [&](long long value, Kind readAs) {
         Var *g = Var::global(guard);
@@ -1783,9 +1755,7 @@ Kept Parser::guardOnce(const std::string &symbol, std::vector<Kept> body) {
         e->setType(types_.get(readAs));
         ExprPtr n(new Num(value));
         n->setType(types_.get(readAs));
-        ExprPtr c(new Binary(BinOp::Eq, std::move(e), std::move(n)));
-        c->setType(types_.get(Kind::Bool));
-        return c;
+        return typedAs(make_owned<Binary>(BinOp::Eq, std::move(e), std::move(n)), types_.get(Kind::Bool));
     };
 
     // **A throwing initialiser leaves the guard "being built"**; [stmt.dcl]/4 wants the next call to retry, so the

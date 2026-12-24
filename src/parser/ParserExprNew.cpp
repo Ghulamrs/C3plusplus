@@ -26,9 +26,7 @@ ExprPtr Parser::pathAccess(ExprPtr root, const std::vector<InitStep> &path) {
             ExprPtr index(new Num(s.index));
             index->setType(types_.intType());
             ExprPtr sum = pointerAdd(decay(std::move(e)), std::move(index));
-            ExprPtr deref(new Unary('*', std::move(sum)));
-            deref->setType(elem);
-            e = std::move(deref);
+            e = typedAs(make_owned<Unary>('*', std::move(sum)), elem);
         }
     }
     return e;
@@ -85,9 +83,7 @@ ExprPtr Parser::zeroChain(const Expr &root, const Type *type) {
     ExprPtr chain = std::move(zeros[0]);
     for (std::size_t i = 1; i < zeros.size(); i++) {
         const Type *t = zeros[i]->type();
-        ExprPtr next(new Comma(std::move(chain), std::move(zeros[i])));
-        next->setType(t);
-        chain = std::move(next);
+        chain = typedAs(make_owned<Comma>(std::move(chain), std::move(zeros[i])), t);
     }
     return chain;
 }
@@ -222,15 +218,11 @@ ExprPtr Parser::initializerListExpr(const Type *ilType, Init &in, std::size_t po
         ExprPtr e = std::move(setup[i].expr);      // unguarded: the list is built with flush false
         const Type *t = e->type();
         if (chain == nullptr) { chain = std::move(e); continue; }
-        ExprPtr joined(new Comma(std::move(chain), std::move(e)));
-        joined->setType(t);
-        chain = std::move(joined);
+        chain = typedAs(make_owned<Comma>(std::move(chain), std::move(e)), t);
     }
     if (chain == nullptr) return list;
     const Type *lt = list->type();
-    ExprPtr seq(new Comma(std::move(chain), std::move(list)));
-    seq->setType(lt);
-    return seq;
+    return typedAs(make_owned<Comma>(std::move(chain), std::move(list)), lt);
 }
 
 bool Parser::isInitializerListType(const Type *t) {
@@ -360,9 +352,7 @@ ExprPtr Parser::aggregateTemporary(const Type *plain, Init &in, std::size_t pos)
         ExprPtr e = std::move(stmts[i].expr);      // emitInit's steps are never guarded
         const Type *t = e->type();
         if (chain == nullptr) { chain = std::move(e); continue; }
-        ExprPtr joined(new Comma(std::move(chain), std::move(e)));
-        joined->setType(t);
-        chain = std::move(joined);
+        chain = typedAs(make_owned<Comma>(std::move(chain), std::move(e)), t);
     }
     if (destructorOf(plain) != nullptr) {
         const int guard = guardFlag();
@@ -370,9 +360,7 @@ ExprPtr Parser::aggregateTemporary(const Type *plain, Init &in, std::size_t pos)
         ExprPtr set = setGuard(guard, 1);
         if (chain == nullptr) chain = std::move(set);
         else {
-            ExprPtr mark(new Comma(std::move(chain), std::move(set)));
-            mark->setType(types_.intType());
-            chain = std::move(mark);
+            chain = typedAs(make_owned<Comma>(std::move(chain), std::move(set)), types_.intType());
         }
     }
     ExprPtr obj(Var::local(name, off));
@@ -715,10 +703,7 @@ ExprPtr Parser::markArmTemporaries(ExprPtr arm, std::size_t from,
         if (pendingTemps_[k].flag != 0) continue;
         if (destructorOf(pendingTemps_[k].type) == nullptr) continue;
         pendingTemps_[k].flag = guardFlag();
-        ExprPtr mark(new Comma(std::move(arm),
-                               setGuard(pendingTemps_[k].flag, 1)));
-        mark->setType(types_.intType());
-        arm = std::move(mark);
+        arm = typedAs(make_owned<Comma>(std::move(arm), setGuard(pendingTemps_[k].flag, 1)), types_.intType());
     }
     return arm;
 }
@@ -742,16 +727,11 @@ ExprPtr Parser::markSkippableTemporaries(ExprPtr operand, std::size_t from,
     chain->setType(vt);
     for (std::size_t i = 0; i < needed.size(); i++) {
         pendingTemps_[needed[i]].flag = guardFlag();
-        ExprPtr mark(new Comma(std::move(chain),
-                               setGuard(pendingTemps_[needed[i]].flag, 1)));
-        mark->setType(types_.intType());
-        chain = std::move(mark);
+        chain = typedAs(make_owned<Comma>(std::move(chain), setGuard(pendingTemps_[needed[i]].flag, 1)), types_.intType());
     }
     ExprPtr back(Var::local("$sc", slot));
     back->setType(vt);
-    ExprPtr all(new Comma(std::move(chain), std::move(back)));
-    all->setType(vt);
-    return all;
+    return typedAs(make_owned<Comma>(std::move(chain), std::move(back)), vt);
 }
 
 // **Copy-initialise `cls` into a slot the caller owns**, as one expression of
@@ -993,9 +973,7 @@ ExprPtr Parser::constructTemporary(const Type *plain, const Signature &ctor,
         ExprPtr fresh(Var::local("$tmp", slot));
         fresh->setType(plain);
         if (ExprPtr chain = zeroChain(*fresh, plain)) {
-            ExprPtr seq(new Comma(std::move(chain), std::move(call)));
-            seq->setType(types_.get(Kind::Void));
-            call = std::move(seq);
+            call = typedAs(make_owned<Comma>(std::move(chain), std::move(call)), types_.get(Kind::Void));
             zeroed = true;
         }
     }
@@ -1006,9 +984,7 @@ ExprPtr Parser::constructTemporary(const Type *plain, const Signature &ctor,
     // pad may run at any point after that - so the flag is set here rather
     // than the pad assuming the whole statement built everything it will.
     if (guard != 0) {
-        ExprPtr mark(new Comma(std::move(call), setGuard(guard, 1)));
-        mark->setType(types_.intType());
-        call = std::move(mark);
+        call = typedAs(make_owned<Comma>(std::move(call), setGuard(guard, 1)), types_.intType());
     }
 
     // **A dereference of a pointer, not the object beside a comma.** `isGlvalue`
@@ -1287,9 +1263,7 @@ ExprPtr Parser::dynamicCastFrom(ExprPtr v, const Type *to, std::size_t pos) {
         ti->setSymbol(sym);
         ExprPtr ref(ti);
         ref->setType(types_.get(Kind::Char));
-        ExprPtr addr(new Unary('&', std::move(ref)));
-        addr->setType(voidPtr);
-        return addr;
+        return typedAs(make_owned<Unary>('&', std::move(ref)), voidPtr);
     };
 
     const std::string sourceName = describe(source);
@@ -1304,20 +1278,14 @@ ExprPtr Parser::dynamicCastFrom(ExprPtr v, const Type *to, std::size_t pos) {
     // **The two runtimes take their arguments in a different order and a
     // different number**, which is the whole of the difference at the call.
     if (ms) {
-        ExprPtr delta(new Num(0LL));
-        delta->setType(types_.get(Kind::Int));
-        args.push_back(std::move(delta));
+        args.push_back(typedAs(make_owned<Num>(0LL), types_.get(Kind::Int)));
     }
     args.push_back(typeInfoAddress(sourceName));
     args.push_back(typeInfoAddress(targetName));
     if (ms) {
-        ExprPtr isReference(new Num(0LL));
-        isReference->setType(types_.get(Kind::Int));
-        args.push_back(std::move(isReference));
+        args.push_back(typedAs(make_owned<Num>(0LL), types_.get(Kind::Int)));
     } else {
-        ExprPtr hint(new Num(-1LL));
-        hint->setType(types_.get(Kind::LongLong));
-        args.push_back(std::move(hint));
+        args.push_back(typedAs(make_owned<Num>(-1LL), types_.get(Kind::LongLong)));
     }
 
     ExprPtr asked = runtimeCall(ms ? "__RTDynamicCast" : "__dynamic_cast",
@@ -1331,9 +1299,7 @@ ExprPtr Parser::dynamicCastFrom(ExprPtr v, const Type *to, std::size_t pos) {
                                    std::move(none)));
     chosen->setType(to);
 
-    ExprPtr whole(new Comma(std::move(save), std::move(chosen)));
-    whole->setType(to);
-    return whole;
+    return typedAs(make_owned<Comma>(std::move(save), std::move(chosen)), to);
 }
 
 ExprPtr Parser::runtimeCall(const char *symbol, const Type *returns,
@@ -1405,10 +1371,7 @@ ExprPtr Parser::throwExpression() {
     }
     ExprPtr value = decay(assign());
     if (inNoexceptFunction_ && !inTryBody_ && !inHandlerBody_) {
-        ExprPtr both(new Comma(std::move(value),
-                               runtimeCall("abort", types_.get(Kind::Void), std::vector<ExprPtr>())));
-        both->setType(types_.get(Kind::Void));
-        return both;
+        return typedAs(make_owned<Comma>(std::move(value), runtimeCall("abort", types_.get(Kind::Void), std::vector<ExprPtr>())), types_.get(Kind::Void));
     }
     std::vector<Effect> steps = throwEffects(std::move(value), tpos);
     ExprPtr chain;
@@ -1465,17 +1428,13 @@ std::vector<Parser::Effect> Parser::microsoftThrow(ExprPtr value, std::size_t po
     std::vector<ExprPtr> args;
     ExprPtr object(Var::local(temp, slot));
     object->setType(thrown);
-    ExprPtr address(new Unary('&', std::move(object)));
-    address->setType(voidPtr);
-    args.push_back(std::move(address));
+    args.push_back(typedAs(make_owned<Unary>('&', std::move(object)), voidPtr));
 
     Var *ti = Var::global(names.info);
     ti->setSymbol(names.info);
     ExprPtr tiRef(ti);
     tiRef->setType(types_.get(Kind::Char));
-    ExprPtr tiAddr(new Unary('&', std::move(tiRef)));
-    tiAddr->setType(voidPtr);
-    args.push_back(std::move(tiAddr));
+    args.push_back(typedAs(make_owned<Unary>('&', std::move(tiRef)), voidPtr));
 
     ExprPtr thrower = runtimeCall("_CxxThrowException", types_.get(Kind::Void),
                                   std::move(args));
@@ -1569,9 +1528,7 @@ std::vector<Parser::Effect> Parser::throwEffects(ExprPtr value, std::size_t pos)
     ti->setSymbol(info);
     ExprPtr tiRef(ti);
     tiRef->setType(types_.get(Kind::Char));
-    ExprPtr tiAddr(new Unary('&', std::move(tiRef)));
-    tiAddr->setType(voidPtr);
-    throwArgs.push_back(std::move(tiAddr));
+    throwArgs.push_back(typedAs(make_owned<Unary>('&', std::move(tiRef)), voidPtr));
 
     // **The third argument is the destructor the runtime runs on the exception
     // object**, and it was a null written when only fundamental types could be
@@ -1583,13 +1540,9 @@ std::vector<Parser::Effect> Parser::throwEffects(ExprPtr value, std::size_t pos)
         dv->setSymbol(dtor->symbol);
         ExprPtr dref(dv);
         dref->setType(types_.get(Kind::Char));
-        ExprPtr daddr(new Unary('&', std::move(dref)));
-        daddr->setType(voidPtr);
-        throwArgs.push_back(std::move(daddr));
+        throwArgs.push_back(typedAs(make_owned<Unary>('&', std::move(dref)), voidPtr));
     } else {
-        ExprPtr none(new Num(0LL));
-        none->setType(voidPtr);
-        throwArgs.push_back(std::move(none));
+        throwArgs.push_back(typedAs(make_owned<Num>(0LL), voidPtr));
     }
 
     ExprPtr thrower = runtimeCall("__cxa_throw", types_.get(Kind::Void),
@@ -1855,13 +1808,9 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             countTemp = ".newc" + std::to_string(newTemps_++);
             ExprPtr held(Var::local(countTemp, countSlot));
             held->setType(sizeT);
-            ExprPtr save(new Assign(std::move(held), std::move(n)));
-            save->setType(sizeT);
-            n = std::move(save);
+            n = typedAs(make_owned<Assign>(std::move(held), std::move(n)), sizeT);
         }
-        ExprPtr total(new Binary(BinOp::Mul, std::move(n), std::move(bytes)));
-        total->setType(sizeT);
-        bytes = std::move(total);
+        bytes = typedAs(make_owned<Binary>(BinOp::Mul, std::move(n), std::move(bytes)), sizeT);
         if (cookie != 0) {
             ExprPtr extra(new Num(static_cast<long long>(cookie)));
             extra->setType(sizeT);
@@ -1880,9 +1829,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
         bytesTemp = ".newn" + std::to_string(newTemps_);
         ExprPtr held(Var::local(bytesTemp, bytesSlot));
         held->setType(sizeT);
-        ExprPtr save(new Assign(std::move(held), std::move(bytes)));
-        save->setType(sizeT);
-        bytes = std::move(save);
+        bytes = typedAs(make_owned<Assign>(std::move(held), std::move(bytes)), sizeT);
     }
 
     const Type *pointer = types_.pointerTo(made);
@@ -1895,9 +1842,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
         raw->setType(voidPtr);
         // The count's slot is written inside `bytes`, which nothing allocates with here.
         if (array) {
-            ExprPtr counted(new Comma(std::move(bytes), std::move(raw)));
-            counted->setType(voidPtr);
-            raw = std::move(counted);
+            raw = typedAs(make_owned<Comma>(std::move(bytes), std::move(raw)), voidPtr);
         }
     } else if (userAlloc) {
         raw = userPlacementAllocation(made, array, std::move(bytes), userPlacement, pos);
@@ -2005,20 +1950,14 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             Temporary t{ baseSlot, made, g };
             t.newStorage = true; t.newArray = true; t.newNothrow = nothrow; t.newCookie = cookie;
             statementTemps_.push_back(t);
-            ExprPtr armed(new Comma(std::move(keep), setGuard(g, 1)));
-            armed->setType(types_.intType());
-            keep = std::move(armed);
-            ExprPtr done(new Comma(std::move(built), setGuard(g, 0)));
-            done->setType(types_.intType());
-            built = std::move(done);
+            keep = typedAs(make_owned<Comma>(std::move(keep), setGuard(g, 1)), types_.intType());
+            built = typedAs(make_owned<Comma>(std::move(built), setGuard(g, 0)), types_.intType());
         }
         ExprPtr seq(new Comma(std::move(keep), std::move(built)));
         seq->setType(types_.get(Kind::Void));
         ExprPtr result(Var::local(baseTemp, baseSlot));
         result->setType(pointer);
-        ExprPtr whole(new Comma(std::move(seq), std::move(result)));
-        whole->setType(pointer);
-        return whole;
+        return typedAs(make_owned<Comma>(std::move(seq), std::move(result)), pointer);
     }
 
     if (!hasInit && !constructed) return typed;
@@ -2055,9 +1994,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
         ExprPtr asVoid(new Cast(voidPtr, std::move(at)));
         asVoid->setType(voidPtr);
         args.push_back(std::move(asVoid));
-        ExprPtr zero(new Num(0LL));
-        zero->setType(types_.intType());
-        args.push_back(std::move(zero));
+        args.push_back(typedAs(make_owned<Num>(0LL), types_.intType()));
         ExprPtr n(Var::local(bytesTemp, bytesSlot));
         n->setType(sizeT);
         args.push_back(std::move(n));
@@ -2097,9 +2034,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             made2->setType(made);
             ExprPtr answer(Var::local(temp, slot));
             answer->setType(pointer);
-            ExprPtr whole(new Comma(std::move(made2), std::move(answer)));
-            whole->setType(pointer);
-            return whole;
+            return typedAs(make_owned<Comma>(std::move(made2), std::move(answer)), pointer);
         }
         const Signature &ctor = overload_.resolveOverload(constructorKey(made->tag()),
                                                 ctorArgs, pos);
@@ -2146,9 +2081,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             ExprPtr obj(new Unary('*', std::move(p)));
             obj->setType(made);
             if (ExprPtr chain = zeroChain(*obj, made)) {
-                ExprPtr seq(new Comma(std::move(chain), std::move(build)));
-                seq->setType(types_.get(Kind::Void));
-                build = std::move(seq);
+                build = typedAs(make_owned<Comma>(std::move(chain), std::move(build)), types_.get(Kind::Void));
             }
         }
         if (nothrow) build = guardAgainstNull(temp, slot, pointer, std::move(build));
@@ -2158,21 +2091,15 @@ ExprPtr Parser::newExpression(std::size_t pos) {
             Temporary t{ slot, made, g };
             t.newStorage = true; t.newNothrow = nothrow;
             statementTemps_.push_back(t);
-            ExprPtr armed(new Comma(std::move(keep), setGuard(g, 1)));
-            armed->setType(types_.intType());
-            keep = std::move(armed);
-            ExprPtr done(new Comma(std::move(build), setGuard(g, 0)));
-            done->setType(types_.intType());
-            build = std::move(done);
+            keep = typedAs(make_owned<Comma>(std::move(keep), setGuard(g, 1)), types_.intType());
+            build = typedAs(make_owned<Comma>(std::move(build), setGuard(g, 0)), types_.intType());
         }
         ExprPtr made2(new Comma(std::move(keep), std::move(build)));
         made2->setType(types_.get(Kind::Void));
 
         ExprPtr answer(Var::local(temp, slot));
         answer->setType(pointer);
-        ExprPtr whole(new Comma(std::move(made2), std::move(answer)));
-        whole->setType(pointer);
-        return whole;
+        return typedAs(make_owned<Comma>(std::move(made2), std::move(answer)), pointer);
     }
 
     ExprPtr base(Var::local(temp, slot));
@@ -2190,9 +2117,7 @@ ExprPtr Parser::newExpression(std::size_t pos) {
         if (chain == nullptr) {
             // An empty class: nothing observable to set, the allocation is
             // the whole of the work.
-            ExprPtr all(new Comma(std::move(keep), std::move(result0)));
-            all->setType(pointer);
-            return all;
+            return typedAs(make_owned<Comma>(std::move(keep), std::move(result0)), pointer);
         }
         if (nothrow) chain = guardAgainstNull(temp, slot, pointer, std::move(chain));
         const Type *ct = chain->type();
@@ -2273,10 +2198,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
         save->setType(t);
         ExprPtr call = virtualDestructorCall(temp, slot, t, cls, true, pos);
         noteDeleteDestroys(*call);
-        ExprPtr both(new Comma(std::move(save),
-                               guardAgainstNull(temp, slot, t, std::move(call))));
-        both->setType(types_.get(Kind::Void));
-        return both;
+        return typedAs(make_owned<Comma>(std::move(save), guardAgainstNull(temp, slot, t, std::move(call))), types_.get(Kind::Void));
     }
 
     // **`delete[] p` of a class with a destructor**: the count from the
@@ -2328,10 +2250,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
         ExprPtr release = deallocateArray(t->pointee(), std::move(freed), pos);
         ExprPtr both(new Comma(std::move(run), std::move(release)));
         both->setType(types_.get(Kind::Void));
-        ExprPtr all(new Comma(std::move(save),
-                              guardAgainstNull(temp, slot, t, std::move(both))));
-        all->setType(types_.get(Kind::Void));
-        return all;
+        return typedAs(make_owned<Comma>(std::move(save), guardAgainstNull(temp, slot, t, std::move(both))), types_.get(Kind::Void));
     }
 
     if (dtor != nullptr) {
@@ -2362,9 +2281,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
         ExprPtr freed(new Cast(vp, std::move(again)));
         freed->setType(vp);
         ExprPtr release = deallocate(t->pointee(), std::move(freed), pos);
-        ExprPtr all(new Comma(std::move(both), std::move(release)));
-        all->setType(types_.get(Kind::Void));
-        return all;
+        return typedAs(make_owned<Comma>(std::move(both), std::move(release)), types_.get(Kind::Void));
     }
 
     const Type *voidPtr = types_.pointerTo(types_.get(Kind::Void));
@@ -2434,9 +2351,7 @@ ExprPtr Parser::virtualDestructorCall(const std::string &temp, int slot,
     self->setType(t);
     args.push_back(std::move(self));
     if (ms) {
-        ExprPtr flag(new Num(deleting ? 1LL : 0LL));
-        flag->setType(flagType);
-        args.push_back(std::move(flag));
+        args.push_back(typedAs(make_owned<Num>(deleting ? 1LL : 0LL), flagType));
     }
     ExprPtr call = completeCall("~", std::string(), std::move(entry), ret, full, false,
                                 pos, std::move(args));
@@ -2559,10 +2474,7 @@ ExprPtr Parser::guardAgainstNull(const std::string &temp, int slot,
     ExprPtr skipped(new Num(static_cast<long long>(0)));
     skipped->setType(types_.intType());
 
-    ExprPtr guarded(new Conditional(std::move(test), std::move(ran),
-                                    std::move(skipped)));
-    guarded->setType(types_.intType());
-    return guarded;
+    return typedAs(make_owned<Conditional>(std::move(test), std::move(ran), std::move(skipped)), types_.intType());
 }
 
 // **`typeid` names a type_info object** - [expr.typeid]: the static type's
