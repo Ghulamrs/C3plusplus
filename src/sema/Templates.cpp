@@ -1535,6 +1535,8 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
         const syntax::NodeId id = work.back();
         work.pop_back();
         const syntax::Node n = st.node(id);
+        // cx-m87af: a dependent `sizeof` the binding sizes is the Typer's fold below (R5-l), whatever its operand
+        if (n.kind == syntax::Kind::Sizeof && st.text(id).compare(0, 6, "sizeof") == 0 && sizedUnder(s, id) != nullptr) continue;
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
         if (n.kind == syntax::Kind::IntLit || n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary || n.kind == syntax::Kind::Binary) continue;
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
@@ -1554,9 +1556,10 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
     const sema::TypedId t = typer.typedUnder(syntax::NodeId(init), " block");
     const Type *ty = typer.tree().node(t).type;
     const char *whyNot = nullptr;
-    const bool ok = ty != nullptr && (ty->isBool() || ty->unqualified() == p_.types_.get(Kind::Int)) && p_.constant_.fold(typer.tree(), t, out, &whyNot);
+    const bool narrow = ty != nullptr && (ty->isBool() || ty->unqualified() == p_.types_.get(Kind::Int));
+    const bool ok = ty != nullptr && ty->isInteger() && !ty->isEnumeration() && p_.constant_.fold(typer.tree(), t, out, &whyNot);
     bound_.erase(" block");
-    return ok && (*out += past) <= INT_MAX;
+    return ok && (narrow || *out >= 0) && *out <= INT_MAX && (*out += past) <= INT_MAX;     // a `size_t` one within int alone
 }
 
 // [stmt.switch]/2: each `case` over the parameters at its value under the binding, and each static integer's initialiser, by the one
@@ -1568,6 +1571,7 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
     const char *const no = "a 'case' in the body, its value over a parameter one the binding does not fold";
     std::map<std::uint32_t, std::vector<syntax::NodeId> > labels;     // each switch's own
     std::vector<syntax::NodeId> held, braced;     // the statics, and the braced values that wait (Parser::narrowWaits_)
+    std::vector<syntax::NodeId> named;     // cx-m87af: the names of a local enumerator, each valued under the binding (blockUnder)
     bool any = false;
     for (std::vector<std::pair<syntax::NodeId, std::uint32_t> > work(1, std::make_pair(body, std::uint32_t(0))); !work.empty(); ) {
         const std::pair<syntax::NodeId, std::uint32_t> w = work.back();
@@ -1577,7 +1581,13 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
         if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
         if (p_.narrowWaits_.count(w.first.v) != 0) braced.push_back(w.first);
+        if (p_.blockValues_.count(w.first.v) != 0 && made->values.count(w.first.v) == 0) named.push_back(w.first);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(w.first, c), n.kind == SK::Switch ? w.first.v : w.second));
+    }
+    for (const syntax::NodeId id : named) {
+        const std::pair<std::uint32_t, long long> &own = p_.blockValues_.at(id.v);
+        long long v = 0;
+        if (!plainLabel(syntax::NodeId(own.first)) && blockUnder(made->s, own.first, own.second, made, 0, &v)) made->values[id.v] = foldedAs(v);
     }
     if (enumeratorsFolded(body, *made)) return "a local enumerator whose value the read folded and a binding may change";
     if (!any && held.empty() && braced.empty()) return std::string();
@@ -1700,6 +1710,8 @@ bool Templates::plainLabel(syntax::NodeId label) const {
                            (n.kind == SK::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
                            (n.kind == SK::Sizeof && p_.sizeofTypes_.count(u.v) == 0 && p_.keywordValues_.count(u.v) != 0);
         if (!known || (n.marks & (syntax::TypeDependent | syntax::ValueDependent | syntax::DependentName)) != 0) return false;
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator own = p_.blockValues_.find(u.v);
+        if (own != p_.blockValues_.end()) work.push_back(syntax::NodeId(own->second.first));     // a local enumerator: its own `= e`
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(u, c));
     }
     return true;
