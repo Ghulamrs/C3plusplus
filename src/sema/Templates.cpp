@@ -3798,6 +3798,22 @@ const Type *Templates::unaryResult(syntax::NodeId id, const Substituted &s, bool
     return (r->isReference() ? r->referent() : r)->unqualified()->isStructOrUnion() ? r : nullptr;
 }
 
+// cx-m87ao: `*it = v`: the class lvalue `it`'s operator* gives (unaryResult), v a scalar lvalue armUnder types - both on operandTypes_
+// for boundOperator's operator=, which the walk erases; null for any other assignment.
+const Type *Templates::derefAssigned(syntax::NodeId id, const Substituted &s, bool classBound, const std::map<std::uint32_t, std::size_t> &calls,
+                                     const std::map<std::uint32_t, const Type *> &members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    syntax::NodeId l = st.child(id, 0);
+    while (st.node(l).kind == syntax::Kind::Paren && st.node(l).count == 1) l = st.child(l, 0);
+    if (st.node(l).kind != syntax::Kind::Unary || st.text(l) != "*" || st.node(l).count != 1 || !boundObject(st.child(l, 0), s, classBound)) return nullptr;
+    const Type *const r = unaryResult(l, s, classBound);
+    bool lvalue = false;
+    const Type *const v = r != nullptr && r->isReference() && !r->isRValueReference() ? armUnder(st.child(id, 1), s, calls, members, &lvalue) : nullptr;
+    if (v == nullptr || !lvalue || p_.dependentType(v) || !v->isScalar() || v->isMemberPointer()) return nullptr;     // a prvalue ranks apart
+    operandTypes_[st.child(id, 0).v] = r->referent(), operandTypes_[st.child(id, 1).v] = v;
+    return r->referent();
+}
+
 // R5 (m8r5e67): a Binary with an operand boundUnary picks a class lvalue for (`*i == *j`, __tree_equal's pair) and a function
 // template of its name that deduces for the operands: DeducedCall, the operands typed for requestCall; else empty.
 std::string Templates::derefDeduced(syntax::NodeId id, const Substituted &s, bool classBound) {
@@ -3934,7 +3950,10 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
         if (scalarArray(o->unqualified())) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == p_.types_.pointerTo(o->pointee()); continue; }     // decayed
-        if (!o->isStructOrUnion()) { exact = !f.params[q]->isReference() && f.params[q]->unqualified() == o->unqualified(); continue; }     // by value
+        // cx-m87ao: `*out = v`, `operator=(const V &)` over a scalar lvalue (back_insert_iterator's): bound as any call's argument
+        const bool bound = selfRef && *member && !rightPrvalue && !o->isStructOrUnion() && f.params[q]->isReference() && !f.params[q]->isRValueReference() &&
+                           f.params[q]->referent()->isConst() && f.params[q]->referent()->unqualified() == o->unqualified();
+        if (!o->isStructOrUnion()) { exact = bound || (!f.params[q]->isReference() && f.params[q]->unqualified() == o->unqualified()); continue; }     // by value
         exact = f.params[q]->isReference() && !f.params[q]->isRValueReference() && f.params[q]->referent()->unqualified() == o->unqualified() &&
                 (f.params[q]->referent()->isConst() || !o->isConst());
     }
@@ -6301,7 +6320,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                                           memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr);
             const std::string &spelt = p_.syntaxTree_.text(id);
             // R5 (m8r5k25): `r += b`, a compound assignment over a class lvalue - its operator as a binary one's (boundOperator).
-            const bool compound = n.kind == Kind::Assign && n.count == 2 && spelt != "=" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+            // cx-m87ao: `*it = v`, v a scalar, by the operator= of the class operator* gives - the same member's road.
+            const bool through = n.kind == Kind::Assign && n.count == 2 && spelt == "=" && !resultMember(p_.syntaxTree_.child(id, 1)) &&
+                                 derefAssigned(id, s, classBound, *calls, *members) != nullptr;
+            const bool compound = through || (n.kind == Kind::Assign && n.count == 2 && spelt != "=" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound));
             if (n.kind == Kind::Assign && n.count == 2 && spelt == "=" && resultMember(p_.syntaxTree_.child(id, 1))) {
                 resultAssigns.push_back(id.v);
                 continue;
@@ -6321,6 +6343,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? (own.empty() && given == bodyReturns_ ? std::string()
                                                                        : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
+            for (std::uint32_t c = 0; through && c < 2; c++) operandTypes_.erase(p_.syntaxTree_.child(id, c).v);
             // `last = e.second`: the member boundAssign took is reached, never copied but by that assignment.
             if (n.kind == Kind::Assign && !compound && n.count == 2 && why.empty() && memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr) {
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
