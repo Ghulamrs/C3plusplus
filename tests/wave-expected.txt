@@ -34,3 +34,51 @@ function-template-specialization-where-written tms6747 2 cx-m87ac: new case the 
 function-template-specialization-where-written arm64-darwin 0 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
 function-template-specialization-where-written arm64-darwin 1 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
 function-template-specialization-where-written arm64-darwin 2 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+template-explicit-value-cast x86_64-linux 0 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast x86_64-linux 1 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast x86_64-linux 2 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast x86_64-windows 0 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast x86_64-windows 1 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast x86_64-windows 2 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast arm64-darwin 0 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast arm64-darwin 1 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast arm64-darwin 2 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast tms6747 0 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast tms6747 1 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-explicit-value-cast tms6747 2 cx-m87ai: new case the reference gets wrong - f<int, static_cast<int>(sizeof(T))>(2) read as a comparison (it prints 0 1 1, clang 2 8 16)
+template-partial-members-outside x86_64-linux 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside x86_64-linux 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside x86_64-linux 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside x86_64-windows 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside x86_64-windows 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside x86_64-windows 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside arm64-darwin 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside arm64-darwin 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside arm64-darwin 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside tms6747 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside tms6747 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-members-outside tms6747 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor x86_64-linux 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor x86_64-linux 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor x86_64-linux 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor x86_64-windows 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor x86_64-windows 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor x86_64-windows 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor arm64-darwin 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor arm64-darwin 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor arm64-darwin 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor tms6747 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor tms6747 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-renamed-constructor tms6747 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line x86_64-linux 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line x86_64-linux 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line x86_64-linux 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line x86_64-windows 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line x86_64-windows 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line x86_64-windows 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line arm64-darwin 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line arm64-darwin 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line arm64-darwin 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line tms6747 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line tms6747 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+partial-ctor-out-of-line tms6747 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
