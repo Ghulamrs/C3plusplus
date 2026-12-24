@@ -3621,6 +3621,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (from == nullptr && v.valid()) from = autoLocalType(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
+    if (from == nullptr && v.valid() && !moved) from = memberOperand(v, s);     // `last = e.second`: a class's member, an lvalue copied
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator tr = v.valid() ? p_.resolutions_.find(v.v) : p_.resolutions_.end();
     bool fixedArgs = v.valid() && st.node(v).kind == syntax::Kind::Call;     // `id_ = id(n)`: a prvalue the read built whole
     for (std::uint32_t c = 1; fixedArgs && c < st.node(v).count; c++)
@@ -3962,6 +3963,13 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     }
     if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
+    // `(void)t`, t a local or a parameter of a class: a discarded lvalue ([expr.static.cast]/6), nothing read and nothing converted;
+    // the C-style form alone - a named cast to void does not come here.
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator local = p_.resolutions_.find(o.v);
+    const bool written = !named && st.node(id).loc < p_.src_.text().size() && p_.src_.text()[st.node(id).loc] == '(';     // C-style, as castShape reads it
+    if (written && to->isVoid() && v != nullptr && v->isStructOrUnion() && st.node(o).kind == syntax::Kind::Name &&
+        local != p_.resolutions_.end() && local->second.what == Parser::Resolved::Local)
+        return std::string();
     if (v != nullptr && v->isStructOrUnion() && convertsHeld_ != nullptr) return classCast(v, to, st.child(id, 0));
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
@@ -6284,6 +6292,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? (own.empty() && given == bodyReturns_ ? std::string()
                                                                        : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
+            // `last = e.second`: the member boundAssign took is reached, never copied but by that assignment.
+            if (n.kind == Kind::Assign && !compound && n.count == 2 && why.empty() && memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr) {
+                assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
+                continue;
+            }
             if (!binary && n.kind == Kind::Binary && (why = derefDeduced(id, s, classBound)) == DeducedCall) {     // `*i == *j`: asked once made
                 requests->push_back(id);
                 continue;
