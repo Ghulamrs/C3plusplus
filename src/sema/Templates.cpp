@@ -12653,6 +12653,11 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (e->unqualified()->isEnumeration() && overParameters(e->unqualified()->tag()))
             return "replayed: a data member of a member enumeration the read named over its parameters";
         if (!t->isComplete()) return "replayed: a data member of an incomplete type";
+        const std::map<std::string, const Type *>::const_iterator aligned = p_.memberAligned_.find(read->tag() + "::" + m.name);
+        const Substitution by = aligned != p_.memberAligned_.end() ? substitute(*s, aligned->second) : Substitution();
+        if (aligned != p_.memberAligned_.end() && (!by.carried() || p_.dependentType(by.type) || !by.type->isComplete() || t->isReference() ||
+                                                by.type->align(p_.target_) < t->align(p_.target_)))
+            return "replayed: alignas";     // [dcl.align]/5: one weaker than its member's the replay refuses
     }
     for (const std::pair<const std::string, long long> &b : s->bounds) {     // each folded bound a data member's the read left open
         bool open = false;
@@ -12811,7 +12816,8 @@ void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOu
         const Member &m = read->members()[i];
         const Type *t = dataUnder(s, m);
         const Type *slot = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
-        const int a = slot->align(p_.target_);
+        const std::map<std::string, const Type *>::const_iterator over = p_.memberAligned_.find(read->tag() + "::" + m.name);     // `alignas(T)`
+        const int a = std::max(slot->align(p_.target_), over != p_.memberAligned_.end() ? substitute(s, over->second).type->align(p_.target_) : 1);
         long long at = read->kind() == Kind::Union ? 0 : (cursor + a - 1) / a * a;
         const Type *element = slot;
         long long count = 1;
