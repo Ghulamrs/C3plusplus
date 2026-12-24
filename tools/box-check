@@ -1,0 +1,294 @@
+#!/bin/sh
+# box-check - is this box fit to build and test the user's projects? Each tool is used, never only looked for: a program
+# is built with it and run. One line a tool: ok | MISSING | WRONG, its version, and the cause; exit 1 on any WRONG.
+#   sh tools/box-check               the Linux box, or winride under Git's sh.exe; needs tools/c6747 beside it
+# It works in one temporary folder under $BOXCHECK_DIR (default: the home directory), removed at the end; it installs
+# and changes nothing. Tools away from their usual places: CCS55, CCS74 (a ccsv5 and a ccsv7 folder), TI6X (Linux),
+# GRIDE_BIN (winride: the folder of masm, link, asm6x, lnk6x, sim6747, vm6747), VCVER (cl's toolset), PYTHON, CDB.
+set -u
+export LC_ALL=C MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+HERE=$(cd "$(dirname "$0")" && pwd) || exit 2
+W=$(mktemp -d "${BOXCHECK_DIR:-$HOME}/box-check.XXXXXX") || exit 2
+case "$W" in */box-check.??????) ;; *) echo "box-check: no temporary folder"; exit 2;; esac
+trap 'cd /; rm -rf "$W" 2>/dev/null || { sleep 3; rm -rf "$W"; }' EXIT
+trap 'exit 2' HUP INT TERM
+cd "$W" || exit 2
+mkdir tmp ti; export TMPDIR="$W/tmp"
+WIN=0; case "$(uname -s)" in MINGW*|MSYS*) WIN=1;; esac
+wrong=0; missing=0
+
+say() { printf '%-8s %-14s %s\n' "$1" "$2" "$3"; case $1 in WRONG) wrong=$((wrong+1));; MISSING) missing=$((missing+1));; esac; }
+first() { tr -d '\r' < "$1" | grep -v '^[[:space:]]*$' | head -"${2:-1}" | cut -c1-150; }
+# judge <tool> <version> <log> <wanted line>...: ok when the log holds every wanted line, else WRONG and the log's last words
+judge() {
+    t=$1; v=$2; l=$3; shift 3
+    for w in "$@"; do
+        tr -d '\r' < "$l" 2>/dev/null | grep -aqF -e "$w" && continue
+        say WRONG "$t" "$v - no '$w': $(tr -d '\r' < "$l" 2>/dev/null | grep -av '^[[:space:]]*$' | tail -2 | tr '\n' ' ' | cut -c1-240)"; return 1
+    done
+    say ok "$t" "$v"
+}
+
+# ---- the programs
+cat > c.c <<'E'
+#include <stdio.h>
+struct p { int x, y; };
+static int add(int a, int b) { return a * 10 + b; }
+int main(void) { struct p q = { 4, 2 }; printf("c %d %.3f\n", add(q.x, q.y), 1.0 / 8); return 0; }
+E
+cat > cc.cpp <<'E'
+#include <cstdio>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <vector>
+int main() {
+    std::vector<int> v{1, 2, 3};
+    int sum = 0;
+    std::thread t([&] { for (auto i : v) sum += i; });
+    t.join();
+    std::unique_ptr<std::string> s(new std::string("cxx11"));
+    try { throw std::runtime_error("caught"); }
+    catch (const std::exception &e) { std::printf("%s %d %s\n", s->c_str(), sum * 7, e.what()); }
+}
+E
+cat > dbg.cpp <<'E'
+#include <cstdio>
+int add(int a, int b)
+{
+    return a * 10 + b;
+}
+int main() { std::printf("dbg %d\n", add(4, 2)); return 0; }
+E
+cat > dsp.cpp <<'E'
+#include <stdio.h>
+struct B { virtual int f(int x) { return x; } };
+struct D : B { int k; D(int a) : k(a) {} int f(int x) { return x * k; } };
+D d(7);
+int main() { B *b = &d; double s = 0; for (int i = 1; i <= 10; i++) s += 1.0 / i;
+    printf("dsp %d %.6f %d\n", b->f(6), s, (int)sizeof(long)); return 0; }
+E
+# printf("box %d\n", 42), as cxx3 -arch tms6747 writes it
+cat > six.s <<'E'
+	.sect	".const"
+text:
+	.byte	98, 111, 120, 32, 37, 100, 10, 0
+	.text
+	.global main
+main:
+	STW	A15, *B15
+||	MVKL	text, A4
+	MV	B15, A15
+||	ADDK	-48, B15
+||	MVKH	text, A4
+	STW	B3, *-A15(4)
+||	SUB	B15, 16, B15
+||	MVK	42, A6
+	STW	A4, *+B15(4)
+	STW	A6, *+B15(8)
+	CALLP	printf, B3
+	LDW	*-A15(4), B3
+||	ADD	B15, 16, B15
+||	MVK	0, A4
+	MV	A15, B15
+||	LDW	*A15, A15
+	NOP	3
+	BNOP	.S2	B3, 5
+	.ref	printf
+E
+
+# ---- the host's compilers and debugger
+# pair <tool> <C compiler> <C++ compiler>: a C and a C++11 program compiled, linked and run
+pair() {
+    t=$1; c=$2; x=$3
+    command -v "$c" >/dev/null 2>&1 && command -v "$x" >/dev/null 2>&1 || { say MISSING "$t" "no $c on the path"; return; }
+    "$x" --version > v.log 2>&1
+    { "$c" -O2 -Wall c.c -o c-$t.exe && ./c-$t.exe
+      "$x" -x c++ -std=c++11 -O2 -Wall -pthread cc.cpp -o cc-$t.exe && ./cc-$t.exe; } > $t.log 2>&1
+    judge "$t" "$(first v.log)" $t.log "c 42 0.125" "cxx11 42 caught"
+}
+if [ $WIN = 0 ]; then
+    pair g++ gcc g++
+    pair clang clang clang++
+    if command -v gdb >/dev/null 2>&1; then
+        { g++ -g -O0 dbg.cpp -o dbg.exe && timeout 30 gdb -nx -batch -ex 'break add' -ex run -ex 'print a * 10 + b' -ex continue ./dbg.exe; } > gdb.log 2>&1 < /dev/null
+        judge gdb "$(gdb --version | head -1)" gdb.log "Breakpoint 1, add (a=4, b=2)" '$1 = 42' "dbg 42"
+    else say MISSING gdb "none on the path"; fi
+else
+    # one cmd file does what needs Visual Studio's environment, each step's output in its own log
+    GRIDE_BIN=${GRIDE_BIN:-$HOME/gride-check/x64/Release}
+    MB="$(cygpath -m "$GRIDE_BIN")"
+    cat > m.asm <<'E'
+extern GetStdHandle:proc
+extern WriteFile:proc
+extern ExitProcess:proc
+.data
+msg db 'masm 42', 10
+n dd 0
+.code
+main proc
+    sub rsp, 56
+    mov ecx, -11
+    call GetStdHandle
+    mov rcx, rax
+    lea rdx, msg
+    mov r8d, 8
+    lea r9, n
+    mov qword ptr [rsp+32], 0
+    call WriteFile
+    xor ecx, ecx
+    call ExitProcess
+main endp
+end
+E
+    cat > lang.cpp <<'E'
+#include <cstdio>
+struct E { int n; };
+template <typename... T> constexpr int count(T...) { return sizeof...(T); }
+int main() {
+    int a[] = {10, 11, 18}, sum = 0;
+    auto add = [&](int i) { sum += i; };
+    for (int i : a) add(i);
+    try { throw E{sum + count(1, 2, 3)}; } catch (const E &e) { std::printf("lang %d\n", e.n); }
+}
+E
+    printf 'using namespace System;\nint main() { Console::WriteLine("clr {0}", 6 * 7); return 0; }\n' > clr.cpp
+    cat > p.vcxproj <<'E'
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations"><ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration></ItemGroup>
+  <PropertyGroup Label="Globals"><ProjectGuid>{7C3E2B1A-4D5F-4E8A-9B6C-1F2A3D4E5BFF}</ProjectGuid><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><Keyword>ManagedCProj</Keyword><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>v143</PlatformToolset><CLRSupport>true</CLRSupport><CharacterSet>Unicode</CharacterSet></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup><OutDir>$(ProjectDir)ms\</OutDir><IntDir>$(ProjectDir)ms\obj\</IntDir></PropertyGroup>
+  <ItemDefinitionGroup><Link><SubSystem>Console</SubSystem></Link></ItemDefinitionGroup>
+  <ItemGroup><ClCompile Include="clr.cpp" /></ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
+E
+    sed 's/$/\r/' > vs.cmd <<E
+@echo off
+setlocal
+set "VSW=%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe"
+if not exist "%VSW%" exit /b 0
+set "VS="
+for /f "usebackq delims=" %%i in (\`"%VSW%" -latest -products * -property installationPath\`) do set "VS=%%i"
+if not exist "%VS%\\VC\\Auxiliary\\Build\\vcvars64.bat" exit /b 0
+call "%VS%\\VC\\Auxiliary\\Build\\vcvars64.bat" -vcvars_ver=${VCVER:-14.44} > vcvars.log 2>&1
+where cl > where.log 2>nul || exit /b 0
+cl > cl-v.log 2>&1
+(cl /nologo /W4 /O2 c.c /Fe:c-cl.exe && c-cl.exe && cl /nologo /W4 /O2 /EHsc cc.cpp /Fe:cc-cl.exe && cc-cl.exe) > cl.log 2>&1
+rem Microsoft's library needs C++14 of clang (its own headers deduce return types), so C++11 is asked of the language alone
+set "LL=%ProgramFiles%\\LLVM\\bin"
+set CF=-O2 -Wall -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -D_CRT_SECURE_NO_WARNINGS
+if exist "%LL%\\clang++.exe" "%LL%\\clang++.exe" --version > clang-v.log 2>&1
+if exist "%LL%\\clang++.exe" ("%LL%\\clang.exe" %CF% c.c -o c-clang.exe && c-clang.exe && "%LL%\\clang++.exe" -x c++ -std=c++11 -pedantic-errors %CF% lang.cpp -o l-clang.exe && l-clang.exe && "%LL%\\clang++.exe" -x c++ -std=c++14 %CF% cc.cpp -o cc-clang.exe && cc-clang.exe) > clang.log 2>&1
+cl /nologo /Od /Z7 /EHsc dbg.cpp /Fe:dbg.exe /link /debug /incremental:no > dbg-build.log 2>&1
+if exist "$MB/masm.exe" ("$MB/masm.exe" /nologo /c /Fom.obj m.asm && "$MB/link.exe" /nologo /subsystem:console /entry:main /out:m.exe m.obj kernel32.lib && m.exe) > masm.log 2>&1
+(msbuild -version -nologo) > ms-v.log 2>&1
+(msbuild p.vcxproj -nologo -v:m -nodeReuse:false -p:Configuration=Release -p:Platform=x64 && ms\\p.exe) > ms.log 2>&1
+exit /b 0
+E
+    timeout 100 cmd /c vs.cmd < /dev/null > vs.log 2>&1
+    if [ -f cl-v.log ]; then
+        judge cl "$(first cl-v.log)" cl.log "c 42 0.125" "cxx11 42 caught"
+        judge "msbuild /clr" "$(tr -d '\r' < ms-v.log | tail -1), toolset v143, .NET 4.8" ms.log "clr 42"
+    else say MISSING cl "no Visual Studio with toolset ${VCVER:-14.44}"; fi
+    if [ -f clang-v.log ]; then judge clang "$(first clang-v.log), in cl's environment" clang.log "c 42 0.125" "lang 42" "cxx11 42 caught"
+    else say MISSING clang "none run: no C:/Program Files/LLVM, or no Visual Studio beside it"; fi
+    CDB=${CDB:-/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe}
+    if [ -x "$CDB" ]; then
+        _NT_SYMBOL_PATH= timeout 40 "$CDB" -lines -y . -srcpath . -c 'bp `dbg.cpp:4`;g;k 2;dv;g;q' dbg.exe > cdb.log 2>&1 < /dev/null
+        judge cdb "$(tr -d '\r' < cdb.log | grep -a -m1 Version)" cdb.log "Breakpoint 0 hit" "dbg!add" "a = 0n4" "dbg 42"
+    else say MISSING cdb "no $CDB"; fi
+    if [ -f "$GRIDE_BIN/masm.exe" ] && [ -f "$GRIDE_BIN/link.exe" ]; then
+        "$GRIDE_BIN/masm.exe" --version > v1.log 2>&1; "$GRIDE_BIN/link.exe" --version > v2.log 2>&1
+        judge "masm, LINK" "$(first v1.log); $(first v2.log)" masm.log "masm 42"
+    else say MISSING "masm, LINK" "none in $GRIDE_BIN"; fi
+fi
+
+# ---- make, python, git
+if command -v make >/dev/null 2>&1; then
+    printf 'all: a.txt\n\t@cat a.txt\na.txt:\n\t@echo made $(words a b)$(MAKELEVEL) > $@\n' > Makefile
+    MAKEFLAGS= make -s > make.log 2>&1; judge make "$(make --version | head -1)" make.log "made 20"
+else say MISSING make "none on the path"; fi
+py=
+for p in "${PYTHON:-}" python3 python; do     # Windows' python3 can be the Store's stub: only one that runs counts
+    [ -n "$p" ] && "$p" -I -c 'print(1)' >/dev/null 2>&1 && { py=$p; break; }
+done
+if [ -n "$py" ]; then
+    printf 'import json, struct, subprocess, sys\nout = subprocess.run([sys.executable, "-c", "print(6 * 7)"], capture_output=True, text=True).stdout\nprint("py", json.loads(out), struct.unpack("<I", bytes([1, 1, 0, 0]))[0])\n' > p.py
+    "$py" p.py > py.log 2>&1; judge python3 "$("$py" --version 2>&1)" py.log "py 42 257"
+else say MISSING python3 "none that runs"; fi
+if command -v git >/dev/null 2>&1; then
+    { git init -q g && cd g && cp ../c.c . && git add c.c && git -c user.name=box -c user.email=box@localhost -c commit.gpgsign=false commit -qm 'one 42' && git log --format=%s && git fsck; } > git.log 2>&1
+    cd "$W"; judge git "$(git --version)" git.log "one 42"
+else say MISSING git "none on the path"; fi
+
+# ---- the C6000: TI's two compilers, both run on CCS 5.5's C6747 simulator (7.4 ships none)
+if [ $WIN = 1 ]; then
+    C5=${CCS55:-C:/ti/ccsv5}; C7=${CCS74:-C:/ti/ccsv7}; WM=$(pwd -W); SEP=';'; J=$(cygpath -u "$C5")/eclipse/jre/bin/java.exe
+    T6=$GRIDE_BIN; ASM=$T6/asm6x.exe; LNK=$T6/lnk6x.exe; SIM=$T6/sim6747.exe; VM=$T6/vm6747.exe; RTS=$(cygpath -m "$T6/lib/tms6747")
+else
+    C5=${CCS55:-$HOME/ti/ccs5.5/ccsv5}; C7=${CCS74:-$HOME/ti/ccs7.4/ccsv7}; WM=$W; SEP=:; J=$C5/eclipse/jre/bin/java
+    T6=${TI6X:-$HOME/ti6x}; ASM=$T6/ASM6x/build/asm6x.exe; LNK=$T6/LNK6x/build/lnk6x.exe; SIM=$T6/SIM6747/sim6747.exe
+    VM=$T6/VM6747/vm6747.exe; RTS=$T6/RTS6x/build
+fi
+# the simulator keeps state in /tmp and ~/.TI: on Linux it gets its own of both, so another run cannot upset it
+own() {
+    [ $WIN = 0 ] || { "$@"; return; }
+    [ -d "$HOME/.TI" ] || { echo "no ~/.TI to mount over"; return 1; }
+    unshare -rm sh -c 'mount --bind "$0/ti" "$HOME/.TI" && mount --bind "$0/tmp" /tmp && shift 0 && exec "$@"' "$W" "$@"
+}
+# ccs <name> <compiler folder> <library flags>: dsp.cpp through that cl6x, its linker, and the simulator
+ccs() {
+    t=$1; G=$2; shift 2
+    [ -x "$G/bin/cl6x" ] || [ -x "$G/bin/cl6x.exe" ] || { say MISSING "$t" "no cl6x in $G"; return; }
+    "$G/bin/cl6x" --compiler_revision > v.log 2>&1; ver="cl6x $(first v.log)"
+    [ -f "$HERE/c6747/runca.js" ] || { say WRONG "$t" "$ver - no $HERE/c6747/runca.js: ship tools/c6747 beside box-check"; return; }
+    mkdir "o$t"
+    if ! timeout 60 "$G/bin/cl6x" -mv6740 --abi=eabi -O2 "-I$G/include" "--obj_directory=o$t" dsp.cpp -z --rom_model ddr.cmd \
+            "-i$G/lib" "$@" -m "o$t/dsp.map" -o "o$t/dsp.out" > "$t.log" 2>&1 < /dev/null || [ ! -f "o$t/dsp.out" ]; then
+        say WRONG "$t" "$ver - no image: $(tr -d '\r' < "$t.log" | grep -ai -m2 'error\|cannot' | tr '\n' ' ' | cut -c1-240)"; return
+    fi
+    [ -f "$J" ] || { say MISSING "$t" "$ver builds; no simulator to run it, CCS 5.5's java is not at $J"; return; }
+    D=$C5/ccs_base/DebugServer/packages/ti/dss/java
+    export CLASSPATH="$C5/ccs_base/dvt/scripting/dvt_scripting.jar$SEP$D/dss.jar$SEP$D/js.jar"
+    own timeout 60 "$J" org.mozilla.javascript.tools.shell.Main "$WM/runca.js" "$WM/sim.ccxml" "$WM/o$t/dsp.out" "$WM/$t.txt" 0 50000 > "$t.res" 2>&1 < /dev/null
+    cat "$t.txt" >> "$t.res" 2>/dev/null
+    judge "$t" "$ver, run on the C6747 simulator, $(grep -ao 'count=[0-9]*' "$t.res" | sed 's/count=//') cycles" "$t.res" "dsp 42 2.928968 4" "RESULT"
+}
+if [ -d "$HERE/c6747" ]; then
+    cp "$HERE/c6747/C6747-ddr.cmd" ddr.cmd; cp "$HERE/c6747/runca.js" .
+    [ $WIN = 1 ] && X=windows || X=linux
+    sed "s|Value=\"[^\"]*/ccsv5/ccs_base|Value=\"$C5/ccs_base|" "$HERE/c6747/c6747ca-$X.ccxml" > sim.ccxml
+fi
+ccs ccs5.5 "$C5/tools/compiler/c6000_7.4.4" -lrts6740_elf.lib
+ccs ccs7.4 "$C7/tools/compiler/ti-cgt-c6000_8.2.2" -llibc.a
+
+# ---- the C6000: the project's own four, one program through all of them
+{ printf -- '-c\n-heap 0x8000\n-stack 0x8000\nMEMORY { RAM: o=0xC0000000 l=0x1000000 }\nSECTIONS {\n'
+  for s in text const switch cinit init_array data bss neardata rodata far fardata cio stack sysmem c6xabi.exidx c6xabi.extab vm6747.eh; do
+      echo ".$s > RAM"; done; echo '}'; } > six.cmd
+ver() { "$1" --version > v.log 2>&1; first v.log; }
+for t in asm6x:"$ASM" lnk6x:"$LNK" sim6747:"$SIM" vm6747:"$VM"; do
+    n=${t%%:*}; x=${t#*:}
+    [ -x "$x" ] || { say MISSING "$n" "no $x"; continue; }
+    case $n in
+        asm6x) "$x" six.s -o six.obj > $n.log 2>&1; [ -s six.obj ] && echo "object written" >> $n.log; judge $n "$(ver "$x")" $n.log "object written";;
+        lnk6x) "$x" -mv6740 --abi=eabi -i "$RTS" six.cmd six.obj -l rts6x.lib -o six.out > $n.log 2>&1; [ -s six.out ] && echo "image written" >> $n.log
+               judge $n "$(ver "$x"), with rts6x.lib" $n.log "image written";;
+        sim6747) timeout 30 "$x" --run six.out > $n.log 2>&1 < /dev/null; judge $n "$(ver "$x")" $n.log "box 42";;
+        vm6747) timeout 30 "$x" six.s > $n.log 2>&1 < /dev/null; judge $n "$(ver "$x")" $n.log "box 42";;
+    esac
+done
+
+# ---- the box itself
+set -- $(df -P "$W" | tail -1 | awk '{ sub("%", "", $(NF-1)); print $(NF-1), int($(NF-2)/1048576) }')
+[ "$1" -lt 85 ] && say ok disk "$1% used (limit 85%), $2 GB free" || say WRONG disk "$1% used, past the 85% limit; $2 GB free"
+say ok processors "$(nproc --all), $(nproc) of them for this run"
+say ok memory "$(awk '/^MemTotal/ { t = $2 } /^MemFree/ { f = $2 } /^MemAvailable/ { a = $2 } END { printf "%.1f GB, %.1f free", t/1048576, (a ? a : f)/1048576 }' /proc/meminfo)"
+echo "box-check: $(uname -n): $wrong wrong, $missing missing"
+[ $wrong = 0 ]
