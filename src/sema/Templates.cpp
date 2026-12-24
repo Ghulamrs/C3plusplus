@@ -1674,6 +1674,19 @@ static std::string rankedWithAdl(const std::string &why, const char *wide) {
     return why.empty() || held ? why : std::string(wide);
 }
 
+// Whether `base` is one subobject of `cls`, reached by public, non-virtual steps alone ([class.member.lookup], [conv.ptr]/3).
+static bool oneBase(const Type *cls, const Type *base) {
+    std::vector<std::pair<const Type *, bool> > work(1, std::make_pair(cls->unqualified(), true));
+    int found = 0;
+    for (std::size_t k = 0; k < work.size(); k++)
+        for (const Type::BaseSpec &b : work[k].first->bases()) {
+            const bool open = work[k].second && b.direct && !b.isVirtual && b.access == Access::Public;
+            if (b.type->unqualified() == base->unqualified()) found += open ? 1 : 2;
+            work.push_back(std::make_pair(b.type->unqualified(), open));
+        }
+    return found == 1 && !cls->unqualified()->hasVirtualBase();
+}
+
 // [temp.dep.candidate]: an unqualified dependent-name call is resolved at the instantiation over what the definition's lookup
 // found and ADL's, which an arithmetic argument has none of ([basic.lookup.argdep]/2), ranked as any call (Overload::bestViable).
 std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -1743,8 +1756,8 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base ([conv.ptr]/3): the lowering's null test and step
         const Type *to = given[q]->isPointer() ? given[q]->pointee()->unqualified() : nullptr;
         const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
-        if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to)))
-            return "a dependent-name call converting a pointer to a class to another pointer, which the replay adjusts";
+        if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to && !oneBase(to, into))))
+            return "a dependent-name call converting a pointer to a class to what is no base of it by one public path";
     }
     *chosen = best;
     return std::string();
@@ -5132,15 +5145,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     const std::vector<std::size_t> *set = owner != nullptr ? p_.lookup_.overloadsOf(owner->tag() + "::" + name) : nullptr;
     if (set == nullptr || set->empty()) return "a member call on a bound class that names no member function of it";
     if (owner != plain) {
-        int paths = 0;
-        bool moved = false;     // `this` converted to a base at a nonzero offset: the replay lays a `.bp` slot for it, the read none
-        for (std::size_t q = 0; q < plain->bases().size(); q++) {
-            const Type::BaseSpec &b = plain->bases()[q];
-            if (b.type->unqualified() == owner) paths += b.direct && !b.isVirtual && b.access == Access::Public && !plain->hasVirtualBase() ? 1 : 2;
-            moved = moved || (b.type->unqualified() == owner && b.offset != 0);
-        }
-        if (paths != 1) return "a member call on a bound class of a function its base declares other than as one public, non-virtual direct base";
-        if (moved) return "a member call on a bound class of a function a base at a nonzero offset declares, whose conversion the replay lays a slot for";
+        if (!oneBase(plain, owner)) return "a member call on a bound class of a function of a base that is not one public, non-virtual subobject";
     }
     std::vector<const Type *> argTypes, given;
     std::vector<std::size_t> moved;
@@ -5242,15 +5247,10 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     bool own = made != nullptr && bodyOwner_ != nullptr && made == bodyOwner_->unqualified();     // an ordinary class's member template: itself
     for (std::size_t q = 0; made != nullptr && q < s.to.size(); q++) own = own || made == boundTo(s.to[q]);
     const Type *const into = madeIn(s.from, s.to);
-    // A base's function on one public non-virtual direct base at offset zero: `this` is its address, as the lowering's toBase gives it.
-    int base = 0;     // 1: that path; 2: any other path to it
-    for (std::size_t q = 0; !own && made != nullptr && into != nullptr && into->isStructOrUnion() && q < into->bases().size(); q++) {
-        const Type::BaseSpec &b = into->bases()[q];
-        if (b.type->unqualified() == made)
-            base += b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0 ? 1 : 2;
-    }
-    own = own || base == 1;
-    if (!own && base != 0) return "a member call through `this` of a base's function at a nonzero offset or by another path";
+    // A base's function on one public non-virtual subobject: `this` steps to it, as the lowering's toBase gives it.
+    const bool based = !own && made != nullptr && into != nullptr && into->isStructOrUnion() && derivesFromClass(into, made);
+    if (based && !oneBase(into, made)) return "a member call through `this` of a function of a base that is not one public, non-virtual subobject";
+    own = own || based;
     if (!own || p_.dependentType(ft)) return "a member call through `this` of a function the binding does not carry";
     if (ft->isVariadicFn()) return "a member call through `this` of a function with variadic arguments";
     if (st.node(call).count != ft->params().size()) return "a member call through `this` of a function with a default argument";
@@ -5321,13 +5321,9 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     if (into == nullptr || !into->isStructOrUnion() || bodyThis_ < 0 || name.find_first_of(":<~ ") != std::string::npos)
         return "a dependent-name call of a member outside a bound class's member function, or by an operator or template name";
     const Type *owner = p_.lookup_.findMemberOwner(into, name);
-    bool base = owner == into;
-    for (std::size_t q = 0; !base && owner != nullptr && q < into->bases().size(); q++) {
-        const Type::BaseSpec &b = into->bases()[q];
-        base = b.type->unqualified() == owner->unqualified() && b.direct && !b.isVirtual && b.access == Access::Public && !into->hasVirtualBase() && b.offset == 0;
-    }
+    const bool base = owner == into || (owner != nullptr && oneBase(into, owner));
     const std::vector<std::size_t> *set = owner != nullptr ? p_.lookup_.overloadsOf(owner->unqualified()->tag() + "::" + name) : nullptr;
-    if (!base || set == nullptr) return "a dependent-name call of a member of a base at a nonzero offset or by another path, or of none";
+    if (!base || set == nullptr) return "a dependent-name call of a member of a base that is not one public, non-virtual subobject, or of none";
     // The implied object: a const body's `this` reaches the const members alone; a non-const one prefers a non-const twin.
     std::vector<std::size_t> viable;
     bool allConst = true;     // a non-const body's `this` binds each the same way ([over.match.funcs]/4), so the arguments alone rank them
@@ -5981,11 +5977,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 n.kind == Kind::Var ? p_.declaredTypes_.find(id.v) : p_.declaredTypes_.end();
             const Type *by = v != p_.declaredTypes_.end() ? need(s, v->second).type : nullptr;
             if (by != nullptr && p_.dependentType(by) && autoVarType(id, s, false) != nullptr) by = autoVarType(id, s, false);     // m8r5k47
-            // `const B &r = t`, B a base of the bound class at a nonzero offset: the replay's conversion lays a `.bp` slot the read does not.
+            // `const B &r = t`, B a base of the bound class: one it converts to ([dcl.init.ref]/5, [conv.ptr]/3).
             const Type *at = by != nullptr && (by->isReference() || by->isPointer()) ? (by->isReference() ? by->referent() : by->pointee())->unqualified() : nullptr;
             for (std::size_t q = 0; at != nullptr && n.count != 0 && at->isStructOrUnion() && q < s.to.size(); q++)     // a parameter converts nothing
-                for (std::size_t k = 0; boundTo(s.to[q])->isStructOrUnion() && k < boundTo(s.to[q])->bases().size(); k++)
-                    if (boundTo(s.to[q])->bases()[k].type->unqualified() == at && boundTo(s.to[q])->bases()[k].offset != 0) return "a reference or pointer to a bound class's base at a nonzero offset, whose conversion the replay lays a slot for";
+                if (derivesFromClass(boundTo(s.to[q]), at) && !oneBase(boundTo(s.to[q]), at)) return "a reference or pointer to a base of a bound class that is not one public, non-virtual subobject";
             const bool array = by != nullptr && by->isArray();
             while (by != nullptr && by->isArray()) by = by->pointee();
             // `auto f = [&](...) {...};`: its closure built in the local's slot from the lambda's facts, by no constructor
