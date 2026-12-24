@@ -1,0 +1,2 @@
+x86_64-linux  cxx1 emits the C1/D1 of in-class members clang inlines; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
+arm64-darwin  cxx1 emits the C1/D1 of in-class members clang inlines; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
