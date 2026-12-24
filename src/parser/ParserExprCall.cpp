@@ -846,6 +846,7 @@ ExprPtr Parser::memberCallWith(ExprPtr object, const Type *cls,
     // The object's value category is what a ref-qualifier is ranked against, [over.match.funcs]/4.
     const Signature &sig = resolveOverloadBraced(key, args, pos, cls, objectIsLvalue(*object));
     applyDefaults(sig, args, pos);
+    const Type *const named = owner;     // the class the name was found in, a using-declaration's own
     // One a using-declaration brought in is the base's, called on the base as if found there (M1 L2).
     if (forceOwner == nullptr && !sig.owner.empty() && sig.owner != owner->tag())
         if (const Type *declared = lookup_.findTypedef(sig.owner))
@@ -855,12 +856,14 @@ ExprPtr Parser::memberCallWith(ExprPtr object, const Type *cls,
             }
 
     // Now there IS an inside, and this is where it starts to mean something:
-    // a private member is reachable from another member of the same class.
-    if (sig.access != Access::Public && !insideAccessOf(plain, sig.access) &&
-        !insideAccessOf(owner, sig.access) && !isFriendOf(plain) &&
+    // a private member is reachable from another member of the same class, and not from one of
+    // a class derived from it ([class.access]/1): asked of the class that declares it.
+    const Type *const through = sig.access == Access::Private ? named : plain;
+    if (sig.access != Access::Public && !insideAccessOf(through, sig.access) &&
+        !insideAccessOf(owner, sig.access) && !isFriendOf(through) &&
         !isFriendOf(owner)) {
         const char *how = sig.access == Access::Private ? "private" : "protected";
-        src_.fail(pos, "'" + name + "' is " + how + " in '" + plain->describe() +
+        src_.fail(pos, "'" + name + "' is " + how + " in '" + through->describe() +
                        "' - it can be called only from inside the class");
     }
     // **A static member called through an object.**

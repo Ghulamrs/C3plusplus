@@ -1,0 +1,1 @@
+is private in 'struct Base<int>' - it can be called only from inside the class
