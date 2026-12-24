@@ -3962,6 +3962,13 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     }
     if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
+    // `(void)t`, t a local or a parameter of a class: a discarded lvalue ([expr.static.cast]/6), nothing read and nothing converted;
+    // the C-style form alone - a named cast to void does not come here.
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator local = p_.resolutions_.find(o.v);
+    const bool written = !named && st.node(id).loc < p_.src_.text().size() && p_.src_.text()[st.node(id).loc] == '(';     // C-style, as castShape reads it
+    if (written && to->isVoid() && v != nullptr && v->isStructOrUnion() && st.node(o).kind == syntax::Kind::Name &&
+        local != p_.resolutions_.end() && local->second.what == Parser::Resolved::Local)
+        return std::string();
     if (v != nullptr && v->isStructOrUnion() && convertsHeld_ != nullptr) return classCast(v, to, st.child(id, 0));
     if (v == nullptr || !v->isScalar() || v->isMemberPointer())     // `(void)p`, `(int)e` of an enumeration, `(bool)p`
         return "a cast over an operand the typed tree does not type a scalar, which the replay converts";
