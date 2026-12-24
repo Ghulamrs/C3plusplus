@@ -1810,6 +1810,12 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
     std::size_t eq = from;
     while (eq < end && !tokens_[eq].is("=")) eq++;
     if (eq + 2 >= end || !tokens_[end - 1].is(";")) return;
+    std::size_t str = eq + 1;
+    while (tokens_[str].kind == TokenKind::Str && tokens_[str].udSuffix.empty() && !tokens_[str].wide && tokens_[str].prefix == 0) str++;
+    if (str == end - 1) {
+        o->text.assign(tokens_.begin() + static_cast<std::ptrdiff_t>(eq + 1), tokens_.begin() + static_cast<std::ptrdiff_t>(str));
+        return;
+    }
     const bool braced = tokens_[eq + 1].is("{") && tokens_[end - 2].is("}");
     const std::size_t first = eq + (braced ? 2 : 1), last = end - (braced ? 2 : 1);
     std::map<std::string, TemplateDecl::OutOfLine::Outside> outside;
@@ -1817,6 +1823,17 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
     int depth = 0;
     for (std::size_t k = first; k < last; k++) {
         const Token &t = tokens_[k];
+        if (t.is("::") || (t.kind == TokenKind::Ident && tokens_[k + 1].is("::"))) {     // cx-m87ag: `B::k`, no type's name (dataQualified)
+            const bool rooted = t.is("::");
+            std::size_t j = rooted ? k + 1 : k;
+            std::string spelled = tokens_[j].text;
+            for (std::size_t i = 0; i < params.size(); i++) if (!rooted && params[i].name == spelled) return;
+            for (; tokens_[j].kind == TokenKind::Ident && tokens_[j + 1].is("::"); j += 2) spelled += "::" + tokens_[j + 2].text;
+            if (tokens_[j].kind != TokenKind::Ident || tokens_[j + 1].is("(") || tokens_[j + 1].is("<") ||
+                (rooted ? lookup_.findGlobalTypedef(spelled) : lookup_.findTypedef(spelled)) != nullptr) return;
+            k = j;
+            continue;
+        }
         bool param = false;
         for (std::size_t i = 0; i < params.size(); i++)
             param = param || (t.kind == TokenKind::Ident && params[i].name == t.text &&
@@ -1831,8 +1848,9 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
         bool own = false;     // any parameter's name, a type's or a template's too: no name of the class's
         for (std::size_t i = 0; i < params.size(); i++) own = own || params[i].name == t.text;
         const bool plain = t.kind == TokenKind::Ident && !own && !tokens_[k + 1].is("(");
-        // `(X)3` and `sizeof X`, X a type or no type as the class says, are no name's value: replayed.
-        if (plain && !sized && lookup_.findTypedef(t.text) != nullptr) return;
+        const bool cast = tokens_[k - 1].is("(") && tokens_[k + 1].is(")") && (tokens_[k + 2].kind == TokenKind::Num || tokens_[k + 2].kind == TokenKind::Ident);
+        // `sizeof X`, X a type or no type as the class says, is no name's value: replayed; `(X)3` is depUnary's.
+        if (plain && !sized && !cast && lookup_.findTypedef(t.text) != nullptr) return;
         if (t.is("sizeof") && (!tokens_[k + 1].is("(") || tokens_[k + 2].is("("))) return;
         if (!param && !op && !comma && !plain && t.kind != TokenKind::Num) return;
     }

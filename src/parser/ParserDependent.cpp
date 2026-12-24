@@ -440,6 +440,44 @@ const DepExpr *Parser::dataName(const std::string &name) {
     return depNode(n);
 }
 
+// cx-m87ag: `::k`, `B::k`, `n::k` there, B a class and n a namespace over no parameter: the public constant it names, by its whole
+// spelling, and what its first name means outside, which the made class may hide (Templates::dataNamed); any other is refused.
+const DepExpr *Parser::dataQualified() {
+    const std::size_t pos = peek().pos;
+    const bool rooted = consume("::");
+    const std::string first = peek().text;
+    std::string in, last = first;
+    for (at_++; consume("::"); at_++) in += (in.empty() ? "" : "::") + last, last = peek().text;
+    const std::string space = rooted || in.empty() ? in : lookup_.namespaceNamed(first) + in.substr(first.size());
+    const Type *cls = in.empty() ? nullptr : rooted ? lookup_.findGlobalTypedef(in) : lookup_.findTypedef(in);
+    const std::string key = in.empty() ? last : space + "::" + last;
+    TemplateDecl::OutOfLine::Outside is = { false, nullptr, 0 };
+    if (cls != nullptr) {
+        cls = cls->unqualified();
+        const std::size_t cut = space.rfind("::");
+        bool open = (in.find("::") == std::string::npos || (cut != std::string::npos && lookup_.namespaces_.count(space.substr(0, cut)) != 0)) &&
+                    cls->isStructOrUnion() && cls->isComplete() && !dependentType(cls) && !cls->isSpecialization() &&
+                    lookup_.memberAccess_.count(cls->tag() + "::" + last) == 0;
+        for (const Type::StaticMember &m : cls->staticMembers()) open = open && (m.name != last || m.access == Access::Public);
+        sema::Templates::DataName named;
+        if (open && tmpl_.dataMember(cls, last, &named) && named.v.type != nullptr) is.type = named.v.type, is.value = named.v.v;
+    } else if ((in.empty() || lookup_.namespaces_.count(space) != 0) && lookup_.hasEnumNamed(key) && !lookup_.hasTypeNamed(key) &&
+               !lookup_.hasGlobalNamed(key) && !lookup_.hasFunctionNamed(key) && tmpl_.fnTemplates_.count(key) == 0) {
+        absoluteLookup_ = true;     // as primaryNode's; the read's Trial puts it back past a refusal
+        const EnumConst *const e = lookup_.findEnum(key);
+        absoluteLookup_ = false;
+        if (e != nullptr && !e->valueDependent && (e->type != nullptr || (e->value >= INT_MIN && e->value <= INT_MAX)))
+            is.type = e->type != nullptr ? e->type->unqualified() : types_.get(Kind::Int), is.value = e->value;
+    }
+    if (is.type == nullptr) depRefuse(pos, "a qualified name");
+    if (!rooted) noteOutside(first, dataNames_);
+    DepExpr n;
+    n.op = DepExpr::UnresolvedName;
+    n.name = n.text = (rooted ? "::" : "") + (in.empty() ? last : in + "::" + last);
+    (*dataNames_)[n.name] = is;
+    return depNode(n);
+}
+
 const DepExpr *Parser::depUnary(bool angle) {
     const std::size_t pos = peek().pos;
     for (const auto &p : prefix)
@@ -488,6 +526,17 @@ const DepExpr *Parser::depUnary(bool angle) {
     if (peek().is("alignof") || peek().is("noexcept") || peek().is("new") ||
         peek().is("delete") || peek().is("throw"))
         depRefuse(pos, "'" + peek().text + "'");
+    // cx-m87ag: `(X)3` in a data initialiser, X a type as the made class says: its name beside the operand.
+    if (dataNames_ != nullptr && peek().is("(") && peekAt(1).kind == TokenKind::Ident && peekAt(2).is(")") &&
+        (peekAt(3).kind == TokenKind::Num || peekAt(3).kind == TokenKind::Ident) && nonTypePatternParams_.count(peekAt(1).text) == 0) {
+        at_++;
+        DepExpr n;
+        n.op = DepExpr::Cast;
+        n.kids = { dataName(peek().text) };
+        expect(")");
+        n.kids.push_back(depUnary(angle));
+        return depNode(n);
+    }
     // A C-style cast is spelled as a one-argument functional cast: `(int)t` is `cvifp_`.
     if (peek().is("(") && parenHoldsTypeId()) {
         at_++;
@@ -603,6 +652,7 @@ const DepExpr *Parser::depPrimary(bool angle) {
         return depNode(n);
     }
     if (tok.kind == TokenKind::Str) depRefuse(pos, "a string literal");
+    if (dataNames_ != nullptr && (tok.is("::") || (tok.kind == TokenKind::Ident && peekAt(1).is("::")))) return dataQualified();
     if (tok.is("(")) {
         at_++;
         const DepExpr *e = dependentExpression(false, true);

@@ -1111,14 +1111,7 @@ ExprPtr Parser::primary(Program *program) {
     if (!r || r->syntax().valid()) return r;
     const Token &first = tokens_[start];
     if (first.kind == TokenKind::Num) return noteNumber(std::move(r), first);
-    if (first.kind == TokenKind::Str) {
-        r = note(std::move(r), syntax::Kind::StringLit, first.text, pos);
-        noteValue(r.get());
-        literalTokens_[r->syntax().v] = LiteralRead{ first, start + 1 >= tokens_.size() || tokens_[start + 1].kind != TokenKind::Str };
-        if (const StrLit *lit = dynamic_cast<const StrLit *>(r.get()))
-            stringLiterals_[r->syntax().v] = std::make_pair(lit->label(), lit->text());
-        return r;
-    }
+    if (first.kind == TokenKind::Str) return noteString(std::move(r), first, start + 1 >= tokens_.size() || tokens_[start + 1].kind != TokenKind::Str);
     if (first.is("this")) return note(std::move(r), syntax::Kind::This, "this", pos);
     // `true`, `false` and `nullptr`, the literals spelt as words (M2.12h: an initialiser of one was a `var` with no part).
     if (first.is("true") || first.is("false") || first.is("nullptr"))
@@ -1517,63 +1510,9 @@ ExprPtr Parser::primaryNode(Program *program) {
     if (atUserDefinedLiteral()) return userDefinedLiteral(program);
 
     if (peek().kind == TokenKind::Str) {
-        const bool pattern = &stringLabel() == &patternStrings_;
-        std::string label = (pattern ? ".L.pstr." : ".L.str.") + std::to_string(stringLabel()++);
-        std::string text = peek().text;
-        at_++;
-
-        bool wide = tokens_[at_ - 1].wide;
-        char prefix = tokens_[at_ - 1].prefix;
-        while (peek().kind == TokenKind::Str) {
-            text += peek().text;
-
-            wide = wide || peek().wide;
-            if (peek().prefix != 0 && prefix != 0 && peek().prefix != prefix)
-                src_.fail(peek().pos, "adjacent string literals with different "
-                                      "encoding prefixes - [lex.string]/13");
-            if (peek().prefix != 0) prefix = peek().prefix;
-            at_++;
-        }
-
-        const Type *elem = prefix == 'u' ? types_.get(Kind::Char16)
-                         : prefix == 'U' ? types_.get(Kind::Char32)
-                         : wide          ? rules().wideElement()
-                                         : types_.charType();
-        int width = elem->size(target_);
-
-        // **A u, U or L literal is UTF-8 in the source and code units in the object**
-        // - [lex.string]/8 and /9; a surrogate pair in u for a point past the BMP.
-        std::vector<unsigned long long> units;
-        if (prefix == 'u' || prefix == 'U' || wide) {
-            for (std::size_t i = 0; i < text.size(); ) {
-                const unsigned char c = static_cast<unsigned char>(text[i]);
-                int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
-                unsigned long long cp = extra == 0 ? c : c & (0x3F >> extra);
-                i++;
-                for (int k = 0; k < extra && i < text.size(); k++, i++)
-                    cp = (cp << 6) | (static_cast<unsigned char>(text[i]) & 0x3F);
-                if (prefix == 'u' && cp >= 0x10000) {
-                    units.push_back(0xD800 + ((cp - 0x10000) >> 10));
-                    units.push_back(0xDC00 + ((cp - 0x10000) & 0x3FF));
-                } else {
-                    units.push_back(cp);
-                }
-            }
-        } else {
-            for (unsigned char ch : text) units.push_back(ch);
-        }
-        std::string bytes;
-        for (unsigned long long u : units)
-            for (int k = 0; k < width; k++) bytes.push_back(static_cast<char>((u >> (8 * k)) & 0xFF));
-        for (int k = 0; k < width; k++) bytes.push_back('\0');
-
-        program->module.data.strings.push_back(StringLit{ label, bytes, width });
-        if (pattern) patternLiterals_[label] = StringLit{ label, bytes, width };
-        ExprPtr n(new StrLit(label, text));
-        // const char[N] in C++, char[N] in C: the dialect's.
-        n->setType(types_.arrayOf(rules().stringLiteralElement(elem),
-                                  static_cast<long long>(units.size()) + 1));
-        return n;
+        std::vector<Token> pieces;
+        while (peek().kind == TokenKind::Str) pieces.push_back(tokens_[at_++]);
+        return stringLiteral(program, pieces);
     }
 
     if (peek().kind == TokenKind::Num && peek().isFloat) {
@@ -3895,6 +3834,72 @@ ExprPtr Parser::unaryNode() {
         return n;
     }
     return postfix();
+}
+
+// A string literal of `pieces`, "a" "b" one, under a label of its own in `program` ([lex.string]/13).
+ExprPtr Parser::stringLiteral(Program *program, const std::vector<Token> &pieces) {
+    const bool pattern = &stringLabel() == &patternStrings_;
+    std::string label = (pattern ? ".L.pstr." : ".L.str.") + std::to_string(stringLabel()++);
+    std::string text;
+    bool wide = false;
+    char prefix = 0;
+    for (const Token &t : pieces) {
+        text += t.text;
+        wide = wide || t.wide;
+        if (t.prefix != 0 && prefix != 0 && t.prefix != prefix)
+            src_.fail(t.pos, "adjacent string literals with different encoding prefixes - [lex.string]/13");
+        if (t.prefix != 0) prefix = t.prefix;
+    }
+
+    const Type *elem = prefix == 'u' ? types_.get(Kind::Char16)
+                     : prefix == 'U' ? types_.get(Kind::Char32)
+                     : wide          ? rules().wideElement()
+                                     : types_.charType();
+    int width = elem->size(target_);
+
+    // **A u, U or L literal is UTF-8 in the source and code units in the object**
+    // - [lex.string]/8 and /9; a surrogate pair in u for a point past the BMP.
+    std::vector<unsigned long long> units;
+    if (prefix == 'u' || prefix == 'U' || wide) {
+        for (std::size_t i = 0; i < text.size(); ) {
+            const unsigned char c = static_cast<unsigned char>(text[i]);
+            int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+            unsigned long long cp = extra == 0 ? c : c & (0x3F >> extra);
+            i++;
+            for (int k = 0; k < extra && i < text.size(); k++, i++)
+                cp = (cp << 6) | (static_cast<unsigned char>(text[i]) & 0x3F);
+            if (prefix == 'u' && cp >= 0x10000) {
+                units.push_back(0xD800 + ((cp - 0x10000) >> 10));
+                units.push_back(0xDC00 + ((cp - 0x10000) & 0x3FF));
+            } else {
+                units.push_back(cp);
+            }
+        }
+    } else {
+        for (unsigned char ch : text) units.push_back(ch);
+    }
+    std::string bytes;
+    for (unsigned long long u : units)
+        for (int k = 0; k < width; k++) bytes.push_back(static_cast<char>((u >> (8 * k)) & 0xFF));
+    for (int k = 0; k < width; k++) bytes.push_back('\0');
+
+    program->module.data.strings.push_back(StringLit{ label, bytes, width });
+    if (pattern) patternLiterals_[label] = StringLit{ label, bytes, width };
+    ExprPtr n(new StrLit(label, text));
+    // const char[N] in C++, char[N] in C: the dialect's.
+    n->setType(types_.arrayOf(rules().stringLiteralElement(elem),
+                              static_cast<long long>(units.size()) + 1));
+    return n;
+}
+
+// The node and the facts of the literal just read, or made, from `first`.
+ExprPtr Parser::noteString(ExprPtr r, const Token &first, bool alone) {
+    r = note(std::move(r), syntax::Kind::StringLit, first.text, first.pos);
+    noteValue(r.get());
+    literalTokens_[r->syntax().v] = LiteralRead{ first, alone };
+    if (const StrLit *lit = dynamic_cast<const StrLit *>(r.get()))
+        stringLiterals_[r->syntax().v] = std::make_pair(lit->label(), lit->text());
+    return r;
 }
 
 // A number's type: [lex.fcon]'s suffix, or the dialect's ladder - C90 6.1.3.2's or [lex.icon] table 6's, 'a' int or char (M7).

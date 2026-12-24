@@ -353,6 +353,7 @@ struct TemplateDecl {
         // cx-m86q: its `= v`, or `= { v, ... }` where `braced`, read once at the pattern (dataInitRead, -templates=subst), else none.
         std::vector<const DepExpr *> init;
         bool braced = false;
+        std::vector<Token> text;   // cx-m87ag: one narrow string literal, its pieces, where that is the initialiser
         // cx-m87p: what each plain name in it means outside the class, where no member hides it: a type, or an enumerator's type and value.
         struct Outside { bool isType; const Type *type; long long value; };
         std::map<std::string, Outside> outside;

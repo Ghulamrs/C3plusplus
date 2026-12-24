@@ -735,6 +735,7 @@ public:
     bool dataSized(const DataScope &d, const Type *t, DataValue *out) const;
     bool dataMember(const Type *cls, const std::string &name, DataName *out) const;     // `cls`'s own of the name
     bool dataNamed(const DataScope &d, const std::string &name, DataName *out) const;
+    std::string dataOperator(const std::string &code) const;     // `pl`'s `operator+`, where no free function overloads it; else ""
     bool dataIn(const Type *cls, const std::string &name) const;     // `cls`, or a base of it, declares the name or has it
     bool dataReached(const Type *base, const std::string &name) const;     // a derived class may name it
     bool dataFolded(const DataScope &d, const Type *t, std::vector<DataValue> *out) const;
