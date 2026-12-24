@@ -2143,7 +2143,8 @@ const Type *Parser::enumSpecifier() {
             next = constant_.narrowTo(given, narrowAs);
             // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it
             dependent = dependent || (localEnum && patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node));
-            // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped.
+            // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped; a local one's that waits is the replay's to check.
+            if (!currentFunction_.empty() && underlying != nullptr && (valueWaits(node) || dependentType(underlying))) standInLost_ = true;
             if (underlying != nullptr && next != given)
                 src_.fail(npos, "'" + name + " = " + std::to_string(given) +
                                 "' does not fit the enum-base '" +
