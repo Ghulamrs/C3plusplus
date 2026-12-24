@@ -12544,9 +12544,9 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             return "replayed: a type parameter bound to " + ref + "a class: " + (cls.empty() ? std::string("one the read named over its parameters") : cls);
         const Type *element = to;     // void, `R(A)` and (3u) an array of scalars, `const char [7]`, substitute as written
         while (element->isArray()) element = element->pointee()->unqualified();
-        if (!to->isScalar() && !to->isStructOrUnion() && !to->isVoid() && !to->isFunction() && !(to->isArray() && element->isScalar()))
+        if (!to->isScalar() && !(to->isMemberPointer() && to == binding[q]) && !to->isStructOrUnion() && !to->isVoid() && !to->isFunction() && !(to->isArray() && element->isScalar()))
             return std::string("replayed: a type parameter bound to ") + ref + (to->isReference() ? "a reference" :
-                   to->isArray() ? "an array" : "a type that is no scalar, class, reference or array");
+                   to->isArray() ? "an array" : to->isMemberPointer() ? "a member pointer, const or by reference" : "a type that is no scalar, class, reference or array");
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
