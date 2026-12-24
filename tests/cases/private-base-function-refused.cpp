@@ -1,5 +1,5 @@
 // [class.access]/1: a base's private member function is not reached from a class derived from it, by its name alone, through
-// `Base<T>::` or an object; its own members, its friends and a class that redeclares it by a using-declaration reach it.
+// `Base<T>::` or an object; its own members and its friends reach it, and a class derived from it what is protected.
 struct Open {
     int asks(Open &o) { return o.shut(); }
     friend struct Friend;
@@ -8,7 +8,7 @@ private:
 };
 struct Friend : Open { int f() { return shut() + Open::shut(); } };
 class Held { protected: int kept() { return 2; } };
-class Again : Held { using Held::kept; public: int g() { return kept(); } };
+class Again : Held { public: int g() { return kept(); } };
 template <class T> struct Base { private: int f() { return 1; } };
 template <class T> struct Derived : Base<T> { int g() { return Base<T>::f(); } };
 int main() {
