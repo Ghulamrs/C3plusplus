@@ -675,7 +675,8 @@ void Parser::topLevel(Program &program) {
                     src_.fail(d.pos, "'" + d.name + "' is given an initialiser twice");
                 if (hasInit || (dynamicScalar.value != nullptr || dynamicScalar.isList)) prev->hasInit = true;
                 const ThreadLocalObject tlo(this, quals.isThreadLocal);
-                if ((dynamicScalar.value != nullptr || dynamicScalar.isList))
+                const bool stored = dynamicScalar.value != nullptr || dynamicScalar.isList;     // before main, so no read-only object
+                if (stored)
                     dynamicInitialiseScalar(gname, prev->symbol, d.type, dynamicScalar);
                 noteThreadLocal(*prev, true, quals.isThreadLocal, d.name, (dynamicScalar.value != nullptr || dynamicScalar.isList) || !defines,
                                 !internalLinkage(sc), defines, d.pos);
@@ -688,7 +689,7 @@ void Parser::topLevel(Program &program) {
                         program.module.data.globals.push_back(Global{ d.name, prev->symbol,
                                                           d.type, pieces, hasInit,
                                                           internalLinkage(sc),
-                                                          prev->isConst });
+                                                          prev->isConst && !stored });
                         program.module.data.globals.back().isThreadLocal = quals.isThreadLocal;
                     } else {
                         for (Global &g : program.module.data.globals)
