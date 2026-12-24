@@ -1,6 +1,5 @@
-// A partial specialization's constructor defined out of line, beside the primary's: refused with no flag as
-// "'Two<int,char>::Two<int,char>' is defined twice" (taken for the primary's), where [temp.class.spec.mfunc] allows it;
-// without the primary's, the partial's is never emitted and the link fails (found by lane m83w, 2026-11-24).
+// A partial specialization's constructor defined out of line beside the primary's, once refused as "defined twice" (taken for
+// the primary's); without the primary's it was never emitted ([temp.class.spec.mfunc]).
 extern "C" int printf(const char *, ...);
 
 template <class A, class B> struct Two {

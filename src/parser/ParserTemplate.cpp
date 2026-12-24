@@ -531,12 +531,26 @@ bool Parser::templateDeclaration() {
         ool.destructor = !ool.constructor;
         ool.member = local;
         ool.nested = nestedPath;
+        ool.outer = decl.params;     // its own names for the parameters, `Box<X>::Box(X)`, bound where it is replayed (renames)
+        // Its class template-id: the primary's parameters in order, or a partial's own list, read where the definition begins.
+        std::size_t t = decl.afterParams + 2;
+        for (std::size_t k = 0; !ool.ownArguments && k < decl.params.size() && tokens_[t].text == decl.params[k].name; k++, t += 2)
+            ool.ownArguments = k + 1 == decl.params.size() && tokens_[t + 1].is(">");
         at_ = decl.afterParams;
+        if (!owner.partials.empty() && !ool.ownArguments && tokens_[at_ + 1].is("<") &&
+            (owner.params.back().isPack || listLength(at_ + 1) == owner.params.size())) {
+            TemplateDecl::Partial named;
+            named.params = decl.params;
+            at_++;
+            tmpl_.partialArguments(&named, owner.params);
+            ool.partial = tmpl_.partialNamed(owner, named);
+            ool.ownArguments = ool.partial >= 0;
+        }
         skipTemplatedDefinition();
         owner.outOfLine.push_back(ool);
         bool same = owner.params.size() == decl.params.size();     // under other names for the class's parameters it is no read of the class's
         for (std::size_t i = 0; same && i < decl.params.size(); i++) same = decl.params[i].name == owner.params[i].name;
-        if (owner.defined && same) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
+        if (owner.defined && same && ool.partial < 0) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
         return true;
     }
 
@@ -706,6 +720,8 @@ bool Parser::templateDeclaration() {
             ool.ownArguments = !a.isPack && (a.isType ? a.type == types_.templateParam(static_cast<int>(i))
                                                       : a.isParam && a.paramIndex == static_cast<int>(i));
         }
+        if (!ool.ownArguments) ool.partial = tmpl_.partialNamed(owner->second, decl.params, of->templateArgs());
+        ool.ownArguments = ool.ownArguments || ool.partial >= 0;
         owner->second.outOfLine.push_back(ool);
         if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;

@@ -8005,12 +8005,14 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
     if (door != ReadFunction && p_.patternUses_) return;
     // An out-of-line constructor, destructor or member template (cx-m86f, cx-m86t), or a member under its own names for the
     // class's parameters (cx-m87h), is read only bound to its class door's read.
+    const int outside = door == ReadOutOfLine ? decl.outOfLine[which].partial : -1;     // a partial's: read over the partial's class, unbound
     if (door == ReadOutOfLine && (decl.outOfLine[which].constructor || decl.outOfLine[which].destructor || decl.outOfLine[which].memberTemplate ||
-                                  decl.outOfLine[which].renames(decl.params)) &&
-        (!substitute_ || readShift_ != 0 || (decl.outOfLine[which].memberTemplate && !decl.outOfLine[which].nested.empty()) || readEntries_.count(decl.afterParams) == 0)) return;
+                                  decl.outOfLine[which].renames(outside < 0 ? decl.params : decl.partials[static_cast<std::size_t>(outside)].params)) &&
+        (!substitute_ || outside >= 0 || readShift_ != 0 || (decl.outOfLine[which].memberTemplate && !decl.outOfLine[which].nested.empty()) || readEntries_.count(decl.afterParams) == 0)) return;
     const DoorAt reading(this, "read");
-    const bool partial = door == ReadPartial;
-    const std::vector<TemplateParam> &params = partial ? decl.partials[which].params : decl.params;
+    const bool partial = door == ReadPartial || outside >= 0;
+    const std::size_t part = outside >= 0 ? static_cast<std::size_t>(outside) : which;
+    const std::vector<TemplateParam> &params = partial ? decl.partials[part].params : decl.params;
     std::string why;
     SubstitutionFailure raise;      // R4-a: the read's first name found nowhere, raised after the restore
     std::vector<const Type *> binding;
@@ -8127,7 +8129,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 std::string own = tag;
                 if (partial) {
                     std::vector<TemplateArg> written;
-                    for (const TemplateDecl::Partial::Arg &w : decl.partials[which].args) {
+                    for (const TemplateDecl::Partial::Arg &w : decl.partials[part].args) {
                         TemplateArg a;
                         a.isType = w.isType; a.type = w.type; a.isParam = w.isParam;
                         a.paramIndex = static_cast<int>(w.param); a.value = w.value;
@@ -8153,11 +8155,11 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 }
                 // An out-of-line member's read binds to the class door's read of its class: its entries put back, its class the one.
                 const std::map<std::size_t, ReadEntries>::const_iterator entries =
-                    door == ReadOutOfLine && substitute_ && outermost && readShift_ == 0 && !own.empty() &&
+                    door == ReadOutOfLine && !partial && substitute_ && outermost && readShift_ == 0 && !own.empty() &&
                     readClass_.count(decl.afterParams) != 0 ? readEntries_.find(decl.afterParams) : readEntries_.end();
                 const bool ownNames = door == ReadOutOfLine && decl.outOfLine[which].renames(params);     // cx-m87h: bound to a class read already, alone
                 if (ownNames && entries == readEntries_.end()) throw SubstitutionFailure("a definition under its own names beside no read of its class");
-                const Type *made = readClassBody(decl, readTag, partial, partial ? decl.partials[which].bodyAt : decl.afterParams,
+                const Type *made = readClassBody(decl, readTag, partial, partial ? decl.partials[part].bodyAt : decl.afterParams,
                                                  args, ownNames ? decl.outOfLine[which].outer : params, binding, values, packs, &bodies, &undo,
                                                  entries != readEntries_.end() ? readClass_[decl.afterParams] : nullptr);
                 if (entries != readEntries_.end()) {
@@ -10781,7 +10783,7 @@ void Templates::instantiatePending() {
                 done.resize(d.outOfLine.size(), false);
                 std::vector<Parser::PendingBody> plain;
                 for (std::size_t k = 0; k < d.outOfLine.size(); k++) {
-                    if (done[k] || specializations_[i].fromPartial) continue;
+                    if (done[k] || d.outOfLine[k].partial != specializations_[i].partial) continue;
                     const TemplateDecl::OutOfLine &o = d.outOfLine[k];
                     if (o.memberTemplate) { done[k] = true; continue; }     // defined into its member template's record
                     // The class the member is in: the specialization, or a class nested in it.
@@ -10961,8 +10963,9 @@ void Templates::instantiatePending() {
                 if (checkBodies_) p_.usesSeen_ = &seen;
                 // cx-m87h: a definition under its own names for the class's parameters by itself, those names bound; the others together.
                 const auto ownNames = [&](const Parser::PendingBody &b) {
-                    const std::map<std::size_t, std::vector<TemplateParam> >::const_iterator o = readOutParams_.find(b.start);
-                    return o != readOutParams_.end() && !o->second.empty();
+                    bool own = false;
+                    for (const TemplateDecl::OutOfLine &o : templates_[sp.name].outOfLine) own = own || (o.start == b.start && o.renames(sp.params));
+                    return own;
                 };
                 for (std::size_t from = 0, end = 0; from < now.size(); from = end) {
                     const bool renamed = ownNames(now[from]);
@@ -11964,6 +11967,45 @@ bool Templates::moreSpecialized(const TemplateDecl::Partial &a,
     return atLeastAsSpecialized(a, b) && !atLeastAsSpecialized(b, a);
 }
 
+// [temp.class.spec.mfunc]/1: the member's own parameter and argument lists match the partial's, the parameters by place.
+int Templates::partialNamed(const TemplateDecl &decl, const TemplateDecl::Partial &named) const {
+    for (std::size_t q = 0; q < decl.partials.size(); q++) {
+        const TemplateDecl::Partial &ps = decl.partials[q];
+        bool same = ps.params.size() == named.params.size() && ps.args.size() == named.args.size();
+        for (std::size_t k = 0; same && k < named.params.size(); k++)
+            same = ps.params[k].isPack == named.params[k].isPack && (ps.params[k].type == nullptr) == (named.params[k].type == nullptr);
+        for (std::size_t k = 0; same && k < named.args.size(); k++) {
+            const TemplateDecl::Partial::Arg &x = ps.args[k], &y = named.args[k];
+            same = x.isType == y.isType && x.isPackExpansion == y.isPackExpansion && x.isParam == y.isParam && x.param == y.param && x.value == y.value &&
+                   x.type == y.type;
+        }
+        if (same) return static_cast<int>(q);
+    }
+    return -1;
+}
+
+// The same of a qualifier already read as a type, `Two<const A, B>`: its arguments as a partial's own list holds them.
+int Templates::partialNamed(const TemplateDecl &decl, const std::vector<TemplateParam> &params, const std::vector<TemplateArg> &args) const {
+    TemplateDecl::Partial named;
+    named.params = params;
+    for (const TemplateArg &a : args) {
+        if (a.isTemplate || (a.isPack && a.packIsValue) || a.dependentValue || a.expr != nullptr) return -1;
+        const std::size_t count = a.isPack ? a.pack.size() : 1;
+        for (std::size_t k = 0; k < count; k++) {
+            TemplateDecl::Partial::Arg one;
+            const Type *const t = a.isPack ? a.pack[k] : a.type;
+            one.isPackExpansion = a.isPack && a.expandsParam >= 0 && t->kind() == Kind::TemplateParam && t->length() == a.expandsParam;
+            one.isType = a.isPack || a.isType;
+            one.isParam = !one.isType && a.isParam;
+            if (one.isType && !one.isPackExpansion) one.type = t;
+            if (one.isPackExpansion || one.isParam) one.param = static_cast<std::size_t>(one.isParam ? a.paramIndex : a.expandsParam);
+            if (!one.isType && !one.isParam) one.value = a.value;
+            named.args.push_back(one);
+        }
+    }
+    return partialNamed(decl, named);
+}
+
 // Which partial specialization these arguments ask for.
 std::size_t Templates::choosePartial(const TemplateDecl &decl,
                                   const std::vector<TemplateArg> &args,
@@ -12566,7 +12608,7 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
     Parser::Specialization sp;
     sp.key = tag;
     sp.name = decl.name;
-    sp.fromPartial = partial;
+    sp.partial = partial ? static_cast<int>(which) : -1;
     sp.params = useParams;
     sp.binding = useBinding;
     sp.values = useValues;

@@ -105,6 +105,9 @@ public:
                               const TemplateDecl::Partial &b) const;
     bool moreSpecialized(const TemplateDecl::Partial &a,
                          const TemplateDecl::Partial &b) const;
+    // The partial an out-of-line member's qualifier names, by the list read for it; -1 where it is the primary's.
+    int partialNamed(const TemplateDecl &decl, const TemplateDecl::Partial &named) const;
+    int partialNamed(const TemplateDecl &decl, const std::vector<TemplateParam> &params, const std::vector<TemplateArg> &args) const;
     static bool mentionsPackExpansion(const Type *t);
     // `Box<T *>` after `template <class T> struct` - the argument list of a
     // partial specialization, read as patterns.
