@@ -3620,6 +3620,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (from == nullptr && v.valid()) from = autoLocalType(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
+    if (from == nullptr && v.valid() && !moved) from = memberOperand(v, s);     // `last = e.second`: a class's member, an lvalue copied
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator tr = v.valid() ? p_.resolutions_.find(v.v) : p_.resolutions_.end();
     bool fixedArgs = v.valid() && st.node(v).kind == syntax::Kind::Call;     // `id_ = id(n)`: a prvalue the read built whole
     for (std::uint32_t c = 1; fixedArgs && c < st.node(v).count; c++)
@@ -6283,6 +6284,11 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? (own.empty() && given == bodyReturns_ ? std::string()
                                                                        : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
+            // `last = e.second`: the member boundAssign took is reached, never copied but by that assignment.
+            if (n.kind == Kind::Assign && !compound && n.count == 2 && why.empty() && memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr) {
+                assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
+                continue;
+            }
             if (!binary && n.kind == Kind::Binary && (why = derefDeduced(id, s, classBound)) == DeducedCall) {     // `*i == *j`: asked once made
                 requests->push_back(id);
                 continue;
