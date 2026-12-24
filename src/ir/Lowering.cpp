@@ -4504,7 +4504,7 @@ bool Lowering::referenceCast(sema::TypedId id) const {
     const sema::TypedNode &n = tree_.node(id);
     if (reinterpretsReference(id)) return true;     // [expr.reinterpret.cast]/11: the operand's object, whatever its type
     if (count(id) != 1 || !n.castType.valid()) return false;
-    if (T(n.castType).isReference() || n.castXvalue) return true;
+    if (T(n.castType).isReference() || n.category == sema::ValueCategory::Xvalue) return true;
     const std::string &w = text(id);
     const TypeId from = TypeTable::id(tree_.node(child(id, 0)).type);
     if (w.find("&>") != std::string::npos && w.compare(0, 17, "reinterpret_cast<") == 0) return true;   // [expr.reinterpret.cast]/11
@@ -4734,7 +4734,7 @@ Lowering::Val Lowering::expr(sema::TypedId id) {
             e = readOf(a.v, a.type);
             break;
         }
-        if (to.isReference() || n.castXvalue) outside("a cast to a reference");
+        if (to.isReference() || n.category == sema::ValueCategory::Xvalue) outside("a cast to a reference");
         // [expr.static.cast]/6: a class value discarded is its object made and left - a temporary, a call's result.
         if (to.isVoid() && tree_.node(child(id, 0)).type != nullptr && tree_.node(child(id, 0)).type->isStructOrUnion() &&
             classObjectNode(child(id, 0))) {
