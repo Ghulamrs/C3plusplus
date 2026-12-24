@@ -448,6 +448,18 @@ bool Parser::skipTemplatedDefinition(bool *sawInit, bool *sawParen, std::pair<st
 
 // Defined below, beside the pattern matching it belongs with.
 
+// An argument compared by identity alone: a parameter or a fundamental type under its cv, pointers and references.
+static bool plainArgument(const Type *t) {
+    while (t != nullptr && (t->unqualified() != t || t->isPointer() || t->isReference())) t = t->unqualified() != t ? t->unqualified() : t->isPointer() ? t->pointee() : t->referent();
+    return t != nullptr && (t->kind() == Kind::TemplateParam || (t->isArithmetic() && !t->isEnumeration()));
+}
+
+// [temp.class.spec.mfunc]/1: a member defined for a template-id neither the primary's own nor a partial specialization's.
+static std::string noPartial(const std::string &name) {
+    return "this defines a member of '" + name + "' for arguments that are neither its own parameters in order nor those of a "
+           "partial specialization declared before it";
+}
+
 // `template <class T> ...` at file scope. Answers false where the token is
 // something else, so topLevel can ask without committing.
 bool Parser::templateDeclaration() {
@@ -537,20 +549,22 @@ bool Parser::templateDeclaration() {
         for (std::size_t k = 0; !ool.ownArguments && k < decl.params.size() && tokens_[t].text == decl.params[k].name; k++, t += 2)
             ool.ownArguments = k + 1 == decl.params.size() && tokens_[t + 1].is(">");
         at_ = decl.afterParams;
-        if (!owner.partials.empty() && !ool.ownArguments && tokens_[at_ + 1].is("<") &&
-            (owner.params.back().isPack || listLength(at_ + 1) == owner.params.size())) {
+        if (!ool.ownArguments && tokens_[at_ + 1].is("<") &&
+            (owner.params.back().isPack ? !owner.partials.empty() : listLength(at_ + 1) == owner.params.size())) {
             TemplateDecl::Partial named;
             named.params = decl.params;
             at_++;
             tmpl_.partialArguments(&named, owner.params);
             ool.partial = tmpl_.partialNamed(owner, named);
             ool.ownArguments = ool.partial >= 0;
+            bool decided = !ool.ownArguments && !owner.params.back().isPack;
+            for (const TemplateDecl::Partial::Arg &a : named.args) decided = decided && !a.isPackExpansion && (!a.isType || plainArgument(a.type));
+            if (decided) src_.fail(tokens_[decl.afterParams].pos, noPartial(owner.name));
         }
         skipTemplatedDefinition();
         owner.outOfLine.push_back(ool);
-        bool same = owner.params.size() == decl.params.size();     // under other names for the class's parameters it is no read of the class's
-        for (std::size_t i = 0; same && i < decl.params.size(); i++) same = decl.params[i].name == owner.params[i].name;
-        if (owner.defined && same && ool.partial < 0) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
+        // One written for a template-id that is neither the primary's nor a partial's own is no read of either.
+        if ((owner.defined || ool.partial >= 0) && (ool.ownArguments || owner.partials.empty())) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
         return true;
     }
 
@@ -722,8 +736,12 @@ bool Parser::templateDeclaration() {
         }
         if (!ool.ownArguments) ool.partial = tmpl_.partialNamed(owner->second, decl.params, of->templateArgs());
         ool.ownArguments = ool.ownArguments || ool.partial >= 0;
+        bool decided = !ool.ownArguments && !owner->second.params.empty() && !owner->second.params.back().isPack;
+        for (const TemplateArg &a : of->templateArgs())
+            decided = decided && !a.isPack && !a.isTemplate && !a.dependentValue && a.expr == nullptr && (!a.isType || plainArgument(a.type));
+        if (decided) src_.fail(ool.pos, noPartial(owner->second.name));
         owner->second.outOfLine.push_back(ool);
-        if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
+        if (!ool.isData && (owner->second.defined || ool.partial >= 0)) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
     }
 

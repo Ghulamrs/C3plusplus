@@ -18,6 +18,11 @@ const Type *Parser::memberTypeWalk(const Type *t) {
         const std::string member = peekAt(1).text;
         if (patternOnly_ && dependentType(t)) {
             at_ += 2;
+            // [temp.dep.type]/4: `typename One<X>::type One<X>::get()` names the type the class being read declares, as its declaration does.
+            if (currentClass_ == nullptr && classStack_.empty() && tmpl_.readsClass(t) && lookup_.typedefIndex_.count(t->tag() + "::" + member) != 0) {
+                t = lookup_.lookupInClass(t, member);
+                continue;
+            }
             t = types_.dependentMember(t, member);
             continue;
         }

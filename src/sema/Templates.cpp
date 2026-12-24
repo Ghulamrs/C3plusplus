@@ -7632,6 +7632,9 @@ static bool namesLvalue(const DepExpr *e) {
     return e->kids.size() == 3 && c == "qu" && namesLvalue(e->kids[1]) && namesLvalue(e->kids[2]);
 }
 
+// [temp.deduct]/8: a part no binding of the kind forms, so neither is the expression it stands in.
+static bool failedPart(const char *why) { return why != nullptr && std::strncmp(why, "failed: ", 8) == 0; }
+
 // A return type's leaf under its cv, pointers and references - where a `decltype` return is.
 static const Type *returnLeaf(const Type *r) {
     while (r != nullptr && (r->unqualified() != r || r->isPointer() || r->isReference())) r = r->unqualified() != r ? r->unqualified() : r->isPointer() ? r->pointee() : r->referent();
@@ -7651,6 +7654,7 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
         return nullptr;
     }
     if (e->op == DepExpr::Call && !e->kids.empty() && e->kids[0]->op == DepExpr::UnresolvedName) return freeTyped(s, fn, e, pos, out);
+    if (e->op == DepExpr::CastList && e->kids.size() > 1) return builtTyped(s, fn, e, pos, out);
     const bool data = e->op == DepExpr::Member || e->op == DepExpr::Arrow;
     if (data && !leaf->dependentIdExpression()) return "a 'decltype' of a parenthesised member access";
     const bool call = e->op == DepExpr::Call && e->kids.size() == 1 && (e->kids[0]->op == DepExpr::Member || e->kids[0]->op == DepExpr::Arrow);
@@ -7666,7 +7670,7 @@ const char *Templates::decltypeUnder(const Substituted &s, const Type *fn, const
 }
 
 // `decltype(f(t))` of a global template: the one function of the name there is, declared above the template, each argument its
-// parameter's own arithmetic type or an lvalue of the plain global class its reference names - no conversion, no namespace to search.
+// arithmetic for an arithmetic parameter ([conv]) or an lvalue of the plain global class its reference names; no namespace to search.
 const char *Templates::freeTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out) {
     const std::string &name = e->kids[0]->name;
     const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(name);
@@ -7681,11 +7685,17 @@ const char *Templates::freeTyped(const Substituted &s, const Type *fn, const Dep
     for (std::size_t q = 0; q < f.params.size(); q++) {
         const Type *const to = f.params[q], *a = nullptr;
         bool same = false;
-        if (!to->isReference()) same = scalarTyped(s, fn, e->kids[q + 1], pos, &a) == nullptr && a->isArithmetic() && !a->isEnumeration() && a == to->unqualified();
+        if (!to->isReference()) same = scalarTyped(s, fn, e->kids[q + 1], pos, &a) == nullptr && a->isArithmetic() && !a->isEnumeration() &&
+                                       to->unqualified()->isArithmetic() && !to->unqualified()->isEnumeration();
         else if (!to->isRValueReference() && lvalueTyped(s, fn, e->kids[q + 1], pos, &a) == nullptr) {
             const Type *const cls = a->unqualified(), *const wants = to->referent();
             same = cls->isStructOrUnion() && cls == wants->unqualified() && cls->isComplete() && !cls->isSpecialization() && cls->bases().empty() &&
                    cls->tag().find("::") == std::string::npos && (a == cls ? wants == cls || wants == p_.types_.withConst(cls) : a == wants);
+            // [over.ics.ref]: an unrelated class that no constructor and no conversion function makes the parameter's
+            const Type *const other = wants->unqualified();
+            if (cls->isStructOrUnion() && cls->isComplete() && !cls->isSpecialization() && cls->bases().empty() && !cls->dependentBase() && cls != other &&
+                cls->tag().find("::") == std::string::npos && other->isStructOrUnion() && other->isComplete() && noConversion(cls, other))
+                return "failed: a class the function's parameter is not made of";
         }
         if (!same) return "a 'decltype' of a free function's call over an argument the read would convert";
     }
@@ -7736,15 +7746,22 @@ const char *Templates::lvalueTyped(const Substituted &s, const Type *fn, const D
     if (!namesLvalue(e)) return "a 'decltype' of no lvalue decided alone";
     const std::string &c = e->code;
     const DepExpr *const array = c == "ix" && e->kids[0]->op == DepExpr::Member && e->kids[0]->kids[0]->op == DepExpr::FunctionParam ? e->kids[0] : nullptr;
-    if (array != nullptr && memberTyped(s, fn, array, pos, &a) == nullptr && a->isArray()) {     // `t.arr[0]`, t an object of no cv
+    const char *const has = array != nullptr ? memberTyped(s, fn, array, pos, &a) : nullptr;
+    if (failedPart(has)) return has;
+    if (array != nullptr && has == nullptr && a->isArray()) {     // `t.arr[0]`, t an object const or of no cv
         const Type *object = nullptr;
-        if (lvalueTyped(s, fn, array->kids[0], pos, &object) != nullptr || object->unqualified() != object || a->length() <= 0 ||
+        const bool plain = lvalueTyped(s, fn, array->kids[0], pos, &object) == nullptr;
+        const Type *const cls = plain ? object->unqualified() : nullptr;
+        const ::Member *const m = plain ? cls->findMember(array->name) : nullptr;     // a `mutable` one is the read's
+        if (m == nullptr || (object != cls && (object != p_.types_.withConst(cls) || m->isMutable)) || a->length() <= 0 ||
             !a->pointee()->isScalar() || a->pointee()->unqualified() != a->pointee() || scalarTyped(s, fn, e->kids[1], pos, &b) != nullptr ||
             !b->isInteger() || b->isEnumeration())
             return "a 'decltype' of an array member's element the read would rank";
-        *out = a->pointee();
+        *out = object == cls ? a->pointee() : p_.types_.withConst(a->pointee());
     } else if (c == "de" || c == "ix") {     // [expr.unary.op]/1, [expr.sub]/1: a pointer to a complete object, an integer index
-        if (scalarTyped(s, fn, e->kids[0], pos, &a) != nullptr || (c == "ix" && scalarTyped(s, fn, e->kids[1], pos, &b) != nullptr))
+        const char *const first = scalarTyped(s, fn, e->kids[0], pos, &a);
+        if (failedPart(first)) return first;
+        if (first != nullptr || (c == "ix" && scalarTyped(s, fn, e->kids[1], pos, &b) != nullptr))
             return "a 'decltype' of an indirection over an operand not decided alone";
         const Type *to = a->isPointer() ? a->pointee() : nullptr;
         if (to == nullptr || !(to->unqualified()->isScalar() || (to->unqualified()->isStructOrUnion() && to->unqualified()->isComplete())) ||
@@ -7858,6 +7875,20 @@ const char *Templates::scalarTyped(const Substituted &s, const Type *fn, const D
     return nullptr;
 }
 
+// [dcl.init]/8: `C()` of a class whose constructors are all declared, and each takes an argument: none is its default constructor.
+bool Templates::noDefaultConstructor(const Type *cls) const {
+    const std::string key = Parser::constructorKey(cls->tag());
+    const std::vector<std::size_t> *const ctors = p_.lookup_.overloadsOf(key);
+    if (ctors == nullptr || !cls->bases().empty() || memberTemplates_.count(key) != 0 || p_.defaultedFor(cls->tag()).defaultCtor.is) return false;
+    bool declared = false;
+    for (std::size_t i : *ctors) {
+        const Signature &f = p_.lookup_.functions_[i];
+        if (f.fromTemplate || f.variadic || p_.overload_.leastArguments(f) == 0) return false;
+        declared = declared || !f.implicit;
+    }
+    return declared;
+}
+
 // [expr.type.conv]/2: `C()` of a class with no constructor to run, or a public default one, and no destructor out of reach.
 bool Templates::valueInitialised(const Type *cls) const {
     const std::vector<std::size_t> *const ctors = p_.lookup_.overloadsOf(Parser::constructorKey(cls->tag()));
@@ -7867,6 +7898,31 @@ bool Templates::valueInitialised(const Type *cls) const {
     for (std::size_t i : *ctors)
         if (p_.lookup_.functions_[i].params.empty()) return !p_.lookup_.functions_[i].deleted && p_.lookup_.functions_[i].access == Access::Public;
     return false;
+}
+
+// `decltype(T(a, b))` ([expr.type.conv]/1): the class itself, by the one public constructor that takes so many arguments, each
+// arithmetic for an arithmetic parameter.
+const char *Templates::builtTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out) {
+    *out = nullptr;
+    const char *const other = "a 'decltype' of a construction the read would rank";
+    const Substitution r = substitute(s, e->type, At{ pos });
+    if (!r.carried() || r.type == nullptr || !r.type->isStructOrUnion() || r.type->unqualified() != r.type || !r.type->isComplete()) return other;
+    const std::string key = Parser::constructorKey(r.type->tag());
+    const std::vector<std::size_t> *const ctors = p_.lookup_.overloadsOf(key);
+    const Signature *const gone = p_.destructorOf(r.type), *one = nullptr;
+    if (ctors == nullptr || memberTemplates_.count(key) != 0 || r.type->abstract() || (gone != nullptr && (gone->deleted || gone->access != Access::Public))) return other;
+    for (std::size_t i : *ctors) {
+        const Signature &f = p_.lookup_.functions_[i];
+        if (!f.variadic && (f.params.size() < e->kids.size() || p_.overload_.leastArguments(f) > e->kids.size())) continue;
+        if (one != nullptr || f.variadic || f.fromTemplate || f.deleted || f.access != Access::Public) return other;
+        one = &f;
+    }
+    for (std::size_t q = 0; one != nullptr && q < e->kids.size(); q++) {
+        const Type *a = nullptr, *const to = one->params[q]->unqualified();
+        if (scalarTyped(s, fn, e->kids[q], pos, &a) != nullptr || !a->isArithmetic() || a->isEnumeration() || !to->isArithmetic() || to->isEnumeration()) return other;
+    }
+    if (one != nullptr) *out = r.type;
+    return one != nullptr ? nullptr : other;
 }
 
 // `decltype(t.f())` or `decltype(T().f())`, `decltype(t.x)`: the member call's return or the data member's declared type.
@@ -7882,7 +7938,10 @@ const char *Templates::memberTyped(const Substituted &s, const Type *fn, const D
         r = substitute(s, fn->params()[static_cast<std::size_t>(object->index)], At{ pos });
     else if (object->op == DepExpr::CastList && object->kids.empty() && access->op == DepExpr::Member)
         r = substitute(s, object->type, At{ pos });
-    else if (access->op == DepExpr::Arrow && object->op == DepExpr::Member && scalarTyped(s, fn, object, pos, &r.type) == nullptr) r.why = nullptr;     // `t.next->v`
+    else if (access->op == DepExpr::Arrow && object->op == DepExpr::Member) {     // `t.next->v`
+        const char *const reach = scalarTyped(s, fn, object, pos, &r.type);
+        if (reach == nullptr || failedPart(reach)) r.why = reach;
+    }
     if (!r.carried() || r.type == nullptr) return r.why != nullptr ? r.why : "a 'decltype' over an object the binding does not carry";
     const Type *o = r.type->isReference() ? r.type->referent() : r.type;
     // [expr.ref]/2: the object is of a class, or `->`'s a pointer to one; a class's own `->` is the read's to find.
@@ -7893,11 +7952,20 @@ const char *Templates::memberTyped(const Substituted &s, const Type *fn, const D
     const Type *cls = o != nullptr ? o->unqualified() : nullptr;
     if (cls == nullptr || !cls->isStructOrUnion() || !cls->isComplete() || p_.dependentType(cls)) return "a 'decltype' over an object no complete class";
     if (o != cls && o != p_.types_.withConst(cls)) return "a 'decltype' over a volatile object";
-    const std::string key = cls->tag() + "::" + access->name;
+    // [class.member.lookup]: the class, or its one public base where it has nothing of the name, a type of it alone the read's to judge.
+    const Type *in = cls;
+    const auto lacks = [&](const Type *c) {
+        const std::string name = c->tag() + "::" + access->name;
+        return p_.lookup_.overloadsOf(name) == nullptr && memberTemplates_.count(name) == 0 && !c->dependentBase() && c->findMember(access->name) == nullptr &&
+               c->findStaticMember(access->name) == nullptr && p_.lookup_.enumInClass(c, access->name) == nullptr;
+    };
+    const auto typeOf = [&](const Type *c) { return p_.lookup_.typedefIndex_.count(c->tag() + "::" + access->name) != 0; };
+    while (lacks(in) && !typeOf(in) && in->bases().size() == 1 && !in->bases()[0].isVirtual && in->bases()[0].access == Access::Public &&
+           in->bases()[0].type->unqualified()->isComplete()) in = in->bases()[0].type->unqualified();
+    if (lacks(in) && in->bases().empty()) return "failed: a member its class has none of the name of";
+    const std::string key = in->tag() + "::" + access->name;
     const std::vector<std::size_t> *set = p_.lookup_.overloadsOf(key);
-    if (set == nullptr && memberTemplates_.count(key) == 0 && cls->bases().empty() && !cls->dependentBase() && cls->findMember(access->name) == nullptr &&
-        cls->findStaticMember(access->name) == nullptr && p_.lookup_.lookupInClass(cls, access->name) == nullptr && p_.lookup_.enumInClass(cls, access->name) == nullptr)
-        return "failed: a member its class has none of the name of";
+    if (object->op == DepExpr::CastList && noDefaultConstructor(cls)) return "failed: `T()` of a class with no default constructor";
     if (object->op == DepExpr::CastList && !valueInitialised(cls)) return "a 'decltype' over a temporary the read would construct";
     if (data) return memberDeclared(cls, access->name, out);     // over a const object too, as decltypeSpecifier reads it
     if (set != nullptr && set->size() == 1 && memberTemplates_.count(key) == 0 && o->isConst()) {     // [over.match.funcs]/4: no const object binds its `this`
@@ -8085,19 +8153,23 @@ void Templates::tallyRead(ReadDoor door, std::size_t mark, std::string why, bool
     else declTally_[door][0]++;
 }
 
+// Where plainBases_ keeps a class template's bases, or those of its partial specialization at that place (Specialization::partial).
+static std::string basesKey(const std::string &name, int partial) { return partial < 0 ? name : name + "/" + std::to_string(partial); }
+
 void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::size_t which) {
     // The class doors read with no flag, as the function door (commit 5), and never from inside a read.
     if (door != ReadFunction && p_.patternUses_) return;
     // An out-of-line constructor, destructor or member template (cx-m86f, cx-m86t), or a member under its own names for the
     // class's parameters (cx-m87h), is read only bound to its class door's read.
-    const int outside = door == ReadOutOfLine ? decl.outOfLine[which].partial : -1;     // a partial's: read over the partial's class, unbound
-    if (door == ReadOutOfLine && (decl.outOfLine[which].constructor || decl.outOfLine[which].destructor || decl.outOfLine[which].memberTemplate ||
-                                  decl.outOfLine[which].renames(outside < 0 ? decl.params : decl.partials[static_cast<std::size_t>(outside)].params)) &&
-        (!substitute_ || outside >= 0 || readShift_ != 0 || (decl.outOfLine[which].memberTemplate && !decl.outOfLine[which].nested.empty()) || readEntries_.count(decl.afterParams) == 0)) return;
-    const DoorAt reading(this, "read");
+    const int outside = door == ReadOutOfLine ? decl.outOfLine[which].partial : -1;     // a partial's: read over the partial's class
     const bool partial = door == ReadPartial || outside >= 0;
     const std::size_t part = outside >= 0 ? static_cast<std::size_t>(outside) : which;
+    const std::size_t classAt = partial ? decl.partials[part].bodyAt : decl.afterParams;     // a class door's, where its class's read is kept
     const std::vector<TemplateParam> &params = partial ? decl.partials[part].params : decl.params;
+    if (door == ReadOutOfLine && (decl.outOfLine[which].constructor || decl.outOfLine[which].destructor || decl.outOfLine[which].memberTemplate ||
+                                  decl.outOfLine[which].renames(params)) &&
+        (!substitute_ || readShift_ != 0 || (decl.outOfLine[which].memberTemplate && !decl.outOfLine[which].nested.empty()) || readEntries_.count(classAt) == 0)) return;
+    const DoorAt reading(this, "read");
     std::string why;
     SubstitutionFailure raise;      // R4-a: the read's first name found nowhere, raised after the restore
     std::vector<const Type *> binding;
@@ -8231,38 +8303,38 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                                    ~OrderBack() { p->memberLog_ = was; p->nestedLogs_ = nested; p->readHead_ = head; } }
                     orderBack = { &p_, p_.memberLog_, p_.nestedLogs_, p_.readHead_ };
                 if (substitute_ && outermost && door != ReadOutOfLine) {
-                    ReadHead &head = readHeads_[(partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_];     // 3R-j
+                    ReadHead &head = readHeads_[classAt + readShift_];     // 3R-j
                     head = ReadHead();
                     p_.readHead_ = &head;
                     p_.memberLog_ = &order;
                     p_.nestedLogs_ = &nestedOrder;
-                    p_.memberLogFrom_ = partial ? decl.partials[which].bodyAt : decl.afterParams;
+                    p_.memberLogFrom_ = classAt;
                 }
                 // An out-of-line member's read binds to the class door's read of its class: its entries put back, its class the one.
                 const std::map<std::size_t, ReadEntries>::const_iterator entries =
-                    door == ReadOutOfLine && !partial && substitute_ && outermost && readShift_ == 0 && !own.empty() &&
-                    readClass_.count(decl.afterParams) != 0 ? readEntries_.find(decl.afterParams) : readEntries_.end();
+                    door == ReadOutOfLine && substitute_ && outermost && readShift_ == 0 && !own.empty() &&
+                    readClass_.count(classAt) != 0 ? readEntries_.find(classAt) : readEntries_.end();
                 const bool ownNames = door == ReadOutOfLine && decl.outOfLine[which].renames(params);     // cx-m87h: bound to a class read already, alone
                 if (ownNames && entries == readEntries_.end()) throw SubstitutionFailure("a definition under its own names beside no read of its class");
-                const Type *made = readClassBody(decl, readTag, partial, partial ? decl.partials[part].bodyAt : decl.afterParams,
+                const Type *made = readClassBody(decl, readTag, partial, classAt,
                                                  args, ownNames ? decl.outOfLine[which].outer : params, binding, values, packs, &bodies, &undo,
-                                                 entries != readEntries_.end() ? readClass_[decl.afterParams] : nullptr);
+                                                 entries != readEntries_.end() ? readClass_[classAt] : nullptr);
                 if (entries != readEntries_.end()) {
                     putEntries(entries->second);
-                    readingRead_ = readMembers_[decl.afterParams].first;
+                    readingRead_ = readMembers_[classAt].first;
                 }
                 if (!own.empty()) readPattern_[own] = made;
-                if (door == ReadClass && outermost && arity_ == nullptr) {
-                    std::vector<const Type *> &plain = plainBases_[decl.name];
+                if (door != ReadOutOfLine && outermost && arity_ == nullptr) {
+                    std::vector<const Type *> &plain = plainBases_[basesKey(decl.name, partial ? static_cast<int>(part) : -1)];
                     plain.clear();
                     for (const Type::BaseSpec &b : made->bases()) if (!p_.dependentType(b.type)) plain.push_back(b.type->unqualified());
                 }
                 // Slice 3b: its member functions too, the read's tag beside them, before the layer they are declared in pops.
                 if ((substitute_ || checkBodies_) && outermost && door != ReadOutOfLine) {
-                    const std::size_t key = (partial ? decl.partials[which].bodyAt : decl.afterParams) + readShift_;
+                    const std::size_t key = classAt + readShift_;
                     readClass_[key] = made, readEnd_[key] = lastReadEnd_;
                     readOwn_[key] = own;
-                    if (substitute_ && !partial) keepEntries(key, layer.sizes, params);
+                    if (substitute_ && !own.empty()) keepEntries(key, layer.sizes, params);
                     if (partial) readPartials_.insert(made);
                     std::pair<std::string, std::vector<Signature> > &kept = readMembers_[key];
                     kept.first = readTag;
@@ -8290,11 +8362,11 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     Parser::BoundParams names(&p_);
                     const bool renamed = o.renames(params);
                     names.undo.swap(undo);
-                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, readingRead_, plainBases_[decl.name]);
+                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, readingRead_, plainBases_[basesKey(decl.name, partial ? static_cast<int>(part) : -1)]);
                     if (entries != readEntries_.end()) readFrames_[start].clear();
                     // Its class's ids over the parameters stand as a held body reads them (`tree_.key()`); this read's end clears them again.
-                    for (std::size_t put = 0; entries != readEntries_.end() && put < readClassIds_[decl.afterParams].size(); put++) {
-                        Type *const standing = readClassIds_[decl.afterParams][put];
+                    for (std::size_t put = 0; entries != readEntries_.end() && put < readClassIds_[classAt].size(); put++) {
+                        Type *const standing = readClassIds_[classAt][put];
                         if (standing->isSpecialization()) continue;
                         const ReadId clearedId = readIds_[standing];
                         standing->setSpecialization(clearedId.name, clearedId.args);
@@ -8369,7 +8441,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         readingTag_.clear();
         // A pattern class the read was first to ask for keeps no arguments of the read's: the unit's first asker gives its own.
         for (std::size_t s = 0; s < readShallow_.size(); s++) {
-            if (door == ReadClass && outermost && readShift_ == 0) readClassIds_[decl.afterParams].push_back(readShallow_[s]);
+            if ((door == ReadClass || door == ReadPartial) && outermost && readShift_ == 0) readClassIds_[classAt].push_back(readShallow_[s]);
             readIds_[readShallow_[s]] = ReadId{ readShallow_[s]->templateName(), readShallow_[s]->templateArgs(), readShallow_[s]->templateNamespace() };     // for the class door
             readShallow_[s]->setSpecialization(std::string(), std::vector<TemplateArg>());
             readShallow_[s]->setTemplateNamespace(std::string());
@@ -9338,7 +9410,8 @@ std::size_t Templates::outOfLineWhich(const Specialization &sp, std::size_t star
     const std::vector<std::size_t> *overloads = p_.lookup_.overloadsOf(key);
     if (!substitute_ || read == readOutSymbol_.end() || c == coveredClass_.end() || decl == templates_.end() || overloads == nullptr)
         return PendingBody::npos();
-    std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator r = readMembers_.find(decl->second.afterParams);
+    std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator r =
+        readMembers_.find(sp.partial < 0 ? decl->second.afterParams : decl->second.partials[static_cast<std::size_t>(sp.partial)].bodyAt);
     const Substituted &s = coveredFor(sp, c->second);
     if (r == readMembers_.end() || s.readShift != 0) return PendingBody::npos();
     if (tag != sp.key) {     // cx-m87h: a nested class's, whose read keepNested keeps by its own tag
@@ -10516,7 +10589,7 @@ bool Templates::dataNamed(const DataScope &d, const std::string &name, DataName 
             in = b.type->unqualified();
         }
         if (in != nullptr) {
-            const std::map<std::string, std::vector<const Type *> >::const_iterator plain = plainBases_.find(d.sp->name);
+            const std::map<std::string, std::vector<const Type *> >::const_iterator plain = plainBases_.find(basesKey(d.sp->name, d.sp->partial));
             const bool fixed = plain != plainBases_.end() && std::find(plain->second.begin(), plain->second.end(), in) != plain->second.end();
             return cls->tag() == d.sp->key && fixed && p_.declaresMember(in, name, false) && dataReached(in, name) && dataMember(in, name, out);
         }
@@ -10535,7 +10608,7 @@ bool Templates::dataNamed(const DataScope &d, const std::string &name, DataName 
 Templates::DataScope Templates::dataScope(const Specialization &sp, const TemplateDecl::OutOfLine &o, const Type *owner) const {
     DataScope d;
     d.s = dataBinding(sp), d.sp = &sp, d.owner = owner, d.o = &o;
-    const std::map<std::string, std::vector<const Type *> >::const_iterator plain = plainBases_.find(sp.name);
+    const std::map<std::string, std::vector<const Type *> >::const_iterator plain = plainBases_.find(basesKey(sp.name, sp.partial));
     for (std::size_t q = 0; o.renames(sp.params) && q < o.outer.size(); q++) {
         const std::string &name = o.outer[q].name;
         const Type *in = nullptr;
@@ -11059,7 +11132,7 @@ void Templates::instantiatePending() {
                     for (std::size_t k = 0; renamed && k < templates_[sp.name].outOfLine.size(); k++)
                         if (templates_[sp.name].outOfLine[k].start == now[from].start) own = templates_[sp.name].outOfLine[k].outer;
                     if (renamed) bindAs(own);
-                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key, plainBases_[sp.name]);
+                    const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key, plainBases_[basesKey(sp.name, sp.partial)]);
                     p_.replayInlineBodies(std::vector<Parser::PendingBody>(now.begin() + static_cast<std::ptrdiff_t>(from), now.begin() + static_cast<std::ptrdiff_t>(end)));
                     if (renamed) bindAs(sp.params);
                 }
@@ -11081,7 +11154,7 @@ void Templates::instantiatePending() {
                         const bool renamed = o.renames(sp.params);
                         const std::vector<TemplateParam> own = o.outer;
                         if (renamed) bindAs(own);
-                        const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key, plainBases_[sp.name]);
+                        const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, sp.key, plainBases_[basesKey(sp.name, sp.partial)]);
                         p_.at_ = o.start;
                         reentered("jump: a member defined out of line");
                         p_.topLevel(*p_.current_);
