@@ -453,6 +453,7 @@ public:
     bool constThisCast(syntax::NodeId member) const;     // `const_cast<C *>(this)->m` (m8r5e78)
     const Type *arrowObjectClass(syntax::NodeId member, const Substituted &s);
     const Type *arrowAnswer(const Type *c, syntax::NodeId o);    // `it->m` over a class's operator->, recorded
+    const Type *reachedObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner);     // `x.v.w`, `it.at->w`
     const Type *namedObjectClass(syntax::NodeId member, const Substituted &s);    // `a.m` of `const pair<T1, T2> &a`, made at need
     const Type *memberOperand(syntax::NodeId id, const Substituted &s);    // `a.first` a binary operator binds by reference
     const char *memberObjectShape(syntax::NodeId member, const Substituted &s) const;     // a refused `o.m`'s object, for the census

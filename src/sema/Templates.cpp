@@ -4351,6 +4351,28 @@ const Type *Templates::memberOperand(syntax::NodeId id, const Substituted &s) {
     return c->isConst() && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
 }
 
+// `x.v.w`, `it.at->w` or `static_cast<N<T> *>(p)->v.w`: the class of the inner member, of an object a name of a class the read named
+// over its parameters or a cast holds, or of such a member in turn - memberObjectClass's answer where the binding makes the class.
+const Type *Templates::reachedObjectClass(syntax::NodeId member, const Substituted &s, syntax::NodeId *inner) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(member).count != 1) return nullptr;
+    syntax::NodeId o = st.child(member, 0), deeper;
+    while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+    if (st.node(o).kind != syntax::Kind::Member || p_.resolutions_.count(o.v) != 0) return nullptr;
+    const Type *k = namedObjectClass(o, s);
+    if (k == nullptr) k = castObjectClass(o, s);
+    if (k == nullptr) k = reachedObjectClass(o, s, &deeper);
+    const std::string &t = st.text(o);
+    const std::string name = t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1);
+    const Member *m = k == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos ? nullptr : k->unqualified()->findMember(name);
+    if (m == nullptr || m->type == nullptr || m->type->isReference() || m->isBitField() || m->isVolatile) return nullptr;
+    const bool arrow = st.text(member).compare(0, 2, "->") == 0;
+    const Type *c = !arrow ? m->type : m->type->isPointer() ? m->type->pointee() : nullptr;
+    if (c == nullptr || !c->unqualified()->isStructOrUnion() || !c->unqualified()->isComplete()) return nullptr;
+    *inner = o;
+    return !arrow && k->isConst() && !m->isMutable ? p_.types_.withConst(c) : c;
+}
+
 // [over.ref]: `it->m` over a local of a bound class, the pointer its own public operator-> answers, as the parser's arrowCalls_.
 const Type *Templates::arrowObjectClass(syntax::NodeId member, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
@@ -6341,6 +6363,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 if (c == nullptr) c = castObjectClass(id, s);
                 if (c == nullptr) c = namedObjectClass(id, s);
                 if (c == nullptr) c = arrowObjectClass(id, s);
+                if (c == nullptr && (c = reachedObjectClass(id, s, &inner)) != nullptr) assigned.push_back(inner.v);
+                if (c == nullptr && !arrow && n.count == 1 && castsHeld_ != nullptr) {     // `T(a).w`: a scalar of the temporary castsAfter chooses
+                    syntax::NodeId o = p_.syntaxTree_.child(id, 0);
+                    while (p_.syntaxTree_.node(o).kind == Kind::Paren && p_.syntaxTree_.node(o).count == 1) o = p_.syntaxTree_.child(o, 0);
+                    const Type *made = classCastTarget(o, s);
+                    const Member *w = made != nullptr && made->isComplete() && p_.destructorOf(made) == nullptr ? made->findMember(name) : nullptr;
+                    if (w != nullptr && w->type->isScalar()) c = made;
+                }
                 if (c == nullptr && resultOf(id).valid()) { resultMembers.push_back(id.v); continue; }
                 if (c == nullptr || name.empty() || name.find_first_of(":~< ") != std::string::npos || c->unqualified()->findMember(name) == nullptr)
                     return std::string("a member that is no data member of a bound class reached by name; its object ") + memberObjectShape(id, s);
