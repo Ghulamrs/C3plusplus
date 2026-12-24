@@ -323,6 +323,25 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
         if (n.folded.has) { *out = n.folded.value; return true; }     // R3 3R-d: another class's static, its value under a binding
         const Resolution &res = t.resolution(id);
         if (res.what == Resolution::Enumerator) { *out = res.value; return true; }
+        // cx-m87aa: a made member's own data member, `k` or `this->k` - the leaf of the object the call's `this`, its first slot,
+        // points into, as foldLeaf reads one; a bit-field, a union's member or a leaf no constant set is no constant.
+        if (typedFrame_ != nullptr && res.what == Resolution::Member &&
+            (kind == syntax::Kind::Name || (n.count == 1 && st.node(t.node(t.child(id, 0)).syntax).kind == syntax::Kind::This))) {
+            const Type *cls = typedFrame_->self, *written = p_.types_.type(res.type);
+            const std::size_t from = op.find_first_not_of(".->");
+            const ::Member *m = cls == nullptr || from == std::string::npos ? nullptr : cls->unqualified()->findMember(op.substr(from));
+            typedFrame_->named = true;
+            *why = "a member that is no integer leaf of the call's object";
+            if (m == nullptr || m->isBitField() || m->isVolatile || m->anonUnion != nullptr || m->inVirtualBase != nullptr || m->offset != res.serial ||
+                cls->unqualified()->kind() != Kind::Struct || !integral(type) || written == nullptr || written->isReference()) return false;
+            if (shape) { *out = 1; return true; }
+            if (typedFrame_->slots->empty() || !typedFrame_->slots->front().pointer || typedFrame_->slots->front().obj == nullptr) return false;
+            const ConstexprSlot &self = typedFrame_->slots->front();
+            const ConstObject::const_iterator leaf = self.obj->find(static_cast<int>(self.i) + res.serial);
+            if (leaf == self.obj->end() || leaf->second.type->isFloating() || leaf->second.type->size(p_.target_) != type->size(p_.target_)) return false;
+            *out = leaf->second.i;
+            return true;
+        }
         if (typedFrame_ != nullptr && res.what == Resolution::Local) {     // a made member's parameter: its slot in the call's frame
             const Type *declared = p_.types_.type(res.type);
             typedFrame_->named = true;
