@@ -307,10 +307,10 @@ many, or has no object of its own:
   destroyed element by element. `src/parser/ParserClass.cpp:2104`
 - **a static data member of an aggregate class whose braced list is not
   constant** - `P H::p = { f(), 2 };`; at file scope and as a static local it
-  is built. `src/parser/ParserInit.cpp:1665`
+  is built. `src/parser/ParserInit.cpp:1666`
 - **a static-duration reference bound to a temporary of an incomplete class, an
   array or void** - [class.temporary]/5's object of static storage is made for a
-  scalar or a complete class only. `src/parser/ParserInit.cpp:1843`
+  scalar or a complete class only. `src/parser/ParserInit.cpp:1844`
 
 ## Expressions
 

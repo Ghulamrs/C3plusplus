@@ -1374,6 +1374,7 @@ ExprPtr Parser::firstElement(const Declared &d, const std::string &symbol) {
 // The array's helper, in a frame of its own: `(void *)` on Itanium, the array's address arriving as the argument
 // __cxa_atexit was given; nothing on Microsoft, where it names the array itself.
 void Parser::registerArrayDestruction(const Declared &d, const std::string &symbol, const std::string &helper, std::vector<Kept> &out) {
+    staticDestructorAccess(d.type, d.pos);
     long long count = 0;
     const Type *plain = memberElements(d.type, &count)->unqualified();
     const Type *ptr = types_.pointerTo(plain);
