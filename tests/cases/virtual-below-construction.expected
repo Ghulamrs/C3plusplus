@@ -1,0 +1,23 @@
+M() 50 50
+N() 60 60
+N 60
+~N 60 60
+~M 50 50
+~B 20
+M() 50 50
+N() 60 60
+heap 60
+~N 60 60
+~M 50 50
+~B 20
+M() 50 50
+N() 60 60
+heap 60
+~N 60 60
+~M 50 50
+~B 20
+M() 50 50
+heap 50
+~M 50 50
+~B 20
+LEDGER built=11 gone=11 live=0 double=0 phantom=0 over=0 lost=0
