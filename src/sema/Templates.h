@@ -787,6 +787,7 @@ public:
     bool plainLabel(syntax::NodeId label) const;
     bool staticWaits(syntax::NodeId var) const;
     bool readFolded(syntax::NodeId var) const;
+    bool enumeratorsFolded(syntax::NodeId body, const Bound &made) const;
     void idsFolded(syntax::NodeId body, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s);
     bool staticValued(syntax::NodeId var) const;
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag

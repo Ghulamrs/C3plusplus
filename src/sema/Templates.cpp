@@ -1563,6 +1563,7 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(w.first, c), n.kind == SK::Switch ? w.first.v : w.second));
     }
+    if (enumeratorsFolded(body, *made)) return "a local enumerator whose value the read folded and a binding may change";
     if (!any && held.empty()) return std::string();
     struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
     bound_[" case"] = *made;
@@ -1608,7 +1609,25 @@ bool Templates::readFolded(syntax::NodeId var) const {
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = p_.castTypes_.find(id.v);
         if (p_.sizeofTypes_.count(id.v) != 0 || (to != p_.castTypes_.end() && p_.dependentType(to->second)) ||
             (p_.keywordValues_.count(id.v) != 0 && p_.syntaxTree_.node(id).kind != syntax::Kind::WordLit) ||
-            (id.v != var.v && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local)) return true;
+            (p_.syntaxTree_.node(id).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local)) return true;
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator e = p_.blockValues_.find(id.v);
+        if (e != p_.blockValues_.end()) work.push_back(syntax::NodeId(e->second.first));     // a local enumerator's own `= e`
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+    }
+    return false;
+}
+
+// A local enumerator of `body` whose value a binding may change (plainLabel) and `made` does not give anew: the body replays.
+bool Templates::enumeratorsFolded(syntax::NodeId body, const Bound &made) const {
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator e = p_.blockValues_.find(id.v);
+        if (made.values.count(id.v) == 0 && p_.blockConstants_.count(id.v) != 0) return true;     // a named enumeration's
+        if (e != p_.blockValues_.end() && made.values.count(id.v) == 0) {
+            if (!plainLabel(syntax::NodeId(e->second.first))) return true;
+            work.push_back(syntax::NodeId(e->second.first));     // `F = E`: E's own
+        }
         for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
     }
     return false;

@@ -2126,6 +2126,8 @@ const Type *Parser::enumSpecifier() {
             dependent = false;
             const long long given = constantExpression("a constant", &dependent, &node);
             next = constant_.narrowTo(given, narrowAs);
+            // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it
+            dependent = dependent || (localEnum && patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node));
             // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped.
             if (underlying != nullptr && next != given)
                 src_.fail(npos, "'" + name + " = " + std::to_string(given) +
