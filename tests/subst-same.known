@@ -22,6 +22,7 @@ g3-b10d09d9-min-1 | the same results; the default mode builds make_pair's return
 g3-d39c126f-1 | the default mode emits three duration_cast specializations no code calls; the substitution emits none
 g3-d39c126f-2 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
 g3-d39c126f-min-1 | the same results; one mode emits an unwind table for a function with no landing pad, the other none
+g3-de932c6b-1 | at -O2 only: the same functions, optimized apart - map's and set's `rebalance` leave in another order, so the inliner takes the other one first; at -O0 the same lines, the output equal at both levels
 g3-de932c6b-min-1 | older than R5: refused in the default mode only
 library-cppparse-pieces | at -O2 only: the same functions, optimized apart
 template-id-qualified-and-deduced | at -O2 only: the same functions, optimized apart - a member template's trial goes through the SFINAE door (2ec7f81a), so its body is emitted after main and the inliner takes the functions in another order
