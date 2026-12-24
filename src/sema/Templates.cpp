@@ -1573,8 +1573,9 @@ bool Templates::constantWorth(syntax::NodeId e, const Substituted &s, const std:
         work.pop_back();
         const syntax::Node n = st.node(id);
         if (n.kind == syntax::Kind::Sizeof) {     // its operand unevaluated
-            const bool pack = st.text(id).compare(0, 9, "sizeof...") == 0, size = st.text(id).compare(0, 6, "sizeof") == 0;
-            if (!size || (pack ? s.packSizes.count(id.v) == 0 : p_.sizeofTypes_.count(id.v) != 0 && sizedUnder(s, id) == nullptr)) return false;
+            const bool pack = st.text(id).compare(0, 9, "sizeof...") == 0, size = st.text(id).compare(0, 8, "noexcept") != 0 && st.text(id).compare(0, 6, "typeid") != 0;
+            const bool counted = s.packSizes.count(id.v) != 0 || (p_.packSized_.count(id.v) != 0 && p_.keywordValues_.count(id.v) != 0);     // by its length's read
+            if (!size || (pack ? !counted : p_.sizeofTypes_.count(id.v) != 0 && sizedUnder(s, id) == nullptr)) return false;
             continue;
         }
         if (n.kind != syntax::Kind::WordLit && p_.keywordValues_.count(id.v) != 0) return false;     // a trait's
