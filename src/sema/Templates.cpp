@@ -9406,11 +9406,11 @@ bool Templates::madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot>
     if (bound_.count(fn.madeBound) == 0) return false;
     sema::Typer typer(p_);
     const sema::TypedId id = typer.typedUnder(fn.madeNode, fn.madeBound);
-    Constexpr::TypedFrame over = { &fn.madeParams, &frame, false, false };
+    Constexpr::TypedFrame over = { &fn.madeParams, &frame, false, false, nullptr };
+    for (const Signature &f : p_.lookup_.functions_)     // the class whose member it is: its own leaves are read through `this`
+        if (f.symbol == fn.madeBound) over.self = p_.lookup_.findTypedef(f.owner);
     const char *whyNot = nullptr;
-    if (!p_.constant_.foldOver(typer.tree(), id, out, &whyNot, &over)) return false;
-    *out = p_.constant_.narrowTo(*out, fn.madeType);
-    return true;
+    return p_.constant_.foldOver(typer.tree(), id, out, &whyNot, &over) && (*out = p_.constant_.narrowTo(*out, fn.madeType), true);
 }
 
 // R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding, made from its read -
@@ -9431,7 +9431,7 @@ std::string Templates::constexprMade(const PendingBody &body, const std::string 
         st.node(st.child(block, 0)).count != 1) return no + "a body other than one return of a value";
     sema::Typer typer(p_);
     const sema::TypedId id = typer.typedUnder(st.child(st.child(block, 0), 0), symbol);
-    Constexpr::TypedFrame shape = { nullptr, nullptr, false, false };
+    Constexpr::TypedFrame shape = { nullptr, nullptr, false, false, p_.lookup_.findTypedef(body.tag) };
     const char *whyNot = nullptr;
     long long v = 0;
     if (!p_.constant_.foldOver(typer.tree(), id, &v, &whyNot, &shape) || (shape.named && (shape.enums || r->unqualified()->isEnumeration())))
