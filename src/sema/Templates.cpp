@@ -7437,11 +7437,11 @@ const char *Templates::scalarTyped(const Substituted &s, const Type *fn, const D
         if (scalarTyped(s, fn, e->kids[0], pos, &a) != nullptr || (e->kids.size() == 2 && scalarTyped(s, fn, e->kids[1], pos, &b) != nullptr))
             return "a 'decltype' of an operator over an operand not decided alone";
         const bool numbers = a->isArithmetic() && !a->isEnumeration() && (b == nullptr || (b->isArithmetic() && !b->isEnumeration()));
-        const std::string &c = e->code;
-        if (numbers && b == nullptr && (c == "ng" || c == "ps")) t = p_.promote(a);
-        else if (numbers && b != nullptr && (c == "pl" || c == "mi" || c == "ml" || c == "dv")) t = p_.usualArithmetic(a, b);
-        else if (numbers && (c == "nt" || (b != nullptr && (c == "lt" || c == "gt" || c == "le" || c == "ge" || c == "eq" || c == "ne" || c == "aa" || c == "oo"))))
-            t = p_.types_.get(Kind::Bool);
+        const std::string &c = e->code;     // `%`, `&`, `|`, `^`, `<<`, `>>`, `~` take integers alone ([expr.mul]/2, [expr.shift]/1, [expr.bit.and])
+        const bool integers = numbers && !a->isFloating() && (b == nullptr || !b->isFloating()), binary = b != nullptr;
+        if (binary ? integers && (c == "ls" || c == "rs") : numbers && (c == "ng" || c == "ps" || (integers && c == "co"))) t = p_.promote(a);
+        else if (numbers && binary && (c == "pl" || c == "mi" || c == "ml" || c == "dv" || (integers && (c == "rm" || c == "an" || c == "or" || c == "eo")))) t = p_.usualArithmetic(a, b);
+        else if (numbers && (c == "nt" || (b != nullptr && (c == "lt" || c == "gt" || c == "le" || c == "ge" || c == "eq" || c == "ne" || c == "aa" || c == "oo")))) t = p_.types_.get(Kind::Bool);
         else return noBuiltin(a, b, c) ? "failed: an operator no built-in one takes over these operands" : "a 'decltype' of an operator the read would rank";
     } else return "a 'decltype' of no shape decided alone";
     if (why != nullptr) return why;
