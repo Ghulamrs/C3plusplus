@@ -243,7 +243,7 @@ bool Parser::staticAssertion() {
     expect(";");
 
     if (!kept && value == 0) src_.fail(pos, "static assertion failed: " + message);
-    if (!kept && !currentFunction_.empty() && foldedInRead(node)) standInLost_ = true;     // the binding's value to assert, by the replay
+    if (!kept && !currentFunction_.empty() && (foldedInRead(node) || valueWaits(node))) standInLost_ = true;     // the binding's value to assert, by the replay
     return true;
 }
 
@@ -363,7 +363,7 @@ long long Parser::constantExpression(const char *what, bool *dependent, syntax::
     long long v;
     const bool standIn = valueDependentRead(syn(e));
     if (standIn) noteValueUse(ValueFolded);
-    if (standIn && dependent == nullptr && node == nullptr && !currentFunction_.empty()) standInLost_ = true;
+    if (dependent == nullptr && node == nullptr && !currentFunction_.empty() && valueWaits(syn(e))) standInLost_ = true;
     // [temp.dep.constexpr]/2: a type-dependent one (`sizeof(T) * 2`, the read's zero of a dependent type) is value-dependent too.
     if (dependent != nullptr) *dependent = standIn || (patternBody_ && e && dependentType(e->type()));
     const sema::Constexpr::StandIn hold(constant_, standIn);
@@ -375,6 +375,21 @@ long long Parser::constantExpression(const char *what, bool *dependent, syntax::
 // A read that must have a constant to go on takes a value-dependent one at the binding's stand-in, marked (M8rev L2).
 bool Parser::valueDependentRead(syntax::NodeId id) const {
     return patternBody_ && syntaxTree_.holds(id, syntax::ValueDependent);
+}
+
+// cx-mend10: value-dependent whole, as [temp.dep.constexpr] has it: by a mark, or by a dependent `sizeof` or cast, a `sizeof...`
+// counted by no length, or a const local made from one, which carry none; the read's fold of it is a stand-in.
+bool Parser::valueWaits(syntax::NodeId id) const {
+    if (!patternBody_ || !id.valid()) return false;
+    const syntax::Node n = syntaxTree_.node(id);
+    if ((n.marks & (syntax::ValueDependent | syntax::TypeDependent | syntax::DependentName)) != 0) return true;
+    if (n.kind == syntax::Kind::Sizeof)
+        return sizeofTypes_.count(id.v) != 0 || (syntaxTree_.text(id).compare(0, 9, "sizeof...") == 0 && packSized_.count(id.v) == 0);
+    const Local *const l = n.kind == syntax::Kind::Name ? lookup_.findLocal(syntaxTree_.text(id)) : nullptr;
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = castTypes_.find(id.v);
+    bool waits = (l != nullptr && l->waits) || (to != castTypes_.end() && dependentType(to->second));
+    for (std::uint32_t c = 0; !waits && c < n.count; c++) waits = valueWaits(syntaxTree_.child(id, c));
+    return waits;
 }
 
 // The same types, in any order and however often each is written.

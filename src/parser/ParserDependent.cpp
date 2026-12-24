@@ -202,7 +202,7 @@ const DepExpr *Parser::enumeratorKept(syntax::NodeId id) {
 // cx-m87o: a class template's value argument the read folded at a stand-in, as its expression; null, the body's read marked,
 // where depFromSyntax does not carry it.
 const DepExpr *Parser::argumentKept(syntax::NodeId id, const Type *pt) {
-    if (!valueDependentRead(id) || currentFunction_.empty()) return nullptr;
+    if (!valueWaits(id) || currentFunction_.empty()) return nullptr;
     const DepExpr *const e = pt->isInteger() && !pt->isEnumeration() ? depFromSyntax(id) : nullptr;
     if (e == nullptr) standInLost_ = true;
     return e;
@@ -216,7 +216,8 @@ bool Parser::boundAhead() const {
         if (t.is("(") || t.is("[") || t.is("{")) depth++;
         else if ((t.is(")") || t.is("]") || t.is("}")) && depth-- == 0) return false;
         if (t.kind != TokenKind::Ident || (k > 0 && (peekAt(k - 1).is(".") || peekAt(k - 1).is("->")))) continue;
-        if (valueDependentName(t.text)) return true;
+        const Local *const l = lookup_.findLocal(t.text);
+        if (valueDependentName(t.text) || (patternBody_ && l != nullptr && l->waits)) return true;
         const Type::StaticMember *const m = currentClass_ != nullptr && currentClass_->tag().find("$read") != std::string::npos &&
             lookup_.findLocal(t.text) == nullptr && lookup_.blockEnum(t.text) == nullptr ? currentClass_->findStaticMember(t.text) : nullptr;
         if (m != nullptr && m->folded) return true;

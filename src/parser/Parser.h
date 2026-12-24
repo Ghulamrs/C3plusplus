@@ -977,6 +977,7 @@ private:
     void markReadName(syntax::NodeId id, const Type *t, bool typenameWritten, bool dependentName, bool valueDependent = false);
     bool valueDependentName(const std::string &name) const;
     bool valueDependentRead(syntax::NodeId id) const;
+    bool valueWaits(syntax::NodeId id) const;     // the same with what carries no mark: a dependent `sizeof` or cast, a const local of one
     void noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at);
     void noteQualifiedLookup(syntax::NodeId callee, const std::string &written);
     ExprPtr note(ExprPtr e, syntax::Kind kind, const std::string &text, std::size_t pos,
