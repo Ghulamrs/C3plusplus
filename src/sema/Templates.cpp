@@ -1913,6 +1913,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     std::vector<std::size_t> set;
     const char *wide = nullptr;     // the first function over a class or a reference: the set ranked with ADL's (adlOnlyCall)
     const bool templated = !found.empty() && found.back().empty();     // the name's templates, noted last
+    bool ellipsis = false;
     for (std::size_t i = 0; i < found.size(); i++) {
         if (found[i].empty()) {
             if (wide != nullptr) return wide;
@@ -1927,7 +1928,10 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
         const Signature &f = p_.lookup_.functions_[q < p_.lookup_.functions_.size() ? q : 0];
         if (wide != nullptr && (q == p_.lookup_.functions_.size() || !f.owner.empty())) return wide;
         if (q == p_.lookup_.functions_.size() || !f.owner.empty()) return "a dependent-name call the definition's lookup found a member (or no recorded function) for";
-        const bool unranked = f.variadic || f.deleted || p_.overload_.leastArguments(f) != f.params.size();
+        // `printf("%d\n", t)`: the one function of the name, its fixed parameters scalars; what its ellipsis takes is asked below
+        ellipsis = f.variadic && found.size() == 1 && (f.returns->isVoid() || f.returns->isScalar());
+        for (const Type *q : f.params) ellipsis = ellipsis && q->isScalar();
+        const bool unranked = (f.variadic && !ellipsis) || f.deleted || p_.overload_.leastArguments(f) != f.params.size();
         if (unranked) return wide != nullptr ? wide : "a dependent-name call of a function with a default, variadic arguments or deleted";
         const char *why = !(f.returns->isVoid() || f.returns->isScalar()) ? "a dependent-name call of a function returning a class or a reference" : nullptr;
         for (std::size_t k = 0; why == nullptr && k < f.params.size(); k++) why = f.params[k]->isScalar() ? nullptr : "a dependent-name call of a function over a class or a reference";
@@ -1955,7 +1959,19 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     // One ranking for every made call (rankedBest): a scalar by value has dropped its cv ([conv.lval]/1), an lvalue stays one.
     std::vector<const Type *> byValue;
     for (std::size_t q = 0; q < given.size(); q++) byValue.push_back(argTypes[q]->isReference() ? p_.types_.referenceTo(given[q]) : given[q]);
-    std::size_t best = 0;
+    std::size_t best = set[0];
+    if (ellipsis) {     // [over.match.viable]/2, [expr.call]/7: each argument past the parameters a scalar, promoted by the lowering
+        const Signature &f = p_.lookup_.functions_[best];
+        bool viable = given.size() >= f.params.size();
+        for (std::size_t q = 0; viable && q < given.size(); q++) {
+            RankedArgument a;
+            a.type = given[q]->id(), a.lvalue = argTypes[q]->isReference();
+            viable = q < f.params.size() ? p_.overload_.rankArgument(a, f.params[q]) != Rank::None : given[q]->isArithmetic() || given[q]->isPointer();
+        }
+        if (!viable) return "a dependent-name call of a variadic function over an argument its parameters or its ellipsis do not take as it is";
+        *chosen = best;
+        return std::string();
+    }
     const std::string ranked = rankedBest(set, byValue, "a dependent-name call", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];
