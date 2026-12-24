@@ -1110,6 +1110,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
     signatureNeeded(read->second, &made.s);
+    idsFolded(read->second, sp.params, sp.binding, &made.s);
     made.s.needed = needing.made;     // the classes the signature named, the map's from here
     const std::map<std::size_t, std::vector<const Type *> >::const_iterator lengths = readBounds_.find(at);
     const std::string bounded = lengths == readBounds_.end() ? std::string() : boundsUnder(read->second, lengths->second, sp.params, sp.binding, made.s);
@@ -1187,6 +1188,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     const std::string results = resultsTaken(read->second, requests, made, made.s);
     if (!results.empty()) return *why = "replayed: " + results, false;
+    const std::string labels = casesUnder(read->second, &made);
+    if (!labels.empty()) return *why = "replayed: " + labels, false;
     const std::string pass = passedAfter(made.calls, passes);
     if (!pass.empty()) return *why = "replayed: " + pass, false;
     const std::string through = pointerCallsBind(read->second, made.s, made.calls);
@@ -1412,7 +1415,7 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
         if (l == p_.declaredLocals_.end()) continue;
         const Type *t = l->second.type;
         if (t != nullptr && t->unqualified()->isArray() && !boundsRead(id, l->second)) return "an array local beside a non-type parameter, its bound the read's stand-in";
-        if (!l->second.staticName.empty() && st.holds(id, syntax::ValueDependent))
+        if (!l->second.staticName.empty() && staticWaits(id) && !staticValued(id))
             return "a static local over a non-type parameter, its value the read's stand-in";
         declared[l->second.name]++;
         if (l->second.valueDependent && n.count == 1 && t != nullptr && t->unqualified() == p_.types_.get(Kind::Int))
@@ -1540,6 +1543,128 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
     const bool ok = ty != nullptr && (ty->isBool() || ty->unqualified() == p_.types_.get(Kind::Int)) && p_.constant_.fold(typer.tree(), t, out, &whyNot);
     bound_.erase(" block");
     return ok && (*out += past) <= INT_MAX;
+}
+
+// [stmt.switch]/2: each `case` over the parameters at its value under the binding, and each static integer's initialiser, by the one
+// evaluator, into `made`; one that does not fold, converts to another value or enumeration, or stands twice in its switch replays.
+std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
+    typedef syntax::Kind SK;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const char *const no = "a 'case' in the body, its value over a parameter one the binding does not fold";
+    std::map<std::uint32_t, std::vector<syntax::NodeId> > labels;     // each switch's own
+    std::vector<syntax::NodeId> held;     // the statics
+    bool any = false;
+    for (std::vector<std::pair<syntax::NodeId, std::uint32_t> > work(1, std::make_pair(body, std::uint32_t(0))); !work.empty(); ) {
+        const std::pair<syntax::NodeId, std::uint32_t> w = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(w.first);
+        if (n.kind == SK::Lambda) continue;     // a body of its own
+        if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
+        if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(w.first, c), n.kind == SK::Switch ? w.first.v : w.second));
+    }
+    if (enumeratorsFolded(body, *made)) return "a local enumerator whose value the read folded and a binding may change";
+    if (!any && held.empty()) return std::string();
+    struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
+    bound_[" case"] = *made;
+    bound_[" case"].folds = true;
+    const auto worth = [&](syntax::NodeId e, long long *v) {
+        sema::Typer typer(p_);
+        const sema::TypedId t = typer.typedUnder(e, " case");
+        const Type *u = typer.tree().node(t).type;
+        const char *whyNot = nullptr;
+        return u != nullptr && (u->isInteger() || u->isEnumeration()) && !u->isScopedEnumeration() && p_.constant_.fold(typer.tree(), t, v, &whyNot);
+    };
+    for (const syntax::NodeId id : held) {
+        long long v = 0;
+        if (!worth(st.child(id, 0), &v)) return "a static local over the parameters, whose value the binding does not fold";
+        made->values[id.v] = foldedAs(p_.constant_.narrowTo(v, p_.declaredLocals_.at(id.v).type));
+    }
+    if (!any) labels.clear();
+    for (const std::pair<const std::uint32_t, std::vector<syntax::NodeId> > &w : labels) {
+        sema::Typer whole(p_);
+        const sema::TypedId on = whole.typedUnder(st.child(syntax::NodeId(w.first), 0), " case");
+        const Type *governing = whole.tree().node(on).type;
+        if (governing == nullptr || !(governing->isInteger() || governing->isEnumeration()) || governing->isScopedEnumeration()) return no;
+        governing = p_.promote(governing);
+        std::set<long long> seen;
+        for (const syntax::NodeId id : w.second) {
+            long long v = p_.caseFacts_.at(id.v).value;
+            if (!plainLabel(st.child(id, 0))) {
+                if (!worth(st.child(id, 0), &v) || p_.constant_.narrowTo(v, governing) != v) return no;
+                made->values[id.v] = foldedAs(v);
+            }
+            if (!seen.insert(v).second) return no;
+        }
+    }
+    return std::string();
+}
+
+// An initialiser over a dependent `sizeof` or cast, a trait or a local, whose value the read folded with no mark left on it.
+bool Templates::readFolded(syntax::NodeId var) const {
+    for (std::vector<syntax::NodeId> work(1, var); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = p_.castTypes_.find(id.v);
+        if (p_.sizeofTypes_.count(id.v) != 0 || (to != p_.castTypes_.end() && p_.dependentType(to->second)) ||
+            (p_.keywordValues_.count(id.v) != 0 && p_.syntaxTree_.node(id).kind != syntax::Kind::WordLit) ||
+            (p_.syntaxTree_.node(id).kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Local)) return true;
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator e = p_.blockValues_.find(id.v);
+        if (e != p_.blockValues_.end()) work.push_back(syntax::NodeId(e->second.first));     // a local enumerator's own `= e`
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+    }
+    return false;
+}
+
+// A local enumerator of `body` whose value a binding may change (plainLabel) and `made` does not give anew: the body replays.
+bool Templates::enumeratorsFolded(syntax::NodeId body, const Bound &made) const {
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator e = p_.blockValues_.find(id.v);
+        if (made.values.count(id.v) == 0 && p_.blockConstants_.count(id.v) != 0) return true;     // a named enumeration's
+        if (e != p_.blockValues_.end() && made.values.count(id.v) == 0) {
+            if (!plainLabel(syntax::NodeId(e->second.first))) return true;
+            work.push_back(syntax::NodeId(e->second.first));     // `F = E`: E's own
+        }
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+    }
+    return false;
+}
+
+// A static local whose value the binding gives: over a parameter as written, or by a constant that is (`static int s = k;`).
+bool Templates::staticWaits(syntax::NodeId var) const {
+    const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(var.v);
+    return l != p_.declaredLocals_.end() && !l->second.staticName.empty() &&
+           (p_.syntaxTree_.holds(var, syntax::TypeDependent | syntax::ValueDependent) || readFolded(var));
+}
+
+// A static local laid as one integer, `= e` or `(e)`: its value alone waits for the binding (staticsMade); one over a `sizeof`
+// or a local constant, whose value the read folded, replays.
+bool Templates::staticValued(syntax::NodeId var) const {
+    const Local &l = p_.declaredLocals_.at(var.v);
+    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
+    return l.staticRead >= 0 && !readFolded(var) && p_.syntaxTree_.node(var).count == 1 && l.type->isInteger() && !l.type->isBool() &&
+           (form == p_.varForms_.end() || form->second < 2) && readStatics_[static_cast<std::size_t>(l.staticRead)].object.init.size() == 1;
+}
+
+// A label no binding changes: literals, enumerators and operators over them, at the value the read folded.
+bool Templates::plainLabel(syntax::NodeId label) const {
+    typedef syntax::Kind SK;
+    for (std::vector<syntax::NodeId> work(1, label); !work.empty(); ) {
+        const syntax::NodeId u = work.back();
+        work.pop_back();
+        const syntax::Node n = p_.syntaxTree_.node(u);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(u.v);
+        const bool known = n.kind == SK::IntLit || n.kind == SK::CharLit || n.kind == SK::WordLit || n.kind == SK::Paren ||
+                           n.kind == SK::Unary || n.kind == SK::Binary || n.kind == SK::Conditional ||
+                           (n.kind == SK::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
+                           (n.kind == SK::Sizeof && p_.sizeofTypes_.count(u.v) == 0 && p_.keywordValues_.count(u.v) != 0);
+        if (!known || (n.marks & (syntax::TypeDependent | syntax::ValueDependent | syntax::DependentName)) != 0) return false;
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(p_.syntaxTree_.child(u, c));
+    }
+    return true;
 }
 
 // A constant of type int as [expr.const] folds it from `params` and the const locals `consts`; false past int or a shape not here.
@@ -2061,6 +2186,10 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
         const Type *to = f.params[k]->isReference() ? f.params[k]->referent()->unqualified() : nullptr;
         if (temporaries && to != nullptr && (f.params[k]->isRValueReference() || f.params[k]->referent()->isConst()) && to != given &&
             to->isArithmetic() && !to->isEnumeration() && given->isArithmetic() && !given->isEnumeration())
+            continue;
+        // [dcl.init.ref]/4: `const char (&)[N]` over a `char [N]` lvalue, the array itself at its elements' greater cv
+        if (to != nullptr && !f.params[k]->isRValueReference() && argTypes[k]->isReference() && scalarArray(to) && scalarArray(given) &&
+            to->length() == given->length() && to->pointee()->unqualified() == given->pointee()->unqualified() && to->pointee()->isConst())
             continue;
         if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
                                              (!given->isScalar() && f.params[k]->isRValueReference())
@@ -2864,6 +2993,9 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
                !r->unqualified()->hasDestructor()) {
         // `const_iterator at = t_.find(k)`: a prvalue of another class, built by x's `C(const D &)` ([dcl.init]/17.6.2)
         if (!(why = prvalueConverted(cls, r->unqualified(), var, "a class local from a prvalue of another class", &f)).empty()) return why;
+    } else if (a.valid() && plainsHeld_ != nullptr && plainsHeld_->count(a.v) != 0 && plainsHeld_->at(a.v)->unqualified() == cls &&
+               !p_.hasConstructors(cls->tag()) && p_.destructorOf(cls) == nullptr && !cls->nonTrivialCopy() && !cls->polymorphic() && !cls->hasVirtualBase()) {
+        // `V<N + K> r = V<N + K>();`, a class no constructor builds: the zeroed object's bytes
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
@@ -3652,6 +3784,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
     if (v != nullptr && v->isReference()) v = v->referent();
+    if (v != nullptr && v->isArray() && pointer) v = p_.types_.pointerTo(v->pointee());     // [conv.array]: `reinterpret_cast<T *>(buf)`
     syntax::NodeId o = st.child(id, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     // `(T *)f(n)` or `(int)a.size()`: the walk reaches the cast before it chooses the call, so it is asked again over the chosen calls (castsAfter).
@@ -5744,35 +5877,6 @@ const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const
     return m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid() ? nullptr : m;
 }
 
-// cx-m87l: the type of each `sizeof` of a body sizedUnder's map does not carry, kept in `s`: an id's class made as the replay's
-// read makes it, `T[N]` at its bounds, a member's array as the made class declares it (`own`, or none), an expression's by armUnder.
-void Templates::sizesUnder(syntax::NodeId body, const Type *own, Substituted *s) {
-    const syntax::Tree &st = p_.syntaxTree_;
-    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
-        const syntax::NodeId id = work.back();
-        work.pop_back();
-        const syntax::Node n = st.node(id);
-        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
-        if (n.kind != syntax::Kind::Sizeof || p_.sizeofTypes_.count(id.v) == 0 || sizedUnder(*s, id) != nullptr) continue;
-        const Type *t = p_.sizeofTypes_.at(id.v);
-        const bool array = t->isArray();
-        syntax::NodeId o = n.count == 1 ? st.child(id, 0) : syntax::NodeId();
-        while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
-        std::vector<long long> bounds;
-        if (array && sizeBounds(id, t, *s, &bounds)) {
-            t = need(*s, t->innermostElement()).type;
-            for (std::size_t k = bounds.size(); t != nullptr && k > 0; k--) t = p_.types_.arrayOf(t, bounds[k - 1]);
-        } else if (array || t == p_.dependentResult()) {
-            t = o.valid() ? operandUnder(o, own, *s) : nullptr;
-            if (array && t != nullptr && !t->isArray()) t = nullptr;
-        } else {
-            t = need(*s, t).type;
-        }
-        if (t != nullptr && t->isReference()) t = t->referent();
-        if (t != nullptr && !p_.dependentType(t) && t->isComplete() && !t->isFunction() && !t->isVoid()) s->sizes[id.v] = t;
-    }
-}
-
 // A `sizeof`'s operand under `s`: a data member as the made class declares it, else armUnder's; no other array, whose bound the
 // read may hold as its stand-in.
 const Type *Templates::operandUnder(syntax::NodeId o, const Type *own, const Substituted &s) {
@@ -5922,8 +6026,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty() &&
-            (p_.declaredLocals_.at(id.v).staticRead < 0 || p_.syntaxTree_.holds(id, syntax::TypeDependent | syntax::ValueDependent) ||
-             p_.dependentType(p_.declaredLocals_.at(id.v).type)))
+            (p_.declaredLocals_.at(id.v).staticRead < 0 || p_.dependentType(p_.declaredLocals_.at(id.v).type) ||
+             (staticWaits(id) && !staticValued(id))))
             return "a static local over the parameters, built at run time, thread_local or whose data names another object";     // [stmt.dcl]/4
         if (n.count != 0 && (n.kind == Kind::Var || n.kind == Kind::Assign) && !localEnumTaken(id, s, *calls, *members))
             return "a local enumeration of the read given a value the typed tree does not type as its own";
@@ -6543,28 +6647,33 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body; " + newShape(id, s);
             }
-            case Kind::Switch: case Kind::Case: case Kind::Default: {     // R5: a switch over no parameter, its labels the read's values
-                bool dependent = false;
-                for (std::vector<syntax::NodeId> under(n.count != 0 && n.kind != Kind::Default ? 1 : 0, p_.syntaxTree_.child(id, 0)); !under.empty(); ) {
-                    const syntax::NodeId u = under.back();
-                    under.pop_back();
-                    const syntax::Node un = p_.syntaxTree_.node(u);
-                    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(u.v);
-                    const bool known = un.kind == Kind::IntLit || un.kind == Kind::CharLit || un.kind == Kind::WordLit || un.kind == Kind::Paren ||
-                                       un.kind == Kind::Unary || un.kind == Kind::Binary || un.kind == Kind::Conditional ||
-                                       (un.kind == Kind::Name && r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator) ||
-                                       (un.kind == Kind::Sizeof && p_.sizeofTypes_.count(u.v) == 0 && p_.keywordValues_.count(u.v) != 0);
-                    dependent = dependent || (un.marks & (syntax::TypeDependent | syntax::ValueDependent | syntax::DependentName)) != 0 ||
-                                (n.kind == Kind::Case && !known);
-                    for (std::uint32_t c = 0; n.kind == Kind::Case && c < un.count; c++) under.push_back(p_.syntaxTree_.child(u, c));
-                }
-                if (!dependent && (n.kind != Kind::Case || p_.caseFacts_.count(id.v) != 0)) continue;
-                return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + (dependent ? ", its value over a parameter or a form left to the replay" : "");
+            case Kind::Switch: case Kind::Case: case Kind::Default: {     // R5: a switch over no parameter; a label over one is casesUnder's
+                const bool over = n.kind == Kind::Switch && n.count != 0 &&
+                                  (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::ValueDependent | syntax::DependentName)) != 0;
+                if (!over && (n.kind != Kind::Case || p_.caseFacts_.count(id.v) != 0)) continue;
+                return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + (over ? ", its value over a parameter" : "");
             }
             case Kind::Lambda: {     // its closure made for the instance (localClassesMade), built from the read's facts under the binding
                 const std::unordered_map<std::uint32_t, Parser::LambdaFacts>::const_iterator f = p_.lambdaFacts_.find(id.v);
                 if (f != p_.lambdaFacts_.end() && f->second.type != nullptr && readLocalMade(s, f->second.type)) continue;
                 return "a 'lambda' in the body";
+            }
+            case Kind::Try: continue;     // its handlers' types below; its pads and chain the lowering's
+            case Kind::Catch: {     // `...`, or a scalar no binding changes, named or not: its type_info the runtime's, nothing copied
+                const syntax::NodeId v = n.count == 2 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
+                const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = v.valid() ? p_.declaredTypes_.find(v.v) : p_.declaredTypes_.end();
+                const Type *t = d != p_.declaredTypes_.end() ? (d->second->isReference() ? d->second->referent() : d->second)->unqualified() : nullptr;
+                if (n.count == 1 && p_.syntaxTree_.text(id) == "...") continue;
+                if (t != nullptr && !p_.dependentType(t) && t->isArithmetic() && !t->isEnumeration()) continue;
+                return "a 'catch' in the body, of a type other than a fundamental one";
+            }
+            case Kind::Other: {     // `int a[2][N] = { { 1 }, { N } };`: a row's braces, its values each walked, none of a type to narrow
+                syntax::NodeId of = id;
+                while (p_.syntaxTree_.node(of).kind == Kind::Other && p_.syntaxTree_.text(of) == "{}" && up.count(of.v) != 0) of = up.at(of.v);
+                const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(of.v);
+                if (p_.syntaxTree_.node(of).kind == Kind::Var && l != p_.declaredLocals_.end() && l->second.type->isArray() &&
+                    l->second.type->innermostElement()->unqualified() == p_.types_.intType() && !p_.syntaxTree_.holds(id, syntax::TypeDependent)) continue;
+                return std::string("a 'other' in the body") + literalShape(id);
             }
             default:
                 return std::string("a '") + syntax::kindName(n.kind) + "' in the body" + literalShape(id);
@@ -7018,6 +7127,63 @@ void Templates::signatureNeeded(syntax::NodeId read, Substituted *s) {
             const Substitution r = need(*s, t);     // the member type itself is held: a door that reads an id asks the program by its key
             if (r.carried() && r.type != nullptr && !p_.dependentType(r.type)) needing_->made.push_back(std::make_pair(t, r.type));
         }
+    }
+}
+
+// cx-m87l: the type of each `sizeof` of a body sizedUnder's map does not carry, kept in `s`: an id's class made as the replay's
+// read makes it, `T[N]` at its bounds, a member's array as the made class declares it (`own`, or none), an expression's by armUnder.
+void Templates::sizesUnder(syntax::NodeId body, const Type *own, Substituted *s) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const TrialLeaf leaf(this, s, p_.at_, &p_.target_, &p_.lookup_);     // `sizeof(Ten<Sum<Ns...>::value>)`, as the signature's
+    struct Back { Substituted *s; ~Back() { s->leaf = nullptr; } } back = { s };
+    s->leaf = &leaf;
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
+        if (n.kind != syntax::Kind::Sizeof || p_.sizeofTypes_.count(id.v) == 0 || sizedUnder(*s, id) != nullptr) continue;
+        const Type *t = p_.sizeofTypes_.at(id.v);
+        const bool array = t->isArray();
+        syntax::NodeId o = n.count == 1 ? st.child(id, 0) : syntax::NodeId();
+        while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
+        std::vector<long long> bounds;
+        if (array && sizeBounds(id, t, *s, &bounds)) {
+            t = need(*s, t->innermostElement()).type;
+            for (std::size_t k = bounds.size(); t != nullptr && k > 0; k--) t = p_.types_.arrayOf(t, bounds[k - 1]);
+        } else if (array || t == p_.dependentResult()) {
+            t = o.valid() ? operandUnder(o, own, *s) : nullptr;
+            if (array && t != nullptr && !t->isArray()) t = nullptr;
+        } else {
+            t = need(*s, t).type;
+        }
+        if (t != nullptr && t->isReference()) t = t->referent();
+        if (t != nullptr && !p_.dependentType(t) && t->isComplete() && !t->isFunction() && !t->isVoid()) s->sizes[id.v] = t;
+    }
+}
+
+// The ids over the parameters a body's locals, casts and temporaries name (`V<(N - K > 0 ? 1 : 2)>`), their values folded by the
+// trial's leaf in the parameters' own types: the map's from here on, which the body's walk asks with none.
+void Templates::idsFolded(syntax::NodeId body, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s) {
+    s->valueTypes.clear();
+    for (const TemplateParam &q : params) s->valueTypes.push_back(q.type != nullptr && !q.isPack && q.typeOf < 0 ? Parser::paramTypeIn(q, binding) : nullptr);
+    const TrialLeaf leaf(this, s, p_.at_, &p_.target_, &p_.lookup_);
+    struct Back { Substituted *s; ~Back() { s->leaf = nullptr; } } back = { s };
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t q = 0; q < p_.syntaxTree_.node(id).count; q++) work.push_back(p_.syntaxTree_.child(id, q));
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(id.v), k = p_.castTypes_.find(id.v);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        const auto c = p_.templateIdCallees_.find(id.v);     // `V<N + K>()`, read as a call
+        const Type *t = d != p_.declaredTypes_.end() ? d->second : k != p_.castTypes_.end() ? k->second : c != p_.templateIdCallees_.end() ? c->second :
+                        r != p_.resolutions_.end() && r->second.what == Parser::Resolved::TypeName ? r->second.type : nullptr;
+        while (t != nullptr && (t->unqualified() != t || t->isPointer() || t->isReference()))
+            t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+        s->leaf = nullptr;
+        if (t == nullptr || !readId(t, nullptr, nullptr) || !overRead(*s, t) || substitute(*s, t).carried()) continue;
+        s->leaf = &leaf;
+        need(*s, t);     // one a value of the binding cannot make replays, its diagnostic the replay's
     }
 }
 
@@ -9175,7 +9341,7 @@ std::string Templates::madeApart(const Function &g, const Function &f) const {
 long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) const {
     const Parser &p = p_;
     *has = true;
-    if (b != nullptr && b->values.count(id.v) != 0) return foldedOf(b->values.at(id.v));
+    if (b != nullptr && b->values.count(id.v) != 0 && p.syntaxTree_.node(id).kind != syntax::Kind::Var) return foldedOf(b->values.at(id.v));     // a static object, its data: staticsMade
     if (b != nullptr && p.syntaxTree_.node(id).kind == syntax::Kind::Cast && p.syntaxTree_.node(id).count == 1 && p.castTypes_.count(id.v) != 0) {
         syntax::NodeId o = p.syntaxTree_.child(id, 0);     // `(int)N`: its operand's record where the cast converts nothing, else none
         while (p.syntaxTree_.node(o).kind == syntax::Kind::Paren && p.syntaxTree_.node(o).count == 1) o = p.syntaxTree_.child(o, 0);
@@ -12616,9 +12782,9 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             return "replayed: a type parameter bound to " + ref + "a class: " + (cls.empty() ? std::string("one the read named over its parameters") : cls);
         const Type *element = to;     // void, `R(A)` and (3u) an array of scalars, `const char [7]`, substitute as written
         while (element->isArray()) element = element->pointee()->unqualified();
-        if (!to->isScalar() && !to->isStructOrUnion() && !to->isVoid() && !to->isFunction() && !(to->isArray() && element->isScalar()))
+        if (!to->isScalar() && !(to->isMemberPointer() && to == binding[q]) && !to->isStructOrUnion() && !to->isVoid() && !to->isFunction() && !(to->isArray() && element->isScalar()))
             return std::string("replayed: a type parameter bound to ") + ref + (to->isReference() ? "a reference" :
-                   to->isArray() ? "an array" : "a type that is no scalar, class, reference or array");
+                   to->isArray() ? "an array" : to->isMemberPointer() ? "a member pointer, const or by reference" : "a type that is no scalar, class, reference or array");
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
@@ -12725,6 +12891,11 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (e->unqualified()->isEnumeration() && overParameters(e->unqualified()->tag()))
             return "replayed: a data member of a member enumeration the read named over its parameters";
         if (!t->isComplete()) return "replayed: a data member of an incomplete type";
+        const std::map<std::string, const Type *>::const_iterator aligned = p_.memberAligned_.find(read->tag() + "::" + m.name);
+        const Substitution by = aligned != p_.memberAligned_.end() ? substitute(*s, aligned->second) : Substitution();
+        if (aligned != p_.memberAligned_.end() && (!by.carried() || p_.dependentType(by.type) || !by.type->isComplete() || t->isReference() ||
+                                                by.type->align(p_.target_) < t->align(p_.target_)))
+            return "replayed: alignas";     // [dcl.align]/5: one weaker than its member's the replay refuses
     }
     for (const std::pair<const std::string, long long> &b : s->bounds) {     // each folded bound a data member's the read left open
         bool open = false;
@@ -12883,7 +13054,8 @@ void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOu
         const Member &m = read->members()[i];
         const Type *t = dataUnder(s, m);
         const Type *slot = t->isReference() ? p_.types_.pointerTo(t->referent()) : t;
-        const int a = slot->align(p_.target_);
+        const std::map<std::string, const Type *>::const_iterator over = p_.memberAligned_.find(read->tag() + "::" + m.name);     // `alignas(T)`
+        const int a = std::max(slot->align(p_.target_), over != p_.memberAligned_.end() ? substitute(s, over->second).type->align(p_.target_) : 1);
         long long at = read->kind() == Kind::Union ? 0 : (cursor + a - 1) / a * a;
         const Type *element = slot;
         long long count = 1;
@@ -14107,6 +14279,12 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     Needing needing = { &s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
+    if (ownList != nullptr) {     // `V<N + sizeof(T)>` over both layers, its own parameters after the class's
+        std::vector<TemplateParam> both = cls.params;
+        both.insert(both.end(), ownList->begin(), ownList->end());
+        idsFolded(read->second, both, cls.binding, &s);
+        s.needed.insert(s.needed.end(), needing.made.begin(), needing.made.end());
+    }
     sizesUnder(read->second, body.tag == cls.key ? madeOwner : nullptr, &s);
     needing_ = outerNeeding;
     // the class's value pack counted, `sizeof...(Ns)`, where the definition names it as the class does (Typer::boundCount's place)
@@ -14274,6 +14452,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     if (!cast.empty()) return "replayed: " + cast;
     const std::string results = resultsTaken(read->second, requests, *made, s);
     if (!results.empty()) return "replayed: " + results;
+    const std::string labels = casesUnder(read->second, made);
+    if (!labels.empty()) return "replayed: " + labels;
     const std::string pass = passedAfter(made->calls, passes);
     if (!pass.empty()) return "replayed: " + pass;
     const std::string through = pointerCallsBind(read->second, s, made->calls);
@@ -14536,7 +14716,10 @@ std::vector<Templates::StaticRead> Templates::staticsMade(const std::string &bin
         if (p_.syntaxTree_.node(id).kind == syntax::Kind::Lambda) continue;     // a body of its own
         for (std::uint32_t c = p_.syntaxTree_.node(id).count; c-- > 0; ) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, sema::Local>::const_iterator l = p_.declaredLocals_.find(id.v);
-        if (l != p_.declaredLocals_.end() && l->second.staticRead >= 0) out.push_back(readStatics_[static_cast<std::size_t>(l->second.staticRead)]);
+        if (l == p_.declaredLocals_.end() || l->second.staticRead < 0) continue;
+        out.push_back(readStatics_[static_cast<std::size_t>(l->second.staticRead)]);
+        const std::map<std::uint32_t, std::size_t>::const_iterator v = b->second.values.find(id.v);     // `static const int K = N * 2;`: casesUnder's
+        if (v != b->second.values.end()) out.back().object.init[0].value = foldedOf(v->second);
     }
     if (out.empty()) return out;
     bool internal = binding.find("_GLOBAL__N_1") != std::string::npos || binding.find("?A0x") != std::string::npos;

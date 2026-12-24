@@ -271,6 +271,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     // `#pragma pack(n)` in force here caps every alignment the layout reads.
     const int pack = src_.packAt(pos);
     const unsigned alignasFrom = alignasRead_;
+    unsigned alignasLaid = 0;     // those of its members the made class lays
     if (pack != 0 && !target_.loadsUnaligned())
         src_.fail(pos, std::string("this ") + what + " is under '#pragma pack(" +
                        std::to_string(pack) + ")', and the C6000 backend loads words "
@@ -1478,6 +1479,8 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             const Type *slot = d.type->isReference()
                              ? types_.pointerTo(d.type->referent()) : d.type;
             const Type::DependentLayout laid(readLayout_);
+            if (ownHead != nullptr && mquals.alignOver != nullptr)     // laid under the binding (Templates::laidFromRead)
+                memberAligned_[tag + "::" + d.name] = mquals.alignOver, alignasLaid += mquals.alignsRead, mquals.alignsRead = 0;
             int a = Packed::to(slot->align(target_), pack);
             refuseWeakAlignas(mquals.alignAs, slot, d.pos);
             if (mquals.alignAs > a) a = mquals.alignAs;
@@ -1556,7 +1559,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
     for (; enumsNoted < lookup_.enums_.size(); enumsNoted++) noteAccess(lookup_.enums_[enumsNoted].name);
     logged();
     if (log != nullptr) logOutline(*log, at_, logFrom, ownHead), logNested(*log, logFrom);
-    if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom;
+    if (ownHead != nullptr) ownHead->pack = pack, ownHead->alignasRead = alignasRead_ != alignasFrom + alignasLaid;
     expect("}");
     classStack_.pop_back();
 
@@ -1971,6 +1974,7 @@ void Parser::refuseWeakAlignas(int asked, const Type *t, std::size_t pos) {
 int Parser::alignasSpecifier() {
     std::size_t pos = peek().pos;
     alignasRead_++;
+    alignasOver_ = nullptr;
     expect("alignas");
     expect("(");
     long long asked;
@@ -1979,6 +1983,7 @@ int Parser::alignasSpecifier() {
         const Type *t = declarator(specifiers(&sc), true).type;
         const Type::DependentLayout laid(readLayout_);     // a read's `alignas(T)`: T's alignment its pattern's, as a member's
         asked = t->align(target_);
+        alignasOver_ = t;
     } else {
         asked = constantExpression("an alignment");
     }
@@ -2121,6 +2126,8 @@ const Type *Parser::enumSpecifier() {
             dependent = false;
             const long long given = constantExpression("a constant", &dependent, &node);
             next = constant_.narrowTo(given, narrowAs);
+            // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it
+            dependent = dependent || (localEnum && patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node));
             // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped.
             if (underlying != nullptr && next != given)
                 src_.fail(npos, "'" + name + " = " + std::to_string(given) +
@@ -2386,6 +2393,7 @@ const Type *Parser::unqualifiedSpecifiers(StorageClass *storage, Qualifiers *qua
         if (peek().is("alignas")) {
             int a = alignasSpecifier();
             if (a > quals->alignAs) quals->alignAs = a;
+            quals->alignOver = quals->alignsRead++ == 0 ? alignasOver_ : nullptr;
             continue;
         }
         if (skipAttributes()) continue;

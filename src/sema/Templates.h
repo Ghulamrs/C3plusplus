@@ -789,6 +789,13 @@ public:
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
     bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out);
+    std::string casesUnder(syntax::NodeId body, Bound *made);     // each `case` over the parameters, at its value under them
+    bool plainLabel(syntax::NodeId label) const;
+    bool staticWaits(syntax::NodeId var) const;
+    bool readFolded(syntax::NodeId var) const;
+    bool enumeratorsFolded(syntax::NodeId body, const Bound &made) const;
+    void idsFolded(syntax::NodeId body, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s);
+    bool staticValued(syntax::NodeId var) const;
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag
     // While the function door asks a body's shape: its binding, and each id the id step made over it at first need (R1, m8r1k).
     struct Needing { const Substituted *s; std::vector<std::pair<const Type *, const Type *> > made; };

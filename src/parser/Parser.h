@@ -572,6 +572,8 @@ private:
         // linker folds - the same treatment a template specialization gets.
         bool isInline = false;
         int alignAs = 0;   // `alignas(N)` among the specifiers: the largest, else 0
+        const Type *alignOver = nullptr;     // a class read's `alignas(T)`: T, where it is the only one
+        unsigned alignsRead = 0;
         bool isThreadLocal = false;   // `thread_local`, [dcl.stc]/4: one object per thread
     };
 
@@ -2087,6 +2089,8 @@ private:
     typedef sema::ReadHead ReadHead;
     ReadHead *readHead_ = nullptr;     // R3 3R-j: filled at the `}` of the body that takes `memberLog_`
     unsigned alignasRead_ = 0;     // each `alignas` read, counted
+    const Type *alignasOver_ = nullptr;     // the last one's type, null for a constant
+    std::map<std::string, const Type *> memberAligned_;     // a class read's `alignas(T)` member, by "class::member": T
     MemberRecord *logging_ = nullptr;     // the record of the declaration being read, while its body logs
     std::map<std::size_t, std::vector<MemberRecord> > *nestedLogs_ = nullptr;     // R3 3R-g: a nested body's own, by its class key
     bool nestedLogging_ = false;     // while a nested body logs into `nestedLogs_`

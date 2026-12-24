@@ -517,7 +517,7 @@ Kept Parser::declarationBody() {
             if (early) declareStaticLocal(d.name, d.type, d.pos, symbol);
             const std::size_t mine = locals_.size() - 1;
             Init dynamic;
-            bool dependentInit = false;
+            bool dependentInit = false, stoodIn = false;
             if (parenInit || consume("=") || atBracedInitialiser(d.name)) {
                 OverloadTarget hold(*this, d.type);
                 Init in = parenInit ? parenthesisedInitialiser(d)
@@ -525,8 +525,9 @@ Kept Parser::declarationBody() {
                 if (d.type->isArray() && d.type->length() < 0)
                     d.type = types_.arrayOf(d.type->pointee(),
                                             inferredLength(in, d.type->pointee(), d.pos));
-                dependentInit = d.type->isConst() && valueDependentRead(syn(in.value));
-                const sema::Constexpr::StandIn standIn(constant_, dependentInit);
+                stoodIn = valueDependentRead(syn(in.value));
+                dependentInit = d.type->isConst() && stoodIn;
+                const sema::Constexpr::StandIn standIn(constant_, dependentInit || (patternBody_ && stoodIn));
                 // [stmt.dcl]/4: one that is not a constant expression is initialised the
                 // first time control passes, under the guard a constructor gets; a constant
                 // stays data, and `constexpr` keeps its demand for one.
