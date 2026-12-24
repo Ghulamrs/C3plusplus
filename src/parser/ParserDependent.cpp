@@ -231,8 +231,26 @@ const DepExpr *Parser::boundLeaf(syntax::NodeId id) {
     DepExpr n;
     if (syntaxTree_.node(id).kind == syntax::Kind::Sizeof) {
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator z = sizeofTypes_.find(id.v);
-        if (z == sizeofTypes_.end() || z->second->kind() == Kind::DependentExpr) return nullptr;
+        if (z == sizeofTypes_.end() || z->second->kind() == Kind::DependentExpr || syntaxTree_.text(id).compare(0, 6, "sizeof") != 0) return nullptr;
         n.op = DepExpr::SizeofType, n.type = z->second;
+        return depNode(n);
+    }
+    // cx-m87am: a local enumerator, its `= e` and those after it as the int it promotes to; `C<T>::v`, by its class and name.
+    const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator own = blockValues_.find(id.v);
+    if (own != blockValues_.end()) {
+        const std::unordered_map<std::uint32_t, Resolved>::const_iterator e = resolutions_.find(id.v);
+        const DepExpr *const init = depFromSyntax(syntax::NodeId(own->second.first), true);
+        if (init == nullptr || e == resolutions_.end() || e->second.type == nullptr || promote(e->second.type) != types_.get(Kind::Int)) return nullptr;
+        DepExpr after, sum;
+        after.type = types_.get(Kind::Int), after.value = own->second.second;
+        sum.op = DepExpr::Operator, sum.code = "pl", sum.kids = { init, depNode(after) };
+        n.op = DepExpr::StaticCast, n.type = types_.get(Kind::Int), n.kids = { own->second.second == 0 ? init : depNode(sum) };
+        return depNode(n);
+    }
+    const std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> >::const_iterator scoped = scopedStatics_.find(id.v);
+    if (scoped != scopedStatics_.end()) {
+        if (scoped->second.first == nullptr) return nullptr;
+        n.op = DepExpr::QualifiedParamName, n.type = scoped->second.first, n.name = scoped->second.second, n.index = 0;     // a body's (TrialLeaf)
         return depNode(n);
     }
     const Resolved &r = resolutions_.at(id.v);
@@ -315,6 +333,7 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id, bool bound) {
     std::vector<const DepExpr *> kids;
     if (bound && s.kind == syntax::Kind::Sizeof) return boundLeaf(id);
     if (bound && s.kind == syntax::Kind::Name) {
+        if (blockValues_.count(id.v) != 0 || scopedStatics_.count(id.v) != 0) return boundLeaf(id);
         const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
         if (r == resolutions_.end()) return nullptr;
         if (r->second.what == Resolved::Local || r->second.what == Resolved::StaticMember) return boundLeaf(id);
@@ -361,6 +380,14 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id, bool bound) {
     case syntax::Kind::Conditional:
         if (s.count == 3) n.code = "qu";
         break;
+    case syntax::Kind::Cast: {     // cx-m87am: to an integer type or a parameter, which the binding makes one
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = castTypes_.find(id.v);
+        if (!bound || s.count != 1 || to == castTypes_.end() || refCastTypes_.count(id.v) != 0) return nullptr;
+        const Type *const t = to->second->unqualified();
+        if (t->kind() != Kind::TemplateParam && (!t->isInteger() || t->isEnumeration())) return nullptr;
+        n.op = DepExpr::StaticCast, n.type = t, n.kids = kids;
+        return depNode(n);
+    }
     default:
         break;
     }

@@ -562,7 +562,8 @@ const DepExpr *Templates::exprPattern(const Substituted &s, const DepExpr *e, st
         n.type = r.type;
         return p_.types_.intern(n);
     }
-    if (e->op != DepExpr::Literal && e->op != DepExpr::Operator && e->op != DepExpr::SizeofType) return nullptr;
+    const bool cast = e->op == DepExpr::StaticCast && !p_.dependentType(e->type);     // cx-m87am: a const int local's
+    if (e->op != DepExpr::Literal && e->op != DepExpr::Operator && e->op != DepExpr::SizeofType && !cast) return nullptr;
     if (e->op == DepExpr::SizeofType) {     // one over no parameter left is the size it has, as the replay's read spells it
         const Substitution r = substituteIn(s, e->type, Pattern, nullptr, pos);
         if (!r.carried() || (!p_.dependentType(r.type) && !r.type->isComplete())) return nullptr;
@@ -712,6 +713,8 @@ static bool foldArg(const DepExpr *e, const Templates::Substituted &s, long long
         return !e->floating && e->type != nullptr && (e->type->kind() == Kind::Int || (wide != nullptr && e->type->isInteger() && !e->type->isEnumeration() && e->value <= INT_MAX)) &&
                (*out = e->value) >= 0;
     if (wide != nullptr && (e->op == DepExpr::SizeofType || e->op == DepExpr::QualifiedParamName)) return wide->leaf(e, out);
+    if (e->op == DepExpr::StaticCast && e->kids.size() == 1)     // cx-m87am: to int, of a value int holds
+        return e->type->kind() == Kind::Int && !e->type->isEnumeration() && foldArg(e->kids[0], s, out, wide) && *out >= INT_MIN && *out <= INT_MAX;
     if (e->op == DepExpr::TemplateParam)
         return valueAt(s, e->index, out);
     if (e->op == DepExpr::Operator && e->code == "qu" && e->kids.size() == 3)
@@ -7258,6 +7261,7 @@ public:
         if (u == nullptr || why != nullptr) return false;
         const Type::StaticMember *m = size ? nullptr : u->findStaticMember(e->name);
         const bool folded = m != nullptr && m->folded;     // R5: else an enumerator of the class, `enum { value = ... }` (std::function's)
+        if (folded && e->index == 0 && m->type->unqualified()->isScopedEnumeration()) { why = "a scoped enumeration's value, which converts to no integer"; return false; }
         const auto *c = size || folded ? nullptr : lookup_->enumInClass(u, e->name);
         if (!size && !folded && c == nullptr && !u->isComplete() && t_->held_.count(u) != 0) {     // made below the read, which is made again
             t_->want(u);
