@@ -2437,8 +2437,10 @@ void Parser::checkNotLooser(const VSlot &s, bool noThrow, const std::string &cls
 void Parser::checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params,
                                    std::size_t pos) const {
     std::vector<std::string> tables(1, cls);
-    if (const Type *self = lookup_.findTypedef(cls))
-        for (const Type::BaseSpec &b : self->bases()) tables.push_back(b.type->tag());
+    std::vector<const Type *> below;                   // every base, at any depth
+    if (const Type *self = lookup_.findTypedef(cls)) below.push_back(self);
+    for (std::size_t n = 0; n < below.size(); n++)
+        for (const Type::BaseSpec &b : below[n]->bases()) { tables.push_back(b.type->tag()); below.push_back(b.type); }
     for (const std::string &t : tables) {
         const std::map<std::string, std::vector<VSlot> >::const_iterator it = classes_.vtables_.find(t);
         for (std::size_t i = 0; it != classes_.vtables_.end() && i < it->second.size(); i++)
