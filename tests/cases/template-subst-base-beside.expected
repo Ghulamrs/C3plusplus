@@ -1,0 +1,7 @@
+Given Given Fixed Held Mix 
+3 10 f
+Fixed Fixed Given 
+10 3 z 15
+~Given ~Fixed ~Fixed ~Mix ~Held ~Fixed ~Given ~Given 
+Given Fixed Held ~Held ~Fixed ~Given caught 5
+LEDGER built=10 gone=10 live=0 double=0 phantom=0 over=0 lost=0
