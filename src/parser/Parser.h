@@ -262,6 +262,9 @@ private:
     // dataInitRead's: a plain name is kept as written, the made class's to answer, with what it means outside the class; else null.
     std::map<std::string, TemplateDecl::OutOfLine::Outside> *dataNames_ = nullptr;
     const DepExpr *dataName(const std::string &name);
+    const DepExpr *dataQualified();
+    ExprPtr stringLiteral(Program *program, const std::vector<Token> &pieces);
+    ExprPtr noteString(ExprPtr r, const Token &first, bool alone);
     void noteOutside(const std::string &name, std::map<std::string, TemplateDecl::OutOfLine::Outside> *into);
     void dataBuildRead(const std::vector<TemplateParam> &params, std::size_t from, std::size_t end, TemplateDecl::OutOfLine *o);     // cx-m87w
     std::size_t patternAt_ = 0;     // where the declarator templatedName last read begins

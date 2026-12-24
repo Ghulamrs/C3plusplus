@@ -735,6 +735,7 @@ public:
     bool dataSized(const DataScope &d, const Type *t, DataValue *out) const;
     bool dataMember(const Type *cls, const std::string &name, DataName *out) const;     // `cls`'s own of the name
     bool dataNamed(const DataScope &d, const std::string &name, DataName *out) const;
+    std::string dataOperator(const std::string &code) const;     // `pl`'s `operator+`, where no free function overloads it; else ""
     bool dataIn(const Type *cls, const std::string &name) const;     // `cls`, or a base of it, declares the name or has it
     bool dataReached(const Type *base, const std::string &name) const;     // a derived class may name it
     bool dataFolded(const DataScope &d, const Type *t, std::vector<DataValue> *out) const;
@@ -792,7 +793,8 @@ public:
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
     bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out);
-    std::string casesUnder(syntax::NodeId body, Bound *made);     // each `case` over the parameters, at its value under them
+    bool constantWorth(syntax::NodeId e, const Substituted &s, const std::map<int, syntax::NodeId> &locals, int depth, long long *out);
+    std::string casesUnder(syntax::NodeId body, Bound *made);    // each `case` over the parameters, at its value under them
     bool plainLabel(syntax::NodeId label) const;
     bool staticWaits(syntax::NodeId var) const;
     bool readFolded(syntax::NodeId var) const;
