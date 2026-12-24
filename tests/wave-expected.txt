@@ -1,0 +1,106 @@
+# cx/w113, rows for identical, identlnx, identwin, identa64 and emit: nine new cases against main 4faf4b91; no older case differs.
+constexpr-conditional-lvalue x86_64-linux 0 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member x86_64-linux 0 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant x86_64-linux 0 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names x86_64-linux 0 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied x86_64-linux 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down x86_64-linux 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template x86_64-linux 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local x86_64-linux 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid x86_64-linux 0 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue x86_64-linux 1 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member x86_64-linux 1 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant x86_64-linux 1 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names x86_64-linux 1 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied x86_64-linux 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down x86_64-linux 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template x86_64-linux 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local x86_64-linux 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid x86_64-linux 1 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue x86_64-linux 2 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member x86_64-linux 2 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant x86_64-linux 2 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names x86_64-linux 2 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied x86_64-linux 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down x86_64-linux 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template x86_64-linux 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local x86_64-linux 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid x86_64-linux 2 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue x86_64-windows 0 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member x86_64-windows 0 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant x86_64-windows 0 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names x86_64-windows 0 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied x86_64-windows 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down x86_64-windows 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template x86_64-windows 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local x86_64-windows 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid x86_64-windows 0 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue x86_64-windows 1 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member x86_64-windows 1 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant x86_64-windows 1 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names x86_64-windows 1 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied x86_64-windows 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down x86_64-windows 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template x86_64-windows 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local x86_64-windows 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid x86_64-windows 1 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue x86_64-windows 2 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member x86_64-windows 2 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant x86_64-windows 2 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names x86_64-windows 2 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied x86_64-windows 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down x86_64-windows 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template x86_64-windows 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local x86_64-windows 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid x86_64-windows 2 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue tms6747 0 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member tms6747 0 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant tms6747 0 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names tms6747 0 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied tms6747 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down tms6747 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template tms6747 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid tms6747 0 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue tms6747 1 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member tms6747 1 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant tms6747 1 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names tms6747 1 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied tms6747 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down tms6747 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template tms6747 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid tms6747 1 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue tms6747 2 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member tms6747 2 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant tms6747 2 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names tms6747 2 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied tms6747 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down tms6747 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template tms6747 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid tms6747 2 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue arm64-darwin 0 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member arm64-darwin 0 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant arm64-darwin 0 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names arm64-darwin 0 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied arm64-darwin 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down arm64-darwin 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template arm64-darwin 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local arm64-darwin 0 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid arm64-darwin 0 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue arm64-darwin 1 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member arm64-darwin 1 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant arm64-darwin 1 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names arm64-darwin 1 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied arm64-darwin 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down arm64-darwin 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template arm64-darwin 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local arm64-darwin 1 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid arm64-darwin 1 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
+constexpr-conditional-lvalue arm64-darwin 2 new case; main refuses a valid constexpr conditional of two lvalues, cx-mend7 b7d9a3ca
+constexpr-ctor-every-member arm64-darwin 2 new case; a base zeroed by `: B()` is folded, its bytes `.long 0` each where main writes one `.zero`; the same bytes, cx-mend7 9743bdfb
+member-function-pointer-null-constant arm64-darwin 2 new case; main refuses a null pointer to member function from the literal 0, cx-mend7 ba028dd7
+member-pointer-const-names arm64-darwin 2 new case; an extern const object stored before main is no longer read-only data, and its Windows name, cx-mend7 7c473b0b
+static-dtor-copied arm64-darwin 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-laid-down arm64-darwin 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-template arm64-darwin 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-dtor-thread-local arm64-darwin 2 new case; main registers no destructor for a static object with no constructor, cx-mend8 f279dc41
+static-object-access-valid arm64-darwin 2 new case; main registers no destructor for the objects it holds, cx-mend7 ac5a05ff and cx-mend8 f279dc41
