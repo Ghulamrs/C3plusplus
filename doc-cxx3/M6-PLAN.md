@@ -6426,3 +6426,19 @@ Repair, in both modes: `char c{N}` over a folded static that does not fit is ref
 cxw110g 42/0 at fb4c7c1c, no difference in ordinary output to name.
 Owed: assigning a class with a const member; `T r; return r;` with a deleted or private copy or a deleted move; `return T();`
 with a private defaulted copy or only `Y(Y &)`; w109's list stands.
+
+**2026-12-24 - cx/w112 landed (cx stream): M8.6 rounds 46-49, suite bodies replayed under -templates=subst 596 -> 560 on
+all three targets**
+
+w111 (rounds 46-47, 596 -> 569) was not landed alone: its gate failed one step, subst-record.sh, whose scratch tree holds none of
+the cases subst.sh check's new -g comparison names. w112 holds it, with round 48 (static data members of a class with constructors,
+defined out of line) and round 49 (nine repairs). Reasons 225 -> 223, one of them raised for the new case static-cast-adds-const-base.
+
+Repairs, in both modes: a static_cast to a const reference gives a const lvalue, so `f() const` is called; `return Y<T>();` over a
+`Y(Y &)` alone is refused; a member function returning a pointer to member function, const within the parentheses. On
+x86_64-windows its name takes no `?A`, and `Q8` when const, as cl and clang write it. -g made bodies are held to the replay's.
+
+cxw112h 42/0 at 2ff4cc61; three new cases main answers otherwise, no older case's output changed. cxw112g before it found ten
+bodies of our own sources back on the replay (`typedAs` as a template over `unique_ptr<N>`); the pre-gate runs `fallbacks` now.
+Owed: that template form; const pointer-to-member variables and parameters in Windows names; a constexpr constructor that leaves
+a member uninitialised is accepted; `pmf == 0` and `return a, b;` of a class outside the lowering; w110's list stands.
