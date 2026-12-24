@@ -1382,10 +1382,9 @@ private:
     }
 
     void returnType(const Type *t) {
-        // A return type that is not a pointer carries its top-level cv in front: `?A` for a class or an
-        // enumeration, `?B` for any const one - `const int f()` is `?f@@YA?BHXZ`, measured with clang for
-        // this ABI. A pointer writes its own cv, `QEAH` for `int *const`; the rest is written as it stands.
-        // So does a pointer to member, a function's among them for all its struct's shape: `P8S@@EBAHXZ`.
+        // A return type that is no pointer carries its top-level cv in front: `?A` for a class or an enumeration, `?B` for
+        // any const one - `?f@@YA?BHXZ`, measured. A pointer writes its own cv, `QEAH`, and so does a pointer to member, a
+        // function's too for all its struct's shape: `P8S@@EBAHXZ`.
         const bool pointer = t->isPointer() || t->isReference() || t->isMemberPointer() || t->isMemberFunctionPointer();
         if (t->isConst() && !pointer) {
             out += "?B";
