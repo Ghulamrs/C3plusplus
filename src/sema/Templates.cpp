@@ -5392,6 +5392,33 @@ bool Templates::localEnumTaken(syntax::NodeId id, const Substituted &s, const st
     return from != nullptr && from->unqualified() == to->unqualified();
 }
 
+// What a statement of a made body holds that its binding alone can make ill-formed, the replay's to refuse: a `static_assert`
+// over the parameters ([dcl.dcl]/4), a braced scalar from another type ([dcl.init.list]/3), `T &&r = lvalue` ([dcl.init.ref]/5).
+std::string Templates::bindingChecked(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                      const std::map<std::uint32_t, const Type *> &members) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    bool over = st.holds(id, syntax::TypeDependent | syntax::ValueDependent);
+    for (std::vector<syntax::NodeId> work(1, id); !over && !work.empty(); ) {     // a read's `sizeof(T)` carries no mark: its record
+        const syntax::NodeId at = work.back();
+        work.pop_back();
+        over = p_.sizeofTypes_.count(at.v) != 0;
+        for (std::uint32_t c = 0; c < st.node(at).count; c++) work.push_back(st.child(at, c));
+    }
+    if (st.node(id).kind == syntax::Kind::DeclStmt)
+        return over && st.text(id) == "static_assert" ? "a static_assert over the parameters, whose condition the replay folds" : "";
+    const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(id.v);
+    if (st.node(id).kind != syntax::Kind::Var || st.node(id).count != 1 || v == p_.declaredTypes_.end()) return std::string();
+    const Type *to = need(s, v->second).type;
+    if (to == nullptr || !(over || p_.dependentType(v->second))) return std::string();
+    bool lvalue = false;
+    const Type *from = armUnder(st.child(id, 0), s, calls, members, &lvalue);
+    if (to->isRValueReference() && from != nullptr && lvalue) return "an rvalue reference over the parameters bound to an lvalue";
+    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(id.v);
+    if (form != p_.varForms_.end() && form->second >= 2 && to->isScalar() && (from == nullptr || from->unqualified() != to->unqualified()))
+        return "a braced scalar over the parameters from a value of another type, whose narrowing the replay checks";
+    return std::string();
+}
+
 // [expr.rel], [expr.eq]: whether binary `arm` compares an `a` with a `b` with no conversion but the arithmetic ones, a null
 // pointer's or `void *`'s; pointers up and down a hierarchy are left to the replay.
 static bool comparable(const syntax::Tree &st, syntax::NodeId arm, const Type *a, const Type *b) {
@@ -5927,6 +5954,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             return "a static local over the parameters, built at run time, thread_local or whose data names another object";     // [stmt.dcl]/4
         if (n.count != 0 && (n.kind == Kind::Var || n.kind == Kind::Assign) && !localEnumTaken(id, s, *calls, *members))
             return "a local enumeration of the read given a value the typed tree does not type as its own";
+        const std::string unchecked = bindingChecked(id, s, *calls, *members);
+        if (!unchecked.empty()) return unchecked;
         if (appliedHeld_ != nullptr && appliedHeld_->count(id.v) != 0) continue;     // its operands walked as any value
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))

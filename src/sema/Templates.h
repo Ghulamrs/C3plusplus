@@ -532,6 +532,7 @@ public:
     std::string passedAfter(const std::map<std::uint32_t, std::size_t> &calls, const std::vector<Passed> &held) const;
     std::string pointerCallsBind(syntax::NodeId body, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
     bool localEnumTaken(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, const std::map<std::uint32_t, const Type *> &members);
+    std::string bindingChecked(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, const std::map<std::uint32_t, const Type *> &members);
     const Type *armUnder(syntax::NodeId arm, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                          const std::map<std::uint32_t, const Type *> &members, bool *lvalue);     // a `?:` arm's type (R5-g)
     std::string conditionalShape(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
