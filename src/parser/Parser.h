@@ -2639,6 +2639,7 @@ private:
     // cx-mend10: a read's braced values whose conversion waits for the binding, each one's node and the type it is converted to,
     // which Templates::casesUnder checks; and whether arithmetic `from` has a value that `to` has not.
     std::unordered_map<std::uint32_t, const Type *> narrowWaits_;
+    std::unordered_set<std::uint32_t> assertWaits_;     // cx-m87aj: a body's `static_assert` conditions that wait, casesUnder's to assert
     bool mayNarrow(const Type *from, const Type *to) const;
 
     void flattenScalar(const Type *type, Init &in, int base,

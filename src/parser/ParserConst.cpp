@@ -216,7 +216,7 @@ bool Parser::staticAssertion() {
     const syntax::NodeId node = syn(cond);     // R3 3R-i: a class body's, its `,` and node on its record (3k); decay keeps it
     if (logging_ != nullptr && logging_->start == at && peek().is(",")) logging_->assertComma = at_, logging_->assertCond = node.v;
     long long value = 1;
-    // A condition over a waiting value (a local enumerator over sizeof(T)) is the replay's to fold: standInLost_ below.
+    // A condition over a waiting value (a local enumerator over sizeof(T)) is the binding's to fold: assertWaits_ below.
     const bool waits = !kept && !currentFunction_.empty() && valueWaits(node);
     if (!kept && !waits && !constant_.fold(*cond, &value, condAt))
         src_.fail(condAt, "the condition of a 'static_assert' has to be a "
@@ -245,7 +245,10 @@ bool Parser::staticAssertion() {
     expect(";");
 
     if (!kept && value == 0) src_.fail(pos, "static assertion failed: " + message);
-    if (!kept && !currentFunction_.empty() && (foldedInRead(node) || valueWaits(node))) standInLost_ = true;     // the binding's value to assert, by the replay
+    // cx-m87aj: a body's condition that waits is kept by its node, asserted under each binding by Templates::casesUnder.
+    const bool bound = !currentFunction_.empty() && node.valid() && (kept || waits);
+    if (bound) assertWaits_.insert(node.v);
+    else if (!kept && !currentFunction_.empty() && foldedInRead(node)) standInLost_ = true;     // the binding's value to assert, by the replay
     return true;
 }
 
