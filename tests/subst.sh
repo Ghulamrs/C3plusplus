@@ -218,7 +218,7 @@ whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
     done
     # A noexcept member whose deduced call may throw: the Microsoft ABI wraps none, and its body is made from the read.
     CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -arch x86_64-windows -check=templates -templates=subst -S tests/cases/template-subst-noexcept-throws.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-noexcept-throws.win"
-    probe template-subst-noexcept-throws win "-check=templates made (6): member: equal"
+    probe template-subst-noexcept-throws win "-check=templates made (8): member: equal"
     # A mem-initialiser from `std::move(v)`, an xvalue of the member's class, made from the read; a const xvalue's copy replays.
     CXX1_TEMPLATE_CENSUS=1 $CXX1 -nologo -templates=subst -S tests/cases/template-subst-movemember.cpp -o /dev/null 2>&1 | tr -d '\r' > "$OUT/template-subst-movemember.plain"
     probe template-subst-movemember plain "-check=templates replay (3): member: substituted with no replay"
