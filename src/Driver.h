@@ -92,6 +92,7 @@ private:
     struct Trial {
         std::string err, out;                  // what the trial would have printed, to stderr and to stdout
         std::set<std::string> outsideMade;     // by symbol: the bodies made from a read that the lowering refused
+        std::vector<std::string> outside;      // what the lowering said of each body it refused
         bool other = false;                    // it failed some other way
         bool settled = false;                  // the lowering took every body: printed, a trial no longer
     };
@@ -99,7 +100,7 @@ private:
     // --health: cppparse's checks of one unit, its findings and functions added to the project's (M8.8)
     bool health(const std::string &input, std::vector<sema::HealthFinding> &found, std::vector<sema::HealthFunction> &functions,
                 std::vector<sema::HealthClass> &classes);
-    bool compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial);
+    bool compileOnce(const Job &job, const std::set<std::string> &replayed, bool whole, Trial *trial, const std::string &net);
 
     bool runJobs();
     unsigned threadCount() const;

@@ -3648,6 +3648,9 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     const syntax::Tree &st = p_.syntaxTree_;
     bool unnamed = false;
     const Type *l = st.node(id).count == 1 ? boundObjectType(st.child(id, 0), s, classBound, &unnamed) : nullptr;
+    const Type *const result = l == nullptr && st.node(id).count == 1 ? unaryResult(st.child(id, 0), s, classBound) : nullptr;
+    if (result != nullptr && !result->isReference()) return "a unary operator over a class's object another unary operator returns by value";
+    if (result != nullptr) l = result->referent();
     if (l == nullptr || !l->unqualified()->isComplete()) return "a unary operator over a class's object other than of a class lvalue by name, `*p` or `p[i]`";
     const std::string name = "operator" + st.text(id);
     const bool postfix = st.node(id).kind == syntax::Kind::Postfix;
@@ -3693,6 +3696,20 @@ std::string Templates::boundUnary(syntax::NodeId id, const Substituted &s, bool 
     params.insert(params.end(), f.params.begin(), f.params.end());     // a postfix's int, which the lowering passes as 0
     (*calls)[id.v] = chosen, (*members)[id.v] = p_.types_.functionType(f.returns, params, f.variadic);
     return std::string();
+}
+
+// cx-mend11: `*++at`, `++*it`: what an inner unary operator boundUnary picks returns, a class or an lvalue of one; null otherwise.
+const Type *Templates::unaryResult(syntax::NodeId id, const Substituted &s, bool classBound) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const std::string &spelt = st.text(id);
+    const bool unary = st.node(id).kind == syntax::Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--");
+    if (st.node(id).count != 1 || (!unary && (st.node(id).kind != syntax::Kind::Postfix || (spelt != "++" && spelt != "--")))) return nullptr;
+    std::map<std::uint32_t, std::size_t> calls;
+    std::map<std::uint32_t, const Type *> members;
+    if (!boundUnary(id, s, classBound, &calls, &members).empty() || calls.count(id.v) == 0) return nullptr;
+    const Type *r = p_.lookup_.functions_[calls[id.v]].returns;
+    return (r->isReference() ? r->referent() : r)->unqualified()->isStructOrUnion() ? r : nullptr;
 }
 
 // R5 (m8r5e67): a Binary with an operand boundUnary picks a class lvalue for (`*i == *j`, __tree_equal's pair) and a function
@@ -6165,7 +6182,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             const bool pair = !named && prvaluePair(id, s) != nullptr, binary = named || pair || compound;     // prvaluePair asks Binary itself
             const bool deref = n.count == 1 && ((n.kind == Kind::Unary && (spelt == "*" || spelt == "++" || spelt == "--")) ||
                                                 (n.kind == Kind::Postfix && (spelt == "++" || spelt == "--"))) &&
-                               boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
+                               (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) || unaryResult(p_.syntaxTree_.child(id, 0), s, classBound) != nullptr);
             const bool negated = n.kind == Kind::Unary && n.count == 1 && spelt == "!" && boundObject(p_.syntaxTree_.child(id, 0), s, classBound);
             const Type *given = nullptr;     // `return (*this)[i];` of the reference its own operator[] gives
             const std::string own = n.kind == Kind::Return && n.count == 1 && bodyReturns_ != nullptr && bodyReturns_->isReference()
@@ -12463,6 +12480,15 @@ const Type *Templates::makeClass(const TemplateDecl &decl, const std::string &ta
         std::vector<const Type *> wanted;
         const std::string first = classBefore(start, useParams, useBinding, &s, &wanted);
         met = first.compare(0, 18, "made from the read") != 0 ? first : fromReadWhyNot(start);
+        if (met.empty() && !wanted.empty()) {     // its tag declared before its ids are made, as the replay's head declares it: one may name it back
+            Type *named = p_.types_.structType(readClass_.at(start)->kind(), tag);
+            if (!named->isSpecialization()) {
+                named->setSpecialization(decl.name, args);
+                named->setTemplateNamespace(decl.ns);
+                named->noteClassKey(decl.classKey);
+            }
+            p_.lookup_.declareTypeName(tag, named);
+        }
         for (std::size_t k = 0; met.empty() && k < wanted.size(); k++) {
             const Substitution m = substitute(s, wanted[k], At{pos});
             if (m.carried()) s.from.push_back(wanted[k]), s.to.push_back(m.type);     // an id's argument, as the next one reads it
@@ -12591,6 +12617,20 @@ bool Templates::readId(const Type *e, std::string *name, std::vector<TemplateArg
     if (name != nullptr) *name = e->isSpecialization() ? e->templateName() : k->second.name;
     if (args != nullptr) *args = e->isSpecialization() ? e->templateArgs() : k->second.args;
     return true;
+}
+
+// The classes a type names under its pointers, references, arrays and function types, each once, in the order written.
+static void classesNamed(const Type *t, std::vector<const Type *> *out) {
+    t = t->unqualified();
+    if (t->isPointer() || t->isArray()) classesNamed(t->pointee(), out);
+    else if (t->isReference()) classesNamed(t->referent(), out);
+    else if (t->isMemberPointer()) {
+        if (t->enclosing() != nullptr) classesNamed(t->enclosing(), out);
+        classesNamed(t->pointee(), out);
+    } else if (t->isFunction()) {
+        classesNamed(t->returns(), out);
+        for (const Type *p : t->params()) classesNamed(p, out);
+    } else if (t->isStructOrUnion() && std::find(out->begin(), out->end(), t) == out->end()) out->push_back(t);
 }
 
 // Slice 3s: readId's, a template template parameter's stand-in `$TT<i>` named as the template `s` binds to it (as `templates_[C]`).
@@ -13095,6 +13135,20 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             wanted->push_back(u);
             continue;
         }
+        std::vector<const Type *> under;     // cx-mend11: `Tree<Pair<V, K> > *back_`, `void (*f)(A<T> *)`: the ids the member's type names
+        if (!over) classesNamed(e, &under);
+        for (const Type *w : under) {
+            if (ownEnum(w) || (readIds_.count(w) == 0 && !overParameters(w->tag()))) continue;     // readStands's, or the program's own
+            if (wanted != nullptr && std::find(wanted->begin(), wanted->end(), w) != wanted->end()) continue;
+            argsCarried(s, w, read, early);
+            const Type *had = w != read && readId(w, nullptr, nullptr) ? carriedId(*s, w, early) : nullptr;
+            std::vector<TemplateArg> with;
+            if (had != nullptr) s->from.push_back(w), s->to.push_back(had);
+            else if (wanted != nullptr && w != read && readId(w, nullptr, nullptr) && earlyArgs(*s, w, read, &name, &with, false, wanted, false, true))
+                dataAt.push_back(memberAt(m.name)), wanted->push_back(w);
+            else return "replayed: a data member naming, under a pointer, a class the read named over its parameters";
+        }
+        if (!under.empty()) t = dataUnder(*s, m);
         if (e->unqualified()->isEnumeration() && overParameters(e->unqualified()->tag()))
             return "replayed: a data member of a member enumeration the read named over its parameters";
         if (!t->isComplete()) return "replayed: a data member of an incomplete type";

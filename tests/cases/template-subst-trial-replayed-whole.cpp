@@ -1,5 +1,5 @@
-// A body whose making raises an error the replay does not: `new T(a)` of a class from a scoped enumeration, read as a
-// conversion to T. The trial under -templates=subst fails and the file is compiled whole in the default mode.
+// `new T(a)` of a class from a scoped enumeration: a constructor's value, no conversion to T, and made from the read under
+// -templates=subst since cx-mend11. Until then its making raised that error and the file was compiled whole in the default mode.
 #include <cstdio>
 
 enum class Op { Add, Mul = 7 };

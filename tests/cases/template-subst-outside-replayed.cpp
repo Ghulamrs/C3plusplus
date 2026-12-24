@@ -1,5 +1,5 @@
-// A body -templates=subst makes from its read and the lowering then refuses: `*++at` over a class's operators.
-// The file is compiled again with that body replayed (Driver::compile), and the program is not refused.
+// `*++at` over a class's operators, the inner one's result the outer one's object: made from its read under -templates=subst
+// since cx-mend11. Until then the lowering refused the made body and Driver::compile replayed it, which this case held.
 #include <cstdio>
 
 struct It {
