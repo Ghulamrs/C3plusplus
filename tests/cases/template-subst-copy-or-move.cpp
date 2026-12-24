@@ -23,7 +23,7 @@ template <class T> struct H { T m; };
 template <class T> void put(H<T> &a, const H<T> &b) { a.m = b.m; }
 template <class T> int thrown(T *p) {
     T a(*p);
-    if (a.v > 0) throw a.v;
+    if (a.v > 0) throw 7;
     T b(*p);
     return b.v;
 }
