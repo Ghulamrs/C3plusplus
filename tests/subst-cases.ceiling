@@ -52,6 +52,15 @@
 # raised 2026-12-24: door class-members unread: 6 -> 7 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
 # raised 2026-12-24: door functions unread: 11 -> 12 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
 # raised 2026-12-24: class-members | the size of a dependent type: none -> 1 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
+# raised 2026-12-24: | an array whose bound depends on a template parameter: 3 -> 4 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: | the size of a dependent type: 4 -> 5 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: door functions unread: 12 -> 16 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: door functions shape: 75 -> 77 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: door member-templates unread: 2 -> 3 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: member-templates | duplicate case value 0: none -> 1 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: | duplicate case value 0: none -> 2 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: shape template-subst-array-lvalue.cpp:4:31: none -> 1 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
+# raised 2026-12-24: shape template-subst-array-lvalue.cpp:5:29: none -> 1 | nine rows of the wave w114 own new cases, no older case: template-subst-array-lvalue is written with array bounds that depend on the parameter, template-subst-case-label with labels and template-subst-local-enumerator with an enumerator that depend on it; the read keeps no value for those and the replay reads them (cx stream, 2026-12-24)
 1 class-members | '' is a function template and no specialization of it could be made for these arguments
 1 class-members | a braced list is given where this call has no parameter to take it
 1 class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is
@@ -60,17 +69,19 @@
 1 class-members | the size of a dependent type
 1 member-templates | a call with a dependent argument, which would instantiate its callee
 1 member-templates | a cast from '' to '' - the two classes are unrelated and '' has no conversion function to '', so the
+1 member-templates | duplicate case value 0
 1 out-of-line | the class: '' is a function template and no specialization of it could be made for these arguments
 1 | '' casts to a pointer to a class or to '', and '' is neither
 1 | '' has no member type called ''
 2 | a range-based '' needs an array or a class with '' and '', and this is ''
 1 | a throw of a value whose type waits for the arguments
-3 | an array whose bound depends on a template parameter
-4 | the size of a dependent type
+4 | an array whose bound depends on a template parameter
+2 | duplicate case value 0
+5 | the size of a dependent type
 door aliases bodies=24 read=24 unread=0 shape=0
-door class-members bodies=47479 read=47472 unread=7 shape=4
-door functions bodies=13103 read=13091 unread=12 shape=75
-door member-templates bodies=2040 read=2038 unread=2 shape=1
+door class-members bodies=47521 read=47514 unread=7 shape=4
+door functions bodies=13163 read=13147 unread=16 shape=77
+door member-templates bodies=2047 read=2044 unread=3 shape=1
 door out-of-line bodies=93 read=92 unread=1 shape=1
 door partial-members bodies=2648 read=2648 unread=0 shape=0
 shape cast-decltype-operand.cpp:10:26
@@ -124,6 +135,8 @@ shape template-sfinae-unresolved.cpp:10:25
 shape template-sfinae-unresolved.cpp:12:25
 shape template-sfinae-unresolved.cpp:8:34
 shape template-sfinae-unresolved.cpp:9:34
+shape template-subst-array-lvalue.cpp:4:31
+shape template-subst-array-lvalue.cpp:5:29
 shape template-subst-default-rival.cpp:12:33
 shape template-subst-default-rival.cpp:19:33
 shape template-subst-expression-bound.cpp:5:31
