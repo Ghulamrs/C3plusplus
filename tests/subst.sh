@@ -208,9 +208,7 @@ whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
     probe template-subst-mcall check "-check=templates frame (5): equal"
     probe template-subst-mcall check "-check=templates frame (2): differ: the read's the frame's size where the replay has a slot no local names"
     probe template-subst-member check "-check=templates frame (1): differ: the read's a slot given back where the replay has a slot no local names"
-    probe template-subst-value check "-check=templates subst (2): replayed: a static local over the parameters, built at run time, thread_local or whose data names another object"
-    probe template-subst-value check "-check=templates made (1): equal"     # g's `enum { E = N };`, cx-m87s
-    probe template-subst-value check "-check=templates subst (2): replayed: a 'case' in the body, its value over a parameter or a form left to the replay"
+    probe template-subst-value check "-check=templates made (5): equal"     # its statics and its case labels at their values under each binding, cx-m87ab
     # A by-value class parameter with a destructor on the Microsoft ABI, whose callee destroys it: made from the read.
     for pn in template-subst-byvaldtor:3 template-subst-byvaltag:2; do
         p=${pn%:*} n=${pn#*:}

@@ -393,7 +393,10 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         tree_.setFolded(t, Templates::foldedOf(p_.tmpl_.bound_.at(binding_).values.at(id.v)), TypeTable::id(tree_.node(t).type));
     // A case label's value as the parser folded it ([stmt.switch]/2), on the `case` node.
     const auto cs = p_.caseFacts_.find(id.v);
-    if (cs != p_.caseFacts_.end() && !cs->second.isDefault) tree_.setFolded(t, cs->second.value, TypeId());
+    if (cs != p_.caseFacts_.end() && !cs->second.isDefault) {
+        const bool own = !binding_.empty() && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0;     // Templates::casesUnder's
+        tree_.setFolded(t, own ? Templates::foldedOf(p_.tmpl_.bound_.at(binding_).values.at(id.v)) : cs->second.value, TypeId());
+    }
     std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator lit = p_.literalTokens_.find(id.v);
     if (lit != p_.literalTokens_.end()) {
         const Token &token = lit->second.token;
