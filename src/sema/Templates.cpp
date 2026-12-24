@@ -8130,6 +8130,15 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     names.undo.swap(undo);
                     const Parser::OutsideNames outside(&p_, renamed ? &names : nullptr, readingRead_, plainBases_[decl.name]);
                     if (entries != readEntries_.end()) readFrames_[start].clear();
+                    // Its class's ids over the parameters stand as a held body reads them (`tree_.key()`); this read's end clears them again.
+                    for (std::size_t put = 0; entries != readEntries_.end() && put < readClassIds_[decl.afterParams].size(); put++) {
+                        Type *const standing = readClassIds_[decl.afterParams][put];
+                        if (standing->isSpecialization()) continue;
+                        const ReadId clearedId = readIds_[standing];
+                        standing->setSpecialization(clearedId.name, clearedId.args);
+                        standing->setTemplateNamespace(clearedId.ns);
+                        readShallow_.push_back(standing);
+                    }
                     if (entries != readEntries_.end() && !o.constructor && !o.destructor && !o.memberTemplate) p_.frameLog_ = &readFrames_[start];
                     const TemplateDecl *record = nullptr;     // a member template: the record the class door's read declared, defined by o
                     const std::map<std::string, std::vector<TemplateDecl> >::const_iterator set =
@@ -8198,7 +8207,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
         readingTag_.clear();
         // A pattern class the read was first to ask for keeps no arguments of the read's: the unit's first asker gives its own.
         for (std::size_t s = 0; s < readShallow_.size(); s++) {
-            readIds_[readShallow_[s]] = ReadId{ readShallow_[s]->templateName(), readShallow_[s]->templateArgs() };     // for the class door
+            if (door == ReadClass && outermost && readShift_ == 0) readClassIds_[decl.afterParams].push_back(readShallow_[s]);
+            readIds_[readShallow_[s]] = ReadId{ readShallow_[s]->templateName(), readShallow_[s]->templateArgs(), readShallow_[s]->templateNamespace() };     // for the class door
             readShallow_[s]->setSpecialization(std::string(), std::vector<TemplateArg>());
             readShallow_[s]->setTemplateNamespace(std::string());
         }

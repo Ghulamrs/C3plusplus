@@ -264,7 +264,8 @@ public:
                               const Type *bound = nullptr);     // bound: the class door's read, only bound to (cx-m86f)
     std::map<std::string, const Type *> readPattern_;
     mutable std::vector<Type *> readShallow_;     // shallowId's, const where the kernel asks
-    struct ReadId { std::string name; std::vector<TemplateArg> args; };
+    struct ReadId { std::string name; std::vector<TemplateArg> args; std::string ns; };
+    std::map<std::size_t, std::vector<Type *> > readClassIds_;     // a class door's read's own, by its key: an out-of-line member's read puts them back
     std::map<const Type *, ReadId> readIds_;     // a shallow class the read's end cleared: its template-id, for the class door
     std::string readingTag_, readingRead_;      // the class door's class while its body is read: `C<$T0>` and its read's tag
     std::size_t readSerial_ = 0;
