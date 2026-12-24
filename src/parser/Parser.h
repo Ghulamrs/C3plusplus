@@ -977,6 +977,7 @@ private:
     void markReadName(syntax::NodeId id, const Type *t, bool typenameWritten, bool dependentName, bool valueDependent = false);
     bool valueDependentName(const std::string &name) const;
     bool valueDependentRead(syntax::NodeId id) const;
+    bool valueWaits(syntax::NodeId id) const;     // the same with what carries no mark: a dependent `sizeof` or cast, a const local of one
     void noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at);
     void noteQualifiedLookup(syntax::NodeId callee, const std::string &written);
     ExprPtr note(ExprPtr e, syntax::Kind kind, const std::string &text, std::size_t pos,
@@ -2630,6 +2631,10 @@ private:
     // scalar a braced list reaches, for a local and at file scope alike.
     void checkNarrowing(const Type *to, const Expr &value, std::size_t pos,
                         const std::string &what);
+    // cx-mend10: a read's braced values whose conversion waits for the binding, each one's node and the type it is converted to,
+    // which Templates::casesUnder checks; and whether arithmetic `from` has a value that `to` has not.
+    std::unordered_map<std::uint32_t, const Type *> narrowWaits_;
+    bool mayNarrow(const Type *from, const Type *to) const;
 
     void flattenScalar(const Type *type, Init &in, int base,
                        std::vector<GlobalPiece> &out);

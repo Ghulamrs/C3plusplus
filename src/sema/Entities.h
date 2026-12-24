@@ -36,6 +36,7 @@ struct Local {
     bool constantOnly = false;
     // A template's read: initialised from a value-dependent name, its constant the read's stand-in alone (M8rev L2).
     bool valueDependent = false;
+    bool waits = false;     // and from anything value-dependent, marked or not (Parser::valueWaits)
     // **[class.copy]/31 elides a `return` copy, and excludes a parameter.**
     bool isParameter = false;
     // A by-value class parameter that arrived by address is lowered to a reference, so by its slot alone it looks like `T &t`.

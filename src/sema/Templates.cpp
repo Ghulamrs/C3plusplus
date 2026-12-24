@@ -632,7 +632,7 @@ Templates::Substitutions Templates::substituteList(const Substituted &s, const s
             q = q->unqualified() != q ? q->unqualified() : q->isReference() ? q->referent() : q->pointee();
         if (q == nullptr || q->kind() != Kind::TemplateParam || static_cast<std::size_t>(q->length()) >= s.packs.size()) {
             r = substituteIn(s, t, ids, maker, pos);
-            out.push_back(r.type);
+            out.push_back(r.type == nullptr ? nullptr : p_.types_.withoutConst(r.type));     // [dcl.fct]/5: `T p`, T `int *const`
             if (list.why == nullptr) list.why = r.why, list.at = r.at;
             continue;
         }
@@ -646,6 +646,20 @@ Templates::Substitutions Templates::substituteList(const Substituted &s, const s
         }
     }
     return list;
+}
+
+// A signature's written parameters under `s`, as cl mangles them before [dcl.fct]/5 drops their const (Linkage::parameterAsWritten):
+// a `T p` whose T is `int *const` is one the read could not tell. None where they are the parameters themselves.
+std::vector<const Type *> Templates::writtenUnder(const Substituted &s, const Signature &a) const {
+    const std::vector<const Type *> &written = a.written.empty() ? a.params : a.written;
+    const std::vector<const Type *> under = substitute(s, a.params).types;
+    std::vector<const Type *> out = substitute(s, written).types;
+    for (std::size_t k = 0; out.size() == written.size() && k < out.size(); k++) {
+        const Type *const as = written[k]->kind() == Kind::PackExpansion ? nullptr : substitute(s, written[k]).type;
+        if (as != nullptr && out[k] != nullptr) out[k] = p_.linkage_.parameterAsWritten(as, out[k]);
+    }
+    if (out == under) out.clear();
+    return out;
 }
 
 // Slice 3g: the read laid `T a[N + 1]` with no bound; classShape folded it into `s.bounds`.
@@ -1546,13 +1560,14 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
 }
 
 // [stmt.switch]/2: each `case` over the parameters at its value under the binding, and each static integer's initialiser, by the one
-// evaluator, into `made`; one that does not fold, converts to another value or enumeration, or stands twice in its switch replays.
+// evaluator, into `made`; one that does not fold, converts to another value or enumeration, or stands twice in its switch replays,
+// and so does a braced value the binding may narrow.
 std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
     typedef syntax::Kind SK;
     const syntax::Tree &st = p_.syntaxTree_;
     const char *const no = "a 'case' in the body, its value over a parameter one the binding does not fold";
     std::map<std::uint32_t, std::vector<syntax::NodeId> > labels;     // each switch's own
-    std::vector<syntax::NodeId> held;     // the statics
+    std::vector<syntax::NodeId> held, braced;     // the statics, and the braced values that wait (Parser::narrowWaits_)
     bool any = false;
     for (std::vector<std::pair<syntax::NodeId, std::uint32_t> > work(1, std::make_pair(body, std::uint32_t(0))); !work.empty(); ) {
         const std::pair<syntax::NodeId, std::uint32_t> w = work.back();
@@ -1561,10 +1576,11 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         if (n.kind == SK::Lambda) continue;     // a body of its own
         if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
         if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
+        if (p_.narrowWaits_.count(w.first.v) != 0) braced.push_back(w.first);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(w.first, c), n.kind == SK::Switch ? w.first.v : w.second));
     }
     if (enumeratorsFolded(body, *made)) return "a local enumerator whose value the read folded and a binding may change";
-    if (!any && held.empty()) return std::string();
+    if (!any && held.empty() && braced.empty()) return std::string();
     struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
     bound_[" case"] = *made;
     bound_[" case"].folds = true;
@@ -1575,6 +1591,28 @@ std::string Templates::casesUnder(syntax::NodeId body, Bound *made) {
         const char *whyNot = nullptr;
         return u != nullptr && (u->isInteger() || u->isEnumeration()) && !u->isScopedEnumeration() && p_.constant_.fold(typer.tree(), t, v, &whyNot);
     };
+    // cx-mend10: [dcl.init.list]/7 under the binding: a value of the type itself, of one it holds whole, or a constant it holds.
+    for (const syntax::NodeId id : braced) {
+        const Type *const to = substitute(made->s, p_.narrowWaits_.at(id.v)).type;
+        sema::Typer typer(p_);
+        const Type *from = typer.tree().node(typer.typedUnder(id, " case")).type;
+        if (from != nullptr && from->isReference()) from = from->referent();
+        bool known = to != nullptr && from != nullptr && !p_.dependentType(to) && !p_.dependentType(from);
+        if (known && to->isStructOrUnion() && from->isArithmetic()) {     // a constructor's argument: against every one of the class
+            const std::string key = Parser::constructorKey(to->unqualified()->tag());
+            const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(key);
+            known = memberTemplates_.count(key) == 0;
+            for (std::size_t k = 0; set != nullptr && k < set->size(); k++)
+                for (const Type *q : p_.lookup_.functions_[(*set)[k]].params) {
+                    const Type *const at = q->isReference() ? q->referent() : q;
+                    known = known && (!at->isArithmetic() || at->unqualified() == from->unqualified() || !p_.mayNarrow(from, at));
+                }
+        }
+        if (known && (!to->isArithmetic() || !from->isArithmetic() || from->unqualified() == to->unqualified() || !p_.mayNarrow(from, to))) continue;
+        long long v = 0;
+        if (!known || !to->isInteger() || !worth(id, &v) || p_.constant_.narrowTo(v, to) != v || (v < 0 && !(from->isSigned(p_.target_) && to->isSigned(p_.target_))))
+            return "a braced value over the parameters, whose narrowing the replay checks";
+    }
     for (const syntax::NodeId id : held) {
         long long v = 0;
         if (!worth(st.child(id, 0), &v)) return "a static local over the parameters, whose value the binding does not fold";
@@ -9139,7 +9177,7 @@ std::size_t Templates::outOfLineWhich(const Specialization &sp, std::size_t star
     for (const Signature &a : r->second.second) {
         if (a.symbol != read->second) continue;
         Signature under = a;     // each class template-id over the parameters the made class's, as membersFromRead declared it
-        under.params = need(s, a.params).types, under.returns = need(s, a.returns).type, under.written = need(s, a.written).types;
+        under.params = need(s, a.params).types, under.returns = need(s, a.returns).type, under.written = writtenUnder(s, a);
         const std::string symbol = memberSymbol(a, memberName(a, r->second.first, tag, s), under, tag);
         for (const std::size_t f : *overloads)
             if (p_.lookup_.functions_[f].symbol == symbol) return f;
@@ -13713,7 +13751,7 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
         f.owner = tag;
         f.returns = need(s, a.returns).type;
         f.params = need(s, a.params).types;
-        f.written = need(s, a.written).types;
+        f.written = writtenUnder(s, a);
         const std::size_t slot = table != nullptr ? overriddenBy(f, table) : Parser::PendingBody::npos();
         if (slot != Parser::PendingBody::npos()) a.isVirtual = f.isVirtual = true;     // [class.virtual]/2: the keyword or not
         f.symbol = memberSymbol(a, f.name, f, tag);
@@ -14009,7 +14047,7 @@ std::string Templates::vtableHeld(const std::string &readTag, const std::string 
 // A read member function's name for the real tag from its signature under `s`, as the parser and Classes spell it on each ABI.
 std::string Templates::memberSymbol(const Signature &a, const std::string &name, const Substituted &s, const std::string &tag) const {
     Signature under = a;
-    under.params = substitute(s, a.params).types, under.returns = substitute(s, a.returns).type, under.written = substitute(s, a.written).types;
+    under.params = substitute(s, a.params).types, under.returns = substitute(s, a.returns).type, under.written = writtenUnder(s, a);
     return memberSymbol(a, name, under, tag);
 }
 
@@ -14027,7 +14065,7 @@ std::string Templates::memberSymbol(const Signature &a, const std::string &name,
             // The written parameters under the binding stand where manglingType reads them; Classes names an implicit one public.
             const std::vector<const Type *> keptWritten = p_.writtenParams_, keptFor = p_.writtenFor_;
             p_.writtenParams_ = under.written;
-            p_.writtenFor_ = a.written.empty() ? std::vector<const Type *>() : params;
+            p_.writtenFor_ = under.written.empty() ? std::vector<const Type *>() : params;
             const char code = a.isVirtual ? 'U' : a.implicit ? 'Q' : a.access == Access::Public ? 'Q' : a.access == Access::Protected ? 'I' : 'A';
             if (name == tag) microsoftConstructorName(tag, cls, p_.linkage_.manglingType(fn), code, &symbol, &why);
             else if (name[0] == '~') symbol = microsoftDestructorName(tag, cls, code);

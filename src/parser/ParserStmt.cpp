@@ -517,7 +517,7 @@ Kept Parser::declarationBody() {
             if (early) declareStaticLocal(d.name, d.type, d.pos, symbol);
             const std::size_t mine = locals_.size() - 1;
             Init dynamic;
-            bool dependentInit = false, stoodIn = false;
+            bool dependentInit = false, stoodIn = false, waitsInit = false;
             if (parenInit || consume("=") || atBracedInitialiser(d.name)) {
                 OverloadTarget hold(*this, d.type);
                 Init in = parenInit ? parenthesisedInitialiser(d)
@@ -525,7 +525,7 @@ Kept Parser::declarationBody() {
                 if (d.type->isArray() && d.type->length() < 0)
                     d.type = types_.arrayOf(d.type->pointee(),
                                             inferredLength(in, d.type->pointee(), d.pos));
-                stoodIn = valueDependentRead(syn(in.value));
+                stoodIn = valueDependentRead(syn(in.value)), waitsInit = valueWaits(syn(in.value));
                 dependentInit = d.type->isConst() && stoodIn;
                 const sema::Constexpr::StandIn standIn(constant_, dependentInit || (patternBody_ && stoodIn));
                 // [stmt.dcl]/4: one that is not a constant expression is initialised the
@@ -547,6 +547,7 @@ Kept Parser::declarationBody() {
             if (!early) declareStaticLocal(d.name, d.type, d.pos, symbol);
             locals_[at].isConst = d.type->isConst();
             locals_[at].valueDependent = dependentInit;
+            locals_[at].waits = d.type->isConst() && waitsInit;
             markThreadLocal(at, quals.isThreadLocal);
             // Not `isConst` where the guarded store writes it: it cannot live in .rodata.
             // An inline function's static local is one object for the program: external, in a
@@ -620,6 +621,8 @@ Kept Parser::declarationBody() {
             locals_[mine].worth = depFromSyntax(syn(in.value), true);
         // A const local of a read initialised from a value-dependent name is one too: its constant is the stand-in (M8rev L2).
         locals_[mine].valueDependent = hasInit && locals_[mine].isConst && valueDependentRead(syn(in.value));
+        const syntax::NodeId given = in.isList && in.items.size() == 1 ? syn(in.items[0].value) : syn(in.value);     // `const int k{sizeof(T)};` too
+        locals_[mine].waits = hasInit && locals_[mine].isConst && valueWaits(given);
         // An initialiser to skip, or a destructor that would run on what was
         // never built: either makes this a declaration no jump may land past.
         locals_[mine].guardsJump = hasInit || destructorOf(d.type) != nullptr;

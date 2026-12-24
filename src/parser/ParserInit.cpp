@@ -577,6 +577,11 @@ static int floatingRank(const Type *t) {
     return 2;
 }
 
+bool Parser::mayNarrow(const Type *from, const Type *to) const {
+    if (from->isFloating() || to->isFloating()) return !from->isFloating() || !to->isFloating() || floatingRank(to) < floatingRank(from);
+    return !holdsEvery(from, to, target_);
+}
+
 // **[dcl.init.list]/7: a braced initialiser does not narrow.** `char c = {300}`
 // gave 44 here without a word. The four conversions, and each "unless a constant
 // whose value survives", were measured against clang over forty shapes.
@@ -584,6 +589,8 @@ void Parser::checkNarrowing(const Type *to, const Expr &value, std::size_t pos,
                             const std::string &what) {
     const Type *from = value.type();
     if (to == nullptr || from == nullptr) return;
+    if (patternBody_ && !currentFunction_.empty() && value.syntax().valid() &&
+        (dependentType(to) || dependentType(from) || valueWaits(value.syntax()))) narrowWaits_[value.syntax().v] = to;
     if (!to->isArithmetic() || !from->isArithmetic()) return;
 
     const std::string target = "'" + to->describe() + "'" +
