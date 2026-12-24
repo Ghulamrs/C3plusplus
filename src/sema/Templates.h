@@ -421,6 +421,8 @@ public:
     std::string boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                            std::map<std::uint32_t, const Type *> *members);     // why `*a` replays (R5-d step 13)
     const Type *unaryResult(syntax::NodeId id, const Substituted &s, bool classBound);     // what `++a` returns, of a class (cx-mend11)
+    const Type *derefAssigned(syntax::NodeId id, const Substituted &s, bool classBound, const std::map<std::uint32_t, std::size_t> &calls,
+                              const std::map<std::uint32_t, const Type *> &members);     // `*it = v`'s class lvalue, v a scalar (cx-m87ao)
     std::string derefDeduced(syntax::NodeId id, const Substituted &s, bool classBound);     // DeducedCall: `*i == *j` asked once made (m8r5e67)
     std::string operatorOperands(syntax::NodeId id, const Substituted &s, bool classBound, std::vector<const Type *> *argTypes,
                                  bool *prvalue = nullptr, bool *leftPrvalue = nullptr);
