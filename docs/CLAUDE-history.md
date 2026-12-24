@@ -15690,3 +15690,25 @@ Now a placeholder made at an address drops any entry already there (that one is 
 expression is looked up, so a dead entry never names a live argument. Case `braced-argument-dropped-placeholder`
 (the reduction: refused at 8fa20e95 on both x86_64 targets at -O0 and -O2). **What must not change**: the
 cv-after-type-name loop stays as it was, and so does every braced argument a call does build (emit.sh).
+
+## release-check on the Linux box's own CCS 5.5 and 7.4, and why two simulators crashed, 2026-12-24
+
+The user installed CCS 5.5 (`~/ti/ccs5.5/ccsv5`: cl6x 7.4.4, the C6747 simulator) and CCS 7.4 (`~/ti/ccs7.4/ccsv7`: cl6x
+and dis6x 8.2.2) on the Linux box, as one more box for the C6747. `tools/c6747/release-check-box.py` now runs there as on
+Windows: the sample, the builds and all the judging are the one file, and only TI's half differs - `release-check.cmd` on
+Windows, `release-check-linux.sh` on Linux, writing the same `out/`. `tools/wave-gate -B release=linux` places the step
+there; its default stays Windows. `CCS55`, `CCS74` and `C6747_EHLIB` name the installs.
+**The crash.** The simulator writes `/tmp/tisim_c6747_ca_<n>_temp.cfg` and `~/.TI`; of two that start together one removes
+them under the other, and the Java VM dies of SIGSEGV (status 134). `sim-run.sh` gives each run a `/tmp` and a `~/.TI` of
+its own (`unshare -rm`, two bind mounts). Measured on one image: four pairs sharing a `/tmp`, 3 pairs crashed, both runs
+of each; six threes through `sim-run.sh`, 18 of 18 right with one count. No path given to it may lie in `/tmp`, which the
+run's own hides; it refuses one. It calls Java as `dss.sh` does without that script's setup (2.3 s a run against 7.7 s).
+`sim-ccs55.sh` and `levels-linux.sh` run through it as well, so both are capped now and take the new default paths.
+**A crash is said, never retried and never a wrong answer**: `SIMULATOR CRASHED (SIGSEGV)` in the check, counted in its
+last line; a run past its cap is `CAPPED`. (`release-check.cmd` still runs a session that never started once more, alone.)
+**The numbers**, cx/w114's cxx3 at two processors: 35 programs at -O1 -O2 -Os, every encoding row the same, 35 of 35 on
+the simulator, PASS in 75 s, and in 90 s as wave-gate's own step; all 35 cycle counts equal the Windows box's in gate
+cxw113g. The Windows box with the same `release-check-box.py`: PASS in 302 s. **It fails when it should**:
+a line added to `runtime-shapes.expected`, `sim FAIL`; matmul's object cut to 700 bytes, `LINK FAILED`; one ADD made SUB
+in matmul's object alone, `matmul 0` for `matmul 64744`, with VM6747, which reads the unchanged text, right beside it. The
+same change in sieve and divide-by-constant-signs left the output right and only the advisory encoding row said DIFF.
