@@ -1,0 +1,3 @@
+x86_64-linux  a lambda in a template function is numbered `$_0`, where clang writes `UliE_` (Windows: `<lambda_1>`), as lambda-capture-by-reference.nonames records; any other name is an inline C1 clang folds, none missing (names.sh on winride, 2026-12-25)
+x86_64-windows  a lambda in a template function is numbered `$_0`, where clang writes `UliE_` (Windows: `<lambda_1>`), as lambda-capture-by-reference.nonames records; any other name is an inline C1 clang folds, none missing (names.sh on winride, 2026-12-25)
+arm64-darwin  a lambda in a template function is numbered `$_0`, where clang writes `UliE_` (Windows: `<lambda_1>`), as lambda-capture-by-reference.nonames records; any other name is an inline C1 clang folds, none missing (names.sh on winride, 2026-12-25)

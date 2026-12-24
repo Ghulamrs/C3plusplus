@@ -82,3 +82,27 @@ partial-ctor-out-of-line arm64-darwin 2 cx-m87ai: new case the reference refuses
 partial-ctor-out-of-line tms6747 0 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
 partial-ctor-out-of-line tms6747 1 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
 partial-ctor-out-of-line tms6747 2 cx-m87ai: new case the reference refuses - a partial's member out of line, or a constructor under its own parameter names
+template-partial-other-bases x86_64-linux 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases x86_64-linux 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases x86_64-linux 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases x86_64-windows 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases x86_64-windows 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases x86_64-windows 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases arm64-darwin 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases arm64-darwin 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases arm64-darwin 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases tms6747 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases tms6747 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-partial-other-bases tms6747 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside x86_64-linux 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside x86_64-linux 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside x86_64-linux 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside x86_64-windows 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside x86_64-windows 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside x86_64-windows 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside arm64-darwin 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside arm64-darwin 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside arm64-darwin 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside tms6747 0 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside tms6747 1 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names
+template-subst-partial-outside tms6747 2 cx-m87ak: new case the reference refuses - a partial specialization's member out of line, its names hidden by the primary's bases or under other parameter names

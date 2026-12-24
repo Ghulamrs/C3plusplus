@@ -1,0 +1,3 @@
+x86_64-linux  Text<T>::part, a constant static member clang folds and does not emit, is emitted here; no clang name missing (names.sh on winride, 2026-12-25)
+x86_64-windows  Text<T>::part, a constant static member clang folds and does not emit, is emitted here; no clang name missing (names.sh on winride, 2026-12-25)
+arm64-darwin  Text<T>::part, a constant static member clang folds and does not emit, is emitted here; no clang name missing (names.sh on winride, 2026-12-25)

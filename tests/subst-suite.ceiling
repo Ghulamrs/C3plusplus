@@ -82,6 +82,6 @@
 # raised 2026-12-24: x86_64-linux reasons: 223 -> 227 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
 # raised 2026-12-24: tms6747 bodies: 560 -> 578 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
 # raised 2026-12-24: tms6747 reasons: 223 -> 227 | the eleven new cases of w113's repairs and rounds alone; older cases 556 bodies (coordinator 2026-12-24)
-x86_64-windows 530 214
-x86_64-linux 530 215
-tms6747 530 215
+x86_64-windows 509 213
+x86_64-linux 509 214
+tms6747 509 214

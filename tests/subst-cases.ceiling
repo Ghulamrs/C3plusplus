@@ -83,9 +83,9 @@
 5 | the size of a dependent type
 door aliases bodies=24 read=24 unread=0 shape=0
 door class-members bodies=47604 read=47596 unread=8 shape=4
-door functions bodies=13235 read=13220 unread=15 shape=77
+door functions bodies=13248 read=13233 unread=15 shape=77
 door member-templates bodies=2051 read=2049 unread=2 shape=1
-door out-of-line bodies=106 read=105 unread=1 shape=1
+door out-of-line bodies=110 read=109 unread=1 shape=1
 door partial-members bodies=2648 read=2648 unread=0 shape=0
 shape cast-decltype-operand.cpp:10:26
 shape cast-decltype-operand.cpp:11:26
