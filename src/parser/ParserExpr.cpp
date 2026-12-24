@@ -451,6 +451,13 @@ void Parser::checkDestructorAccess(const Type *cls, const Signature &dtor, std::
     src_.fail(pos, "the destructor of '" + cls->describe() + "' is " + how + ", and this is outside the class");
 }
 
+// [class.dtor]/11: an object of static storage, or an array of them, is destroyed after main, so its destructor is used there.
+void Parser::staticDestructorAccess(const Type *t, std::size_t pos) const {
+    const Type *cls = t->innermostElement()->unqualified();
+    if (!cls->isStructOrUnion() || dependentType(cls)) return;
+    if (const Signature *dtor = destructorOf(cls)) checkDestructorAccess(cls, *dtor, pos);
+}
+
 int Parser::downcastOffset(const Type *derived, const Type *base, bool *viaVirtual) const {
     if (derived == nullptr || base == nullptr) return -1;
     const Type *d = derived->unqualified();

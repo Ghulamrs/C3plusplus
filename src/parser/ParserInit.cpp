@@ -1448,6 +1448,7 @@ void Parser::registerDestruction(const Declared &d, const std::string &symbol,
     const Type *cls = d.type->unqualified();
     const Signature *dtor = destructorOf(cls);
     if (dtor == nullptr) return;
+    checkDestructorAccess(cls, *dtor, d.pos);
     markUsed(dtor);
     staticGuards_[symbol].registered = true;
     staticGuards_[symbol].helper = helper;

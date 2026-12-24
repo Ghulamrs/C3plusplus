@@ -650,6 +650,7 @@ void Parser::topLevel(Program &program) {
                 src_.fail(d.pos, "'" + d.name + "' has no length and no initialiser "
                                  "to take one from");
             }
+            if (sc != StorageExtern) staticDestructorAccess(d.type, d.pos);
 
             // **Redeclaration is asked about under the key the definition will
             // use.**
