@@ -45,7 +45,7 @@ public:
     bool runConstexpr(const Effect &e, std::size_t pos) const;
     bool runConstexprEffect(const Expr &e, std::size_t pos) const;
     bool constructConst(const Call &c, std::size_t pos) const;
-    bool runConstructor(const ConstexprCtor &ctor, const ConstexprSlot &self, const std::vector<ConstexprSlot> &args,
+    bool runConstructor(const std::string &symbol, const ConstexprCtor &ctor, const ConstexprSlot &self, const std::vector<ConstexprSlot> &args,
                         std::size_t pos) const;
     std::string constObjectKey(const Var &v) const;
     bool instantiateForConstant(const std::string &symbol, bool constructor) const;

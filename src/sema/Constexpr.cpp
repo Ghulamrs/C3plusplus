@@ -810,16 +810,16 @@ bool Constexpr::constructConst(const Call &c, std::size_t pos) const {
         args.back().offset = ctor.slots[i - 1];
         if (!foldArgument(*c.args()[i], &args.back(), pos)) return false;
     }
-    return runConstructor(ctor, self, args, pos);
+    return runConstructor(c.symbol(), ctor, self, args, pos);
 }
 
 // constructConst's running, either reader's: the steps over `self` and the arguments, each slot at its parameter's offset.
-bool Constexpr::runConstructor(const ConstexprCtor &ctor, const ConstexprSlot &self, const std::vector<ConstexprSlot> &args,
+bool Constexpr::runConstructor(const std::string &symbol, const ConstexprCtor &ctor, const ConstexprSlot &self, const std::vector<ConstexprSlot> &args,
                                std::size_t pos) const {
     std::vector<ConstexprSlot> frame(1, self);
     for (std::size_t i = 0; i < args.size(); i++) frame.push_back(args[i]), frame.back().offset = ctor.slots[i];
     constexprFrames_.push_back(frame);
-    bool ok = true;
+    bool ok = p_.tmpl_.madeConstructs(symbol, constexprFrames_.back());     // a made constructor's steps are its read's
     for (std::size_t i = 0; ok && i < ctor.steps.size(); i++)
         ok = ctor.steps[i] != nullptr && runConstexprEffect(*ctor.steps[i], pos);
     constexprFrames_.pop_back();
@@ -880,7 +880,7 @@ bool Constexpr::foldObject(const TypedTree &t, TypedId id, ConstObject *out, con
     self.offset = c->second.thisSlot, self.pointer = true, self.obj = std::make_shared<ConstObject>();
     constexprFrames_.push_back(std::vector<ConstexprSlot>(1, ConstexprSlot()));     // foldDeclaredObject's scratch slot
     constexprFrames_.back()[0].offset = kScratchFrame;
-    const bool ok = runConstructor(c->second, self, args, 0);
+    const bool ok = runConstructor(f.symbol, c->second, self, args, 0);
     constexprFrames_.pop_back();
     if (!ok) return *why = "a constructor's steps the evaluator does not run", false;
     *out = *self.obj;

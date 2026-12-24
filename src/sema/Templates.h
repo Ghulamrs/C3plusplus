@@ -212,6 +212,12 @@ public:
     // R5, cx-m87x: empty = made, `node` its return's operand, which madeCall folds at each call and converts to `returned`
     std::string constexprMade(const PendingBody &body, const std::string &symbol, syntax::NodeId *node, const Type **returned) const;
     bool madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot> &frame, long long *out) const;
+    // cx-m87aa: a made constexpr constructor - its read, its Bound's symbol, its class, each parameter's serial to its frame slot.
+    struct MadeCtor { syntax::NodeId node; std::string bound; const Type *cls; std::map<int, int> params; };
+    std::map<std::string, MadeCtor> madeCtors_;
+    void madeKept(const std::string &symbol, syntax::NodeId read, const std::string &tag, const std::vector<int> &slots);
+    bool madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *frame) const;     // null frame: the shape's question
+    bool madeConstructs(const std::string &symbol, const std::vector<ConstexprSlot> &frame) const;     // true for one not made
     void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;
     std::set<std::size_t> memberTemplateRead_;                         // a member template's body the read read, by `afterParams`

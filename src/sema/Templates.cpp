@@ -9393,6 +9393,7 @@ bool Templates::madeMember(const PendingBody &body) {
         ConstexprFn fn;     // what the definition's path keeps (ParserTopLevel's constexprBody), its value the fold's
         fn.pos = p_.current_->functions.back().pos();
         for (const Param &q : p_.current_->functions.back().params()) fn.slots.push_back(q.offset);
+        if (returned == nullptr) return madeKept(sp.symbol, foldedAt, body.tag, fn.slots), true;
         fn.madeNode = foldedAt, fn.madeBound = sp.symbol, fn.madeType = returned;
         for (const ::Local &l : p_.current_->functions.back().locals())
             for (std::size_t k = 0; l.isParam && k < fn.slots.size(); k++)
@@ -9430,17 +9431,79 @@ bool Templates::madeCall(const ConstexprFn &fn, const std::vector<ConstexprSlot>
     return p_.constant_.foldOver(typer.tree(), id, out, &whyNot, &over) && (*out = p_.constant_.narrowTo(*out, fn.madeType), true);
 }
 
+// cx-m87aa: a made constexpr constructor kept for the evaluator, as the definition's path keeps one (ParserTopLevel's constexprCtor):
+// this slot and the parameters', under the C2 name a derived class calls it by too, and its read for madeSteps.
+void Templates::madeKept(const std::string &symbol, syntax::NodeId read, const std::string &tag, const std::vector<int> &slots) {
+    MadeCtor made = { read, symbol, p_.lookup_.findTypedef(tag), std::map<int, int>() };
+    ConstexprCtor kept;
+    kept.thisSlot = slots.empty() ? 0 : slots[0];
+    kept.slots.assign(slots.begin() + (slots.empty() ? 0 : 1), slots.end());
+    for (const ::Local &l : p_.current_->functions.back().locals())
+        for (std::size_t k = 0; l.isParam && k < slots.size(); k++)
+            if (slots[k] == l.offset) made.params[l.serial] = static_cast<int>(k);
+    const std::size_t c1 = symbol.find("C1E");
+    const std::string c2 = c1 == std::string::npos ? symbol : std::string(symbol).replace(c1, 3, "C2E");
+    p_.constant_.constexprCtors_[symbol] = p_.constant_.constexprCtors_[c2] = kept;
+    madeCtors_[symbol] = madeCtors_[c2] = made;
+}
+
+// The typed twin of Constexpr::runConstructor's steps: each `meminit` of the read typed under the Bound and folded into its
+// member's leaf of the object the frame's first slot points into, in the members' order. With no frame it is the shape's
+// question: integer members of a class with no base, each by one operand or none - anything else replays.
+bool Templates::madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *frame) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Type *cls = c.cls == nullptr ? nullptr : c.cls->unqualified();
+    if (cls == nullptr || cls->kind() != Kind::Struct || !cls->bases().empty() || cls->hasVptr() || bound_.count(c.bound) == 0) return false;
+    std::map<int, syntax::NodeId> steps;
+    for (std::uint32_t k = 0; k < st.node(c.node).count; k++) {
+        const syntax::NodeId s = st.child(c.node, k);
+        const ::Member *m = st.node(s).kind == syntax::Kind::MemInit ? cls->findMember(st.text(s)) : nullptr;
+        if (st.node(s).kind == syntax::Kind::Block && st.node(s).count != 0) return false;
+        if (st.node(s).kind != syntax::Kind::MemInit) continue;
+        if (m == nullptr || m->isBitField() || m->isVolatile || m->anonUnion != nullptr || m->declaredIn != nullptr || !m->type->unqualified()->isInteger() ||
+            m->type->unqualified()->isEnumeration() || st.node(s).count > 1 || steps.count(m->offset) != 0) return false;
+        steps[m->offset] = s;
+    }
+    sema::Typer typer(p_);
+    Constexpr::TypedFrame over = { &c.params, frame, false, false, cls };
+    for (std::map<int, syntax::NodeId>::const_iterator s = steps.begin(); s != steps.end(); ++s) {
+        const Type *t = cls->findMember(st.text(s->second))->type->unqualified();
+        const sema::TypedId id = st.node(s->second).count == 1 ? typer.typedUnder(st.child(s->second, 0), c.bound) : sema::TypedId();
+        const Type *a = id.valid() ? typer.tree().node(id).type : t;
+        const char *whyNot = nullptr;
+        ConstLeaf leaf;
+        leaf.type = t, over.named = false;
+        if (a == nullptr || (id.valid() && !p_.constant_.foldOver(typer.tree(), id, &leaf.i, &whyNot, &over))) return false;
+        // the read does not say `k{a}` from `k(a)`: another type's value is taken where the braces take it too ([dcl.init.list]/7)
+        if (frame == nullptr && (a->isReference() ? a->referent() : a)->unqualified() != t && (over.named || p_.constant_.narrowTo(leaf.i, t) != leaf.i)) return false;
+        if (frame == nullptr) continue;
+        if (frame->empty() || !frame->front().pointer || frame->front().obj == nullptr) return false;
+        const int at = static_cast<int>(frame->front().i) + s->first;
+        leaf.i = p_.constant_.narrowTo(leaf.i, t);
+        Constexpr::storeSubObject(*frame->front().obj, at, t->size(p_.target_), ConstObject());
+        (*frame->front().obj)[at] = leaf;
+    }
+    return frame != nullptr || !over.enums;
+}
+
+bool Templates::madeConstructs(const std::string &symbol, const std::vector<ConstexprSlot> &frame) const {
+    const std::map<std::string, MadeCtor>::const_iterator c = madeCtors_.find(symbol);
+    return c == madeCtors_.end() || madeSteps(c->second, &frame);
+}
+
 // R5 (m8r5k8): a constexpr member function whose one `return` the typed tree folds under the binding, made from its read -
 // `node` its operand, which each call folds (madeCall). What the evaluator does not reach, a constructor's steps, and a value
 // no integer return holds replay, by name; so does an enumeration beside a parameter, which the binding may make ill-formed.
 std::string Templates::constexprMade(const PendingBody &body, const std::string &symbol, syntax::NodeId *node, const Type **returned) const {
     const std::string no = "a constexpr member, whose constant the definition's path keeps: ";
-    if (p_.constant_.constexprCtorSymbols_.count(symbol) != 0) return no + "a constructor's steps";
+    const bool ctor = p_.constant_.constexprCtorSymbols_.count(symbol) != 0;
     const Type *r = body.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[body.which].returns : nullptr;
-    if (r == nullptr || p_.dependentType(r) || !r->unqualified()->isInteger()) return no + "a return type other than an integer";
+    if (!ctor && (r == nullptr || p_.dependentType(r) || !r->unqualified()->isInteger())) return no + "a return type other than an integer";
     const syntax::Tree &st = p_.syntaxTree_;
     const std::map<std::size_t, syntax::NodeId>::const_iterator fn = readBody_.find(readOf(body));
     if (fn == readBody_.end() || bound_.count(symbol) == 0) return no + "no bound read";
+    const MadeCtor steps = { fn->second, symbol, p_.lookup_.findTypedef(body.tag), std::map<int, int>() };
+    if (ctor) return *node = fn->second, madeSteps(steps, nullptr) ? std::string() : no + "a constructor's steps";
     std::uint32_t n = st.node(fn->second).count;
     while (n > 0 && st.node(st.child(fn->second, n - 1)).kind != syntax::Kind::Block) n--;
     const syntax::NodeId block = n > 0 ? st.child(fn->second, n - 1) : syntax::NodeId();
