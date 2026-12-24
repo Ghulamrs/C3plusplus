@@ -267,6 +267,7 @@ public:
                               const Packs &packs, std::vector<PendingBody> *bodies, std::vector<Shadow> *kept,
                               const Type *bound = nullptr);     // bound: the class door's read, only bound to (cx-m86f)
     std::map<std::string, const Type *> readPattern_;
+    bool readsClass(const Type *t) const { for (const std::pair<const std::string, const Type *> &p : readPattern_) if (p.second == t) return true; return false; }
     mutable std::vector<Type *> readShallow_;     // shallowId's, const where the kernel asks
     struct ReadId { std::string name; std::vector<TemplateArg> args; std::string ns; };
     std::map<std::size_t, std::vector<Type *> > readClassIds_;     // a class door's read's own, by its key: an out-of-line member's read puts them back

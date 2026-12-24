@@ -548,9 +548,8 @@ bool Parser::templateDeclaration() {
         }
         skipTemplatedDefinition();
         owner.outOfLine.push_back(ool);
-        bool same = owner.params.size() == decl.params.size();     // under other names for the class's parameters it is no read of the class's
-        for (std::size_t i = 0; same && i < decl.params.size(); i++) same = decl.params[i].name == owner.params[i].name;
-        if (owner.defined && same && ool.partial < 0) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
+        // One written for a template-id that is neither the primary's nor a partial's own is no read of either.
+        if ((owner.defined || ool.partial >= 0) && (ool.ownArguments || owner.partials.empty())) tmpl_.readDeclaration(owner, sema::Templates::ReadOutOfLine, owner.outOfLine.size() - 1);
         return true;
     }
 
@@ -723,7 +722,7 @@ bool Parser::templateDeclaration() {
         if (!ool.ownArguments) ool.partial = tmpl_.partialNamed(owner->second, decl.params, of->templateArgs());
         ool.ownArguments = ool.ownArguments || ool.partial >= 0;
         owner->second.outOfLine.push_back(ool);
-        if (!ool.isData && owner->second.defined) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
+        if (!ool.isData && (owner->second.defined || ool.partial >= 0)) tmpl_.readDeclaration(owner->second, sema::Templates::ReadOutOfLine, owner->second.outOfLine.size() - 1);
         return true;
     }
 
