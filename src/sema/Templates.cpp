@@ -782,7 +782,7 @@ class EnumeratorLeaf : public Templates::FoldLeaf {
 public:
     EnumeratorLeaf(const Templates *t, const Templates::Substituted *s) : t_(t), s_(s) {}
     static bool in(const DepExpr *e) {
-        bool any = e->op == DepExpr::QualifiedParamName && !e->code.empty();
+        bool any = e->op == DepExpr::SizeofType || (e->op == DepExpr::QualifiedParamName && !e->code.empty());
         for (std::size_t k = 0; !any && k < e->kids.size(); k++) any = in(e->kids[k]);
         return any;
     }
