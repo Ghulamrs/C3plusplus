@@ -1,0 +1,37 @@
+# cx/w112, rows for identical, identlnx, identwin, identa64 and emit: three new cases against main f9f034c9; no older case differs.
+member-returns-member-pointer x86_64-linux 0 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer x86_64-linux 1 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer x86_64-linux 2 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer x86_64-windows 0 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer x86_64-windows 1 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer x86_64-windows 2 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer tms6747 0 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer tms6747 1 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer tms6747 2 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer arm64-darwin 0 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer arm64-darwin 1 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+member-returns-member-pointer arm64-darwin 2 new case; main refuses a member function returning a pointer to member function, const within the parentheses, cx-mend6 8ca44883
+static-cast-adds-const x86_64-linux 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const x86_64-linux 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const x86_64-linux 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const x86_64-windows 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const x86_64-windows 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const x86_64-windows 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const tms6747 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const tms6747 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const tms6747 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const arm64-darwin 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const arm64-darwin 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const arm64-darwin 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base x86_64-linux 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base x86_64-linux 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base x86_64-linux 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base x86_64-windows 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base x86_64-windows 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base x86_64-windows 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base tms6747 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base tms6747 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base tms6747 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base arm64-darwin 0 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base arm64-darwin 1 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
+static-cast-adds-const-base arm64-darwin 2 new case; main drops the const a static_cast adds and calls the non-const member, w112 c7befdc6
