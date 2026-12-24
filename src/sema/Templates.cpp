@@ -2960,16 +2960,14 @@ void Templates::madeUses(const std::string &symbol) {
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : b.converts) p_.noteUsed(c.second.first);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : b.arrows) p_.noteUsed(a.second.first);
     for (const std::pair<const std::uint32_t, RangeMade> &r : b.ranges) p_.noteUsed(r.second.begin), p_.noteUsed(r.second.end);
-    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &r : b.inits)     // `return a;`'s copy or move
-        if (!itself(r.second) && p_.syntaxTree_.node(syntax::NodeId(r.first)).kind == syntax::Kind::Return) p_.noteUsed(r.second.first);
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &r : b.inits)     // `return a;`'s copy or move, an argument's
+        if (!itself(r.second)) p_.noteUsed(r.second.first);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = b.assigns.begin(); a != b.assigns.end(); ++a)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)     // the operator= assignValue marks used
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
     for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
             if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
-    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
-        for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : d->second.copies) p_.noteUsed(c.second.first);
 }
 
 // -check=templates: a function the replay of `symbol` used that the made body would not mark, held until the unit is read.
@@ -4375,9 +4373,10 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
         if (mv == nullptr || !mv->params[0]->isRValueReference()) return false;     // a copy for an xvalue: the replay's
         copies[p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v] = std::make_pair(static_cast<std::size_t>(mv - &p_.lookup_.functions_[0]), pc);
     }
+    if (initsHeld_ == nullptr && !copies.empty()) return false;     // no door's record to write them on
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &each : copies) (*initsHeld_)[each.first] = each.second;
     Deleted d;
     d.made = u, d.guarded = !c->isNoexcept;     // newExpression's [expr.new]/20 guard, the read's 'G'
-    d.copies = copies;
     std::vector<const Type *> full(1, p_.types_.pointerTo(u));
     full.insert(full.end(), c->params.begin(), c->params.end());
     d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
@@ -8667,8 +8666,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                     slots.push_back(ct);
                     if (p_.destructorOf(ct) != nullptr) slots.push_back(p_.types_.intType()), tempPending.back() = true;
                 }
-                const Copies::const_iterator c = g->second.copies.find(at);
-                if (c == g->second.copies.end()) continue;
+                const Copies::const_iterator c = b->inits.find(at);
+                if (c == b->inits.end() || itself(c->second)) continue;
                 slots.push_back(c->second.second);
                 if (p_.destructorOf(c->second.second) == nullptr) continue;
                 slots.push_back(p_.types_.intType());

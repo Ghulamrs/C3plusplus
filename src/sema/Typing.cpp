@@ -1364,15 +1364,8 @@ bool Typer::convertedTo(syntax::NodeId arm, const Type &c) const {
 bool Typer::argumentCopy(syntax::NodeId id, TypeId cls, std::string &symbol, TypeId &signature, bool &elided) const {
     const std::string &under = binding_.empty() ? lowered_ : binding_;     // a made body's `new T(std::forward<P>(p))`: its move
     const std::map<std::string, Templates::Bound>::const_iterator b = under.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(under);
-    static const std::map<std::uint32_t, Templates::Deleted> none;
-    for (const std::pair<const std::uint32_t, Templates::Deleted> &d : b != p_.tmpl_.bound_.end() ? b->second.deletes : none) {
-        const Templates::Copies::const_iterator c = d.second.copies.find(id.v);
-        if (c == d.second.copies.end() || (cls.valid() && p_.types_.type(cls)->unqualified() != c->second.second)) continue;
-        symbol = p_.lookup_.functions_[c->second.first].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(c->second.first)), elided = false;
-        return true;
-    }
-    static const Templates::Copies no;
-    const Templates::Copies &copies = b != p_.tmpl_.bound_.end() ? b->second.inits : no;     // a member call's class temporary by value (Templates::memberCallOn)
+    static const Templates::Copies no;     // and a member call's class temporary by value (Templates::memberCallOn): Bound::inits
+    const Templates::Copies &copies = b != p_.tmpl_.bound_.end() ? b->second.inits : no;
     const Templates::Copies::const_iterator own = copies.find(id.v);
     if (own != copies.end() && !Templates::itself(own->second) && (!cls.valid() || p_.types_.type(cls)->unqualified() == own->second.second)) {
         symbol = p_.lookup_.functions_[own->second.first].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(own->second.first)), elided = false;
@@ -1389,10 +1382,8 @@ bool Typer::argumentCopy(syntax::NodeId id, TypeId cls, std::string &symbol, Typ
 bool Typer::returnBuilt(syntax::NodeId ret, int &form, std::string &symbol, TypeId &signature) const {
     const std::string &under = binding_.empty() ? lowered_ : binding_;     // R5-f (m8r5f4): a made body's copy, buildReturned's form 4
     if (!under.empty() && p_.tmpl_.bound_.at(under).inits.count(ret.v) != 0 && !Templates::itself(p_.tmpl_.bound_.at(under).inits.at(ret.v))) {
-        const std::pair<std::size_t, const Type *> &r = p_.tmpl_.bound_.at(under).inits.at(ret.v);     // `T *` first, then what it copies from
-        std::vector<const Type *> ps(1, p_.types_.pointerTo(r.second));
-        ps.push_back(p_.lookup_.functions_[r.first].params[0]);
-        return form = 4, symbol = p_.lookup_.functions_[r.first].symbol, signature = TypeTable::id(p_.types_.functionType(p_.types_.get(Kind::Void), ps, false)), true;
+        const std::size_t f = p_.tmpl_.bound_.at(under).inits.at(ret.v).first;     // `T *` first, then what it copies from: as argumentCopy's
+        return form = 4, symbol = p_.lookup_.functions_[f].symbol, signature = TypeTable::id(p_.tmpl_.temporarySignature(f)), true;
     }
     if (!under.empty() && p_.tmpl_.bound_.at(under).inits.count(ret.v) != 0) {     // m8r5k46: Templates::inPlaceReturns
         const syntax::Tree &st = p_.syntaxTree_;     // m8r5k48: `return T(...);` a constructor builds there, form 3, else a call's, form 2

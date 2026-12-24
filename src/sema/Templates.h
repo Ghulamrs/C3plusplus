@@ -378,7 +378,7 @@ public:
     typedef std::map<std::uint32_t, std::pair<std::size_t, const Type *> > Copies;     // a by-value argument's move constructor and class, by its node
     struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor, symbol; int dslot = -1; std::uint32_t operand = 0;
                      bool placed = false, bytes = false, guarded = false, zero = false;
-                     Copies copies; std::size_t defaulted = static_cast<std::size_t>(-1); };
+                     std::size_t defaulted = static_cast<std::size_t>(-1); };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
     void sizesUnder(syntax::NodeId body, const Type *own, Substituted *s);     // fills Substituted::sizes
@@ -749,7 +749,7 @@ public:
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
                    // cx-m87z: how an object of class type is initialised, by node - its constructor and class: an argument by value's
-                   // temporary, a `return e;`'s copy or move (form 4); no constructor, the object itself (itself()): a `return` built in
+                   // temporary (a member call's, a `new`'s), a `return e;`'s copy or move (form 4); no constructor, the object itself (itself()): a `return` built in
                    // the caller's object (forms 1-3, m8r5k46) and the `var` of the local it names ([class.copy]/31).
                    Copies inits;
                    std::vector<std::size_t> shapeUses;     // what substShape itself marked used (an exception object's copy, a temporary's destructor)
