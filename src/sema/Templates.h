@@ -571,6 +571,7 @@ public:
                            const std::vector<std::uint32_t> &inits = std::vector<std::uint32_t>()) const;
     std::map<std::size_t, std::vector<std::uint32_t> > readInits_;     // cx-m87s: by `at`, Parser::blockInits_ of its read
     std::map<std::size_t, std::vector<const Type *> > readBounds_;     // cx-m87u: by `at`, Parser::blockBounds_ of its read
+    std::map<std::size_t, std::vector<EnumFit> > readFits_;     // cx-m87am: by `at`, Parser::blockFits_ of its read
     std::string boundsUnder(syntax::NodeId body, const std::vector<const Type *> &bounds, const std::vector<TemplateParam> &params,
                             const std::vector<const Type *> &binding, const Substituted &s) const;     // each a bound the binding gives; else why not
     std::string valueTyped(syntax::NodeId id, const Type *held, const Type *to, bool operand, std::map<std::uint32_t, const Type *> *types) const;
@@ -801,9 +802,11 @@ public:
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
-    bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out);
+    // `locals`: the body's, by serial, for an initialiser over a const local (cx-m87am); null where the caller holds none
+    bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out,
+                    const std::map<int, syntax::NodeId> *locals = nullptr);
     bool constantWorth(syntax::NodeId e, const Substituted &s, const std::map<int, syntax::NodeId> &locals, int depth, long long *out);
-    std::string casesUnder(syntax::NodeId body, Bound *made);    // each `case` over the parameters, at its value under them
+    std::string casesUnder(syntax::NodeId body, std::size_t at, Bound *made);    // each `case` over the parameters, at its value under them
     bool plainLabel(syntax::NodeId label) const;
     bool staticWaits(syntax::NodeId var) const;
     bool readFolded(syntax::NodeId var) const;

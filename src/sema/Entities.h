@@ -239,6 +239,9 @@ struct EnumConst {
         : name(std::move(name)), value(value), type(type) {}
 };
 
+// A read's local enumerator, EnumConst's `init` and `past`, and the enum-base its value under a binding has to fit, or null (cx-m87am).
+struct EnumFit { std::uint32_t init; long long past; const Type *base; };
+
 // A vptr a constructor or destructor stores (M3b.2): `symbol` + `addend` into the word `at` bytes from `this`,
 // the symbol empty where the value comes from a VTT or the word sits below a virtual base.
 struct VptrStore {

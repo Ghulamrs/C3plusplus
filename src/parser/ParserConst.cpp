@@ -198,7 +198,9 @@ void Parser::applyDefaultedAccess(const std::string &tag, const Type *type) {
 bool Parser::foldedInRead(syntax::NodeId id) const {
     if (!patternBody_ || !id.valid()) return false;
     const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
-    bool found = blockValues_.count(id.v) != 0 || (r != resolutions_.end() && r->second.what == Resolved::StaticMember);
+    const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator own = blockValues_.find(id.v);
+    bool found = r != resolutions_.end() && r->second.what == Resolved::StaticMember;
+    if (own != blockValues_.end()) found = valueWaits(syntax::NodeId(own->second.first)) || foldedInRead(syntax::NodeId(own->second.first));
     for (std::uint32_t c = 0; !found && c < syntaxTree_.node(id).count; c++) found = foldedInRead(syntaxTree_.child(id, c));
     return found;
 }

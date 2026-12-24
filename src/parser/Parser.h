@@ -740,9 +740,12 @@ private:
     const Type *pendingSizeof_ = nullptr;
     std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> > scopedStatics_;     // and its `C<N>::v`, the class and v
     std::set<std::uint32_t> blockConstants_;     // a read's names of a local enumeration's value-dependent enumerator, no class's
-    // cx-m87s: a read's name of an unnamed local enumeration's enumerator, EnumConst's `init` and `past`; and a body's every such `init`
+    // cx-m87s: a read's name of a local enumeration's enumerator, EnumConst's `init` and `past`; and a body's every such `init`
     std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> > blockValues_;
     std::vector<std::uint32_t> blockInits_;
+    // cx-m87am: each enumerator of a body whose value waits and its enum-base must hold ([dcl.enum]/5), Templates::casesUnder's to fit.
+    std::vector<sema::EnumFit> blockFits_;
+    std::pair<std::uint32_t, long long> pendingBlock_;     // `S::a`'s own `init` and `past`, of the enumerator last read
     // cx-m87u: while a block declaration's declarator is read, its bounds are kept as expressions; and every array type so made.
     bool boundsHere_ = false;
     std::vector<const Type *> blockBounds_;
