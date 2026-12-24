@@ -614,6 +614,7 @@ void Parser::checkNarrowing(const Type *to, const Expr &value, std::size_t pos,
         const bool fromUnsigned = !from->isBool() && !from->isSigned(target_);
         long long v = 0;
         if (!constant_.fold(value, &v, pos)) {
+            if (narrowWaits_.count(value.syntax().v) != 0 && valueWaits(value.syntax())) return;     // the binding's constant to fit
             if (to->isFloating())
                 src_.fail(pos, "a value of type " + fromName + " cannot be "
                                "narrowed to " + target + " in a braced "
