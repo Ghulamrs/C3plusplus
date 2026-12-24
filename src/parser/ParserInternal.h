@@ -7,13 +7,12 @@
 
 #include "../Ast.h"
 
-#include <memory>
 #include <string>
 
 // `n` as an expression of type `t`: a node is made and typed in one step.
-template <class N> ExprPtr typedAs(std::unique_ptr<N> n, const Type *t) {
+inline ExprPtr typedAs(ExprPtr n, const Type *t) {
     n->setType(t);
-    return ExprPtr(std::move(n));
+    return n;
 }
 
 // Round `n` up to a multiple of `a`.
