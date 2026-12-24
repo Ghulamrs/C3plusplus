@@ -1448,6 +1448,7 @@ void Parser::registerDestruction(const Declared &d, const std::string &symbol,
     const Type *cls = d.type->unqualified();
     const Signature *dtor = destructorOf(cls);
     if (dtor == nullptr) return;
+    checkDestructorAccess(cls, *dtor, d.pos);
     markUsed(dtor);
     staticGuards_[symbol].registered = true;
     staticGuards_[symbol].helper = helper;
@@ -1535,6 +1536,7 @@ void Parser::dynamicInitialise(Declared &d, const std::string &symbol,
     if (folded != nullptr) {
         const std::unique_ptr<Var> self(Var::global(d.name));
         self->setSymbol(symbol);
+        self->setType(d.type);
         ConstObject value;
         if (d.type->isArray() || !constant_.foldDeclaredObject(steps, *self, &value, d.pos))
             constant_.refuseConstexprClassObject(d.name, d.pos);

@@ -124,6 +124,17 @@ bool Constexpr::foldPointerConstant(const Expr &e, long long *out, std::size_t p
     return true;
 }
 
+// [expr.cond]/4: `c ? a : b` over two lvalues of one type is built `*(c ? &a : &b)`. The object it names where `c` folds,
+// null for any other shape: a parameter's slot has a value and no address (`a > b ? a : b`).
+const Expr *Constexpr::chosenLvalue(const Expr &e, std::size_t pos) const {
+    const Unary *u = dynamic_cast<const Unary *>(&e);
+    const Conditional *c = u != nullptr && u->op() == '*' ? dynamic_cast<const Conditional *>(&u->operand()) : nullptr;
+    long long t = 0;
+    if (c == nullptr || !fold(c->cond(), &t, pos)) return nullptr;
+    const Unary *arm = dynamic_cast<const Unary *>(t != 0 ? &c->thenArm() : &c->elseArm());
+    return arm != nullptr && arm->op() == '&' ? &arm->operand() : nullptr;
+}
+
 bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
     // -check=fold: an ask from outside the fold is folded again from its expression typed on demand, and the two held.
     if (checkFold_ && foldDepth_ == 0) {
@@ -185,6 +196,7 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
         if (!fold(c->left(), &dropped, pos) && !runConstexprEffect(c->left(), pos)) return false;
         return fold(c->right(), out, pos);
     }
+    if (const Expr *arm = chosenLvalue(e, pos)) return fold(*arm, out, pos);
     // **A member of a constant object**, or what a pointer into one reaches.
     if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
         (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {
@@ -864,6 +876,23 @@ bool Constexpr::runConstexpr(const Effect &e, std::size_t pos) const {
     return e.guard == 0 && e.loop < 0 && e.when < 0 && runConstexprEffect(*e.expr, pos);
 }
 
+// [dcl.init]/6: every scalar of the object at `at` zero, a union's by its first member. A pointer to a member, whose null
+// is no zero, is left unset, and the object refused.
+static void zeroLeavesAt(const Type *t, int at, const Target &target, ConstObject *o) {
+    t = t->unqualified();
+    if (t->isArray()) {
+        for (long long i = 0; i < t->length(); i++) zeroLeavesAt(t->pointee(), at + static_cast<int>(i) * t->pointee()->size(target), target, o);
+    } else if (t->isStructOrUnion()) {
+        for (const Member &m : t->members()) {
+            if (!m.name.empty()) zeroLeavesAt(m.type, at + m.offset, target, o);
+            if (t->kind() == Kind::Union) return;
+        }
+    } else if (!t->isMemberPointer()) {
+        (*o)[at] = ConstLeaf();
+        (*o)[at].type = t;
+    }
+}
+
 bool Constexpr::runConstexprEffect(const Expr &e, std::size_t pos) const {
     if (const Comma *c = dynamic_cast<const Comma *>(&e))
         return runConstexprEffect(c->left(), pos) && runConstexprEffect(c->right(), pos);
@@ -903,6 +932,8 @@ bool Constexpr::runConstexprEffect(const Expr &e, std::size_t pos) const {
     int at = 0;
     if (!objectAddress(a->target(), &obj, &at, pos)) return false;
     if (t->isStructOrUnion()) {
+        const Cast *zeros = dynamic_cast<const Cast *>(&a->value());     // `: B()`, zeroed
+        if (zeros != nullptr && dynamic_cast<const Num *>(&zeros->value()) != nullptr) { zeroLeavesAt(t, at, p_.target_, obj.get()); return true; }
         ConstObject value;
         if (!foldObject(a->value(), &value, pos)) return false;
         storeSubObject(*obj, at, t->size(p_.target_), value);
@@ -938,8 +969,28 @@ bool Constexpr::foldDeclaredObject(const std::vector<Effect> &init, const Var &t
     bool ok = true;
     for (const Effect &e : init) ok = ok && runConstexpr(e, pos);
     constexprFrames_.pop_back();
+    ok = ok && everyLeafSet(target.type(), 0, *self.obj);
     if (ok) *out = *self.obj;
     return ok;
+}
+
+// [dcl.constexpr]/9: no scalar of the object is left uninitialised, as a class template's constexpr constructor may leave
+// one ([dcl.constexpr]/6). A union says nothing of its members, so it is not asked.
+bool Constexpr::everyLeafSet(const Type *t, int at, const ConstObject &o) const {
+    t = t->unqualified();
+    if (t->isArray()) {
+        const int w = t->pointee()->size(p_.target_);
+        for (long long i = 0; i < t->length(); i++)
+            if (!everyLeafSet(t->pointee(), at + static_cast<int>(i) * w, o)) return false;
+        return true;
+    }
+    if (!t->isStructOrUnion()) return o.count(at) != 0;
+    if (t->kind() == Kind::Union) return true;
+    for (const Member &m : t->members()) {
+        if (m.anonUnion != nullptr || m.inVirtualBase != nullptr || m.name.empty()) continue;
+        if (!everyLeafSet(m.type, at + m.offset, o)) return false;
+    }
+    return true;
 }
 
 // An aggregate's braced list, leaf by leaf, as flattenInit lays it down.
@@ -1050,6 +1101,7 @@ bool Constexpr::foldDouble(const Expr &e, const Target &target, long double *out
             if (sc->dknown) { *out = sc->dvalue; return true; }
         return false;
     }
+    if (const Expr *arm = chosenLvalue(e, 0)) return foldDouble(*arm, target, out, past53, x87Rounded);
     // A member of a constant object, as fold() reads one.
     if (dynamic_cast<const MemberAccess *>(&e) != nullptr ||
         (dynamic_cast<const Unary *>(&e) != nullptr && static_cast<const Unary &>(e).op() == '*')) {

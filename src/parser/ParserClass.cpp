@@ -2089,6 +2089,7 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
             src_.fail(d.pos, "'" + d.qualifier + "::" + d.name + "' is defined "
                              "twice");
 
+    staticDestructorAccess(s->type, d.pos);
     // **A static member of class type is built before main** - [basic.start.init]
     // - in the init function, under a guard where the class is a specialization
     // so a second translation unit's copy does not build it twice.
@@ -2181,6 +2182,8 @@ void Parser::defineStaticMember(Declared &d, Program &program, bool threadLocal,
         in.value->setType(s->type->unqualified());
         flattenInit(s->type, in, 0, pieces);
         hasInit = true;
+    } else {
+        requireConstInitialised(s->type, d.qualifier + "::" + d.name, d.pos);     // [dcl.init]/7: `const Q C::m;`
     }
     if (tokens) expect(";");
 

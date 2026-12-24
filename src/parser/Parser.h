@@ -1760,6 +1760,7 @@ private:
     void checkNotLooser(const VSlot &s, bool noThrow, const std::string &cls, const std::string &name, std::size_t pos) const;     // [except.spec]/5
     void checkNoStaticOverride(const std::string &cls, const std::string &name, const std::vector<const Type *> &params, std::size_t pos) const;
     void checkDestructorAccess(const Type *cls, const Signature &dtor, std::size_t pos) const;
+    void staticDestructorAccess(const Type *t, std::size_t pos) const;
     void checkNotFinal(const VSlot &s, const std::string &cls, const std::string &name,
                        std::size_t pos) const;
     // The entry a pure virtual's slot holds: the runtime routine that reports

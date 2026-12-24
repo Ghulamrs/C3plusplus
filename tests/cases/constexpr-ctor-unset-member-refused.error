@@ -1,0 +1,1 @@
+a constexpr constructor that does not initialise 'b'

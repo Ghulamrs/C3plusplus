@@ -14,6 +14,7 @@
 // [dcl.constexpr]/9: a local object of class type is folded from the steps that build it at run time.
 void Parser::foldLocalObject(const Declared &d, int off, const std::vector<Effect> &steps) {
     const std::unique_ptr<Var> self(Var::local(d.name, off));
+    self->setType(d.type);
     ConstObject value;
     if (!constant_.foldDeclaredObject(steps, *self, &value, d.pos)) constant_.refuseConstexprClassObject(d.name, d.pos);
     constant_.constObjects_[constant_.constObjectKey(*self)] = value;

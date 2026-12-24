@@ -455,6 +455,9 @@ private:
     bool constApartClasses(sema::TypedId id) const;
     bool memberFunctionAgainstNull(sema::TypedId p, sema::TypedId null) const;
     Val codeWord(sema::TypedId p);
+    Val tested(sema::TypedId id);
+    bool nullMemberFunction(sema::TypedId id, const Type &t) const;
+    Val zeroMemberFunction(const Type &t);
     Val memberObject(sema::TypedId o);
     std::string temporaryDestructor(const Type &c);
     bool destroyedResultClass(const Type &t) const;

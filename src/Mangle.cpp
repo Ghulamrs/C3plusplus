@@ -1255,9 +1255,9 @@ public:
         }
         if (a.isType) {
             // **A top-level const on a type argument is spelled `$$CB`**, and only
-            // where the thing under it is not a pointer. Without it the const was
+            // where the thing under it is no pointer, to a member either (`??$tt@Q8S@@EBAHXZ@@`, measured). Without it the const was
             // dropped and `W<const int>` shared one symbol with `W<int>`.
-            if (a.type->unqualified() != a.type && !a.type->isPointer()) {
+            if (a.type->unqualified() != a.type && !a.type->isPointer() && !a.type->isMemberPointer() && !a.type->isMemberFunctionPointer()) {
                 out += "$$CB";
                 type(a.type->unqualified());
                 return;
@@ -1312,7 +1312,8 @@ public:
             return;
         }
         const std::size_t at = out.size();
-        type(u);
+        // A member pointer writes its own const, cl's `?heldd@@3QEQS@@HEQ1@` and `?held@@3Q8S@@EBAHXZEQ1@`.
+        type(u->isMemberPointer() || u->isMemberFunctionPointer() ? t : u);
         // A const pointer object is `Q` where a plain one is `P`, measured: cl's `?cp@@3QEADEA`.
         if (u->isPointer() && t->isConst() && at < out.size() && out[at] == 'P') out[at] = 'Q';
         // **A member pointer's storage class repeats the class**, `EQ<class>@`
@@ -1321,7 +1322,7 @@ public:
         if (u->isMemberPointer() || u->isMemberFunctionPointer()) {
             const Type *cls = u->enclosing();
             out += 'E';
-            out += t->isConst() ? 'R' : 'Q';
+            out += u->isMemberPointer() && u->pointee()->isConst() ? 'R' : 'Q';     // the member's const: `?pc@@3PERS@@HER1@`
             scopeOf(cls, cls->tag());
             return;
         }
@@ -1443,7 +1444,8 @@ private:
         // where a pointer's A does, the class between it and the type.
         if (t->isMemberPointer()) {
             const Type *plain = t->unqualified();
-            out += "PEQ";
+            out += qualifiedItself(t) ? "QE" : "PE";     // `?tq@@YAXPEBQEQS@@H@Z`, and `?tpc@@YAXPERS@@H@Z` to a const member
+            out += plain->pointee()->isConst() ? 'R' : 'Q';
             scopeOf(plain->enclosing(), plain->enclosing()->tag());
             type(plain->pointee());
             return;

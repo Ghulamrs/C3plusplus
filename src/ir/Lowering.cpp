@@ -685,6 +685,7 @@ void Lowering::classLocal(sema::TypedId var, ValueId slot, const Type &t) {
         return;
     case 1: {
         if (v.count != 1) outside("a class local initialised by " + std::to_string(v.count) + " values");
+        if (nullMemberFunction(child(var, 0), t)) { zeroBlock(slot, size); return; }     // `int (S::*p)() = 0;`
         if (convertedLocal(var, *t.unqualified(), slot, false)) return;     // built in its slot by a conversion function
         // A call's plain class result, in the slot it came back into: its bytes are the local's ([class.copy]/12).
         if (!objectNode(child(var, 0)) && classResult(child(var, 0)) && !t.unqualified()->nonTrivialCopy()) {
@@ -2312,6 +2313,9 @@ bool Lowering::objectNode(sema::TypedId id) const {
     // [expr.ass]/1: an assignment's value is its left object, which a plain class's copy assignment hands back.
     if (k == syntax::Kind::Assign) return text(id) == "=" && tree_.node(id).type != nullptr && plainClass(*tree_.node(id).type);
     if (k != syntax::Kind::Conditional || count(id) != 3) return false;
+    const TypeId meet = conditionalClass(id);     // `k ? &S::h : 0`
+    if (meet.valid() && nullMemberFunction(child(id, 1), T(meet))) return objectNode(child(id, 2));
+    if (meet.valid() && nullMemberFunction(child(id, 2), T(meet))) return objectNode(child(id, 1));
     const TypeId x = TypeTable::id(tree_.node(child(id, 1)).type), y = TypeTable::id(tree_.node(child(id, 2)).type);
     return x.valid() && y.valid() && T(x).unqualified() == T(y).unqualified() && plainClass(T(x)) &&
            objectNode(child(id, 1)) && objectNode(child(id, 2));
@@ -2340,7 +2344,7 @@ bool Lowering::classConditionalNode(sema::TypedId id) const {
     if (syn(id).kind != syntax::Kind::Conditional || count(id) != 3 || isLvalueNode(id)) return false;
     const TypeId c = conditionalClass(id);
     for (std::uint32_t arm = 1; c.valid() && arm <= 2; arm++)
-        if (!convertedArm(child(id, arm), T(c)) && !classObjectNode(child(id, arm))) return false;
+        if (!convertedArm(child(id, arm), T(c)) && !nullMemberFunction(child(id, arm), T(c)) && !classObjectNode(child(id, arm))) return false;
     return c.valid();
 }
 
@@ -2359,13 +2363,14 @@ TypeId Lowering::conditionalClass(sema::TypedId id) const {
     const TypeId xi = TypeTable::id(tree_.node(child(id, 1)).type), yi = TypeTable::id(tree_.node(child(id, 2)).type);
     if (!xi.valid() || !yi.valid()) return TypeId();
     const Type &x = *T(xi).unqualified(), &y = *T(yi).unqualified();
-    if (x.isStructOrUnion() && (&x == &y || convertedArm(child(id, 2), x))) return tid(x);
-    return y.isStructOrUnion() && convertedArm(child(id, 1), y) ? tid(y) : TypeId();
+    if (x.isStructOrUnion() && (&x == &y || convertedArm(child(id, 2), x) || nullMemberFunction(child(id, 2), x))) return tid(x);
+    return y.isStructOrUnion() && (convertedArm(child(id, 1), y) || nullMemberFunction(child(id, 1), y)) ? tid(y) : TypeId();
 }
 
 // The result is a prvalue: an lvalue arm is copied into a temporary of the frame by the constructor the parser chose
 // (buildInto), or as its bytes, destroyed with the full expression; any other arm's object is the result's.
 Lowering::Val Lowering::conditionalArm(sema::TypedId arm, const Type &cls) {
+    if (nullMemberFunction(arm, cls)) return zeroMemberFunction(cls);
     ValueId made;
     std::vector<ValueId> *const kept = armSlots_;
     sema::TypedId bare = arm;
@@ -2420,7 +2425,7 @@ Lowering::Val Lowering::memberObject(sema::TypedId o) {
 Lowering::Val Lowering::conditionalObject(sema::TypedId id) {
     std::vector<ValueId> *const kept = armSlots_;
     armSlots_ = nullptr;
-    const Val c = truth(expr(child(id, 0)));
+    const Val c = truth(tested(child(id, 0)));
     armSlots_ = kept;
     const BlockId a = newBlock(), b = newBlock(), merge = newBlock();
     condbr(c.v, a, b);
@@ -3244,7 +3249,7 @@ void Lowering::stmt(sema::TypedId id) {
         br(cond);
         place(cond);
         openFull();
-        const Val c = truth(expr(child(id, 1)));
+        const Val c = truth(tested(child(id, 1)));
         closeFull();
         condbr(c.v, body, exit);
         place(exit);
@@ -3468,8 +3473,9 @@ void Lowering::returnStmt(sema::TypedId id) {
     if (copiedReturn(rt)) { returnCopied(id, child(id, 0)); return; }
     if (rt.isStructOrUnion() && !plainClass(rt)) { returnConstructed(child(id, 0)); return; }
     if (rt.isStructOrUnion()) {
-        if (!objectNode(child(id, 0))) outside("a class returned from what is not an object");
-        Val a = object(child(id, 0));
+        const bool null = nullMemberFunction(child(id, 0), rt);     // `return 0;`
+        if (!null && !objectNode(child(id, 0))) outside("a class returned from what is not an object");
+        Val a = null ? zeroMemberFunction(rt) : object(child(id, 0));
         if (T(a.type).isStructOrUnion() && T(a.type).unqualified() != &rt) a = baseSubobject(a, rt, "a class returned from another type");
         if (T(a.type).unqualified() != &rt) outside("a class returned from another type");
         if (!live_.empty()) {
@@ -3751,7 +3757,7 @@ void Lowering::returnCopied(sema::TypedId id, sema::TypedId value) {
 Lowering::Val Lowering::condition(sema::TypedId id) {
     if (syn(id).kind != syntax::Kind::DeclStmt) {
         openFull();
-        const Val c = truth(expr(id));
+        const Val c = truth(tested(id));
         closeFull();
         return c;
     }
@@ -4591,7 +4597,7 @@ Lowering::Val Lowering::lvalue(sema::TypedId id) {
     }
     case syntax::Kind::Conditional: {
         if (!isLvalueNode(id)) outside("a conditional that is no lvalue");
-        const Val c = truth(expr(child(id, 0)));
+        const Val c = truth(tested(child(id, 0)));
         const BlockId a = newBlock(), b = newBlock(), merge = newBlock();
         condbr(c.v, a, b);
         place(a);
@@ -5264,7 +5270,7 @@ Lowering::Val Lowering::unary(sema::TypedId id) {
     }
     ValueId where;
     if (op == "++" || op == "--") return step(o, op == "++", true, where);
-    const Val a = decay(expr(o));
+    const Val a = op == "!" ? tested(o) : decay(expr(o));
     const Type &t = T(a.type);
     if (op == "*") {
         if (t.isPointer() && t.pointee()->isFunction()) return a;      // the function it designates, read as its pointer again
@@ -5419,7 +5425,7 @@ Lowering::Val Lowering::convert(Val v, TypeId to, bool cast) {
 Lowering::Val Lowering::exprTo(sema::TypedId id, TypeId to) {
     if ((T(to).isPointer() || T(to).isNullPtr()) && isNullConstant(id)) return Val(result(add(Op::Null, to, std::vector<ValueId>())), to);
     if (T(to).isMemberPointer() && isNullConstant(id)) return Val(nullMemberPointer(to), to);
-    return convert(decay(expr(id)), to);
+    return convert(T(to).isBool() ? tested(id) : decay(expr(id)), to);
 }
 
 Lowering::Val Lowering::promote(Val v) {
@@ -5591,14 +5597,14 @@ Lowering::Val Lowering::binary(const std::string &op, sema::TypedId l, sema::Typ
 // `a && b` and `a || b`: the second operand in a block of its own, the answer a bool parameter of the merge.
 Lowering::Val Lowering::logical(bool isAnd, sema::TypedId l, sema::TypedId r) {
     const TypeId boolT = tid(*types_.get(Kind::Bool));
-    const Val a = truth(decay(expr(l)));
+    const Val a = truth(tested(l));
     const BlockId rhs = newBlock(), merge = newBlock();
     // The merge's parameter: the short-circuit value from here, the second operand's truth from the other block.
     const std::vector<ValueId> decided(1, iconst(boolT, isAnd ? 0 : 1));
     if (isAnd) condbr(a.v, rhs, merge, std::vector<ValueId>(), decided); else condbr(a.v, merge, rhs, decided);
     place(rhs);
     skippable_++;
-    const Val b = truth(decay(expr(r)));
+    const Val b = truth(tested(r));
     skippable_--;
     br(merge, std::vector<ValueId>(1, b.v));
     place(merge);
@@ -5616,7 +5622,7 @@ Lowering::Val Lowering::conditional(sema::TypedId id) {
         if (!scalar(t)) outside("a conditional of lvalues of type '" + t.describe() + "'");
         return readOf(a.v, a.type);
     }
-    const Val c = truth(expr(child(id, 0)));
+    const Val c = truth(tested(child(id, 0)));
     const BlockId a = newBlock(), b = newBlock(), merge = newBlock();
     condbr(c.v, a, b);
     // The arms are typed first, which the parser does too: the result type decides what each arm converts to.
@@ -5642,6 +5648,10 @@ Lowering::Val Lowering::conditional(sema::TypedId id) {
         t = tid(tx);
     } else if (ty.isPointer() && (tx.isNullPtr() || isNullConstant(child(id, 1)))) {
         t = tid(ty);
+    } else if (tx.isMemberPointer() && isNullConstant(child(id, 2))) {
+        t = tid(*tx.unqualified());
+    } else if (ty.isMemberPointer() && isNullConstant(child(id, 1))) {
+        t = tid(*ty.unqualified());
     } else if (tx.isPointer() && ty.isPointer() && compositePointer(id, tx, ty)) {
         t = tid(*tree_.node(id).type);
     } else {
@@ -6176,12 +6186,30 @@ Lowering::Val Lowering::memberFunctionPair(sema::TypedId id) {
 bool Lowering::memberFunctionAgainstNull(sema::TypedId p, sema::TypedId null) const {
     const sema::TypedNode &n = tree_.node(p);
     return n.type != nullptr && n.type->unqualified()->isMemberFunctionPointer() &&
-           n.type->unqualified()->findMember("$fn") != nullptr && objectNode(p) && isNullConstant(null);
+           n.type->unqualified()->findMember("$fn") != nullptr && classObjectNode(p) && isNullConstant(null);
+}
+
+// [conv.mem]/1: a null pointer constant where a pointer to a member function `t` is wanted, whose null is zero bytes.
+bool Lowering::nullMemberFunction(sema::TypedId id, const Type &t) const {
+    return t.unqualified()->isMemberFunctionPointer() && t.unqualified()->findMember("$vbi") == nullptr && isNullConstant(id);
+}
+
+Lowering::Val Lowering::zeroMemberFunction(const Type &t) {
+    const ValueId made = entryAlloca(tid(*t.unqualified()), "$tmp");
+    zeroBlock(made, t.size(target_));
+    return Val(made, tid(*t.unqualified()));
+}
+
+// What a condition tests, [conv.bool]: a pointer to a member function's code word, any other expression's value.
+Lowering::Val Lowering::tested(sema::TypedId id) {
+    const Type *t = tree_.node(id).type;
+    const bool pair = t != nullptr && t->unqualified()->isMemberFunctionPointer() && t->unqualified()->findMember("$fn") != nullptr;
+    return pair && classObjectNode(id) ? codeWord(id) : decay(expr(id));
 }
 
 // Its code word read: the function's address, Itanium's 1 + a vtable offset, or null for the null member pointer.
 Lowering::Val Lowering::codeWord(sema::TypedId p) {
-    const Val pair = object(p);
+    const Val pair = classObject(p);
     const Member code = *T(pair.type).unqualified()->findMember("$fn");
     const InstId g = add(Op::Gep, tid(*types_.pointerTo(code.type)), std::vector<ValueId>(1, pair.v));
     at(g).k = code.offset;
@@ -6518,10 +6546,8 @@ void Lowering::argumentList(const Type &ft, std::size_t skip, bool variadic, con
                 continue;
             }
             // [conv.mem]/1: a null pointer constant, `= nullptr` as a default, is a pointer to member function's zero bytes.
-            if (p.isMemberFunctionPointer() && p.unqualified()->findMember("$vbi") == nullptr && isNullConstant(an)) {
-                made = entryAlloca(tid(*p.unqualified()), "$tmp");
-                zeroBlock(made, p.size(target_));
-                ops.push_back(result(add(Op::Bitcast, tid(*types_.pointerTo(p.unqualified())), std::vector<ValueId>(1, made))));
+            if (nullMemberFunction(an, p)) {
+                ops.push_back(result(add(Op::Bitcast, tid(*types_.pointerTo(p.unqualified())), std::vector<ValueId>(1, zeroMemberFunction(p).v))));
                 continue;
             }
             if (!classObjectNode(an) && !closureNode(an)) outside("a class argument that is not an object");
