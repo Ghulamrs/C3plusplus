@@ -9782,6 +9782,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
     const Type *const cls = p_.lookup_.findTypedef(body.tag);
     // the class read: an ordinary class's member template was read in the class itself
     const Type *const read = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : cls;
+    if (cls != nullptr && body.key == Parser::destructorKey(body.tag)) return basesDestroyed(body.tag, cls, symbol, out);
     if (cls == nullptr || body.key != Parser::constructorKey(body.tag)) return std::string();
     const syntax::Tree &st = p_.syntaxTree_;
     const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
@@ -9878,11 +9879,33 @@ std::string Templates::basesBuilt(const std::string &tag, const Type *cls, const
         if (guardOwed(base, read != nullptr && q < read->bases().size() ? read->bases()[q].type : nullptr)) guards->push_back(d->symbol);
         if (pads != nullptr) pads->push_back(d->symbol);
     }
-    if (!cls->hasVptr() || p_.vptrStores_.count(symbol) != 0) return std::string();
+    if (cls->hasVptr()) vptrsStored(tag, cls, symbol);
+    return std::string();
+}
+
+// [class.dtor]/8: a destructor's own vptrs, and each base by its D2 after the members - recorded as the replay's assemble does.
+std::string Templates::basesDestroyed(const std::string &tag, const Type *cls, const std::string &symbol, Built *out) {
+    if (cls->hasVirtualBase()) return "a destructor of a class with a virtual base, which the replay splits";
+    for (const Type::BaseSpec &b : cls->bases()) {
+        const Signature *const d = p_.destructorOf(b.type);
+        if (d == nullptr) continue;
+        if (d->access == Access::Private || d->deleted) return "a destructor of a class whose base's is private or deleted";
+        p_.noteChosen(d->symbol);     // the replay's markUsed
+        std::string dtor = d->symbol;
+        if (!p_.target_.microsoftNames()) itaniumDestructorName(b.type->tag(), b.type, false, &dtor);
+        const std::vector<const Type *> self(1, p_.types_.pointerTo(b.type));
+        out->push_back(std::make_pair(symbol + "|~" + b.type->tag() + "|0", BuiltBy{ dtor, p_.types_.functionType(p_.types_.get(Kind::Void), self, false), false, false }));
+    }
+    if (cls->hasVptr()) vptrsStored(tag, cls, symbol);
+    return std::string();
+}
+
+// [class.cdtor]/4: the vptrs a constructor or destructor `symbol` of class `tag` stores, recorded for the lowering.
+void Templates::vptrsStored(const std::string &tag, const Type *cls, const std::string &symbol) {
+    if (p_.vptrStores_.count(symbol) != 0) return;
     std::vector<sema::VptrStore> stores;
     p_.classes_.storeVptrs(tag, cls, 0, &stores);     // its Ast steps unused: the lowering reads the stores
     p_.vptrStores_[symbol] = stores;
-    return std::string();
 }
 
 // Whether class `d` has `b` among its bases, at any depth.
@@ -12766,10 +12789,8 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     if (!read->isStructOrUnion() || !read->isComplete()) return "replayed: the read made no complete class";
     for (const Type::BaseSpec &b : read->bases()) {     // one the read laid as the program's own class, by kind for the census
         const bool over = overParameters(b.type->tag()) || readIds_.count(b.type) != 0;     // slice 3o: one over them, mapped below
-        const bool first = &b == &read->bases()[0] && b.written == 0 && b.type->polymorphic() && !b.type->hasVirtualBase();     // 3v: its table seeded
-        if (b.isVirtual || !b.direct || (!over && !first && (b.type->polymorphic() || b.type->hasVirtualBase())))
-            return std::string("replayed: a base: ") + (over ? "a class template-id over its parameters" : b.type->polymorphic() ?
-                   "a polymorphic class" : "a virtual base");
+        if (b.isVirtual || !b.direct || (!over && b.type->hasVirtualBase()))
+            return std::string("replayed: a base: ") + (over ? "a class template-id over its parameters" : "a virtual base");
     }
     const std::map<const Type *, std::vector<Parser::BaseToLay> >::const_iterator keptBases = p_.readBases_.find(read);
     if (read->dependentBase() && (keptBases == p_.readBases_.end() || !read->bases().empty()))
@@ -12779,21 +12800,18 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             return "replayed: a base named through a parameter, which the read laid out as nothing";
     for (const MemberRecord &m : orderOf(start))     // the read skipped each; 3R-k: from the record, not the tokens
         if (read->dependentBase() && m.usingWritten) return "replayed: a using-declaration beside a base over its parameters";
-    if (read->hasVptr()) {     // slice 3v: a polymorphic first base's table, each read virtual an override in a slot of it
+    if (read->hasVptr()) {     // slices 3v, 3w, cx-m87ae: its primary base's slots, then its own, as the read's table holds them
         const std::map<std::string, std::vector<VSlot> > &tables = p_.classes_.vtables_;
-        const std::map<std::string, std::vector<VSlot> >::const_iterator mine = tables.find(readTag),
-            theirs = read->bases().empty() || !read->bases()[0].type->polymorphic() ? tables.end() : tables.find(read->bases()[0].type->tag());
-        const bool table = read->bases().empty();     // slice 3w: a table of its own, which membersFromRead seeds from the read's
-        if (read->hasVirtualBase() || self == readMembers_.end() || mine == tables.end() ||
-            (!table && (theirs == tables.end() || mine->second.size() != theirs->second.size())))
+        const Type *const primary = tableBase(read->bases());
+        if (read->hasVirtualBase() || self == readMembers_.end() || tables.count(readTag) == 0 ||
+            (primary != nullptr && (tables.count(primary->tag()) == 0 || tables.at(readTag).size() < tables.at(primary->tag()).size())))
             return "replayed: a virtual function";
-        for (std::size_t i = 0; !table && i < mine->second.size(); i++)
-            if (mine->second[i].pure && !theirs->second[i].pure) return "replayed: a virtual function";
         for (const Signature &f : self->second.second) {     // one the binding may make an override, which the read did not
-            if (table) break;
-            if (!f.implicit && f.name[0] == '~') return "replayed: a written destructor beside a polymorphic base";
-            for (const VSlot &v : theirs->second)
-                if (!f.isVirtual && !f.implicit && v.name == f.name) return "replayed: a member function a base's virtual of its name may take";
+            bool open = overParameterTypes(f.returns);
+            for (const Type *q : f.params) open = open || overParameterTypes(q);
+            for (const Type::BaseSpec &b : read->bases())
+                if (open && !f.implicit && !virtualsNamed(b.type, f.name).empty())
+                    return "replayed: a member function a base's virtual of its name may take";
         }
     }
     for (std::size_t q = 0; q < binding.size() && q < params.size(); q++) {
@@ -12851,6 +12869,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             return "replayed: a base over its parameters: a final, incomplete or union class, or one of a virtual base";
         const std::string table = real != nullptr && real->polymorphic() ? tableWhy(start, read, real, *s) : std::string();
         if (!table.empty()) return table;
+        if (real != nullptr && u->polymorphic() && !real->polymorphic()) return "replayed: a virtual function";     // the read's slots are not its
         if (real != nullptr) s->from.push_back(u), s->to.push_back(real);
         else if (wanted != nullptr && earlyArgs(*s, u, read, &name, &args, false, wanted, true, true))
             wanted->insert(wanted->begin() + static_cast<std::ptrdiff_t>(baseIds++), u);
@@ -13016,11 +13035,6 @@ std::string Templates::tableWhy(std::size_t start, const Type *read, const Type 
     if (read->hasVptr() || !read->bases().empty() || kept == p_.readBases_.end() || kept->second.size() != 1 || own == readMembers_.end())
         return no + "beside another base or a virtual function written";
     if (!base->bases().empty() || table == p_.classes_.vtables_.end() || table->second.empty()) return no + "one with bases of its own";
-    const auto open = [&](const Type *t) {     // a type the binding leaves the read's
-        while (t != nullptr && (t->isPointer() || t->isReference() || t->isArray())) t = t->isReference() ? t->referent() : t->pointee();
-        return t == nullptr || p_.dependentType(t) || readIds_.count(t->unqualified()) != 0 ||
-               (t->unqualified()->isStructOrUnion() && overParameters(t->unqualified()->tag()));
-    };
     for (const Signature &a : own->second.second) {
         if (a.implicit) continue;
         if (a.name[0] == '~') return no + "beside a written destructor";
@@ -13029,8 +13043,8 @@ std::string Templates::tableWhy(std::size_t start, const Type *read, const Type 
             if (v.name != name) continue;
             const std::vector<const Type *> params = substitute(s, a.params).types;
             const Type *returns = substitute(s, a.returns).type;
-            bool unknown = open(returns);
-            for (const Type *q : params) unknown = unknown || open(q);
+            bool unknown = overParameterTypes(returns);
+            for (const Type *q : params) unknown = unknown || overParameterTypes(q);
             if (unknown || a.isStaticMember || v.isFinal || a.refThis != RefQual::None || v.refThis != RefQual::None ||
                 (p_.classes_.overrides(v, name, params, a.constThis, a.refThis) && (returns != v.returns || (v.noThrow && !a.isNoexcept))))
                 return no + "beside a member of a virtual's name whose override the replay judges";
@@ -13047,12 +13061,33 @@ std::size_t Templates::overriddenBy(const Signature &f, const Type *base) const 
     return Parser::PendingBody::npos();
 }
 
-// The base whose table a class made from `read` takes where the read, its base over the parameters, laid none; else null.
-const Type *Templates::tableBase(const Type *read, const std::vector<Type::BaseSpec> &bases) {
-    return read->dependentBase() && !bases.empty() && bases[0].type->polymorphic() ? bases[0].type : nullptr;
+// The base whose table a class of `bases` (none virtual) continues, Itanium's primary base: the first polymorphic one; else null.
+const Type *Templates::tableBase(const std::vector<Type::BaseSpec> &bases) {
+    for (const Type::BaseSpec &b : bases) if (b.type->polymorphic()) return b.type;
+    return nullptr;
 }
 
-// The made class's bases, laid by layBases as the parser lays them (classShape's: non-virtual, direct, a vptr only the first's):
+// The virtuals called `name` ("~" for a destructor) in the tables of `base` and of its bases, at any depth.
+std::vector<const VSlot *> Templates::virtualsNamed(const Type *base, const std::string &name) const {
+    std::vector<const VSlot *> out;
+    std::vector<const Type *> work(1, base);
+    for (std::size_t k = 0; k < work.size(); k++) {
+        const std::map<std::string, std::vector<VSlot> >::const_iterator t = p_.classes_.vtables_.find(work[k]->tag());
+        for (std::size_t i = 0; t != p_.classes_.vtables_.end() && i < t->second.size(); i++)
+            if (t->second[i].name == name) out.push_back(&t->second[i]);
+        for (const Type::BaseSpec &b : work[k]->bases()) work.push_back(b.type);
+    }
+    return out;
+}
+
+// A type over the parameters still, or of a class the read named over them.
+bool Templates::overParameterTypes(const Type *t) const {
+    while (t != nullptr && (t->isPointer() || t->isReference() || t->isArray())) t = t->isReference() ? t->referent() : t->pointee();
+    return t == nullptr || p_.dependentType(t) || readIds_.count(t->unqualified()) != 0 ||
+           (t->unqualified()->isStructOrUnion() && overParameters(t->unqualified()->tag()));
+}
+
+// The made class's bases, laid by layBases as the parser lays them (classShape's: non-virtual, direct):
 // the read's, or (slice 3j) each base over the parameters the read kept (Parser::readBases_) under `s`; `seed` takes its table.
 std::vector<Type::BaseSpec> Templates::basesUnder(const Type *read, const Substituted &s, BasesLaid *bases, const std::string &seed) const {
     std::vector<Type::BaseSpec> out = read->bases();
@@ -13061,18 +13096,27 @@ std::vector<Type::BaseSpec> Templates::basesUnder(const Type *read, const Substi
     for (const Type::BaseSpec &b : out) order.push_back(Parser::BaseToLay{ substitute(s, b.type).type, b.access, static_cast<std::size_t>(b.written) });
     for (std::size_t q = 0; out.empty() && read->dependentBase() && over != p_.readBases_.end() && q < over->second.size(); q++)
         order.push_back(Parser::BaseToLay{ substitute(s, over->second[q].type).type, over->second[q].access, over->second[q].written });
-    p_.layBases(order, nullptr, 0, seed, "struct", 0, bases);
-    for (std::size_t q = 0; q < out.size(); q++) out[q].type = order[q].type, out[q].offset = bases->at[q];     // slice 3o: one over them
-    for (std::size_t q = out.empty() ? 0 : order.size(); q < order.size(); q++)
-        out.push_back(Type::BaseSpec(order[q].type, bases->at[q], order[q].access, false, true, static_cast<int>(order[q].written)));
+    out.clear();
+    for (const Parser::BaseToLay &b : order) out.push_back(Type::BaseSpec(b.type, 0, b.access, false, true, static_cast<int>(b.written)));
+    std::size_t first = 0;     // Itanium's primary base is laid first, wherever it was written
+    while (!p_.target_.microsoftNames() && first < order.size() && order[first].type != tableBase(out)) first++;
+    if (first < order.size()) {
+        const Parser::BaseToLay primary = order[first];
+        order.erase(order.begin() + static_cast<std::ptrdiff_t>(first));
+        order.insert(order.begin(), primary);
+    } else first = 0;
+    p_.layBases(order, p_.target_.microsoftNames() ? nullptr : tableBase(out), 0, seed, "struct", 0, bases);
+    for (std::size_t q = 0; q < out.size(); q++) out[q].offset = bases->at[q == first ? 0 : q < first ? q + 1 : q];
     return out;
 }
 
 // The read class's data members under `s`, laid as the parser lays a class of no bit-field: its bases by layBases,
 // the parser's own path, then its own members from that cursor, past an empty subobject of their type on Itanium.
-void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const {
+// What it returns: how far its own vptr moves its bases, which the class tail shifts with the members.
+int Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const {
     Parser::BasesLaid bases;
-    basesUnder(read, s, &bases);
+    const Type *const primary = tableBase(basesUnder(read, s, &bases));
+    int shift = 0;
     long long cursor = (bases.bitCursor + 7) / 8;
     int widest = bases.widest;
     std::size_t own = 0;     // the read's members of its own bases (a kept base over the parameters: none)
@@ -13106,9 +13150,10 @@ void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOu
         laid->members.back().type = t;
         laid->members.back().offset = static_cast<int>(at);
     }
-    if (read->polymorphic() && read->bases().empty()) {     // slice 3w: its own vptr in front, shifted as the class tail shifts
+    if (read->polymorphic() && primary == nullptr) {     // slice 3w: its own vptr in front, shifted as the class tail shifts
         const bool ms = p_.target_.microsoftNames();
-        const int vptr = ms ? 8 : p_.pointerBytes(), shift = ms ? 8 : alignTo(vptr, widest);
+        const int vptr = ms ? 8 : p_.pointerBytes();
+        shift = ms ? 8 : alignTo(vptr, widest);
         for (Member &m : laid->members) m.offset += shift;
         cursor += shift, widest = std::max(widest, vptr);
     }
@@ -13116,6 +13161,7 @@ void Templates::laidFromRead(const Type *read, const Substituted &s, ClassLaidOu
     laid->size = alignTo(static_cast<int>(std::max(cursor, bases.sizeFloor)), widest);
     laid->align = widest;
     if (laid->members.empty() && cursor == 0 && bases.sizeFloor == 0) laid->size = 1, laid->align = 1;
+    return shift;
 }
 
 static bool nestedAt(const std::vector<std::pair<std::size_t, std::size_t> > &nested, std::size_t t, bool within = false);
@@ -13175,9 +13221,9 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     }
     Parser::BasesLaid laidBases;
     for (const Type::BaseSpec &b : basesUnder(read, s, &laidBases, tag)) type->addBase(b.type, b.offset, b.access, b.isVirtual, b.direct, b.written);
-    const Type *const table = tableBase(read, type->bases());     // cx-m87v: one over the parameters, polymorphic under the binding
+    const Type *const table = tableBase(type->bases());     // cx-m87v: one over the parameters too, polymorphic under the binding
     if (read->polymorphic() || table != nullptr) type->setPolymorphic(true);     // slice 3v: a polymorphic base's, as the parser's class tail says,
-    type->setPrimaryBase(table != nullptr && !p_.target_.microsoftNames() ? table : read->primaryBase());     // and Itanium's primary base
+    type->setPrimaryBase(p_.target_.microsoftNames() ? nullptr : table);         // and Itanium's primary base
     p_.lookup_.declareTypeName(p_.tagKey(kind == Kind::Union ? "union" : "struct", tag), type);
     declareAhead(start, tag, type);
     Substituted own = s;     // a pointer to the class itself, or a typedef of it, is one to the class being made
@@ -13190,7 +13236,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     Substituted laidAs = s;     // slice 3r: its named member enumerations declared now
     readStands(start, type, &laidAs);
     ClassLaidOut laid;
-    laidFromRead(read, laidAs, &laid);
+    type->shiftBaseOffsets(laidFromRead(read, laidAs, &laid));
     std::vector<const Type *> outerClasses;
     outerClasses.swap(p_.classStack_);
     const Type *outerCurrent = p_.currentClass_;
@@ -13700,10 +13746,15 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
     readStands(start, made, &s);
     const std::pair<std::string, std::vector<Signature> > &r = readMembers_.at(start);
     std::map<std::string, std::size_t> at;     // the read's symbol, its function here
-    const bool own = made->polymorphic() && made->bases().empty();     // slice 3w: a table of its own, seeded from the read's
-    if (own) p_.classes_.vtables_[tag] = p_.classes_.vtables_[r.first];
-    std::vector<VSlot> none;
-    const Type *const table = tableBase(readClass_.at(start), made->bases());
+    // Slice 3w, cx-m87ae: the slots of its own, from the read's table, after those layBases seeded from the primary base.
+    const Type *const primary = tableBase(made->bases()), *const table = readClass_.at(start)->dependentBase() ? primary : nullptr;
+    const std::size_t ownFrom = primary != nullptr ? p_.classes_.vtables_[primary->tag()].size() : 0;
+    if (table == nullptr && made->polymorphic())
+        for (std::size_t i = ownFrom; i < p_.classes_.vtables_[r.first].size(); i++) {
+            const VSlot v = p_.classes_.vtables_[r.first][i];
+            p_.classes_.vtables_[tag].push_back(v);
+        }
+    bool destructor = false;     // a virtual one written: every deleting slot is this class's
     for (const Signature &read : r.second) {
         if (read.implicit) continue;
         Signature a = read;
@@ -13726,20 +13777,25 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
         p_.lookup_.functionIndex_[key].push_back(p_.lookup_.functions_.size());
         p_.lookup_.functions_.push_back(f);
         if (!f.isVirtual) continue;
+        destructor = destructor || f.name[0] == '~';
         const std::vector<VSlot> &readSlots = p_.classes_.vtables_[r.first];     // slice 3v: the slot the read's override took,
         std::vector<VSlot> &slots = p_.classes_.vtables_[tag];                     // in the table layBases seeded from the base
         if (slot < slots.size()) slots[slot].symbol = f.symbol, slots[slot].pure = false, slots[slot].returns = f.returns, slots[slot].noThrow = f.isNoexcept;
         for (std::size_t i = 0; i < readSlots.size() && i < slots.size(); i++)
             if (readSlots[i].symbol == a.symbol) slots[i].symbol = f.symbol, slots[i].pure = false, slots[i].returns = f.returns, slots[i].noThrow = f.isNoexcept;
     }
-    for (std::size_t i = 0; made->polymorphic() && i < p_.classes_.vtables_[r.first].size() && i < p_.classes_.vtables_[tag].size(); i++) {
-        const VSlot &read = p_.classes_.vtables_[r.first][i];     // a destructor's noThrow is its slot's alone (declareDestructor)
-        if (read.name == "~" && p_.classes_.vtables_[tag][i].name == "~") p_.classes_.vtables_[tag][i].noThrow = read.noThrow;
-    }
-    for (VSlot &v : own ? p_.classes_.vtables_[tag] : none) {     // each slot's signature under `s`, a deleting destructor this tag's
-        v.params = need(s, v.params).types;
-        if (v.returns != nullptr) v.returns = need(s, v.returns).type;
-        if (v.name == "~$deleting" || (v.name == "~" && p_.target_.microsoftNames())) v.symbol = p_.linkage_.deletingDestructorSymbol(tag);
+    for (std::size_t i = 0; table == nullptr && made->polymorphic() && i < p_.classes_.vtables_[tag].size(); i++) {
+        const VSlot read = p_.classes_.vtables_[r.first][i];     // a destructor's noThrow is its slot's alone (declareDestructor)
+        VSlot &v = p_.classes_.vtables_[tag][i];
+        if (read.name == "~") v.noThrow = read.noThrow;
+        v.isFinal = read.isFinal;
+        if (read.pure) v.pure = true, v.symbol = read.symbol;     // `= 0` over a base's own function
+        if (i >= ownFrom) {     // each own slot's signature under `s`
+            v.params = need(s, v.params).types;
+            if (v.returns != nullptr) v.returns = need(s, v.returns).type;
+        }
+        if ((destructor || i >= ownFrom) && (v.name == "~$deleting" || (v.name == "~" && p_.target_.microsoftNames())))
+            v.symbol = p_.linkage_.deletingDestructorSymbol(tag);
     }
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start)) {
         if (nestedAt(nestedByPath(start), h.first.start, true)) continue;     // staticsFromRead's, by the nested class's path
@@ -13898,20 +13954,19 @@ std::string Templates::templatesHeld(const std::string &readTag, const Substitut
 // The read's members laid under `s` (laidFromRead), held against `made`, the replay's.
 std::string Templates::classLaid(const Type *read, const Substituted &s, const Type *made) const {
     if (!made->isComplete()) return "differ: the replay's class is incomplete";
-    if (made->hasVptr() && !made->bases().empty() && !made->bases()[0].type->polymorphic()) return "differ: the replay's class has a vptr of its own";
     Parser::BasesLaid laidBases;
     const std::vector<Type::BaseSpec> mineBases = basesUnder(read, s, &laidBases);
     if (made->bases().size() != mineBases.size()) return "differ: the number of bases";
-    const Type *const table = tableBase(read, mineBases);
-    if (made->primaryBase() != (table != nullptr && !p_.target_.microsoftNames() ? table : read->primaryBase()) ||
+    const Type *const table = tableBase(mineBases);
+    ClassLaidOut laid;
+    const int shift = laidFromRead(read, s, &laid);
+    if (made->primaryBase() != (p_.target_.microsoftNames() ? nullptr : table) ||
         made->polymorphic() != (read->polymorphic() || table != nullptr)) return "differ: the primary base or polymorphism";
     for (std::size_t i = 0; i < made->bases().size(); i++) {
         const Type::BaseSpec &a = mineBases[i], &b = made->bases()[i];
-        if (a.type != b.type || a.offset != b.offset || a.access != b.access || a.isVirtual != b.isVirtual || a.direct != b.direct || a.written != b.written)
+        if (a.type != b.type || a.offset + shift != b.offset || a.access != b.access || a.isVirtual != b.isVirtual || a.direct != b.direct || a.written != b.written)
             return "differ: a base's class, offset or access";
     }
-    ClassLaidOut laid;
-    laidFromRead(read, s, &laid);
     const bool noData = laid.members.empty() && laid.totalBits == 0;     // completeClass's data size and cl's flags from `laid`
     if (made->dataSize() != (noData ? 0 : laid.size) && made->dataSize() != static_cast<int>((laid.totalBits + 7) / 8)) return "differ: the data size";
     if (made->endsWithZeroSized() != (noData || laid.endsZero) || made->leadsWithZeroSized() != (noData || laid.leadsZero))
@@ -13952,7 +14007,7 @@ std::string Templates::classMembers(std::size_t start, Substituted s, const Type
     for (const Signature &a : r->second.second) if (specials || !a.implicit) mine.push_back(&a);
     const std::string &readTag = r->second.first;
     if (mine.size() != theirs.size()) return "differ: the number of member functions";
-    const Type *const table = tableBase(readClass_.at(start), made->bases());
+    const Type *const table = readClass_.at(start)->dependentBase() ? tableBase(made->bases()) : nullptr;
     std::map<std::size_t, std::string> over;     // the slots of `table` its members override, each by the replay's symbol
     for (std::size_t i = 0; i < mine.size(); i++) {
         Signature a = *mine[i];

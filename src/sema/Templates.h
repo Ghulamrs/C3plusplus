@@ -825,13 +825,16 @@ public:
                     const std::vector<std::pair<PendingBody, std::string> > &held, std::size_t functionsFrom, std::size_t typedefsFrom);     // 3R-g
     std::string classBefore(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
                             std::vector<const Type *> *wanted = nullptr);
-    void laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
+    int laidFromRead(const Type *read, const Substituted &s, ClassLaidOut *laid) const;
     std::vector<Type::BaseSpec> basesUnder(const Type *read, const Substituted &s, BasesLaid *bases, const std::string &seed = std::string()) const;
     std::string vtableHeld(const std::string &readTag, const std::string &tag, const std::map<std::string, std::string> &symbols,
                            const std::map<std::size_t, std::string> &over) const;
     std::string tableWhy(std::size_t start, const Type *read, const Type *base, const Substituted &s) const;
     std::size_t overriddenBy(const Signature &f, const Type *base) const;
-    static const Type *tableBase(const Type *read, const std::vector<Type::BaseSpec> &bases);
+    static const Type *tableBase(const std::vector<Type::BaseSpec> &bases);
+    std::vector<const VSlot *> virtualsNamed(const Type *base, const std::string &name) const;
+    bool overParameterTypes(const Type *t) const;
+    void vptrsStored(const std::string &tag, const Type *cls, const std::string &symbol);
     std::map<std::size_t, ReadHead> readHeads_;     // R3 3R-j: by start, its pack and alignas as the read took them
     std::string fromReadWhyNot(std::size_t start) const;     // step (1): what a class made from the read cannot carry yet, by name
     const Type *classFromRead(const TemplateDecl &decl, const std::string &tag, bool partial, std::size_t start,
@@ -957,6 +960,7 @@ public:
     typedef std::vector<std::pair<std::string, BuiltBy> > Built;     // by memberBuilt_ keys
     std::string membersBuilt(const PendingBody &body, const std::string &symbol, Built *out, std::vector<std::string> *guards,
                              const Substituted &s, std::vector<std::string> *pads = nullptr);     // what the read builds members by
+    std::string basesDestroyed(const std::string &tag, const Type *cls, const std::string &symbol, Built *out);
     std::string basesBuilt(const std::string &tag, const Type *cls, const Type *read, const std::string &symbol, Built *out,
                            std::vector<std::string> *guards, const std::map<std::string, syntax::NodeId> &named, const Substituted &s,
                            const Bound *bound, std::vector<std::string> *pads = nullptr);     // and its bases and vptrs by
