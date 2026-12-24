@@ -1,0 +1,36 @@
+function-template-explicit-specialization x86_64-linux 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization x86_64-linux 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization x86_64-linux 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization x86_64-windows 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization x86_64-windows 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization x86_64-windows 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization tms6747 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization tms6747 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization tms6747 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization arm64-darwin 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization arm64-darwin 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-explicit-specialization arm64-darwin 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings x86_64-linux 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings x86_64-linux 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings x86_64-linux 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings x86_64-windows 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings x86_64-windows 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings x86_64-windows 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings tms6747 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings tms6747 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings tms6747 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings arm64-darwin 0 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings arm64-darwin 1 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+template-calls-two-bindings arm64-darwin 2 cx-m87ac: order alone - an explicit specialization of a function template is emitted where it is written, not after the file (sorted lines equal)
+function-template-specialization-where-written x86_64-linux 0 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written x86_64-linux 1 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written x86_64-linux 2 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written x86_64-windows 0 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written x86_64-windows 1 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written x86_64-windows 2 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written tms6747 0 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written tms6747 1 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written tms6747 2 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written arm64-darwin 0 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written arm64-darwin 1 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
+function-template-specialization-where-written arm64-darwin 2 cx-m87ac: new case the reference refuses - it read the specialization's body at the file's end, the primary's parameter name bound
