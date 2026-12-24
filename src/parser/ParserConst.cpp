@@ -216,7 +216,9 @@ bool Parser::staticAssertion() {
     const syntax::NodeId node = syn(cond);     // R3 3R-i: a class body's, its `,` and node on its record (3k); decay keeps it
     if (logging_ != nullptr && logging_->start == at && peek().is(",")) logging_->assertComma = at_, logging_->assertCond = node.v;
     long long value = 1;
-    if (!kept && !constant_.fold(*cond, &value, condAt))
+    // A condition over a waiting value (a local enumerator over sizeof(T)) is the replay's to fold: standInLost_ below.
+    const bool waits = !kept && !currentFunction_.empty() && valueWaits(node);
+    if (!kept && !waits && !constant_.fold(*cond, &value, condAt))
         src_.fail(condAt, "the condition of a 'static_assert' has to be a "
                           "constant the compiler can work out here, and this "
                           "is not one");

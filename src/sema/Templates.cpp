@@ -5645,7 +5645,10 @@ std::string Templates::bindingChecked(syntax::NodeId id, const Substituted &s, c
     const Type *from = armUnder(st.child(id, 0), s, calls, members, &lvalue);
     if (to->isRValueReference() && from != nullptr && lvalue) return "an rvalue reference over the parameters bound to an lvalue";
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(id.v);
-    if (form != p_.varForms_.end() && form->second >= 2 && to->isScalar() && (from == nullptr || from->unqualified() != to->unqualified()))
+    // cx-m87ah: an integer constant that waits (a local enumerator over sizeof(T)) is casesUnder's to fit, by narrowWaits_.
+    const bool fitted = from != nullptr && to->isInteger() && (from->isInteger() || from->isEnumeration()) && !from->isScopedEnumeration() &&
+                        p_.narrowWaits_.count(st.child(id, 0).v) != 0;
+    if (form != p_.varForms_.end() && form->second >= 2 && to->isScalar() && !fitted && (from == nullptr || from->unqualified() != to->unqualified()))
         return "a braced scalar over the parameters from a value of another type, whose narrowing the replay checks";
     return std::string();
 }
