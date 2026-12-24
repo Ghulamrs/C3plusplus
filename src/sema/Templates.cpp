@@ -1541,7 +1541,7 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
         work.pop_back();
         const syntax::Node n = st.node(id);
         // cx-m87af: a dependent `sizeof` the binding sizes is the Typer's fold below (R5-l), whatever its operand
-        if (n.kind == syntax::Kind::Sizeof && st.text(id).compare(0, 6, "sizeof") == 0 && sizedUnder(s, id) != nullptr) continue;
+        if (n.kind == syntax::Kind::Sizeof && st.text(id).compare(0, 8, "noexcept") != 0 && sizedUnder(s, id) != nullptr) continue;
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
         if (n.kind == syntax::Kind::IntLit || n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Unary || n.kind == syntax::Kind::Binary ||
             n.kind == syntax::Kind::Conditional || (n.kind == syntax::Kind::Cast && n.count == 1 && p_.castTypes_.count(id.v) != 0)) continue;
@@ -6114,6 +6114,12 @@ const Type *Templates::sizedUnder(const Substituted &s, syntax::NodeId id) const
     return m == nullptr || p_.dependentType(m) || !m->isComplete() || m->isFunction() || m->isVoid() ? nullptr : m;
 }
 
+long long Templates::sizedWorth(const Substituted &s, syntax::NodeId id) const {
+    const Type *const t = sizedUnder(s, id);
+    if (t == nullptr) return 0;
+    return p_.syntaxTree_.text(id).compare(0, 7, "alignof") == 0 ? t->align(p_.target_) : t->size(p_.target_);
+}
+
 // A `sizeof`'s operand under `s`: a data member as the made class declares it, else armUnder's; no other array, whose bound the
 // read may hold as its stand-in.
 const Type *Templates::operandUnder(syntax::NodeId o, const Type *own, const Substituted &s) {
@@ -6867,7 +6873,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 if (p_.packSized_.count(id.v) != 0 && p_.keywordValues_.count(id.v) != 0) continue;     // `sizeof...(Args)`, counted by its length's read
                 if (s.packSizes.count(id.v) != 0) continue;     // `sizeof...(Ns)` of a value pack, the binding's length (valuePacksSized)
-                if (t.compare(0, 6, "sizeof") != 0 || t.compare(0, 9, "sizeof...") == 0 || evaluated)
+                if ((t.compare(0, 6, "sizeof") != 0 && t.compare(0, 7, "alignof") != 0) || t.compare(0, 9, "sizeof...") == 0 || evaluated)
                     return std::string("a 'sizeof' in the body") + literalShape(id) + (evaluated ? ", over a call, `new` or lambda" : "");
                 if (p_.sizeofTypes_.count(id.v) == 0 && p_.keywordValues_.count(id.v) != 0) continue;
                 if (sizedUnder(s, id) == nullptr)
@@ -9687,7 +9693,7 @@ long long Templates::constantOf(const Bound *b, syntax::NodeId id, bool *has) co
             return recordsOperand(id, from, substitute(b->s, p.castTypes_.at(id.v), Keyed).type) ? constantOf(b, o, has) : (*has = false, 0);
         }
     }
-    if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedUnder(b->s, id)->size(p.target_);     // R5-l: Typer::record's fold
+    if (b != nullptr && sizedUnder(b->s, id) != nullptr) return sizedWorth(b->s, id);     // R5-l: Typer::record's fold
     if (b != nullptr && b->s.packSizes.count(id.v) != 0) return static_cast<long long>(b->s.packSizes.at(id.v));     // `sizeof...(Ns)`
     const auto vc = b != nullptr && p.syntaxTree_.node(id).count == 0 ? p.castTypes_.find(id.v) : p.castTypes_.end();
     if (vc != p.castTypes_.end() && vc->second != nullptr && valueInitScalar(id, substitute(b->s, vc->second, Keyed).type) != nullptr) return 0;     // R5-b: `T()`

@@ -3789,6 +3789,11 @@ ExprPtr Parser::unaryNode() {
         const Type *measured = declarator(specifiers(&sc), true).type;
         expect(")");
         if (measured->isReference()) measured = measured->referent();
+        if (patternBody_ && !currentFunction_.empty() && dependentType(measured)) {     // cx-m87am: the binding's, as a `sizeof` is
+            while (measured->isArray()) measured = measured->pointee();     // [expr.alignof]/3
+            pendingSizeof_ = measured;
+            return zeroOf(dependentResult());
+        }
         if (!measured->isComplete())
             src_.fail(pos, "alignof needs a complete type");
         ExprPtr n(new Num(static_cast<long long>(measured->align(target_))));

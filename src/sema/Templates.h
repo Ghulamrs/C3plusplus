@@ -396,6 +396,7 @@ public:
                      std::size_t defaulted = static_cast<std::size_t>(-1); };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
     const Type *sizedUnder(const Substituted &s, syntax::NodeId id) const;     // R5-l: a dependent sizeof's type, or null
+    long long sizedWorth(const Substituted &s, syntax::NodeId id) const;     // its size, or an `alignof`'s alignment; 0 where sizedUnder is null
     void sizesUnder(syntax::NodeId body, const Type *own, Substituted *s);     // fills Substituted::sizes
     const Type *operandUnder(syntax::NodeId o, const Type *own, const Substituted &s);
     bool sizeBounds(syntax::NodeId id, const Type *t, const Substituted &s, std::vector<long long> *bounds) const;     // `T[N][2]`'s
@@ -802,9 +803,8 @@ public:
     // assigns: `a.m = b.m`'s operator= (Parser::assignCalls_'s fact), by the value's node; folds: 3R-d's, each value on its node;
     // throws: a noexcept member's deduced call that may throw - [except.spec]/9's wrap where the body lays no pads (m8r5e11)
     std::map<std::string, Bound> bound_;
-    // `locals`: the body's, by serial, for an initialiser over a const local (cx-m87am); null where the caller holds none
     bool blockUnder(const Substituted &s, std::uint32_t init, long long past, Bound *made, int depth, long long *out,
-                    const std::map<int, syntax::NodeId> *locals = nullptr);
+                    const std::map<int, syntax::NodeId> *locals = nullptr);     // `locals`: the body's, for a const local's value (cx-m87am)
     bool constantWorth(syntax::NodeId e, const Substituted &s, const std::map<int, syntax::NodeId> &locals, int depth, long long *out);
     std::string casesUnder(syntax::NodeId body, std::size_t at, Bound *made);    // each `case` over the parameters, at its value under them
     bool plainLabel(syntax::NodeId label) const;
