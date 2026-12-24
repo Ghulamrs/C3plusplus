@@ -10271,7 +10271,7 @@ bool Templates::dataBuilt(const DataScope &d, const Type *t, const Type **tempor
 // Two initialisers' syntax alike: each node's kind, spelling and place, and the constructor recorded for a temporary.
 bool Templates::sameWritten(syntax::NodeId a, syntax::NodeId b) const {
     if (!a.valid() || !b.valid()) return a.valid() == b.valid();
-    const syntax::Node &x = p_.syntaxTree_.node(a), &y = p_.syntaxTree_.node(b);
+    const syntax::Node x = p_.syntaxTree_.node(a), y = p_.syntaxTree_.node(b);
     if (x.kind != y.kind || x.loc != y.loc || x.count != y.count || p_.syntaxTree_.text(a) != p_.syntaxTree_.text(b)) return false;
     const auto s = p_.temporaryBuilt_.find(a.v), t = p_.temporaryBuilt_.find(b.v), none = p_.temporaryBuilt_.end();
     if ((s == none) != (t == none)) return false;
@@ -10292,7 +10292,10 @@ std::string Templates::defineData(const Type::StaticMember &sm, const std::strin
     Parser::Declared declared(sm.name, sm.type, written.pos, 0, tag);
     Parser::MadeBuild b;
     b.written = written, b.temporary = temporary;
-    if (!checkBodies_) return p_.defineBuilt(declared, unit, b), std::string();
+    if (!checkBodies_) {
+        p_.defineBuilt(declared, unit, b);
+        return std::string();
+    }
     std::vector<Global> &globals = unit.module.data.globals;
     std::size_t at = globals.size(), init = p_.dynInits_.size();
     while (at-- > 0 && globals[at].symbol != symbol) {}
