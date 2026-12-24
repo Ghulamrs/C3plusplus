@@ -388,6 +388,8 @@ bool Parser::valueWaits(syntax::NodeId id) const {
     const Local *const l = n.kind == syntax::Kind::Name ? lookup_.findLocal(syntaxTree_.text(id)) : nullptr;
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = castTypes_.find(id.v);
     bool waits = (l != nullptr && l->waits) || (to != castTypes_.end() && dependentType(to->second));
+    const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator own = blockValues_.find(id.v);
+    waits = waits || (own != blockValues_.end() && valueWaits(syntax::NodeId(own->second.first)));     // a local enumerator's `= e`
     for (std::uint32_t c = 0; !waits && c < n.count; c++) waits = valueWaits(syntaxTree_.child(id, c));
     return waits;
 }

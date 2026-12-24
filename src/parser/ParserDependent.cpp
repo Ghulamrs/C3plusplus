@@ -203,7 +203,7 @@ const DepExpr *Parser::enumeratorKept(syntax::NodeId id) {
 // where depFromSyntax does not carry it.
 const DepExpr *Parser::argumentKept(syntax::NodeId id, const Type *pt) {
     if (!valueWaits(id) || currentFunction_.empty()) return nullptr;
-    const DepExpr *const e = pt->isInteger() && !pt->isEnumeration() ? depFromSyntax(id) : nullptr;
+    const DepExpr *const e = pt->isInteger() && !pt->isEnumeration() ? depFromSyntax(id, true) : nullptr;     // a bound's leaves too
     if (e == nullptr) standInLost_ = true;
     return e;
 }
