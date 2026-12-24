@@ -323,12 +323,14 @@ public:
     // 4f: a return `decltype` of a member call the binding types (its one public member function's return), or why not.
     const char *decltypeUnder(const Substituted &s, const Type *fn, const Type *leaf, std::size_t pos, const Type **out);
     const char *memberTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `t.f()`, `t.x`
+    const char *builtTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);
     const char *scalarTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // a prvalue's
     const char *lvalueTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // an lvalue's
     const char *staticTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `T::f()`, `T::v`
     const char *memberDeclared(const Type *cls, const std::string &name, const Type **out) const;     // `decltype(t.x)`
     const char *freeTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const Type **out);     // `f(t)`, one function
     bool valueInitialised(const Type *cls) const;     // `C()` well-formed as a prvalue
+    bool noDefaultConstructor(const Type *cls) const;
     const TemplateDecl *trialDecl_ = nullptr;    // cx-m87n: the template whose signature signatureUnder forms, for its scope
     // cx-m87n: an integer constant over the parameters in its operands' own types, wrapped or refused as the evaluator does; its type.
     const Type *foldTyped(const Substituted &s, const Type *fn, const DepExpr *e, std::size_t pos, const FoldLeaf &wide, long long *out);
