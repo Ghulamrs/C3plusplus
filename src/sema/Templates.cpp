@@ -1129,8 +1129,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     for (std::size_t q = 0; selfDecl != nullptr && selfDecl->pattern != nullptr && q < selfDecl->pattern->params().size(); q++)
         overParams = overParams || p_.dependentType(selfDecl->pattern->params()[q]);
     bodySelf_ = overParams && readSelf_.count(at) != 0 ? readSelf_.at(at) : std::string();
-    struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
-    copiesHeld_ = &made.copies;
+    struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { initsHeld_, initsHeld_ };
+    initsHeld_ = &made.inits;
     struct AppliedBack { std::map<std::uint32_t, Applied> *&at, *was; ~AppliedBack() { at = was; } } appliedBack = { appliedHeld_, appliedHeld_ };
     appliedHeld_ = &made.applied;
     const std::size_t bodyAt = bodyBrace(sp.start);
@@ -1142,10 +1142,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     castsHeld_ = &casts;
     std::vector<Passed> passes, *const outerPassed = passedHeld_;
     passedHeld_ = &passes;
-    std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
     const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator frames = readFrames_.find(at);
-    returnsHeld_ = &made.returns, returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
+    returnFrames_ = frames != readFrames_.end() ? &frames->second : nullptr;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerConverts = convertsHeld_, *const outerReturned = returnsConverted_;
     convertsHeld_ = returnsConverted_ = &made.converts;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
@@ -1161,7 +1160,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
-    castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
+    castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     needing_ = outerNeeding;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
@@ -2961,15 +2960,14 @@ void Templates::madeUses(const std::string &symbol) {
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : b.converts) p_.noteUsed(c.second.first);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : b.arrows) p_.noteUsed(a.second.first);
     for (const std::pair<const std::uint32_t, RangeMade> &r : b.ranges) p_.noteUsed(r.second.begin), p_.noteUsed(r.second.end);
-    for (const std::pair<const std::uint32_t, std::pair<std::string, const Type *> > &r : b.returns) symbolUsed(r.second.first);     // `return a;`'s copy or move
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &r : b.inits)     // `return a;`'s copy or move, an argument's
+        if (!itself(r.second)) p_.noteUsed(r.second.first);
     for (std::map<std::uint32_t, std::pair<std::string, const Type *> >::const_iterator a = b.assigns.begin(); a != b.assigns.end(); ++a)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)     // the operator= assignValue marks used
             if (p_.lookup_.functions_[q].symbol == a->second.first) { p_.noteUsed(q); break; }
     for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
         for (std::size_t q = 0; q < p_.lookup_.functions_.size() && !(d->second.dtor + d->second.ctor).empty(); q++)     // the destructor
             if (p_.lookup_.functions_[q].symbol == d->second.dtor + d->second.ctor) { p_.noteUsed(q); break; }     // or constructor called
-    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
-        for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : d->second.copies) p_.noteUsed(c.second.first);
 }
 
 // -check=templates: a function the replay of `symbol` used that the made body would not mark, held until the unit is read.
@@ -4375,9 +4373,10 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
         if (mv == nullptr || !mv->params[0]->isRValueReference()) return false;     // a copy for an xvalue: the replay's
         copies[p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v] = std::make_pair(static_cast<std::size_t>(mv - &p_.lookup_.functions_[0]), pc);
     }
+    if (initsHeld_ == nullptr && !copies.empty()) return false;     // no door's record to write them on
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &each : copies) (*initsHeld_)[each.first] = each.second;
     Deleted d;
     d.made = u, d.guarded = !c->isNoexcept;     // newExpression's [expr.new]/20 guard, the read's 'G'
-    d.copies = copies;
     std::vector<const Type *> full(1, p_.types_.pointerTo(u));
     full.insert(full.end(), c->params.begin(), c->params.end());
     d.ctor = c->symbol, d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), full, false);
@@ -4854,9 +4853,7 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
     const Signature *use = copyOrMove(cls, xvalue && p_.classes_.moveConstructorOf(cls) != nullptr, obj->isConst(), false);     // else again, an lvalue
     if (use == nullptr) return "by value, by a copy or move constructor absent, deleted, explicit, a template's or not public";
-    std::vector<const Type *> ps(1, p_.types_.pointerTo(cls));
-    ps.push_back(use->params[0]);
-    if (returnsHeld_ != nullptr && ret.valid()) (*returnsHeld_)[ret.v] = std::make_pair(use->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false));
+    if (initsHeld_ != nullptr && ret.valid()) (*initsHeld_)[ret.v] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), cls);
     return std::string();
 }
 
@@ -5200,8 +5197,8 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
         // `t_.erase(DIt(at))`: a cast's temporary, which the replay copies by that constructor - the read of a dependent call noted none
         const syntax::NodeId arg = p_.syntaxTree_.child(call, static_cast<std::uint32_t>(q) + 1);
-        if (copiesHeld_ != nullptr && p_.temporaryBuilt_.count(arg.v) != 0)
-            (*copiesHeld_)[arg.v] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
+        if (initsHeld_ != nullptr && p_.temporaryBuilt_.count(arg.v) != 0)
+            (*initsHeld_)[arg.v] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
     }
     for (std::size_t q = 0; q < moved.size(); q++)
         if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
@@ -8454,8 +8451,9 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (p_.syntaxTree_.node(syntax::NodeId(c.first)).kind == syntax::Kind::Var && p_.declaredLocals_.count(c.first) != 0 &&
                 (p_.localBuilt_.count(c.first) == 0 || p_.localBuilt_.at(c.first).symbol != p_.lookup_.functions_[c.second].symbol))
                 chosenLocals[p_.declaredLocals_.at(c.first).serial] = c.first;
-    std::set<int> namedSerials;     // each named return value's local (Bound::named), and the slot its address arrived in
-    for (const std::uint32_t v : b != nullptr ? b->named : std::set<std::uint32_t>()) namedSerials.insert(p_.declaredLocals_.at(v).serial);
+    std::set<int> namedSerials;     // each named return value's local (Bound::inits' var), and the slot its address arrived in
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &v : b != nullptr ? b->inits : Copies())
+        if (p_.syntaxTree_.node(syntax::NodeId(v.first)).kind == syntax::Kind::Var) namedSerials.insert(p_.declaredLocals_.at(v.first).serial);
     int resultAt = 0;
     const bool held = !replay.empty() || read.empty();      // no replay: the frame laid, checked against nothing
     std::size_t k = 0, j = 0, castAt = static_cast<std::size_t>(-2);
@@ -8668,8 +8666,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                     slots.push_back(ct);
                     if (p_.destructorOf(ct) != nullptr) slots.push_back(p_.types_.intType()), tempPending.back() = true;
                 }
-                const Copies::const_iterator c = g->second.copies.find(at);
-                if (c == g->second.copies.end()) continue;
+                const Copies::const_iterator c = b->inits.find(at);
+                if (c == b->inits.end() || itself(c->second)) continue;
                 slots.push_back(c->second.second);
                 if (p_.destructorOf(c->second.second) == nullptr) continue;
                 slots.push_back(p_.types_.intType());
@@ -14115,17 +14113,16 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
     bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     bodyConstructs_ = body.key == Parser::constructorKey(body.tag);
-    struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { copiesHeld_, copiesHeld_ };
-    copiesHeld_ = &made->copies;
+    struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { initsHeld_, initsHeld_ };
+    initsHeld_ = &made->inits;
     struct AppliedBack { std::map<std::uint32_t, Applied> *&at, *was; ~AppliedBack() { at = was; } } appliedBack = { appliedHeld_, appliedHeld_ };
     appliedHeld_ = &made->applied;
     std::vector<std::uint32_t> casts, *const outerCasts = castsHeld_;
     castsHeld_ = &casts;
     std::vector<Passed> passes, *const outerPassed = passedHeld_;
     passedHeld_ = &passes;
-    std::map<std::uint32_t, std::pair<std::string, const Type *> > *const outerReturns = returnsHeld_;
     const std::vector<FrameEvent> *const outerFrames = returnFrames_;
-    returnsHeld_ = &made->returns, returnFrames_ = &steps;
+    returnFrames_ = &steps;
     needing_ = &needing;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerReturned = returnsConverted_;
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *const outerArrows = arrowsHeld_;
@@ -14141,7 +14138,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);
-    castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnsHeld_ = outerReturns, returnFrames_ = outerFrames, needing_ = outerNeeding,
+    castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnFrames_ = outerFrames, needing_ = outerNeeding,
     returnsConverted_ = outerReturned;
     arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!shape.empty()) return "replayed: " + shape;
@@ -14164,8 +14161,9 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         if (r != p_.resolutions_.end() && (unmade(r->second.owner) || unmade(r->second.type)))
             return "replayed: a member of a class the read named over its parameter, which the walk did not make";
     }
-    if (!made->returns.empty())     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
-        return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &r : made->inits)     // m8r5f5: Box<int>::self/from - the read lays a local for the copy the replay builds in place
+        if (!itself(r.second) && p_.syntaxTree_.node(syntax::NodeId(r.first)).kind == syntax::Kind::Return)
+            return "replayed: a return by value of a class with a copy of its own, whose read lays a local the replay does not";
     // R5: the class's binding the outer layer, each call's deduction the inner, asked in the class's context as its replay asks.
     const Type *own = bodyOwner_ != nullptr ? bodyOwner_ : !s.to.empty() ? boundTo(s.to.back()) : nullptr;     // an ordinary class's: itself
     for (std::size_t q = 0; q < requests.size(); q++)
@@ -14260,12 +14258,13 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
         for (std::uint32_t c = 0; c < st.node(id).count; c++) work.push_back(st.child(id, c));
         if (st.node(id).kind != syntax::Kind::Return) continue;
         const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator b = p_.returnBuilt_.find(id.v);
-        if ((b != p_.returnBuilt_.end() && b->second.form != 0) || made->returns.count(id.v) != 0) continue;
+        if ((b != p_.returnBuilt_.end() && b->second.form != 0) || made->inits.count(id.v) != 0) continue;
+        const std::pair<std::size_t, const Type *> elided(static_cast<std::size_t>(-1), rt->unqualified());     // the caller's object: no constructor here
         syntax::NodeId o = st.node(id).count == 1 ? st.child(id, 0) : syntax::NodeId();
         while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
         const syntax::NodeId var = o.valid() && st.node(o).kind == syntax::Kind::Name ? namedReturn(body, o, rt->unqualified(), *made, open) : syntax::NodeId();
         if (var.valid()) {     // `T r(a); return r;`: buildReturned's form 1
-            made->inPlace.insert(id.v), made->named.insert(var.v);
+            made->inits[id.v] = made->inits[var.v] = elided;
             continue;
         }
         bool temporary = false;
@@ -14273,14 +14272,14 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
         const std::map<std::uint32_t, std::size_t>::const_iterator init = o.valid() && st.node(o).kind == syntax::Kind::Cast && st.node(o).count == 0
                                                                            ? made->calls.find(o.v) : made->calls.end();
         if (init != made->calls.end() && boundTemporary(init->second) == rt->unqualified() && prvalueCopied(rt->unqualified())) {     // `return T();`: form 3
-            made->inPlace.insert(id.v), returnedCasts_.insert(o.v);
+            made->inits[id.v] = elided, returnedCasts_.insert(o.v);
             continue;
         }
         if (t == nullptr || !temporary || t->unqualified() != rt->unqualified())
             return "a return of a class with a copy of its own the read recorded no form for, not by a call giving it";
         bool refused = false;     // [class.copy]/32: the replay's to refuse
         if (copyOrMove(rt->unqualified(), true, false, false, &refused) == nullptr && refused) return "a return of a temporary of a class whose copy takes none";
-        made->inPlace.insert(id.v);
+        made->inits[id.v] = elided;
     }
     return std::string();
 }
@@ -14288,8 +14287,9 @@ std::string Templates::inPlaceReturns(syntax::NodeId body, const Substituted &s,
 // m8r5k48: an in-place return's `T(...)` is the caller's object (form 3): layFrame lays it no pad, as the replay's.
 bool Templates::inPlaceCallee(const Bound *b, std::uint32_t callee) const {
     const syntax::Tree &st = p_.syntaxTree_;
-    for (const std::uint32_t q : b != nullptr ? b->inPlace : std::set<std::uint32_t>()) {
-        syntax::NodeId o = st.node(syntax::NodeId(q)).count == 1 ? st.child(syntax::NodeId(q), 0) : syntax::NodeId();
+    for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &q : b != nullptr ? b->inits : Copies()) {
+        const syntax::NodeId ret(q.first);
+        syntax::NodeId o = itself(q.second) && st.node(ret).kind == syntax::Kind::Return && st.node(ret).count == 1 ? st.child(ret, 0) : syntax::NodeId();
         while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
         if (o.valid() && st.node(o).kind == syntax::Kind::Call && st.node(o).count != 0 && st.child(o, 0).v == callee) return true;
     }
