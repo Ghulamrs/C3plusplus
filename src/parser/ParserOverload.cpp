@@ -356,6 +356,14 @@ ExprPtr Parser::convertNode(ExprPtr e, const Type *to, bool allowExplicit) const
         }
     }
 
+    // [conv.bool]: a pointer to a member function is true where its code word is not null, on both ABIs.
+    if (to->isBool() && e->type()->unqualified()->isMemberFunctionPointer()) {
+        const Member *fn = e->type()->unqualified()->findMember("$fn");
+        ExprPtr word(new MemberAccess(std::move(e), "$fn", fn->offset, 0, 0));
+        word->setType(fn->type);
+        return convert(std::move(word), to);
+    }
+
     // A conversion to bool is not a narrowing: [conv.bool] makes every non-zero
     // value true, so (bool)256 is true where (char)256 is 0. Lowered here to a
     // comparison against zero rather than taught to three backends as a cast; a data member pointer's zero is its null.
@@ -421,8 +429,9 @@ void Parser::requireScalar(const Expr &e, std::size_t pos, const char *what) {
         refuseScopedOperand(e.type(), nullptr, "+", pos);
     if (e.type()->unqualified()->isScopedEnumeration() && !atSwitchCondition())
         refuseScopedConversion(e.type(), types_.get(Kind::Bool), pos);
-    // [conv.bool]: a pointer to a data member is a truth value too - but no operand of unary +, [expr.unary.op]/7.
-    if (!e.type()->isScalar() && !(e.type()->unqualified()->isMemberPointer() && std::string(what) != "unary '+'"))
+    // [conv.bool]: a pointer to a member is a truth value too - but no operand of unary +, [expr.unary.op]/7.
+    const Type *u = e.type()->unqualified();
+    if (!e.type()->isScalar() && !((u->isMemberPointer() || u->isMemberFunctionPointer()) && std::string(what) != "unary '+'" && !atSwitchCondition()))
         src_.fail(pos, std::string(what) + " needs a number or a pointer, not '" +
                        e.type()->describe() + "'");
 }

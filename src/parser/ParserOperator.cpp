@@ -1009,6 +1009,18 @@ ExprPtr Parser::conditionalNode() {
         }
     }
 
+    // [expr.cond]/6 with [conv.mem]/1: a null pointer constant beside a pointer to a member, `k ? &S::h : 0`, is its null.
+    for (int side = 0; side < 2; side++) {
+        const Type *mp = (side == 0 ? ta : tb)->unqualified();
+        ExprPtr &null = side == 0 ? b : a;
+        if ((!mp->isMemberPointer() && !mp->isMemberFunctionPointer()) || !isNullConstant(*null)) continue;
+        null = convert(std::move(null), mp);
+        null->setDeclCategory(Expr::Category::Prvalue);
+        ta = a->type();
+        tb = b->type();
+        break;
+    }
+
     // **[expr.cond]/3 with one class arm and one that is not**: the class converts through its conversion function
     // to the other arm's type, which is the answer - `t ? f : 1.0` for an F with `operator double()` (1.27,
     // 2026-10-21, review of 1.25, item 3: only the class-to-class question had been asked).
@@ -1072,7 +1084,7 @@ ExprPtr Parser::conditionalNode() {
             // One class, two qualifications, an arm a prvalue: [expr.cond]/3.3 converts the plain arm to the const
             // one, and a class prvalue keeps its const - `c ? cv : make()` binds `const V &`, never `V &&`.
             want = pa;
-            constAnswer = (ta->isConst() || tb->isConst()) && !(isLvalue(*a) && isLvalue(*b));
+            constAnswer = !pa->isMemberFunctionPointer() && (ta->isConst() || tb->isConst()) && !(isLvalue(*a) && isLvalue(*b));
         } else {
             const bool aToB = pb->isStructOrUnion() &&
                               convertingConstructor(pb, *a) != nullptr;
