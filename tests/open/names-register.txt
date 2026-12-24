@@ -23,6 +23,10 @@ a difference not recorded, and prints every open one on every run; `grep -l 'OPE
 6. A local static of main read through a template (`static const short three[]`) is emitted under a local name:
    template-subst-overcall   x86_64-linux, arm64-darwin   < main.three   > _ZZ4mainE5three
                              x86_64-windows               > ?three@?1??main@@9@4QBFB (no name from cxx1)
+8. The scope number of a static local on x86_64-windows: cl and clang count two scopes for an `if` before its braces, cxx1 none
+   (w114, measured with cl and clang on winride 2026-12-24; else, while, do and switch not measured). Two objects of one
+   inline function's static do not merge across compilers:
+   template-subst-own-layout   x86_64-windows   < ?n@?2???$count@H@@YAHH@Z@4HA   > ?n@?4???$count@H@@YAHH@Z@4HA
 
 Emission, not names (counted, not registered as defects): unused inline special members cxx1 defines
 (C1/D1 on ELF, C2: ssa-handler-exits, ssa-virtual-base-parts, ssa-ctor-delegate, ssa-class-prvalue; 46 rows);

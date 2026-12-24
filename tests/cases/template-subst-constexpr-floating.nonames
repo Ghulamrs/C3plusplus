@@ -1,0 +1,3 @@
+x86_64-linux  cxx1 emits the C1/C2/D1 of in-class members clang inlines; internal constants clang folds away are written; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
+x86_64-windows  internal constants clang folds away are written; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
+arm64-darwin  internal constants clang folds away are written; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)

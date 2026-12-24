@@ -1,0 +1,3 @@
+x86_64-linux  a static local clang initialises as a constant is built under its guard at run time, the personality through DW.ref with it; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
+x86_64-windows  a static local clang initialises as a constant is built under its guard at run time; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
+arm64-darwin  a static local clang initialises as a constant is built under its guard at run time; no name of a function or an object the program declares differs otherwise (w114's names step, winride, 2026-12-24)
