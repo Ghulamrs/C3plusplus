@@ -1,0 +1,1 @@
+x86_64-linux  the inline C1 forms of a constructor template clang writes as C2 alone: emission, not spelling (as virtual-below-template.nonames); no clang name missing (clang 19 on winride, 2026-12-25)
