@@ -399,7 +399,7 @@ public:
     const Type *autoFrameType(const FrameEvent &d, const Substituted &s);     // the same at a read frame's 'd'
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,
                             std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns, std::vector<std::uint32_t> *byCall);
-    std::string assignOperator(const Type *cls, bool moved, syntax::NodeId v, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
+    std::string assignOperator(const Type *cls, bool moved, bool constant, syntax::NodeId v, std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns);     // why `a = b` replays (R5-d)
     std::string boundOperator(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,
                               std::map<std::uint32_t, const Type *> *members);     // why `a == b` replays (R5-d)
     std::string boundUnary(syntax::NodeId id, const Substituted &s, bool classBound, std::map<std::uint32_t, std::size_t> *calls,

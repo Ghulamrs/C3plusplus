@@ -3352,14 +3352,16 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
         (moved && from->isConst()))
         return "an assignment over a class's object other than `a = b` of one class by name, `*p` or `p[i]`";
-    return assignOperator(to->unqualified(), moved, v, assigns);
+    return assignOperator(to->unqualified(), moved, from->isConst(), v, assigns);
 }
 
-// R5-d: the operator= `a = b` of class `cls` calls (copyAssignFor, the move one for an rvalue), on `assigns` by the value's node.
-std::string Templates::assignOperator(const Type *cls, bool moved, syntax::NodeId v,
+// R5-d: the operator= `a = b` of class `cls` calls (copyAssignFor, the move one for an rvalue), on `assigns` by the value's node;
+// `C &` takes no rvalue and no const object ([over.match.oper]): the replay's to refuse, as one deleted or not public.
+std::string Templates::assignOperator(const Type *cls, bool moved, bool constant, syntax::NodeId v,
                                       std::map<std::uint32_t, std::pair<std::string, const Type *> > *assigns) {
     const Signature *op = p_.copyAssignFor(cls, moved);
-    if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference()))
+    if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty() || !op->params[0]->isReference() ||
+                          ((moved || constant) && !op->params[0]->isRValueReference() && !op->params[0]->referent()->isConst())))
         return "an assignment over a class's object whose operator= is other than public or by reference, which the replay checks";
     if (op == nullptr) {
         const Signature *mv = p_.classes_.moveConstructorOf(cls);
@@ -6102,11 +6104,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     to[0]->isConst())
                     return "an assignment over a bound class's class-typed member other than `a.m = b.m` of one class, which the replay converts";
                 const Type *cls = to[0]->unqualified();
-                const Signature *op = p_.copyAssignFor(cls, false);     // an lvalue member is copied
-                if (op != nullptr && (op->access != Access::Public || op->deleted || op->params.empty()))
-                    return "a class-typed member's operator= other than public, which the replay checks";
-                if (op == nullptr && p_.classes_.assignDeleted(cls)) return "a class-typed member's copy assignment deleted, which the replay refuses";
-                if (op != nullptr) (*assigns)[p_.syntaxTree_.child(id, 1).v] = std::make_pair(op->symbol, p_.assignCallType(cls, *op));
+                const std::string memberAssign = assignOperator(cls, false, to[1]->isConst(), p_.syntaxTree_.child(id, 1), assigns);     // an lvalue member is copied
+                if (!memberAssign.empty()) return memberAssign;
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
                 continue;
             }
@@ -6689,7 +6688,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (to == nullptr) to = fixedLvalueClass(p_.syntaxTree_.child(id, 0));
         if (m == nullptr || m->type->isReference() || to == nullptr || to->unqualified() != m->type->unqualified() || to->isConst() || !to->unqualified()->isComplete())
             return "an assignment from a class data member of a call's result to other than an lvalue of its class";
-        const std::string why = assignOperator(to->unqualified(), false, v, assigns);
+        const std::string why = assignOperator(to->unqualified(), false, cls->isConst() || m->type->isConst(), v, assigns);
         if (!why.empty()) return why;
     }
     for (std::size_t q = 0; q < memberOperators.size(); q++) {
@@ -6810,7 +6809,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *r = c != calls->end() ? p_.lookup_.functions_[c->second].returns : nullptr;
         if (r == nullptr || r->isReference() || to == nullptr || r->unqualified() != to->unqualified())
             return "an operator, an assignment or a return over a class's object; an assignment of a call the walk chose no function of its class for";
-        const std::string why = assignOperator(to->unqualified(), !r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
+        const std::string why = assignOperator(to->unqualified(), !r->isConst(), r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
         if (!why.empty()) return "an operator, an assignment or a return over a class's object; " + why;
     }
     for (std::size_t q = 0; q < passed.size(); q++) {     // bound by an lvalue reference to its own class: reached, not copied
