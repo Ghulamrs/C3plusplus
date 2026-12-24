@@ -1283,6 +1283,7 @@ Kept Parser::caseLabel() {
                                  : "'case' is not inside a switch");
 
     long long value = 0;
+    bool standsIn = false;     // a read's label over the parameters: its value is the binding's, held twice by Templates::casesUnder
     if (isDefault) {
         if (switches_.back().deflt)
             src_.fail(pos, "a switch has only one 'default'");
@@ -1301,8 +1302,9 @@ Kept Parser::caseLabel() {
         if (!constant_.fold(*e, &folded, at))
             src_.fail(at, "expected a case value, and this is not an integer constant expression");
         value = constant_.narrowTo(folded, governing);
+        standsIn = valueWaits(syn(e));
         for (long long v : switches_.back().values)
-            if (v == value)
+            if (v == value && !standsIn)
                 src_.fail(pos, "duplicate case value " + std::to_string(value));
     }
     expect(":");
@@ -1325,7 +1327,7 @@ Kept Parser::caseLabel() {
     builtCase_ = CaseFacts{ value, isDefault, caseIds_++ };
     SwitchCtx &sw = switches_.back();
     if (isDefault) sw.deflt = true;
-    else sw.values.push_back(value);
+    else if (!standsIn) sw.values.push_back(value);
     return labelStatement(std::string(), std::move(body));
 }
 
