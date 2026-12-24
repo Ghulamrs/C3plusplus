@@ -113,7 +113,7 @@ other row below is refused as written.
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
 | `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2463` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:269` |
-| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3153`, `src/parser/ParserTopLevel.cpp:824` |
+| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3136`, `src/parser/ParserTopLevel.cpp:824` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:504` |
 | `template <template <class> typename C>`, `typename` after a template template parameter's list | C++17 | `src/parser/ParserTemplate.cpp:52` |
@@ -221,7 +221,7 @@ is left:
 - **a deleted destructor** - every place an object of the class is destroyed
   would have to refuse it, and only calls are checked; so is the implicit one
   [class.union]/2 deletes, where a union or an anonymous union in a class holds
-  a class with a destructor and the class has none. `src/parser/ParserClass.cpp:138`, `src/sema/Classes.cpp:1359`
+  a class with a destructor and the class has none. `src/parser/ParserClass.cpp:138`, `src/sema/Classes.cpp:1374`
 - **a deleted virtual function** - its vtable slot would name a function that
   has no body. `src/parser/ParserType.cpp:1458`
 - **a delegating constructor of a class with a virtual base** - the target
@@ -254,7 +254,7 @@ is left:
 - **a covariant return that moves the result** - an override may return a
   pointer or reference to a class derived from the base's, and does when that
   base sits at offset 0; where it sits at an offset the result would need a
-  thunk at every call through the base. `src/sema/Classes.cpp:60`
+  thunk at every call through the base. `src/sema/Classes.cpp:75`
 - **a virtual function of a base after the first with no slot in the class's
   own vtable**, reached through the derived class -
   `src/parser/ParserExpr.cpp:797`
@@ -304,7 +304,7 @@ many, or has no object of its own:
 - **a static data member that is an array of a class with a constructor** -
   each element would need its constructor before main and its destructor at
   exit; a file-scope array and a static local of the same shape are built and
-  destroyed element by element. `src/parser/ParserClass.cpp:2104`
+  destroyed element by element. `src/parser/ParserClass.cpp:2096`
 - **a static data member of an aggregate class whose braced list is not
   constant** - `P H::p = { f(), 2 };`; at file scope and as a static local it
   is built. `src/parser/ParserInit.cpp:1666`
@@ -416,12 +416,12 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   - **of a virtual base** - the most-derived class would have to be told which
     of them builds it. `src/parser/ParserType.cpp:791`
   - **a constructor template** - its specializations would have to be made
-    for the derived class as calls asked for them. `src/sema/Classes.cpp:1827`
+    for the derived class as calls asked for them. `src/sema/Classes.cpp:1842`
   - **a constructor with `...`** - its arguments would have to be forwarded as
-    they came. `src/sema/Classes.cpp:1867`
+    they came. `src/sema/Classes.cpp:1882`
   - **a constructor taking a class by value whose copy is not trivial** - the
     copy would have to be passed on rather than made twice.
-    `src/sema/Classes.cpp:1871`
+    `src/sema/Classes.cpp:1886`
 - **a using-declaration inside a block** - `src/parser/ParserStmt.cpp:2260`.
   The one at namespace scope works, and so does `using namespace N;`.
 
@@ -472,7 +472,7 @@ between the two lists.**
 - **a polymorphic base that is not the first, on the Microsoft ABI** - cl lays
   the base with the vfptr first wherever it was written and compiles an
   override against a biased `this` where Itanium puts a thunk in front.
-  `src/sema/Classes.cpp:1145`, `src/parser/ParserType.cpp:1783`
+  `src/sema/Classes.cpp:1160`, `src/parser/ParserType.cpp:1783`
 - **a virtual base with virtual functions, on x86_64-windows** - cl dispatches
   through one with vtordisp fields and thunks of its own, measured in CLAUDE.md
   "The Microsoft virtual-base layout" and not built. `src/parser/ParserType.cpp:674`
