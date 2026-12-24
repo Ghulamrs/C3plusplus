@@ -17,7 +17,7 @@ M::~M() { lfGone(this, "M"); }
 
 template <class T> T deref(T *p) { return *p; }
 template <class T> T same(T x) { return x; }
-template <class T> struct Box { int take(T t) { return t.v; } };
+template <class T> struct Box { int take(T t) { return t.v % 100; } };     // the prvalue's move may be elided: not printed
 template <class T> int given(Box<T> &b) { return b.take(T()); }
 template <class T> struct H { T m; };
 template <class T> void put(H<T> &a, const H<T> &b) { a.m = b.m; }
