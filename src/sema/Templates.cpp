@@ -1718,8 +1718,6 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     }
     if (wide != nullptr) return rankedWithAdl(adlOnlyCall(call, s, calls, chosen, &set), wide);
     if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
-    std::vector<std::size_t> viable;
-    std::vector<std::vector<Rank> > ranks;
     std::vector<const Type *> given;
     std::vector<const Type *> argTypes;     // each typed as a call's argument; a pointer to a fundamental type has no namespace either
     const std::string typed = callArgTypes(call, s, &calls, &argTypes);
@@ -1736,28 +1734,20 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     }
     const std::string adds = searched ? adlAdds(st.text(callee), given, set) : std::string();
     if (!adds.empty()) return adds;
-    for (std::size_t k = 0; k < set.size(); k++) {
-        const Signature &f = p_.lookup_.functions_[set[k]];
-        if (f.params.size() != given.size()) continue;
-        std::vector<Rank> rank;
-        for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
-            RankedArgument a;
-            a.type = given[q]->id();
-            a.lvalue = argTypes[q]->isReference();
-            rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
-        }
-        if (rank.empty() || rank.back() != Rank::None) viable.push_back(set[k]), ranks.push_back(rank);
-    }
-    const int best = viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
-    if (best < 0) return "a dependent-name call with no best candidate, which the replay refuses";
-    const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
+    // One ranking for every made call (rankedBest): a scalar by value has dropped its cv ([conv.lval]/1), an lvalue stays one.
+    std::vector<const Type *> byValue;
+    for (std::size_t q = 0; q < given.size(); q++) byValue.push_back(argTypes[q]->isReference() ? p_.types_.referenceTo(given[q]) : given[q]);
+    std::size_t best = 0;
+    const std::string ranked = rankedBest(set, byValue, "a dependent-name call", &best);
+    if (!ranked.empty()) return ranked;
+    const Signature &f = p_.lookup_.functions_[best];
     for (std::size_t q = 0; q < given.size(); q++) {     // `h(&t)` to a base at an offset: the replay lays its null test's slot
         const Type *to = given[q]->isPointer() ? given[q]->pointee()->unqualified() : nullptr;
         const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
         if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to)))
             return "a dependent-name call converting a pointer to a class to another pointer, which the replay adjusts";
     }
-    *chosen = viable[static_cast<std::size_t>(best)];
+    *chosen = best;
     return std::string();
 }
 
@@ -1786,6 +1776,14 @@ static int argumentCategory(const syntax::Tree &st, syntax::NodeId a) {
 // or a local, built in over a pointer or an array as the binding types it ([expr.prim.id]/2, [expr.sub]/1); else -1.
 int Templates::objectCategory(syntax::NodeId a) {
     const syntax::Tree &st = p_.syntaxTree_;
+    if (st.node(a).kind == syntax::Kind::Paren && st.node(a).count == 1) return objectCategory(st.child(a, 0));     // [expr.prim.paren]
+    if (st.node(a).kind == syntax::Kind::Comma && st.node(a).count == 2) {
+        // [expr.comma]/1: built in where the left operand is no class or enumeration under the binding - the right operand's
+        const Type *l = p_.types_.type(Typer(p_).typeUnder(st.child(a, 0), " argument"));
+        if (l == nullptr || l->isReference() || l->unqualified()->isEnumeration() || !(l->isVoid() || l->unqualified()->isScalar())) return -1;
+        const int right = argumentCategory(st, st.child(a, 1));
+        return right >= 0 ? right : objectCategory(st.child(a, 1));
+    }
     if (st.node(a).kind == syntax::Kind::Subscript && st.node(a).count == 2) {     // `v[i]`, the read's operator[] returning `T &`
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator e = p_.resolutions_.find(a.v);
         const Type *f = e != p_.resolutions_.end() && e->second.what == Parser::Resolved::Call ? e->second.type : nullptr;
@@ -1808,7 +1806,7 @@ int Templates::objectCategory(syntax::NodeId a) {
     if (!access && (st.node(of).kind != syntax::Kind::Name || r == p_.resolutions_.end())) return -1;
     const Parser::Resolved::What w = access ? Parser::Resolved::Member : r->second.what;
     if (!element && w == Parser::Resolved::Enumerator) return 0;     // [expr.prim.id.unqual]/2: an enumerator is a prvalue
-    if (!element) return w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember || w == Parser::Resolved::Global ? 1 : -1;
+    if (!element) return w == Parser::Resolved::Member || w == Parser::Resolved::StaticMember || w == Parser::Resolved::Global || w == Parser::Resolved::Local ? 1 : -1;
     if (w != Parser::Resolved::Member && w != Parser::Resolved::StaticMember && w != Parser::Resolved::Global && w != Parser::Resolved::Local) return -1;
     const Type *b = p_.types_.type(Typer(p_).typeUnder(of, " argument"));
     if (b != nullptr && b->isReference()) b = b->referent();
@@ -2382,6 +2380,7 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
     }
     if (!how.defaults && p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]].params.size() != given.size())
         return what + " whose best candidate takes a default argument, which the read does not write";
+    if (how.viableOut != nullptr) *how.viableOut = viable;
     *chosen = viable[static_cast<std::size_t>(best)];
     return std::string();
 }
@@ -5210,7 +5209,6 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     bool copied = copiesRead(call);     // the read's 'I' lays each copy by value after the result, where no argument's own slot was read
     for (std::uint32_t q = 1; copied && q < p_.syntaxTree_.node(call).count; q++) copied = !argumentSlotRead(p_.syntaxTree_.child(call, q));
     std::vector<std::size_t> viable, cands;
-    std::vector<std::vector<Rank> > ranks;
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         // R5-c: a complete class returned is the call's temporary, as implicitMemberCall's (R5-f); `end() const` beside `end()`.
@@ -5237,24 +5235,14 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
             twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
         if (!twin) cands.push_back((*set)[k]);
     }
-    for (std::size_t k = 0; !refs && k < cands.size(); k++) {
-        const Signature &f = p_.lookup_.functions_[cands[k]];
-        std::vector<Rank> rank;
-        for (std::size_t q = 0; q < given.size() && (rank.empty() || rank.back() != Rank::None); q++) {
-            RankedArgument a;
-            a.type = given[q]->id();
-            a.lvalue = argTypes[q]->isReference();
-            rank.push_back(p_.overload_.rankArgument(a, f.params[q]));
-        }
-        if (rank.empty() || rank.back() != Rank::None) viable.push_back(cands[k]), ranks.push_back(rank);
-    }
+    // One ranking (rankedBest): scalars by value have dropped their cv ([conv.lval]/1); a reference's argument keeps its own.
+    std::vector<const Type *> byValue;
+    for (std::size_t q = 0; q < given.size(); q++) byValue.push_back(argTypes[q]->isReference() ? p_.types_.referenceTo(given[q]) : given[q]);
     std::size_t picked = 0;
-    const std::string ranked = refs ? rankedBest(cands, argTypes, "a member call on a bound class", &picked, Ranking::over(nullptr).withOwnLoser()) : std::string();
+    const std::string ranked = rankedBest(cands, refs ? argTypes : byValue, "a member call on a bound class", &picked,
+                                          Ranking::over(nullptr).withOwnLoser().withViable(&viable));
     if (!ranked.empty()) return ranked;
-    if (refs) viable.assign(1, picked);     // [over.ics.ref]: an lvalue of the class bound as it is - identity, no temporary
-    const int best = refs ? 0 : viable.empty() ? -1 : p_.overload_.bestViable(viable, ranks, given, false);
-    if (best < 0) return "a member call on a bound class with no best candidate, which the replay refuses";
-    const Signature &f = p_.lookup_.functions_[viable[static_cast<std::size_t>(best)]];
+    const Signature &f = p_.lookup_.functions_[picked];
     if (refs && !bindsAsItIs(f, argTypes, true, copies, nullptr, true)) return "a member call on a bound class over a reference that binds no lvalue of its type as it is";
     for (std::size_t q = 0; q < f.params.size() && q < argTypes.size(); q++) {     // `g.add(P(e))`: P's move or copy constructor the replay calls
         const Type *pc = f.params[q]->isStructOrUnion() && !argTypes[q]->isReference() && std::find(moved.begin(), moved.end(), q) == moved.end()
@@ -5281,7 +5269,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     asked.name = name, asked.access = f.access, asked.declaredIn = owner != plain ? owner : nullptr;
     if (!p_.accessibleIn(madeIn(s.from, s.to), std::string(), plain, asked)) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) {     // [expr.ref]/4.3.1: the object evaluated, f called with no `this` (the lowering's staticThrough): no full type
-        *full = nullptr, *chosen = viable[static_cast<std::size_t>(best)];
+        *full = nullptr, *chosen = picked;
         return std::string();
     }
     if (f.isVirtual) return "a bound class's virtual member function, which the replay calls through its slot";
@@ -5289,7 +5277,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
     *full = p_.types_.functionType(f.returns, params, f.variadic);
-    *chosen = viable[static_cast<std::size_t>(best)];
+    *chosen = picked;
     return std::string();
 }
 

@@ -588,6 +588,8 @@ public:
         const std::vector<bool> *nulls;
         bool converting, losersBuilt, ownLoser, templatesMade, defaults, copies, builtWinner;
         const std::vector<std::size_t> *moved;     // the arguments that are a class's xvalue, which a by-value parameter moves
+        std::vector<std::size_t> *viableOut;     // where asked, every viable candidate of the ranking, the best among them
+        Ranking withViable(std::vector<std::size_t> *v) const { Ranking r = *this; r.viableOut = v; return r; }
         static Ranking over(const std::vector<bool> *z) { Ranking r = Ranking(); r.nulls = z; return r; }
         Ranking withMoved(const std::vector<std::size_t> *m) const { Ranking r = *this; r.moved = m; return r; }
         Ranking withConverting() const { Ranking r = *this; r.converting = true; return r; }
