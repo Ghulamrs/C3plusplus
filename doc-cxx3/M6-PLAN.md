@@ -6462,3 +6462,21 @@ cxw113g 42/0 at 77cba7ff, 219 minutes with winride held to two processors; nine 
 output changed. Owed: accepted though ill-formed - an abstract class returned, an ambiguous copy, a private `operator=` in
 `a.m = b.m`, a private base's member called, `T();` with a private destructor, a hard error outside a trial's immediate context;
 `& | ^ << >>` trials formed over a double or a pointer by the replay; w112's list stands but for what is mended here.
+
+**2026-12-25 - cx/w114 landed (cx stream): M8.6 rounds 51-54, and a virtual function overridden at any depth; suite bodies replayed
+under -templates=subst 578 -> 550 on x86_64-linux and tms6747, 532 on x86_64-windows**
+
+Reasons 227 -> 217. Round 51: the value category stands on every typed expression, asked by a call's argument. Round 52: one
+copyOrMove names the constructor that copies an object, one record says how an object of class type is initialised. Round 53: a made
+constexpr member and constructor are folded over the typed tree. Round 54: a made body is laid in its own frame; case labels, try,
+nested braces, alignas(T) and member-pointer arguments are made.
+
+A wrong answer in main until now: a virtual function of a second base, or of a base two or more classes up, was not overridden by the
+member that matches it. Seven new cases hold it: main answers six wrongly and refuses the seventh. Abstract classes and hidden
+statics are judged by the same rule. A made body leaves to the replay what its binding alone can make ill-formed.
+
+cxw114g at 494acb34, base e8713055: every step passed, no older case's output changed. Four Windows steps passed only on a second
+run, the box being shared and slow that night: wselfc whole (its first run compiled 105 of 105 with the disk at 86%); one part of
+winpass2 (shards 9 and 10), names and winstruct in six parts each, all three past the 25-minute cap the first time. They read
+1526 and 1525 same, 0 differ; names 1,575 passed, 0 failed; layouts 1,525 beside clang's, 0 differ, 0 unwind faults.
+Owed: `&D::g` for a second base's member and a pure virtual destructor, both valid and refused; what tests/open registers; w113's list.
