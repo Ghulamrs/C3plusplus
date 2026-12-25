@@ -576,7 +576,12 @@ public:
             out += 'E';
             return;
         case DepExpr::UnresolvedName:     sourceName(e->name); return;
-        case DepExpr::QualifiedParamName: out += "sr"; type(e->type); sourceName(e->name); return;
+        case DepExpr::QualifiedParamName:
+            out += "sr";
+            if (qualifierLevels(e->type)) out += 'E';
+            else type(e->type);
+            sourceName(e->name);
+            return;
         case DepExpr::Cast:       out += "cv"; type(e->type); expression(e->kids[0]); return;
         case DepExpr::StaticCast: out += "sc"; type(e->type); expression(e->kids[0]); return;
         case DepExpr::CastList:
@@ -587,6 +592,23 @@ public:
             out += 'E';
             return;
         }
+    }
+
+    // `sr <level>+ E`: a class template-id before `::value` is spelled level by level, none a candidate - measured with
+    // clang: `IsPtr<T>::value` is `sr5IsPtrIT_EE5value`, `ns::Is<T>::type::value` `sr2ns2IsIT_E4typeE5value`.
+    bool qualifierLevels(const Type *t) {
+        if (t->kind() == Kind::DependentMember) {
+            if (!qualifierLevels(t->pointee())) return false;
+            sourceName(t->tag());
+            return true;
+        }
+        if (!t->isSpecialization() || t->templateName()[0] == '$') return false;
+        const std::vector<std::string> parts = scopeComponents(t->templateNamespace() + t->templateName());
+        for (std::size_t i = 0; i < parts.size(); i++) sourceName(parts[i]);
+        out += 'I';
+        for (std::size_t i = 0; i < t->templateArgs().size(); i++) templateArgument(t->templateArgs()[i]);
+        out += 'E';
+        return true;
     }
 
     void sourceName(const std::string &n) { out += std::to_string(n.size()); out += n; }
