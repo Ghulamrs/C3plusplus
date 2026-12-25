@@ -1,0 +1,1 @@
+was declared to return 'struct Stack<int>::Node *' and this says 'struct Stack<int>::Other *'

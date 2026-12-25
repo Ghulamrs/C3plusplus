@@ -995,6 +995,7 @@ void Parser::topLevel(Program &program) {
         if (member == nullptr)
             src_.fail(d.pos, "'" + d.qualifier + "' declares no member '" +
                              d.name + "' with these parameters and qualifiers");
+        if (member->returns != d.type && nestedInRead(member->returns, d.type)) d.type = member->returns;
         if (member->returns != d.type)
             src_.fail(d.pos, "'" + key + "' was declared to return '" +
                              member->returns->describe() + "' and this says '" +
