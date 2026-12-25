@@ -713,8 +713,9 @@ static bool foldArg(const DepExpr *e, const Templates::Substituted &s, long long
         return !e->floating && e->type != nullptr && (e->type->kind() == Kind::Int || (wide != nullptr && e->type->isInteger() && !e->type->isEnumeration() && e->value <= INT_MAX)) &&
                (*out = e->value) >= 0;
     if (wide != nullptr && (e->op == DepExpr::SizeofType || e->op == DepExpr::QualifiedParamName)) return wide->leaf(e, out);
-    if (e->op == DepExpr::StaticCast && e->kids.size() == 1)     // cx-m87am: to int, of a value int holds
-        return e->type->kind() == Kind::Int && !e->type->isEnumeration() && foldArg(e->kids[0], s, out, wide) && *out >= INT_MIN && *out <= INT_MAX;
+    if (e->op == DepExpr::StaticCast && e->kids.size() == 1)     // cx-m87am: to int, of a value int holds; or typed whole (cx-m87aq)
+        return e->type->kind() == Kind::Int && !e->type->isEnumeration() && (foldArg(e->kids[0], s, out, wide) || (wide != nullptr && wide->typed(e, out))) &&
+               *out >= INT_MIN && *out <= INT_MAX;
     if (e->op == DepExpr::TemplateParam)
         return valueAt(s, e->index, out);
     if (e->op == DepExpr::Operator && e->code == "qu" && e->kids.size() == 3)
@@ -832,6 +833,8 @@ bool Templates::argTypeUnder(const Substituted &s, const Type **t, Templates *ma
     return maker == nullptr || r.carried();
 }
 
+static bool trialValued(Templates *maker, const Templates::Substituted &s, TemplateArg *a, std::size_t pos, const Target *target, const Lookup *lookup);
+
 // The kernel's argument step, one of an id's under `s` (`bound`: a stand-in's list, its written values kept): a value folded, a
 // type substituted, a class template kept; a pack as the replay's template-id lists it - `Ts...` the members `s` binds to Ts, each
 // other member substituted. False where one stays a parameter, `s` binds no such pack or a member does (`List<M>` of a non-type M).
@@ -840,6 +843,8 @@ bool Templates::argUnder(const Substituted &s, TemplateArg *a, bool bound, Templ
         const EnumeratorLeaf enumerators(this, &s);
         const bool over = s.leaf == nullptr && !a->isType && a->expr != nullptr && EnumeratorLeaf::in(a->expr);
         if (!a->isType && (argValued(s, a, over ? &enumerators : s.leaf) || (bound && writtenValue(*a)))) return true;
+        // cx-m87aq: a body's `Tag<k>` over `const int k = Meas<T>::s` or a cast to T, folded as a trial folds a signature's.
+        if (!a->isType && s.leaf == nullptr && maker != nullptr && trialValued(maker, s, a, pos, &p_.target_, &p_.lookup_)) return true;
         if (a->isTemplate && a->type->isTemplateName()) return true;     // a class template, bound or written
         if (!a->isType || a->isPack || a->isTemplate || a->expr != nullptr || a->isParam) return false;
         return argTypeUnder(s, &a->type, maker, pos);
@@ -2934,6 +2939,16 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     const syntax::Tree &st = p_.syntaxTree_;
     const auto held = callee.valid() ? p_.templateIdCallees_.find(callee.v) : p_.templateIdCallees_.end();
     if (held != p_.templateIdCallees_.end()) return need(s, held->second).type;     // R5 (m8r5e74): `pair<T1, T2>(a, b)`'s class
+    const auto scoped = callee.valid() ? p_.scopedCallees_.find(callee.v) : p_.scopedCallees_.end();
+    if (scoped != p_.scopedCallees_.end()) {     // cx-m87aq: `typename Tag<It>::type(t)`, the made scope's own public nested class
+        const Type *in = scoped->second.first != nullptr ? need(s, scoped->second.first).type : nullptr;
+        in = in == nullptr ? nullptr : (in->isReference() ? in->referent() : in)->unqualified();
+        DataName member;
+        if ((st.node(callee).marks & syntax::Typename) == 0 || in == nullptr || !in->isStructOrUnion() || p_.dependentType(in) || !in->isComplete() ||
+            !dataMember(in, scoped->second.second, &member)) return nullptr;
+        const Type *const t = member.named;
+        return t != nullptr && t->isStructOrUnion() && t->isComplete() && t->enclosing() == in && t->nestedAccess() == Access::Public ? t : nullptr;
+    }
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
     const auto r = callee.valid() && !named && st.node(callee).kind == syntax::Kind::Name ? p_.resolutions_.find(callee.v) : p_.resolutions_.end();
@@ -6591,7 +6606,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 if (nondependentCall(id).empty()) continue;
                 if (ownMemberTemplates(id) != nullptr) { requests->push_back(id); continue; }
-                if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
+                if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) {
+                    std::string no;     // a scope's nested class called is a temporary of it, no static call
+                    if (memberTypeCalled(callee, s) == nullptr || !memberTypeTemporary(id, s, *calls, &chosen, &no)) { scoped.push_back(id.v); continue; }
+                    if (!no.empty()) return no + "; its callee " + calleeShape(id, s);
+                    if (chosen != static_cast<std::size_t>(-1)) (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    continue;
+                }
                 if (functorCallee(callee, s)) {
                     if (overScopedCall(id)) { functors.push_back(id.v); continue; }
                     const Type *full = nullptr;
@@ -7332,6 +7353,12 @@ const FoldOp foldOps[] = {
     { "ml", 2, Arith::Mul }, { "dv", 2, Arith::Div }, { "rm", 2, Arith::Mod }, { "ls", 2, Arith::Shl }, { "rs", 2, Arith::Shr },
     { "an", 2, Arith::And }, { "or", 2, Arith::Or }, { "eo", 2, Arith::Xor }, { "eq", 2, Arith::Eq }, { "ne", 2, Arith::Ne },
     { "lt", 2, Arith::Lt }, { "le", 2, Arith::Le }, { "gt", 2, Arith::Gt }, { "ge", 2, Arith::Ge } };
+}
+
+// argUnder's value in a body, under a trial's leaf: a class's static made at first need, a cast in its operands' own types.
+static bool trialValued(Templates *maker, const Templates::Substituted &s, TemplateArg *a, std::size_t pos, const Target *target, const Lookup *lookup) {
+    const TrialLeaf leaf(maker, &s, pos, target, lookup);
+    return argValued(s, a, &leaf);
 }
 
 // A size, a cast to an integer type and the operators over values so typed, by the evaluator's arithmetic ([expr]/10, [expr.const]);
