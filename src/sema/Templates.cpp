@@ -6218,6 +6218,16 @@ const Type *Templates::operandUnder(syntax::NodeId o, const Type *own, const Sub
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(o.v);
     const bool access = st.node(o).kind == syntax::Kind::Member && st.node(o).count == 1, arrow = access && st.text(o).compare(0, 2, "->") == 0;
     const Type *in = nullptr;
+    const bool star = st.node(o).kind == syntax::Kind::Unary && st.node(o).count == 1 && st.text(o) == "*";
+    if (star || (st.node(o).kind == syntax::Kind::Subscript && st.node(o).count == 2)) {     // cx-m87as: `r.a[0]`, `*r.a`: its array's element
+        syntax::NodeId of = st.child(o, 0);
+        while (st.node(of).kind == syntax::Kind::Paren && st.node(of).count == 1) of = st.child(of, 0);
+        const bool named = st.node(of).kind == syntax::Kind::Member || st.node(of).kind == syntax::Kind::Name || st.node(of).kind == syntax::Kind::Subscript;
+        const Type *const whole = named ? operandUnder(of, own, s) : nullptr;
+        const Type *const index = star ? nullptr : armUnder(st.child(o, 1), s, calls, members, &lvalue);
+        if (whole != nullptr && whole->isArray() && (star || (index != nullptr && index->isInteger() && !index->isScopedEnumeration())))
+            return whole->pointee();
+    }
     if (access) {     // `r.a`, `p->a`: of the object's class
         in = armUnder(st.child(o, 0), s, calls, members, &lvalue);
         if (in != nullptr && arrow) in = in->isPointer() ? in->pointee() : nullptr;
