@@ -33,6 +33,7 @@ template <class T> struct Last : Under<T> {
 
 int gOf(const B &x) { return x.g(); }
 int gOfD(const D &x) { return x.g(); }
+template <class T> int gOfMid(const Mid<T> &x) { return x.g(); }
 
 int main() {
     Mid<int> mid;
@@ -42,6 +43,7 @@ int main() {
     Under<short> under;
     Last<int> last;
     printf("%d %d %d %d\n", gOf(mid), gOf(low), gOf(small), gOf(plain));
+    printf("%d %d %d %d\n", gOfMid(mid), gOfMid(low), gOfMid(small), gOfMid(plain));
     printf("%d %d %d %d\n", gOf(under), gOfD(under), gOf(last), gOfD(last));
     printf("%d %d %d %d %d\n", low.g(), small.g(), plain.g(), under.g(), last.g());
     return 0;

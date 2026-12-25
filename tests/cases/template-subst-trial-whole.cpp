@@ -33,6 +33,7 @@ int main() {
     printf("%d %d %d\n", shl(c, 0), shl(i, 0), shl(b, 0));
     printf("%d %d %d\n", shr(i, 0), shr(c, 0), shr(u, 0));
     printf("%d %d %d %d\n", inv(b, 0), inv(d, 0), inv(c, 0), inv(p, 0));
+    printf("%d %d %d\n", static_cast<int>(bor(w, 0)), static_cast<int>(shl(u, 0)), static_cast<int>(inv(w, 0)));
     printf("%d %d %d %d\n", bytes(remOf(c)), bytes(remOf(w)), below(remOf(u)), below(remOf(i)));
     printf("%d %d %d %d\n", bytes(borOf(c)), bytes(shlOf(c)), bytes(shlOf(w)), bytes(shrOf(w)));
     printf("%d %d %d %d\n", bytes(invOf(c)), bytes(invOf(w)), below(invOf(u)), below(invOf(b)));
