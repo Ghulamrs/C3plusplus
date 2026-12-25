@@ -4642,7 +4642,10 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::
     const Type *u = m != nullptr ? m->unqualified() : nullptr;     // `new __shared_count`: a class the read typed as the binding does, nothing to build
     const bool bare = u != nullptr && f.init == 0 && !placed && !f.array && u == f.made->unqualified() && !p_.dependentType(f.made) && u->isStructOrUnion() &&
                       u->isComplete() && !u->hasDestructor() && !u->hasVptr() && !p_.hasConstructors(u->tag()) && p_.classAllocator(u, "operatornew") == nullptr;
-    if (m == nullptr || p_.dependentType(m) || (!u->isScalar() && !bare) || !f.why.empty() || f.symbol.empty() || f.nothrow ||
+    // cx-m87bb: `delete[] p` of a complete class with no destructor and no operator delete[] of its own frees as a scalar's array
+    const bool freed = u != nullptr && n.kind == syntax::Kind::Delete && f.array && u->isStructOrUnion() && u->isComplete() && !u->hasDestructor() &&
+                       p_.destructorOf(u) == nullptr && !u->hasVirtualBase() && p_.classAllocator(u, "operatordelete[]") == nullptr;
+    if (m == nullptr || p_.dependentType(m) || (!u->isScalar() && !bare && !freed) || !f.why.empty() || f.symbol.empty() || f.nothrow ||
         (f.userArgs != 0 && !placed) || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
         return false;
     const std::uint32_t parts = n.kind == syntax::Kind::Delete ? 1u : (placed ? 1u : 0u) + (f.array ? 1u : 0u) + (f.init >= 2 ? 1u : 0u);
