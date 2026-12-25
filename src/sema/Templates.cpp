@@ -3193,6 +3193,8 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else if (a.valid() && plainsHeld_ != nullptr && plainsHeld_->count(a.v) != 0 && plainsHeld_->at(a.v)->unqualified() == cls &&
                !p_.hasConstructors(cls->tag()) && p_.destructorOf(cls) == nullptr && !cls->nonTrivialCopy() && !cls->polymorphic() && !cls->hasVirtualBase()) {
         // `V<N + K> r = V<N + K>();`, a class no constructor builds: the zeroed object's bytes
+    } else if (a.valid() && valueInitCopied(a, s, cls) && p_.destructorOf(cls) == nullptr && !cls->nonTrivialCopy() && !cls->polymorphic() && !cls->hasVirtualBase()) {
+        // `T x = T();` of a trivially copied class: the value-initialised temporary's bytes, its copy asked and elided ([class.copy]/31)
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
