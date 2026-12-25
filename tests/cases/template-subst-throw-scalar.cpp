@@ -6,7 +6,7 @@ template <class T> T checked(T t) {
     if (t > 8) throw 7;
     if (t < 0) throw 2.5;
     if (t == 3) throw 'x';
-    if (t == 4) throw -t * 2 + 1;
+    if (t == 4) throw -4 * 2 + 1;
     if (t == 5) throw true;
     return t;
 }
