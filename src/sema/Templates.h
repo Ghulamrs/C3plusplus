@@ -845,12 +845,16 @@ public:
     std::size_t lastReadEnd_ = 0;
     const std::vector<MemberRecord> &orderOf(std::size_t start) const;
     bool ownNested(std::size_t start, const Type *t) const;     // cx-m87k: the read's nested classes, asked, held and declared ahead
-    std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const;
+    std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer, const std::vector<const Type *> *wanted) const;
+    bool namedOwn(std::size_t start, const Type *t) const;     // `typename Queue<T>::Node`, its own nested class
+    bool friendsPlain(std::size_t start) const;     // each friend the same under every binding
+    void friendsFromRead(std::size_t start, const std::string &tag);
+    std::map<std::size_t, std::vector<Signature> > readFriends_;     // cx-m87bf: by start, each function its friend declarations name
     void declareAhead(std::size_t start, const std::string &tag, const Type *made);
     void enumStands(std::size_t start, const Type *made, Substituted *s) const;     // cx-mend4: the enumerations' halves, a nested class's too
     void enumsAhead(std::size_t start, const std::string &tag, const Type *made);
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
-    bool friendDefined(std::size_t start, std::size_t at) const;     // cx-m87bh: the friend at `at` defines its function in the class
+    bool friendDefined(std::size_t start, const std::string &symbol) const;     // cx-m87bh: a friend the read class defines in its braces
     std::size_t friendFromRead(const Signature &a, const std::string &tag, const Substituted &s);     // declared and granted under the binding
     std::map<std::size_t, std::map<std::size_t, Signature> > readDefined_;     // a read class's friends defined in it, each by its held body's start
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
