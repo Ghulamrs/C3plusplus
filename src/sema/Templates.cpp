@@ -15482,6 +15482,7 @@ void Templates::declareAhead(std::size_t start, const std::string &tag, const Ty
         Type *t = p_.types_.structType(in->second->kind(), tag + "::" + in->second->localName());
         t->setLocalName(in->second->localName());
         t->setEnclosing(made);
+        t->setNestedAccess(in->second->nestedAccess());     // cx-m87ax: private or protected as the read declared it
         t->setDeclaredClass(in->second->declaredClass());
         p_.lookup_.declareTypeName(p_.tagKey("struct", t->tag()), t);
         enumsAhead(n.first, t->tag(), t);     // `typename N::K`
