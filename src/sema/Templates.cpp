@@ -5845,7 +5845,7 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
         *full = nullptr, *chosen = best;
         return std::string();
     }
-    std::vector<const Type *> params(1,p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
+    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
     *full = p_.types_.functionType(f.returns, params, f.variadic);
     *chosen = best;
