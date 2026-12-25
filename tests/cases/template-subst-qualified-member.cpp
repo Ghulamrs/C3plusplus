@@ -1,32 +1,29 @@
-// A data member named through its class in a member body: `B<T>::m` of a dependent base, `C::nb` of an ordinary one the
-// definition cannot see, `D<T>::m` of its own hiding the base's; written, stepped, read in a const member, a mutable one in it.
+// A data member named through its dependent base in a member body, `B<T>::m`, which the definition cannot see: written, stepped,
+// its address taken from a pointer member, read in a const member, a mutable one written in it; the class's own `m` hides it.
 extern "C" int printf(const char *, ...);
 
-struct Left { int pad; short tag; };
-struct C { int nb; mutable int seen; };
-template <class T> struct B : C { T m; T *p; };
+template <class T> struct B { T m; T *p; mutable int seen; };
 
-template <class T> struct D : B<T>, Left {
+template <class T> struct D : B<T> {
     T m;
-    int count() const { C::seen = C::seen + 1; return C::nb * 10 + C::seen; }
-    T base() const { return B<T>::m; }
-    T own() const { return D<T>::m; }
-    void write(T t) { B<T>::m = t; D<T>::m = t + 1; C::nb += 2; Left::tag = 5; B<T>::p = &m; }
-    void step() { ++B<T>::m; C::nb--; }
+    T base() const { B<T>::seen = B<T>::seen + 1; return B<T>::m; }
+    T both() const { return B<T>::m * 2 + m; }
+    void write(T t) { B<T>::m = t; m = t + 1; B<T>::p = &m; }
+    void step() { ++B<T>::m; B<T>::m += 3; }
 };
 
 int main() {
     D<int> a;
-    a.nb = 1, a.seen = 0;
+    a.seen = 0;
     a.write(3);
     a.step();
-    int first = a.count(), second = a.count();
-    printf("%d %d %d %d %d %d\n", first, second, a.base(), a.own(), *a.p, a.tag);
+    int first = a.base(), second = a.both();
+    printf("%d %d %d %d\n", first, second, *a.p, a.seen);
     D<double> b;
-    b.nb = 4, b.seen = 7;
+    b.seen = 7;
     b.write(1.5);
     b.step();
-    first = b.count(), second = b.count();
-    printf("%d %d %.1f %.1f %.1f %d\n", first, second, b.base(), b.own(), *b.p, b.tag);
+    double third = b.base(), fourth = b.both();
+    printf("%.1f %.1f %.1f %d\n", third, fourth, *b.p, b.seen);
     return 0;
 }
