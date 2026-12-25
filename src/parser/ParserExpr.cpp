@@ -698,19 +698,17 @@ ExprPtr Parser::functionalCast(const Type *to, std::size_t pos) {
         expect("(");
         if (consume(")")) {
             empty = true;
-            if (to->isVoid())
-                src_.fail(pos, "'void()' has no value");
-            return convert(zeroOf(to), types_.withoutConst(to), true);
+            if (!to->isVoid()) return convert(zeroOf(to), types_.withoutConst(to), true);
         }
-        ExprPtr v = decay(assign());
-        operand = syn(v);
+        ExprPtr v = empty ? zeroOf(types_.intType()) : decay(assign());     // `void()` is `void(0)`, no value ([expr.type.conv]/2)
+        if (!empty) operand = syn(v);
         // A read's `T(a, b)` over its parameter is a constructor's call if `T` is a class: substitution's to say, from every operand.
-        while (patternBody_ && dependentType(to) && consume(",")) more.push_back(syn(decay(assign())));
-        if (peek().is(","))
+        while (!empty && patternBody_ && dependentType(to) && consume(",")) more.push_back(syn(decay(assign())));
+        if (!empty && peek().is(","))
             src_.fail(peek().pos, "'" + to->describe() + "(a, b)' would need a "
                                   "constructor, and '" + to->describe() +
                                   "' is not a class");
-        expect(")");
+        if (!empty) expect(")");
         if (to->isVoid()) {
             ExprPtr c(new Cast(to, std::move(v)));
             c->setType(to);
@@ -2191,16 +2189,9 @@ ExprPtr Parser::primaryNode(Program *program) {
             parseArguments(args);
             buildBracedArguments(name, args, pos, nullptr);
             definitionCall_ = found;        // [temp.dep.candidate]: resolveOverload takes it
-            // [temp.dep.expr]/3: an unnamed enumeration over the parameters has the binding's type, another than the read's where it is wider.
-            const auto unnamedEnum = [&](bool read) {
-                for (std::size_t k = callee + 2; k < at_; k++) {
-                    const EnumConst *const e = tokens_[k].kind == TokenKind::Ident ? lookup_.findEnum(tokens_[k].text) : nullptr;
-                    if (e != nullptr && (read ? e->typeWaits : e->type != nullptr && !e->type->isEnumeration() && e->type->kind() != Kind::Int)) return true;
-                }
-                return false;
-            };
-            const bool rebound = !patternBody_ && definitionWaits_.count(callee) != 0 && unnamedEnum(false);
-            if (patternBody_ && unnamedEnum(true)) definitionWaits_.insert(callee);
+            const bool unnamed = (patternBody_ || definitionWaits_.count(callee) != 0) && namesUnnamedEnum(callee + 2);
+            const bool rebound = !patternBody_ && unnamed;
+            if (patternBody_ && unnamed) definitionWaits_.insert(callee);
             definitionChoice_ = patternBody_ || rebound || chose == definitionChosen_.end() ? nullptr : &chose->second;
             const Signature &sig = overload_.resolveOverload(name, args, pos);
             bool expands = false;           // `f(Ns...)`: how many arguments is the instantiation's ([temp.variadic]/7)
@@ -2483,6 +2474,7 @@ const Type *Parser::decltypeSpecifier() {
     inTemplateArgs_ = wasInArgs;
     const std::size_t to = at_;
     expect(")");
+    if (patternBody_ && !currentFunction_.empty() && namesUnnamedEnum(from)) standInLost_ = true;     // the read's int, another integer under a binding
     const Type *t = e->type();
     if (t == nullptr)
         src_.fail(pos, "'decltype' needs an expression with a type, and this "

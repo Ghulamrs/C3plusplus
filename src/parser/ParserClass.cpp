@@ -8,6 +8,7 @@
 #include "../Mangle.h"
 #include "../Source.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstring>
 
@@ -3142,6 +3143,7 @@ void Parser::parameterTypes(std::vector<const Type *> &params, bool &variadic) {
     writtenParams_.clear();
     writtenFor_.clear();
     std::vector<const Type *> written;
+    std::vector<std::string> names;
     std::size_t closed = peek().pos;
     if (consume(")")) return;
     if (peek().is("void") && peekAt(1).is(")")) { at_ += 2; return; }
@@ -3168,6 +3170,10 @@ void Parser::parameterTypes(std::vector<const Type *> &params, bool &variadic) {
         if (pd.type->isFunction()) pd.type = types_.pointerTo(pd.type);   // [dcl.fct]/5, `S f(T())`
         if (pd.type->isVoid())
             src_.fail(pd.pos, "'void' is only a parameter list on its own");
+        // [basic.scope.proto]: the names of one list share a scope, a declaration's as a definition's.
+        if (!pd.name.empty() && std::find(names.begin(), names.end(), pd.name) != names.end())
+            src_.fail(pd.pos, "'" + pd.name + "' names two parameters of one list");
+        names.push_back(pd.name);
         params.push_back(types_.withoutConst(pd.type));
         written.push_back(linkage_.parameterAsWritten(declared, params.back()));
 

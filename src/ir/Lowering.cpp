@@ -1902,13 +1902,13 @@ bool Lowering::zeroedTemporary(sema::TypedId id) const {
 }
 
 // A class temporary a constructor built, `*(ctor(&$tmp, ...), &$tmp)`: `T(...)`, a call whose head names the type, its
-// arguments from child 1; or `(T)v` and `static_cast<T>(v)` through T's converting constructor, a cast of one operand;
-// or a made body's `T()`, a cast of none (R5-b).
+// arguments from child 1; or `(T)v` and `static_cast<T>(v)` through T's converting constructor, a cast of one operand,
+// a made body's `T()` a cast of none (R5-b) and its `T(a, b)` one of each.
 bool Lowering::temporaryShape(sema::TypedId id, std::uint32_t &from) const {
     const bool cast = syn(id).kind == syntax::Kind::Cast;
     if (tree_.resolution(id).what != sema::Resolution::Temporary || !temporaryBuilt_) return false;
     // `static_cast<T &&>(T(v))` names the temporary its operand built, not one of its own (M3b.2).
-    if (cast ? count(id) > 1 || (count(id) == 1 && referenceCast(id)) : syn(id).kind != syntax::Kind::Call || count(id) == 0 ||
+    if (cast ? count(id) == 1 && referenceCast(id) : syn(id).kind != syntax::Kind::Call || count(id) == 0 ||
                                 tree_.resolution(child(id, 0)).what != sema::Resolution::TypeName)
         return false;
     from = cast ? 0 : 1;
@@ -4776,7 +4776,8 @@ Lowering::Val Lowering::expr(sema::TypedId id) {
         break;
     }
     case syntax::Kind::Cast: {
-        if (k == 0 && temporaryNode(id)) { temporary(id); e = Val(); break; }     // a made body's `T();` of a class
+        if (temporaryNode(id)) { temporary(id); e = Val(); break; }     // a made body's `T();`, `T(k + 1);` or `T(a, b);` of a class
+        if (k == 0 && n.castType.valid() && T(n.castType).isVoid()) { e = Val(ValueId(), n.castType); break; }     // `void()`
         if (k == 0) { e = valueInitialised(id); break; }
         if (k == 1 && text(id).compare(0, 12, "dynamic_cast") == 0) { e = dynamicCastPointer(id); break; }
         if (k != 1 || !n.castType.valid()) broken("a cast not recorded");

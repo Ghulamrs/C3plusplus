@@ -596,6 +596,9 @@ public:
     bool boundsRead(syntax::NodeId var, const Local &l, bool literal = false) const;
     std::string enumeratorsUnder(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
                                  std::map<std::uint32_t, std::size_t> *values) const;
+    const EnumConst *madeEnumerator(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from, std::string *why) const;
+    std::string enumeratorsTyped(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
+                                 std::map<std::uint32_t, const Type *> *types) const;     // a wider unnamed enumeration's names, by node
     std::string enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from, std::size_t *value) const;
     std::string valuePacksRead(const Specialization &sp, bool *expands) const;     // a function's int value packs the read carries
     std::map<std::size_t, unsigned> valueUses_;     // a function template's read, by its key: what its body did with values (valueUse_)
@@ -1017,7 +1020,7 @@ public:
     bool boundByReference(syntax::NodeId arg, const Bound &b) const;
     std::string constructorFor(const Type *mc, const std::vector<const Type *> &argTypes, const std::string &what, const Signature **chosen,
                                const Ranking &how = Ranking());
-    const Type *classCastTarget(syntax::NodeId id, const Substituted &s);     // `C(e)`: the class C names under `s`, or null
+    const Type *classCastTarget(syntax::NodeId id, const Substituted &s, bool listed = false);     // `C(e)`: the class C names under `s`, or null; `listed`: `C(a, b)` too
     std::string classCastTemporary(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen);
     std::string prvalueConverted(const Type *cls, const Type *from, syntax::NodeId at, const std::string &what, const Signature **f);
     bool memberTypeTemporary(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,

@@ -540,6 +540,16 @@ bool Parser::valueDependentRead(syntax::NodeId id) const {
     return patternBody_ && syntaxTree_.holds(id, syntax::ValueDependent);
 }
 
+// [temp.dep.expr]/3: whether the tokens from `from` to here name an unnamed enumeration over the parameters, in a read, or, under
+// a binding, one of another integer than int, the read's.
+bool Parser::namesUnnamedEnum(std::size_t from) const {
+    for (; from < at_; from++) {
+        const EnumConst *const e = tokens_[from].kind == TokenKind::Ident ? lookup_.findEnum(tokens_[from].text) : nullptr;
+        if (e != nullptr && (patternBody_ ? e->typeWaits : e->type != nullptr && !e->type->isEnumeration() && e->type->kind() != Kind::Int)) return true;
+    }
+    return false;
+}
+
 // cx-mend10: value-dependent whole, as [temp.dep.constexpr] has it: by a mark, or by a dependent `sizeof` or cast, a `sizeof...`
 // counted by no length, or a const local made from one, which carry none; the read's fold of it is a stand-in.
 bool Parser::valueWaits(syntax::NodeId id) const {

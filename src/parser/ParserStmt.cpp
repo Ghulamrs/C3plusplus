@@ -284,9 +284,9 @@ Kept Parser::declarationBody() {
             }
         }
 
-        // `T t(int(k));` declares a function whatever T is ([dcl.ambig.res]/1), below.
+        // `T t(int(k));` and `T t();` declare a function whatever T is ([dcl.ambig.res]/1, [dcl.init]/10), below.
         if (d.type->isStructOrUnion() && !d.type->tag().empty() && hasConstructors(d.type->tag()) &&
-            !(peek().is("(") && !peekAt(1).is(")") && !atParenInitialiser()) && !(isAggregateClass(d.type) && bracedInitialiserAhead())) {
+            !(peek().is("(") && !atParenInitialiser()) && !(isAggregateClass(d.type) && bracedInitialiserAhead())) {
             // [stmt.dcl]/4: a static one is built the first time control
             // passes through, under a guard, and destroyed at exit.
             if (sc == StorageStatic) {

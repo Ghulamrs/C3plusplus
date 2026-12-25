@@ -1523,6 +1523,7 @@ const Type *Parser::deduceAuto(const Type *declared, const std::string &name,
         Discarded held(this);
         ExprPtr init = assign();
         from = tmpl_.deductionArgType(*init);
+        if (patternBody_ && namesUnnamedEnum(resume)) standInLost_ = true;     // the read's int, another integer under a binding
     }
     at_ = resume;
 
