@@ -637,7 +637,7 @@ std::vector<std::string> Lookup::lookupKeys(const std::string &name, const std::
     };
     add(name);
     add(qualifyForLookup(name, &Lookup::hasFunctionNamed));
-    for (const std::string &prefix : associatedPrefixes(operands, false)) add(prefix + name);
+    for (const std::string &prefix : associatedPrefixes(operands, true)) add(prefix + name);     // cx-m87bi: a specialization's template's too
     return keys;
 }
 

@@ -712,6 +712,8 @@ std::vector<std::string> Overload::adlKeys(const std::string &written, const std
             scope = cut == std::string::npos ? std::string() : scope.substr(0, cut);
         } while (!scope.empty() && p_.lookup_.findTypedef(scope) != nullptr && p_.lookup_.findTypedef(scope)->isStructOrUnion());
         keys.push_back(scope.empty() ? written : scope + "::" + written);
+        // cx-m87bi: a specialization's tag is bare, and its namespace is its template's
+        if (t->isStructOrUnion() && t->isSpecialization() && !t->templateNamespace().empty()) keys.push_back(t->templateNamespace() + written);
     }
     return keys;
 }
@@ -755,6 +757,42 @@ Signature Overload::resolveOverload(const std::string &written,
     const std::vector<std::size_t> *set = candidateSet(name, written, types, object, &merged, unqualified);
     std::vector<std::size_t> fresh;
     if (own != nullptr) set = withoutStale(set, *own, &fresh);
+    // [namespace.memdef]/3: a function a friend declaration alone declared is found through an argument's associated class only.
+    std::vector<std::size_t> reached;
+    bool friendOnly = false;
+    for (std::size_t i = 0; object == nullptr && set != nullptr && !p_.friendOnly_.empty() && i < set->size(); i++)
+        friendOnly = friendOnly || p_.friendOnly_.count(p_.lookup_.functions_[(*set)[i]].symbol) != 0;
+    if (friendOnly) {
+        std::vector<const Type *> asked(types);
+        std::vector<std::string> granted;
+        bool unsure = false;     // an argument whose associated classes are not read here: nothing is hidden
+        const auto grants = [&](const std::string &tag) {
+            const std::map<std::string, std::vector<std::string> >::const_iterator g = p_.friends_.find(tag);
+            if (g != p_.friends_.end()) granted.insert(granted.end(), g->second.begin(), g->second.end());
+        };
+        for (std::size_t i = 0; i < asked.size() && !unsure; i++) {
+            const Type *t = asked[i];
+            while (t != nullptr && !t->isMemberPointer() && (t->isPointer() || t->isReference() || t->isArray())) t = t->pointee();
+            if (t == nullptr || asked.size() >= 64) { unsure = true; break; }
+            t = t->unqualified();
+            if (t->isMemberPointer() || t->isMemberFunctionPointer() || t->isFunction() || p_.dependentType(t)) unsure = true;
+            else if (t->isEnumeration() && t->tag().rfind("::") != std::string::npos) grants(t->tag().substr(0, t->tag().rfind("::")));
+            else if (t->isStructOrUnion()) {
+                for (const Type *c = t; c != nullptr && c->isStructOrUnion(); c = c->enclosing()) grants(c->tag());
+                for (const Type::BaseSpec &b : t->bases()) asked.push_back(b.type);
+                for (std::size_t a = 0; t->isSpecialization() && a < t->templateArgs().size(); a++) {
+                    const TemplateArg &arg = t->templateArgs()[a];
+                    if (arg.isType && !arg.isTemplate && arg.type != nullptr) asked.push_back(arg.type);
+                    if (arg.isPack && !arg.packIsValue) asked.insert(asked.end(), arg.pack.begin(), arg.pack.end());
+                }
+            } else if (!t->isArithmetic() && !t->isVoid() && !t->isNullPtr() && !t->isBool()) unsure = true;
+        }
+        for (std::size_t i = 0; !unsure && i < set->size(); i++) {
+            const std::string &symbol = p_.lookup_.functions_[(*set)[i]].symbol;
+            if (p_.friendOnly_.count(symbol) == 0 || std::find(granted.begin(), granted.end(), symbol) != granted.end()) reached.push_back((*set)[i]);
+        }
+        if (!unsure) set = reached.empty() ? nullptr : &reached;
+    }
     std::vector<std::size_t> kept;
     if (definition != nullptr && object == nullptr && set != nullptr && definitionAndAdl(*definition, written, types, *set, &kept) == nullptr)
         p_.src_.fail(pos, "call to function '" + written + "' that is neither visible in the template definition nor found by "

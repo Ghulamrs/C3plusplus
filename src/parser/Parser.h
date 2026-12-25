@@ -2005,6 +2005,9 @@ private:
 
     // [class.friend].
     std::map<std::string, std::vector<std::string> > friends_;
+    // [namespace.memdef]/3: each function a friend declaration alone declared, by its symbol - found by ADL only (Overload).
+    std::set<std::string> friendOnly_;
+    bool friendDeclaring_ = false;     // a friend's own declaration or held body: declareFunction leaves it hidden
 
     // The linkage name of the function whose body is being read, which is the whole of what an access check needs to ask about friendship.
     std::string currentFunction_;

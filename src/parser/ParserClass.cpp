@@ -2518,6 +2518,7 @@ void Parser::declareFunction(const std::string &name, const Type *returns,
                            " and this " + (pendingSpec_.written ? (f.spec.written ? "names other types" : "has one")
                                                                 : "has none") +
                            " - [except.spec]/3, every declaration of a function has the same specification");
+        if (!friendDeclaring_) friendOnly_.erase(f.symbol);     // declared in its namespace: ordinary lookup finds it from here
         if (defining) {
             if (f.defined) src_.fail(pos, "'" + key + "' is defined twice");
             f.defined = true;
@@ -2572,6 +2573,7 @@ void Parser::declareFunction(const std::string &name, const Type *returns,
                                     returns, params, variadic, defining, pos,
                                     cName, std::string(), false,
                                     Access::Public });
+    if (!friendDeclaring_) friendOnly_.erase(lookup_.functions_.back().symbol);     // a read's friend, declared here in its namespace
     lookup_.functions_.back().isNoexcept = pendingNoexcept_;
     lookup_.functions_.back().spec = pendingSpec_;
     lookup_.functions_.back().deleted = special == SpecialDef::Deleted;

@@ -754,6 +754,7 @@ void Parser::replayInlineBodies(std::vector<PendingBody> mine) {
     std::map<std::size_t, std::vector<FrameEvent> > *const logs = bodyFrames_;
     std::vector<FrameEvent> *const wasLog = frameLog_;
     bodyFrames_ = nullptr;
+    const std::vector<std::string> heldNs = namespaceStack_;
     // **The outer function comes back on every way out**: a member template instantiated
     // inside a trial may throw from here, and the call that follows still reads its locals.
     try {
@@ -777,16 +778,22 @@ void Parser::replayInlineBodies(std::vector<PendingBody> mine) {
         const bool scoped = mine[i].freeFunction && !mine[i].tag.empty();
         const Type *scope = scoped ? lookup_.findTypedef(mine[i].tag) : nullptr;
         if (scope != nullptr) classStack_.push_back(scope);
+        if (scope != nullptr) namespaceStack_ = lookup_.classNamespacePath(scope);     // [temp.friend]/4: a friend's body in its class's namespace
         if (logs != nullptr && logs->count(mine[i].start) != 0) frameLog_ = &(*logs)[mine[i].start];
+        friendDeclaring_ = mine[i].freeFunction;
         if (!tmpl_.madeMember(mine[i])) tmpl_.reentered("jump: a held member body"), topLevel(*current_);     // slice 3b: made from its read
+        friendDeclaring_ = false;
         frameLog_ = wasLog;
         if (scope != nullptr) classStack_.pop_back();
+        if (scope != nullptr) namespaceStack_ = heldNs;
         inlineOwner_.clear();
         localOuterClass_ = wasOuterClass;
         inlineOwnerName_.clear();
     }
     } catch (...) {
         inlineOwner_.clear();
+        friendDeclaring_ = false;
+        namespaceStack_ = heldNs;
         localOuterClass_ = wasOuterClass;
         inlineOwnerName_.clear();
         frameLog_ = wasLog;

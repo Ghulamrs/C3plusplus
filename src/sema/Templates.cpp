@@ -14689,6 +14689,7 @@ std::size_t Templates::friendFromRead(const Signature &a, const std::string &tag
         if (p_.lookup_.functions_[set[i]].symbol == f.symbol) return set[i];
     set.push_back(p_.lookup_.functions_.size());
     p_.lookup_.functions_.push_back(f);
+    p_.friendOnly_.insert(f.symbol);     // [namespace.memdef]/3, as the class body's own friend declaration
     p_.lookup_.aliasFunctionKey(a.name, p_.lookup_.functions_.size() - 1);
     return p_.lookup_.functions_.size() - 1;
 }

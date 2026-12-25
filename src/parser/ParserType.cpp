@@ -1016,14 +1016,17 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                       "is not a member function");
             const bool friendHasBody = peek().is("{");
             const std::size_t fsigAt = lookup_.functions_.size();
+            friendDeclaring_ = true;
             declareFunction(fd.name, fd.type, fparams, fvariadic, false, fd.pos,
                             false);
+            friendDeclaring_ = false;
+            if (lookup_.functions_.size() > fsigAt && !lookup_.functions_.back().symbol.empty()) friendOnly_.insert(lookup_.functions_.back().symbol);
             // **A friend defined here is held and replayed as a free
             // function.** [class.friend]/6 makes such a definition implicitly
             // inline, which is what a replay produces anyway.
             if (friendHasBody) {
                 PendingBody held{ tag, friendStart, std::string(), fd.name,
-                                  signatureAddedUnder(fd.name, fsigAt) };
+                                  lookup_.functions_.size() > fsigAt ? lookup_.functions_.size() - 1 : PendingBody::npos() };     // in its namespace
                 held.freeFunction = true;
                 pendingBodies_.push_back(held);
             }
