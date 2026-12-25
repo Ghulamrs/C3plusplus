@@ -52,10 +52,10 @@ set -u
 # step=box, in the report's order. linux | windows | mac | split (shards 1-3 Linux, 4-6 Windows) | idle (either)
 BOXTAB="build=linux static=linux gdb=linux run1=linux run2=linux maketest=linux ssa1=linux ssa2=linux subst=linux subst2=linux subst3=linux
  selfc=linux fixed0=linux fixed2=linux identical=linux identlnx=linux identwin=linux identa64=linux emit=linux
- wbuild=windows winpass0=windows winpass1=windows winpass2=windows cdb=windows wselfc=windows names=windows
- overload=windows winstruct=windows release=windows wfixed0=windows wfixed2=windows
- tms0=split tms1=split tms2=split sim=split
- census=idle declines=idle asm0=idle asm1=idle asm2=idle cycles=idle
+ wbuild=windows winpass0=windows winpass1=windows winpass2=windows cdb=windows wselfc=windows names=mac
+ overload=mac winstruct=mac release=linux wfixed0=windows wfixed2=windows
+ tms0=linux tms1=linux tms2=linux sim=linux
+ census=linux declines=linux asm0=linux asm1=linux asm2=linux cycles=linux
  mbuild=mac mrun0=mac mrun2=mac lldb=mac baselines=report"
 # the judges' files: one changed at the Mac's HEAD after the gated commit fails `baselines` (N2)
 BASELINES="tests/tms6747-cycles.txt tools/c6x-declines.baseline tests/wave-expected.txt"
@@ -467,6 +467,11 @@ mac_leg() {
             [ $ok = 1 ] && verdict mfixed PASS "arm64-darwin$d" mac || verdict mfixed FAIL "arm64-darwin$d $L" mac ;;
         lldb) mjob 600 sh tests/debug.sh lldb ./cxx3.exe > "$L" 2>&1; rc=$?; d=$(grep -a '^debug.sh lldb' "$L" | tail -1)
             [ $rc -eq 0 ] && [ -n "$d" ] && verdict lldb PASS "$d" mac || verdict lldb FAIL "rc $rc; ${d:-no count}; $L" mac ;;
+        names|overload|winstruct) u=$s; [ $s = winstruct ] && u=win-structure     # the user, 2026-12-25: off Windows, clang++ is here too
+            mjob 1500 sh tests/$u.sh > "$L" 2>&1; rc=$?; d=$(grep -a "^$u.sh: " "$L" | tail -3 | tr '\n' ';' | cut -c1-300)
+            uf=$(sed -n 's/^win-structure.sh: unwind: .*, \([0-9]*\) faults,.*/\1/p' "$L" | awk '{ s += $1 } END { print s + 0 }')
+            [ $rc -eq 0 ] && [ -n "$d" ] && [ "$uf" -eq 0 ] && ! grep -a -q "^$u.sh: skipped\|NOT RUN" "$L" && verdict "$s" PASS "$d" mac ||
+                verdict "$s" FAIL "rc $rc; ${d:-no count}; $uf unwind faults; $L" mac ;;
         *) verdict "$s" FAIL "the Mac runs no step $s (the user's split: the C6000 and the comparisons are the boxes')" mac ;;
         esac
     done
