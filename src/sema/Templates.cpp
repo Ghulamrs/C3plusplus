@@ -1555,36 +1555,84 @@ std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &
     return std::string();
 }
 
-// One name's: the made class's enumerator of that name in foldedAs's form, or why not. `from`: the read class's tag, `of` made of it.
-std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from,
-                                       std::size_t *value) const {
+// One name's: the made class's enumerator of that name, or null and why not. `from`: the read class's tag, `of` made of it.
+const EnumConst *Templates::madeEnumerator(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from, std::string *why) const {
     const syntax::Tree &st = p_.syntaxTree_;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
-    if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator)
-        return "a value-dependent name the binding does not fold, bound by name";
+    *why = "a value-dependent name the binding does not fold, bound by name";
+    if (st.node(id).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator) return nullptr;
     // cx-mend4: the read found a local enumeration's, which hides the class's of the name ([basic.scope.hiding]); the
     // read's enumerators are gone with its layer, so the name itself carries it.
-    if (p_.blockConstants_.count(id.v) != 0)
-        return "a value-dependent name the binding does not fold, bound by name";
+    if (p_.blockConstants_.count(id.v) != 0) return nullptr;
+    *why = "a value-dependent enumerator the made class does not hold by its name";
     // cx-m87h: a nested class's own enumerator before one of the classes around it, out to the specialization `of`
     std::string in = key;
     std::unordered_map<std::string, std::size_t>::const_iterator e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
     // cx-m87m: `B::k`: the very enumerator the read found, in its class or one nested there; a base's or another's is the replay's
     const std::unordered_map<std::uint32_t, std::string>::const_iterator q = p_.qualifiedConstants_.find(id.v);
     if (q != p_.qualifiedConstants_.end()) {
-        if (from.empty() || q->second.compare(0, from.size() + 2, from + "::") != 0)
-            return "a value-dependent enumerator the made class does not hold by its name";
+        if (from.empty() || q->second.compare(0, from.size() + 2, from + "::") != 0) return nullptr;
         in = of, e = p_.lookup_.enumIndex_.find(of + q->second.substr(from.size()));
     }
     while (e == p_.lookup_.enumIndex_.end() && in.size() > of.size()) {
         in.resize(in.rfind("::"));
         e = p_.lookup_.enumIndex_.find(in + "::" + st.text(id));
     }
-    if (e == p_.lookup_.enumIndex_.end() || p_.lookup_.enums_[e->second].valueDependent)
-        return "a value-dependent enumerator the made class does not hold by its name";
-    const long long v = p_.lookup_.enums_[e->second].value;
-    if (v < INT_MIN || v > INT_MAX) return "a value-dependent enumerator past int";
-    *value = foldedAs(v);
+    if (e == p_.lookup_.enumIndex_.end() || p_.lookup_.enums_[e->second].valueDependent) return nullptr;
+    why->clear();
+    return &p_.lookup_.enums_[e->second];
+}
+
+// Its value in foldedAs's form, past int where the enumeration holds it: a named one's type is the binding's, an unnamed one's
+// enumeratorsTyped's.
+std::string Templates::enumeratorUnder(syntax::NodeId id, const std::string &key, const std::string &of, const std::string &from,
+                                       std::size_t *value) const {
+    std::string why;
+    const EnumConst *const e = madeEnumerator(id, key, of, from, &why);
+    if (e == nullptr) return why;
+    if ((e->value < INT_MIN || e->value > INT_MAX) && e->type == nullptr) return "a value-dependent enumerator past int";
+    *value = foldedAs(e->value);
+    return std::string();
+}
+
+// [dcl.enum]/5: each name of the made class's unnamed enumeration that is another integer than the read's int, typed as the made
+// class has it. Under what keeps the read's type or chose by it - a call, a `sizeof`, a cast to that type - the body replays.
+std::string Templates::enumeratorsTyped(syntax::NodeId body, const std::string &key, const std::string &of, const std::string &from,
+                                        std::map<std::uint32_t, const Type *> *types) const {
+    typedef syntax::Kind SK;
+    const syntax::Tree &st = p_.syntaxTree_;
+    const Type *const plain = p_.types_.get(Kind::Int);
+    std::vector<std::pair<syntax::NodeId, const char *> > work(1, std::make_pair(body, static_cast<const char *>(nullptr)));
+    while (!work.empty()) {
+        const syntax::NodeId id = work.back().first;
+        const char *under = work.back().second;
+        work.pop_back();
+        const syntax::Node n = st.node(id);
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator cast = p_.castTypes_.find(id.v), var = p_.declaredTypes_.find(id.v);
+        const bool apart = cast != p_.castTypes_.end() && cast->second->isArithmetic() && cast->second->unqualified() != plain;
+        bool dependent = false;     // `x == One`, x of the parameter's type: an operator of its class may be asked
+        for (std::uint32_t c = 0; c < n.count; c++) dependent = dependent || (st.node(st.child(id, c)).marks & syntax::TypeDependent) != 0;
+        const bool inLambda = under != nullptr && std::string(under) == "a lambda";
+        if (inLambda) {}
+        else if (n.kind == SK::Lambda) under = "a lambda";
+        else if (n.kind == SK::Cast) under = apart ? nullptr : "a cast to the read's type";     // `f((long long)Most)`: the cast's type is the argument's
+        else if (n.kind == SK::Call) under = "a call";
+        else if (n.kind == SK::Sizeof) under = "a 'sizeof'";
+        else if (n.kind == SK::Throw) under = "a 'throw'";
+        else if (n.kind == SK::New) under = "a 'new'";
+        else if (n.kind == SK::MemInit) under = "a mem-initialiser";
+        else if (n.kind == SK::Var && (var == p_.declaredTypes_.end() || !var->second->isArithmetic())) under = "a declaration of no arithmetic type";
+        else if ((n.kind == SK::Binary || n.kind == SK::Assign || n.kind == SK::Subscript || n.kind == SK::Conditional) && dependent) under = "an operator over a dependent operand";
+        for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(id, c), under));
+        std::string why;
+        const EnumConst *const e = n.kind == SK::Name ? madeEnumerator(id, key, of, from, &why) : nullptr;
+        if (e == nullptr) continue;
+        const Type *const read = p_.resolutions_.at(id.v).type;
+        const Type *const held = read != nullptr ? read->unqualified() : plain, *const now = e->type != nullptr ? e->type->unqualified() : plain;
+        if (now->isEnumeration() || held->isEnumeration() || held == now) continue;
+        if (under != nullptr) return std::string("an unnamed member enumeration the binding makes of another integer than the read's, under ") + under;
+        (*types)[id.v] = now;
+    }
     return std::string();
 }
 
@@ -14494,7 +14542,7 @@ bool Templates::enumFromRecord(const MemberRecord &r, const Type *owner, const T
     std::size_t at = 0;     // the first value written in it
     while (at + 1 < r.listed.size() && r.listed[at].second == 0) at++;
     if (whole == Kind::Void) p_.src_.fail(p_.syntaxTree_.node(syntax::NodeId(r.listed[at].second)).loc, "no integer type holds every enumerator of this enumeration, its least and its greatest, [dcl.enum]/6");
-    if (whole != r.enumKind) enumApart_.insert(within->tag());
+    if (whole != r.enumKind && r.enumTag.empty()) enumApart_.insert(within->tag());
     if (r.enumTag.empty()) {
         for (std::size_t i = first; whole != Kind::Int && i < p_.lookup_.enums_.size(); i++) p_.lookup_.enums_[i].type = p_.types_.get(whole);
         return true;
@@ -15391,9 +15439,9 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
+    bool apartEnum = false;
     for (const std::string &tag : enumApart_)     // [dcl.enum]/6: its own or a nested class's
-        if (tag == cls.key || tag == body.tag || tag.compare(0, cls.key.size() + 2, cls.key + "::") == 0)
-            return "replayed: a member enumeration the binding makes of another integer than the read's";
+        apartEnum = apartEnum || tag == cls.key || tag == body.tag || tag.compare(0, cls.key.size() + 2, cls.key + "::") == 0;
     s.written = true;
     bool lengthRead = false;     // cx-m87ap: the class's value pack at its length's read, each member a stand-in valueShape values
     for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);
@@ -15521,6 +15569,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
     const std::string value = valued ? valueShape(read->second, held, &made->values, &made->valueTypes, std::map<std::uint32_t, std::size_t>(), in, cls.key, from, readInits_[readOf(body)]) : std::string();
     if (!value.empty()) return "replayed: " + value;
+    const std::string wide = apartEnum ? enumeratorsTyped(read->second, in, cls.key, from, &made->valueTypes) : std::string();
+    if (!wide.empty()) return "replayed: " + wide;
     std::vector<PendingBody> closures;
     const std::string locals = localClassesMade(read->second, body.which, readFrames_[readOf(body)], &s, &closures);
     if (!locals.empty()) return "replayed: " + locals;
