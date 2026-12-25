@@ -2491,11 +2491,11 @@ std::string Templates::requestCall(const Specialization sp, syntax::NodeId call,
     if (!binary && !why.empty() && why != DeducedCall && (argTypes.clear(), fixedArguments(call, &argTypes))) why.clear();
     if (prvalue != leftPrvalue) return "a deduced operator over a class's object and a prvalue of its class";
     if (!why.empty()) return why;
-    const std::map<std::string, TemplateDecl>::const_iterator outer = templates_.find(sp.name);     // none: an ordinary class's, its own
+    const TemplateDecl *const outer = templateOf(sp);     // none: an ordinary class's, its own
     std::vector<Shadow> undo;
     bindTemplateParameters(sp.params, sp.binding, sp.values, sp.packs, &undo);
     const std::vector<std::string> wasStack = p_.namespaceStack_;
-    if (outer != templates_.end() && !outer->second.ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(outer->second.ns);
+    if (outer != nullptr && !outer->ns.empty()) p_.namespaceStack_ = Parser::namespacePathStack(outer->ns);
     const std::string wasKey = p_.instantiationKey_, wasOf = p_.instantiationOf_, wasDisplay = p_.instantiationDisplay_;
     const int wasDepth = p_.instantiationDepth_;
     const bool wasInline = p_.replayingInline_;
@@ -9778,8 +9778,8 @@ std::string Templates::madeFromRead(const Specialization &sp, const Substituted 
     if (f != nullptr && name == "operator " + Parser::conversionSpelling(f->returns()))     // memberName's: `operator bool`, not `operator T`
         name = "operator " + Parser::conversionSpelling(substitute(s, f->returns(), At{ p_.at_ }).type);
     // R5 (m8r5e43, m8r5e50, m8r5e53): internal as its declaration's own namespace says - not the stack where it is made
-    const std::map<std::string, TemplateDecl>::const_iterator own = templates_.find(sp.name);
-    const bool internal = f != nullptr && (f->isStatic() || (own != templates_.end() && own->second.ns.find("_GLOBAL__N_1") != std::string::npos));
+    const TemplateDecl *const own = templateOf(sp);
+    const bool internal = f != nullptr && (f->isStatic() || (own != nullptr && own->ns.find("_GLOBAL__N_1") != std::string::npos));
     out->push_back(Function(name, returns, params, p_.oneStatement({}), size, internal, sret,
                             f != nullptr && f->isVariadic(), save, f != nullptr ? f->pos() : 0, locals));
     Function &g = out->back();
@@ -11315,7 +11315,8 @@ void Templates::instantiatePending() {
             // Copied, not held by reference: replaying may append to the
             // vector and move it.
             const Parser::Specialization sp = specializations_[i];
-            TemplateDecl decl = templates_[sp.name];
+            const TemplateDecl *const its = templateOf(sp);
+            TemplateDecl decl = its != nullptr ? *its : TemplateDecl();
 
             Parser::BoundParams names(&p_);
             const DoorAt bodyDoor(this, sp.isClass ? "member body" : "function body");
@@ -16001,6 +16002,12 @@ std::vector<TemplateDecl> Templates::operatorTemplates(const std::string &name,
         if (in) got.push_back(d);
     }
     return got;
+}
+
+const TemplateDecl *Templates::templateOf(const Specialization &sp) const {
+    if (const TemplateDecl *const fn = sp.isClass ? nullptr : functionTemplateOf(sp)) return fn;
+    const auto it = templates_.find(sp.name);
+    return it == templates_.end() ? nullptr : &it->second;
 }
 
 std::vector<TemplateDecl> Templates::templatesNamed(const std::string &name, const std::string &scope,

@@ -1,0 +1,1 @@
+cl names an unnamed namespace by a hash of the translation unit, `?A0x<hash>@`; see tests/cases/namespace-unnamed.nocl.

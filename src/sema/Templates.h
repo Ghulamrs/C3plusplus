@@ -41,6 +41,8 @@ public:
     bool functionHidesTemplates(const std::string &name) const;
     std::vector<TemplateDecl> templatesNamed(const std::string &name, const std::string &scope,
                                              std::string *ns) const;
+    // functionTemplateOf for a function, else the class template of its name; null for none.
+    const TemplateDecl *templateOf(const Specialization &sp) const;
     // [over.match.oper]/3: the non-member operator templates unqualified lookup or the operands' ADL reaches.
     std::vector<TemplateDecl> operatorTemplates(const std::string &name, const std::vector<const Type *> &operands) const;
     // The same, for a member function template of `cls`.
