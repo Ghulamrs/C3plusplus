@@ -1,5 +1,5 @@
 // An out-of-line static data member's initialiser under -templates=subst, folded from its read: `T(v)`, `T()`, `sizeof(T)`,
-// a floating literal, a null pointer, braced lists, a nested class's member, parameters named otherwise and bound by
+// a floating literal, a null pointer, braced lists, `[N]`, a nested class's member, parameters named otherwise and bound by
 // position - and beside each a neighbour the fold must not take (a cast that changes the value, a floating quotient).
 extern "C" int printf(const char *, ...);
 
@@ -10,7 +10,7 @@ template <class T, int N> struct S {
     static int size;
     static double half, tenth, neg;
     static T *none;
-    static T some[2];
+    static T some[N];
     static int three[3];
     static Pod pod;
     static T wraps, quotient;
@@ -24,17 +24,17 @@ template <class T, int N> double S<T, N>::half = 2.5;
 template <class T, int N> double S<T, N>::tenth = 0.1;
 template <class T, int N> double S<T, N>::neg = -1.5 * N;
 template <class T, int N> T *S<T, N>::none = 0;
-template <class T, int N> T S<T, N>::some[2] = { T(1), N, };
+template <class T, int N> T S<T, N>::some[N] = { T(1), N, };
 template <class T, int N> int S<T, N>::three[3] = { sizeof(T), N * 2, -N };
 template <class T, int N> Pod S<T, N>::pod = { N, 7 };
 template <class T, int N> T S<T, N>::wraps = T(300);
 template <class T, int N> T S<T, N>::quotient = T(N) / 2;
 
 // The definition's own names, crosswise.
-template <class A, class B, int N> struct Two { static int first, second; static B row[3]; };
+template <class A, class B, int N> struct Two { static int first, second; static B row[N]; };
 template <class B, class A, int M> int Two<B, A, M>::first = sizeof(B) * 10 + M;
 template <class B, class A, int M> int Two<B, A, M>::second = sizeof(A) * 10 + M;
-template <class B, class A, int M> A Two<B, A, M>::row[3] = { A(1), A(M) };
+template <class B, class A, int M> A Two<B, A, M>::row[M] = { A(1), A(M) };
 
 template <class T> struct Outer { struct In { struct Deep { static T count; static int size; }; }; };
 template <class T> T Outer<T>::In::Deep::count = T(4) + 1;
@@ -55,6 +55,7 @@ int main() {
     SHOW(D);
     SHOW(C);
     SHOW(U);
+    printf("%d %g\n", I::fixed, D::fixed);
     typedef Two<char, short, 3> R;
     printf("%d %d %d %d %d\n", R::first, R::second, R::row[0], R::row[1], R::row[2]);
     printf("%d %d %g\n", Outer<int>::In::Deep::count, Outer<short>::In::Deep::size, Outer<double>::In::Deep::count);

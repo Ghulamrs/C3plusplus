@@ -12,7 +12,8 @@ template <class T> int ofId() { return (int)sizeof(One<T>) + (int)sizeof(One<One
 template <class T, int N> int ofIdValue() { return (int)sizeof(Row<T, N + 1>); }
 template <class T> int ofPartial() { return (int)sizeof(Never<T *>); }
 template <template <class> class C, class T> int ofBound() { return (int)sizeof(C<T>); }
-template <class T> int ofArray() { return (int)sizeof(T[4]) + (int)sizeof(T[2][3]) * 100; }
+template <class T, int N> int ofArray() { return (int)sizeof(T[N]) + (int)sizeof(T[2][3]) * 100 + (int)sizeof(T[N][2]) * 10000; }
+template <class T> int ofFixed() { return (int)sizeof(T[4]) + (int)sizeof(T[2][3]) * 100; }
 template <class T, class U = T *> int ofPointee(T x, U p = 0) { return (int)sizeof(*p) + (int)sizeof(x) * 10; }
 template <class T> int ofReference(T &&x) { return (int)sizeof(T) * 10 + (int)sizeof x; }
 template <class T> int ofSum(T x) { return (int)sizeof(x + 1) + (int)sizeof(x + 1.0) * 10 + (int)sizeof(!x) * 100; }
@@ -37,7 +38,8 @@ int main() {
     printf("%d %d %d\n", ofIdValue<char, 4>(), ofIdValue<short, 1>(), ofIdValue<double, 2>());
     printf("%d %d\n", ofPartial<char>(), ofPartial<Pair>());
     printf("%d %d %d\n", ofBound<One, short>(), ofBound<One, double>(), ofBound<One, Pair>());
-    printf("%d %d %d\n", ofArray<short>(), ofArray<Pair>(), ofArray<char>());
+    printf("%d %d %d\n", ofArray<short, 5>(), ofArray<Pair, 3>(), ofArray<char, 1>());
+    printf("%d %d %d\n", ofFixed<short>(), ofFixed<Pair>(), ofFixed<char>());
     int i = 3;
     char ch = 'c';
     printf("%d %d\n", ofPointee(ch), ofPointee(2.5));

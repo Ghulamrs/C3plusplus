@@ -16,6 +16,7 @@ template <class T> using Four = Arr<T, 4>;
 template <int N> using Ints = Arr<int, N>;
 template <int N> using More = Arr<char, N + 1>;
 template <class T, int N> using Raw = T[N];
+template <int N> using Long = int[N + 2];
 template <class T> using View = typename Trait<T>::type;
 template <class R, class A> using Fn = R (*)(A);
 template <class... Ts> using CountOf = Count<Ts...>;
@@ -53,7 +54,8 @@ int main() {
     printf("%d %d %d\n", sizeOf<char>(c), width(six), more.size());
 
     Raw<short, 5> raw = { 1, 2, 3, 4, 5 };
-    printf("%d %d\n", static_cast<int>(sizeof raw), raw[4]);
+    Long<3> five = { 1 };
+    printf("%d %d %d\n", static_cast<int>(sizeof raw), static_cast<int>(sizeof five), raw[4] + five[0]);
 
     View<int> v = p;
     Fn<int, int> f = half;
