@@ -66,10 +66,10 @@ template-subst-fold-callee-at-its-caller x86_64-linux 4 class: made from the rea
 template-subst-fold-callee-at-its-caller x86_64-linux 6 member: substituted with no replay
 template-subst-fold-callee-at-its-caller x86_64-windows 4 class: made from the read with no replay
 template-subst-fold-callee-at-its-caller x86_64-windows 6 member: substituted with no replay
-template-subst-folded-static-constants x86_64-linux 3 member: substituted with no replay
-template-subst-folded-static-constants x86_64-linux 7 class: made from the read with no replay
-template-subst-folded-static-constants x86_64-windows 3 member: substituted with no replay
-template-subst-folded-static-constants x86_64-windows 7 class: made from the read with no replay
+template-subst-folded-static-constants x86_64-linux 12 member: substituted with no replay
+template-subst-folded-static-constants x86_64-linux 6 class: made from the read with no replay
+template-subst-folded-static-constants x86_64-windows 12 member: substituted with no replay
+template-subst-folded-static-constants x86_64-windows 6 class: made from the read with no replay
 template-subst-functor-result-element x86_64-linux 1 member template: substituted with no replay
 template-subst-functor-result-element x86_64-windows 1 member template: substituted with no replay
 template-subst-guard-destructor-used x86_64-linux 28 member: substituted with no replay

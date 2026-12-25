@@ -174,7 +174,7 @@ whole $(cat "$OUT"/*.census | grep -c '^-check=templates unit: replayed whole')"
         probe template-subst-plain $how "-check=templates replay (6): substituted with no replay"
         probe template-subst-mcall $how "-check=templates replay (7): substituted with no replay"
         probe template-subst-assign $how "-check=templates replay (3): substituted with no replay"
-        probe value-init-member-defaults-template $how "-check=templates replay (4): substituted with no replay"
+        probe value-init-member-defaults-template $how "-check=templates replay (5): substituted with no replay"
     done
     probe template-subst check "-check=templates replay (42): beside a replay, under -check=templates"
     probe template-subst check "-check=templates made (42): equal"
