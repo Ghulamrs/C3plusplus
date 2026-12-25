@@ -1,0 +1,10 @@
+ints (3): 3 -4 5
+chars (2): x y
+shorts (2): -7 8
+floats (2): 1.50 2.25
+doubles (2): 0.500 -8.125
+words (2): one two
+int len 7 big 1, tally 97
+float len 1.25 big 0, tally 97
+same 1, here
+same 0, apart

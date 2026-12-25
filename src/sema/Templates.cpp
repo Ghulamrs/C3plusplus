@@ -2070,15 +2070,8 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     std::vector<const Type *> byValue;
     for (std::size_t q = 0; q < given.size(); q++) byValue.push_back(argTypes[q]->isReference() ? p_.types_.referenceTo(given[q]) : given[q]);
     std::size_t best = set[0];
-    if (ellipsis) {     // [over.match.viable]/2, [expr.call]/7: each argument past the parameters a scalar, promoted by the lowering
-        const Signature &f = p_.lookup_.functions_[best];
-        bool viable = given.size() >= f.params.size();
-        for (std::size_t q = 0; viable && q < given.size(); q++) {
-            RankedArgument a;
-            a.type = given[q]->id(), a.lvalue = argTypes[q]->isReference();
-            viable = q < f.params.size() ? p_.overload_.rankArgument(a, f.params[q]) != Rank::None : given[q]->isArithmetic() || given[q]->isPointer();
-        }
-        if (!viable) return "a dependent-name call of a variadic function over an argument its parameters or its ellipsis do not take as it is";
+    if (ellipsis) {
+        if (!ellipsisTakes(p_.lookup_.functions_[best], argTypes)) return "a dependent-name call of a variadic function over an argument its parameters or its ellipsis do not take as it is";
         *chosen = best;
         return std::string();
     }
@@ -2093,6 +2086,21 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     }
     *chosen = best;
     return std::string();
+}
+
+// [over.match.viable]/2, [expr.call]/7: a variadic function's parameters rank each argument, and each past them is an arithmetic or
+// pointer type - an array decayed ([conv.array]), a scoped enumeration left to the replay - which the lowering promotes.
+bool Templates::ellipsisTakes(const Signature &f, const std::vector<const Type *> &argTypes) const {
+    bool viable = argTypes.size() >= f.params.size();
+    for (std::size_t q = 0; viable && q < argTypes.size(); q++) {
+        const Type *t = (argTypes[q]->isReference() ? argTypes[q]->referent() : argTypes[q])->unqualified();
+        if (t->isArray()) t = p_.types_.pointerTo(t->pointee());
+        RankedArgument a;
+        a.type = t->id(), a.lvalue = argTypes[q]->isReference();
+        viable = q < f.params.size() ? p_.overload_.rankArgument(a, f.params[q]) != Rank::None
+                                     : (t->isArithmetic() && !t->isScopedEnumeration()) || t->isPointer();
+    }
+    return viable;
 }
 
 // The argument `a` typed under `under`, the typed tree's answer: its value category ([basic.lval]) and its type in `*t`.
@@ -2825,7 +2833,16 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
     std::vector<const Type *> argTypes;
     const std::string why = callArgTypes(call, s, &calls, &argTypes);
     if (!why.empty()) return "a qualified call: " + why;
-    std::size_t best = 0;
+    std::size_t best = q.functions[0];
+    // `std::printf("%d", m.rows())`: the one function of the name, its fixed parameters scalars, as dependentCall's
+    const Signature &one = p_.lookup_.functions_[best];
+    bool ellipsis = one.variadic && q.functions.size() == 1 && one.owner.empty() && !one.deleted && (one.returns->isVoid() || one.returns->isScalar());
+    for (const Type *t : one.params) ellipsis = ellipsis && t->isScalar();
+    if (ellipsis) {
+        if (!ellipsisTakes(one, argTypes)) return "a qualified call of a variadic function over an argument its parameters or its ellipsis do not take as it is";
+        *chosen = best;
+        return std::string();
+    }
     const std::string ranked = rankedBest(q.functions, argTypes, "a qualified call", &best);
     if (!ranked.empty()) return ranked;
     const Signature &f = p_.lookup_.functions_[best];

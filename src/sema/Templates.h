@@ -570,6 +570,8 @@ public:
     const Type *localSubscriptObject(syntax::NodeId id) const;
     bool scalarElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
     const Type *classElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
+    const Type *arrayUnder(syntax::NodeId id, const Substituted &s, bool *constant);     // `m_[i]`, `o.m_`: an lvalue of array type
+    bool ellipsisTakes(const Signature &f, const std::vector<const Type *> &argTypes) const;     // `printf("%d", v)`'s
     const Type *pointedThrough(syntax::NodeId id, const Substituted &s) const;     // `*e` or `e[i]`, e a name or one itself
     const Type *scalarLocal(syntax::NodeId id, const Substituted &s);
     const Type *pointedClass(syntax::NodeId id, const Substituted &s);
