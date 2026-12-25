@@ -2566,6 +2566,7 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
     // **`C<int>::T(3)` and `C<int>::Nested(1)`** - a member type, cast to or built as a temporary.
     if (peek().is("(") && lookup_.overloadsOf(key) == nullptr)
         if (const Type *named = lookup_.lookupInClass(cls, member)) {
+            checkNestedAccess(cls, member, named, 0, mpos);
             if (named->isStructOrUnion()) { at_++; return classTemporary(named, mpos); }
             return functionalCast(named, mpos);
         }

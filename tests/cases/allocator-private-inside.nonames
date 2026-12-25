@@ -1,0 +1,1 @@
+x86_64-linux  DW.ref.__gxx_personality_v0, on clang's side only: an operator delete is noexcept in C++11 and calls free, which may throw, so clang wraps the call in the terminate guard - as dynamic-init.nonames; no function's name differs (tools/mangled-names, cxx3 on Linux beside Apple clang, cx-m87bd, 2026-12-25)

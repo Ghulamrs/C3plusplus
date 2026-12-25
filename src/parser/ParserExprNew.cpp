@@ -1767,6 +1767,10 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     pendingNew_.made = made;
     pendingNew_.array = array;
     pendingNew_.init = bracedList ? 3 : !hasInit ? 0 : init ? 2 : 1;
+    if (!nothrow && !userAlloc && placement == nullptr) {     // and the one that gives the storage back, [expr.new]/20
+        checkAllocatorAccess(made, array ? "operatornew[]" : "operatornew", pos);
+        checkAllocatorAccess(made, array ? "operatordelete[]" : "operatordelete", pos);
+    }
     pendingNew_.list = list;
     if (nothrow) {      // the tag the first part, as a placement's address is
         pendingNew_.nothrow = true;
@@ -2170,6 +2174,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
         src_.fail(pos, "'delete' of a 'void *' does not know what it is "
                        "freeing - give it the pointer's real type");
 
+    checkAllocatorAccess(t->pointee(), array ? "operatordelete[]" : "operatordelete", pos);
     // **The destructor runs before the memory goes back**, as clang emits it.
     const Signature *dtor = destructorOf(t->pointee());
     if (patternBody_ && !array && dependentType(t->pointee())) logFrame('D', t, 0, frameSize_);     // the slot below, if bound to one
@@ -2370,6 +2375,19 @@ const Parser::Signature *Parser::classAllocator(const Type *made,
         cls = bs.empty() ? nullptr : bs[0].type->unqualified();
     }
     return nullptr;
+}
+
+void Parser::checkAllocatorAccess(const Type *made, const char *which, std::size_t pos) {
+    const Signature *const own = classAllocator(made, which);
+    if (own == nullptr || own->access == Access::Public || (patternBody_ && dependentType(made))) return;
+    const std::vector<std::size_t> *const set = lookup_.overloadsOf(own->owner + "::" + which);
+    const Type *const in = lookup_.findTypedef(own->owner), *const named = made->unqualified();
+    if (set == nullptr || set->size() != 1 || in == nullptr) return;
+    const bool derived = own->access == Access::Protected && (insideAccessOf(named, own->access) || isFriendOf(named));     // [class.access.base]/5
+    if (derived || insideAccessOf(in, own->access) || isFriendOf(in)) return;
+    const std::string spelt = which;
+    src_.fail(pos, "'operator " + spelt.substr(8) + "' is " + (own->access == Access::Private ? "private" : "protected") + " in '" +
+                   in->describe() + "', and this is outside the class");
 }
 
 // What `delete p` frees with: the class's own `operator delete` where it

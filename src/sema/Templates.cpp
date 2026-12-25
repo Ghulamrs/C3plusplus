@@ -374,6 +374,21 @@ Templates::Substitutions Templates::need(const Substituted &s, const std::vector
     return substitute(s, params, At{p_.at_});
 }
 
+static bool derivesFromClass(const Type *cls, const Type *want);
+
+// cx-m87bd: `C<T>::m`, m the nested class `m`: whether what `s` binds - the class made, one around it, for a protected one a class
+// derived from it - may name it. Elsewhere the replay asks [class.access] where it stands.
+static bool nestedReached(const std::vector<const Type *> &from, const std::vector<const Type *> &to, const std::string &name, const Type *m) {
+    const Type *const in = m->enclosing();
+    if (in == nullptr || m->nestedAccess() == Access::Public || m->localName() != name) return true;
+    for (std::size_t k = 0; k < from.size() && k < to.size(); k++) {
+        if (!from[k]->isStructOrUnion() || to[k] == nullptr) continue;     // a parameter's argument names nothing
+        for (const Type *c = to[k]->unqualified(); c != nullptr; c = c->enclosing())
+            if (c->unqualified() == in->unqualified() || (m->nestedAccess() == Access::Protected && derivesFromClass(c, in->unqualified()))) return true;
+    }
+    return false;
+}
+
 // The kernel's one recursion: each of `from` is `to` under any declarator, a member type through its class, a function's
 // parameters through the list form (a pack one per member); a leaf over the parameters `s` does not map is the failure named.
 // Made is carried under every declarator and asks the map first, as Mapped does; the cv is stripped before either.
@@ -448,7 +463,8 @@ Templates::Substitution Templates::substituteIn(const Substituted &s, const Type
             return Substitution{ p_.types_.dependentMember(k.type, t->tag()), nullptr, nullptr };
         const Type *m = (id && !o.carried()) || o.type == nullptr || p_.dependentType(o.type) || !o.type->isStructOrUnion()
                         ? nullptr : p_.lookup_.lookupInClass(o.type, t->tag());
-        if (m != nullptr) r.type = m;
+        if (m != nullptr && !nestedReached(s.from, s.to, t->tag(), m)) r.why = "a private or protected nested class named from outside", r.at = m;
+        else if (m != nullptr) r.type = m;
         else r.why = o.type != nullptr && o.type->isStructOrUnion() && !p_.dependentType(o.type) && (!id || o.carried())
                      ? "a member type its class lacks" : "a member type whose class the binding does not carry";
         if (m == nullptr) r.at = t;

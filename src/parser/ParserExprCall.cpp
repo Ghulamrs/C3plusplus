@@ -1010,7 +1010,7 @@ bool Parser::isFriendOf(const Type *cls) const {
 
 // **A lambda has the access of the function it was written in** -
 // [expr.prim.lambda]/7.
-static bool derivesFrom(const Type *cls, const Type *want) {
+bool derivesFrom(const Type *cls, const Type *want) {
     if (cls == nullptr) return false;
     const std::vector<Type::BaseSpec> &bs = cls->unqualified()->bases();
     for (std::size_t i = 0; i < bs.size(); i++) {
@@ -1018,6 +1018,41 @@ static bool derivesFrom(const Type *cls, const Type *want) {
         if (derivesFrom(bs[i].type, want)) return true;
     }
     return false;
+}
+
+bool Parser::explicitDeclaration() const {
+    std::size_t k = at_;
+    while (k > 0 && !tokens_[k - 1].is(";") && !tokens_[k - 1].is("{") && !tokens_[k - 1].is("}")) k--;
+    if (tokens_[k].is("extern")) k++;
+    return tokens_[k].is("template") && (!tokens_[k + 1].is("<") || tokens_[k + 2].is(">"));
+}
+
+void Parser::checkNestedAccess(const Type *cls, const std::string &member, const Type *found, std::size_t consumed, std::size_t pos) const {
+    const Type *const in = found->enclosing();
+    if (in == nullptr || found->nestedAccess() == Access::Public || found->localName() != member) return;
+    if (in->unqualified() != cls->unqualified()) {     // a base's: named through a type another class of the path declares, it is that class's
+        if (lookup_.hasTypeNamed(cls->unqualified()->tag() + "::" + member) || !derivesFrom(cls, in->unqualified())) return;
+        for (const Type::BaseSpec &b : cls->unqualified()->bases())
+            if (b.type->unqualified() != in->unqualified() && lookup_.hasTypeNamed(b.type->unqualified()->tag() + "::" + member)) return;
+    }
+    if (insideClass(in) || insideAccessOf(in, found->nestedAccess()) || isFriendOf(in) || definesMemberOf(in, consumed)) return;
+    // A signature's class, and the class of the function a local class or a closure is written in.
+    std::vector<const Type *> around;
+    around.push_back(signatureClass_);
+    around.push_back(localOuterClass_);
+    around.push_back(lambdaScope());
+    if (!inlineOwner_.empty()) around.push_back(lookup_.findTypedef(inlineOwner_));
+    // [class.access.nest]/1 of a protected one: a class nested in a derived class.
+    for (const Type *c = currentClass_; c != nullptr; c = c->enclosing()) around.push_back(c);
+    for (const Type *c : classStack_)
+        for (; c != nullptr; c = c->enclosing()) around.push_back(c);
+    for (const Type *a : around)
+        for (const Type *c = a; c != nullptr; c = c->enclosing())
+            if (c->unqualified() == in->unqualified() || (found->nestedAccess() == Access::Protected && derivesFrom(c, in->unqualified()))) return;
+    // A member of a class derived from it defined outside: `typename Base<T>::Node *Derived<T>::at()`.
+    if (found->nestedAccess() == Access::Protected && definesMemberOf(in, consumed, true)) return;
+    if (explicitDeclaration()) return;
+    src_.fail(pos, "'" + member + "' is " + (found->nestedAccess() == Access::Private ? "private" : "protected") + " in '" + in->tag() + "'");
 }
 
 bool Parser::insideAccessOf(const Type *cls, Access access) const {

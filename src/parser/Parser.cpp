@@ -142,12 +142,26 @@ bool Parser::insideClass(const Type *cls) const {
 }
 
 // **Does the declarator after `from` define a member of `cls`?**
-bool Parser::definesMemberOf(const Type *cls, std::size_t from) const {
+bool Parser::definesMemberOf(const Type *cls, std::size_t from, bool derived) const {
     if (cls == nullptr) return false;
     for (std::size_t k = from; ; k++) {
         const Token &t = peekAt(k);
         if (t.kind == TokenKind::End) return false;
         if (t.is("(") || t.is(";") || t.is("{") || t.is("=")) return false;
+        // cx-m87bd: `Queue<T>::` in front of the member's name, read again under the binding.
+        if (t.kind == TokenKind::Ident && peekAt(k + 1).is("<")) {
+            std::size_t end = k + 1;
+            int depth = 0;
+            do {
+                depth += peekAt(end).is("<") ? 1 : peekAt(end).is(">") ? -1 : peekAt(end).is(">>") ? -2 : 0;
+                end++;
+            } while (depth > 0 && peekAt(end).kind != TokenKind::End);
+            if (!peekAt(end).is("::")) continue;
+            if (derived) return true;     // which specialization the parameters make is not known here: not refused
+            for (const Type *c = cls; c != nullptr; c = c->enclosing())
+                if (c->isSpecialization() && c->templateName() == t.text) return true;
+            continue;
+        }
         if (t.kind != TokenKind::Ident || !peekAt(k + 1).is("::")) continue;
 
         // The longest run of `Ident ::` starting here that names a type.
@@ -160,7 +174,7 @@ bool Parser::definesMemberOf(const Type *cls, std::size_t from) const {
         }
         if (best != nullptr)
             for (const Type *c = best; c != nullptr; c = c->enclosing())
-                if (c == cls) return true;
+                if (c == cls || (derived && derivesFrom(c, cls->unqualified()))) return true;
     }
 }
 
