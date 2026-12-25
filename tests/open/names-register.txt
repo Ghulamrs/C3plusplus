@@ -59,8 +59,9 @@ arm64-apple-macos (.nonames rows; the Mac's clang compares them).
                                                                      > ...5buildI3OddEEvRKS_IS1_ET_RKS_I6RegionEE5Throw...
                                          x86_64-windows               < and > differ in the back-references after Throw@?1???$build@
 
-9. A function template specialization's parameter that is a pointer const at its top level, `const P p` or `T A::*const p`: cxx1
-   spells it P, clang targeting the Microsoft ABI Q, as both write a plain function's `int *const p` (cx-m87ay, 2026-12-25; cl not asked).
-   Smallest: `template <class P> int tptr(const P p) { return *p; }` over `int *`, ??$tptr@PEAH@@YAHPEAH@Z against ??$tptr@PEAH@@YAHQEAH@Z.
-   template-subst-member-pointer-bound   x86_64-windows   < ??$allConst@UA@@PEQ1@H@@YAHPEAUA@@HPEQ0@H@Z
-                                                          > ??$allConst@UA@@PEQ1@H@@YAHPEAUA@@HQEQ0@H@Z
+9. A parameter const at its top level, what cx-m87bd left (2026-12-25; the rest of 9 is mended: template-const-pointer-parameter).
+   Over a pack, `template <class... R> int packc(const R... r)` with int *, int: cxx1 writes each P, clang Q (x86_64-windows).
+   Named in a trailing return's decltype, `template <class P> auto trail(const P p) -> decltype(*p + 0)`: Itanium clang writes the
+   parameter's const into the reference, cxx1 does not; the Microsoft name agrees. No case holds either; cl not asked.
+   packc(&k, 1)   x86_64-windows   < ??$packc@PEAHH@@YAHPEAHH@Z            > ??$packc@PEAHH@@YAHQEAHH@Z
+   trail(&k)      Itanium          < _Z5trailIPiEDTpldefp_Li0EET_          > _Z5trailIPiEDTpldefpK_Li0EET_

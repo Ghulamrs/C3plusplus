@@ -2378,6 +2378,7 @@ private:
     // out. `pendingDefaults_` carries them to declare(); `defaultArgs_` keys them.
     std::vector<std::size_t> pendingDefaults_;
     std::map<std::string, std::vector<std::size_t> > defaultArgs_;
+    std::vector<bool> writtenConst(const Type *fn) const;
     // **[dcl.fct.default]/5 reads a default in the scope of its declaration.**
     std::map<std::string, std::vector<std::string> > defaultArgNamespace_;
     // Past one default argument.

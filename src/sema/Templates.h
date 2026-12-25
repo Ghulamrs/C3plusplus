@@ -377,6 +377,8 @@ public:
                                  Ids below = Mapped) const;
     Substitutions need(const Substituted &s, const std::vector<const Type *> &params);     // the list form's, the same
     std::vector<const Type *> writtenUnder(const Substituted &s, const Signature &a) const;
+    // cx-m87bd: the parameters of `formed`, `decl`'s signature under `binding`, as written: left where Linkage::manglingType reads them.
+    void writtenFormed(const TemplateDecl &decl, const Type *formed, const std::vector<const Type *> &binding);
     bool argUnder(const Substituted &s, TemplateArg *a, bool bound, Templates *maker = nullptr,     // one of argsUnder's: a pack
                   std::size_t pos = static_cast<std::size_t>(-1)) const;                             // (`X<Ts...>`) expanded
     bool argTypeUnder(const Substituted &s, const Type **t, Templates *maker, std::size_t pos) const;     // Made: false if not carried

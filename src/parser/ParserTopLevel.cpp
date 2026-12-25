@@ -2296,7 +2296,7 @@ void Parser::declareMemberSpecialization(const std::string &qualifier, const Typ
         ok = itaniumConstructorTemplateName(qualifier, memberOf, patternFn, memberTemplateArgs_, true, &sym, &why) &&
              itaniumConstructorTemplateName(qualifier, memberOf, patternFn, memberTemplateArgs_, false, &c2, &why);
     else if (target_.microsoftNames())
-        ok = microsoftMemberTemplateName(qualifier, memberOf, name, fnType, memberTemplateArgs_, code, constThis, refThis, &sym, &why);
+        ok = microsoftMemberTemplateName(qualifier, memberOf, name, linkage_.manglingType(fnType), memberTemplateArgs_, code, constThis, refThis, &sym, &why);
     else
         ok = itaniumMemberTemplateName(qualifier, memberOf, name, patternFn, memberTemplateArgs_, constThis, refThis, &sym, &why);
     if (!ok && patternBody_) sym = sema::Linkage::patternSymbol(key, fnType, constThis, refThis);      // read, never emitted

@@ -268,6 +268,14 @@ const Parser::TemplateDecl &Parser::templateTemplateArgument(const TemplateDecl 
     return it->second;
 }
 
+// cx-m87bd: which parameters of `fn`, the signature last read, were written const at the top; empty where none was.
+std::vector<bool> Parser::writtenConst(const Type *fn) const {
+    std::vector<bool> out;
+    if (fn == nullptr || fn->kind() != Kind::Function || writtenParams_.empty() || writtenFor_ != fn->params()) return out;
+    for (std::size_t i = 0; i < writtenParams_.size(); i++) out.push_back(writtenParams_[i] != writtenFor_[i]);
+    return out;
+}
+
 // The declaration read again with the arguments in force. Nothing is
 // registered: this answers what the signature *is*, and the caller decides
 // what to do with it.
@@ -383,7 +391,10 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
         // `template <class T> auto f(T) -> T`: the pattern's return type is the trailing one.
         if (tmpl_.mentionsDeduced(written) && tokens_[skipFunctionQualifiers(at_)].is("->")) {
             at_ = skipFunctionQualifiers(at_);
+            const std::vector<const Type *> asWritten = writtenParams_, writtenOf = writtenFor_;     // a list the return type reads is its own
             d.type = types_.functionType(readTrailingReturn(paramsOpen), d.type->params(), variadic);
+            writtenParams_ = asWritten;
+            writtenFor_ = writtenOf;
         }
     } else if (qualifier == nullptr) {
         src_.fail(d.pos, "'" + d.name + "' is a template and not a function, "
@@ -641,6 +652,7 @@ bool Parser::templateDeclaration() {
     pendingDefaults_.clear();
     decl.name = templatedName(decl.params, &decl.isClass, &qualifier, &constructs, &fnPattern);
     if (!decl.isClass) { decl.signature = patternSignature_; decl.pattern = fnPattern; decl.patternDefaults = pendingDefaults_; decl.patternNoexcept = patternNoexcept_; }
+    if (!decl.isClass) decl.patternTopConst = writtenConst(fnPattern);
     if (pendingDefaults_.empty()) pendingDefaults_ = defaultsWere;
     if (decl.isClass) refuseAfterPack(decl.params);
     else              tmpl_.requireDeducibleAfterPack(decl, fnPattern);
@@ -1388,6 +1400,7 @@ Parser::instantiate(const TemplateDecl &decl,
     std::string name;     // 4e: `formed` stands for the read, with what it leaves - the pattern's defaults (if any) and bare `noexcept`
     const Type *fn = formed != nullptr ? formed : readTemplateDeclaration(decl, binding, values, &name, nullptr, &packs);
     if (formed != nullptr) { if (!decl.patternDefaults.empty()) pendingDefaults_ = decl.patternDefaults; patternNoexcept_ = decl.patternNoexcept; }
+    if (formed != nullptr) tmpl_.writtenFormed(decl, formed, binding);
 
     // **Two function-template overloads can share a name and arguments and differ only in
     // signature** - operator*(V<N>, double) and operator*(double, V<N>) both key operator*<3>
@@ -1417,7 +1430,7 @@ Parser::instantiate(const TemplateDecl &decl,
         internal = internal || tokens_[i].is("static");
     std::string symbol, why;
     const bool ok = target_.microsoftNames()
-        ? microsoftTemplateFunctionName(decl.ns + decl.name, fn, args, &symbol, &why)
+        ? microsoftTemplateFunctionName(decl.ns + decl.name, linkage_.manglingType(fn), args, &symbol, &why)
         : itaniumTemplateFunctionName(decl.ns + decl.name, patternFn, args, internal,
                                       &symbol, &why);
     if (!ok)

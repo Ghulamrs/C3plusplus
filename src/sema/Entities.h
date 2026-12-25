@@ -347,6 +347,8 @@ struct TemplateDecl {
     // That read's default arguments (token indices, none if it wrote none) and bare `noexcept`: 4e's substituted declaration.
     std::vector<std::size_t> patternDefaults;
     bool patternNoexcept = false;
+    // cx-m87bd: which of `pattern`'s parameters that read wrote const at the top, which its function type drops; none, empty.
+    std::vector<bool> patternTopConst;
     // **A member of this class template defined outside it** - `template <class T>
     // T Box<T>::get(int)`. Kept on the class rather than as a template of its own,
     // because that is what it is. Replayed when the class is instantiated.

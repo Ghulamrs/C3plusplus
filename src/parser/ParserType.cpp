@@ -145,6 +145,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     patternQuals_ = PatternQuals();
     mt.pattern = readTemplateDeclaration(mt, self, std::vector<long long>(self.size(), 0), &patternName);
     mt.patternConst = patternQuals_.isConst;
+    mt.patternTopConst = writtenConst(mt.pattern);
     mt.patternRef = patternQuals_.ref;
     mt.patternPlain = !patternQuals_.other;     // [temp.mem]/2: no local class has one
     for (std::size_t i = 0; i < pendingDefaults_.size(); i++) mt.patternPlain = mt.patternPlain && pendingDefaults_[i] == 0;

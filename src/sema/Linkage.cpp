@@ -146,10 +146,11 @@ std::string Linkage::dataSymbol(const std::string &name, const Type *type,
     return out;
 }
 
+// cx-m87bd: a read's `const P p` keeps its const until the binding says whether P is a pointer.
 const Type *Linkage::parameterAsWritten(const Type *declared,
                                        const Type *adjusted) {
     // A pointer to a member too, as any pointer: cl's `?tkd@@YAXQEQS@@H@Z` and `?tk@@YAXQ8S@@EBAHXZ@Z`.
-    if (!adjusted->isPointer() && !adjusted->pointsToMember()) return adjusted;
+    if (!adjusted->isPointer() && !adjusted->pointsToMember() && !p_.dependentType(adjusted)) return adjusted;
     // An array of const elements is a const *array*, so isConst() answers for
     // `const int a[]` as well.
     if (declared->isArray() || declared->isConst())
