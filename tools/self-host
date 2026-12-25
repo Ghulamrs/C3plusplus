@@ -40,6 +40,7 @@ export OUT FLAGS SELFHOST_CAP="$CAP"
 SRCS=$(ls src/*.cpp src/parser/*.cpp src/backend/*.cpp src/optimizer/*.cpp src/sema/*.cpp src/syntax/*.cpp src/ir/*.cpp src/ir/opt/*.cpp src/encoder/*.cpp src/vm/*.cpp)
 n=$(echo "$SRCS" | wc -l | tr -d ' ')
 
+missed=0
 for s in $STAGES; do
     if [ "$s" = 0 ]; then
         make cxx3.exe > /dev/null || { echo "self-host: stage 0 did not build"; exit 1; }
@@ -52,6 +53,10 @@ for s in $STAGES; do
     for f in "$OUT/s$s"/*.unfinished; do [ -f "$f" ] && echo "self-host: $(basename "$f" .unfinished) did not finish in $CAP s under stage $s"; done
     got=$(ls "$OUT/s$s" | grep -c '\.o$')
     echo "self-host: stage $s compiled $got of $n sources in $(( $(date +%s) - t )) s"
+    if [ "$got" -ne "$n" ]; then      # each source left out, by name, and a failed run: a count alone was read past
+        missed=1
+        for f in $SRCS; do b=$(basename "$f" .cpp); [ -s "$OUT/s$s/$b.o" ] || echo "self-host: stage $s did not compile $f: $(head -1 "$OUT/s$s/$b.log")"; done
+    fi
     [ "$s" -lt 3 ] && [ "$got" -eq "$n" ] || continue
     capped "$CAP" "$OUT/cxx3-stage$s" -nologo $FLAGS "$OUT/s$s"/*.o -o "$OUT/cxx3-stage$((s + 1))" > "$OUT/link$((s + 1)).log" 2>&1 &&
         [ -x "$OUT/cxx3-stage$((s + 1))" ] && echo "self-host: stage $((s + 1)) built" ||
@@ -80,7 +85,7 @@ for f in $SRCS; do
     if [ $have012 = 1 ]; then ok=1; same 0 1 "$b" "$f" || ok=0; same 1 2 "$b" "$f" || ok=0; [ $ok = 1 ] && a=$((a + 1)); fi
     if [ $have23 = 1 ]; then same 2 3 "$b" "$f" && c=$((c + 1)); fi
 done
-status=0
+status=$missed
 if [ $have012 = 1 ]; then echo "self-host: $a of $n sources the same object from stages 0, 1 and 2"; [ "$a" -eq "$n" ] || status=1; fi
 if [ $have23 = 1 ]; then echo "self-host: $c of $n sources the same object from stages 2 and 3"; [ "$c" -eq "$n" ] || status=1; fi
 [ $have012 = 1 ] || [ $have23 = 1 ] || echo "self-host: neither stages 0-2 nor 2-3 are all in $OUT yet - nothing compared"
