@@ -1080,7 +1080,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
         // object of it is built, copied or destroyed - reached by reference or pointer alone (boundObject, in substShape).
         const Type &bt = *p_.types_.type(b.types[q])->unqualified();
         const Type *to = bt.isReference() && !bt.isRValueReference() ? bt.referent()->unqualified() : nullptr;   // `T &&` from an lvalue
-        const std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) || scalarArray(to != nullptr ? to : &bt) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
+        std::string plain = bt.isScalar() || (to != nullptr && to->isScalar()) || scalarArray(to != nullptr ? to : &bt) ? std::string() : boundClass(to != nullptr && to->kind() == Kind::Struct ? *to : bt);
+        const std::map<std::size_t, syntax::NodeId>::const_iterator applied = readBody_.find(at);
+        if (bt.isMemberPointer() && applied != readBody_.end() && appliedOnly(applied->second, p_.types_.templateParam(static_cast<int>(q)))) plain.clear();
         if (bt.isVoid() && q < sp.params.size() && sp.params[q].name.compare(0, 3, "$tp") == 0) continue;     // unnamed, `class = typename enable_if<...>::type`: no body names it
         if (!plain.empty()) return *why = "replayed: a type parameter bound to " + plain, false;
     }
@@ -5929,6 +5931,33 @@ bool Templates::appliedTaken(syntax::NodeId at, const Substituted &s, const std:
         }
         at = by;
     }
+}
+
+// cx-m87ap: whether `body` names type parameter `param` in its own parameters alone, `P p`, and each such `p` right of a `.*` or `->*`:
+// all memberPointersApplied has to answer where `param` is bound to a pointer to a data member.
+bool Templates::appliedOnly(syntax::NodeId body, const Type *param) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const auto over = [&](const Type *t) {     // `param` anywhere in it, or what this does not take apart
+        while (t != nullptr && (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray()))
+            t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
+        return t != nullptr && (t == param || (t->kind() != Kind::TemplateParam && p_.dependentType(t)));
+    };
+    for (std::vector<std::pair<syntax::NodeId, bool> > work(1, std::make_pair(body, false)); !work.empty(); ) {
+        const std::pair<syntax::NodeId, bool> w = work.back();
+        work.pop_back();
+        const syntax::Node n = st.node(w.first);
+        const bool right = n.kind == syntax::Kind::Binary && (st.text(w.first) == ".*" || st.text(w.first) == "->*");
+        if (n.kind == syntax::Kind::Lambda || n.kind == syntax::Kind::Try) return false;
+        const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(w.first.v);
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(w.first.v), k = p_.castTypes_.find(w.first.v), z = p_.sizeofTypes_.find(w.first.v);
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(w.first.v);
+        if (l != p_.declaredLocals_.end() ? !l->second.isParameter && over(l->second.type) : d != p_.declaredTypes_.end() && over(d->second)) return false;
+        if ((k != p_.castTypes_.end() && over(k->second)) || (z != p_.sizeofTypes_.end() && over(z->second)) || p_.templateIdCallees_.count(w.first.v) != 0) return false;
+        if (n.kind == syntax::Kind::Name && !w.second && r != p_.resolutions_.end() && over(r->second.type)) return false;
+        for (std::uint32_t c = 0; c < n.count; c++)
+            work.push_back(std::make_pair(st.child(w.first, c), (right && c == 1) || (w.second && n.kind == syntax::Kind::Paren)));
+    }
+    return true;
 }
 
 // Each dependent `.*` and `->*` of a body and each call through one, on appliedHeld_ by node, its operands' before its own; where
