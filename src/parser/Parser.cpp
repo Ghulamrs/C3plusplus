@@ -331,6 +331,38 @@ std::size_t Parser::temporaryCallEnd() const {
     }
 }
 
+// Whether the tokens from `k` up to `end` can be a declarator, k past what was read ([dcl.decl]/4): `*p`, `(&f)(int)`,
+// `C::*pm`, `a[3]`, `f()`; `k + 1`, `7`, `make(8)` and `int(3)` cannot.
+bool Parser::declaratorFits(std::size_t &k, std::size_t end) const {
+    Parser *self = const_cast<Parser *>(this);
+    const auto starts = [&](std::size_t at) {
+        const std::size_t save = at_;
+        self->at_ += at;
+        const bool is = atDeclarationStart();
+        self->at_ = save;
+        return is;
+    };
+    while (k < end && (peekAt(k).is("*") || peekAt(k).is("&") || peekAt(k).is("&&") || peekAt(k).is("const") || peekAt(k).is("volatile"))) k++;
+    if (k + 1 < end && peekAt(k).is("::") && peekAt(k + 1).kind == TokenKind::Ident) k++;
+    if (k < end && peekAt(k).is("(")) {
+        k++;
+        if (!declaratorFits(k, end) || !peekAt(k).is(")")) return false;
+        k++;
+    } else if (k < end && peekAt(k).kind == TokenKind::Ident) {
+        for (k++; peekAt(k).is("::") && (peekAt(k + 1).kind == TokenKind::Ident || peekAt(k + 1).is("*")); k += 2)
+            if (peekAt(k + 1).is("*")) { k += 2; return declaratorFits(k, end); }
+    }
+    while (k < end && (peekAt(k).is("[") || peekAt(k).is("("))) {
+        if (peekAt(k).is("(") && !peekAt(k + 1).is(")") && !peekAt(k + 1).is("...") && !starts(k + 1)) return false;
+        int depth = 0;
+        for (; k < end; k++) {
+            if (peekAt(k).is("(") || peekAt(k).is("[") || peekAt(k).is("{")) depth++;
+            else if ((peekAt(k).is(")") || peekAt(k).is("]") || peekAt(k).is("}")) && --depth == 0) { k++; break; }
+        }
+    }
+    return k == end || peekAt(k).is(")");
+}
+
 bool Parser::atTemporaryMemberAccess() const {
     const std::size_t k = temporaryCallEnd();
     return k != 0 && (peekAt(k + 1).is(".") || peekAt(k + 1).is("->"));
@@ -355,6 +387,19 @@ bool Parser::atDeclarationStart() const {
             else if (t.is("(") || t.is("[") || t.is("{")) depth--;
             else if (depth == 0 && t.is(",")) return false;
         }
+        // Nor can `T(k) + 1;`, which goes on as an expression, or `T(k + 1);`, whose parenthesis holds no declarator.
+        static const char *const after[] = { ";", ",", "=", "(", "[", "{", ":" };
+        bool goesOn = peekAt(close + 1).kind != TokenKind::Punct;
+        for (const char *a : after) goesOn = goesOn || peekAt(close + 1).is(a);
+        if (!goesOn) return false;
+        std::size_t open = close;
+        for (depth = 0;; open--) {
+            const Token &t = peekAt(open);
+            if (t.is(")") || t.is("]") || t.is("}")) depth++;
+            else if ((t.is("(") || t.is("[") || t.is("{")) && --depth == 0) break;
+        }
+        std::size_t at = open + 1;
+        if (!declaratorFits(at, close) || at != close) return false;
     }
     // **`Counter::total = 1;` is a statement, not a declaration**, though it opens
     // with a name that names a type: a declaration spelled `C::something` needs a
@@ -386,11 +431,14 @@ bool Parser::atDeclarationStart() const {
     if (peek().kind == TokenKind::Ident && peekAt(1).is("<") &&
         isClassTemplate(peek().text)) {
         std::size_t after = 1;
-        int depth = 0;
+        int depth = 0, inner = 0;     // inner: `Sel<(N > 3)>`, whose `>` in parentheses closes nothing ([temp.arg]/3)
         for (;; after++) {
             const Token &t = peekAt(after);
             if (t.kind == TokenKind::End) { after = 0; break; }
-            if (t.is("<")) depth++;
+            if (t.is("(")) inner++;
+            else if (t.is(")")) inner--;
+            else if (inner > 0) continue;
+            else if (t.is("<")) depth++;
             else if (t.is(">")) { if (--depth == 0) { after++; break; } }
             else if (t.is(">>")) { depth -= 2; if (depth <= 0) { after++; break; } }
         }
