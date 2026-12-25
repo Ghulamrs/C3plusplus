@@ -217,6 +217,23 @@ std::string Parser::friendTemplateKey(const std::string &ns, const std::string &
     return "template " + ns + name + " " + templateSignature(names, from);
 }
 
+// Whether the function `key` names is the friend `entry`: the same text, or a template's key with the friend's signature -
+// or of the friend's name where no defined template is spelled as the friend is: the spelling only chooses, a doubt grants.
+bool Parser::friendIs(const std::string &entry, const std::string &key) const {
+    if (entry == key) return true;
+    const std::size_t cut = entry.compare(0, 9, "template ") == 0 ? entry.find(' ', 9) : std::string::npos;
+    if (cut == std::string::npos || key.compare(0, cut + 1, entry, 0, cut + 1) != 0) return false;
+    const std::string full = entry.substr(9, cut - 9);
+    const std::size_t colons = full.rfind("::");
+    const std::string plain = colons == std::string::npos ? full : full.substr(colons + 2);
+    const std::map<std::string, std::vector<TemplateDecl> >::const_iterator set = tmpl_.fnTemplates_.find(plain);
+    for (std::size_t i = 0; set != tmpl_.fnTemplates_.end() && i < set->second.size(); i++) {
+        const TemplateDecl &d = set->second[i];
+        if (d.ns + d.name == full && friendTemplateKey(d.ns, d.name, d.params, d.afterParams) == entry) return false;
+    }
+    return true;
+}
+
 // A read enters that template's definition at `from`: its grant holds to the body's closing brace, and nowhere else.
 void Parser::readingFriend(const std::string &key, std::size_t from) {
     readingTemplate_ = key;

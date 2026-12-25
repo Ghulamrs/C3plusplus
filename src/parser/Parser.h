@@ -2755,6 +2755,7 @@ private:
     std::string readingTemplate_;
     std::size_t readingFrom_ = 0, readingTo_ = 0;
     void readingFriend(const std::string &key, std::size_t from);
+    bool friendIs(const std::string &entry, const std::string &key) const;
     std::string templateSignature(const std::vector<std::string> &names, std::size_t from) const;
     std::string signatureParameter(const std::vector<std::string> &names, const std::vector<std::size_t> &one) const;
     std::map<std::string, std::string> specializationOf_;     // a free specialization's symbol to that key
