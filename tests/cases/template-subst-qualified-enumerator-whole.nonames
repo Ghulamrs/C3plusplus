@@ -1,0 +1,3 @@
+arm64-darwin  a closure named `$_N` by cxx1 where clang writes `UlvE_` - the numbering and spelling lambda.nonames records; B<4>::lambda's and B<9>::lambda's call operators differ by that alone (2 names).
+x86_64-linux  a closure named `$_N` by cxx1 where clang writes `UlvE_` - the numbering and spelling lambda.nonames records; B<4>::lambda's and B<9>::lambda's call operators differ by that alone (2 names).
+x86_64-windows  a closure named `$_N` by cxx1 where clang writes `<lambda_N>` - the numbering and spelling lambda.nonames records; B<4>::lambda's and B<9>::lambda's call operators differ by that alone (2 names).
