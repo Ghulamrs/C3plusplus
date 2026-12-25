@@ -111,7 +111,7 @@ other row below is refused as written.
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
-| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2410` |
+| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2416` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:283` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3166`, `src/parser/ParserTopLevel.cpp:824` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
@@ -211,7 +211,7 @@ is left:
   does** - `src/parser/ParserTemplate.cpp:2777`, `src/parser/ParserTemplate.cpp:2813`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3842`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3848`
 
 ## Classes, members and friends
 
