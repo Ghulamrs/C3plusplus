@@ -13421,6 +13421,21 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         whys.swap(staticWhy_);
         return ok;
     };
+    // cx-m87bf: a bound over the class's own enumerator (`enum { k = N }; int held[B::k];`): each enumeration's values folded in order
+    // before the bounds are, where int holds them all (a wider one is typed by its enumeration, the replay's).
+    bool bounded = false;
+    for (const MemberRecord &r : orderOf(start)) bounded = bounded || !r.bounds.empty();
+    for (const MemberRecord &r : orderOf(start)) {
+        if (!bounded || !r.enumPlain) continue;
+        const std::map<std::string, long long> kept = named;
+        long long next = 0;
+        for (const std::pair<std::string, std::uint32_t> &e : r.listed) {
+            if ((e.second != 0 && !foldNode(e.second, &next)) || next < INT_MIN || next > INT_MAX) { named = kept; break; }
+            named[e.first] = next;
+            if (!r.enumTag.empty()) named[r.enumTag + "::" + e.first] = next;
+            next++;
+        }
+    }
     const auto boundAt = [&](std::size_t t) {
         for (const MemberRecord &r : orderOf(start))
             for (const BoundPlace &b : r.bounds) {
@@ -14170,7 +14185,9 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
             under.values[id.v] = static_cast<std::size_t>(classConstant->value + 2147483648LL);
             continue;
         }
-        const std::map<std::string, long long>::const_iterator q = n.kind == syntax::Kind::Name ? named.find(st.text(id)) : named.end();
+        const bool ofClass = whole != p_.qualifiedConstants_.end() && whole->second.compare(0, enums.size(), enums) == 0;     // classShape's `B::k`
+        const std::map<std::string, long long>::const_iterator q = n.kind == syntax::Kind::Name || ofClass
+            ? named.find(ofClass ? whole->second.substr(enums.size()) : st.text(id)) : named.end();
         if (q == named.end()) return staticWhy_[std::string("a dependent ") + syntax::kindName(n.kind) + " '" + st.text(id).substr(0, 40) + "'"]++, false;
         under.values[id.v] = static_cast<std::size_t>(q->second + 2147483648LL);
     }
