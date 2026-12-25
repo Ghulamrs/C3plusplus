@@ -2272,7 +2272,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const bool xvalue = xvalues != nullptr && !xvalues->empty() && xvalues->back() == argTypes->size();     // `std::move(v)`, marked above
         const bool returned = temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && u->isStructOrUnion() && u->isComplete() &&
                               !u->hasDestructor() && !u->nonTrivialCopy() && !u->polymorphic() && !u->hasVirtualBase();     // `P(f(v), true)`: a trivial class f returns
-        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !(scalarArray(u) && t->isReference() && !t->isRValueReference()) && !valueInit && !converted && !xvalue && !returned)
+        const bool elements = temporaries && u->isArray() && u->pointee()->unqualified()->isStructOrUnion() && u->pointee()->unqualified()->isComplete();     // `iterator(items_)`: decays
+        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !((scalarArray(u) || elements) && t->isReference() && !t->isRValueReference()) && !valueInit && !converted && !xvalue && !returned)
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
     }
