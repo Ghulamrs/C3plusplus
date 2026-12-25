@@ -2778,7 +2778,7 @@ private:
     ExprPtr mul();
     ExprPtr castExpr();
     // At a `(`: does a type-id run from here to a `)`? [dcl.ambig.res]/2 - `(S::m)` naming a data member does not.
-    bool parenHoldsTypeId(bool sized = false);     // `sized`: after `sizeof`
+    bool parenHoldsTypeId();
     // `a .* p` and `p ->* q` - [expr.mptr.oper], which sits between a cast and
     // a multiplication. What it builds is the object's address plus the
     // offset the member pointer holds, read as the member's type.

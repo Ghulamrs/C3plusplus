@@ -211,7 +211,7 @@ is left:
   does** - `src/parser/ParserTemplate.cpp:2747`, `src/parser/ParserTemplate.cpp:2783`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3840`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3836`
 
 ## Classes, members and friends
 
@@ -332,11 +332,11 @@ many, or has no object of its own:
   `= h`; an initialiser, an assignment, a cast, a return and a call's parameter pick one -
   `src/parser/ParserExpr.cpp:761`
 - **postfix `++` / `--` on a bit-field** - the prefix form works.
-  `src/parser/ParserOperator.cpp:882`
+  `src/parser/ParserOperator.cpp:877`
 - **`va_arg` of an aggregate** - `src/parser/ParserExpr.cpp:1493`
 - **`?:` with a `throw` arm and an arm of class type** - the class arm would want a temporary the
   `throw` arm never builds; throw in a statement of its own, or give the class arm to a variable
-  first. `src/parser/ParserOperator.cpp:1000`
+  first. `src/parser/ParserOperator.cpp:995`
 
 ## `new` and `delete`
 
