@@ -400,9 +400,10 @@ bool Parser::declaratorFits(std::size_t &k, bool parameter) const {
     while (peekAt(k).is("[") || (peekAt(k).is("(") && parametersFit(k))) {
         const bool function = peekAt(k).is("(");
         k = pastBrackets(k);
-        while (function && (peekAt(k).is("const") || peekAt(k).is("volatile") || peekAt(k).is("noexcept") || peekAt(k).is("throw"))) {
+        while (function && (peekAt(k).is("const") || peekAt(k).is("volatile") || peekAt(k).is("&") || peekAt(k).is("&&") || peekAt(k).is("noexcept") || peekAt(k).is("throw"))) {
+            const bool spec = peekAt(k).is("noexcept") || peekAt(k).is("throw");
             k++;
-            if (peekAt(k).is("(")) k = pastBrackets(k);
+            if (spec && peekAt(k).is("(")) k = pastBrackets(k);
         }
     }
     return true;
@@ -418,6 +419,10 @@ bool Parser::parametersFit(std::size_t k) const {
         if (peekAt(k).is("[") && peekAt(k + 1).is("[")) return true;      // an attribute, never an expression
         {
             const LookingAt here(this, k);
+            if (peek().kind == TokenKind::Ident && peekAt(1).is("...")) {     // `(A...)`: a pack of types, or of the values `args...` calls with
+                const std::map<std::string, PackBinding>::const_iterator pack = packs_.find(peek().text);
+                return pack != packs_.end() ? pack->second.names.empty() : lookup_.findLocal(peek().text) == nullptr;
+            }
             if (!atTypeName()) return false;
         }
         const std::size_t end = castTypeEnd(k);
@@ -426,7 +431,7 @@ bool Parser::parametersFit(std::size_t k) const {
             const std::size_t name = pastQualifier(k);
             if (peekAt(name).kind != TokenKind::Ident) return true;
             const std::size_t next = peekAt(name + 1).is("<") ? pastAngles(name + 1) : name + 1;
-            return peekAt(next).kind == TokenKind::Ident || peekAt(next).kind == TokenKind::Keyword;
+            return next == 0 || peekAt(next).kind == TokenKind::Ident || peekAt(next).kind == TokenKind::Keyword;     // 0: `V<T::n < 3> *`
         }
         if (peekAt(end).is("{") || peekAt(end).is("::")) return false;
         if (!peekAt(end).is("(")) return true;
