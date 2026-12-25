@@ -15712,3 +15712,11 @@ cxw113g. The Windows box with the same `release-check-box.py`: PASS in 302 s. **
 a line added to `runtime-shapes.expected`, `sim FAIL`; matmul's object cut to 700 bytes, `LINK FAILED`; one ADD made SUB
 in matmul's object alone, `matmul 0` for `matmul 64744`, with VM6747, which reads the unchanged text, right beside it. The
 same change in sieve and divide-by-constant-signs left the output right and only the advisory encoding row said DIFF.
+
+## Statement forms, discarded temporaries, and an unnamed enumeration's integer, 2026-12-26
+
+`Point p();` in a block declares a function, as clang has it, and compiles: the refusal `constructor-vexing.error` pinned is gone,
+and the case prints that nothing was built. `void()` is a value of no type, `T : ;` a label though `T` names a type, and two
+parameters of one name in one list are refused in a declaration too. In a made body `T(a, b);`, `(void)T(a);` and `T(a), T(b);`
+build their temporaries from the read. An unnamed member enumeration that is another integer under a binding (`enum { Most = N }`)
+gives each name of a made body that integer; under a call's argument, a `sizeof` or a cast to the read's int the body still replays.
