@@ -10100,7 +10100,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
             p_.memberDefaults_[sp.symbol + "|^$new:" + std::to_string(p_.syntaxTree_.node(syntax::NodeId(n->first)).loc)] = defaultsRead_.at(n->second.defaulted).group;
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
-    if (member != nullptr) memberNamed(*member, &own.back());
+    if (member != nullptr && !member->freeFunction) memberNamed(*member, &own.back());     // cx-m87bi: a friend's body is no member
     if (guarded || guardLaid_ || wraps) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
     if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
     if (wraps) p_.typeIndexFor(std::string()), p_.noexceptWraps_.insert(sp.symbol), p_.wrappedBodies_.insert(sp.symbol);
@@ -15282,8 +15282,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);
     if (lengthRead && (valueUses_[readOf(body)] & Parser::ValueFolded) != 0)
         return "replayed: a value pack's stand-in folded into a template argument or a bound of its length's read";
-    if (body.freeFunction) return "replayed: a friend defined in its class";
-    if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
+    if (body.which >=p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
     if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
         return replayCensus_["member: replayed: its made body is outside the lowering"]++, "replayed: its made body is outside the lowering";
     // A folded static the binding gives another value is typed by the made class's (Typer::typeNode) where the body reads it at run
@@ -15429,7 +15428,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     std::vector<syntax::NodeId> requests;
     readReturns_ = p_.lookup_.functions_[body.which].returns;
     bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
-    bodyThis_ = p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
+    bodyThis_ = body.freeFunction || p_.lookup_.functions_[body.which].isStaticMember ? -1 : p_.lookup_.functions_[body.which].constThis ? 1 : 0;
     bodyConstructs_ = body.key == Parser::constructorKey(body.tag);
     struct CopiesBack { Copies *&at, *was; ~CopiesBack() { at = was; } } copiesBack = { initsHeld_, initsHeld_ };
     initsHeld_ = &made->inits;
