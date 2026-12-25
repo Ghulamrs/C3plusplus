@@ -2152,8 +2152,8 @@ const Type *Parser::enumSpecifier() {
             const long long given = constantExpression("a constant", &dependent, &node, nullptr, &typed);
             next = constant_.narrowTo(given, underlying != nullptr ? underlying : rule.given(typed));
             waits = waits || dependent || valueWaits(node);
-            // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it
-            dependent = dependent || (localEnum && patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node));
+            // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it; a member's always
+            dependent = dependent || (localEnum ? patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node) : valueWaits(node));
             // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped; one that waits is casesUnder's to fit, or the replay's.
             if (!currentFunction_.empty() && underlying != nullptr && !fitted && (valueWaits(node) || dependentType(underlying))) standInLost_ = true;
             if (underlying != nullptr && next != given)
@@ -2871,7 +2871,12 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             continue;
         }
         // A class read's bound over its parameters waits for them: the member is laid out as nothing, as `int v[N];` is.
-        if (readLayout_ && dependentAhead(false)) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
+        bool overEnum = false;     // `char r[X];`, X the class's enumerator `= N + 1`
+        for (std::size_t k = at_; readLayout_ && !overEnum && tokens_[k].kind != TokenKind::End && !tokens_[k].is("]"); k++) {
+            const EnumConst *const e = tokens_[k].kind == TokenKind::Ident ? lookup_.findEnum(tokens_[k].text) : nullptr;
+            overEnum = e != nullptr && e->valueDependent;
+        }
+        if (readLayout_ && (overEnum || dependentAhead(false))) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
             const std::size_t open = at_ - 1;
             const syntax::NodeId node = syn(decay(conditional()));     // decay keeps the written node
             dims.push_back(-1);
