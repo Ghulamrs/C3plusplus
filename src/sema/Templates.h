@@ -661,7 +661,7 @@ public:
                                     const Type **t);     // `c ? x : y` passed (R5-d step 8)
     std::string nondependentCall(syntax::NodeId call) const;       // why a call in a read body waits for the instantiation, or empty
     std::string dependentArgumentCause(syntax::NodeId call) const;  // R5-c's census: why such a call's callee is not a dependent name
-    void callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
+    void callsUsed(const std::string &made, syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls);
     void madeUses(const std::string &symbol);     // what a made body marks used: its calls, addresses, conversions, arrows, assignments, deletes
     void usesApart(const std::string &symbol, const std::vector<std::pair<std::string, std::size_t> > &seen, const std::string &place,
                    const std::string &census, const std::vector<std::string> &chosen = std::vector<std::string>());     // what the replay used, the made body not
@@ -672,8 +672,8 @@ public:
     std::set<std::size_t> madeMarked_;     // what the made bodies mark
     std::vector<std::pair<std::string, std::size_t> > unitUses_;     // every use the unit marks, by its function
     std::vector<std::pair<std::size_t, std::size_t> > unitCascades_;     // a function marked, and a deferred use that marks
-    void symbolUsed(const std::string &read);     // the function of the read's symbol under the binding, marked used
-    std::size_t functionOf(const std::string &read) const;     // the unit's function of the read's symbol under the binding, or its count
+    void symbolUsed(const std::string &read, const std::string &made);     // the function of the read's symbol under the binding, marked used
+    std::size_t functionOf(const std::string &read, const std::string &made) const;     // the unit's function of the read's symbol under the binding, or its count
     std::vector<std::string> readChosen(syntax::NodeId id) const;     // the functions the read chose at a non-dependent operator, arrow or conversion
     std::map<std::size_t, syntax::NodeId> readBody_;            // a function template's read body, by its `afterParams`
     std::map<std::string, const Type *> localsMade_;     // a read's local class, by instance symbol and its read tag
@@ -763,7 +763,7 @@ public:
     std::string classMembers(std::size_t start, Substituted s, const Type *made, const std::string &tag, std::size_t fnFrom,
                              std::map<std::string, std::string> *symbols, std::size_t fnTo = static_cast<std::size_t>(-1)) const;     // symbols: each read member's to the replay's
     std::map<std::string, std::string> readSymbol_;     // a covered class's, which its bodies' records are typed by (Typer::record)
-    const std::string &symbolUnder(const std::string &symbol) const;     // readSymbol_'s for a read member's, else `symbol`
+    const std::string &symbolUnder(const std::string &symbol, const std::string &made) const;     // readSymbol_'s for a read member's in the body `made`, else `symbol`
     // A read's static local laid down as data: its object, the name written, the block that declares it, its place among the locals.
     struct StaticRead { Global object; std::string name; int block; std::size_t at; };
     std::vector<StaticRead> readStatics_;
