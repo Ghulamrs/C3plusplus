@@ -5789,12 +5789,15 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
     // The implied object: a const body's `this` reaches the const members alone; a non-const one prefers a non-const twin.
     std::vector<std::size_t> viable;
     bool allConst = true;     // a non-const body's `this` binds each the same way ([over.match.funcs]/4), so the arguments alone rank them
-    for (std::size_t k = 0; k < set->size(); k++) allConst = allConst && p_.lookup_.functions_[(*set)[k]].constThis;
+    for (std::size_t k = 0; k < set->size(); k++)
+        allConst = allConst && (p_.lookup_.functions_[(*set)[k]].constThis || p_.lookup_.functions_[(*set)[k]].isStaticMember);
     for (std::size_t k = 0; k < set->size(); k++) {
         const Signature &f = p_.lookup_.functions_[(*set)[k]];
         const std::size_t given = st.node(call).count - 1;
-        if (f.isStaticMember || f.variadic || (given >= p_.overload_.leastArguments(f) && given < f.params.size()))
-            return "a dependent-name call of a member beside a static or variadic one, or one its defaults make viable";
+        if (f.variadic || (given >= p_.overload_.leastArguments(f) && given < f.params.size()))
+            return "a dependent-name call of a member beside a variadic one, or one its defaults make viable";
+        // [over.match.funcs]/4, [over.call.func]/3: a static member takes any object, so the arguments alone rank it.
+        if (f.isStaticMember) { viable.push_back((*set)[k]); continue; }
         bool twin = false;
         for (std::size_t j = 0; f.constThis && bodyThis_ == 0 && j < set->size(); j++)
             twin = twin || (!p_.lookup_.functions_[(*set)[j]].constThis && p_.lookup_.functions_[(*set)[j]].params == f.params);
@@ -5835,7 +5838,14 @@ std::string Templates::dependentMemberCall(syntax::NodeId call, const Substitute
              (argTypes[q]->isReference() && (f.params[q]->nonTrivialCopy() || p_.destructorOf(f.params[q]) != nullptr))))
             return "a dependent-name call of a member over a class argument other than a prvalue of its own class";
     if (!bindsAsItIs(f, argTypes, true, true)) return "a dependent-name call of a member over a reference that binds no lvalue of its type as it is";
-    std::vector<const Type *> params(1, p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
+    if (f.isStaticMember) {     // called with no `this` (boundMemberCall's static arm): no full type; a scalar or void back, no class by value
+        for (std::size_t q = 0; q < f.params.size(); q++)
+            if (f.params[q]->isStructOrUnion()) return "a dependent-name call of a static member over a class by value";
+        if (rt->isStructOrUnion()) return "a dependent-name call of a static member returning a class";
+        *full = nullptr, *chosen = best;
+        return std::string();
+    }
+    std::vector<const Type *> params(1,p_.types_.pointerTo(f.constThis ? p_.types_.withConst(owner) : owner));
     params.insert(params.end(), f.params.begin(), f.params.end());
     *full = p_.types_.functionType(f.returns, params, f.variadic);
     *chosen = best;
@@ -6813,7 +6823,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     if (heldUnchosen(id, why)) continue;
                     if (!why.empty()) return why + "; its callee " + calleeShape(id, s);
                     (*calls)[id.v] = (*calls)[callee.v] = chosen;
-                    (*members)[id.v] = (*members)[callee.v] = full;
+                    if (full != nullptr) (*members)[id.v] = (*members)[callee.v] = full;
                     continue;
                 }
                 if (implicit) {
@@ -7272,7 +7282,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const std::string why = dependentMemberCall(call, s, *calls, &chosen, &full);
         if (!why.empty()) return why + "; its callee " + calleeShape(call, s);
         (*calls)[call.v] = (*calls)[callee.v] = chosen;
-        (*members)[call.v] = (*members)[callee.v] = full;
+        if (full != nullptr) (*members)[call.v] = (*members)[callee.v] = full;
     }
     std::sort(results.begin(), results.end());     // `f().g().h()`: the inner call on a result before the outer
     for (std::size_t q = 0; q < results.size(); q++) {
@@ -9270,6 +9280,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (boundByReference(syntax::NodeId(r.node), *b)) continue;
         } else if (r.kind == 'a' && r.node != 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
             const Type *v = keptValue(syntax::NodeId(r.node), *b);
+            const syntax::Node keptNode = p_.syntaxTree_.node(syntax::NodeId(r.node));
+            bool keptLvalue = false;     // `h_ = new E(k)`: an assignment's value is its left operand's, a scalar lvalue the binding types
+            const Type *keptLeft = v == nullptr && keptNode.kind == syntax::Kind::Assign && keptNode.count == 2
+                                   ? armUnder(p_.syntaxTree_.child(syntax::NodeId(r.node), 0), s, b->calls, b->members, &keptLvalue) : nullptr;
+            if (keptLeft != nullptr && keptLvalue && keptLeft->isScalar() && !p_.dependentType(keptLeft)) v = keptLeft->unqualified();
             if (v != nullptr && v->isVoid()) continue;
             if (v != nullptr) r.type = v;
         }
