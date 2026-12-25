@@ -1,0 +1,7 @@
+add 11,22 span 9,18 ints 7 7
+at 104,105 total 4,5 scaled 21,62
+ints 20 10 10
+path end 25,47
+path of ints 31
+counted 130
+LEDGER built=7 gone=7 live=0 double=0 phantom=0 over=0 lost=0
