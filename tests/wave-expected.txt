@@ -1,0 +1,48 @@
+namespace-unnamed-nested x86_64-linux 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested x86_64-linux 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested x86_64-linux 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested x86_64-windows 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested x86_64-windows 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested x86_64-windows 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested tms6747 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested tms6747 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested tms6747 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested arm64-darwin 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested arm64-darwin 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+namespace-unnamed-nested arm64-darwin 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
+using-directive-level x86_64-linux 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level x86_64-linux 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level x86_64-linux 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level x86_64-windows 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level x86_64-windows 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level x86_64-windows 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level tms6747 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level tms6747 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level tms6747 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level arm64-darwin 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level arm64-darwin 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-level arm64-darwin 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
+using-directive-overloads x86_64-linux 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads x86_64-linux 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads x86_64-linux 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads x86_64-windows 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads x86_64-windows 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads x86_64-windows 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads tms6747 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads tms6747 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads tms6747 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads arm64-darwin 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads arm64-darwin 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+using-directive-overloads arm64-darwin 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
+function-template-namespaces-body x86_64-linux 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body x86_64-linux 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body x86_64-linux 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body x86_64-windows 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body x86_64-windows 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body x86_64-windows 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body tms6747 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body tms6747 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body tms6747 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body arm64-darwin 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body arm64-darwin 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+function-template-namespaces-body arm64-darwin 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
