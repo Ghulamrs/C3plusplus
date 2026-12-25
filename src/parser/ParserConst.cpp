@@ -224,7 +224,7 @@ std::string Parser::friendTemplateKey(const std::string &ns, const std::string &
 bool Parser::friendIs(const std::string &entry, const std::string &key) const {
     if (entry == key) return true;
     const std::size_t cut = entry.compare(0, 9, "template ") == 0 ? entry.find(' ', 9) : std::string::npos;
-    if (cut == std::string::npos || key.compare(0, cut + 1, entry, 0, cut + 1) != 0) return false;
+    if (cut == std::string::npos || key.compare(0, cut + 1, entry.substr(0, cut + 1)) != 0) return false;
     const std::string full = entry.substr(9, cut - 9);
     const std::size_t colons = full.rfind("::");
     const std::string plain = colons == std::string::npos ? full : full.substr(colons + 2);
