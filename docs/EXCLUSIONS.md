@@ -117,7 +117,7 @@ other row below is refused as written.
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:527` |
 | `template <template <class> typename C>`, `typename` after a template template parameter's list | C++17 | `src/parser/ParserTemplate.cpp:52` |
-| `static_assert` with no message | C++17 | `src/parser/ParserConst.cpp:266` |
+| `static_assert` with no message | C++17 | `src/parser/ParserConst.cpp:365` |
 | `namespace N::M { }` | C++17 | `src/parser/ParserTopLevel.cpp:89` |
 | an inline variable | C++17 | `src/parser/ParserTopLevel.cpp:292` |
 
@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:12509`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:12513`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:14895`
+  `src/sema/Templates.cpp:14910`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14547`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14551`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1296`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -243,9 +243,9 @@ is left:
   constructor's body** are C++14. `src/parser/ParserConst.cpp:126`
 - **befriending one member function of another class** - `src/parser/ParserType.cpp:1001`
 - **a friend class template named with a qualifier or with arguments** (`template <class U> friend class n::Peer;`);
-  `template <class U> friend class Peer;` is taken, every specialization the friend. `src/parser/ParserConst.cpp:178`
+  `template <class U> friend class Peer;` is taken, every specialization the friend. `src/parser/ParserConst.cpp:179`
 - **a friend function template defined in its class, an operator, or named with a qualifier**; the declaration
-  `template <class U> friend int peek(Q<U> &);` is taken. `src/parser/ParserConst.cpp:187`
+  `template <class U> friend int peek(Q<U> &);` is taken. `src/parser/ParserConst.cpp:188`
 - **a member of an anonymous union outside a class whose class has a
   constructor, destructor or assignment of its own** - [class.union]/2 deletes
   the union's own special members; in a class it is built, a union-like class.
@@ -327,7 +327,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1683`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:11791`
+  deduced one does not - `src/sema/Templates.cpp:11795`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:883`
@@ -386,7 +386,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   complete object's constructor or destructor builds or destroys those, outside the one the handler
   covers, where [except.handle]/14 wants them destroyed before the handler. `src/parser/ParserTopLevel.cpp:1117`
 - **a pack expansion in a dynamic exception specification**, `throw(Ts...)` - the list is read
-  as types written out. `src/parser/ParserConst.cpp:321`
+  as types written out. `src/parser/ParserConst.cpp:420`
 - **a `throw(...)` list on a constructor or destructor of a class with a virtual base** - the
   filter would have to cover what the complete object's constructor builds outside this one, as
   a function try block's handlers would. `src/parser/ParserTopLevel.cpp:1126`
@@ -537,7 +537,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:11739` - a template instantiating itself past
+- `src/sema/Templates.cpp:11743` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 
