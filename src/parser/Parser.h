@@ -987,6 +987,7 @@ private:
     bool valueDependentName(const std::string &name) const;
     bool valueDependentRead(syntax::NodeId id) const;
     bool valueWaits(syntax::NodeId id) const;     // the same with what carries no mark: a dependent `sizeof` or cast, a const local of one
+    bool namesUnnamedEnum(std::size_t from) const;     // the tokens from `from` to here, one over the parameters or wider than int
     void noteDefinitionLookup(syntax::NodeId callee, const std::string &written, std::size_t at);
     void noteQualifiedLookup(syntax::NodeId callee, const std::string &written);
     ExprPtr note(ExprPtr e, syntax::Kind kind, const std::string &text, std::size_t pos,
