@@ -253,6 +253,7 @@ private:
     const sema::DeducedSet *deducedSet_ = nullptr;
     // [temp.nondep]: the function a read chose for an unqualified call with no dependent part, by token; the call's likewise.
     std::unordered_map<std::size_t, std::string> definitionChosen_;
+    std::unordered_set<std::size_t> definitionWaits_;     // such a call naming an unnamed enumeration over the parameters (EnumConst::typeWaits)
     const std::string *definitionChoice_ = nullptr;
     // [temp.dep.candidate]: a qualified callee with a type-dependent argument - the functions its lookup finds at the definition
     // (indices in lookup_.functions_), by its node, and whether a using-declaration named them (R5-c).
@@ -2745,7 +2746,8 @@ private:
     // How many potentially-throwing things the expression being parsed has
     // reached. `noexcept(e)` reads it; nothing else does.
     int mayThrow_ = 0;
-    long long constantExpression(const char *what, bool *dependent = nullptr, syntax::NodeId *node = nullptr, const Type *to = nullptr);
+    long long constantExpression(const char *what, bool *dependent = nullptr, syntax::NodeId *node = nullptr, const Type *to = nullptr,
+                                 const Type **typed = nullptr);     // `typed`: the expression's own type
     // [dcl.enum]/10, [conv.ptr]/1: a constant of type `given` that no implicit conversion takes to `to`, an enumeration on either side.
     void refuseConvertedConstant(const Type *given, const Type *to, std::size_t pos) const;
 

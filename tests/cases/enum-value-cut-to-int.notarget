@@ -1,0 +1,3 @@
+x86_64-linux	the Itanium ABI gives the enumeration a type that holds its values: enum-value-past-int
+arm64-darwin	the same
+tms6747	the same, cl6x 7.4.4 too

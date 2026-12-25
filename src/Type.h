@@ -715,8 +715,9 @@ public:
     Type *structType(Kind kind, const std::string &tag);
     // The stand-in for a template named as a template template argument - `ns::NBox` as a name, interned.
     const Type *templateNameType(const std::string &name, const std::string &ns, bool alias, bool classKey);
-    // **An enumeration, which is an `int` that remembers its name.**
+    // **An enumeration, which is an integer that remembers its name**: `int` until its enumerators are read.
     Type *enumType(const std::string &tag, Kind underlying = Kind::Int);
+    void setEnumKind(Type *self, Kind underlying);     // at its `}` (EnumRule::whole), its const copy with it
     Type *anonymousStruct(Kind kind);
 
     const Type *voidType() const   { return get(Kind::Void); }
@@ -780,4 +781,25 @@ public:
     virtual bool specInTable() const { return false; }
 
     virtual const char *name() const = 0;
+};
+
+// **[dcl.enum]/5-6, an enumeration with no enum-base**: each enumerator's type inside the braces, its value's own, and at the `}`
+// the first of int, unsigned, long, ... that holds them all, cl6x's rule too. Without `grows` (Microsoft's ABI, C90) all are int.
+class EnumRule {
+public:
+    EnumRule(const TypeTable &types, const Target &target, bool grows);
+    const Type *given(const Type *of);     // `= e` of type `of`: the enumerator's own type, int where int holds all of `of`
+    bool step(long long *v);               // the enumerator one after *v; false where no type holds it
+    void took(long long v);                // an enumerator is `v`, of now()'s type
+    const Type *now() const { return now_; }
+    Kind whole() const;                    // Kind::Void where no type holds every one
+
+private:
+    unsigned long long top(const Type *t) const;
+    const TypeTable &types_;
+    const Target &target_;
+    bool grows_;
+    const Type *now_;
+    long long least_;
+    unsigned long long most_;
 };

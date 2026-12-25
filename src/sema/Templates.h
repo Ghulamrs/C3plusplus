@@ -876,7 +876,7 @@ public:
                        const std::vector<long long> &values, const std::string &enums);     // 3R-d's census: the read's node folded
     bool staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
                       const std::map<std::string, long long> &named, const std::string &enums, long long *out, std::size_t makeAt = 0,
-                      long double *dout = nullptr, ConstObject *oout = nullptr);
+                      long double *dout = nullptr, ConstObject *oout = nullptr, const Type **typed = nullptr);
     bool staticBefore(std::uint32_t init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
                       const std::vector<long long> &values, const std::string &enums, long long *out, std::size_t at,
                       long double *dout = nullptr, ConstObject *oout = nullptr);     // staticsFromRead's fold; `dout` a floating one's, `oout` an object's
@@ -894,6 +894,7 @@ public:
     bool enumFromRecord(const MemberRecord &r, const Type *owner, const Type *within, const Substituted &s,
                         const std::vector<TemplateParam> &params, const std::vector<long long> &values);     // 3R-e
     std::size_t enumAsked_ = 0;
+    std::set<std::string> enumApart_;     // the made classes with an enumeration of another integer than the read's: their bodies replay
     std::map<std::string, std::size_t> enumWhy_;     // 3R-e's census: unfolded, by why
     std::string staticShape(std::size_t start, const Substituted &s) const;     // what keeps the read's static data members from the read
     void staticsFromRead(std::size_t start, const TemplateDecl &decl, const std::string &tag, const Substituted &s, Type *owner, const Type *scope,

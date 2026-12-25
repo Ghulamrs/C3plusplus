@@ -2188,7 +2188,17 @@ ExprPtr Parser::primaryNode(Program *program) {
             parseArguments(args);
             buildBracedArguments(name, args, pos, nullptr);
             definitionCall_ = found;        // [temp.dep.candidate]: resolveOverload takes it
-            definitionChoice_ = patternBody_ || chose == definitionChosen_.end() ? nullptr : &chose->second;
+            // [temp.dep.expr]/3: an unnamed enumeration over the parameters has the binding's type, another than the read's where it is wider.
+            const auto unnamedEnum = [&](bool read) {
+                for (std::size_t k = callee + 2; k < at_; k++) {
+                    const EnumConst *const e = tokens_[k].kind == TokenKind::Ident ? lookup_.findEnum(tokens_[k].text) : nullptr;
+                    if (e != nullptr && (read ? e->typeWaits : e->type != nullptr && !e->type->isEnumeration() && e->type->kind() != Kind::Int)) return true;
+                }
+                return false;
+            };
+            const bool rebound = !patternBody_ && definitionWaits_.count(callee) != 0 && unnamedEnum(false);
+            if (patternBody_ && unnamedEnum(true)) definitionWaits_.insert(callee);
+            definitionChoice_ = patternBody_ || rebound || chose == definitionChosen_.end() ? nullptr : &chose->second;
             const Signature &sig = overload_.resolveOverload(name, args, pos);
             bool expands = false;           // `f(Ns...)`: how many arguments is the instantiation's ([temp.variadic]/7)
             for (std::size_t k = callee + 2; k < at_ && !expands; k++) expands = tokens_[k].is("...");

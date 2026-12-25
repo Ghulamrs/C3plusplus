@@ -495,6 +495,58 @@ Type *TypeTable::enumType(const std::string &tag, Kind underlying) {
     return t;
 }
 
+void TypeTable::setEnumKind(Type *self, Kind underlying) {
+    if (self->kind_ == underlying) return;
+    for (Type *d : derived_)
+        if (d == self || d->unqual_ == self) d->kind_ = underlying;
+}
+
+EnumRule::EnumRule(const TypeTable &types, const Target &target, bool grows)
+    : types_(types), target_(target), grows_(grows), now_(types.intType()), least_(0), most_(0) {}
+
+unsigned long long EnumRule::top(const Type *t) const {
+    const int bits = t->size(target_) * 8;
+    return t->isSigned(target_) ? (1ULL << (bits - 1)) - 1 : bits >= 64 ? ~0ULL : (1ULL << bits) - 1;
+}
+
+const Type *EnumRule::given(const Type *of) {
+    now_ = types_.intType();
+    if (!grows_ || of == nullptr || !of->isInteger()) return now_;
+    if (top(of) <= top(now_)) return now_;
+    now_ = types_.get(of->kind());
+    return now_;
+}
+
+void EnumRule::took(long long v) {
+    if (v < 0 && now_->isSigned(target_)) least_ = v < least_ ? v : least_;
+    else if (static_cast<unsigned long long>(v) > most_) most_ = static_cast<unsigned long long>(v);
+}
+
+bool EnumRule::step(long long *v) {
+    static const Kind wider[] = { Kind::UInt, Kind::Long, Kind::ULong, Kind::LongLong, Kind::ULongLong };
+    const bool isSigned = now_->isSigned(target_);
+    const unsigned long long was = static_cast<unsigned long long>(*v);
+    bool held = (isSigned && *v < 0) || was != top(now_);
+    for (std::size_t k = 0; grows_ && !held && k < sizeof wider / sizeof wider[0]; k++) {
+        const Type *const t = types_.get(wider[k]);
+        if (top(t) <= was || (t->isSigned(target_) != isSigned && wider[k] != Kind::ULongLong)) continue;
+        now_ = t, held = true;
+    }
+    *v = static_cast<long long>(was + 1);
+    return held;
+}
+
+Kind EnumRule::whole() const {
+    static const Kind order[] = { Kind::Int, Kind::UInt, Kind::Long, Kind::ULong, Kind::LongLong, Kind::ULongLong };
+    if (!grows_) return Kind::Int;
+    for (std::size_t k = 0; k < sizeof order / sizeof order[0]; k++) {
+        const Type *const t = types_.get(order[k]);
+        const bool low = least_ == 0 || (t->isSigned(target_) && static_cast<unsigned long long>(-(least_ + 1)) <= top(t));
+        if (low && most_ <= top(t)) return order[k];
+    }
+    return Kind::Void;
+}
+
 Type *TypeTable::anonymousStruct(Kind kind) {
     Type *t = new Type(kind);
     adopt(t);
