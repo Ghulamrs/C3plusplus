@@ -6480,3 +6480,24 @@ run, the box being shared and slow that night: wselfc whole (its first run compi
 winpass2 (shards 9 and 10), names and winstruct in six parts each, all three past the 25-minute cap the first time. They read
 1526 and 1525 same, 0 differ; names 1,575 passed, 0 failed; layouts 1,525 beside clang's, 0 differ, 0 unwind faults.
 Owed: `&D::g` for a second base's member and a pure virtual destructor, both valid and refused; what tests/open registers; w113's list.
+
+**2026-12-25 - cx/w118 landed (cx stream): M8.6 rounds 55-61, and partial specializations' members out of line; suite bodies replayed
+under -templates=subst 550 -> 507 on each of x86_64-linux and tms6747, 532 -> 507 on x86_64-windows (ceiling 509)**
+
+Made from the read now: static data and static locals over the parameters; a value argument, a local enumerator and an explicit
+argument's value folded under the binding; a class over its parameters' bases; out-of-line members that name their class's ids or
+their own parameter names; Base<T>::f(x), x.v.w, a variadic call, a return decltype; a body's static_assert, asserted under the
+binding. subst-net.ceiling is 0/0: nothing the suite accepts reaches the second compile. Made bodies that lay fewer slots than the
+replay's stand in subst-check.known, each with its reason.
+
+Wrong or refused in main until now, both modes: `f<int, static_cast<int>(sizeof(T))>(2)` read as a comparison, a wrong output; a
+partial specialization's members out of line, and a constructor under other parameter names, refused; an explicit specialization's
+body read at the file's end under the primary's names. Refused now as clang refuses them: a base's private member function from a
+derived class, a member defined for a template-id that is neither the primary's own nor a partial's.
+
+cxw118g at 030b1c08, base 97f023bc: every step passed but static and maketest, both for five citations in EXCLUSIONS.md off by one
+line; 279c2417 re-points them (that file alone), and both steps were run again whole on it, clean. Nine cases differ from main, named
+beforehand: seven new, two older whose explicit specialization is emitted where it is written, order alone. names (1,609 passed, 0
+failed), overload (46, 0) and win-structure (1,557 layouts beside clang's, 0 differ, 0 unwind faults) ran on the Mac, no longer on
+Windows; tools/wave-gate's table says so from w119. The release check and the C6000 steps ran on Linux alone.
+Owed: w114's list, but for what is mended here.

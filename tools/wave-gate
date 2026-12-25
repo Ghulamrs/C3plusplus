@@ -394,7 +394,7 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
     winpass[012]) f=-O${s#winpass}
         NOBUILD=1 WINLANES=$LN sh "$W/winpass.sh" "$WT" "$N" "$f" > "$L" 2>&1
         d=$(grep -a 'same, [0-9]* differ' "$L" | sed 's/^.*\\winout/winout/' | tr '\n' ';' | cut -c1-300)
-        if [ "$(grep -a -c ' same, 0 differ; .* 0 not; 0 compile-failed, 0 not run' "$L")" = 2 ] && ! grep -a -q CAPPED "$L"
+        if [ "$(grep -a -c ' same, 0 differ; .* 0 not; 0 compile-failed, 0 not run' "$L")" = "$(set -- ${WINSPELL:-gnu masm}; echo $#)" ] && ! grep -a -q CAPPED "$L"
         then wverdict "$s" PASS "$f $d"; else verdict "$s" FAIL "$f ${d:-no verdict line}$(grep -a -m1 CAPPED "$L"); $L" windows; fi ;;
     cdb) d=; ok=1
         for sp in masm gnu; do
