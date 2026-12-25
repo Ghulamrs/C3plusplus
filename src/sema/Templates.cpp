@@ -4741,7 +4741,9 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
     const bool value = f.init == 1 && n.count == 0;     // `new T()`, make_owned's empty pack: value-initialised ([dcl.init]/11)
     const bool plain = f.init == 1 && f.made->isStructOrUnion() && f.made->tag().find('<') == std::string::npos &&     // [temp.nondep]: `new Group(k)`
                        !p_.dependentType(f.made);
-    if ((n.count == 0 && !value) || f.userArgs != 0 || f.placed || f.array || f.nothrow || (f.init != 2 && !value && !plain) || !f.why.empty() || f.symbol.empty() ||
+    // cx-m87ax: `new Node(v)` of the read's own nested class, which the read built by its constructor: the made one's, chosen here
+    const bool nested = f.init == 1 && n.count != 0 && f.made->isStructOrUnion() && f.made->enclosing() != nullptr && p_.dependentType(f.made);
+    if ((n.count == 0 && !value) || f.userArgs != 0 || f.placed || f.array || f.nothrow || (f.init != 2 && !value && !plain && !nested) || !f.why.empty() || f.symbol.empty() ||
         f.bytesCopied || (f.ctorZero && !plain) || f.ctorDefaulted || !f.vectorLoop.empty() ||
         (!plain && (f.made->isStructOrUnion() ? f.made->tag().find('<') == std::string::npos : !p_.dependentType(f.made))))
         return false;
