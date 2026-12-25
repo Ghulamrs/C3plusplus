@@ -1,0 +1,4 @@
+ints 5 7 13 15 trace 20 weighed 84
+ratios 16/8 42/36 52/48 117/162 trace 3528/1296 weighed 11487744/1492992
+counted 7 10 12 16 trace 23 weighed 103
+LEDGER balanced=1 live=0 double=0 phantom=0 over=0 lost=0

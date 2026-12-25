@@ -3593,6 +3593,12 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
         if (e != nullptr && e->isPointer() && e->pointee()->unqualified()->isStructOrUnion()) return e->pointee();
         if (e != nullptr && e->isPointer() && e->pointee()->isScalar()) return nullptr;     // deque<int>'s `map_[b][i]`: a scalar element
     }
+    if (deref && n.kind == syntax::Kind::Unary) {     // cx-m87bq: `*this`, the made member's own object, cv as the function's
+        syntax::NodeId self = named;
+        while (st.node(self).kind == syntax::Kind::Paren && st.node(self).count == 1) self = st.child(self, 0);
+        const Type *own = thisClass(self, s);
+        if (own != nullptr && own->unqualified()->isComplete()) return own;
+    }
     if (st.node(named).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr) return *unnamed = deref, nullptr;
     const Type *t = (overRead(r->second.type) ? need(s, r->second.type) : substitute(s, r->second.type)).type;
     if (!deref && (t == nullptr || p_.dependentType(t))) t = autoLocalType(named, s, classBound);     // `pad != m.end()`, `auto pad = m.find(k)`
@@ -3783,6 +3789,15 @@ const Type *Templates::autoFrameType(const FrameEvent &d, const Substituted &s) 
 const Type *Templates::pointedClass(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    // cx-m87bq: `m(i, j)`, m a function object by name whose operator(), functorCall's pick, gives an lvalue of a complete class
+    if (st.node(id).kind == syntax::Kind::Call && st.node(id).count != 0 && functorCallee(st.child(id, 0), s)) {
+        std::size_t chosen = 0;
+        const Type *full = nullptr;
+        if (!functorCall(id, s, std::map<std::uint32_t, std::size_t>(), &chosen, &full).empty() || full == nullptr) return nullptr;
+        const Type *rt = p_.lookup_.functions_[chosen].returns;
+        const Type *e = rt->isReference() && !rt->isRValueReference() ? rt->referent() : nullptr;
+        return e != nullptr && e->unqualified()->isStructOrUnion() && e->unqualified()->isComplete() ? e : nullptr;
+    }
     if (!(st.node(id).kind == syntax::Kind::Unary && st.text(id) == "*" && st.node(id).count == 1)) return nullptr;
     const syntax::NodeId p = st.child(id, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(p.v);
@@ -3872,8 +3887,12 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
         byCall->push_back(id.v);
         return std::string();
     }
+    // cx-m87bq: `r(i, j) = s`, `r(i, j) = a + b`: the lvalue r's operator() gives, assigned as a named one is
+    const bool taken = (from != nullptr && !moved) || (v.valid() && st.node(v).kind == syntax::Kind::Binary);
+    const Type *const called = to == nullptr && taken && st.node(id).count == 2 ? pointedClass(st.child(id, 0), s) : nullptr;
+    if (called != nullptr) to = called;
     // cx-m87bp: `c = a + b`: the operator boundOperator chooses, its class by value in the read's 'O' slot, assigned as a call's result
-    if (from == nullptr && ownTo && byCall != nullptr && st.node(v).kind == syntax::Kind::Binary && st.node(v).count == 2 && st.text(id) == "=" &&
+    if (from == nullptr && (ownTo || called != nullptr) && byCall != nullptr && st.node(v).kind == syntax::Kind::Binary && st.node(v).count == 2 && st.text(id) == "=" &&
         (boundObject(st.child(v, 0), s, classBound) || boundObject(st.child(v, 1), s, classBound)) && !to->isConst() && to->unqualified()->isComplete()) {
         assignedResults_[v.v] = true, byCall->push_back(id.v);
         return std::string();
@@ -3931,9 +3950,18 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
+    syntax::NodeId inner[2];     // cx-m87bq: a prvalue operand that is an inner operator's own result (classPrvalue)
+    bool lvalues = true;
+    for (std::uint32_t c = 0; c < 2; c++) {
+        inner[c] = st.child(id, c);
+        while (st.node(inner[c]).kind == syntax::Kind::Paren && st.node(inner[c]).count == 1) inner[c] = st.child(inner[c], 0);
+        if (c == 0 ? leftPrvalue : prvalue) lvalues = lvalues && st.node(inner[c]).kind == syntax::Kind::Binary;
+    }
     const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue, st.node(id).kind == syntax::Kind::Assign,
-                                           assignedResults_.count(id.v) != 0 && !prvalue && !leftPrvalue);
+                                           assignedResults_.count(id.v) != 0 && lvalues);
     if (!why.empty()) return why;
+    if (leftPrvalue && lvalues) assignedResults_[inner[0].v] = true;     // taken here, as `c = a + b`'s by its assignment
+    if (prvalue && lvalues) assignedResults_[inner[1].v] = true;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
     const Type *owner = p_.lookup_.findMemberOwner(l->unqualified(), name);
@@ -4086,11 +4114,17 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
     if (r == nullptr && st.node(id).count == 2) r = fixedLvalueClass(st.child(id, 1));
     if (l == nullptr && st.node(id).count == 2) l = memberOperand(st.child(id, 0), s);
     if (r == nullptr && st.node(id).count == 2) r = memberOperand(st.child(id, 1), s);
+    // cx-m87bq: `a * k + off`: on the left alone, an inner operator's class by value (classPrvalue), which a const reference binds
+    syntax::NodeId first = st.node(id).count == 2 ? st.child(id, 0) : id, second = st.node(id).count == 2 ? st.child(id, 1) : id;
+    while (st.node(first).kind == syntax::Kind::Paren && st.node(first).count == 1) first = st.child(first, 0);
+    while (st.node(second).kind == syntax::Kind::Paren && st.node(second).count == 1) second = st.child(second, 0);
+    const Type *pl = leftPrvalue != nullptr && l == nullptr && r != nullptr && st.node(first).kind == syntax::Kind::Binary ? classPrvalue(first, s) : nullptr;
+    if (pl != nullptr) l = p_.types_.withConst(pl), *leftPrvalue = true;
     // step 16: `it != c.end()` - on the right, a prvalue of the left's class, which binds only a const reference (made const here)
     const Type *pr = prvalue != nullptr && l != nullptr && r == nullptr ? classPrvalue(st.child(id, 1), s) : nullptr;
     if (pr != nullptr && pr == l->unqualified()) r = p_.types_.withConst(pr), *prvalue = true;
     // `at != t_.end()`: a prvalue of another class the left's `C(const D &)` converts, its temporary the operand's (m8r5e82's record)
-    if (pr != nullptr && r == nullptr && l->unqualified()->isStructOrUnion() && l->unqualified()->isComplete()) {
+    if (pr != nullptr && r == nullptr && st.node(second).kind != syntax::Kind::Binary && l->unqualified()->isStructOrUnion() && l->unqualified()->isComplete()) {
         const Type *c = l->unqualified();
         const Signature *f = nullptr;
         const std::string why = c->hasDestructor() ? std::string("a binary operator over a class's object and a prvalue converted to a class with a destructor")
@@ -4123,6 +4157,16 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
 const Type *Templates::classPrvalue(syntax::NodeId id, const Substituted &s) {
     const syntax::Tree &st = p_.syntaxTree_;
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    // cx-m87bq: `a * b` as an operand: the class its operator returns, boundOperator's pick as an assigned result's (assignedResults_)
+    if (st.node(id).kind == syntax::Kind::Binary && st.node(id).count == 2) {
+        const bool was = assignedResults_.count(id.v) != 0;
+        assignedResults_[id.v] = true;
+        std::map<std::uint32_t, std::size_t> calls;
+        std::map<std::uint32_t, const Type *> members;
+        const Type *r = boundOperator(id, s, classBoundIn(s.to), &calls, &members).empty() && calls.count(id.v) != 0 ? p_.lookup_.functions_[calls[id.v]].returns : nullptr;
+        if (!was) assignedResults_.erase(id.v);
+        return r != nullptr && !r->isReference() && r->unqualified()->isStructOrUnion() && r->unqualified()->isComplete() ? r->unqualified() : nullptr;
+    }
     if (st.node(id).kind != syntax::Kind::Call || st.node(id).count == 0) return nullptr;
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
     const syntax::NodeId callee = st.child(id, 0);
@@ -6658,7 +6702,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                                           boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound) ||
                                                                           memberOperand(p_.syntaxTree_.child(id, 0), s) != nullptr ||
-                                                                          memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr);
+                                                                          memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr ||
+                                                                          assignedResults_.count(id.v) != 0);     // cx-m87bq: an operand's own
             const std::string &spelt = p_.syntaxTree_.text(id);
             // R5 (m8r5k25): `r += b`, a compound assignment over a class lvalue - its operator as a binary one's (boundOperator).
             // cx-m87ao: `*it = v`, v a scalar, by the operator= of the class operator* gives - the same member's road.
@@ -6686,6 +6731,17 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                                                        : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
             const bool starred = (starLeft != nullptr || starRight != nullptr) && why != DeducedCall;     // requestCall reads them
             for (std::uint32_t c = 0; (through || starred) && c < 2; c++) operandTypes_.erase(p_.syntaxTree_.child(id, c).v);
+            // cx-m87bq: `r.m_[i][j] = m_[i][j] + o.m_[i][j]`: an array member's element the operator or the assignment took, reached there
+            for (std::uint32_t c = 0; why.empty() && n.count == 2 && ((n.kind == Kind::Assign && !compound) || named) && c < 2; c++) {
+                syntax::NodeId arrayAt = p_.syntaxTree_.child(id, c);
+                bool subscripted = false, arrayCv = false;
+                for (;;) {
+                    const syntax::Node an = p_.syntaxTree_.node(arrayAt);
+                    if (!(an.kind == Kind::Paren && an.count == 1) && !(an.kind == Kind::Subscript && an.count == 2)) break;
+                    subscripted = subscripted || an.kind == Kind::Subscript, arrayAt = p_.syntaxTree_.child(arrayAt, 0);
+                }
+                if (subscripted && p_.syntaxTree_.node(arrayAt).kind == Kind::Member && arrayUnder(arrayAt, s, &arrayCv) != nullptr) assigned.push_back(arrayAt.v);
+            }
             // `last = e.second`: the member boundAssign took is reached, never copied but by that assignment.
             if (n.kind == Kind::Assign && !compound && n.count == 2 && why.empty() && memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr) {
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
@@ -7592,6 +7648,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         bool unnamed = false;
         const Type *to = boundObjectType(p_.syntaxTree_.child(a, 0), s, classBound, &unnamed);
         if (to == nullptr) to = fixedLvalueClass(p_.syntaxTree_.child(a, 0));
+        if (to == nullptr) to = pointedClass(p_.syntaxTree_.child(a, 0), s);     // cx-m87bq: `r(i, j) = a + b`
         const Type *r = c != calls->end() ? p_.lookup_.functions_[c->second].returns : nullptr;
         if (r != nullptr && r->isReference() && to != nullptr && r->referent()->unqualified() == to->unqualified()) {     // cx-m87bj: an lvalue, or an xvalue
             const std::string why = assignOperator(to->unqualified(), r->isRValueReference(), r->referent()->isConst(), v, assigns);
