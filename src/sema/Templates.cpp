@@ -1908,7 +1908,8 @@ std::string Templates::nondependentCall(syntax::NodeId call) const {
     bool readBound = !templateCallee() && !viaMember && (rt->isVoid() || rt->isScalar());
     for (const Type *q : f.params()) readBound = readBound && (q->isReference() ? q->referent() : q)->isScalar();
     if ((!scalars || (byReference && !templateCallee())) && !readBound) return "a call of a function over a class, a reference or variadic arguments";
-    for (std::size_t q = 0; !viaMember && q < specializations_.size(); q++)
+    // cx-m87aw: a specialization another request made is the template's callee as one not yet made is: deduced under the binding.
+    for (std::size_t q = 0; !viaMember && !templateCallee() && q < specializations_.size(); q++)
         if (specializations_[q].symbol == r->second.symbol) return "a call of a specialization, which the replay asks for";
     // `value(&head_)`: a function template the read deduced is no specialization the read made - the replay asks for it.
     return templateCallee() ? TemplateCallee : std::string();
