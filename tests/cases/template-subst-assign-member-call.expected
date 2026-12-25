@@ -1,0 +1,9 @@
+points 2 25 2 4
+points 5 2
+money 12 22 12
+best 24 23
+money 12
+text abcd abcdefg abcd abcdefg
+best abcdefg abcde 2
+ints 4 5 5
+LEDGER built=22 gone=22 live=0 double=0 phantom=0 over=0 lost=0

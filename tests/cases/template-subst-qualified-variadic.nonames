@@ -1,0 +1,1 @@
+x86_64-windows  one name spelt apart, `row<const char *, 2>` over `const T (&)[2]`: cxx1 writes a const array element that is a pointer `$$CBPEBD`, clang `QEBD` - spelling, an open fault of the Microsoft mangler this case found and did not make (cl not asked).

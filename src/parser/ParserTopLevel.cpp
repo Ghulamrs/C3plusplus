@@ -1412,6 +1412,13 @@ void Parser::topLevel(Program &program) {
                                      (m->type->isReference() ? "reference" : "const") +
                                      " member '" + m->name + "', and nothing after "
                                      "it can - name it in the initialiser list");
+                // [class.ctor]/5: nor a member, or an array, of a class no constructor builds whose own member stays unset.
+                const Type *held = nullptr;
+                const Member *part = one || variant || m->type->isReference() ? nullptr : unsetWithin(m->type, &held);
+                if (part != nullptr)
+                    src_.fail(d.pos, "this constructor of '" + d.qualifier + "' leaves '" + m->name + "' to a default constructor '" +
+                                     held->describe() + "' has not: its member '" + part->name + "' is " +
+                                     (part->type->isReference() ? "a reference" : "const") + " and has no initialiser");
                 if (one) memberInits.push_back(std::move(step));
                 continue;
             }

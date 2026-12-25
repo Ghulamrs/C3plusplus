@@ -397,7 +397,7 @@ public:
     // a class's by `ctor` (its type with `T *` first) or by its bytes; zero: `new (p) T()` zeroes it first (an implicit `ctor`'s).
     // symbol and operand: heldDelete's, the operator delete of a delete the read typed void and the member it frees
     typedef std::map<std::uint32_t, std::pair<std::size_t, const Type *> > Copies;     // a by-value argument's move constructor and class, by its node
-    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor, symbol; int dslot = -1; std::uint32_t operand = 0;
+    struct Deleted { const Type *made = nullptr, *dtorSig = nullptr, *ctorSig = nullptr; std::string dtor, ctor, symbol, vectorLoop; int dslot = -1, cookie = 0; std::uint32_t operand = 0;
                      bool placed = false, bytes = false, guarded = false, zero = false;
                      std::size_t defaulted = static_cast<std::size_t>(-1); };
     std::string literalShape(syntax::NodeId id) const;     // R5-l's census: a refused sizeof's or literal's form
@@ -570,6 +570,8 @@ public:
     const Type *localSubscriptObject(syntax::NodeId id) const;
     bool scalarElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
     const Type *classElement(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls);
+    const Type *arrayUnder(syntax::NodeId id, const Substituted &s, bool *constant);     // `m_[i]`, `o.m_`: an lvalue of array type
+    bool ellipsisTakes(const Signature &f, const std::vector<const Type *> &argTypes) const;     // `printf("%d", v)`'s
     const Type *pointedThrough(syntax::NodeId id, const Substituted &s) const;     // `*e` or `e[i]`, e a name or one itself
     const Type *scalarLocal(syntax::NodeId id, const Substituted &s);
     const Type *pointedClass(syntax::NodeId id, const Substituted &s);
@@ -1034,6 +1036,7 @@ public:
     bool templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes);     // a constructor template a candidate
     std::vector<FrameEvent> guardedFrame(const std::vector<FrameEvent> &read, std::size_t guards) const;     // with the guards' slots
     bool throwsWrapped(const Bound &b, std::size_t start, bool guarded) const;     // m8r5e11: Bound::throws's wrap, after layFrame
+    void vectorLoopsMade(const Bound &b);     // the array destructor loops its deletes call
     std::string builtApart(const std::string &symbol, const Built &own) const;
     std::vector<std::string> builtFailed_;      // -check=templates: a covered body whose members' constructors differ, by place
     void memberNamed(const PendingBody &body, Function *g) const;     // its display name; a constructor's or destructor's alias

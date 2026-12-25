@@ -2699,6 +2699,26 @@ bool Parser::skipMemberInitialiser() {
 
 // **[class.base.init]/9: a member the constructor did not name is initialised
 // by the initialiser the class gave it.**
+const Member *Parser::unsetWithin(const Type *t, const Type **in) const {
+    std::vector<const Type *> within(1, t);
+    for (std::size_t w = 0; w < within.size(); w++) {
+        const Type *held = within[w]->unqualified();
+        while (held->isArray()) held = held->pointee()->unqualified();
+        if (!held->isStructOrUnion() || held->kind() == Kind::Union || held->tag().empty() || hasConstructors(held->tag()) || dependentType(held)) continue;
+        for (const Type::BaseSpec &base : held->bases())
+            if (base.direct) within.push_back(base.type);
+        for (const Member &part : held->members()) {
+            if (part.declaredIn != nullptr || part.anonUnion != nullptr || memberInit_.count(held->tag() + "::" + part.name) != 0) continue;
+            const Type *each = part.type;
+            while (each->isArray()) each = each->pointee();
+            *in = held;
+            if (each->isReference() || (each->isConst() && each->isScalar())) return &part;
+            within.push_back(each);
+        }
+    }
+    return nullptr;
+}
+
 void Parser::refuseDeletedDefaultInit(const Type *t, const std::string &name,
                                       std::size_t pos) {
     const Type *plain = t->unqualified();

@@ -1,0 +1,8 @@
+stack 4 2 1 9
+new 6 0
+grid 6 7
+table 3 10
+area 18 17
+implicit 12 1
+caught 3
+LEDGER built=12 gone=12 live=0 double=0 phantom=0 over=0 lost=0

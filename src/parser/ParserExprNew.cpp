@@ -1714,6 +1714,11 @@ ExprPtr Parser::newExpression(std::size_t pos) {
     checkNotAbstract(made, pos, "the object 'new' would make");
     const bool constructed = made->isStructOrUnion() && !made->tag().empty() &&
                              hasConstructors(made->tag());
+    const Type *unsetIn = nullptr;
+    const Member *unset = array && !peek().is("(") && !peek().is("{") ? unsetWithin(made, &unsetIn) : nullptr;     // [class.ctor]/5
+    if (unset != nullptr)
+        src_.fail(pos, "'new' of an array of '" + made->describe() + "' has no default constructor to call: member '" + unset->name + "' of '" +
+                       unsetIn->describe() + "' is " + (unset->type->isReference() ? "a reference" : "const") + " and has no initialiser");
     bool hasInit = false;
     ExprPtr init;
     // **`new T{}` is `new T()`**, [dcl.init]/11; `new T{...}` list-initialises the object,
@@ -2177,7 +2182,7 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
     checkAllocatorAccess(t->pointee(), array ? "operatordelete[]" : "operatordelete", pos);
     // **The destructor runs before the memory goes back**, as clang emits it.
     const Signature *dtor = destructorOf(t->pointee());
-    if (patternBody_ && !array && dependentType(t->pointee())) logFrame('D', t, 0, frameSize_);     // the slot below, if bound to one
+    if (patternBody_ && dependentType(t->pointee())) logFrame('D', t, 0, frameSize_);     // the slot below, if bound to one
     pendingNew_ = NewFacts();
     pendingNew_.made = t->pointee();
     pendingNew_.array = array;
@@ -2232,7 +2237,13 @@ ExprPtr Parser::deleteExpression(std::size_t pos) {
         const NewFacts facts = pendingNew_;
         const std::string loop = vectorDestructor(t->pointee()->unqualified(), pos);
         pendingNew_ = facts;
-        ExprPtr run = callVectorLoop(loop, t->pointee()->unqualified(), held(), std::move(n), pos);
+        const Type *elements = types_.pointerTo(t->pointee()->unqualified());     // [expr.delete]/3: `const T *` as well
+        ExprPtr first = held();
+        if (t->pointee()->isConst()) {
+            first.reset(new Cast(elements, held()));
+            first->setType(elements);
+        }
+        ExprPtr run = callVectorLoop(loop, t->pointee()->unqualified(), std::move(first), std::move(n), pos);
         // For the SSA lowering: the count read from the cookie, the loop, and the deallocation function given its start.
         const Signature *own = classAllocator(t->pointee(), "operatordelete[]");
         if (own == nullptr || own->params.size() == 1) {
