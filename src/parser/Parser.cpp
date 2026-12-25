@@ -461,6 +461,7 @@ bool Parser::declaratorsFit(std::size_t k) const {
 }
 
 bool Parser::atDeclarationStart() const {
+    if (peek().kind == TokenKind::Ident && peekAt(1).is(":")) return false;     // `T : ;`, a label of a type's name ([stmt.label]/1)
     const std::size_t cast = castTypeEnd(0);
     if (cast != 0 && peekAt(cast).is("(")) return declaratorsFit(cast);
     if (cast != 0 && peekAt(cast).is("{")) return false;

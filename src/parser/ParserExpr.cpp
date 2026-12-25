@@ -698,19 +698,17 @@ ExprPtr Parser::functionalCast(const Type *to, std::size_t pos) {
         expect("(");
         if (consume(")")) {
             empty = true;
-            if (to->isVoid())
-                src_.fail(pos, "'void()' has no value");
-            return convert(zeroOf(to), types_.withoutConst(to), true);
+            if (!to->isVoid()) return convert(zeroOf(to), types_.withoutConst(to), true);
         }
-        ExprPtr v = decay(assign());
-        operand = syn(v);
+        ExprPtr v = empty ? zeroOf(types_.intType()) : decay(assign());     // `void()` is `void(0)`, no value ([expr.type.conv]/2)
+        if (!empty) operand = syn(v);
         // A read's `T(a, b)` over its parameter is a constructor's call if `T` is a class: substitution's to say, from every operand.
-        while (patternBody_ && dependentType(to) && consume(",")) more.push_back(syn(decay(assign())));
-        if (peek().is(","))
+        while (!empty && patternBody_ && dependentType(to) && consume(",")) more.push_back(syn(decay(assign())));
+        if (!empty && peek().is(","))
             src_.fail(peek().pos, "'" + to->describe() + "(a, b)' would need a "
                                   "constructor, and '" + to->describe() +
                                   "' is not a class");
-        expect(")");
+        if (!empty) expect(")");
         if (to->isVoid()) {
             ExprPtr c(new Cast(to, std::move(v)));
             c->setType(to);

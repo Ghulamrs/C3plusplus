@@ -4776,7 +4776,8 @@ Lowering::Val Lowering::expr(sema::TypedId id) {
         break;
     }
     case syntax::Kind::Cast: {
-        if (k == 0 && temporaryNode(id)) { temporary(id); e = Val(); break; }     // a made body's `T();` of a class
+        if (temporaryNode(id)) { temporary(id); e = Val(); break; }     // a made body's `T();`, `T(k + 1);` or `T(a, b);` of a class
+        if (k == 0 && n.castType.valid() && T(n.castType).isVoid()) { e = Val(ValueId(), n.castType); break; }     // `void()`
         if (k == 0) { e = valueInitialised(id); break; }
         if (k == 1 && text(id).compare(0, 12, "dynamic_cast") == 0) { e = dynamicCastPointer(id); break; }
         if (k != 1 || !n.castType.valid()) broken("a cast not recorded");
