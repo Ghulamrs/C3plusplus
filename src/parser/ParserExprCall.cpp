@@ -1004,9 +1004,10 @@ bool Parser::isFriendOf(const Type *cls) const {
     }
     for (std::size_t f = 0, written = fns.size(); f < written; f++)     // a specialization of a befriended template, [temp.friend]/1
         if (specializationOf_.count(fns[f]) != 0) fns.push_back(specializationOf_.find(fns[f])->second);
+    if (at_ >= readingFrom_ && at_ < readingTo_) fns.push_back(readingTemplate_);     // the template's own definition, read
     for (std::size_t f = 0; f < fns.size(); f++)
         for (std::size_t i = 0; i < it->second.size(); i++)
-            if (!fns[f].empty() && it->second[i] == fns[f]) return true;
+            if (!fns[f].empty() && friendIs(it->second[i], fns[f])) return true;
     return false;
 }
 
@@ -1268,7 +1269,7 @@ bool Parser::accessibleIn(const Type *ctx, const std::string &fn, const Type *ob
     std::map<std::string, std::vector<std::string> >::const_iterator it = friends_.find(want->tag());
     const std::map<std::string, std::string>::const_iterator of = specializationOf_.find(fn);
     for (std::size_t i = 0; !fn.empty() && it != friends_.end() && i < it->second.size(); i++)
-        if (it->second[i] == fn || (of != specializationOf_.end() && it->second[i] == of->second)) return true;
+        if (it->second[i] == fn || (of != specializationOf_.end() && friendIs(it->second[i], of->second))) return true;
     return false;
 }
 

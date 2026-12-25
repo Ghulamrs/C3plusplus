@@ -1227,9 +1227,10 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const Type *const outerNested = bodyNested_;     // a function's body is no nested class's member
-    bodyNested_ = nullptr;
+    const std::string outerFriend = bodyFriend_;
+    bodyNested_ = nullptr, bodyFriend_ = sp.symbol;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
-    bodyNested_ = outerNested;
+    bodyNested_ = outerNested, bodyFriend_ = outerFriend;
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
@@ -5759,7 +5760,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     Member asked = Member();     // R5 (m8r5k1): S8b's question of the made class, as a data member's
     asked.name = name, asked.access = f.access, asked.declaredIn = owner != plain ? owner : nullptr;
-    if (!p_.accessibleIn(madeIn(s.from, s.to), std::string(), plain, asked)) return "a bound class's member function other than public, whose access the replay checks";
+    if (!p_.accessibleIn(madeIn(s.from, s.to), bodyFriend_, plain, asked)) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) {     // [expr.ref]/4.3.1: the object evaluated, f called with no `this` (the lowering's staticThrough): no full type
         *full = nullptr, *chosen = picked;
         return std::string();
@@ -6738,7 +6739,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Member &m = *c->unqualified()->findMember(name);
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
-                if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m) &&     // S8b: asked of the made class
+                if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, bodyFriend_, c, m) &&     // S8b: asked of the made class
                     (bodyNested_ == nullptr || !p_.accessibleIn(bodyNested_, std::string(), c, m)))     // cx-m87ax: or of its nested class, whose member this is
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
                 std::uint32_t index = 0;
@@ -8626,6 +8627,9 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 struct UseBack { unsigned &use, was; ~UseBack() { use = was; } } useBack = { p_.valueUse_, p_.valueUse_ };
                 valueUses_.erase(key);
                 p_.valueUse_ = 0;
+                struct GrantBack { Parser *p; std::string was; std::size_t from, to; ~GrantBack() { p->readingTemplate_ = was; p->readingFrom_ = from; p->readingTo_ = to; } }
+                    grantBack = { &p_, p_.readingTemplate_, p_.readingFrom_, p_.readingTo_ };
+                p_.readingFriend(p_.friendTemplateKey(decl.ns, decl.name, decl.params, decl.afterParams), decl.afterParams);
                 p_.topLevel(pattern);
                 valueUses_[key] = p_.valueUse_;
                 if (substitute_ && outermost && !pattern.functions.empty()) keepRead(key, pattern.functions.back());     // the definition: what else the read writes is data
@@ -14775,12 +14779,23 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
 
 // cx-m87bh: a friend the read's class defined, declared under the binding as the replay's class body declares it ([temp.friend]/4:
 // one function a specialization, in the template's namespace) and granted the made class; its function's place.
+std::string Templates::friendSymbolUnder(const Signature &a, const Substituted &s) {
+    return p_.linkage_.functionSymbol(a.name, need(s, a.returns).type, need(s, a.params).types, a.variadic, false, a.pos);
+}
+
+// Whether the read's friend whose held body starts at `at` is, under `tag`'s binding, one of the symbols `granted`.
+bool Templates::friendDefinedAt(std::size_t start, std::size_t at, const std::string &tag, const std::vector<std::string> &granted) {
+    const std::map<std::size_t, std::map<std::size_t, Signature> >::const_iterator r = readDefined_.find(start);
+    if (r == readDefined_.end() || r->second.count(at) == 0 || coveredClass_.count(tag) == 0) return false;
+    return std::find(granted.begin(), granted.end(), friendSymbolUnder(r->second.at(at), coveredClass_.at(tag))) != granted.end();
+}
+
 std::size_t Templates::friendFromRead(const Signature &a, const std::string &tag, const Substituted &s) {
     Signature f = a;
     f.returns = need(s, a.returns).type;
     f.params = need(s, a.params).types;
     f.written = writtenUnder(s, a);
-    f.symbol = p_.linkage_.functionSymbol(a.name, f.returns, f.params, f.variadic, false, a.pos);
+    f.symbol = friendSymbolUnder(a, s);
     f.defined = f.used = false;
     p_.friends_[tag].push_back(f.symbol);
     if (p_.defaultArgs_.count(a.symbol) != 0)     // its defaults' tokens, as a member's
@@ -15298,6 +15313,8 @@ std::string Templates::classSkip(std::size_t start, const std::string &tag, cons
         const std::vector<std::string> &granted = p_.friends_[tag];     // a friend's: the function membersFromRead granted
         if (a.freeFunction && b.which < p_.lookup_.functions_.size() &&
             std::find(granted.begin(), granted.end(), p_.lookup_.functions_[b.which].symbol) != granted.end()) continue;
+        // A friend its namespace declared before: the replay's site declares no function, and the read's is asked under the binding.
+        if (a.freeFunction && b.which >= p_.lookup_.functions_.size() && friendDefinedAt(start, a.start, tag, granted)) continue;
         const std::map<std::string, std::string>::const_iterator f = readSymbol_.find(reads[i].second);
         if (b.which >= p_.lookup_.functions_.size() || f == readSymbol_.end() || f->second != p_.lookup_.functions_[b.which].symbol)
             return "differ: a held member body's function";
@@ -15556,8 +15573,10 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     p_.usesSeen_ = &shaped;
     const Type *const ownClass = p_.lookup_.findTypedef(body.tag), *const outerNested = bodyNested_;     // a nested class's member: its own made class
     bodyNested_ = ownClass != nullptr && ownClass->isStructOrUnion() && ownClass->enclosing() != nullptr && ownClass != madeIn(s.from, s.to) ? ownClass : nullptr;
+    const std::string outerFriend = bodyFriend_;
+    bodyFriend_.clear();
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
-    bodyNested_ = outerNested;
+    bodyNested_ = outerNested, bodyFriend_ = outerFriend;
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);

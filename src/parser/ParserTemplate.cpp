@@ -1469,7 +1469,7 @@ Parser::instantiate(const TemplateDecl &decl,
                                     fn->isVariadicFn(), false, pos, false,
                                     std::string(), false, Access::Public });
     lookup_.functions_.back().fromTemplate = true;
-    specializationOf_[symbol] = "template " + decl.ns + decl.name;
+    specializationOf_[symbol] = friendTemplateKey(decl.ns, decl.name, decl.params, decl.afterParams);
     lookup_.functions_.back().pattern = patternFn;
     lookup_.functions_.back().isNoexcept = patternNoexcept_;   // the pattern's bare `noexcept`, read above (1.27)
     // **The defaults the pattern's parameter list just read.**
