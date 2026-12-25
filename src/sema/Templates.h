@@ -444,6 +444,7 @@ public:
     struct Applied { const Type *type = nullptr, *pair = nullptr; };
     std::map<std::uint32_t, Applied> *appliedHeld_ = nullptr;     // the doors' Bound::applied, filled as substShape begins
     std::string memberPointersApplied(syntax::NodeId body, const Substituted &s);     // why the body replays, or empty
+    bool appliedOnly(syntax::NodeId body, const Type *param) const;     // `param` named by such operands alone
     bool memberPointerUnder(syntax::NodeId id, const Substituted &s, Applied *out);
     bool memberPointerCalled(syntax::NodeId call, const Substituted &s, Applied *out);
     bool appliedTaken(syntax::NodeId at, const Substituted &s, const std::unordered_map<std::uint32_t, syntax::NodeId> &up);

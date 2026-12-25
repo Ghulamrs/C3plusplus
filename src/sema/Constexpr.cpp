@@ -362,7 +362,15 @@ bool Constexpr::fold(const TypedTree &t, TypedId id, long long *out, const char 
     case syntax::Kind::Cast:
         if (!type->isInteger()) return false;
         a = n.count == 0 ? nullptr : t.node(t.child(id, n.count - 1)).type;
-        if (a == nullptr || a->isFloating() || a->isPointer()) { *why = "a cast of a floating or pointer value"; return false; }
+        if (a == nullptr || a->isPointer()) { *why = "a cast of a pointer value"; return false; }
+        if (a->isFloating()) {     // [expr.const]: `static_cast<int>(T(3.5))`, as the Ast's cast folds it
+            long double d = 0;
+            bool past53 = false, x87 = false;
+            if (!foldFloating(t, t.child(id, n.count - 1), &d, &past53, &x87, why)) return false;
+            l = type->isBool() ? d != 0 : type->isSigned(p_.target_) ? static_cast<long long>(d) : static_cast<long long>(static_cast<unsigned long long>(d));
+            *out = narrowTo(l, type);
+            return true;
+        }
         if (!fold(t, t.child(id, n.count - 1), &l, why)) return false;
         *out = narrowTo(l, type);
         return true;
