@@ -2,9 +2,7 @@
 // { T(1), v }`, the elements the list leaves out zero under each binding.
 extern "C" int printf(const char *, ...);
 
-template <class T, int N> int extent(const T (&)[N]) { return N; }
-template <class T, int N> T last(const T (&a)[N]) { return a[N - 1]; }
-template <class T> int typed(T v) { const T a[sizeof(T) + 2] = { T(1), v }; return extent(a) * 100 + (int)(a[0] + a[1] + last(a)); }
+template <class T> int typed(T v) { const T a[sizeof(T) + 2] = { T(1), v }; return (int)(sizeof(a) / sizeof(a[0])) * 100 + (int)(a[0] + a[1] + a[sizeof(T) + 1]); }
 template <class T, int N> T sum(T v) { T a[N * 2] = { v, v, T(3) }; T s = T(); for (int i = 0; i < N * 2; i++) s = s + a[i]; return s; }
 
 int main() {
