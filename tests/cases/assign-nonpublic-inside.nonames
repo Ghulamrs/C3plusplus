@@ -1,0 +1,2 @@
+x86_64-linux  the inline C1/D1 forms of members clang inlines or folds: emission, not spelling (as virtual-below-template.nonames); no clang name missing (names.sh on the Mac, 2026-12-25)
+arm64-darwin  the inline C1/D1 forms of members clang inlines or folds: emission, not spelling (as virtual-below-template.nonames); no clang name missing (names.sh on the Mac, 2026-12-25)
