@@ -800,6 +800,7 @@ public:
                    std::map<std::uint32_t, Applied> applied;     // `o.*p` and its call, by node (memberPointersApplied)
                    std::map<std::uint32_t, RangeMade> ranges;     // a range-for over a dependent range, by its `for`
                    std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a value's declared type other than int
+                   std::map<std::string, std::size_t> ownPacks;     // a member template's own value packs, by name: Typer::boundCount's lengths
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made, std::size_t open);     // open: the body's `{`
     syntax::NodeId namedReturn(syntax::NodeId body, syntax::NodeId name, const Type *cls, const Bound &made, std::size_t open) const;

@@ -15138,6 +15138,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     if (written && ownValues) {
         held.packs = s.packs, held.symbol = "member " + p_.lookup_.functions_[body.which].symbol, valueArity_.insert(held.symbol);
         valuePacksSized(p_.syntaxTree_, read->second, held, &s.packSizes);
+        for (std::size_t q = cls.params.size(); q < held.params.size() && q < s.packs.size(); q++)
+            if (held.params[q].isPack) made->ownPacks[held.params[q].name] = s.packs[q].size();
     }
     std::size_t ints = 0;
     for (std::size_t q = 0; valued && q < held.params.size(); q++) {

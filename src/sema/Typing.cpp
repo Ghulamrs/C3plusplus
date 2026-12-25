@@ -926,6 +926,11 @@ long long Typer::boundExtents(const Parser &p, const std::string &binding, const
 long long Typer::boundCount(const Parser &p, const std::string &binding, const std::string &text) {
     const std::size_t at = text.compare(0, 9, "sizeof...") == 0 ? text.find_first_not_of("( ", 9) : std::string::npos;
     if (at == std::string::npos) return -1;
+    const auto b = p.tmpl_.bound_.find(binding);
+    if (b != p.tmpl_.bound_.end()) {
+        const auto own = b->second.ownPacks.find(text.substr(at, text.find_first_of(") ", at) - at));
+        if (own != b->second.ownPacks.end()) return static_cast<long long>(own->second);
+    }
     std::string owner;     // a member's: its class's packs
     for (const Signature &f : p.lookup_.functions_) if (f.symbol == binding) owner = f.owner;
     for (const Specialization &sp : p.tmpl_.specializations_)
