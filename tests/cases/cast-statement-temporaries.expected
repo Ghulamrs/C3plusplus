@@ -1,0 +1,76 @@
+one 4
+end 4
+one 5
+end 5
+one 8
+end 8
+one done
+two 2 5
+end 10
+two 3 10
+end 30
+two done
+none
+end 0
+none
+end 0
+none
+none
+end 0
+end 0
+none done
+one 4
+end 4
+one 6
+end 6
+two 4 6
+end 24
+one 4
+one 6
+end 6
+end 4
+two 4 6
+one 5
+two 6 4
+end 24
+end 5
+end 24
+discarded done
+caught 1
+one 1
+end 1
+caught 2
+one 1
+one 2
+end 2
+end 1
+caught 3
+one 1
+one 2
+one 3
+end 3
+end 2
+end 1
+caught 4
+one 8
+end 8
+two 7 7
+end 49
+plain 4
+plain 5
+plain 8
+one done
+plain 2 5
+plain 3 10
+two done
+plain 4
+plain 6
+plain 4 6
+plain 4
+plain 6
+plain 4 6
+plain 5
+plain 6 4
+discarded done
+one done
+LEDGER built=25 gone=25 live=0 double=0 phantom=0 over=0 lost=0

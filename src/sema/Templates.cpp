@@ -3156,8 +3156,9 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
 }
 
 // R5: `C(e)`, `(C)e` or `static_cast<C>(e)` of one operand to a class under the binding: its class, or null.
-const Type *Templates::classCastTarget(syntax::NodeId id, const Substituted &s) {
-    if (p_.syntaxTree_.node(id).kind != syntax::Kind::Cast || p_.syntaxTree_.node(id).count != 1 || p_.refCastTypes_.count(id.v) != 0 ||
+const Type *Templates::classCastTarget(syntax::NodeId id, const Substituted &s, bool listed) {
+    const std::uint32_t n = p_.syntaxTree_.node(id).count;
+    if (p_.syntaxTree_.node(id).kind != syntax::Kind::Cast || n == 0 || (n != 1 && !listed) || p_.refCastTypes_.count(id.v) != 0 ||
         p_.castTypes_.count(id.v) == 0)
         return nullptr;
     const Type *to = need(s, p_.castTypes_.at(id.v)).type;
@@ -3180,7 +3181,7 @@ std::string Templates::prvalueConverted(const Type *cls, const Type *from, synta
 
 // R5: such a cast's temporary, built by the converting constructor constructorFor chooses for its operand (Typer::boundCall's Temporary).
 std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls, std::size_t *chosen) {
-    const Type *cls = classCastTarget(id, s);
+    const Type *cls = classCastTarget(id, s, true);
     std::vector<const Type *> argTypes;
     std::vector<std::size_t> moved;
     const Signature *f = nullptr;
@@ -3189,7 +3190,7 @@ std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &
         return "a cast to a union, a polymorphic class or one with a virtual base";
     syntax::NodeId a = p_.syntaxTree_.child(id, 0);
     while (p_.syntaxTree_.node(a).kind == syntax::Kind::Paren && p_.syntaxTree_.node(a).count == 1) a = p_.syntaxTree_.child(a, 0);
-    const std::map<std::uint32_t, std::size_t>::const_iterator k = calls.find(a.v);
+    const std::map<std::uint32_t, std::size_t>::const_iterator k = p_.syntaxTree_.node(id).count == 1 ? calls.find(a.v) : calls.end();
     const Type *r = k != calls.end() ? p_.lookup_.functions_[k->second].returns : nullptr;
     if (r != nullptr && !r->isReference() && r->unqualified()->isStructOrUnion() && r->unqualified() != cls) {     // `const_iterator(t_.insertNew(k))`
         if (!(why = prvalueConverted(cls, r->unqualified(), id, "a cast to a class from a prvalue of another class", &f)).empty()) return why;
@@ -4164,6 +4165,8 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
         castsHeld_->push_back(id.v);
         return std::string();
     }
+    // `(void)T(a);`: the temporary's object made and left ([expr.static.cast]/6), its constructor asked at its own node
+    if (to->isVoid() && v != nullptr && v->isStructOrUnion() && st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0) return std::string();
     if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
     if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
     // `(void)t`, t a local or a parameter of a class: a discarded lvalue ([expr.static.cast]/6), nothing read and nothing converted;
@@ -5062,7 +5065,7 @@ std::string Templates::castsAfter(const Substituted &s, std::map<std::uint32_t, 
         const syntax::Kind k = p_.syntaxTree_.node(syntax::NodeId(held[q])).kind;
         if (k == syntax::Kind::Call || k == syntax::Kind::Var) continue;
         std::size_t chosen = 0;
-        if (classCastTarget(syntax::NodeId(held[q]), s) != nullptr) {
+        if (classCastTarget(syntax::NodeId(held[q]), s, true) != nullptr) {
             const std::string why = classCastTemporary(syntax::NodeId(held[q]), s, *calls, &chosen);
             if (!why.empty()) return why + castShape(syntax::NodeId(held[q]), s);
             if (chosen != static_cast<std::size_t>(-1)) (*calls)[held[q]] = chosen;
@@ -6547,6 +6550,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             *index = Passed::ByThis, call = u->second;     // `f.effects[k]`: its operator[]'s this
         return call;
     };
+    // A value discarded at its full expression's end: a statement's own, or within its commas and casts to void.
+    const auto discarded = [&](syntax::NodeId at) {
+        std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(at.v);
+        while (u != up.end()) {
+            const Kind k = p_.syntaxTree_.node(u->second).kind;
+            const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = p_.castTypes_.find(u->second.v);
+            if (k == Kind::ExprStmt) return true;
+            if (k != Kind::Paren && k != Kind::Comma && !(k == Kind::Cast && to != p_.castTypes_.end() && to->second->isVoid())) return false;
+            u = up.find(u->second.v);
+        }
+        return false;
+    };
     for (int pass = 1; pass <= 2; pass++)
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
@@ -7071,14 +7086,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                     // One with a destructor is built where the replay keeps no slot of it, or as a statement that ends with it.
                     const Kind at = up.count(id.v) != 0 ? p_.syntaxTree_.node(up.at(id.v)).kind : Kind::Block;
                     const bool argument = at == Kind::Call && p_.syntaxTree_.child(up.at(id.v), 0).v != id.v;
-                    if (at != Kind::Return && at != Kind::Var && at != Kind::ExprStmt && !argument &&
+                    if (at != Kind::Return && at != Kind::Var && !discarded(id) && !argument &&
                         p_.destructorOf(substitute(s, p_.castTypes_.at(id.v)).type->unqualified()) != nullptr)
                         return "a value-initialised class `T()` with a destructor inside an expression, whose pad the read lays none for, under " +
                                std::string(syntax::kindName(at)) + castShape(id, s);
                     if (built != static_cast<std::size_t>(-1)) (*calls)[id.v] = built;     // Typer::boundCall's Temporary
                     continue;
                 }
-                if (castsHeld_ != nullptr && classCastTarget(id, s) != nullptr) {     // its operand's call chosen first: castsAfter
+                if (castsHeld_ != nullptr && classCastTarget(id, s, n.count > 1 && discarded(id)) != nullptr) {     // its operand's call chosen first: castsAfter
                     castsHeld_->push_back(id.v);
                     continue;
                 }
