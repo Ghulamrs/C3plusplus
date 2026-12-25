@@ -3525,12 +3525,6 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
         if (made != nullptr) element = memberElement(named, s, made);
     }
     if (element != nullptr) return element->isScalar() ? nullptr : element;     // a scalar element is no class's object
-    if (deref) {     // `m[i][j]`, `*p[i]`: an element of an element, a scalar's no class's object
-        const Type *e = pointedThrough(named, s);
-        if (e != nullptr && e->isArray() && e->pointee()->innermostElement()->isScalar()) return nullptr;
-    }
-    if (deref && classBound) {
-        const Type *e = pointedThrough(named, s);
     if (deref && st.node(named).kind != syntax::Kind::Name) {     // `m_[i][j]`, `o.m_[i][j]`, `r.a[i]` over an array member
         bool constant = false;
         const Type *a = arrayUnder(named, s, &constant), *e = a != nullptr ? a->pointee() : nullptr;
@@ -3539,6 +3533,12 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
         if (e != nullptr && classBound && !bodyConstructs_ && e->unqualified()->isStructOrUnion() && e->unqualified()->isComplete())
             return constant ? p_.types_.withConst(e) : e;
     }
+    if (deref) {     // `m[i][j]`, `*p[i]`: an element of an element, a scalar's no class's object
+        const Type *e = pointedThrough(named, s);
+        if (e != nullptr && e->isArray() && e->pointee()->innermostElement()->isScalar()) return nullptr;
+    }
+    if (deref && classBound) {
+        const Type *e = pointedThrough(named, s);
         if (e != nullptr && e->isPointer() && e->pointee()->unqualified()->isStructOrUnion()) return e->pointee();
         if (e != nullptr && e->isPointer() && e->pointee()->isScalar()) return nullptr;     // deque<int>'s `map_[b][i]`: a scalar element
     }
@@ -3551,12 +3551,6 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     return t != nullptr && t->unqualified()->isStructOrUnion() && (classBound || overRead(r->second.type)) ? t : nullptr;
 }
 
-// The type of `*e` or `e[i]` where e is a name or such an element itself, each a pointer under the binding; null otherwise.
-const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) const {
-    const syntax::Tree &st = p_.syntaxTree_;
-    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
-    const syntax::Node n = st.node(id);
-    if (!((n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2))) return nullptr;
 // The type of an lvalue of array type under the binding - a local or a data member by name, `o.m` or `this->m`, or an element of such an
 // array - `*constant` set where its object is const ([class.this]/1, [expr.ref]/4.2); else null. The walk asks a member's access.
 const Type *Templates::arrayUnder(syntax::NodeId id, const Substituted &s, bool *constant) {
@@ -3591,6 +3585,12 @@ const Type *Templates::arrayUnder(syntax::NodeId id, const Substituted &s, bool 
     return t;
 }
 
+// The type of `*e` or `e[i]` where e is a name or such an element itself, each a pointer under the binding; null otherwise.
+const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const syntax::Node n = st.node(id);
+    if (!((n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2))) return nullptr;
     syntax::NodeId o = st.child(id, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const Type *t = pointedThrough(o, s);
@@ -5147,13 +5147,13 @@ bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<st
         p_.classAllocator(u, array ? "operatordelete[]" : "operatordelete") != nullptr)
         return false;
     const Signature *dtor = p_.destructorOf(u);
+    if (dtor != nullptr && (dtor->deleted || dtor->access != Access::Public)) return false;
     if (array) {     // cx-m87bj: the elements destroyed by the class's loop over the cookie's count, made with the body (vectorLoopsMade)
         if (dtor == nullptr || i->second.cookie != 0 || !i->second.vectorLoop.empty()) return false;
         f.dtor = dtor->symbol, f.vectorLoop = p_.vectorLoopName("del", u, p_.syntaxTree_.node(id).loc), f.cookie = p_.arrayCookie(f.made);
         (*deletes)[id.v] = f;
         return true;
     }
-    if (dtor != nullptr && (dtor->deleted || dtor->access != Access::Public)) return false;
     const Type *pt = p_.types_.pointerTo(f.made);
     if (dtor != nullptr && !dtor->isVirtual)
         f.dtor = dtor->symbol, f.dtorSig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, pt), false);
@@ -10192,6 +10192,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     if (guarded || guardLaid_ || wraps) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
     if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
     if (wraps) p_.typeIndexFor(std::string()), p_.noexceptWraps_.insert(sp.symbol), p_.wrappedBodies_.insert(sp.symbol);
+    if (b != bound_.end()) vectorLoopsMade(b->second);
     p_.current_->functions.push_back(std::move(own.back()));
     for (StaticRead &r : staticsMade(sp.symbol)) r.object.name = r.object.symbol, p_.current_->module.data.globals.push_back(r.object);
     for (std::size_t q = 0; q < p_.lookup_.functions_.size(); q++)
@@ -10202,7 +10203,6 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     unreplayed_.insert(sp.symbol);
     madeUses(sp.symbol);
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
-    if (b != bound_.end()) vectorLoopsMade(b->second);
     if (deleted != nullptr) {     // its vptrs stored first, recorded as the definition's path records them
         std::vector<sema::VptrStore> stores;
         p_.classes_.storeVptrs(deletes, deleted, 0, &stores);
