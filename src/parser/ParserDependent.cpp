@@ -202,9 +202,10 @@ const DepExpr *Parser::enumeratorKept(syntax::NodeId id) {
 // cx-m87o: a class template's value argument the read folded at a stand-in, as its expression; null, the body's read marked,
 // where depFromSyntax does not carry it.
 const DepExpr *Parser::argumentKept(syntax::NodeId id, const Type *pt) {
-    if (!valueWaits(id) || currentFunction_.empty()) return nullptr;
+    const bool waits = valueWaits(id);     // or names the read class's own folded static (cx-m87at), `Tag<size>::v`
+    if ((!waits && !foldedInRead(id)) || currentFunction_.empty()) return nullptr;
     const DepExpr *const e = pt->isInteger() && !pt->isEnumeration() ? depFromSyntax(id, true) : nullptr;     // a bound's leaves too
-    if (e == nullptr) standInLost_ = true;
+    if (e == nullptr && waits) standInLost_ = true;
     return e;
 }
 

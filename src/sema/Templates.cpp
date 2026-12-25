@@ -15045,7 +15045,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator &&
                                  (n.kind != syntax::Kind::Name || (n.marks & syntax::ValueDependent) == 0)) ||     // a marked name's is folded below
                                 (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray() && !boundsRead(id, l->second, true)) ||
-                                (!own && names(p_.syntaxTree_.text(id)));
+                                (!own && p_.scopedStatics_.count(id.v) == 0 && names(p_.syntaxTree_.text(id)));     // `Tag<N>::v`: its class the binding's
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }
         valued = valued || (n.marks & syntax::ValueDependent) != 0;
