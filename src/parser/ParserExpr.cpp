@@ -1832,8 +1832,11 @@ ExprPtr Parser::primaryNode(Program *program) {
             // does.**
             std::string candidate = q + "::" + component;
             if (const Type *cls = lookup_.findTypedef(q))
-                if (cls->isStructOrUnion())
+                if (cls->isStructOrUnion()) {
                     candidate = cls->tag() + "::" + component;
+                    const std::string inherited = peekAt(k + 2).is("::") ? std::string() : inheritedStaticKey(cls, component, peek().pos);
+                    if (!inherited.empty()) candidate = inherited;
+                }
             if (peekAt(k + 2).is("(") && hasStaticMemberNamed(candidate)) {
                 key = candidate;
                 consumed = k + 2;

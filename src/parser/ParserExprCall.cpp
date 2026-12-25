@@ -1190,6 +1190,37 @@ int Parser::accessibleBaseOffset(const Type *derived, const Type *base) const {
     return -1;
 }
 
+// The classes of `cls`'s bases that declare `name`, the nearest on each path: one hides those below it ([class.member.lookup]).
+void Parser::nearestDeclaring(const Type *cls, const std::string &name, std::vector<const Type *> *out) const {
+    for (const Type::BaseSpec &b : cls->unqualified()->bases()) {
+        const Type *t = b.type->unqualified();
+        if (!declaresMember(t, name, false)) { nearestDeclaring(t, name, out); continue; }
+        bool had = false;
+        for (std::size_t i = 0; i < out->size(); i++) had = had || (*out)[i] == t;
+        if (!had) out->push_back(t);
+    }
+}
+
+// `D::g` where D declares no g: the key of the static member functions a base of it declares ([class.qual]/1), or empty.
+std::string Parser::inheritedStaticKey(const Type *cls, const std::string &name, std::size_t pos) const {
+    if (declaresMember(cls->unqualified(), name, false)) return std::string();
+    std::vector<const Type *> owners;
+    nearestDeclaring(cls, name, &owners);
+    if (owners.empty()) return std::string();
+    const std::string key = owners[0]->tag() + "::" + name;
+    const std::vector<std::size_t> *set = lookup_.overloadsOf(key);
+    if (set == nullptr) return std::string();
+    for (std::size_t i : *set)
+        if (!lookup_.functions_[i].isStaticMember) return std::string();
+    if (owners.size() > 1)
+        src_.fail(pos, "'" + name + "' is in '" + owners[0]->describe() + "' and in '" + owners[1]->describe() +
+                       "', two bases of '" + cls->describe() + "', so naming it here is ambiguous");
+    if (accessibleBaseOffset(cls, owners[0]) < 0)
+        src_.fail(pos, "'" + name + "' is a member of '" + owners[0]->describe() + "' that '" + cls->describe() +
+                       "' reaches through a base not accessible here - [class.access.base]/5");
+    return key;
+}
+
 // What a member declared in `decl` with `own` access is as a member of `cls` - the
 // least restrictive path, a private one going no further; false where it is not one.
 static bool accessAsMemberOf(const Type *cls, const Type *decl, Access own, Access *out) {
