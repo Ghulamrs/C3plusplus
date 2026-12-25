@@ -15283,7 +15283,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);
     if (lengthRead && (valueUses_[readOf(body)] & Parser::ValueFolded) != 0)
         return "replayed: a value pack's stand-in folded into a template argument or a bound of its length's read";
-    if (body.which >=p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
+    if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
     if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
         return replayCensus_["member: replayed: its made body is outside the lowering"]++, "replayed: its made body is outside the lowering";
     // A folded static the binding gives another value is typed by the made class's (Typer::typeNode) where the body reads it at run
