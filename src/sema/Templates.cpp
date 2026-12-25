@@ -8452,7 +8452,11 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 if (keep && readShift_ != 0) { shifted[decl.afterParams]; p_.bodyFrames_ = &shifted; }
                 else if (keep) { readFrames_[decl.afterParams].clear(); p_.bodyFrames_ = &readFrames_; }
                 const std::size_t fnsHad = pattern.functions.size();
+                struct UseBack { unsigned &use, was; ~UseBack() { use = was; } } useBack = { p_.valueUse_, p_.valueUse_ };
+                valueUses_.erase(decl.afterParams + readShift_);
+                p_.valueUse_ = 0;
                 replayMemberTemplate(decl, display, decl.ownerTag + "::" + display, args, nullptr, false);
+                valueUses_[decl.afterParams + readShift_] = p_.valueUse_;
                 if (keep && pattern.functions.size() > fnsHad) keepRead(decl.afterParams + readShift_, pattern.functions.back());
                 if (keep && readShift_ != 0) readFrames_[decl.afterParams + readShift_].swap(shifted[decl.afterParams]);
             } else if (door == ReadAlias) {
@@ -8854,7 +8858,10 @@ void Templates::readMemberTemplatesOf(const std::string &tag) {
         const std::size_t pack = ownPack(mine[t]);
         for (std::size_t n = 0; (substitute_ || checkBodies_) && pack < mine[t].params.size() && n < ownPackLengths; n++) {
             Packs members(mine[t].params.size());
-            for (std::size_t m = 0; m < n; m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+            for (std::size_t m = 0; m < n; m++) {
+                members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+                if (mine[t].params[pack].type != nullptr) members[pack].values.push_back(static_cast<long long>(m));     // as readArity's
+            }
             std::vector<std::vector<syntax::NodeId> > hadRead;
             std::vector<long> hadTally;
             std::vector<std::map<std::string, int> > hadUnread;
@@ -8909,11 +8916,15 @@ void Templates::readMemberTemplateLengths(const TemplateDecl &mt, std::size_t ou
     }
 }
 
+// A member template's one pack of its own: of types, or (cx-m87av) in an ordinary class of one written integer type.
 std::size_t Templates::ownPack(const TemplateDecl &mt) {
     std::size_t pack = mt.params.size();
     for (std::size_t i = 0; i < mt.params.size(); i++)
         if (mt.params[i].isPack) {
-            if (pack != mt.params.size() || mt.params[i].type != nullptr || mt.params[i].isTemplate) return mt.params.size();
+            const bool value = mt.params[i].type != nullptr;
+            if (pack != mt.params.size() || mt.params[i].isTemplate ||
+                (value && (!mt.classParams.empty() || !mt.classBinding.empty() || mt.params[i].typeOf >= 0 || !mt.params[i].type->unqualified()->isInteger())))
+                return mt.params.size();
             pack = i;
         }
     return pack;
@@ -15105,8 +15116,14 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     Specialization held = cls;
     if (lengthRead) held.symbol = "class " + cls.key, valueArity_.insert(held.symbol);     // no function's symbol: valueShape's mark alone
     bool written = ownList != nullptr && s.values.size() == cls.params.size() + ownList->size() && cls.values.size() == cls.params.size();
-    for (std::size_t q = 0; written && q < ownList->size(); q++) written = (*ownList)[q].typeOf < 0 && !(*ownList)[q].isPack;
+    bool ownValues = false;     // cx-m87av: its own value pack at its length's read (madeMemberTemplate), each member a stand-in
+    for (std::size_t q = 0; ownList != nullptr && q < ownList->size(); q++) ownValues = ownValues || ((*ownList)[q].isPack && (*ownList)[q].type != nullptr && s.readShift != 0);
+    for (std::size_t q = 0; written && q < ownList->size(); q++) written = (*ownList)[q].typeOf < 0 && (!(*ownList)[q].isPack || ownValues);
     if (written) held.params.insert(held.params.end(), ownList->begin(), ownList->end()), held.values = s.values;
+    if (written && ownValues) {
+        held.packs = s.packs, held.symbol = "member " + p_.lookup_.functions_[body.which].symbol, valueArity_.insert(held.symbol);
+        valuePacksSized(p_.syntaxTree_, read->second, held, &s.packSizes);
+    }
     std::size_t ints = 0;
     for (std::size_t q = 0; valued && q < held.params.size(); q++) {
         const Type *declared = held.params[q].type != nullptr && q < held.values.size() ? Parser::paramTypeIn(held.params[q], held.binding)->unqualified() : nullptr;
@@ -15830,7 +15847,7 @@ const Type *Templates::formedMember(const TemplateDecl &mt, const std::vector<co
     if (!substitute_ || checkBodies_ || p_.patternUses_ || !mt.patternPlain || mt.layered || mt.pattern == nullptr) return nullptr;
     const std::size_t pack = ownPack(mt);
     for (std::size_t i = 0; i < mt.params.size(); i++) {
-        if (i == pack && pack < packs.size() && readBody_.count(arityKey(mt.afterParams, packs[pack].size())) != 0) {
+        if (i == pack && pack < packs.size() && (mt.params[i].type == nullptr || packInSignature(mt.pattern, i) == 0) && readBody_.count(arityKey(mt.afterParams, packs[pack].size())) != 0) {
             for (std::size_t m = 0; m < packs[pack].size(); m++)
                 if (packs[pack][m] == nullptr || p_.dependentType(packs[pack][m])) return nullptr;
             continue;
@@ -15868,6 +15885,9 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
         else if (mt.params[i].isPack) length = w.args[i].pack.size();
     const std::size_t readKey = pack < mt.params.size() ? arityKey(mt.afterParams, length) : mt.afterParams;
     if (readKey != mt.afterParams && readBody_.count(readKey) == 0) return "replayed: an own pack, no body read for its length";
+    const bool values = pack < mt.params.size() && mt.params[pack].type != nullptr;     // `template <int... Ns>` of an ordinary class
+    if (values && (valueUses_.count(readKey) == 0 || (valueUses_[readKey] & Parser::ValueFolded) != 0 || w.args[pack].packValues.size() != length))
+        return "replayed: an own value pack folded into a template argument or a bound of its length's read";
     Specialization owner;
     owner.key = mt.ownerTag, owner.isClass = true;
     if (cls < specializations_.size()) owner = specializations_[cls];
@@ -15883,6 +15903,11 @@ std::string Templates::madeMemberTemplate(const TemplateDecl &mt, const Owed &w,
         if (i == pack) {
             for (std::size_t m = 0; m < length; m++) {
                 if (w.args[i].pack[m] == nullptr || p_.dependentType(w.args[i].pack[m])) return "replayed: an own parameter unbound";
+                if (values) {     // as the function door binds one: the stand-in's number its member's value
+                    s.members[p_.types_.packMember(static_cast<int>(mt.classParams.size() + i), m)->length()] = w.args[i].packValues[m];
+                    s.packs[mt.classParams.size() + i].push_back(w.args[i].pack[m]);
+                    s.packs[mt.classParams.size() + i].values.push_back(w.args[i].packValues[m]);
+                }
                 s.from.insert(s.from.begin() + static_cast<std::ptrdiff_t>(end + m), p_.types_.packMember(static_cast<int>(mt.classParams.size() + i), m));
                 s.to.insert(s.to.begin() + static_cast<std::ptrdiff_t>(end + m), w.args[i].pack[m]);
             }
