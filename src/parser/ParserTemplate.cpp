@@ -2208,6 +2208,11 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     at_++;
     std::vector<ExprPtr> callArgs;
     parseArguments(callArgs);
+    // cx-m87at: `f<T>()`, `f<T>(3)`: a call over its list alone, its arguments of no class, is the binding's to make too ([temp.dep.expr]/3).
+    bool overList = patternBody_ && !argsDependent_ && !written.empty() && dependentArgs(written);
+    for (std::size_t i = 0; overList && i < callArgs.size(); i++)
+        overList = callArgs[i] != nullptr && callArgs[i]->type() != nullptr && callArgs[i]->type()->unqualified()->isArithmetic();
+    argsDependent_ = argsDependent_ || overList;
     if (patternBody_ && argsDependent_) {
         if (!written.empty()) explicitAt_[listAt] = written;     // the read's record for the call, made at the instantiation
         return zeroOf(dependentResult());
