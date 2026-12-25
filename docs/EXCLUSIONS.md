@@ -111,7 +111,7 @@ other row below is refused as written.
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
-| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2406` |
+| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2416` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:283` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3138`, `src/parser/ParserTopLevel.cpp:824` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
@@ -171,9 +171,9 @@ is left:
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:14643`
+  `src/sema/Templates.cpp:14655`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14318`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14330`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1284`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -211,7 +211,7 @@ is left:
   does** - `src/parser/ParserTemplate.cpp:2755`, `src/parser/ParserTemplate.cpp:2791`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3837`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3847`
 
 ## Classes, members and friends
 
@@ -248,7 +248,7 @@ is left:
   `src/parser/ParserType.cpp:1231`
 - **a bit-field of an anonymous union at namespace or block scope** - the
   members are names of the scope, and a bit-field would be a name with no
-  object to be a field of. `src/parser/ParserType.cpp:2724`
+  object to be a field of. `src/parser/ParserType.cpp:2745`
 - **one name holding both a static and a non-static member**, where overload
   resolution picks the non-static one - `src/parser/ParserExpr.cpp:2109`
 - **a covariant return that moves the result** - an override may return a
@@ -261,11 +261,11 @@ is left:
 - **an attribute before a statement**, `[[x]] return 0;` - one before a
   declaration is read wherever [dcl.attr.grammar] places it, C++11's two change
   nothing and an unknown one is ignored (/5); `[[deprecated]]` is C++14.
-  `src/parser/ParserType.cpp:2290`, `src/parser/ParserType.cpp:2269`
+  `src/parser/ParserType.cpp:2311`, `src/parser/ParserType.cpp:2290`
 
 ## Conversion functions and operators
 
-- **`operator->*`** - `src/parser/ParserType.cpp:2938`
+- **`operator->*`** - `src/parser/ParserType.cpp:2964`
 - **an operator that can be named but not reached** - `operator&&`,
   `operator||` and `operator,`: refused at the declaration, because a function
   that links and can never be called is the half-built thing this project
@@ -273,7 +273,7 @@ is left:
   expression, asked of a one-line program each: `+ - * / % & | ^ << >> == != <
   <= > >=` binary, `+ - * & ! ~ ++ --` unary, `() [] = ->`, the ten compound
   assignments, and `operator new`, `operator delete` and the placement forms.
-  `src/parser/ParserType.cpp:3107`
+  `src/parser/ParserType.cpp:3133`
 
 ## Initialisation, and braces
 
@@ -440,17 +440,17 @@ refused (CLAUDE.md, "The volatile sweep"):
 
 | refused | measured against | site |
 | --- | --- | --- |
-| a pointer or reference to a volatile type | clang `_Z1fPVi`, cl `PECH` | `src/parser/ParserType.cpp:2367` |
-| `T *volatile` | cl `REAH`; Itanium right by accident | `src/parser/ParserType.cpp:2339` |
+| a pointer or reference to a volatile type | clang `_Z1fPVi`, cl `PECH` | `src/parser/ParserType.cpp:2388` |
+| `T *volatile` | cl `REAH`; Itanium right by accident | `src/parser/ParserType.cpp:2360` |
 | a volatile member function | the cv on `this` is in the name on both ABIs | `src/parser/ParserType.cpp:1371` |
-| a typedef of a volatile type | it would launder the qualifier past the above | `src/parser/ParserType.cpp:2374` |
+| a typedef of a volatile type | it would launder the qualifier past the above | `src/parser/ParserType.cpp:2395` |
 
 ## Keywords the parser has no rule for
 
 Two, from `pending[]` in `src/parser/Parser.cpp`, each refused **by name** at
 the three doors a keyword can arrive at - a name, an expression, a declaration:
 `src/parser/Parser.cpp:114`, `src/parser/ParserExpr.cpp:1417`,
-`src/parser/ParserType.cpp:2679`; `tests/cases/refused.cpp` holds one.
+`src/parser/ParserType.cpp:2700`; `tests/cases/refused.cpp` holds one.
 
     asm   export
 
@@ -487,13 +487,13 @@ between the two lists.**
 - **a pointer to a member of an incomplete class, on x86_64-windows** - the
   Microsoft ABI sizes one by the class's inheritance model, and an incomplete
   class takes cl's widest form. A class being defined with no base is single
-  and is taken (M1 L13). `src/parser/ParserType.cpp:3358`
+  and is taken (M1 L13). `src/parser/ParserType.cpp:3384`
 - **a `volatile` object with external linkage, on x86_64-windows** - cl
   decorates its name with the qualifier, `?g3HC` for `?g3HA`.
-  `src/parser/ParserType.cpp:2352`
+  `src/parser/ParserType.cpp:2373`
 - **`thread_local`, on tms6747** - TI's cl6x 8.2.2 does not know the word, so
   the C6000 has no thread storage to put one in (measured 2026-10-20).
-  `src/parser/ParserType.cpp:2435`, `tests/cases/thread-local.notarget`
+  `src/parser/ParserType.cpp:2456`, `tests/cases/thread-local.notarget`
 - **`alignas` past the stack's 8 on a local, on tms6747** - the C6000 backend
   builds no realigning prologue; the hosts' do. `src/parser/Parser.cpp:907`,
   `tests/cases/alignas-local.notarget`

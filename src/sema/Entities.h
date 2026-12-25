@@ -205,6 +205,7 @@ struct MemberRecord {
     std::vector<std::pair<std::string, std::size_t> > dataNames;     // 3R-l: each non-static data member's name and its position
     bool assertWritten;     // 3R-l: it is a `static_assert`
     std::vector<OutlineMark> outline;     // 3R-l step 7: its tokens namedLater asks, in order (logOutline, at the body's `}`)
+    ::Kind enumKind;     // the integer the read chose for its `enum`, over the parameters' stand-ins ([dcl.enum]/6)
 };
 
 // R3 3R-j: a read class's `#pragma pack` and `alignas`; 3R-l step 9: its tokens' outline before its first member (all, if none).
@@ -235,6 +236,7 @@ struct EnumConst {
     std::size_t scope = 0;     // and that block's Parser::scopeIds_ entry, to order it against a Local's
     std::uint32_t init = 0;    // cx-m87s: and in a read, the node of the last `= e` at or before it, 0 for none
     long long past = 0;        // how many enumerators after that one
+    bool typeWaits = false;    // a read's, of an unnamed enumeration with a value over the parameters: its integer is the binding's
 
     // C++11 has no aggregate with a member initialiser, so the braces call this.
     EnumConst(std::string name = std::string(), long long value = 0,

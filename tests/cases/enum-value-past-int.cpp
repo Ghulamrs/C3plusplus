@@ -1,5 +1,5 @@
-// Open: an enumeration with no fixed underlying type takes one that holds every enumerator ([dcl.enum]/6); here it is int, so an
-// enumerator past INT_MAX is negative, in and out of templates, both modes. cx-m87ay. (Microsoft's ABI keeps int: Itanium's alone.)
+// An enumeration with no fixed underlying type takes one that holds every enumerator ([dcl.enum]/6), in and out of templates:
+// it was int, an enumerator past INT_MAX negative (cx-m87ay found it, cx-m87az). Microsoft's ABI keeps int: enum-value-cut-to-int.
 extern "C" int printf(const char *, ...);
 enum Flag { None = 0, High = 0x80000000u };
 enum Far { Near = 1, Off = 5000000000LL };

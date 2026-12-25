@@ -14057,7 +14057,7 @@ bool Templates::staticBefore(std::uint32_t init, const Type *owner, const Substi
 // non-type parameter at `named`'s value; false at any other dependent leaf (a `sizeof` of a parameter, another class's static).
 bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
                              const std::map<std::string, long long> &named, const std::string &enums, long long *out, std::size_t makeAt,
-                             long double *dout, ConstObject *oout) {
+                             long double *dout, ConstObject *oout, const Type **typed) {
     const syntax::Tree &st = p_.syntaxTree_;
     Bound under;
     under.s = s, under.folds = true;
@@ -14131,6 +14131,7 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
     bound_[" static"] = under;
     sema::Typer typer(p_);
     const sema::TypedId t = typer.typedUnder(init, " static");
+    if (typed != nullptr) *typed = typer.tree().node(t).type;     // an enumerator's, [dcl.enum]/5
     const char *why = nullptr;
     bool past53 = false, x87 = false;     // `dout`: a floating static's, refused where the Ast's layout would refuse it
     const bool ok = oout != nullptr ? p_.constant_.foldObject(typer.tree(), t, oout, &why)
@@ -14235,11 +14236,14 @@ bool Templates::enumFromRecord(const MemberRecord &r, const Type *owner, const T
         p_.lookup_.enumIndex_[key] = p_.lookup_.enums_.size() - 1;
     };
     long long next = 0;
+    EnumRule rule(p_.types_, p_.target_, !p_.target_.microsoftNames());     // as enumSpecifier's
     for (const std::pair<std::string, std::uint32_t> &e : r.listed) {
         std::map<std::string, std::size_t> whys;
         whys.swap(staticWhy_);
         long long v = 0;
-        const bool ok = e.second == 0 || staticFolded(syntax::NodeId(e.second), owner, s, params, named, prefix, &v, r.enumAt);
+        const Type *typed = nullptr;
+        const bool folded = e.second == 0 || staticFolded(syntax::NodeId(e.second), owner, s, params, named, prefix, &v, r.enumAt, nullptr, nullptr, &typed);
+        const bool ok = folded && (e.second != 0 || p_.lookup_.enums_.size() == first || rule.step(&next) || p_.target_.microsoftNames());
         whys.swap(staticWhy_);
         if (!ok) {
             for (std::map<std::string, std::size_t>::const_iterator i = whys.begin(); i != whys.end(); ++i) enumWhy_[i->first] += i->second;
@@ -14249,13 +14253,21 @@ bool Templates::enumFromRecord(const MemberRecord &r, const Type *owner, const T
             p_.lookup_.enums_.erase(p_.lookup_.enums_.begin() + static_cast<std::ptrdiff_t>(first), p_.lookup_.enums_.end());
             return false;
         }
-        if (e.second != 0) next = p_.constant_.narrowTo(v, p_.types_.intType());
+        if (e.second != 0) next = v, rule.given(typed);
+        next = p_.constant_.narrowTo(next, rule.now());
+        rule.took(next);
         p_.lookup_.enums_.push_back(EnumConst{ prefix + e.first, next, nullptr });
         put(prefix + e.first);
-        next = next + 1;
     }
-    if (r.enumTag.empty()) return true;
+    const Kind whole = rule.whole();
+    if (whole == Kind::Void) p_.src_.fail(r.start < p_.tokens_.size() ? p_.tokens_[r.start].pos : 0, "no integer type holds every enumerator of this enumeration, its least and its greatest, [dcl.enum]/6");
+    if (whole != r.enumKind) enumApart_.insert(within->tag());
+    if (r.enumTag.empty()) {
+        for (std::size_t i = first; whole != Kind::Int && i < p_.lookup_.enums_.size(); i++) p_.lookup_.enums_[i].type = p_.types_.get(whole);
+        return true;
+    }
     Type *self = p_.types_.enumType(prefix + r.enumTag, Kind::Int);
+    p_.types_.setEnumKind(self, whole);
     self->setDisplayTag(within->displayTag() + "::" + r.enumTag);
     self->setEnumScope(within);
     p_.lookup_.declareTypeName(p_.tagKey("enum", prefix + r.enumTag), self);
@@ -15064,6 +15076,9 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
+    for (const std::string &tag : enumApart_)     // [dcl.enum]/6: its own or a nested class's
+        if (tag == cls.key || tag == body.tag || tag.compare(0, cls.key.size() + 2, cls.key + "::") == 0)
+            return "replayed: a member enumeration the binding makes of another integer than the read's";
     s.written = true;
     bool lengthRead = false;     // cx-m87ap: the class's value pack at its length's read, each member a stand-in valueShape values
     for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);

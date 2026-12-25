@@ -752,7 +752,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             const std::size_t none = static_cast<std::size_t>(-1);
             log->push_back(MemberRecord{ MemberRecord::Declaration, at_, none, none, false, false, false, members.size(), type->staticMembers().size(),
                                          lookup_.enums_.size(), lookup_.functions_.size(), lookup_.typedefs_.size(), {}, {}, {}, none, std::string(), {}, {}, {}, 0, 0, peek().is("using"), 0, 0, {},
-                                         peek().is("static_assert"), {} });
+                                         peek().is("static_assert"), {}, Kind::Int });
             logging_ = &log->back();
         }
 
@@ -2101,7 +2101,9 @@ const Type *Parser::enumSpecifier() {
     // [dcl.enum]/5: an enumerator has its enumeration's type once the enum is complete, so
     // `colour c = RED` is a copy and `colour c = 1` is not. An unnamed one keeps its integer.
     const Type *valueType = self != nullptr ? self : underlying;
-    const Type *narrowAs = underlying != nullptr ? underlying : types_.intType();
+    const bool ruled = underlying == nullptr && dialect() != Dialect::C90;
+    EnumRule rule(types_, target_, ruled && !target_.microsoftNames());
+    bool waits = false;     // one of its values over the parameters: a stand-in's
 
     // `enum class E;` and `enum E : int;` - an opaque declaration, [dcl.enum]/3; an unscoped one
     // without a base cannot be one, its size waiting on its enumerators.
@@ -2144,17 +2146,23 @@ const Type *Parser::enumSpecifier() {
         syntax::NodeId node;
         if (consume("=")) {
             dependent = false;
-            const long long given = constantExpression("a constant", &dependent, &node);
-            next = constant_.narrowTo(given, narrowAs);
-            // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it
-            dependent = dependent || (localEnum && patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node));
+            const Type *typed = nullptr;
+            const long long given = constantExpression("a constant", &dependent, &node, nullptr, &typed);
+            next = constant_.narrowTo(given, underlying != nullptr ? underlying : rule.given(typed));
+            waits = waits || dependent || valueWaits(node);
+            // a named one's `= sizeof(T)`: value-dependent too ([temp.dep.constexpr]/2), and no block's `init` folds it; a member's always
+            dependent = dependent || (localEnum ? patternBody_ && valueType != nullptr && node.valid() && !tmpl_.plainLabel(node) : valueWaits(node));
             // [dcl.enum]/5: a value the base cannot hold is ill-formed, not wrapped; one that waits is casesUnder's to fit, or the replay's.
             if (!currentFunction_.empty() && underlying != nullptr && !fitted && (valueWaits(node) || dependentType(underlying))) standInLost_ = true;
             if (underlying != nullptr && next != given)
                 src_.fail(npos, "'" + name + " = " + std::to_string(given) +
                                 "' does not fit the enum-base '" +
                                 underlying->describe() + "'");
-        } else if (underlying != nullptr && !dependent && constant_.narrowTo(next, narrowAs) != next) {
+        } else if (ruled) {
+            if (!made.empty() && !rule.step(&next) && !waits && !target_.microsoftNames())
+                src_.fail(npos, "'" + name + "', one more than the enumerator before it, is past every integer type, [dcl.enum]/5");
+            next = constant_.narrowTo(next, rule.now());
+        } else if (underlying != nullptr && !dependent && constant_.narrowTo(next, underlying) != next) {
             // [dcl.enum]/5: one more than the enumerator before it must fit the base, as a written value must.
             src_.fail(npos, "'" + name + "', one more than the enumerator before it, is " + std::to_string(next) +
                             ", which does not fit the enum-base '" + underlying->describe() + "'");
@@ -2169,8 +2177,9 @@ const Type *Parser::enumSpecifier() {
             if (localEnum) enumUndo_.push_back(EnumUndo{ key, was == lookup_.enumIndex_.end() ? std::string::npos : was->second, scopeIds_.empty() ? 0 : scopeIds_.back() });
             lookup_.enumIndex_[key] = lookup_.enums_.size() - 1;
         };
-        lookup_.enums_.push_back(EnumConst{ within_ + name, next,
-                                    scoped ? underlying : valueType });
+        rule.took(next);
+        lookup_.enums_.push_back(EnumConst{ within_ + name, next, scoped ? underlying :
+                                            rule.now()->kind() != Kind::Int ? rule.now() : valueType });
         put(within_ + name, true);
         lookup_.enums_.back().valueDependent = dependent;
         if (localEnum) lookup_.blockEnums_ = true, lookup_.enums_.back().owner = blockKey, lookup_.enums_.back().scope = scopeIds_.empty() ? 0 : scopeIds_.back();
@@ -2201,16 +2210,28 @@ const Type *Parser::enumSpecifier() {
             lookup_.enumIndex_[prefix + name] = lookup_.enums_.size() - 1;
         }
         if (self != nullptr) self->addEnumerator(name, next);
-        next = next + 1;
+        if (!ruled) next = next + 1;
         if (!consume(",")) break;
     }
-    if (logged != nullptr) logged->enumEnd = at_, logged->enumTag = tag;
+    Kind whole = rule.whole();
+    if (whole == Kind::Void && !waits)
+        src_.fail(pos, "no integer type holds every enumerator of this enumeration, its least and its greatest, [dcl.enum]/6");
+    if (whole == Kind::Void) whole = Kind::Int;     // stand-ins', the binding's to choose
+    if (logged != nullptr) logged->enumEnd = at_, logged->enumTag = tag, logged->enumKind = whole;
+    if (whole != Kind::Int) {
+        if (localEnum && waits) standInLost_ = true;     // a binding may choose another type: the replay's
+        if (self != nullptr) types_.setEnumKind(self, whole);
+        else valueType = types_.get(whole);
+    }
     expect("}");
     for (std::size_t i = inBody.size(); i-- > 0; ) {
         if (inBody[i].second >= first) lookup_.enumIndex_.erase(inBody[i].first);
         else                           lookup_.enumIndex_[inBody[i].first] = inBody[i].second;
     }
-    for (std::size_t i = 0; i < made.size(); i++) lookup_.enums_[made[i]].type = valueType;
+    for (std::size_t i = 0; i < made.size(); i++) {
+        lookup_.enums_[made[i]].type = valueType;
+        lookup_.enums_[made[i]].typeWaits = waits && ruled && self == nullptr && !target_.microsoftNames();
+    }
     if (lookup_.enums_.empty()) src_.fail(pos, "enum has no enumerators");
     return valueType != nullptr ? valueType : types_.intType();
 }
@@ -2848,7 +2869,12 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             continue;
         }
         // A class read's bound over its parameters waits for them: the member is laid out as nothing, as `int v[N];` is.
-        if (readLayout_ && dependentAhead(false)) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
+        bool overEnum = false;     // `char r[X];`, X the class's enumerator `= N + 1`
+        for (std::size_t k = at_; readLayout_ && !overEnum && tokens_[k].kind != TokenKind::End && !tokens_[k].is("]"); k++) {
+            const EnumConst *const e = tokens_[k].kind == TokenKind::Ident ? lookup_.findEnum(tokens_[k].text) : nullptr;
+            overEnum = e != nullptr && e->valueDependent;
+        }
+        if (readLayout_ && (overEnum || dependentAhead(false))) {     // 3R-i: a data member's only bound, `T a[N + 1];`, kept on its record (3g)
             const std::size_t open = at_ - 1;
             const syntax::NodeId node = syn(decay(conditional()));     // decay keeps the written node
             dims.push_back(-1);

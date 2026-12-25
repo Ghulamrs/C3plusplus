@@ -362,10 +362,11 @@ void Parser::refuseConvertedConstant(const Type *given, const Type *to, std::siz
 }
 
 // `to` null: no conversion is asked about, only that the expression is a constant.
-long long Parser::constantExpression(const char *what, bool *dependent, syntax::NodeId *node, const Type *to) {
+long long Parser::constantExpression(const char *what, bool *dependent, syntax::NodeId *node, const Type *to, const Type **typed) {
     std::size_t pos = peek().pos;
     ExprPtr e = decay(conditional());
     if (node != nullptr) *node = syn(e);
+    if (typed != nullptr && e) *typed = e->type();
     if (e) refuseConvertedConstant(e->type(), to, pos);
     long long v;
     const bool standIn = valueDependentRead(syn(e));

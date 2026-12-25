@@ -1,0 +1,15 @@
+int unsigned signed wide signed wide unsigned wide unsigned signed wide
+4 4 8 8 8 4 8
+1 1 1 1 1 1
+1 1 1 1
+5000000000 2147483648 18446744073709551615 2147483648 -3000000000
+2147483649 4 1 4294967295 8
+Flag unsigned unsigned
+1 1 2
+1 2
+1 1 1 1 4
+24 1 1
+high
+5000000000 1 1
+1 1 1
+1 unsigned 4
