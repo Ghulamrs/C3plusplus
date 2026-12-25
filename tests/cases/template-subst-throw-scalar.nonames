@@ -1,0 +1,1 @@
+x86_64-windows  clang emits a second catchable-type array for `double`, `_CTA1N.1`, beside the `_CTA1N` its ThrowInfo names - an LLVM uniquing artefact referenced by nothing, as function-try-block.nonames records for `int`; cxx1 emits the one array (cx-m87ay, Apple clang, 2026-12-25)
