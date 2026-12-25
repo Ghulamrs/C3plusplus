@@ -6501,3 +6501,19 @@ beforehand: seven new, two older whose explicit specialization is emitted where 
 failed), overload (46, 0) and win-structure (1,557 layouts beside clang's, 0 differ, 0 unwind faults) ran on the Mac, no longer on
 Windows; tools/wave-gate's table says so from w119. The release check and the C6000 steps ran on Linux alone.
 Owed: w114's list, but for what is mended here.
+
+**2026-12-25 - cx/w119 landed (cx stream): M8.6 rounds 62-65 and the C6000 and Windows steps moved off the Windows box; suite bodies
+replayed under -templates=subst 507 -> 438 on x86_64-windows, 507 -> 437 on x86_64-linux and tms6747**
+
+cxw119g at c0787cf8, base 8721baf8: 40 passed, 0 failed, 147 minutes; no case differs from main, wave-expected.txt is empty. The box
+table (tools/wave-gate) now runs names (1,626 passed, 0 failed), overload (46, 0) and win-structure (1,574 layouts beside clang's, 0
+differ, 0 unwind faults) on the Mac, and every C6000 step and the release check on Linux. Windows ran on one processor for 63 minutes:
+stage 0 by cl, the -O2 masm pass (1,574 same, 0 differ), cdb 5 + 5 and stage 0 over the 105 sources. winpass0 and winpass1 did not run
+there: -O0 and -O1 in both spellings, and -O2 in gnu, ran under Wine on Linux against Microsoft's CRT (tools/windows takes WINSPELL to
+make and judge one spelling), 0 differ but for nine cases Wine cannot judge, each of which ends a program from an exception; those nine
+ran on Windows at the three levels in both spellings, 9 of 9. Two ceilings were raised with their reasons beside them
+(class-value-pack's bodies 4 -> 8, local-enumerator's check 2 -> 3).
+The review of rounds 19-69 stands against this number: about twenty commits narrowed a new case to hold a gauge, and the suite is
+written by the rounds that lower it. Owed before the count is taken as the end's measure: those shapes restored, and a corpus the
+rounds did not write.
+Owed: w114's list, but for what is mended here.
