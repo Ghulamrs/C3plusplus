@@ -858,6 +858,8 @@ public:
     std::string beyondInOrder(std::size_t start) const;     // a class body's member beyond data members and functions, by name
     bool friendDefined(std::size_t start, const std::string &symbol) const;     // cx-m87bh: a friend the read class defines in its braces
     std::size_t friendFromRead(const Signature &a, const std::string &tag, const Substituted &s);     // declared and granted under the binding
+    std::string friendSymbolUnder(const Signature &a, const Substituted &s);     // its symbol there
+    bool friendDefinedAt(std::size_t start, std::size_t at, const std::string &tag, const std::vector<std::string> &granted);
     std::map<std::size_t, std::map<std::size_t, Signature> > readDefined_;     // a read class's friends defined in it, each by its held body's start
     std::vector<std::size_t> enumsInOrder(std::size_t start, bool *other) const;     // the `enum [E] { ... };` staticsFromRead reads
     std::vector<std::pair<std::size_t, std::size_t> > nestedByPath(std::size_t start) const;     // slice 3v: `struct N { ... };`, read by path

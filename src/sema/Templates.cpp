@@ -14777,12 +14777,23 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
 
 // cx-m87bh: a friend the read's class defined, declared under the binding as the replay's class body declares it ([temp.friend]/4:
 // one function a specialization, in the template's namespace) and granted the made class; its function's place.
+std::string Templates::friendSymbolUnder(const Signature &a, const Substituted &s) {
+    return p_.linkage_.functionSymbol(a.name, need(s, a.returns).type, need(s, a.params).types, a.variadic, false, a.pos);
+}
+
+// Whether the read's friend whose held body starts at `at` is, under `tag`'s binding, one of the symbols `granted`.
+bool Templates::friendDefinedAt(std::size_t start, std::size_t at, const std::string &tag, const std::vector<std::string> &granted) {
+    const std::map<std::size_t, std::map<std::size_t, Signature> >::const_iterator r = readDefined_.find(start);
+    if (r == readDefined_.end() || r->second.count(at) == 0 || coveredClass_.count(tag) == 0) return false;
+    return std::find(granted.begin(), granted.end(), friendSymbolUnder(r->second.at(at), coveredClass_.at(tag))) != granted.end();
+}
+
 std::size_t Templates::friendFromRead(const Signature &a, const std::string &tag, const Substituted &s) {
     Signature f = a;
     f.returns = need(s, a.returns).type;
     f.params = need(s, a.params).types;
     f.written = writtenUnder(s, a);
-    f.symbol = p_.linkage_.functionSymbol(a.name, f.returns, f.params, f.variadic, false, a.pos);
+    f.symbol = friendSymbolUnder(a, s);
     f.defined = f.used = false;
     p_.friends_[tag].push_back(f.symbol);
     if (p_.defaultArgs_.count(a.symbol) != 0)     // its defaults' tokens, as a member's
@@ -15300,6 +15311,8 @@ std::string Templates::classSkip(std::size_t start, const std::string &tag, cons
         const std::vector<std::string> &granted = p_.friends_[tag];     // a friend's: the function membersFromRead granted
         if (a.freeFunction && b.which < p_.lookup_.functions_.size() &&
             std::find(granted.begin(), granted.end(), p_.lookup_.functions_[b.which].symbol) != granted.end()) continue;
+        // A friend its namespace declared before: the replay's site declares no function, and the read's is asked under the binding.
+        if (a.freeFunction && b.which >= p_.lookup_.functions_.size() && friendDefinedAt(start, a.start, tag, granted)) continue;
         const std::map<std::string, std::string>::const_iterator f = readSymbol_.find(reads[i].second);
         if (b.which >= p_.lookup_.functions_.size() || f == readSymbol_.end() || f->second != p_.lookup_.functions_[b.which].symbol)
             return "differ: a held member body's function";
