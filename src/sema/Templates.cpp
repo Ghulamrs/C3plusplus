@@ -817,7 +817,9 @@ static bool writtenValue(const TemplateArg &a) {
 bool Templates::argsUnder(const Substituted &s, const Type *o, const std::string &name, std::vector<TemplateArg> *args, Templates *maker,
                           std::size_t pos) const {
     std::string written;
-    const bool bound = (readId(o, &written, nullptr) && written != name) || (maker != nullptr && maker->recordWritten_ && readPartials_.count(o) == 0);
+    const bool kept = s.written && standInIds_.count(specializationKey(std::string(), *args)) == 0;     // `Arr<T, 4> a;` in a body
+    const bool bound = (readId(o, &written, nullptr) && written != name) ||
+                       ((kept || (maker != nullptr && maker->recordWritten_)) && readPartials_.count(o) == 0);
     for (std::size_t k = 0; k < args->size(); k++)
         if (!argUnder(s, &(*args)[k], bound, maker, pos)) return false;
     return true;
@@ -1133,6 +1135,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
+    made.s.written = standInRead_.count(at) == 0;
     signatureNeeded(read->second, &made.s);
     idsFolded(read->second, sp.params, sp.binding, &made.s);
     made.s.needed = needing.made;     // the classes the signature named, the map's from here
@@ -14954,6 +14957,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
+    s.written = true;
     bool lengthRead = false;     // cx-m87ap: the class's value pack at its length's read, each member a stand-in valueShape values
     for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);
     if (lengthRead && (valueUses_[readOf(body)] & Parser::ValueFolded) != 0)

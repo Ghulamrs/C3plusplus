@@ -1081,7 +1081,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
     inTemplateArgs_ = true;
     if (packs != nullptr) packs->assign(decl.params.size(),
                                         std::vector<const Type *>());
-    bool deduceRest = false;
+    bool deduceRest = false, standsIn = false;
     // **Defaults are replayed with the earlier parameters bound.**
     std::vector<Shadow> undo;
     struct Unbind {
@@ -1329,6 +1329,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                 const long long v = constantExpression("a template argument", nullptr, decl.isClass || keepingList_ ? &read : nullptr, pt);
                 const DepExpr *const kept = decl.isClass || keepingList_ ? argumentKept(read, pt) : nullptr;     // cx-m87o: `Tag<k>`
                 if (kept == nullptr) tmpl_.checkNonTypeArgument(pt, v, argPos);
+                standsIn = standsIn || (kept == nullptr && (valueWaits(read) || foldedInRead(read)));
                 binding->push_back(pt);
                 values->push_back(kept != nullptr ? 0 : v);
                 a.isType = false;
@@ -1359,6 +1360,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
         src_.fail(peek().pos, "'" + decl.name + "' has a parameter after the pack '" +
                               decl.params[binding->size() - 1].name + "', and deducing it from the "
                               "call once the pack's arguments are written is not supported yet");
+    if (standsIn) tmpl_.standInId(*args);
     takeClosingAngle();
     inTemplateArgs_ = wasInArgs;
     if (argumentsOverValues(argMark)) noteValueUse(ValueFolded);

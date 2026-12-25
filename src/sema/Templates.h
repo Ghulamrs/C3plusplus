@@ -295,6 +295,7 @@ public:
                          std::map<int, long long> members;     // a value pack's stand-ins in readArity's read, by index: each one's value
                          std::map<std::uint32_t, const Type *> sizes;     // cx-m87l: a body's `sizeof`s, by node (sizesUnder)
                          const FoldLeaf *leaf = nullptr;
+                         bool written = false;     // cx-m87at: a body's, whose read lost no stand-in: a value an id writes is the program's
                          std::size_t readShift = 0; };     // R5-o: its member bodies read at a pack length's key (classArity)     // 3R-f: the id step's values folded through it (foldArg's `wide`)
     // cx-m87o: a read class's enumerator `whole` (`B<$P0>$read1::k`) in the class `s` binds it to, null for none; its value, 0 to int's end.
     const EnumConst *enumeratorHeld(const Substituted &s, const std::string &whole) const;
@@ -957,6 +958,8 @@ public:
     }
     void closureDeclared(const Type *read, Type *made, std::size_t at, std::size_t pos, bool constThis, const Type *call, const Substituted &s);
     std::set<std::size_t> standInRead_;     // by `at`, cx-m87m: the read folded a stand-in into a type it keeps no node of (standInLost_)
+    std::set<std::string> standInIds_;     // cx-m87at: an id's arguments, by key, that hold a value the read folded at a stand-in
+    void standInId(const std::vector<TemplateArg> &args) { standInIds_.insert(specializationKey(std::string(), args)); }
     std::set<std::size_t> specRead_;     // by `at`: the read wrote `throw(T...)`, which on the hosts no Function carries
     void memberFrame(const PendingBody &body, const Substituted &s, const std::vector<FrameEvent> &replayed);     // slice 3b: frame, shell
     // A replayed body's start where the bodies replayed before it in one call had counted a call that may throw (mayThrow_).
