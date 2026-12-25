@@ -2695,6 +2695,22 @@ bool Parser::underRead(const std::string &tag) {
     return false;
 }
 
+// cx-m87br: `typename Stack<T>::Node *` and `Node *` in a read of Stack: one nested class, named through its class and found in it.
+bool Parser::nestedInRead(const Type *a, const Type *b) const {
+    while (patternBody_ && a != b) {
+        if (a->isConst() != b->isConst()) return false;
+        a = a->unqualified(), b = b->unqualified();
+        const Type *const named = a->kind() == Kind::DependentMember ? a : b, *const found = named == a ? b : a;
+        if (named->kind() == Kind::DependentMember)
+            return found->isStructOrUnion() && found->enclosing() != nullptr && found->enclosing() == named->pointee()->unqualified() &&
+                   found->localName() == named->tag();
+        if (a->isPointer() && b->isPointer()) a = a->pointee(), b = b->pointee();
+        else if (a->isReference() && a->kind() == b->kind()) a = a->referent(), b = b->referent();
+        else return false;
+    }
+    return patternBody_;
+}
+
 bool Parser::dependentType(const Type *t) const {
     for (int depth = 0; t != nullptr && depth < 64; depth++) {
         if (t->kind() == Kind::TemplateParam || t->kind() == Kind::DependentMember ||

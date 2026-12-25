@@ -1888,6 +1888,7 @@ private:
     std::map<std::string, Type *> premadeClosures_;     // a made body's closure, by owner and the place it is written
     bool hasOrdinaryMember(const Type *cls, const std::string &name);
     // Does this type mention a template parameter - the one test the pattern read's stand-ins ask.
+    bool nestedInRead(const Type *a, const Type *b) const;
     bool dependentType(const Type *t) const;
     static bool underRead(const std::string &tag);     // a read's own class, closure or enumeration, by its tag
     // A read's local whose type is dependent or a pack's expansion (`Ts... rest`): no slot, no size, no alignment.

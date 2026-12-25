@@ -2327,6 +2327,12 @@ ExprPtr Parser::primaryNode(Program *program) {
                         at_ += k + 2;
                         return mine;
                     }
+                    // cx-m87br: `C::m`, C a base the definition cannot see behind a dependent one: `this`'s once bound (Templates::memberThrough).
+                    if (patternBody_ && leftOutBase(nullptr) && lookup_.findLocal("this") != nullptr) {
+                        at_ += k + 2;
+                        dependentScopeEnd_ = at_, pendingScoped_ = std::make_pair(cls, member);
+                        return zeroOf(dependentResult());
+                    }
                     src_.fail(peekAt(k + 1).pos, "'" + member + "' is a non-static data member "
                               "of '" + cls->tag() + "' and needs an object here - only "
                               "sizeof and decltype may name it with none");
