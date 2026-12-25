@@ -1,0 +1,1 @@
+x86_64-windows the Microsoft ABI names an unnamed namespace `?A0x<hash>@`, a hash of the translation unit and no fact of the language (namespace-unnamed.nonames); every other name agrees, and every name does on both Itanium targets.

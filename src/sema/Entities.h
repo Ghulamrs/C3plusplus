@@ -105,6 +105,9 @@ struct DynamicSpec {
     bool sameSet(const DynamicSpec &o) const;
 };
 
+// A namespace a using-directive opened, the prefix its names count as declared under, and the one the directive stands in ([namespace.udir]/2).
+struct OpenedNamespace { std::string name, level, from; };
+
 struct Signature {
     std::string name;
     std::string symbol;

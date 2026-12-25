@@ -15991,7 +15991,7 @@ std::vector<TemplateDecl> Templates::operatorTemplates(const std::string &name,
     std::string enclosing;
     reach.push_back(enclosing);
     for (const std::string &n : p_.namespaceStack_) reach.push_back(enclosing += n + "::");
-    for (const std::string &u : p_.lookup_.usingNamespaces_) reach.push_back(u + "::");
+    for (const OpenedNamespace &u : p_.lookup_.usingNamespaces_) reach.push_back(u.name + "::");
     auto reached = [&](const std::string &prefix) { return std::find(reach.begin(), reach.end(), prefix) != reach.end(); };
     for (const TemplateDecl &d : it->second) {
         bool in = reached(d.ns);
@@ -16020,7 +16020,7 @@ std::vector<TemplateDecl> Templates::templatesNamed(const std::string &name, con
     for (;;) {
         std::vector<TemplateDecl> got;
         for (const TemplateDecl &d : it->second)
-            if (d.ns == here + q) got.push_back(d);
+            if (d.ns == here + q || (!here.empty() && p_.lookup_.openedAt(here, d.ns, q))) got.push_back(d);
         if (!got.empty()) { *ns = here + q == "" ? "::" : here + q; return got; }
         if (here.empty()) break;
         const std::string::size_type up = here.rfind("::", here.size() - 3);

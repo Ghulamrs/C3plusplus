@@ -35,6 +35,10 @@ bool Lookup::hasGlobalNamed(const std::string &key) const {
     return globalIndex_.find(key) != globalIndex_.end();
 }
 
+bool Lookup::hasNamespaceNamed(const std::string &key) const {
+    return namespaces_.count(key) != 0;
+}
+
 bool Lookup::hasTypeNamed(const std::string &key) const {
     return typedefIndex_.find(key) != typedefIndex_.end();
 }
@@ -67,10 +71,11 @@ std::string Lookup::qualifyForLookup(const std::string &name,
             std::string prefix;
             for (std::size_t k = 0; k <= i; k++) prefix += p_.namespaceStack_[k] + "::";
             if ((this->*exists)(prefix + name)) return prefix + name;
+            const std::string opened = openedKey(prefix, name, exists);
+            if (!opened.empty()) return opened;
         }
-        for (std::size_t i = usingNamespaces_.size(); i-- > 0; )
-            if ((this->*exists)(usingNamespaces_[i] + "::" + name))
-                return usingNamespaces_[i] + "::" + name;
+        const std::string opened = openedKey(std::string(), name, exists);
+        if (!opened.empty()) return opened;
         const std::string aliased = followUsingDeclaration(name);
         return aliased != name && (this->*exists)(aliased) ? aliased : name;
     }
@@ -79,12 +84,11 @@ std::string Lookup::qualifyForLookup(const std::string &name,
         for (std::size_t k = 0; k <= i; k++) prefix += p_.namespaceStack_[k] + "::";
         const std::string key = followUsingDeclaration(prefix + name);
         if ((this->*exists)(key)) return key;
+        const std::string opened = openedKey(prefix, name, exists);
+        if (!opened.empty()) return opened;
     }
-    for (std::size_t i = usingNamespaces_.size(); i-- > 0; ) {
-        const std::string key =
-            followUsingDeclaration(usingNamespaces_[i] + "::" + name);
-        if ((this->*exists)(key)) return key;
-    }
+    const std::string opened = openedKey(std::string(), name, exists);
+    if (!opened.empty()) return opened;
     // **Last, the name as written**, which is where a using-declaration at file
     // scope is found: it declares an unqualified name and there is no prefix to
     // put in front of it.
@@ -100,6 +104,46 @@ std::string Lookup::enclosingNamespaceKey(const std::string &name,
         std::string prefix;
         for (std::size_t k = 0; k <= i; k++) prefix += p_.namespaceStack_[k] + "::";
         const std::string key = followUsingDeclaration(prefix + name);
+        if ((this->*exists)(key)) return key;
+        const std::string opened = openedKey(prefix, name, exists);
+        if (!opened.empty()) return opened;
+    }
+    return std::string();
+}
+
+void Lookup::openNamespace(const std::string &opened) {
+    const std::string whole = opened + "::";
+    std::string level;
+    for (const std::string &part : p_.namespaceStack_) {
+        const std::string next = level + part + "::";
+        if (whole.compare(0, next.size(), next) != 0) break;
+        level = next;
+    }
+    usingNamespaces_.push_back(OpenedNamespace{ opened, level, p_.namespacePrefix() });
+}
+
+bool Lookup::countsAt(const OpenedNamespace &u, const std::string &level) const {
+    return u.level == level && p_.namespacePrefix().compare(0, u.from.size(), u.from) == 0;
+}
+
+std::string Lookup::levelOf(const std::string &scope) const {
+    if (p_.namespacePrefix().compare(0, scope.size(), scope) == 0) return scope;
+    for (const OpenedNamespace &u : usingNamespaces_)
+        if (u.name + "::" == scope && countsAt(u, u.level)) return u.level;
+    return std::string();
+}
+
+bool Lookup::openedAt(const std::string &level, const std::string &ns, const std::string &q) const {
+    for (const OpenedNamespace &u : usingNamespaces_)
+        if (countsAt(u, level) && u.name + "::" + q == ns) return true;
+    return false;
+}
+
+std::string Lookup::openedKey(const std::string &level, const std::string &name,
+                              bool (Lookup::*exists)(const std::string &) const) const {
+    for (std::size_t i = usingNamespaces_.size(); i-- > 0; ) {
+        if (!countsAt(usingNamespaces_[i], level)) continue;
+        const std::string key = followUsingDeclaration(usingNamespaces_[i].name + "::" + name);
         if ((this->*exists)(key)) return key;
     }
     return std::string();
@@ -117,10 +161,12 @@ std::string Lookup::namespaceNamed(const std::string &first) const {
         for (std::size_t k = 0; k <= i; k++) prefix += p_.namespaceStack_[k] + "::";
         if (hasTypeNamed(prefix + first)) return std::string();
         if (namespaces_.count(prefix + first)) return prefix + first;
+        if (!openedKey(prefix, first, &Lookup::hasTypeNamed).empty()) return std::string();
+        const std::string opened = openedKey(prefix, first, &Lookup::hasNamespaceNamed);
+        if (!opened.empty()) return opened;
     }
-    for (std::size_t i = usingNamespaces_.size(); i-- > 0; )
-        if (namespaces_.count(usingNamespaces_[i] + "::" + first))
-            return usingNamespaces_[i] + "::" + first;
+    const std::string opened = openedKey(std::string(), first, &Lookup::hasNamespaceNamed);
+    if (!opened.empty()) return opened;
     return namespaces_.count(first) ? first : std::string();
 }
 

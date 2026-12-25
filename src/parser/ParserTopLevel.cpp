@@ -79,7 +79,7 @@ void Parser::topLevel(Program &program) {
             // The directive is not undone at the closing brace: an unnamed
             // namespace's names answer an unqualified lookup for the rest of
             // the file, which is the whole of what it is for.
-            lookup_.usingNamespaces_.push_back(opened);
+            lookup_.openNamespace(opened);
             return;
         }
         const std::size_t namePos = peek().pos;
@@ -176,7 +176,7 @@ void Parser::topLevel(Program &program) {
         expect(";");
         // The directive names the namespace an alias stands for, [namespace.alias]/2.
         const std::string resolved = resolveNamespaceName(opened);
-        lookup_.usingNamespaces_.push_back(resolved.empty() ? opened : resolved);
+        lookup_.openNamespace(resolved.empty() ? opened : resolved);
         return;
     }
 
@@ -2391,17 +2391,22 @@ std::string Parser::resolveNamespaceName(const std::string &written) const {
     parts.push_back(rest);
     for (std::size_t i = namespaceStack_.size() + 1; i-- > 0; ) {
         if (global && i != 0) continue;
-        std::string cur;
-        for (std::size_t k = 0; k < i; k++) cur += namespaceStack_[k] + "::";
-        bool ok = true;
-        for (std::size_t p = 0; p < parts.size() && ok; p++) {
-            cur += parts[p];
-            std::map<std::string, std::string>::const_iterator a = namespaceAliases_.find(cur);
-            if (a != namespaceAliases_.end()) cur = a->second;
-            else if (lookup_.namespaces_.find(cur) == lookup_.namespaces_.end()) ok = false;
-            if (p + 1 < parts.size()) cur += "::";
+        std::string level;
+        for (std::size_t k = 0; k < i; k++) level += namespaceStack_[k] + "::";
+        std::vector<std::string> bases(1, level);
+        for (const sema::OpenedNamespace &u : lookup_.usingNamespaces_)
+            if (lookup_.countsAt(u, level)) bases.push_back(u.name + "::");
+        for (std::string cur : bases) {
+            bool ok = true;
+            for (std::size_t p = 0; p < parts.size() && ok; p++) {
+                cur += parts[p];
+                std::map<std::string, std::string>::const_iterator a = namespaceAliases_.find(cur);
+                if (a != namespaceAliases_.end()) cur = a->second;
+                else if (lookup_.namespaces_.find(cur) == lookup_.namespaces_.end()) ok = false;
+                if (p + 1 < parts.size()) cur += "::";
+            }
+            if (ok) return cur;
         }
-        if (ok) return cur;
     }
     return "";
 }

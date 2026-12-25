@@ -644,6 +644,13 @@ const std::vector<std::size_t> *Overload::candidateSet(const std::string &name, 
             keys.push_back(scope + last);
             keys.push_back(scope + tag + last);
         }
+        // The directives' namespaces count as the level the name was found at, [namespace.udir]/2.
+        if (asked.find("::") == std::string::npos && cut != std::string::npos) {
+            const std::string level = p_.lookup_.levelOf(name.substr(0, cut + 2));
+            if (!level.empty()) keys.push_back(level + last);
+            for (const OpenedNamespace &u : p_.lookup_.usingNamespaces_)
+                if (!level.empty() && p_.lookup_.countsAt(u, level)) keys.push_back(u.name + "::" + last);
+        }
         if (asked.find("::") == std::string::npos && !types.empty() && p_.blockFunction(asked) == nullptr) {
             const std::vector<std::string> adl = p_.lookup_.lookupKeys(asked, types);
             for (std::size_t i = 0; i < adl.size(); i++) if (adl[i] != asked) keys.push_back(adl[i]);

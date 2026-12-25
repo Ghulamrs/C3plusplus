@@ -52,7 +52,7 @@ public:
         TableSizes sizes;
         std::unordered_map<std::string, std::vector<std::size_t> > functionIndex;
         std::unordered_map<std::string, std::size_t> globalIndex, typedefIndex, enumIndex;
-        std::vector<std::string> usingNamespaces;
+        std::vector<OpenedNamespace> usingNamespaces;
     };
     Layer pushLayer() const;
     void popLayer(Layer &was);
@@ -89,6 +89,18 @@ public:
     bool hasGlobalNamed(const std::string &key) const;
     bool hasTypeNamed(const std::string &key) const;
     bool hasEnumNamed(const std::string &key) const;
+    bool hasNamespaceNamed(const std::string &key) const;
+    // A `using namespace` read here, or an unnamed namespace closed here.
+    void openNamespace(const std::string &opened);
+    // Whether a directive in force here opened `u` at `level`.
+    bool countsAt(const OpenedNamespace &u, const std::string &level) const;
+    // The enclosing prefix an unqualified name found in `scope` counts as declared under, or "" for the file's.
+    std::string levelOf(const std::string &scope) const;
+    // Whether `ns` is `q` inside a namespace opened at `level`.
+    bool openedAt(const std::string &level, const std::string &ns, const std::string &q) const;
+    // The key of `name` in a namespace opened at `level`, or "".
+    std::string openedKey(const std::string &level, const std::string &name,
+                          bool (Lookup::*exists)(const std::string &) const) const;
     // An enumerator named through the class it was written in, and through that class's bases.
     const EnumConst *enumInClass(const Type *cls, const std::string &name) const;
     // findEnum's class half on its own: an enumerator of the class being
@@ -121,7 +133,7 @@ public:
     std::map<std::string, Access> memberAccess_;
 
     // Namespaces named by a `using namespace` still open here, innermost last.
-    std::vector<std::string> usingNamespaces_;
+    std::vector<OpenedNamespace> usingNamespaces_;
 
     // Every namespace ever opened, by full path: `N::f` and `S::f` are written alike and looked up apart, and this tells them apart.
     std::set<std::string> namespaces_;

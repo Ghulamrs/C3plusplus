@@ -1,0 +1,12 @@
+fn 3
+var 3
+struct 3
+enumerator 3
+fn template 3
+typedef 1
+outer only 2
+address 3
+qualified 3
+member 33
+deeper 33
+outside 22

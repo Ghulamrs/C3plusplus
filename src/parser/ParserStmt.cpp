@@ -1598,7 +1598,7 @@ Kept Parser::block(bool functionTry) {
                                   temps, tryAt);
     }
     alive_.resize(aliveAtEntry);
-    lookup_.usingNamespaces_.resize(usingAtEntry);
+    lookup_.usingNamespaces_.erase(lookup_.usingNamespaces_.begin() + static_cast<long>(usingAtEntry), lookup_.usingNamespaces_.end());
 
     if (!functionTry) expect("}");
     if (!isBody) leaveBlock();
@@ -2261,7 +2261,7 @@ Kept Parser::statementBody() {
         const std::string resolved = resolveNamespaceName(opened);
         if (resolved.empty())
             src_.fail(peek().pos, "'" + opened + "' is not a namespace");
-        lookup_.usingNamespaces_.push_back(resolved);
+        lookup_.openNamespace(resolved);
         return Kept(std::vector<Kept>());
     }
     // [namespace.alias] allows one in a block; the rewrite behind it reaches a namespace's
