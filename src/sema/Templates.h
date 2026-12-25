@@ -223,6 +223,7 @@ public:
     bool madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *frame) const;     // null frame: the shape's question
     bool madeConstructs(const std::string &symbol, const std::vector<ConstexprSlot> &frame) const;     // true for one not made
     void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
+    std::string aheadWhy_;     // why aheadShaped left the body to its replay, for countAhead
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;
     std::set<std::size_t> memberTemplateRead_;                         // a member template's body the read read, by `afterParams`
     std::string memberTemplateWhy_;     // why madeMemberTemplate replays it, the door's count

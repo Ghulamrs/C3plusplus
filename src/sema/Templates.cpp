@@ -7663,6 +7663,7 @@ bool Templates::defaultHeld(const TemplateParam &p, const Type *made, const Type
 
 void Templates::countAhead(const std::string &tag, bool constructor, bool made) {
     if (made) return count(MemberBody);     // its "member: substituted with no replay" beside, as a batch's body
+    if (!aheadWhy_.empty()) splitCensus_["constexpr-ahead: " + aheadWhy_]++;     // beside the door's count, which names the class alone
     const std::map<std::string, std::string>::const_iterator c = specializationCensus_.find(tag);
     countWhy(ConstexprAhead, std::string(constructor ? "a constexpr constructor" : "a constexpr member function") + ", its class " +
                                  (c == specializationCensus_.end() ? "not in the census" : c->second.compare(0, 4, "made") == 0 ? "made from the read" : "replayed"));
@@ -10108,11 +10109,14 @@ bool Templates::madeMember(const PendingBody &body) {
 // R5 (m8r5k8): a body a constant asks for ahead of its batch, typed as the batch's member door types it (memberShape), so
 // madeMember may make it from its read; under -check=templates it replays, as the batch's do.
 void Templates::aheadShaped(const Specialization &sp, const PendingBody &body) {
+    aheadWhy_.clear();
     const std::map<std::string, Substituted>::const_iterator c = coveredClass_.find(sp.key);
     if (!substitute_ || checkBodies_ || c == coveredClass_.end() || body.which >= p_.lookup_.functions_.size()) return;
     Bound made;
     const Substituted &s = coveredFor(sp, c->second);
-    if (memberShape(sp, body, s, &made).compare(0, 8, "covered:") != 0) return;
+    aheadWhy_ = memberShape(sp, body, s, &made);
+    if (aheadWhy_.compare(0, 8, "covered:") != 0) return;
+    aheadWhy_.clear();
     bound_[p_.lookup_.functions_[body.which].symbol] = made;
     memberMade_[body.start] = std::make_pair(p_.lookup_.functions_[body.which].symbol, made.s);
 }
