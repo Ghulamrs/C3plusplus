@@ -6230,6 +6230,17 @@ const Type *Templates::operandUnder(syntax::NodeId o, const Type *own, const Sub
         const Type *const index = star ? nullptr : armUnder(st.child(o, 1), s, calls, members, &lvalue);
         if (whole != nullptr && whole->isArray() && (star || (index != nullptr && index->isInteger() && !index->isScopedEnumeration())))
             return whole->pointee();
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator l = p_.resolutions_.find(of.v);     // `a[0]`, a an `int a[N][M * 2]`
+        const Type *const row = s.written && l != p_.resolutions_.end() && l->second.what == Parser::Resolved::Local && l->second.type != nullptr &&
+                                l->second.type->isArray() && (star || (index != nullptr && index->isInteger() && !index->isScopedEnumeration())) ? l->second.type->pointee() : nullptr;
+        if (row != nullptr && row->isArray()) return need(s, row).carried() ? need(s, row).type : nullptr;
+    }
+    const std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> >::const_iterator scope =     // `X<T>::value`: as its class declares it
+        r == p_.resolutions_.end() ? p_.scopedStatics_.find(o.v) : p_.scopedStatics_.end();
+    if (scope != p_.scopedStatics_.end()) {
+        const Type *const of = scope->second.first != nullptr ? need(s, scope->second.first).type : nullptr;
+        const Type::StaticMember *const m = of != nullptr && of->unqualified()->isStructOrUnion() ? of->unqualified()->findStaticMember(scope->second.second) : nullptr;
+        return m != nullptr && m->access == Access::Public ? m->type : nullptr;
     }
     if (access) {     // `r.a`, `p->a`: of the object's class
         in = armUnder(st.child(o, 0), s, calls, members, &lvalue);
