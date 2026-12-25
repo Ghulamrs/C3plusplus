@@ -15650,6 +15650,14 @@ void Templates::noteMade(const std::string &key, std::size_t from, std::size_t f
     seatLog_.push_back(Seat{ specializations_.size() - 1, std::string(), fnFrom > fnTo ? fnTo : fnFrom, fnTo });
     seat_[key].assign(seatLog_.begin() + static_cast<long>(from), seatLog_.end());
 }
+    const std::string::size_type cut = spelled.compare(0, 1, ".") == 0 || spelled.compare(0, 2, "->") == 0 ? std::string::npos : spelled.rfind("::");
+    if (cut != std::string::npos && owner != nullptr && !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back() != nullptr) {
+        // cx-m87bd: `D<T>::m`, `Left::tag`: the class named laid out under the binding, at its place in `this`'s made class
+        const Type *const mine = s.to.back()->unqualified(), *const named = substitute(s, owner->unqualified()).type->unqualified();
+        const Member *const m = named->isStructOrUnion() ? named->findMember(spelled.substr(cut + 2)) : nullptr;
+        const int base = m == nullptr ? -1 : named == mine ? 0 : publicBaseOffset(mine, named);
+        return base < 0 ? offset : base + m->offset;
+    }
 
 // The program's ask for what a held class's making made: seated last, as its replay would have made it there.
 void Templates::asked(const std::string &key, std::size_t pos) {
