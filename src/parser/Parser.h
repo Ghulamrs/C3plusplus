@@ -2163,9 +2163,21 @@ private:
         ~LocalsHidden() { held.swap(p->locals_); }
     };
     bool localHidesType() const;
-    std::size_t temporaryCallEnd() const;
-    bool declaratorFits(std::size_t &k, std::size_t end) const;
-    bool atTemporaryMemberAccess() const;
+    // Every index is counted from the token `peek()` answers. A question of a token further on moves there and back.
+    struct LookingAt {
+        Parser *p;
+        std::size_t was;
+        LookingAt(const Parser *q, std::size_t ahead) : p(const_cast<Parser *>(q)), was(q->at_) { p->at_ += ahead; }
+        ~LookingAt() { p->at_ = was; }
+    };
+    std::size_t pastAngles(std::size_t k) const;
+    std::size_t pastBrackets(std::size_t k) const;
+    std::size_t pastQualifier(std::size_t k) const;
+    std::size_t castTypeEnd(std::size_t from) const;
+    std::size_t memberTypeEnd(std::size_t args, std::size_t past) const;
+    bool declaratorFits(std::size_t &k, bool parameter) const;
+    bool declaratorsFit(std::size_t k) const;
+    bool parametersFit(std::size_t k) const;
     void enterScope();
     void leaveScope();
 

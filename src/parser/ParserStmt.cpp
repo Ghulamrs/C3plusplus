@@ -56,19 +56,11 @@ Parser::Init Parser::parenthesisedInitialiser(const Declared &d) {
 bool Parser::atParenInitialiser() {
     const std::size_t save = at_;
     at_++;                                    // the '('
-    // **A parameter list begins with a decl-specifier-seq**, and that is the whole question.
     int wrap = 0;
     std::size_t nameAt = 0;
     const bool pack = (peek().kind == TokenKind::Ident && peekAt(1).is("...")) || packDeclarator(&wrap, &nameAt) != 0;
-    // `auto` among them: a parameter declared with it is C++14 and is refused
-    // by name where the parameter list is read, which only happens if this
-    // says parameter list.
-    const bool parameters = peek().is(")") || peek().is("...") || pack ||
-                            peek().is("static") || peek().is("register") ||
-                            peek().is("auto") || atTypeName() ||
-                            (peek().is("[") && peekAt(1).is("["));  // an attribute, never an expression
     at_ = save;
-    return !parameters;
+    return !pack && !parametersFit(0);
 }
 
 void Parser::checkOneDeducedType(const Type *&first, const Type *now,
@@ -291,8 +283,9 @@ Kept Parser::declarationBody() {
             }
         }
 
-        if (d.type->isStructOrUnion() && !d.type->tag().empty() &&
-            hasConstructors(d.type->tag()) && !(isAggregateClass(d.type) && bracedInitialiserAhead())) {
+        // `T t(int(k));` declares a function whatever T is ([dcl.ambig.res]/1), below.
+        if (d.type->isStructOrUnion() && !d.type->tag().empty() && hasConstructors(d.type->tag()) &&
+            !(peek().is("(") && !peekAt(1).is(")") && !atParenInitialiser()) && !(isAggregateClass(d.type) && bracedInitialiserAhead())) {
             // [stmt.dcl]/4: a static one is built the first time control
             // passes through, under a guard, and destroyed at exit.
             if (sc == StorageStatic) {
@@ -421,6 +414,7 @@ Kept Parser::declarationBody() {
                 src_.fail(d.pos, "'" + d.name + "' is a function declared inside a "
                                  "block, and such a declaration is always extern - "
                                  "drop the 'static' or move it to file scope");
+            var.function = d.type->isStructOrUnion();     // no object of the class it returns is built here
             blockFunctionDeclaration(d);
             continue;
         }

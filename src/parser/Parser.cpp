@@ -289,122 +289,181 @@ const Type *Parser::qualifiedTypeAt(std::size_t end) const {
     return cur;
 }
 
-std::size_t Parser::qualifiedTypeEndPastArgs() const {
-    std::size_t after = qualifiedTypeEnd();
-    if (after == 0 || !peekAt(after).is("<")) return after;
-    // By depth, counting a `>>` as two - which is how the lexer hands it over.
-    int depth = 0;
-    for (;; after++) {
-        const Token &t = peekAt(after);
-        if (t.kind == TokenKind::End) return 0;
-        if (t.is("<")) depth++;
-        else if (t.is(">")) { if (--depth == 0) return after + 1; }
-        else if (t.is(">>")) { depth -= 2; if (depth <= 0) return after + 1; }
+// Past the `>` that closes the `<` at `k`, `>>` two of them; one in parentheses closes nothing ([temp.arg]/3). 0 where none does.
+std::size_t Parser::pastAngles(std::size_t k) const {
+    int depth = 0, inner = 0;
+    for (;; k++) {
+        const Token &t = peekAt(k);
+        if (t.kind == TokenKind::End || (inner == 0 && t.is(";"))) return 0;
+        if (t.is("(") || t.is("[") || t.is("{")) inner++;
+        else if (t.is(")") || t.is("]") || t.is("}")) { if (--inner < 0) return 0; }
+        else if (inner > 0) continue;
+        else if (t.is("<")) depth++;
+        else if (t.is(">")) { if (--depth == 0) return k + 1; }
+        else if (t.is(">>")) { depth -= 2; if (depth <= 0) return k + 1; }
     }
 }
 
-// [stmt.ambig]/1: `T(x).f();` cannot be a declaration - no declarator goes on with `.` or `->`
-// after its `)` - so it is a temporary of T and a member call. True when that is what is here.
-// Where `T(...)` opening the statement closes: the index of its `)`, or 0 where it does not open so.
-std::size_t Parser::temporaryCallEnd() const {
-    if (peek().kind != TokenKind::Ident) return 0;
-    std::size_t k = 0;
-    if (peekAt(1).is("::")) k = qualifiedTypeEndPastArgs();
-    else if (localHidesType()) return 0;
-    else if (peekAt(1).is("<") && isClassTemplate(peek().text)) {
-        int depth = 0;
-        for (k = 1;; k++) {
-            const Token &t = peekAt(k);
-            if (t.kind == TokenKind::End || t.is(";")) return 0;
-            if (t.is("<")) depth++;
-            else if (t.is(">")) { if (--depth == 0) { k++; break; } }
-            else if (t.is(">>")) { depth -= 2; if (depth <= 0) { k++; break; } }
-        }
-    } else if (lookup_.findTypedef(peek().text) != nullptr) k = 1;
-    if (k == 0 || !peekAt(k).is("(")) return 0;
+std::size_t Parser::pastBrackets(std::size_t k) const {
     int depth = 0;
     for (;; k++) {
         const Token &t = peekAt(k);
-        if (t.kind == TokenKind::End) return 0;
+        if (t.kind == TokenKind::End) return k;
         if (t.is("(") || t.is("[") || t.is("{")) depth++;
-        else if (t.is(")") || t.is("]") || t.is("}")) { if (--depth == 0) return k; }
+        else if ((t.is(")") || t.is("]") || t.is("}")) && --depth == 0) return k + 1;
     }
 }
 
-// Whether the tokens from `k` up to `end` can be a declarator, k past what was read ([dcl.decl]/4): `*p`, `(&f)(int)`,
-// `C::*pm`, `a[3]`, `f()`; `k + 1`, `7`, `make(8)` and `int(3)` cannot.
-bool Parser::declaratorFits(std::size_t &k, std::size_t end) const {
-    Parser *self = const_cast<Parser *>(this);
-    const auto starts = [&](std::size_t at) {
-        const std::size_t save = at_;
-        self->at_ += at;
-        const bool is = atDeclarationStart();
-        self->at_ = save;
-        return is;
-    };
-    while (k < end && (peekAt(k).is("*") || peekAt(k).is("&") || peekAt(k).is("&&") || peekAt(k).is("const") || peekAt(k).is("volatile"))) k++;
-    if (k + 1 < end && peekAt(k).is("::") && peekAt(k + 1).kind == TokenKind::Ident) k++;
-    if (k < end && peekAt(k).is("(")) {
-        k++;
-        if (!declaratorFits(k, end) || !peekAt(k).is(")")) return false;
-        k++;
-    } else if (k < end && peekAt(k).kind == TokenKind::Ident) {
-        for (k++; peekAt(k).is("::") && (peekAt(k + 1).kind == TokenKind::Ident || peekAt(k + 1).is("*")); k += 2)
-            if (peekAt(k + 1).is("*")) { k += 2; return declaratorFits(k, end); }
+std::size_t Parser::qualifiedTypeEndPastArgs() const {
+    const std::size_t after = qualifiedTypeEnd();
+    return after == 0 || !peekAt(after).is("<") ? after : pastAngles(after);
+}
+
+// Past the last `::` of `A<int>::B::x` or `::x` at `k`; k itself where no qualifier opens.
+std::size_t Parser::pastQualifier(std::size_t k) const {
+    if (peekAt(k).is("::") && peekAt(k + 1).kind == TokenKind::Ident) k++;
+    for (;;) {
+        if (peekAt(k).is("template")) k++;
+        if (peekAt(k).kind != TokenKind::Ident) return k;
+        const std::size_t end = peekAt(k + 1).is("<") ? pastAngles(k + 1) : k + 1;
+        if (end == 0 || !peekAt(end).is("::")) return k;
+        k = end + 1;
     }
-    while (k < end && (peekAt(k).is("[") || peekAt(k).is("("))) {
-        if (peekAt(k).is("(") && !peekAt(k + 1).is(")") && !peekAt(k + 1).is("...") && !starts(k + 1)) return false;
-        int depth = 0;
-        for (; k < end; k++) {
-            if (peekAt(k).is("(") || peekAt(k).is("[") || peekAt(k).is("{")) depth++;
-            else if ((peekAt(k).is(")") || peekAt(k).is("]") || peekAt(k).is("}")) && --depth == 0) { k++; break; }
+}
+
+// Past the simple-type-specifier or typename-specifier at `from`, which `(x)` or `{x}` after it would cast to
+// ([expr.type.conv]/1); 0 where the name there is no type, or the specifier is of another sort (`const`, `struct S`).
+std::size_t Parser::castTypeEnd(std::size_t from) const {
+    const LookingAt here(this, from);
+    if (simpleTypeKeyword() != nullptr) return from + 1;
+    if (peek().is("decltype") && peekAt(1).is("(")) return from + pastBrackets(1);
+    if (peek().is("typename")) {
+        const std::size_t name = pastQualifier(1), end = peekAt(name + 1).is("<") ? pastAngles(name + 1) : name + 1;
+        return end == 0 || peekAt(name).kind != TokenKind::Ident ? 0 : from + end;
+    }
+    if (peek().is("::")) return atTypeName() && !peekAt(2).is("::") && !peekAt(2).is("<") ? from + 2 : 0;
+    if (peek().kind != TokenKind::Ident || localHidesType()) return 0;
+    const bool own = peekAt(1).is("<") && isClassTemplate(peek().text);
+    if (!own && !peekAt(1).is("::")) return lookup_.findTypedef(peek().text) != nullptr ? from + 1 : 0;
+    if (patternBody_ && !own && boundTypeParams_.count(peek().text) != 0) return 0;     // [temp.res]/3: no `typename`, a value
+    const std::size_t args = own ? 1 : qualifiedTypeEnd(), past = own ? pastAngles(1) : qualifiedTypeEndPastArgs();
+    if (past == 0) return 0;
+    if (!peekAt(past).is("::")) return from + past;
+    const std::size_t member = args == past ? 0 : memberTypeEnd(args, past);
+    return member == 0 ? 0 : from + member;
+}
+
+// `Sel<1>::type`, the arguments from `args` to `past`: where the member type ends, or 0 where the member is no type. Naming
+// it needs the class made whichever the statement is; what this read recorded of the tree is taken back.
+std::size_t Parser::memberTypeEnd(std::size_t args, std::size_t past) const {
+    std::string q = peek().text;
+    for (std::size_t k = 1; k + 1 < args; k += 2) q += "::" + peekAt(k + 1).text;
+    const std::map<std::string, TemplateDecl>::const_iterator td = findTemplate(q);
+    if (td == tmpl_.templates_.end() || peekAt(past + 1).kind != TokenKind::Ident) return 0;
+    const Type *cls = nullptr;
+    {
+        const LookingAt here(this, args);
+        Parser *const self = here.p;
+        const std::size_t mark = syntaxTree_.size();
+        cls = self->tmpl_.instantiateClass(td->second, peek().pos);
+        self->syntaxTree_.kill(mark);
+        self->reviveDefinedBodies(mark);
+    }
+    std::size_t k = past;
+    for (; cls != nullptr && peekAt(k).is("::") && peekAt(k + 1).kind == TokenKind::Ident; k += 2) {
+        if (!cls->isStructOrUnion() || (patternBody_ && dependentType(cls))) return 0;
+        cls = lookup_.lookupInClass(cls, peekAt(k + 1).text);
+    }
+    return cls == nullptr || peekAt(k).is("::") ? 0 : k;
+}
+
+// A declarator read from `k` without effect, `k` left past it ([dcl.decl]/4): `*p`, `(&f)(int)`, `C::*pm`, `a[3]`, `f()`; a
+// parameter's may go without its name. `k + 1`, `7` and `make(8)` are none. The `(` of an initialiser is left to the caller.
+bool Parser::declaratorFits(std::size_t &k, bool parameter) const {
+    static const char *const before[] = { "*", "&", "&&", "const", "volatile", "..." };
+    for (bool more = true; more; ) {
+        more = false;
+        for (const char *b : before) more = more || peekAt(k).is(b);
+        const std::size_t m = more ? k : pastQualifier(k);
+        if (m != k && peekAt(m).is("*")) more = true, k = m;
+        if (more) k++;
+    }
+    if (peekAt(k).is("(") && !(parameter && parametersFit(k))) {
+        k++;
+        if (!declaratorFits(k, parameter) || !peekAt(k).is(")")) return false;
+        k++;
+    } else if (peekAt(pastQualifier(k)).kind == TokenKind::Ident) {
+        k = pastQualifier(k) + 1;
+    } else if (!parameter) {
+        return false;
+    }
+    while (peekAt(k).is("[") || (peekAt(k).is("(") && parametersFit(k))) {
+        const bool function = peekAt(k).is("(");
+        k = pastBrackets(k);
+        while (function && (peekAt(k).is("const") || peekAt(k).is("volatile") || peekAt(k).is("noexcept") || peekAt(k).is("throw"))) {
+            k++;
+            if (peekAt(k).is("(")) k = pastBrackets(k);
         }
     }
-    return k == end || peekAt(k).is(")");
+    return true;
 }
 
-bool Parser::atTemporaryMemberAccess() const {
-    const std::size_t k = temporaryCallEnd();
-    return k != 0 && (peekAt(k + 1).is(".") || peekAt(k + 1).is("->"));
+// Whether the `(` at `k` opens a parameter list ([dcl.ambig.res]/1): it does where each parameter up to the first that can
+// be nothing else reads as one. `(int(n))` and `(T (*)(int))` do; `(int(3))`, `(T(k), 2)` and `(S::value)` do not.
+bool Parser::parametersFit(std::size_t k) const {
+    static const char *const opens[] = { ")", "...", "static", "register", "auto", "class" };
+    for (k++;; k++) {
+        for (const char *o : opens)
+            if (peekAt(k).is(o)) return true;
+        if (peekAt(k).is("[") && peekAt(k + 1).is("[")) return true;      // an attribute, never an expression
+        {
+            const LookingAt here(this, k);
+            if (!atTypeName()) return false;
+        }
+        const std::size_t end = castTypeEnd(k);
+        if (end == 0) {
+            // Two names side by side are no expression, so `(T::type x)` without its `typename` is a parameter, refused as one.
+            const std::size_t name = pastQualifier(k);
+            if (peekAt(name).kind != TokenKind::Ident) return true;
+            const std::size_t next = peekAt(name + 1).is("<") ? pastAngles(name + 1) : name + 1;
+            return peekAt(next).kind == TokenKind::Ident || peekAt(next).kind == TokenKind::Keyword;
+        }
+        if (peekAt(end).is("{") || peekAt(end).is("::")) return false;
+        if (!peekAt(end).is("(")) return true;
+        k = end;
+        if (!declaratorFits(k, true)) return false;
+        if (!peekAt(k).is(",")) return peekAt(k).is(")") || peekAt(k).is("=") || peekAt(k).is("...");
+    }
 }
 
 // **[stmt.select]/1: a condition declares only where `=` or `{` follows its declarator**, so after
 // `T(x)` anything else - `==`, `<`, `&&`, `)` - makes `T(x)` a temporary and the condition an expression.
 bool Parser::atConditionDeclaration() const {
-    if (!atDeclarationStart()) return false;
-    const std::size_t k = temporaryCallEnd();
-    return k == 0 || peekAt(k + 1).is("=") || peekAt(k + 1).is("{");
+    std::size_t k = castTypeEnd(0);
+    if (k == 0 || !peekAt(k).is("(")) return atDeclarationStart();
+    return declaratorFits(k, false) && (peekAt(k).is("=") || peekAt(k).is("{"));
+}
+
+// [stmt.ambig]/1: a statement that opens with `T(` declares where the whole of it can be a declaration - each declarator
+// fits, and `;` or a range's `:` ends them - and only there. After `=` or `{` nothing more is read, as clang reads nothing.
+bool Parser::declaratorsFit(std::size_t k) const {
+    for (;; k++) {
+        if (!declaratorFits(k, false)) return false;
+        if (peekAt(k).is("(")) k = pastBrackets(k);
+        else if (peekAt(k).is("=") || peekAt(k).is("{")) return true;
+        if (!peekAt(k).is(",")) return peekAt(k).is(";") || peekAt(k).is(":");
+    }
 }
 
 bool Parser::atDeclarationStart() const {
-    if (atTemporaryMemberAccess()) return false;
-    // [stmt.ambig]/1: `T(a, b);` cannot declare - a parenthesised declarator holds no top-level comma.
-    if (const std::size_t close = temporaryCallEnd()) {
-        int depth = 0;
-        for (std::size_t k = close - 1; depth >= 0; k--) {
-            const Token &t = peekAt(k);
-            if (t.is(")") || t.is("]") || t.is("}")) depth++;
-            else if (t.is("(") || t.is("[") || t.is("{")) depth--;
-            else if (depth == 0 && t.is(",")) return false;
-        }
-        // Nor can `T(k) + 1;`, which goes on as an expression, or `T(k + 1);`, whose parenthesis holds no declarator.
-        static const char *const after[] = { ";", ",", "=", "(", "[", "{", ":" };
-        bool goesOn = peekAt(close + 1).kind != TokenKind::Punct;
-        for (const char *a : after) goesOn = goesOn || peekAt(close + 1).is(a);
-        if (!goesOn) return false;
-        std::size_t open = close;
-        for (depth = 0;; open--) {
-            const Token &t = peekAt(open);
-            if (t.is(")") || t.is("]") || t.is("}")) depth++;
-            else if ((t.is("(") || t.is("[") || t.is("{")) && --depth == 0) break;
-        }
-        std::size_t at = open + 1;
-        if (!declaratorFits(at, close) || at != close) return false;
-    }
+    const std::size_t cast = castTypeEnd(0);
+    if (cast != 0 && peekAt(cast).is("(")) return declaratorsFit(cast);
+    if (cast != 0 && peekAt(cast).is("{")) return false;
     // **`Counter::total = 1;` is a statement, not a declaration**, though it opens
     // with a name that names a type: a declaration spelled `C::something` needs a
     // nested class, so a class name before '::' always begins an expression here.
-    if (peek().kind == TokenKind::Ident && peekAt(1).is("::")) {
+    const bool chain = peek().kind == TokenKind::Ident && peekAt(1).is("::");
+    if (chain) {
         const Type *named = lookup_.findTypedef(peek().text);
         // A namespace comes here for the same reason a class does: `N::v = 1;`
         // is a statement and `N::S s;` is a declaration, and only the walk
@@ -416,49 +475,19 @@ bool Parser::atDeclarationStart() const {
             // `Outer::Inner::shared = 1;` goes on past the type and assigns.
             const std::size_t typeEnd = qualifiedTypeEnd();
             if (typeEnd == 0 || peekAt(typeEnd).is("::")) return false;
-            // **`std::vector<int>().swap(v);` is a statement**, and an empty pair after the type is
-            // what says so: a declaration needs a name between the type and the `(`, so `T ();`
-            // could only be a function declaration with no name, which is not a thing.
-            const std::size_t after = qualifiedTypeEndPastArgs();
-            if (after == 0) return true;
-            return !(peekAt(after).is("(") && peekAt(after + 1).is(")"));
         }
     }
 
-    // **A leading class template-id as a qualifier**:
-    // `CNeeds<(N==3)>::check()` is a static-member call, a statement, where
-    // `CNeeds<3>::Inner x;` would be a declaration.
-    if (peek().kind == TokenKind::Ident && peekAt(1).is("<") &&
-        isClassTemplate(peek().text)) {
-        std::size_t after = 1;
-        int depth = 0, inner = 0;     // inner: `Sel<(N > 3)>`, whose `>` in parentheses closes nothing ([temp.arg]/3)
-        for (;; after++) {
-            const Token &t = peekAt(after);
-            if (t.kind == TokenKind::End) { after = 0; break; }
-            if (t.is("(")) inner++;
-            else if (t.is(")")) inner--;
-            else if (inner > 0) continue;
-            else if (t.is("<")) depth++;
-            else if (t.is(">")) { if (--depth == 0) { after++; break; } }
-            else if (t.is(">>")) { depth -= 2; if (depth <= 0) { after++; break; } }
-        }
-        // And `Tm<P>::st.a = 3;` names a static member: a declaration goes on
-        // from the member with a declarator - a name, `*`, `&`, `::` or `<` -
-        // and anything else is an expression built on it (the cl review's A13).
-        if (after != 0 && peekAt(after).is("::") &&
-            peekAt(after + 1).kind == TokenKind::Ident) {
-            const Token &next = peekAt(after + 2);
-            if (next.kind != TokenKind::Ident && !next.is("*") && !next.is("&") &&
-                !next.is("&&") && !next.is("::") && !next.is("<"))
-                return false;
-        }
+    // **A leading class template-id as a qualifier**: `CNeeds<(N==3)>::check()` is a static-member call, a statement,
+    // where `CNeeds<3>::Inner x;` would be a declaration. And `Tm<P>::st.a = 3;` names a static member: a declaration goes
+    // on from the member with a name, `*`, `&`, `::` or `<`, anything else is an expression built on it (the cl review's A13).
+    const bool own = peek().kind == TokenKind::Ident && peekAt(1).is("<") && isClassTemplate(peek().text);
+    const std::size_t past = own ? pastAngles(1) : chain ? qualifiedTypeEndPastArgs() : 0;
+    if (past != 0 && peekAt(past).is("::") && peekAt(past + 1).kind == TokenKind::Ident) {
+        const Token &next = peekAt(past + 2);
+        if (next.kind != TokenKind::Ident && !next.is("*") && !next.is("&") && !next.is("&&") && !next.is("::") && !next.is("<"))
+            return false;
     }
-
-    // The same empty pair, for a type named without a qualifier: `P().get();`
-    // is the temporary and not a declaration of anything.
-    if (peek().kind == TokenKind::Ident && peekAt(1).is("(") &&
-        peekAt(2).is(")") && lookup_.findTypedef(peek().text) != nullptr)
-        return false;
 
     // `constexpr` beside the storage classes, and here rather than in atTypeName:
     // it is a decl-specifier that names no type, so a statement starting with it

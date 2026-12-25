@@ -1,0 +1,1 @@
+'.' needs a struct or union, not 'struct T (*)(int)'

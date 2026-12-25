@@ -354,12 +354,8 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
     if (qualifier != nullptr && !d.qualifier.empty() && d.paramsAt == 0 &&
         peek().is("(") && d.type->isStructOrUnion() &&
         !d.type->tag().empty() &&
-        hasConstructors(d.type->tag())) {
-        const std::size_t save = at_;
-        at_++;
-        constructs = !(peek().is(")") || atDeclarationStart());
-        at_ = save;
-    }
+        hasConstructors(d.type->tag()))
+        constructs = atParenInitialiser();
     if (construction != nullptr) *construction = constructs;
     if (!constructs && (d.paramsAt != 0 || peek().is("("))) {
         if (d.paramsAt != 0) at_ = d.paramsAt;
@@ -2574,9 +2570,10 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
         if (!inherited.empty()) key = inherited;
     }
     // **`C<int>::T(3)` and `C<int>::Nested(1)`** - a member type, cast to or built as a temporary.
-    if (peek().is("(") && lookup_.overloadsOf(key) == nullptr)
+    if ((peek().is("(") || peek().is("{")) && lookup_.overloadsOf(key) == nullptr)
         if (const Type *named = lookup_.lookupInClass(cls, member)) {
             checkNestedAccess(cls, member, named, 0, mpos);
+            if (peek().is("{")) return bracedValueInit(named, mpos);
             if (named->isStructOrUnion()) { at_++; return classTemporary(named, mpos); }
             return functionalCast(named, mpos);
         }
