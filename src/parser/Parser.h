@@ -2750,6 +2750,8 @@ private:
     void befriendClass(const std::string &owner, bool keyed);
     // `template <class U> friend ...;`, [temp.friend]/1: every specialization is the friend, kept as "template " and its name.
     bool befriendTemplate(const std::string &owner, const Type *type);
+    std::string templateSignature(const std::vector<std::string> &names, std::size_t from) const;
+    std::string signatureParameter(const std::vector<std::string> &names, const std::vector<std::size_t> &one) const;
     std::map<std::string, std::string> specializationOf_;     // a free specialization's symbol to that key
     bool isFriendClassOf(const Type *cls) const;
     // ---- end WS-C1 ----

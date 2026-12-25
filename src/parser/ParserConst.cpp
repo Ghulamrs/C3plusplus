@@ -162,6 +162,7 @@ void Parser::befriendClass(const std::string &owner, bool keyed) {
 bool Parser::befriendTemplate(const std::string &owner, const Type *type) {
     std::size_t k = at_ + 1;
     if (!tokens_[k].is("<")) return false;
+    const std::size_t first = at_ + 2;
     for (int angles = 0; k < tokens_.size() && tokens_[k].kind != TokenKind::End; k++) {
         angles += tokens_[k].is("<") ? 1 : tokens_[k].is(">") ? -1 : tokens_[k].is(">>") ? -2 : 0;
         if (angles <= 0) break;
@@ -189,9 +190,85 @@ bool Parser::befriendTemplate(const std::string &owner, const Type *type) {
         round += peek().is("(") ? 1 : peek().is(")") ? -1 : 0;
     }
     if (name.empty()) src_.fail(fpos, "a friend template declares a class or a function, and this names neither");
-    friends_[owner].push_back("template " + ns + name);
+    // The friend is the template of this signature, [temp.over.link]/6: its own parameters' names, from `<` to `>`.
+    std::vector<std::string> names;
+    int angles = 0;
+    for (std::size_t j = first, item = first; j <= k; j++) {
+        const Token &t = tokens_[j];
+        if (j == k || (angles == 0 && t.is(","))) {
+            std::size_t e = item;
+            while (e < j && !tokens_[e].is("=")) e++;
+            names.push_back(e > item + 1 && tokens_[e - 1].kind == TokenKind::Ident ? tokens_[e - 1].text : std::string());
+            item = j + 1;
+            continue;
+        }
+        angles += t.is("<") ? 1 : t.is(">") ? -1 : t.is(">>") ? -2 : 0;
+    }
+    friends_[owner].push_back("template " + ns + name + " " + templateSignature(names, k + 2));
     at_++;
     return true;
+}
+
+// A function template's parameter list as [temp.over.link]/5 compares it: names and qualifiers dropped, each template
+// parameter by its place; a parameter holding ( or [ is "?", not compared further. `from` is the declaration's start.
+std::string Parser::templateSignature(const std::vector<std::string> &names, std::size_t from) const {
+    std::size_t k = from;
+    while (k < tokens_.size() && tokens_[k].kind != TokenKind::End && !tokens_[k].is(";") && !tokens_[k].is("{") &&
+           !(tokens_[k].is("(") && k > 0 && tokens_[k - 1].kind == TokenKind::Ident)) k++;
+    if (k >= tokens_.size() || !tokens_[k].is("(")) return "?";
+    std::string sig = std::to_string(names.size()) + "(";
+    std::vector<std::size_t> one;
+    int depth = 0;
+    for (k++; k < tokens_.size() && tokens_[k].kind != TokenKind::End; k++) {
+        const Token &t = tokens_[k];
+        if (depth == 0 && (t.is(")") || t.is(","))) {
+            sig += signatureParameter(names, one) + ",";
+            one.clear();
+            if (t.is(")")) break;
+            continue;
+        }
+        depth += t.is("(") || t.is("[") || t.is("{") || t.is("<") ? 1 : t.is(")") || t.is("]") || t.is("}") || t.is(">") ? -1 : t.is(">>") ? -2 : 0;
+        one.push_back(k);
+    }
+    return sig;
+}
+
+// Which template parameter `text` names, by its place; names.size() when none.
+static std::size_t signaturePlace(const std::vector<std::string> &names, const std::string &text) {
+    std::size_t i = 0;
+    while (i < names.size() && names[i] != text) i++;
+    return i;
+}
+
+// One parameter of it, the tokens at `one`: its default and its name left out, `void` alone and nothing the same.
+std::string Parser::signatureParameter(const std::vector<std::string> &names, const std::vector<std::size_t> &one) const {
+    std::size_t n = 0;
+    while (n < one.size() && !tokens_[one[n]].is("=")) n++;
+    if (n == 0 || (n == 1 && tokens_[one[0]].is("void"))) return std::string();
+    bool typed = false;     // a type's name stands before the last token, so an identifier there is the parameter's name
+    for (std::size_t i = 0; i < n; i++) {
+        const Token &t = tokens_[one[i]];
+        if (t.is("(") || t.is("[")) return "?";
+        const bool key = t.is("const") || t.is("volatile") || t.is("typename") || t.is("class") || t.is("struct") ||
+                         t.is("enum") || t.is("union");
+        if (i + 1 < n && (t.kind == TokenKind::Ident || (t.kind == TokenKind::Keyword && !key))) typed = true;
+    }
+    const Token &last = tokens_[one[n - 1]];
+    if (typed && last.kind == TokenKind::Ident && signaturePlace(names, last.text) == names.size()) {
+        const Token &p = tokens_[one[n - 2]];
+        if (!p.is("::") && !p.is("typename") && !p.is("class") && !p.is("struct") && !p.is("enum") && !p.is("union")) n--;
+    }
+    std::string out;
+    for (std::size_t i = 0; i < n; i++) {
+        const Token &t = tokens_[one[i]];
+        if (t.is("::") || t.is("typename") || t.is("class") || t.is("struct") || t.is("enum") || t.is("union")) continue;
+        if (t.kind == TokenKind::Ident && i + 1 < n && tokens_[one[i + 1]].is("::")) continue;
+        const std::size_t place = signaturePlace(names, t.text);
+        if (t.kind == TokenKind::Ident && place != names.size()) out += "$" + std::to_string(place);
+        else out += t.text;
+        out += " ";
+    }
+    return out;
 }
 
 // Is the code being read inside a member of a class `cls` befriended - or of a class nested in one?
