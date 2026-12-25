@@ -312,6 +312,7 @@ private:
     bool buildableLayout(const Type &cls, bool vptr = false, bool arrays = false, bool vbases = false) const;
     TypeId builtArray(const Type &t, long long &count, bool local = false) const;
     void buildElements(const Member &m, const Type &et, long long elems);
+    void guardUnbuilt(const Member &m, const Type &et, long long elems);
     void builtArrayLocal(sema::TypedId var, ValueId slot, const Type &et, long long elems);
     void listArray(sema::TypedId var, ValueId base, const Type &et, long long elems, const sema::ListBuilt &lb, const std::string &dtor);
     bool bytesArray(const Type &t) const;

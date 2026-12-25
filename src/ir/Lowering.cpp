@@ -104,11 +104,14 @@ TypeId Lowering::builtArray(const Type &t, long long &count, bool local) const {
 // [except.ctor]/3, each element built is destroyed - the last built first - if a later element or part throws.
 void Lowering::buildElements(const Member &m, const Type &et, long long elems) {
     const bool guarded = et.hasDestructor();
+    const std::string dtor = guarded && destructor_ ? destructor_(et.id()) : std::string();
+    if (guarded && dtor.empty()) broken("an array member destroyed on unwinding by no destructor the parser recorded");
     std::string symbol;
     TypeId sig;
     bool defaulted = false;
     if (!memberBuilt_ || !memberBuilt_(key_, m.name, 0, symbol, sig, defaulted)) {
         if (constructed_ && constructed_(et.id())) outside("an array member built by no constructor the parser recorded");
+        if (guarded) guardUnbuilt(m, et, elems);
         return;
     }
     // [dcl.fct.default]/9: the defaults the parser completed the call with, evaluated again for every element.
@@ -161,11 +164,26 @@ void Lowering::buildElements(const Member &m, const Type &et, long long elems) {
         argumentList(ft, 1, false, args, false, ops);
         directCall(symbol, sig, ops);
         closeFull();
-        if (!guarded) continue;
-        const std::string dtor = destructor_ ? destructor_(et.id()) : std::string();
-        if (dtor.empty()) broken("an array member destroyed on unwinding by no destructor the parser recorded");
+        if (guarded) guard(result(g), et, dtor);
+    }
+}
+
+// [except.ctor]/2: an array member of a class with a destructor and no constructor, its elements complete with no call:
+// each destroyed, last first, if a later part throws - one by one, or past sixteen by a loop over the count `$i` holds.
+void Lowering::guardUnbuilt(const Member &m, const Type &et, long long elems) {
+    const std::string dtor = destructor_(et.id());     // buildElements asked
+    const TypeId pt = types_.pointerTo(et.id());
+    const bool looped = elems > 16;
+    for (long long k = 0; k < (looped ? 1 : elems); k++) {
+        const InstId g = add(Op::Gep, pt, std::vector<ValueId>(1, this_));
+        at(g).k = m.offset + k * et.size(target_);
         guard(result(g), et, dtor);
     }
+    if (!looped) return;
+    const TypeId intT = types_.intType()->id();
+    const ValueId i = entryAlloca(intT, "$i");
+    store(i, iconst(intT, elems));
+    live_.back().count = i;
 }
 
 // A call of a function the parser chose by symbol, its type the record's: a constructor or a destructor of a member.
@@ -556,7 +574,15 @@ void Lowering::memberInits(sema::TypedId fnNode, std::uint32_t from, std::uint32
         long long elems = 0;
         const TypeId array = builtArray(mt, elems);
         if (array.valid()) {
-            if (e != named.end() || (defaultInit_ && defaultInit_(cls.id(), m.name))) outside("an array member given an initialiser");
+            // `: m()` over elements no constructor builds ([dcl.init]/8): zeroed, and theirs from there.
+            const bool zeroed = e != named.end() && count(e->second) == 0 && !(constructed_ && constructed_(array));
+            if (zeroed) {
+                const InstId g = add(Op::Gep, tid(*types_.pointerTo(&mt)), std::vector<ValueId>(1, this_));
+                at(g).k = m.offset;
+                const InstId z = add(Op::Memset, TypeId(), std::vector<ValueId>(1, result(g)));
+                at(z).k = mt.size(target_);
+            }
+            if ((e != named.end() && !zeroed) || (e == named.end() && defaultInit_ && defaultInit_(cls.id(), m.name))) outside("an array member given an initialiser");
             buildElements(m, T(array), elems);
             continue;
         }
