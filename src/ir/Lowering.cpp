@@ -71,17 +71,17 @@ bool Lowering::buildableLayout(const Type &cls, bool vptr, bool arrays, bool vba
         const Type &t = *m.type->unqualified();
         if (m.width != 0 && !scalar(t)) return false;
         if (m.type->isReference() ? !referable(*m.type->referent()) && !m.type->referent()->isFunction()
-                                  : !scalar(t) && !plainClass(t) && !builtMember(t) && !scalarArray(t) && !(arrays && builtArray(t, elems).valid()))
+                                  : !scalar(t) && !plainClass(t) && !builtMember(t) && !bytesArray(t) && !(arrays && builtArray(t, elems).valid()))
             return false;
     }
     return true;
 }
 
-// An array, of any depth, of complete scalar elements: its bytes, built by nothing.
-bool Lowering::scalarArray(const Type &t) {
+// An array, of any depth, of complete scalars or plain classes: its bytes, built by nothing.
+bool Lowering::bytesArray(const Type &t) const {
     if (!t.isArray() || !t.pointee()->isComplete()) return false;
     const Type &e = *t.pointee()->unqualified();
-    return scalar(e) || scalarArray(e);
+    return scalar(e) || plainClass(e) || bytesArray(e);
 }
 
 // An array, of any depth, of a class builtMember takes - builtClass, as a `local` - its elements counted into `count`:

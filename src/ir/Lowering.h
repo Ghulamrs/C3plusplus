@@ -314,7 +314,7 @@ private:
     void buildElements(const Member &m, const Type &et, long long elems);
     void builtArrayLocal(sema::TypedId var, ValueId slot, const Type &et, long long elems);
     void listArray(sema::TypedId var, ValueId base, const Type &et, long long elems, const sema::ListBuilt &lb, const std::string &dtor);
-    static bool scalarArray(const Type &t);
+    bool bytesArray(const Type &t) const;
     void buildMember(ValueId at, const Member &m, sema::TypedId entry);
     void destroyMembers(const Type &cls);
     int baseNamed(const Type &cls, const std::string &name) const;

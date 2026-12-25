@@ -2478,6 +2478,8 @@ private:
     bool holdsMemberDefault(const Type *t) const;
     // [class.ctor]/5: default-initialising a class whose implicit default
     // constructor is deleted - a const or reference member with no initialiser.
+    // The member a default-initialised `t`, or an element of it, leaves unset where no constructor builds its class `*in`, or null.
+    const Member *unsetWithin(const Type *t, const Type **in) const;
     void refuseDeletedDefaultInit(const Type *t, const std::string &name,
                                   std::size_t pos);
     // To the ',' or ';' that ends one, counting brackets.

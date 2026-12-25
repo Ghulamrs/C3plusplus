@@ -10414,7 +10414,10 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (!why.empty()) return why;
     }
     for (const Member &m : cls->members()) {
-        const Type *mc = m.declaredIn == nullptr ? p_.constructedClass(m) : nullptr;
+        const Type *mc = m.declaredIn == nullptr ? p_.constructedClass(m) : nullptr, *held = nullptr;
+        if (m.declaredIn == nullptr && cls->kind() != Kind::Union && m.anonUnion == nullptr && named.count(m.name) == 0 &&
+            p_.memberInit_.count(body.tag + "::" + m.name) == 0 && !m.type->isReference() && p_.unsetWithin(m.type, &held) != nullptr)
+            return "a member of a class with a const or reference member nothing sets, which the replay refuses";
         if (mc == nullptr) continue;
         if (cls->kind() == Kind::Union || m.anonUnion != nullptr || m.type->isArray() || p_.memberInit_.count(body.tag + "::" + m.name) != 0)
             return "a class-typed member in a union or an array, or with an initialiser of its own";
