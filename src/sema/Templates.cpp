@@ -3811,8 +3811,11 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     const Type *zero = from == nullptr && to != nullptr && v.valid() && st.node(v).kind == syntax::Kind::Cast && st.node(v).count == 0 &&
                        p_.refCastTypes_.count(v.v) == 0 && p_.castTypes_.count(v.v) != 0 ? need(s, p_.castTypes_.at(v.v)).type : nullptr;
     if (zero != nullptr && zero->unqualified() == to->unqualified()) from = zero->unqualified(), moved = true;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator callee = p_.resolutions_.find(v.v);     // the read's: its reference's lvalue
+    const bool referred = callee != p_.resolutions_.end() && callee->second.type != nullptr && callee->second.type->isFunction() && callee->second.type->returns()->isReference();
     const bool dependentCall = from == nullptr && to != nullptr && byCall != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count != 0 &&
-                               st.node(st.child(v, 0)).kind == syntax::Kind::Name;     // `effects[k] = effectsOf(e.ins)`, `fresh[i] = peek(i)`
+                               st.node(st.child(v, 0)).kind == syntax::Kind::Name &&     // `effects[k] = effectsOf(e.ins)`, `fresh[i] = peek(i)`
+                               ((st.node(st.child(v, 0)).marks & syntax::DependentName) != 0 || functorCallee(st.child(v, 0), s) || referred);
     if (dependentCall && st.text(id) == "=" && !to->isConst() && to->unqualified()->isComplete()) {     // `c = controlOf(e.ins)`: once it is chosen
         byCall->push_back(id.v);
         return std::string();
@@ -7522,9 +7525,6 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             if (!why.empty()) return "an operator, an assignment or a return over a class's object; " + why;
             continue;
         }
-        const syntax::NodeId callee = p_.syntaxTree_.child(v, 0);     // by value: the temporary a read lays for a dependent callee alone
-        if ((p_.syntaxTree_.node(callee).marks & syntax::DependentName) == 0 && !functorCallee(callee, s))
-            return "an operator, an assignment or a return over a class's object; an assignment of a member's class by value, whose temporary the replay lays";
         if (r == nullptr || r->isReference() || to == nullptr || r->unqualified() != to->unqualified())
             return "an operator, an assignment or a return over a class's object; an assignment of a call the walk chose no function of its class for";
         const std::string why = assignOperator(to->unqualified(), !r->isConst(), r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
