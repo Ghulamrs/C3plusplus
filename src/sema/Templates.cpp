@@ -3812,8 +3812,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
                        p_.refCastTypes_.count(v.v) == 0 && p_.castTypes_.count(v.v) != 0 ? need(s, p_.castTypes_.at(v.v)).type : nullptr;
     if (zero != nullptr && zero->unqualified() == to->unqualified()) from = zero->unqualified(), moved = true;
     const bool dependentCall = from == nullptr && to != nullptr && byCall != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count != 0 &&
-                               st.node(st.child(v, 0)).kind == syntax::Kind::Name &&
-                               ((st.node(st.child(v, 0)).marks & syntax::DependentName) != 0 || functorCallee(st.child(v, 0), s));     // `effects[k] = effectsOf(e.ins)`
+                               st.node(st.child(v, 0)).kind == syntax::Kind::Name;     // `effects[k] = effectsOf(e.ins)`, `fresh[i] = peek(i)`
     if (dependentCall && st.text(id) == "=" && !to->isConst() && to->unqualified()->isComplete()) {     // `c = controlOf(e.ins)`: once it is chosen
         byCall->push_back(id.v);
         return std::string();
@@ -5799,8 +5798,11 @@ std::string Templates::implicitMemberCall(syntax::NodeId call, const Substituted
     // An lvalue reference returned is its referent's lvalue ([expr.call]/11): a scalar's, or a class's returned as the body's own
     // reference, destroyed by name or discarded; any other use of a class's lvalue replays.
     const syntax::Kind uk = use.valid() ? st.node(use).kind : syntax::Kind::Null;
+    bool unnamed = false;     // `fresh[i] = peek(i)`: an object of the class assigned from it, which substShape's assignedCalls holds
+    const Type *const left = uk == syntax::Kind::Assign && st.text(use) == "=" && st.node(use).count == 2 && st.child(use, 1).v == call.v && rt->isReference()
+                             ? boundObjectType(st.child(use, 0), s, true, &unnamed) : nullptr;
     const bool kept = rt->isReference() && !rt->isRValueReference() &&
-                      (rt->referent()->isScalar() || uk == syntax::Kind::ExprStmt || (uk == syntax::Kind::Return && bodyReturns_ == rt) ||
+                      (rt->referent()->isScalar() || (left != nullptr && left->unqualified() == rt->referent()->unqualified()) || uk == syntax::Kind::ExprStmt || (uk == syntax::Kind::Return && bodyReturns_ == rt) ||
                        (uk == syntax::Kind::Member && st.text(use).compare(0, 2, ".~") == 0));
     if (rt->isReference() && !kept) return "a member call through `this` of a function returning a reference";
     if (!kept && !(rt->isVoid() || rt->isScalar()) && (!rt->isStructOrUnion() || !rt->isComplete() || rt->unqualified()->kind() == Kind::Union))
@@ -7515,6 +7517,14 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         const Type *to = boundObjectType(p_.syntaxTree_.child(a, 0), s, classBound, &unnamed);
         if (to == nullptr) to = fixedLvalueClass(p_.syntaxTree_.child(a, 0));
         const Type *r = c != calls->end() ? p_.lookup_.functions_[c->second].returns : nullptr;
+        if (r != nullptr && r->isReference() && to != nullptr && r->referent()->unqualified() == to->unqualified()) {     // cx-m87bj: an lvalue, or an xvalue
+            const std::string why = assignOperator(to->unqualified(), r->isRValueReference(), r->referent()->isConst(), v, assigns);
+            if (!why.empty()) return "an operator, an assignment or a return over a class's object; " + why;
+            continue;
+        }
+        const syntax::NodeId callee = p_.syntaxTree_.child(v, 0);     // by value: the temporary a read lays for a dependent callee alone
+        if ((p_.syntaxTree_.node(callee).marks & syntax::DependentName) == 0 && !functorCallee(callee, s))
+            return "an operator, an assignment or a return over a class's object; an assignment of a member's class by value, whose temporary the replay lays";
         if (r == nullptr || r->isReference() || to == nullptr || r->unqualified() != to->unqualified())
             return "an operator, an assignment or a return over a class's object; an assignment of a call the walk chose no function of its class for";
         const std::string why = assignOperator(to->unqualified(), !r->isConst(), r->isConst(), v, assigns);     // [over.ics.rank]: `const C` binds no `C &&`
