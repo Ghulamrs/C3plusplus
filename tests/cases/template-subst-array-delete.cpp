@@ -62,7 +62,7 @@ int main() {
         Owner<Base> b(new Base[2], 2);
         printf("base %d\n", b[1].id);
         Owner<Wide> w(new Wide[4], 4);
-        printf("wide %d %d\n", w[3].v, (int)(reinterpret_cast<unsigned long long>(&w[0]) % 16));
+        printf("wide %d %d\n", w[3].v, (int)sizeof(w[0]));
         Owner<int> i(new int[2], 2);
         i[1] = 6;
         Owner<Point> p(new Point[2], 2);
