@@ -1158,9 +1158,10 @@ ExprPtr Parser::primary(Program *program) {
         const bool classId = patternBody_ && argGen_ != gen && name.find('<') != std::string::npos && name[name.size() - 1] == '>' && r &&
                              r->type() != nullptr && r->type()->isStructOrUnion() && dependentType(r->type()) && isClassTemplate(name.substr(0, name.find('<')));
         if (classId) templateIdCallees_[call[0].v] = r->type();
-        if ((unqualified || typeOnly || qualified || classId) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
-        if (patternBody_ && qualified) noteQualifiedLookup(call[0], name);     // m8r5e54: its 'T' too, `std::f(a, less)`'s copies
         const auto waited = patternBody_ && argGen_ != gen ? waitedScope_.find(k - 1) : waitedScope_.end();
+        const bool scopedType = waited != waitedScope_.end() && tokens_[start].is("typename");     // cx-m87aq: `typename Tag<It>::type(t)`
+        if ((unqualified || typeOnly || qualified || classId || scopedType) && patternBody_) logFrame('T', nullptr, 0, frameSize_, static_cast<int>(call[0].v));
+        if (patternBody_ && qualified) noteQualifiedLookup(call[0], name);     // m8r5e54: its 'T' too, `std::f(a, less)`'s copies
         if (waited != waitedScope_.end()) scopedCallees_[call[0].v] = waited->second;
         if (argGen_ != gen) call.insert(call.end(), callArgs_.begin(), callArgs_.end());
         r = note(std::move(r), syntax::Kind::Call, "", written != explicitAt_.end() ? namedAt : tokens_[k].pos, call);

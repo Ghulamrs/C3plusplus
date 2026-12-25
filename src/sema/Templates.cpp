@@ -2934,6 +2934,16 @@ const Type *Templates::memberTypeCalled(syntax::NodeId callee, const Substituted
     const syntax::Tree &st = p_.syntaxTree_;
     const auto held = callee.valid() ? p_.templateIdCallees_.find(callee.v) : p_.templateIdCallees_.end();
     if (held != p_.templateIdCallees_.end()) return need(s, held->second).type;     // R5 (m8r5e74): `pair<T1, T2>(a, b)`'s class
+    const auto scoped = callee.valid() ? p_.scopedCallees_.find(callee.v) : p_.scopedCallees_.end();
+    if (scoped != p_.scopedCallees_.end()) {     // cx-m87aq: `typename Tag<It>::type(t)`, the made scope's own public nested class
+        const Type *in = scoped->second.first != nullptr ? need(s, scoped->second.first).type : nullptr;
+        in = in == nullptr ? nullptr : (in->isReference() ? in->referent() : in)->unqualified();
+        DataName member;
+        if ((st.node(callee).marks & syntax::Typename) == 0 || in == nullptr || !in->isStructOrUnion() || p_.dependentType(in) || !in->isComplete() ||
+            !dataMember(in, scoped->second.second, &member)) return nullptr;
+        const Type *const t = member.named;
+        return t != nullptr && t->isStructOrUnion() && t->isComplete() && t->enclosing() == in && t->nestedAccess() == Access::Public ? t : nullptr;
+    }
     const bool named = callee.valid() && ((st.node(callee).marks & syntax::DependentName) != 0 ||
                                           ((st.node(callee).marks & syntax::TypeDependent) != 0 && p_.resolutions_.count(callee.v) == 0));
     const auto r = callee.valid() && !named && st.node(callee).kind == syntax::Kind::Name ? p_.resolutions_.find(callee.v) : p_.resolutions_.end();
@@ -6591,7 +6601,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 }
                 if (nondependentCall(id).empty()) continue;
                 if (ownMemberTemplates(id) != nullptr) { requests->push_back(id); continue; }
-                if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) { scoped.push_back(id.v); continue; }
+                if (callee.valid() && p_.scopedCallees_.count(callee.v) != 0) {
+                    std::string no;     // a scope's nested class called is a temporary of it, no static call
+                    if (memberTypeCalled(callee, s) == nullptr || !memberTypeTemporary(id, s, *calls, &chosen, &no)) { scoped.push_back(id.v); continue; }
+                    if (!no.empty()) return no + "; its callee " + calleeShape(id, s);
+                    if (chosen != static_cast<std::size_t>(-1)) (*calls)[id.v] = (*calls)[callee.v] = chosen;
+                    continue;
+                }
                 if (functorCallee(callee, s)) {
                     if (overScopedCall(id)) { functors.push_back(id.v); continue; }
                     const Type *full = nullptr;
