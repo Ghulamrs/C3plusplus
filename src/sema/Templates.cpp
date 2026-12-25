@@ -6344,6 +6344,26 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         return p_.syntaxTree_.node(at).kind == Kind::Member && p_.syntaxTree_.text(at).compare(0, 1, ".") == 0 && resultOf(at).valid();
     };
     const bool classBound = classBoundIn(s.to);
+    // cx-m87ba: `*a` of a class iterator by name, what its operator* (boundUnary's pick) returns; null for any other operand.
+    const auto starGives = [&](syntax::NodeId at) -> const Type * {
+        while (p_.syntaxTree_.node(at).kind == Kind::Paren && p_.syntaxTree_.node(at).count == 1) at = p_.syntaxTree_.child(at, 0);
+        if (p_.syntaxTree_.node(at).kind != Kind::Unary || p_.syntaxTree_.node(at).count != 1 || p_.syntaxTree_.text(at) != "*" ||
+            !classDeref(at, s) || !boundObject(p_.syntaxTree_.child(at, 0), s, classBound))
+            return nullptr;
+        std::map<std::uint32_t, std::size_t> picked;
+        std::map<std::uint32_t, const Type *> pickedMembers;
+        if (!boundUnary(at, s, classBound, &picked, &pickedMembers).empty() || picked.count(at.v) == 0) return nullptr;
+        return p_.lookup_.functions_[picked[at.v]].returns;
+    };
+    const auto starScalar = [&](syntax::NodeId at) {     // `*a == v`, `s + *a`: a built-in operator's operand, a scalar's lvalue
+        const Type *g = starGives(at);
+        return g != nullptr && g->isReference() && !g->isRValueReference() && g->referent()->isScalar() && !g->referent()->isMemberPointer();
+    };
+    const auto starClass = [&](syntax::NodeId at) -> const Type * {     // `*a == v` over a class: operator*'s lvalue, the operator's operand
+        const Type *g = starGives(at);
+        return g != nullptr && g->isReference() && !g->isRValueReference() && g->referent()->unqualified()->isStructOrUnion() &&
+               g->referent()->unqualified()->isComplete() ? g->referent() : nullptr;
+    };
     // Pass 1 the shapes the slice covers; pass 2 what the read records apart from any replay, refused at parse time (m82g).
     std::set<std::uint32_t> argsFirst;     // R5-c step 14: pass 1 takes a call after its arguments, before its callee
     std::unordered_map<std::uint32_t, syntax::NodeId> up;     // each node's parent, set as the walk pushes it
@@ -6417,7 +6437,13 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             (n.kind == Kind::Unary && p_.syntaxTree_.text(id) != "&");
             const bool ofResult = n.kind == Kind::Binary && n.count == 2 &&
                                   (resultMember(p_.syntaxTree_.child(id, 0)) || resultMember(p_.syntaxTree_.child(id, 1)));     // asked after the walk
-            const bool named = n.kind == Kind::Binary && n.count == 2 && !ofResult && (boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
+            // cx-m87ba: `*a == v`, a's operator* giving a class's lvalue - boundOperator's operand by operandTypes_, erased below
+            const Type *const starLeft = n.kind == Kind::Binary && n.count == 2 && !ofResult ? starClass(p_.syntaxTree_.child(id, 0)) : nullptr;
+            const Type *const starRight = n.kind == Kind::Binary && n.count == 2 && !ofResult ? starClass(p_.syntaxTree_.child(id, 1)) : nullptr;
+            if (starLeft != nullptr) operandTypes_[p_.syntaxTree_.child(id, 0).v] = starLeft;
+            if (starRight != nullptr) operandTypes_[p_.syntaxTree_.child(id, 1).v] = starRight;
+            const bool named = n.kind == Kind::Binary && n.count == 2 && !ofResult && (starLeft != nullptr || starRight != nullptr ||
+                                                                          boundObject(p_.syntaxTree_.child(id, 0), s, classBound) ||
                                                                           boundObject(p_.syntaxTree_.child(id, 1), s, classBound) ||
                                                                           memberOperand(p_.syntaxTree_.child(id, 0), s) != nullptr ||
                                                                           memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr);
@@ -6446,7 +6472,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                             : negated ? notConverted(id, s)     // m8r5k37: `!a` by a's conversion function
                             : n.kind == Kind::Return && n.count == 1 ? (own.empty() && given == bodyReturns_ ? std::string()
                                                                        : boundReturn(p_.syntaxTree_.child(id, 0), s, classBound, id)) : std::string("-");
-            for (std::uint32_t c = 0; through && c < 2; c++) operandTypes_.erase(p_.syntaxTree_.child(id, c).v);
+            const bool starred = (starLeft != nullptr || starRight != nullptr) && why != DeducedCall;     // requestCall reads them
+            for (std::uint32_t c = 0; (through || starred) && c < 2; c++) operandTypes_.erase(p_.syntaxTree_.child(id, c).v);
             // `last = e.second`: the member boundAssign took is reached, never copied but by that assignment.
             if (n.kind == Kind::Assign && !compound && n.count == 2 && why.empty() && memberOperand(p_.syntaxTree_.child(id, 1), s) != nullptr) {
                 assigned.push_back(p_.syntaxTree_.child(id, 0).v), assigned.push_back(p_.syntaxTree_.child(id, 1).v);
@@ -6475,7 +6502,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             }
             if ((deref || pair || compound || negated) && !why.empty()) return "an operator, an assignment or a return over a class's object; " + why;     // their own
             for (std::uint32_t c = 0; op && !why.empty() && c < n.count; c++)
-                if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) ||
+                if (n.kind == Kind::Binary && n.count == 2 && why == "-" && starScalar(p_.syntaxTree_.child(id, c))) continue;
+                else if (boundObject(p_.syntaxTree_.child(id, c), s, classBound) ||
                     (classDeref(p_.syntaxTree_.child(id, c), s) && !scalarElement(p_.syntaxTree_.child(id, c), s, *calls)))
                     return "an operator, an assignment or a return over a class's object; " + operatorShape(id, p_.syntaxTree_.child(id, c), s);
             const std::unordered_map<std::uint32_t, const Type *>::const_iterator v =
