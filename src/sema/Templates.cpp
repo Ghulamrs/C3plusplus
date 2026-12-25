@@ -1176,6 +1176,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
     std::map<std::uint32_t, const Type *> *const outerPlains = plainsHeld_;
     arrowsHeld_ = &made.arrows, enumeratorsHeld_ = &made.enumerators, plainsHeld_ = &made.plains;
+    std::map<std::uint32_t, Type::StaticMember> *const outerStatics = staticsHeld_;
+    staticsHeld_ = &made.statics;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const Type *const outerNested = bodyNested_;     // a function's body is no nested class's member
@@ -1187,7 +1189,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnFrames_ = outerFrames, bodyOpen_ = static_cast<std::size_t>(-1);
     convertsHeld_ = outerConverts, returnsConverted_ = outerReturned, arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
-    needing_ = outerNeeding;
+    needing_ = outerNeeding, staticsHeld_ = outerStatics;
     if (!shape.empty()) return *why = "replayed: " + shape, false;
     const std::string inPlace = inPlaceReturns(read->second, made.s, &made, bodyAt);     // m8r5e74: make_pair's `return pair<T1, T2>(a, b);`
     if (!inPlace.empty()) return *why = "replayed: " + inPlace, false;
@@ -1207,7 +1209,9 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     if (!placed.empty()) return *why = "replayed: " + placed, false;
     needing_ = &needing, returnsConverted_ = &made.converts, enumeratorsHeld_ = &made.enumerators;     // a held temporary's arguments need their classes as the walk's did
     plainsHeld_ = &made.plains;
+    staticsHeld_ = &made.statics;
     const std::string cast = castsAfter(made.s, &made.calls, &made.members, casts);
+    staticsHeld_ = outerStatics;
     needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!cast.empty()) return *why = "replayed: " + cast, false;
     const std::string results = resultsTaken(read->second, requests, made, made.s);
@@ -3295,6 +3299,8 @@ void Templates::madeUses(const std::string &symbol) {
     const Bound &b = bound_.at(symbol);
     callsUsed(b.read, b.calls);
     for (const std::pair<const std::uint32_t, std::size_t> &a : b.addresses) p_.noteUsed(a.second);
+    for (const std::pair<const std::uint32_t, Type::StaticMember> &m : b.statics)     // [temp.inst]/3: defined where it is named
+        if (!m.second.folded) p_.usedStaticMembers_.insert(m.second.symbol);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &c : b.converts) p_.noteUsed(c.second.first);
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &a : b.arrows) p_.noteUsed(a.second.first);
     for (const std::pair<const std::uint32_t, RangeMade> &r : b.ranges) p_.noteUsed(r.second.begin), p_.noteUsed(r.second.end);
@@ -7061,6 +7067,15 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                        ? in->unqualified()->findStaticMember(scope->second.second) : nullptr;
         if (named == Parser::PendingBody::npos() && sm != nullptr && sm->folded && sm->type != nullptr && sm->type->isInteger()) {     // `R::num`: its class's folded constant
             (*enumeratorsHeld_)[id.v] = std::make_pair(sm->value, sm->type->unqualified());
+            continue;
+        }
+        // cx-m87ar: `T::s`, the bound class's own public static object of a scalar, named where it is evaluated: the made class's
+        bool object = named == Parser::PendingBody::npos() && sm != nullptr && !sm->folded && staticsHeld_ != nullptr && sm->access == Access::Public &&
+                      !sm->isThreadLocal && !sm->isVolatile && sm->type != nullptr && !sm->type->isReference() && !sm->type->isConst() && sm->type->isScalar();
+        for (std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(id.v); object && u != up.end(); u = up.find(u->second.v))
+            object = p_.syntaxTree_.node(u->second).kind != Kind::Sizeof;
+        if (object) {
+            (*staticsHeld_)[id.v] = *sm;
             continue;
         }
         if (named != Parser::PendingBody::npos()) {
@@ -15090,6 +15105,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     std::map<std::uint32_t, std::pair<long long, const Type *> > *const outerEnumerators = enumeratorsHeld_;
     std::map<std::uint32_t, const Type *> *const outerPlains = plainsHeld_;
     returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators, plainsHeld_ = &made->plains;
+    std::map<std::uint32_t, Type::StaticMember> *const outerStatics = staticsHeld_;
+    staticsHeld_ = &made->statics;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const Type *const ownClass = p_.lookup_.findTypedef(body.tag), *const outerNested = bodyNested_;     // a nested class's member: its own made class
@@ -15101,7 +15118,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);
     castsHeld_ = outerCasts, passedHeld_ = outerPassed, returnFrames_ = outerFrames, needing_ = outerNeeding,
     returnsConverted_ = outerReturned;
-    arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
+    arrowsHeld_ = outerArrows, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains, staticsHeld_ = outerStatics;
     if (!shape.empty()) return "replayed: " + shape;
     const std::string ranged = rangesMade(read->second, s, made);
     if (!ranged.empty()) return "replayed: " + ranged;
@@ -15141,7 +15158,9 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     returnsConverted_ = outerReturned;
     if (!placed.empty()) return "replayed: " + placed;
     needing_ = &needing, returnsConverted_ = &made->converts, enumeratorsHeld_ = &made->enumerators, plainsHeld_ = &made->plains;
+    staticsHeld_ = &made->statics;
     const std::string cast = castsAfter(s, &made->calls, &made->members, casts);
+    staticsHeld_ = outerStatics;
     needing_ = outerNeeding, returnsConverted_ = outerReturned, enumeratorsHeld_ = outerEnumerators, plainsHeld_ = outerPlains;
     if (!cast.empty()) return "replayed: " + cast;
     const std::string results = resultsTaken(read->second, requests, *made, s);

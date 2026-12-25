@@ -265,6 +265,12 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
         out.what = Resolution::Enumerator, out.type = TypeTable::id(e->second.second), out.value = e->second.first;
         return out;
     }
+    const auto sm = p_.tmpl_.bound_.at(binding_).statics.find(id.v);     // cx-m87ar: `T::s`, which the read left with no record
+    const auto in = p_.scopedStatics_.find(id.v);
+    if (sm != p_.tmpl_.bound_.at(binding_).statics.end() && in != p_.scopedStatics_.end() && p_.resolutions_.count(id.v) == 0) {
+        const auto owner = p_.tmpl_.substitute(p_.tmpl_.bound_.at(binding_).s, in->second.first);     // the replay's: the class named
+        return copied(Parser::resolvedAs(Parser::Resolved::StaticMember, sm->second.type, sm->second.symbol, -1, 0, owner.type != nullptr ? owner.type->unqualified() : nullptr));
+    }
     const auto &plains = p_.tmpl_.bound_.at(binding_).plains;
     const auto plain = plains.find(id.v);
     if (plain != plains.end() && p_.syntaxTree_.node(id).kind != syntax::Kind::Var) {     // R5: `__sort_less<T>()`, the parser's plain temporary - its callee the class's name
@@ -956,6 +962,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const auto &e = p.tmpl_.bound_.at(binding).enumerators.at(id);
         return n.resolved != 0 && tree.resolution(t).what == Resolution::Enumerator && tree.resolution(t).value == e.first &&
                tree.resolution(t).type == TypeTable::id(e.second) ? std::string() : "the enumerator the instantiation named";
+    }
+    if (!binding.empty() && pr == p.resolutions_.end() && p.tmpl_.bound_.at(binding).statics.count(id) != 0) {     // cx-m87ar: `T::s`, boundCall's
+        const Type::StaticMember &sm = p.tmpl_.bound_.at(binding).statics.at(id);
+        return n.resolved != 0 && tree.resolution(t).what == Resolution::StaticMember && tree.resolution(t).symbol == sm.symbol &&
+               p.types_.type(tree.resolution(t).type) == sm.type && tree.resolution(t).serial == -1 ? std::string() : "the static member the instantiation named";
     }
     if (!binding.empty() && p.tmpl_.bound_.at(binding).plains.count(id) != 0) {     // `__sort_less<T>()`: memberTypeTemporary's plain temporary
         const syntax::Kind k = p.syntaxTree_.node(n.syntax).kind;     // a Cast's: `C(c)` copied by its bytes, as boundCall records it
