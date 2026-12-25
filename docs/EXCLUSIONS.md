@@ -117,7 +117,7 @@ other row below is refused as written.
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:523` |
 | `template <template <class> typename C>`, `typename` after a template template parameter's list | C++17 | `src/parser/ParserTemplate.cpp:52` |
-| `static_assert` with no message | C++17 | `src/parser/ParserConst.cpp:382` |
+| `static_assert` with no message | C++17 | `src/parser/ParserConst.cpp:384` |
 | `namespace N::M { }` | C++17 | `src/parser/ParserTopLevel.cpp:89` |
 | an inline variable | C++17 | `src/parser/ParserTopLevel.cpp:292` |
 
@@ -386,7 +386,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   complete object's constructor or destructor builds or destroys those, outside the one the handler
   covers, where [except.handle]/14 wants them destroyed before the handler. `src/parser/ParserTopLevel.cpp:1117`
 - **a pack expansion in a dynamic exception specification**, `throw(Ts...)` - the list is read
-  as types written out. `src/parser/ParserConst.cpp:437`
+  as types written out. `src/parser/ParserConst.cpp:439`
 - **a `throw(...)` list on a constructor or destructor of a class with a virtual base** - the
   filter would have to cover what the complete object's constructor builds outside this one, as
   a function try block's handlers would. `src/parser/ParserTopLevel.cpp:1126`

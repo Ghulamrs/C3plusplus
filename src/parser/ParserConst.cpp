@@ -198,7 +198,9 @@ bool Parser::befriendTemplate(const std::string &owner, const Type *type) {
         if (j == k || (angles == 0 && t.is(","))) {
             std::size_t e = item;
             while (e < j && !tokens_[e].is("=")) e++;
-            names.push_back(e > item + 1 && tokens_[e - 1].kind == TokenKind::Ident ? tokens_[e - 1].text : std::string());
+            std::string own;
+            if (e > item + 1 && tokens_[e - 1].kind == TokenKind::Ident) own = tokens_[e - 1].text;
+            names.push_back(own);
             item = j + 1;
             continue;
         }
