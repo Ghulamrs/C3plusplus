@@ -662,6 +662,30 @@ const Type *Parser::functionDesignated(const Expr &e) const {
     return nullptr;
 }
 
+// [temp.inst]/13: a default names the parameters of the templates it was written in - `C c = C()` - so they are bound
+// as the callee's own specialization has them: the classes around it, the outermost first, then the function.
+void Parser::bindCalleeParams(const Signature &f, std::vector<Shadow> *undo) {
+    if (!f.owner.empty()) bindClassParams(lookup_.findTypedef(f.owner), undo);
+    for (std::size_t i = 0; f.fromTemplate && i < tmpl_.specializations_.size(); i++) {
+        const sema::Specialization &made = tmpl_.specializations_[i];
+        if (made.isClass || made.explicitly || made.symbol != f.symbol) continue;
+        tmpl_.bindTemplateParameters(made.params, made.binding, made.values, made.packs, undo);
+        return;
+    }
+}
+
+void Parser::bindClassParams(const Type *cls, std::vector<Shadow> *undo) {
+    if (cls == nullptr) return;
+    bindClassParams(cls->unqualified()->enclosing(), undo);
+    const std::string tag = cls->unqualified()->tag();
+    for (std::size_t i = 0; i < tmpl_.specializations_.size(); i++) {
+        const sema::Specialization &made = tmpl_.specializations_[i];
+        if (!made.isClass || made.explicitly || made.key != tag) continue;
+        tmpl_.bindTemplateParameters(made.params, made.binding, made.values, made.packs, undo);
+        return;
+    }
+}
+
 // **Each default is read again, here, at the call that left it out** -
 // [dcl.fct.default]/9 evaluates it afresh every time. The caller's locals are put
 // aside, the declaration's scope being what it is read in and not the call's.
@@ -700,6 +724,8 @@ void Parser::applyDefaults(Signature f, std::vector<ExprPtr> &args,
     if (!f.owner.empty()) {
         if (const Type *owner = lookup_.findTypedef(f.owner)) currentClass_ = owner;
     }
+    BoundParams bound(this);
+    bindCalleeParams(f, &bound.undo);
     std::vector<syntax::NodeId> made;
     for (std::size_t i = args.size(); i < f.params.size(); i++) {
         if (i >= it->second.size() || it->second[i] == 0)

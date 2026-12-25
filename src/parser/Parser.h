@@ -1743,6 +1743,8 @@ private:
             if (lookup_.functions_[(*set)[i]].isStaticMember) return true;
         return false;
     }
+    void nearestDeclaring(const Type *cls, const std::string &name, std::vector<const Type *> *out) const;
+    std::string inheritedStaticKey(const Type *cls, const std::string &name, std::size_t pos) const;
     void declareStaticMember(const std::string &cls, Type *owner,
                              const Declared &d, Access access, bool volatileWritten,
                              bool threadLocal, bool isConstexpr = false, const long long *folded = nullptr, bool unread = false,
@@ -2162,6 +2164,7 @@ private:
     };
     bool localHidesType() const;
     std::size_t temporaryCallEnd() const;
+    bool declaratorFits(std::size_t &k, std::size_t end) const;
     bool atTemporaryMemberAccess() const;
     void enterScope();
     void leaveScope();
@@ -2518,6 +2521,8 @@ private:
     // exactly what can grow `lookup_.functions_` under a caller still holding a reference.
     void applyDefaults(Signature f, std::vector<ExprPtr> &args,
                        std::size_t pos);
+    void bindCalleeParams(const Signature &f, std::vector<Shadow> *undo);
+    void bindClassParams(const Type *cls, std::vector<Shadow> *undo);
     void blockFunctionDeclaration(const Declared &d);
 
     ExprPtr finishCall(const std::string &name, const std::string &symbol,
