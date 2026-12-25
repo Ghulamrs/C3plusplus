@@ -26,6 +26,7 @@ g3-de932c6b-1 | at -O2 only: the same functions, optimized apart - map's and set
 g3-de932c6b-min-1 | older than R5: refused in the default mode only
 library-cppparse-pieces | at -O2 only: the same functions, optimized apart
 template-id-qualified-and-deduced | at -O2 only: the same functions, optimized apart - a member template's trial goes through the SFINAE door (2ec7f81a), so its body is emitted after main and the inliner takes the functions in another order
+template-subst-throw-scalar | for Windows only: the same lines in another order - checked<T>'s ThrowInfo records (int, double, char, bool) are finished as the made body's walk meets its throws, the replay's as the source writes them
 template-subst-valueinit-class | discard<Tracked>, `T();`: the same calls in the same order; the replay lays one slot more and an unwind table with no landing pad in it, the made body neither, as clang
 template-subst-data-constants | the numbers of the string labels alone: the replay reads its literals again and numbers the copies, a made body names the read's
 template-subst-variadic-by-argument | the numbers of the string labels alone: the replay reads its literals again and numbers the copies, a made body names the read's
