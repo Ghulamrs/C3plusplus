@@ -2491,12 +2491,32 @@ const Type *Parser::readTrailingReturn(std::size_t paramsOpen) {
     const std::size_t arrow = peek().pos;
     expect("->");
     const std::size_t typeAt = at_;
+    std::vector<std::pair<std::string, PackBinding> > heldPacks;
     if (paramsOpen != 0) {
         enterScope();
         at_ = paramsOpen + 1;
         int index = 0;
         while (!consume(")")) {
             if (consume("...")) continue;
+            // `A &&... a`: a parameter for each member, each after the one before; a pattern's stands for itself, and an
+            // operand naming it is refused by name (depPrimary).
+            std::vector<const Type *> members;
+            std::vector<std::string> names;
+            if (packParameter(&members, &names)) {
+                for (std::size_t k = 0; k < members.size(); k++, index++) {
+                    if (members[k]->kind() == Kind::PackExpansion) {
+                        const auto had = packs_.find(names[k]);
+                        heldPacks.push_back(std::make_pair(names[k], had != packs_.end() ? had->second : PackBinding()));
+                        packs_[names[k]].types.assign(1, members[k]->pointee());
+                        continue;
+                    }
+                    locals_.push_back(Local{ names[k], 0, members[k], false, std::string() });
+                    locals_.back().isParameter = true;
+                    locals_.back().trailingParam = index;
+                }
+                consume(",");
+                continue;
+            }
             StorageClass psc;
             const Type *pt = specifiers(&psc);
             Declared pd = declarator(pt, true);
@@ -2523,6 +2543,10 @@ const Type *Parser::readTrailingReturn(std::size_t paramsOpen) {
         scopeStarts_.pop_back();
         scopeIds_.pop_back();
         closeBlockFunctions();
+        for (std::size_t i = heldPacks.size(); i-- > 0; ) {
+            if (heldPacks[i].second.types.empty()) packs_.erase(heldPacks[i].first);
+            else packs_[heldPacks[i].first] = heldPacks[i].second;
+        }
     }
     if (tmpl_.mentionsDeduced(returns))
         src_.fail(arrow, "a trailing return type cannot itself be deduced - 'auto' there "
