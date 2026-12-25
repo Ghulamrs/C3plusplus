@@ -12165,12 +12165,17 @@ bool Templates::deduceTemplateArguments(const TemplateDecl &decl,
 
     binding->assign(decl.params.size(), nullptr);
     for (std::size_t i = 0; i < explicitCount; i++) (*binding)[i] = written[i];
-    for (std::size_t i = 0; i < deduceFrom; i++)
+    for (std::size_t i = 0; i < deduceFrom; i++) {
+        // [temp.arg.explicit]/6: `const std::string &` names no parameter, so its argument converts as any call's does.
+        const Type *whole = fn->params()[i];
+        while (whole->isReference() || whole->isPointer()) whole = (whole->isReference() ? whole->referent() : whole->pointee())->unqualified();
+        if (whole->unqualified()->isSpecialization() && !p_.dependentType(whole)) continue;
         if (!deduceFromArgument(fn->params()[i], argTypes[i], binding, values, why, packs)) {
             *why = "'" + decl.params[i < decl.params.size() ? i : 0].name +
                    "' cannot be worked out from this call: " + *why;
             return false;
         }
+    }
     if (hasPack) {
         std::vector<const Type *> members;
         // Each member deduced as one parameter of the expansion's shape would be: `A &&...` forwards.

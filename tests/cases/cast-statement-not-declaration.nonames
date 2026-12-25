@@ -1,0 +1,2 @@
+x86_64-linux  the inline C1/D1 forms cxx1 defines beside C2/D2, which clang's -O0 calls straight: emission, not spelling; no clang name missing; and the file-local 'made' (cx-m87bl, clang on the Mac over include/, 2026-12-26)
+x86_64-windows  the file-local 'made' alone, which clang names in no label: no clang name missing (cx-m87bl, clang on the Mac over include/, 2026-12-26)

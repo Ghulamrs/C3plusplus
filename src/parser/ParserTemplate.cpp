@@ -2498,7 +2498,11 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
     // A copy, since applyDefaults and completeCall read it while the arguments
     // can grow lookup_.functions_ out from under a reference.
     const Signature chosen = *sig;
-    applyDefaults(chosen, callArgs, pos);
+    if (callArgs.size() < chosen.params.size()) {     // a default may name the template's own parameters ([temp.inst]/13)
+        BoundParams bound(this);
+        tmpl_.bindTemplateParameters(mt.params, binding, values, packs, &bound.undo);
+        applyDefaults(chosen, callArgs, pos);
+    }
 
     // A static member template takes no `this`; an object it was named through is still evaluated.
     if (chosen.isStaticMember) {
@@ -2563,7 +2567,12 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
     if (cls->isSpecialization() && member == cls->templateName())
         src_.fail(mpos, "'" + cls->describe() + "::" + member + "' names the constructor, "
                         "not a type - write '" + member + "(...)'");
-    const std::string key = cls->tag() + "::" + member;
+    std::string key = cls->tag() + "::" + member;
+    // A static member function a base declares ([class.qual]/1); in a read of a dependent class, the binding's to find.
+    if (cls->isStructOrUnion() && !(patternBody_ && dependentType(cls))) {
+        const std::string inherited = inheritedStaticKey(cls, member, mpos);
+        if (!inherited.empty()) key = inherited;
+    }
     // **`C<int>::T(3)` and `C<int>::Nested(1)`** - a member type, cast to or built as a temporary.
     if (peek().is("(") && lookup_.overloadsOf(key) == nullptr)
         if (const Type *named = lookup_.lookupInClass(cls, member)) {

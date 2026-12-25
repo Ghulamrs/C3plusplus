@@ -5628,7 +5628,9 @@ Lowering::Val Lowering::binary(const std::string &op, sema::TypedId l, sema::Typ
     const bool equality = op == "==" || op == "!=";
     Val a = equality && memberFunctionAgainstNull(l, r) ? codeWord(l) : expr(l);
     Val b = equality && memberFunctionAgainstNull(r, l) ? codeWord(r) : expr(r);
-    // A pointer against the literal 0: the null pointer constant takes the pointer's type ([expr.eq]/2).
+    // A pointer against the literal 0: the null pointer constant takes the pointer's type ([expr.eq]/2). In `p + 0` and
+    // `p - 0` the 0 is an integer ([expr.add]/1).
+    if (op == "+" || op == "-") return arithmetic(op, a, b);
     if (T(a.type).isPointer() && isNullConstant(r)) b = Val(result(add(Op::Null, a.type, std::vector<ValueId>())), a.type);
     else if (T(b.type).isPointer() && isNullConstant(l)) a = Val(result(add(Op::Null, b.type, std::vector<ValueId>())), b.type);
     else if (T(a.type).isNullPtr() && isNullConstant(r)) b = Val(result(add(Op::Null, a.type, std::vector<ValueId>())), a.type);

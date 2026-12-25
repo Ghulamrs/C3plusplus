@@ -1,0 +1,3 @@
+x86_64-linux  firstOf's pack over a string literal: 'const A &...' deduces A as 'const char[2]' where clang has 'char[2]', as on the base 7a282748 (tests/open/names-register.txt, 10); std::forward, a builtin to clang (cx-m87bl, clang on the Mac over include/, 2026-12-26)
+x86_64-windows  the same (cx-m87bl, clang on the Mac over include/, 2026-12-26)
+arm64-darwin  the same (cx-m87bl, clang on the Mac over include/, 2026-12-26)

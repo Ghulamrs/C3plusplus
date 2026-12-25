@@ -1,0 +1,22 @@
+log 5
+end 5
+log 8
+end 8
+log -4
+end -4
+log 4
+more 2
+end 4
+log 4
+end 4
+made 1
+log 4
+end 4
+log 6
+end 6
+log 4
+end 4
+log 8
+end 8
+run
+3 3 2 3 4 5

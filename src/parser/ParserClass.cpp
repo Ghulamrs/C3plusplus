@@ -2794,6 +2794,8 @@ bool Parser::memberDefault(const Type *type, const Member &m, std::vector<Init> 
         ~Restore() { p->at_ = at; p->locals_.swap(locals); p->currentClass_ = cls; p->namespaceStack_ = ns; }
     } restore{ this, resume, outer, outerClass, namespaceStack_ };
     namespaceStack_ = lookup_.classNamespacePath(type);
+    BoundParams bound(this);
+    bindClassParams(type, &bound.undo);
     at_ = it->second;
     kept.clear();
     const std::size_t mark = syntaxTree_.size(), lo = peek().pos;
@@ -2848,6 +2850,8 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
         ~RestoreNamespace() { stack = saved; }
     } restoreNamespace{ namespaceStack_, namespaceStack_ };
     namespaceStack_ = lookup_.classNamespacePath(type);
+    BoundParams bound(this);     // `T t = T(3);` in a class template: T as this specialization has it
+    bindClassParams(type, &bound.undo);
     at_ = it->second;
 
     // `{v}` on a scalar: the value, which may not narrow - [dcl.init.list]/7.

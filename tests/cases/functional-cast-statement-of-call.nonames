@@ -1,0 +1,2 @@
+x86_64-linux  the file-local 'made', whose definition clang spells as a local label's: no clang name missing (cx-m87bl, clang on the Mac over include/, 2026-12-26)
+x86_64-windows  the file-local 'made' alone: no clang name missing (cx-m87bl, clang on the Mac over include/, 2026-12-26)
