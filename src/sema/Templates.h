@@ -526,6 +526,7 @@ public:
     std::vector<std::uint32_t> *castsHeld_ = nullptr;     // R5-h step 30: `(T *)f(n)` held until f is chosen (R5-e: `T(f(n))` too)
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *arrowsHeld_ = nullptr;     // the function door's Bound::arrows
     std::map<std::uint32_t, std::pair<long long, const Type *> > *enumeratorsHeld_ = nullptr;     // and its Bound::enumerators
+    std::map<std::uint32_t, Type::StaticMember> *staticsHeld_ = nullptr;     // cx-m87ar: and its Bound::statics, for `T::s`
     std::map<std::uint32_t, const Type *> *plainsHeld_ = nullptr;     // and its Bound::plains
     Copies *initsHeld_ = nullptr;     // and its Bound::inits
     static bool itself(const std::pair<std::size_t, const Type *> &i) { return i.first == static_cast<std::size_t>(-1); }     // no constructor: elided
