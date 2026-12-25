@@ -8627,6 +8627,12 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     kept.second.clear();
                     for (std::size_t f = layer.sizes.functions; f < p_.lookup_.functions_.size(); f++)
                         if (p_.lookup_.functions_[f].owner == readTag) kept.second.push_back(p_.lookup_.functions_[f]);
+                    const std::map<std::string, std::vector<std::string> >::const_iterator friends = p_.friends_.find(readTag);
+                    std::vector<Signature> granted;
+                    for (std::size_t q = 0; friends != p_.friends_.end() && q < friends->second.size(); q++)
+                        for (std::size_t i = p_.lookup_.functions_.size(); i-- > 0; )
+                            if (p_.lookup_.functions_[i].symbol == friends->second[q]) { granted.push_back(p_.lookup_.functions_[i]); break; }
+                    readFriends_[key].swap(granted);
                     std::vector<std::pair<Parser::PendingBody, std::string> > &held = readBodies_[key];
                     held.clear();
                     for (const Parser::PendingBody &b : bodies)
@@ -13762,7 +13768,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             const Type *e = substitute(*s, t).type;
             while (e->isPointer() || e->isReference() || e->isArray()) e = e->isReference() ? e->referent() : e->pointee();
             e = e->unqualified();
-            if (ownNested(start, e) || (e->isEnumeration() && ownEnum(e))) continue;     // cx-m87k: `iterator begin()`, declared ahead
+            if (ownNested(start, e) || namedOwn(start, e) || (e->isEnumeration() && ownEnum(e))) continue;     // cx-m87k: `iterator begin()`, declared ahead
             // `X<$T0>::m` whose X<U> the program had not declared: X<U> wanted first, the member found once it is made.
             std::string name;
             std::vector<TemplateArg> args;
@@ -14023,6 +14029,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     type->setPrimaryBase(p_.target_.microsoftNames() ? nullptr : table);         // and Itanium's primary base
     p_.lookup_.declareTypeName(p_.tagKey(kind == Kind::Union ? "union" : "struct", tag), type);
     declareAhead(start, tag, type);
+    friendsFromRead(start, tag);
     Substituted own = s;     // a pointer to the class itself, or a typedef of it, is one to the class being made
     readStands(start, type, &own);
     for (const std::pair<std::string, const Type *> &td : readTypedefs_.at(start))     // step (2): as the replay declares them
@@ -14916,6 +14923,45 @@ const std::vector<MemberRecord> &Templates::orderOf(std::size_t start) const {
     return o == readOrder_.end() ? none : o->second;
 }
 
+// cx-m87bf: whether each friend of the class read at `start` is an ordinary class or a function declared, not defined, whose type names
+// no parameter: the same one under every binding, so the made class gives the access the read recorded (classFromRead).
+bool Templates::friendsPlain(std::size_t start) const {
+    const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
+    const std::map<std::size_t, std::vector<std::pair<Parser::PendingBody, std::string> > >::const_iterator held = readBodies_.find(start);
+    if (own == readMembers_.end() || held == readBodies_.end()) return false;
+    for (const std::pair<Parser::PendingBody, std::string> &b : held->second) if (b.first.freeFunction) return false;
+    std::size_t written = 0;     // a friend template is recorded by neither list
+    for (const MemberRecord &r : orderOf(start)) written += r.kind == MemberRecord::Friend;
+    const std::map<std::string, std::vector<std::string> >::const_iterator c = p_.friendClasses_.find(own->second.first), f = p_.friends_.find(own->second.first);
+    const std::map<std::size_t, std::vector<Signature> >::const_iterator kept = readFriends_.find(start);
+    if ((c != p_.friendClasses_.end() ? c->second.size() : 0) + (f != p_.friends_.end() ? f->second.size() : 0) != written) return false;
+    for (std::size_t i = 0; c != p_.friendClasses_.end() && i < c->second.size(); i++) if (overParameters(c->second[i])) return false;
+    if (f != p_.friends_.end() && (kept == readFriends_.end() || kept->second.size() != f->second.size())) return false;
+    for (std::size_t i = 0; f != p_.friends_.end() && i < kept->second.size(); i++) {
+        const Signature &g = kept->second[i];
+        if (g.fromTemplate || g.isNoexcept || g.spec.written || overParameterTypes(g.returns)) return false;
+        for (const Type *q : g.params) if (overParameterTypes(q)) return false;
+    }
+    return true;
+}
+
+// Each friend of the class read at `start` the made class `tag`'s; a function no declaration has named yet is declared, as the replay declares it.
+void Templates::friendsFromRead(std::size_t start, const std::string &tag) {
+    const std::string &readTag = readMembers_.at(start).first;
+    if (p_.friendClasses_.count(readTag) != 0) p_.friendClasses_[tag] = p_.friendClasses_[readTag];
+    if (p_.friends_.count(readTag) == 0 || readFriends_.count(start) == 0) return;
+    p_.friends_[tag] = p_.friends_[readTag];
+    for (Signature f : readFriends_[start]) {
+        bool declared = false;
+        for (const Signature &g : p_.lookup_.functions_) declared = declared || g.symbol == f.symbol;
+        if (declared) continue;
+        f.used = f.defined = false;
+        p_.lookup_.functionIndex_[f.name].push_back(p_.lookup_.functions_.size());
+        p_.lookup_.functions_.push_back(f);
+        if (!f.cLinkage) p_.lookup_.aliasFunctionKey(f.name, p_.lookup_.functions_.size() - 1);
+    }
+}
+
 // What a class body declares at its own level beyond data members and member functions, by name, from the read's order record
 // (3R-a: each declaration in turn, as classBeyond's scan met them); empty when nothing.
 std::string Templates::beyondInOrder(std::size_t start) const {
@@ -14930,7 +14976,7 @@ std::string Templates::beyondInOrder(std::size_t start) const {
     const std::vector<std::pair<std::size_t, std::size_t> > nested = nestedByPath(start);
     for (const MemberRecord &r : order)     // a static_assert is classShape's: kept when its condition folds true under the values
         if (r.kind == MemberRecord::Using) return "replayed: a using-declaration";     // a member typedef or alias is the read's
-        else if (r.kind == MemberRecord::Friend) return "replayed: a friend";
+        else if (r.kind == MemberRecord::Friend && !friendsPlain(start)) return "replayed: a friend";
         else if (r.classKeyAt != static_cast<std::size_t>(-1) && !nestedAt(nested, r.classKeyAt)) return "replayed: a nested or elaborated class";
     return std::string();
 }
@@ -15545,6 +15591,17 @@ bool Templates::ownNested(std::size_t start, const Type *t) const {
     return false;
 }
 
+// cx-m87bf: `typename Queue<T>::Node` in Queue: a nested class of the class read at `start`, named through it.
+bool Templates::namedOwn(std::size_t start, const Type *t) const {
+    const std::map<std::size_t, const Type *>::const_iterator read = readClass_.find(start);
+    if (read == readClass_.end() || t->kind() != Kind::DependentMember || t->pointee()->unqualified() != read->second) return false;
+    for (const std::pair<std::size_t, std::size_t> &n : nestedByPath(start)) {
+        const std::map<std::size_t, const Type *>::const_iterator in = readClass_.find(n.first);
+        if (in != readClass_.end() && in->second->localName() == t->tag()) return true;
+    }
+    return false;
+}
+
 // cx-m87k: why a nested class of the read, or one nested in it, is not laid from the read under `s`, or empty: each data member a type
 // the binding carries whole, a pointer to a class of its own chain, or such a class by value. `outer`: readStands' of the classes around.
 std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const {
@@ -15565,7 +15622,7 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
             const Type *w = m.type->unqualified(), *t = substitute(s, m.type).type, *e = t;
             bool pointer = false, array = false;
             for (; w->isPointer() || (w->isArray() && w->length() > 0); w = w->pointee()->unqualified()) pointer = pointer || w->isPointer(), array = array || w->isArray();
-            const bool mine = std::find(within.from.begin(), within.from.end(), w) != within.from.end();
+            const bool mine = std::find(within.from.begin(), within.from.end(), w) != within.from.end() || (pointer && namedOwn(start, w));
             if (mine && (pointer || (!array && (ownNested(start, w) || ownNested(n.first, w) || w->isEnumeration())))) continue;
             while (e->isArray()) {
                 if (e->length() < 0) return "replayed: a nested class's data member of a bound the binding does not fold";
