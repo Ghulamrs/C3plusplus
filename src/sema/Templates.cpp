@@ -14260,7 +14260,9 @@ bool Templates::enumFromRecord(const MemberRecord &r, const Type *owner, const T
         put(prefix + e.first);
     }
     const Kind whole = rule.whole();
-    if (whole == Kind::Void) p_.src_.fail(r.start < p_.tokens_.size() ? p_.tokens_[r.start].pos : 0, "no integer type holds every enumerator of this enumeration, its least and its greatest, [dcl.enum]/6");
+    std::size_t at = 0;     // the first value written in it
+    while (at + 1 < r.listed.size() && r.listed[at].second == 0) at++;
+    if (whole == Kind::Void) p_.src_.fail(p_.syntaxTree_.node(syntax::NodeId(r.listed[at].second)).loc, "no integer type holds every enumerator of this enumeration, its least and its greatest, [dcl.enum]/6");
     if (whole != r.enumKind) enumApart_.insert(within->tag());
     if (r.enumTag.empty()) {
         for (std::size_t i = first; whole != Kind::Int && i < p_.lookup_.enums_.size(); i++) p_.lookup_.enums_[i].type = p_.types_.get(whole);
