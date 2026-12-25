@@ -3369,6 +3369,12 @@ std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
     return chosen;
 }
 
+// The loop each `delete[] p` of a made body calls, `__cxx1_vec_del_<class>`: made before the body, as the replay's stands.
+void Templates::vectorLoopsMade(const Bound &b) {
+    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
+        if (!d->second.vectorLoop.empty()) p_.vectorDestructor(d->second.made->unqualified(), p_.syntaxTree_.node(syntax::NodeId(d->first)).loc);
+}
+
 void Templates::madeUses(const std::string &symbol) {
     const Bound &b = bound_.at(symbol);
     callsUsed(symbol, b.read, b.calls);
@@ -4747,7 +4753,12 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::
     // cx-m87bb: `delete[] p` of a complete class with no destructor and no operator delete[] of its own frees as a scalar's array
     const bool freed = u != nullptr && n.kind == syntax::Kind::Delete && f.array && u->isStructOrUnion() && u->isComplete() && !u->hasDestructor() &&
                        p_.destructorOf(u) == nullptr && !u->hasVirtualBase() && p_.classAllocator(u, "operatordelete[]") == nullptr;
-    if (m == nullptr || p_.dependentType(m) || (!u->isScalar() && !bare && !freed) || !f.why.empty() || f.symbol.empty() || f.nothrow ||
+    const Type *unset = nullptr;
+    // cx-m87bj: `new T[n]` of a class nothing builds or destroys, no operator new[] of its own: a scalar array's allocation, no cookie
+    const bool plain = u != nullptr && n.kind == syntax::Kind::New && f.array && f.init == 0 && !placed && f.userArgs == 0 && u->isStructOrUnion() &&
+                       u->isComplete() && !u->hasDestructor() && p_.destructorOf(u) == nullptr && !u->hasVptr() && !u->hasVirtualBase() &&
+                       !p_.hasConstructors(u->tag()) && p_.classAllocator(u, "operatornew[]") == nullptr && p_.unsetWithin(u, &unset) == nullptr;
+    if (m == nullptr || p_.dependentType(m) || (!u->isScalar() && !bare && !freed && !plain) || !f.why.empty() || f.symbol.empty() || f.nothrow ||
         (f.userArgs != 0 && !placed) || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
         return false;
     const std::uint32_t parts = n.kind == syntax::Kind::Delete ? 1u : (placed ? 1u : 0u) + (f.array ? 1u : 0u) + (f.init >= 2 ? 1u : 0u);
@@ -5126,15 +5137,23 @@ const Type *Templates::addressUnder(syntax::NodeId id, const Substituted &s) con
 bool Templates::boundDelete(syntax::NodeId id, const Substituted &s, std::map<std::uint32_t, Deleted> *deletes) {
     const std::unordered_map<std::uint32_t, Parser::NewFacts>::const_iterator i = p_.newFacts_.find(id.v);
     if (p_.syntaxTree_.node(id).kind != syntax::Kind::Delete || p_.syntaxTree_.node(id).count != 1 || i == p_.newFacts_.end() ||
-        i->second.made == nullptr || !i->second.why.empty() || i->second.array || i->second.symbol.empty())
+        i->second.made == nullptr || !i->second.why.empty() || i->second.symbol.empty())
         return false;     // a read that typed its class already is made from the same facts, its own
     Deleted f;
     const Substitution m = readId(i->second.made->unqualified(), nullptr, nullptr) ? need(s, i->second.made) : substitute(s, i->second.made);
     f.made = m.carried() ? m.type : nullptr;
     const Type *u = f.made != nullptr && !p_.dependentType(f.made) ? f.made->unqualified() : nullptr;
-    if (u == nullptr || !u->isStructOrUnion() || !u->isComplete() || u->hasVirtualBase() || p_.classAllocator(u, "operatordelete") != nullptr)
+    const bool array = i->second.array;
+    if (u == nullptr || !u->isStructOrUnion() || !u->isComplete() || u->hasVirtualBase() ||
+        p_.classAllocator(u, array ? "operatordelete[]" : "operatordelete") != nullptr)
         return false;
     const Signature *dtor = p_.destructorOf(u);
+    if (array) {     // cx-m87bj: the elements destroyed by the class's loop over the cookie's count, made with the body (vectorLoopsMade)
+        if (dtor == nullptr || i->second.cookie != 0 || !i->second.vectorLoop.empty()) return false;
+        f.dtor = dtor->symbol, f.vectorLoop = p_.vectorLoopName("del", u, p_.syntaxTree_.node(id).loc), f.cookie = p_.arrayCookie(f.made);
+        (*deletes)[id.v] = f;
+        return true;
+    }
     if (dtor != nullptr && (dtor->deleted || dtor->access != Access::Public)) return false;
     const Type *pt = p_.types_.pointerTo(f.made);
     if (dtor != nullptr && !dtor->isVirtual)
@@ -10173,6 +10192,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     unreplayed_.insert(sp.symbol);
     madeUses(sp.symbol);
     for (std::size_t q = guarded ? guards->size() : 0; q-- > 0;) p_.noteChosen((*guards)[q]);     // the pads', last member first
+    if (b != bound_.end()) vectorLoopsMade(b->second);
     if (deleted != nullptr) {     // its vptrs stored first, recorded as the definition's path records them
         std::vector<sema::VptrStore> stores;
         p_.classes_.storeVptrs(deletes, deleted, 0, &stores);

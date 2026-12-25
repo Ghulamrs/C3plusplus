@@ -328,7 +328,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
         const Templates::Deleted &d = p_.tmpl_.bound_.at(binding_).deletes.at(id.v);
         const TypeId read = f.made.valid() ? bound(f.made) : TypeId();     // `new const T()`: the read's cv stays on the class made
         f.made = read.valid() && p_.types_.type(read)->unqualified() == d.made ? read : d.made->id();
-        f.dtor = d.dtor, f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot, f.cookie = 0;
+        f.dtor = d.vectorLoop.empty() ? d.dtor : std::string(), f.dtorSig = TypeTable::id(d.dtorSig), f.dslot = d.dslot;
+        f.vectorLoop = d.vectorLoop, f.cookie = d.cookie;     // `delete[] p`'s loop (Lowering::deleteArray)
         if (d.placed) f.placed = true, f.symbol = "$placed", f.userArgs = 0, f.allocSig = TypeId();     // newExpression's reserved form
         if (!d.ctor.empty()) f.ctor = d.ctor, f.ctorSig = TypeTable::id(d.ctorSig);
         f.bytesCopied = f.bytesCopied || d.bytes;
