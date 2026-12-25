@@ -9237,6 +9237,11 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
             if (boundByReference(syntax::NodeId(r.node), *b)) continue;
         } else if (r.kind == 'a' && r.node != 0 && b != nullptr) {     // a full expression's dependent value kept across its temporaries
             const Type *v = keptValue(syntax::NodeId(r.node), *b);
+            const syntax::Node keptNode = p_.syntaxTree_.node(syntax::NodeId(r.node));
+            bool keptLvalue = false;     // `h_ = new E(k)`: an assignment's value is its left operand's, a scalar lvalue the binding types
+            const Type *keptLeft = v == nullptr && keptNode.kind == syntax::Kind::Assign && keptNode.count == 2
+                                   ? armUnder(p_.syntaxTree_.child(syntax::NodeId(r.node), 0), s, b->calls, b->members, &keptLvalue) : nullptr;
+            if (keptLeft != nullptr && keptLvalue && keptLeft->isScalar() && !p_.dependentType(keptLeft)) v = keptLeft->unqualified();
             if (v != nullptr && v->isVoid()) continue;
             if (v != nullptr) r.type = v;
         }
