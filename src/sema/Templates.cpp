@@ -14977,7 +14977,8 @@ void Templates::friendsFromRead(std::size_t start, const std::string &tag) {
     if (p_.friendClasses_.count(readTag) != 0) p_.friendClasses_[tag] = p_.friendClasses_[readTag];
     if (p_.friends_.count(readTag) == 0 || readFriends_.count(start) == 0) return;
     p_.friends_[tag] = p_.friends_[readTag];
-    for (Signature f : readFriends_[start]) {
+    for (const Signature &kept : readFriends_[start]) {
+        Signature f = kept;
         bool declared = false;
         for (const Signature &g : p_.lookup_.functions_) declared = declared || g.symbol == f.symbol;
         if (declared) continue;
