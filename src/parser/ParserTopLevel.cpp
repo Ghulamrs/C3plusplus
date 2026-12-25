@@ -2396,7 +2396,8 @@ std::string Parser::resolveNamespaceName(const std::string &written) const {
         std::vector<std::string> bases(1, level);
         for (const sema::OpenedNamespace &u : lookup_.usingNamespaces_)
             if (lookup_.countsAt(u, level)) bases.push_back(u.name + "::");
-        for (std::string cur : bases) {
+        for (const std::string &base : bases) {
+            std::string cur = base;
             bool ok = true;
             for (std::size_t p = 0; p < parts.size() && ok; p++) {
                 cur += parts[p];
