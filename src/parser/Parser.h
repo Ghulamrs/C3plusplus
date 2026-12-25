@@ -2750,6 +2750,11 @@ private:
     void befriendClass(const std::string &owner, bool keyed);
     // `template <class U> friend ...;`, [temp.friend]/1: every specialization is the friend, kept as "template " and its name.
     bool befriendTemplate(const std::string &owner, const Type *type);
+    std::string friendTemplateKey(const std::string &ns, const std::string &name, const std::vector<TemplateParam> &params, std::size_t from) const;
+    // The function template whose definition a read is in, as that key, and the definition's tokens: the read's grant.
+    std::string readingTemplate_;
+    std::size_t readingFrom_ = 0, readingTo_ = 0;
+    void readingFriend(const std::string &key, std::size_t from);
     std::string templateSignature(const std::vector<std::string> &names, std::size_t from) const;
     std::string signatureParameter(const std::vector<std::string> &names, const std::vector<std::size_t> &one) const;
     std::map<std::string, std::string> specializationOf_;     // a free specialization's symbol to that key

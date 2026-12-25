@@ -209,6 +209,28 @@ bool Parser::befriendTemplate(const std::string &owner, const Type *type) {
     return true;
 }
 
+// The key befriendTemplate keeps, of a declared function template: every specialization of it maps to this.
+std::string Parser::friendTemplateKey(const std::string &ns, const std::string &name, const std::vector<TemplateParam> &params,
+                                      std::size_t from) const {
+    std::vector<std::string> names;
+    for (std::size_t i = 0; i < params.size(); i++) names.push_back(params[i].name);
+    return "template " + ns + name + " " + templateSignature(names, from);
+}
+
+// A read enters that template's definition at `from`: its grant holds to the body's closing brace, and nowhere else.
+void Parser::readingFriend(const std::string &key, std::size_t from) {
+    readingTemplate_ = key;
+    readingFrom_ = readingTo_ = from;
+    std::size_t k = from;
+    while (k < tokens_.size() && tokens_[k].kind != TokenKind::End && !tokens_[k].is("{") && !tokens_[k].is(";")) k++;
+    if (k >= tokens_.size() || !tokens_[k].is("{")) return;
+    for (int braces = 0; k < tokens_.size() && tokens_[k].kind != TokenKind::End; k++) {
+        braces += tokens_[k].is("{") ? 1 : tokens_[k].is("}") ? -1 : 0;
+        if (braces == 0) break;
+    }
+    readingTo_ = k;
+}
+
 // A function template's parameter list as [temp.over.link]/5 compares it: names and qualifiers dropped, each template
 // parameter by its place; a parameter holding ( or [ is "?", not compared further. `from` is the declaration's start.
 std::string Parser::templateSignature(const std::vector<std::string> &names, std::size_t from) const {

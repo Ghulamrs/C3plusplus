@@ -1004,6 +1004,7 @@ bool Parser::isFriendOf(const Type *cls) const {
     }
     for (std::size_t f = 0, written = fns.size(); f < written; f++)     // a specialization of a befriended template, [temp.friend]/1
         if (specializationOf_.count(fns[f]) != 0) fns.push_back(specializationOf_.find(fns[f])->second);
+    if (at_ >= readingFrom_ && at_ < readingTo_) fns.push_back(readingTemplate_);     // the template's own definition, read
     for (std::size_t f = 0; f < fns.size(); f++)
         for (std::size_t i = 0; i < it->second.size(); i++)
             if (!fns[f].empty() && it->second[i] == fns[f]) return true;

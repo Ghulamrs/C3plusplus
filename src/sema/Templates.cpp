@@ -8625,6 +8625,9 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                 struct UseBack { unsigned &use, was; ~UseBack() { use = was; } } useBack = { p_.valueUse_, p_.valueUse_ };
                 valueUses_.erase(key);
                 p_.valueUse_ = 0;
+                struct GrantBack { Parser *p; std::string was; std::size_t from, to; ~GrantBack() { p->readingTemplate_ = was; p->readingFrom_ = from; p->readingTo_ = to; } }
+                    grantBack = { &p_, p_.readingTemplate_, p_.readingFrom_, p_.readingTo_ };
+                p_.readingFriend(p_.friendTemplateKey(decl.ns, decl.name, decl.params, decl.afterParams), decl.afterParams);
                 p_.topLevel(pattern);
                 valueUses_[key] = p_.valueUse_;
                 if (substitute_ && outermost && !pattern.functions.empty()) keepRead(key, pattern.functions.back());     // the definition: what else the read writes is data
