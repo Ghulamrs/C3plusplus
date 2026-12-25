@@ -10731,11 +10731,11 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
 }
 
 // A covered member's display name under its class's whole name; a constructor's or destructor's C2 or D2 alias on Itanium, as the
-// replay's definition path names it (a covered class has no base, so no virtual base splits it).
+// replay's definition path names it (a covered class has no base, so no virtual base splits it). A friend's body is no member and
+// is given none; a member template's body defined out of its class is a freeFunction too, with an owner, and is named.
 void Templates::memberNamed(const PendingBody &body, Function *g) const {
-    // A friend's body is no member, and its replay names it as a free function; a member template's body defined out of its
-    // class is a freeFunction too, with an owner, and is named as a member.
-    if (body.freeFunction && (body.which >= p_.lookup_.functions_.size() || p_.lookup_.functions_[body.which].owner.empty())) return;
+    if (body.freeFunction &&
+        (body.which >= p_.lookup_.functions_.size() || p_.lookup_.functions_[body.which].owner.empty())) return;
     const bool own = body.which < p_.lookup_.functions_.size() && p_.lookup_.functions_[body.which].fromTemplate;     // a member template's: `add<int>`
     const std::string tag = own && body.tag.empty() ? p_.lookup_.functions_[body.which].owner : body.tag;     // one defined out of its class
     const Type *const cls = p_.lookup_.findTypedef(tag);
