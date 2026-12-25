@@ -5,6 +5,7 @@
 // node (M3-IR 3.8); a node outside the subset is typed null with its parts still typed. -check=typed counts them.
 
 #include "Entities.h"
+#include "SignatureTable.h"
 #include "../Lexer.h"
 #include "../syntax/Syntax.h"
 #include "../Type.h"
@@ -286,7 +287,7 @@ public:
     bool assignCall(syntax::NodeId value, TypedId typed, std::string &symbol, TypeId &signature) const;   // `a = value`'s operator=
     bool closureFacts(syntax::NodeId id, ClosureFacts &out) const;   // a lambda's, where the parser kept them and every source was found
     // --health (M8.8, defined in HealthChecks.cpp): the function table, read only, and the type a handle names, spelled.
-    const std::vector<Signature> &functionTable() const;
+    const SignatureTable &functionTable() const;
     std::string spelled(TypeId t) const;
     void healthClasses(const Source &src, std::vector<struct HealthFinding> &out) const;   // W125, W128, I127
     void healthDiagram(const Source &src, std::vector<struct HealthClass> &out) const;     // the diagram's classes

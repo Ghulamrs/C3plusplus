@@ -704,7 +704,7 @@ Lookup::Layer Lookup::pushLayer() const {
 }
 
 void Lookup::popLayer(Layer &was) {
-    functions_.erase(functions_.begin() + static_cast<long>(was.sizes.functions), functions_.end());
+    functions_.cutTo(was.sizes.functions);
     globals_.erase(globals_.begin() + static_cast<long>(was.sizes.globals), globals_.end());
     typedefs_.erase(typedefs_.begin() + static_cast<long>(was.sizes.typedefs), typedefs_.end());
     enums_.erase(enums_.begin() + static_cast<long>(was.sizes.enums), enums_.end());

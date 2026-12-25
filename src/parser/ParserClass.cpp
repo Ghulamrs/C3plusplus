@@ -813,7 +813,7 @@ void Parser::markSymbolUsed(const std::string &symbol) {
 // A use of a deleted function is refused here as well as at a call: the compiler-written members reach their bases' and members' through this.
 void Parser::markUsed(const Signature *f) {
     refuseDeleted(*f, at_ + 1 < tokens_.size() ? peek().pos : f->pos);
-    noteUsed(static_cast<std::size_t>(f - &lookup_.functions_[0]));
+    noteUsed(lookup_.functions_.indexOf(f));
 }
 
 // [temp.inst]: a candidate made for ranking uses nothing until it is chosen - clang declares such a

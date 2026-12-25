@@ -4,6 +4,7 @@
 // whole; they still read the parser's state through p_, and the state follows in a later commit.
 
 #include "Entities.h"
+#include "SignatureTable.h"
 #include "../Lexer.h"
 #include "../Type.h"
 
@@ -116,11 +117,10 @@ public:
     std::vector<std::string> associatedPrefixes(const std::vector<const Type *> &args, bool templates) const;
 
     // **The four tables the parser fills and this module answers about**: functions, objects, type names and enumerators.
-    std::vector<Signature> functions_;
+    SignatureTable functions_;
     // One name, every function declared under it. C had one; C++ has a set,
     // and the set is ordered by declaration so a diagnostic can list the
     // candidates in the order the reader wrote them.
-    std::vector<Signature> &functionTable() { return functions_; }
     std::unordered_map<std::string, std::vector<std::size_t> > functionIndex_;
     std::vector<GlobalSym> globals_;
     std::unordered_map<std::string, std::size_t> globalIndex_;

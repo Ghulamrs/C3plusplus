@@ -423,7 +423,7 @@ void Typer::healthDiagram(const Source &src, std::vector<HealthClass> &out) cons
     }
 }
 
-const std::vector<Signature> &Typer::functionTable() const { return p_.lookup_.functions_; }
+const SignatureTable &Typer::functionTable() const { return p_.lookup_.functions_; }
 std::string Typer::spelled(TypeId t) const { return p_.types_.type(t) != nullptr ? p_.types_.type(t)->describe() : std::string(); }
 
 std::vector<HealthFinding> healthChecks(const syntax::Tree &tree, const Source &src, const std::vector<std::string> &missing,

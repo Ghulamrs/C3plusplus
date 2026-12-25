@@ -977,9 +977,9 @@ bool Templates::valueInitClass(syntax::NodeId id, const Substituted &s, std::siz
     else if ((p_.needsConstruction(cls) || p_.hasConstructors(cls->tag())) &&
              (*why = constructorFor(cls, std::vector<const Type *>(), "a value-initialised class `T()`", &f, Ranking().withDefaults())).empty() && f == nullptr)
         *why = "a value-initialised class `T()` no default constructor builds";
-    else if (why->empty() && f != nullptr && !f->params.empty() && (f->fromTemplate || cls->isSpecialization() || defaultsOf(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), cls) == nullptr))
+    else if (why->empty() && f != nullptr && !f->params.empty() && (f->fromTemplate || cls->isSpecialization() || defaultsOf(p_.lookup_.functions_.indexOf(f), cls) == nullptr))
         *why = "a value-initialised class `T()` by a constructor with defaults of a template, or none the read holds";
-    if (why->empty() && f != nullptr) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    if (why->empty() && f != nullptr) *chosen = p_.lookup_.functions_.indexOf(f);
     return true;
 }
 
@@ -2548,7 +2548,7 @@ std::string Templates::ownMemberTemplateCall(const std::vector<TemplateDecl> &se
                                                       st.node(st.child(call, 0)).loc);
     bodyOwner_ = wasOwner, readReturns_ = wasRead, bodyReturns_ = wasBody, bodyThis_ = wasThis, ownParams_ = wasParams;
     if (made == nullptr) return "an own member template's call the instantiation answers with nothing";
-    const std::size_t at = static_cast<std::size_t>(made - &p_.lookup_.functions_[0]);
+    const std::size_t at = p_.lookup_.functions_.indexOf(made);
     const Signature f = *made;
     if (f.variadic || f.params.size() != argTypes.size() || f.refThis != RefQual::None) return "an own member template's call by a default, an ellipsis or a ref-qualifier";
     if (!f.isStaticMember && (bodyThis_ < 0 || (bodyThis_ == 1 && !f.constThis))) return "an own member template's call needing a `this` the body has not";
@@ -2904,7 +2904,7 @@ std::string Templates::qualifiedCall(syntax::NodeId call, const Substituted &s, 
     if (f.deleted || f.variadic || p_.overload_.leastArguments(f) != f.params.size() || !(f.returns->isVoid() || ret->isScalar() || byValue) ||
         !bindsAsItIs(f, argTypes))
         return "a qualified call of a function over a class, a default, or a reference that binds no local as it is";
-    if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+    if (d != nullptr && !d->used) p_.noteUsed(p_.lookup_.functions_.indexOf(d));
     *chosen = best;
     return std::string();
 }
@@ -2959,7 +2959,7 @@ std::string Templates::adlOnlyCall(syntax::NodeId call, const Substituted &s, co
         const Type *into = f.params[q]->isPointer() ? f.params[q]->pointee()->unqualified() : nullptr;
         if (to != nullptr && to->isStructOrUnion() && (into == nullptr || (!into->isVoid() && into != to))) return "-";
     }
-    if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+    if (d != nullptr && !d->used) p_.noteUsed(p_.lookup_.functions_.indexOf(d));
     *chosen = best;
     return std::string();
 }
@@ -3149,7 +3149,7 @@ bool Templates::readAggregate(syntax::NodeId call, const Type *cls, const Type *
     const Signature *d = p_.destructorOf(made);
     if (d == nullptr) return true;
     if (d->access != Access::Public || d->deleted) return false;
-    if (!d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));     // the use the replay's temporary makes
+    if (!d->used) p_.noteUsed(p_.lookup_.functions_.indexOf(d));     // the use the replay's temporary makes
     return true;
 }
 
@@ -3197,10 +3197,10 @@ bool Templates::memberTypeTemporary(syntax::NodeId call, const Substituted &s, c
     }
     const Signature *d = why->empty() ? p_.destructorOf(cls) : nullptr;
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes (m8r5e39: any)
-        p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+        p_.noteUsed(p_.lookup_.functions_.indexOf(d));
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted))
         *why = "a class temporary of a member type whose destructor is not public or not used yet";
-    if (why->empty()) *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    if (why->empty()) *chosen = p_.lookup_.functions_.indexOf(f);
     return true;
 }
 
@@ -3256,9 +3256,9 @@ std::string Templates::classCastTemporary(syntax::NodeId id, const Substituted &
     }
     if (f == nullptr) return "a cast to a class copied as bytes";
     const Signature *d = p_.destructorOf(cls);
-    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted) p_.noteUsed(p_.lookup_.functions_.indexOf(d));
     if (d != nullptr && (!d->used || d->access != Access::Public || d->deleted)) return "a cast to a class whose destructor is not public or not used yet";
-    *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    *chosen = p_.lookup_.functions_.indexOf(f);
     return std::string();
 }
 
@@ -3342,7 +3342,7 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     if (f == nullptr) return std::string();
     if (f->isExplicit && p_.varForms_.count(var.v) != 0 && p_.varParens_.count(var.v) == 0)
         return "an explicit constructor from `= e`, which copy-initialisation does not consider";
-    *chosen = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+    *chosen = p_.lookup_.functions_.indexOf(f);
     return std::string();
 }
 
@@ -3371,7 +3371,7 @@ void Templates::callsUsed(const std::string &made, syntax::NodeId body, const st
         if (k == syntax::Kind::Var && chosen != calls.end()) {     // R5-e's ownedLocal: its constructor, and the destructor its scope's end calls
             p_.noteUsed(chosen->second);
             const Signature *d = boundTemporary(chosen->second) != nullptr ? p_.destructorOf(boundTemporary(chosen->second)) : nullptr;
-            if (d != nullptr) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+            if (d != nullptr) p_.noteUsed(p_.lookup_.functions_.indexOf(d));
             continue;
         }
         const std::unordered_map<std::uint32_t, Local>::const_iterator local = k == syntax::Kind::Var ? p_.declaredLocals_.find(id.v) : p_.declaredLocals_.end();
@@ -3382,7 +3382,7 @@ void Templates::callsUsed(const std::string &made, syntax::NodeId body, const st
             const Type *cls = local->second.type->unqualified();
             while (cls->isArray()) cls = cls->pointee()->unqualified();
             const Signature *d = cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
-            if (d != nullptr) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+            if (d != nullptr) p_.noteUsed(p_.lookup_.functions_.indexOf(d));
         }
         if (chosen != calls.end() && p_.syntaxTree_.text(id).find('~') != std::string::npos)
             p_.noteUsed(chosen->second);     // `p[i].~T()`'s destructor, which destructorCall marks
@@ -4132,7 +4132,7 @@ std::string Templates::operatorOperands(syntax::NodeId id, const Substituted &s,
         if (!why.empty()) return why;
         syntax::NodeId right = st.child(id, 1);
         while (st.node(right).kind == syntax::Kind::Paren && st.node(right).count == 1) right = st.child(right, 0);
-        const std::size_t best = static_cast<std::size_t>(f - &p_.lookup_.functions_[0]);
+        const std::size_t best = p_.lookup_.functions_.indexOf(f);
         (*returnsConverted_)[right.v] = std::make_pair(best, temporarySignature(best));
         r = p_.types_.withConst(c), *prvalue = true;
     }
@@ -4313,7 +4313,7 @@ std::string Templates::classCast(const Type *v, const Type *to, syntax::NodeId o
         return "a cast over a class operand whose conversion function is other than its own class's public one giving the type, which the replay converts";
     const Type *owner = v->unqualified();
     const std::vector<const Type *> self(1, p_.types_.pointerTo(f->constThis ? p_.types_.withConst(owner) : owner));
-    (*convertsHeld_)[operand.v] = std::make_pair(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), p_.types_.functionType(f->returns, self, false));
+    (*convertsHeld_)[operand.v] = std::make_pair(p_.lookup_.functions_.indexOf(f), p_.types_.functionType(f->returns, self, false));
     return std::string();
 }
 
@@ -4739,7 +4739,7 @@ const Type *Templates::arrowAnswer(const Type *c, syntax::NodeId o) {
         !f->returns->isPointer() || !f->returns->pointee()->unqualified()->isStructOrUnion() || !f->returns->pointee()->unqualified()->isComplete())
         return nullptr;
     const std::vector<const Type *> self(1, p_.types_.pointerTo(f->constThis ? p_.types_.withConst(plain) : plain));
-    (*arrowsHeld_)[o.v] = std::make_pair(static_cast<std::size_t>(f - &p_.lookup_.functions_[0]), p_.types_.functionType(f->returns, self, false));
+    (*arrowsHeld_)[o.v] = std::make_pair(p_.lookup_.functions_.indexOf(f), p_.types_.functionType(f->returns, self, false));
     return f->returns->pointee();
 }
 
@@ -4941,7 +4941,7 @@ bool Templates::valuePlaced(syntax::NodeId id, const Type *u, std::map<std::uint
     } else {
         const Signature *c = nullptr;
         if (!constructorFor(u, std::vector<const Type *>(), "a placement new", &c, Ranking().withDefaults()).empty() || c == nullptr) return false;
-        const std::size_t f = static_cast<std::size_t>(c - &p_.lookup_.functions_[0]);
+        const std::size_t f = p_.lookup_.functions_.indexOf(c);
         if (!c->params.empty() && (c->fromTemplate || u->isSpecialization() || defaultsOf(f, u) == nullptr)) return false;
         if (!c->params.empty()) d.defaulted = f;
         d.zero = c->implicit, d.guarded = !c->isNoexcept;
@@ -5018,7 +5018,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
         if (pq->isReference()) continue;
         const Signature *use = copyOrMove(pc, true, false, false);
         if (!pc->nonTrivialCopy() || use == nullptr) return false;
-        copies[at] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
+        copies[at] = std::make_pair(p_.lookup_.functions_.indexOf(use), pc);
     }
     for (std::size_t q : moved) {
         const Type *pc = q < c->params.size() && !c->params[q]->isReference() ? c->params[q]->unqualified() : nullptr;
@@ -5026,7 +5026,7 @@ bool Templates::boundClassNew(syntax::NodeId id, const Substituted &s, const std
         if (q >= p_.syntaxTree_.node(id).count) return false;     // a pack the read kept as one value: no argument of its own
         const Signature *mv = copyOrMove(pc, true, false, false);
         if (mv == nullptr || !mv->params[0]->isRValueReference()) return false;     // a copy for an xvalue: the replay's
-        copies[p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v] = std::make_pair(static_cast<std::size_t>(mv - &p_.lookup_.functions_[0]), pc);
+        copies[p_.syntaxTree_.child(id, static_cast<std::uint32_t>(q)).v] = std::make_pair(p_.lookup_.functions_.indexOf(mv), pc);
     }
     if (initsHeld_ == nullptr && !copies.empty()) return false;     // no door's record to write them on
     for (const std::pair<const std::uint32_t, std::pair<std::size_t, const Type *> > &each : copies) (*initsHeld_)[each.first] = each.second;
@@ -5110,7 +5110,7 @@ std::string Templates::resultMemberCall(syntax::NodeId call, syntax::NodeId inne
         obj = temporary ? nullptr : arrowAnswer(obj, p_.syntaxTree_.child(callee, 0));     // `a[i]->f()`: the lvalue's own operator->
     const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
     if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes, as a cast's
-        p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+        p_.noteUsed(p_.lookup_.functions_.indexOf(d));
     const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
                           : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                            : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
@@ -5371,7 +5371,7 @@ std::string Templates::boundDestructor(syntax::NodeId member, const Type *d, con
     if (dtor == nullptr || dtor->deleted || dtor->access != Access::Public)
         return "a bound class's destructor called by name other than public, whose access the replay checks";
     if (dtor->isVirtual && p_.syntaxTree_.text(member).find("::") != std::string::npos) return "a bound class's virtual destructor called by a qualified name";
-    (*calls)[member.v] = static_cast<std::size_t>(dtor - &p_.lookup_.functions_[0]);
+    (*calls)[member.v] = p_.lookup_.functions_.indexOf(dtor);
     std::vector<const Type *> params(1, p_.types_.pointerTo(d));     // a virtual one's slot: Microsoft's ??_G and its flag (virtualDestructorCall)
     const bool flagged = dtor->isVirtual && p_.target_.microsoftNames();
     if (flagged) params.push_back(p_.types_.get(Kind::UInt));
@@ -5516,7 +5516,7 @@ std::string Templates::returnCopy(const Type *obj, int what, int serial, const T
     const bool xvalue = !deref && declared != nullptr && !declared->isReference() && !obj->isConst();     // [class.copy]/32
     const Signature *use = copyOrMove(cls, xvalue && p_.classes_.moveConstructorOf(cls) != nullptr, obj->isConst(), false);     // else again, an lvalue
     if (use == nullptr) return "by value, by a copy or move constructor absent, deleted, explicit, a template's or not public";
-    if (initsHeld_ != nullptr && ret.valid()) (*initsHeld_)[ret.v] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), cls);
+    if (initsHeld_ != nullptr && ret.valid()) (*initsHeld_)[ret.v] = std::make_pair(p_.lookup_.functions_.indexOf(use), cls);
     return std::string();
 }
 
@@ -5848,12 +5848,12 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         const Signature *use = copyOrMove(pc, true, argTypes[q]->isConst(), false), *d = p_.destructorOf(pc);
         if (use == nullptr || (d != nullptr && (d->deleted || d->access != Access::Public)))
             return "a member call on a bound class over a class's prvalue by value whose move or copy constructor or destructor is not public";
-        if (!use->used) p_.noteUsed(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]));
-        if (d != nullptr && !d->used) p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
+        if (!use->used) p_.noteUsed(p_.lookup_.functions_.indexOf(use));
+        if (d != nullptr && !d->used) p_.noteUsed(p_.lookup_.functions_.indexOf(d));
         // `t_.erase(DIt(at))`: a cast's temporary, which the replay copies by that constructor - the read of a dependent call noted none
         const syntax::NodeId arg = p_.syntaxTree_.child(call, static_cast<std::uint32_t>(q) + 1);
         if (initsHeld_ != nullptr && p_.temporaryBuilt_.count(arg.v) != 0)
-            (*initsHeld_)[arg.v] = std::make_pair(static_cast<std::size_t>(use - &p_.lookup_.functions_[0]), pc);
+            (*initsHeld_)[arg.v] = std::make_pair(p_.lookup_.functions_.indexOf(use), pc);
     }
     for (std::size_t q = 0; q < moved.size(); q++)
         if (!f.params[moved[q]]->isRValueReference() && !f.params[moved[q]]->isStructOrUnion())     // a class by value: copied as an lvalue is
@@ -9923,7 +9923,7 @@ void Templates::keepEntries(std::size_t key, const TableSizes &base, const std::
     const Lookup &l = p_.lookup_;
     ReadEntries &e = readEntries_[key];
     e = ReadEntries();
-    e.functions.assign(l.functions_.begin() + static_cast<long>(base.functions), l.functions_.end());
+    e.functions = l.functions_.from(base.functions);
     e.globals.assign(l.globals_.begin() + static_cast<long>(base.globals), l.globals_.end());
     e.typedefs.assign(l.typedefs_.begin() + static_cast<long>(base.typedefs), l.typedefs_.end());
     e.enums.assign(l.enums_.begin() + static_cast<long>(base.enums), l.enums_.end());
@@ -9945,7 +9945,7 @@ void Templates::keepEntries(std::size_t key, const TableSizes &base, const std::
 void Templates::putEntries(const ReadEntries &e) {
     Lookup &l = p_.lookup_;
     const TableSizes at = l.tableSizes();
-    l.functions_.insert(l.functions_.end(), e.functions.begin(), e.functions.end());
+    for (const Signature &f : e.functions) l.functions_.push_back(f);
     l.globals_.insert(l.globals_.end(), e.globals.begin(), e.globals.end());
     l.typedefs_.insert(l.typedefs_.end(), e.typedefs.begin(), e.typedefs.end());
     l.enums_.insert(l.enums_.end(), e.enums.begin(), e.enums.end());
@@ -10671,7 +10671,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         ps.insert(ps.end(), c->params.begin(), c->params.end());
         out->push_back(std::make_pair(key, BuiltBy{ c->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), zeroed, defaulted != nullptr }));
         if (defaulted != nullptr)
-            p_.memberDefaults_[symbol + "|^." + m.name] = defaultsOf(static_cast<std::size_t>(defaulted - &p_.lookup_.functions_[0]), mc)->group;
+            p_.memberDefaults_[symbol + "|^." + m.name] = defaultsOf(p_.lookup_.functions_.indexOf(defaulted), mc)->group;
     }
     return std::string();
 }
@@ -16244,7 +16244,7 @@ const Parser::Signature *Templates::instantiateMemberTemplate(
                          ? formedMember(mt, binding, values, own, pos) : nullptr;
     const Signature *declared = formed != nullptr ? declareFormedMember(mt, Owed{ binding, values, args, pos }, formed, false) : nullptr;
     if (declared != nullptr)
-        memberTemplateWhy_ = madeMemberTemplate(mt, Owed{ binding, values, args, pos }, static_cast<std::size_t>(declared - &p_.lookup_.functions_[0]));
+        memberTemplateWhy_ = madeMemberTemplate(mt, Owed{ binding, values, args, pos }, p_.lookup_.functions_.indexOf(declared));
     if (declOnly)
         owedBodies_[mt.ownerTag + "::" + mt.name + "@" + std::to_string(mt.declaredAt)].push_back(
             Owed{ binding, values, args, pos });
@@ -16758,7 +16758,7 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
         }
         p_.candidateUses_ = wasUses;
         if (made != nullptr) {
-            const std::size_t at = static_cast<std::size_t>(made - &p_.lookup_.functions_[0]);
+            const std::size_t at = p_.lookup_.functions_.indexOf(made);
             p_.candidateSpecializations_.push_back(at);
             p_.lookup_.functions_[at].deferredUses.insert(p_.lookup_.functions_[at].deferredUses.end(), uses.begin(), uses.end());
             if (p_.lookup_.functions_[at].used) p_.noteUsed(at);      // already chosen elsewhere: its uses stand
@@ -16901,7 +16901,7 @@ void Templates::defaultsWithin(const DefaultsRead &d, const std::string &to) {
 const Signature *Templates::defaultedDefault(const Type *cls, std::vector<const Type *> *slots) {
     const Signature *dc = p_.classes_.defaultConstructorOf(cls);
     if (dc == nullptr || dc->params.empty() || dc->access != Access::Public || dc->deleted || dc->fromTemplate || p_.overload_.leastArguments(*dc) != 0) return nullptr;
-    const DefaultsRead *d = defaultsOf(static_cast<std::size_t>(dc - &p_.lookup_.functions_[0]), cls);
+    const DefaultsRead *d = defaultsOf(p_.lookup_.functions_.indexOf(dc), cls);
     if (d == nullptr) return nullptr;
     std::vector<const Type *> own;
     bool skipped = false;

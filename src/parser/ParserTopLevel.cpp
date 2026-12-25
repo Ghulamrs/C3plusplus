@@ -1319,7 +1319,7 @@ void Parser::topLevel(Program &program) {
                                                         ? "private" : "protected") +
                                             " constructor of '" + mc->describe() +
                                             "'");
-                        ctorIndex = static_cast<std::size_t>(ctor - &lookup_.functions_[0]);
+                        ctorIndex = lookup_.functions_.indexOf(ctor);
                         if (!patternUses_) lookup_.functions_[ctorIndex].used = true;
                     }
                     valueInit[entry] = ctorIndex;

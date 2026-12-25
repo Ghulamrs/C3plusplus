@@ -338,15 +338,15 @@ void Parser::applyDefaultedAccess(const std::string &tag, const Type *type) {
     if (it == defaulted_.end()) return;
     const Defaulted &df = it->second;
     if (const Signature *f = classes_.defaultConstructorOf(type))
-        if (df.defaultCtor.is) lookup_.functions_[static_cast<std::size_t>(f - &lookup_.functions_[0])].access = df.defaultCtor.access;
+        if (df.defaultCtor.is) lookup_.functions_[lookup_.functions_.indexOf(f)].access = df.defaultCtor.access;
     if (const Signature *f = classes_.copyConstructorOf(type))
-        if (df.copyCtor.is) lookup_.functions_[static_cast<std::size_t>(f - &lookup_.functions_[0])].access = df.copyCtor.access;
+        if (df.copyCtor.is) lookup_.functions_[lookup_.functions_.indexOf(f)].access = df.copyCtor.access;
     if (const Signature *f = classes_.moveConstructorOf(type))
-        if (df.moveCtor.is) lookup_.functions_[static_cast<std::size_t>(f - &lookup_.functions_[0])].access = df.moveCtor.access;
+        if (df.moveCtor.is) lookup_.functions_[lookup_.functions_.indexOf(f)].access = df.moveCtor.access;
     if (const Signature *f = classes_.copyAssignOf(type))
-        if (df.copyAssign.is) lookup_.functions_[static_cast<std::size_t>(f - &lookup_.functions_[0])].access = df.copyAssign.access;
+        if (df.copyAssign.is) lookup_.functions_[lookup_.functions_.indexOf(f)].access = df.copyAssign.access;
     if (const Signature *f = destructorOf(type))
-        if (df.dtor.is) lookup_.functions_[static_cast<std::size_t>(f - &lookup_.functions_[0])].access = df.dtor.access;
+        if (df.dtor.is) lookup_.functions_[lookup_.functions_.indexOf(f)].access = df.dtor.access;
 }
 
 // cx-m87s: whether a read's `id` names a constant a binding may give another value: a class's folded static, a local enumerator.
