@@ -1,0 +1,1 @@
+x86_64-linux  the inline C1/D1 forms cxx1 defines beside C2/D2, which clang's -O0 calls straight or by alias: emission, not spelling; no clang name missing (cx-m87bo, clang on the Mac, 2026-12-26)
