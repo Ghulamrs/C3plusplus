@@ -4188,10 +4188,10 @@ std::size_t Templates::thrownCopy(syntax::NodeId id) const {
 
 // Microsoft's ThrowInfo for a made body's throw, which the replay's read finishes in the unit (Parser::microsoftThrow); what keeps it
 // from one, or nothing.
-std::string Templates::thrownInfo(syntax::NodeId id) {
+std::string Templates::thrownInfo(syntax::NodeId id, const Type *scalar) {
     if (!p_.target_.microsoftNames()) return std::string();
     const auto r = p_.resolutions_.find(p_.syntaxTree_.child(id, 0).v);
-    const Type *t = r != p_.resolutions_.end() ? r->second.type : nullptr;
+    const Type *t = scalar != nullptr ? scalar : r != p_.resolutions_.end() ? r->second.type : nullptr;     // `throw 7;`: the walk's type
     if (t == nullptr || t->isReference() || t->isArray() || t->isFunction()) return "its operand's type not the read's own";
     MicrosoftThrow names;
     std::string why;
@@ -6966,9 +6966,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Throw:     // `throw E(a)` of a class no binding changes: the read's copy into the exception object (Typer::memberBuilt)
                 if (n.count == 1 && (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) {
                     const std::size_t copy = thrownCopy(id);
-                    if (copy == Parser::PendingBody::npos()) return std::string("a 'throw' in the body; its copy not one the read recorded");
-                    if (copy != Parser::PendingBody::npos() - 1) p_.noteUsed(copy);     // the exception object's copy, which the replay's read marks
-                    const std::string info = thrownInfo(id);
+                    bool thrownLvalue = false;     // `throw 7;`, `throw e + 1;`: a scalar the built-in rules type, no copy to record
+                    const Type *scalar = copy == Parser::PendingBody::npos() ? armUnder(p_.syntaxTree_.child(id, 0), s, *calls, *members, &thrownLvalue) : nullptr;
+                    if (scalar != nullptr) scalar = scalar->isArithmetic() || scalar->isPointer() ? scalar->unqualified() : nullptr;
+                    if (copy == Parser::PendingBody::npos() && scalar == nullptr) return std::string("a 'throw' in the body; its copy not one the read recorded");
+                    if (scalar == nullptr && copy != Parser::PendingBody::npos() - 1) p_.noteUsed(copy);     // the exception object's copy, which the replay's read marks
+                    const std::string info = thrownInfo(id, scalar);
                     if (!info.empty()) return std::string("a 'throw' in the body; ") + info;
                     continue;
                 }
