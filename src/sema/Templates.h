@@ -435,7 +435,7 @@ public:
     const Type *classPrvalue(syntax::NodeId id, const Substituted &s);     // `c.end()`'s class by value (R5-d step 16)
     const Type *prvaluePair(syntax::NodeId id, const Substituted &s);      // `c.find(k) == c.end()`'s one class (m8r5e25)
     std::string operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                               bool rightPrvalue = false, bool leftPrvalue = false, bool selfRef = false);
+                               bool rightPrvalue = false, bool leftPrvalue = false, bool selfRef = false, bool classResult = false);
     const Type *boundObjectClass(syntax::NodeId member, const Substituted &s) const;     // `o.m`'s class where `o` is of one bound
     const Type *fixedLvalueClass(syntax::NodeId id);     // an lvalue of a class no binding changes, its type
     const Type *fixedObjectClass(syntax::NodeId member) const;     // `o.m`'s class where no binding changes `o`'s type
@@ -544,6 +544,7 @@ public:
     bool plainTemporaryClass(const Type *cls) const;     // `C()` its zeroed bytes, the parser's plain temporary
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *convertsHeld_ = nullptr;     // m8r5k29: the function door's Bound::converts
     std::unordered_map<std::uint32_t, const Type *> operandTypes_;     // `s[j].label == t`: an operand typed after the walk
+    std::unordered_map<std::uint32_t, bool> assignedResults_;     // `c = a + b`: the operator whose class result its assignment takes
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *returnsConverted_ = nullptr;     // m8r5e82: either door's, a return's constructor
     std::string classCast(const Type *v, const Type *to, syntax::NodeId operand);     // `(bool)a` by a's conversion function
     std::string notConverted(syntax::NodeId id, const Substituted &s);     // m8r5k37: `!a` the same way

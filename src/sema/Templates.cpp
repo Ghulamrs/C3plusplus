@@ -3847,6 +3847,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (to == nullptr && st.node(id).count == 2) to = arrayElement(st.child(id, 0), s);     // `items[0] = std::move(items[1])`
     if (from == nullptr && v.valid()) from = arrayElement(moved ? st.child(v, 1) : v, s);
     if (from == nullptr && v.valid()) from = autoLocalType(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
+    const bool ownTo = to != nullptr;     // a bound class's lvalue, none the read fixed
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
     if (from == nullptr && v.valid() && !moved) from = memberOperand(v, s);     // `last = e.second`: a class's member, an lvalue copied
@@ -3869,6 +3870,12 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
                                ((st.node(st.child(v, 0)).marks & syntax::DependentName) != 0 || functorCallee(st.child(v, 0), s) || referred);
     if (dependentCall && st.text(id) == "=" && !to->isConst() && to->unqualified()->isComplete()) {     // `c = controlOf(e.ins)`: once it is chosen
         byCall->push_back(id.v);
+        return std::string();
+    }
+    // cx-m87bp: `c = a + b`: the operator boundOperator chooses, its class by value in the read's 'O' slot, assigned as a call's result
+    if (from == nullptr && ownTo && byCall != nullptr && st.node(v).kind == syntax::Kind::Binary && st.node(v).count == 2 && st.text(id) == "=" &&
+        (boundObject(st.child(v, 0), s, classBound) || boundObject(st.child(v, 1), s, classBound)) && !to->isConst() && to->unqualified()->isComplete()) {
+        assignedResults_[v.v] = true, byCall->push_back(id.v);
         return std::string();
     }
     if (st.text(id) != "=" || to == nullptr || from == nullptr || to->unqualified() != from->unqualified() || to->isConst() || !to->unqualified()->isComplete() ||
@@ -3924,7 +3931,8 @@ std::string Templates::boundOperator(syntax::NodeId id, const Substituted &s, bo
         return "a binary operator over a class's object its class declares a member template of, which the replay instantiates";
     std::size_t chosen = 0;
     bool member = false;
-    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue, st.node(id).kind == syntax::Kind::Assign);
+    const std::string why = operatorChosen(name, l, r, false, &chosen, &member, prvalue, leftPrvalue, st.node(id).kind == syntax::Kind::Assign,
+                                           assignedResults_.count(id.v) != 0 && !prvalue && !leftPrvalue);
     if (!why.empty()) return why;
     if (!member) { (*calls)[id.v] = chosen; return std::string(); }     // no comma: the lowering copies no class out of one
     const Signature &f = p_.lookup_.functions_[chosen];
@@ -4144,7 +4152,7 @@ const Type *Templates::prvaluePair(syntax::NodeId id, const Substituted &s) {
 // chooseOperator's pick for two lvalues (the right a prvalue where `rightPrvalue`), taking `const`-fitting references to their own
 // classes and returning a scalar or void; a function template's specialization only where `requested` made it (requestCall).
 std::string Templates::operatorChosen(const std::string &name, const Type *l, const Type *r, bool requested, std::size_t *chosen, bool *member,
-                                      bool rightPrvalue, bool leftPrvalue, bool selfRef) {
+                                      bool rightPrvalue, bool leftPrvalue, bool selfRef, bool classResult) {
     RankedArgument a, b;
     a.type = TypeTable::id(l), b.type = TypeTable::id(r);
     a.lvalue = !leftPrvalue, b.lvalue = !rightPrvalue;
@@ -4157,7 +4165,7 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     *member = choice == OperatorChoice::Member;
     bool exact = f.params.size() == (*member ? 1u : 2u) && !f.variadic && !f.deleted && (requested || !f.fromTemplate) &&
                  (f.returns->isVoid() || f.returns->isScalar() ||
-                  (requested && !*member && f.returns->isStructOrUnion() && !f.returns->hasDestructor() && !f.returns->nonTrivialCopy()) ||     // its slot layFrame's 'O'
+                  ((classResult || (requested && !*member)) && f.returns->isStructOrUnion() && !f.returns->hasDestructor() && !f.returns->nonTrivialCopy()) ||     // its slot layFrame's 'O'
                   (selfRef && *member && f.returns->isReference() && !f.returns->isRValueReference() && f.returns->referent()->unqualified() == l->unqualified()));
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
