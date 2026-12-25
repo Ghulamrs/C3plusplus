@@ -513,6 +513,9 @@ Kept Parser::declarationBody() {
             const std::size_t mine = locals_.size() - 1;
             Init dynamic;
             bool dependentInit = false, stoodIn = false, waitsInit = false;
+            // cx-m87br: `static T v = T();`: its bytes are the binding's (Templates::staticsMade); a const one's value is the replay's.
+            const bool waitsType = patternBody_ && (overValue || dependentType(d.type));
+            bool leftToBinding = false;
             if (parenInit || consume("=") || atBracedInitialiser(d.name)) {
                 OverloadTarget hold(*this, d.type);
                 Init in = parenInit ? parenthesisedInitialiser(d)
@@ -526,13 +529,16 @@ Kept Parser::declarationBody() {
                 // [stmt.dcl]/4: one that is not a constant expression is initialised the
                 // first time control passes, under the guard a constructor gets; a constant
                 // stays data, and `constexpr` keeps its demand for one.
-                if (quals.isConstexpr || staticallyInitialisable(d.type, in)) {
+                if (waitsType) {
+                    if (d.type->isConst() || quals.isConstexpr) throw SubstitutionFailure("a static constant of a dependent type");
+                    hasInit = true, leftToBinding = in.isList || d.type->isArray();
+                } else if (quals.isConstexpr || staticallyInitialisable(d.type, in)) {
                     flattenInit(d.type, in, 0, pieces);
                     hasInit = true;
                 } else {
                     dynamic = std::move(in);
                 }
-            } else if (d.type->isArray() && d.type->length() < 0) {
+            } else if (d.type->isArray() && d.type->length() < 0 && !d.type->boundIsExpression()) {
                 src_.fail(d.pos, "'" + d.name + "' has no length and no initialiser "
                                  "to take one from");
             }
@@ -554,7 +560,7 @@ Kept Parser::declarationBody() {
             current_->module.data.globals.back().isInline = sharedStaticLocal(symbol);
             current_->module.data.globals.back().align = quals.alignAs;
             current_->module.data.globals.back().isThreadLocal = quals.isThreadLocal;
-            if (patternBody_ && !stored && !registers && !quals.isThreadLocal)     // its data, which each made body lays under its own name
+            if (patternBody_ && !stored && !registers && !quals.isThreadLocal && !leftToBinding)     // its data, which each made body lays under its own name
                 locals_[at].staticRead = tmpl_.keepStatic(current_->module.data.globals.back(), d.name, currentBlock());
             if (stored || registers) {
                 std::vector<Kept> body;

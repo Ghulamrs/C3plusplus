@@ -835,6 +835,9 @@ public:
     bool enumeratorsFolded(syntax::NodeId body, const Bound &made) const;
     void idsFolded(syntax::NodeId body, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s);
     bool staticValued(syntax::NodeId var) const;
+    bool staticInit(syntax::NodeId var) const;
+    const Type *staticTyped(const Substituted &s, const Local &l) const;     // cx-m87br: a dependent one's type under `s`, null where not laid
+    bool staticWorth(const Substituted &s, syntax::NodeId var, const std::map<int, syntax::NodeId> &locals, long long *out);
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag
     // While the function door asks a body's shape: its binding, and each id the id step made over it at first need (R1, m8r1k).
     struct Needing { const Substituted *s; std::vector<std::pair<const Type *, const Type *> > made; };

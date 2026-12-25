@@ -1760,7 +1760,7 @@ std::string Templates::casesUnder(syntax::NodeId body, std::size_t readAt, Bound
         if (p_.assertWaits_.count(w.first.v) != 0) asserted.push_back(w.first);
         if (n.kind == SK::Var && p_.declaredLocals_.count(w.first.v) != 0) locals[p_.declaredLocals_.at(w.first.v).serial] = w.first;
         if (n.kind == SK::Case) labels[w.second].push_back(w.first), any = any || !plainLabel(st.child(w.first, 0));
-        if (staticWaits(w.first) && staticValued(w.first)) held.push_back(w.first);
+        if (staticWaits(w.first) && staticValued(w.first) && staticInit(w.first)) held.push_back(w.first);
         if (p_.narrowWaits_.count(w.first.v) != 0) braced.push_back(w.first);
         if (p_.blockValues_.count(w.first.v) != 0 && made->values.count(w.first.v) == 0) named.push_back(w.first);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(std::make_pair(st.child(w.first, c), n.kind == SK::Switch ? w.first.v : w.second));
@@ -1815,8 +1815,8 @@ std::string Templates::casesUnder(syntax::NodeId body, std::size_t readAt, Bound
     }
     for (const syntax::NodeId id : held) {
         long long v = 0;
-        if (!worth(st.child(id, 0), &v)) return "a static local over the parameters, whose value the binding does not fold";
-        made->values[id.v] = foldedAs(p_.constant_.narrowTo(v, p_.declaredLocals_.at(id.v).type));
+        if (!staticWorth(made->s, id, locals, &v)) return "a static local over the parameters, whose value the binding does not fold";
+        made->values[id.v] = foldedAs(v);
     }
     if (!any) labels.clear();
     for (const std::pair<const std::uint32_t, std::vector<syntax::NodeId> > &w : labels) {
@@ -1875,13 +1875,51 @@ bool Templates::enumeratorsFolded(syntax::NodeId body, const Bound &made) const 
 bool Templates::staticWaits(syntax::NodeId var) const {
     const std::unordered_map<std::uint32_t, Local>::const_iterator l = p_.declaredLocals_.find(var.v);
     return l != p_.declaredLocals_.end() && !l->second.staticName.empty() &&
-           (p_.syntaxTree_.holds(var, syntax::TypeDependent | syntax::ValueDependent) || readFolded(var));
+           (p_.dependentType(l->second.type) || p_.syntaxTree_.holds(var, syntax::TypeDependent | syntax::ValueDependent) || readFolded(var));
 }
 
-// A static local laid as one integer, `= e` or `(e)`: its value alone waits for the binding (staticsMade), folded by constantWorth.
+bool Templates::staticInit(syntax::NodeId var) const {     // whether one laid as data was written an initialiser
+    const Local &l = p_.declaredLocals_.at(var.v);
+    return l.staticRead >= 0 && readStatics_[static_cast<std::size_t>(l.staticRead)].object.hasInit;
+}
+
+// cx-m87br: `static T v;`, `static T v[N];`: scalars alone, laid as zeroes or, one object, as its folded value; a class's is the replay's.
+const Type *Templates::staticTyped(const Substituted &s, const Local &l) const {
+    const Substitution r = substitute(s, l.type);
+    if (!r.carried() || p_.dependentType(r.type)) return nullptr;
+    const Type *e = r.type;
+    for (; e->isArray(); e = e->pointee()) if (e->length() <= 0) return nullptr;
+    return e->unqualified() == e && e->isScalar() && !e->isMemberPointer() && !e->isNullPtr() ? r.type : nullptr;
+}
+
+// A static local's one value under the binding, at its type: `T()` and `T(e)` of that type are the zero and `e`.
+bool Templates::staticWorth(const Substituted &s, syntax::NodeId var, const std::map<int, syntax::NodeId> &locals, long long *out) {
+    const Local &l = p_.declaredLocals_.at(var.v);
+    const bool waits = p_.dependentType(l.type);
+    const Type *const to = waits ? staticTyped(s, l) : l.type;
+    if (to == nullptr || to->isArray()) return false;
+    syntax::NodeId e = p_.syntaxTree_.child(var, 0);
+    for (bool same = waits; same; ) {
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator c = p_.castTypes_.find(e.v);
+        const syntax::Node n = p_.syntaxTree_.node(e);
+        same = n.kind == syntax::Kind::Paren || (n.kind == syntax::Kind::Cast && c != p_.castTypes_.end() && c->second == l.type);
+        if (same && n.count == 0) return *out = 0, true;
+        if (same) e = p_.syntaxTree_.child(e, 0);
+    }
+    if (waits && to->isPointer()) return p_.syntaxTree_.node(e).kind == syntax::Kind::IntLit && constantWorth(e, s, locals, 0, out) && *out == 0;
+    if (waits && (!to->isArithmetic() || to->isEnumeration() || to->isBool() || to->isX87(p_.target_))) return false;
+    if (!constantWorth(e, s, locals, 0, out) || (to->isFloating() && (*out < INT_MIN || *out > INT_MAX))) return false;
+    if (to->isInteger()) *out = p_.constant_.narrowTo(*out, to);
+    return true;
+}
+
+// A static local laid as one integer, `= e` or `(e)`: its value alone waits for the binding (staticsMade), folded by constantWorth;
+// or one of a type over the parameters, whose type staticTyped asks.
 bool Templates::staticValued(syntax::NodeId var) const {
     const Local &l = p_.declaredLocals_.at(var.v);
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
+    if (l.staticRead >= 0 && p_.dependentType(l.type))
+        return !staticInit(var) || (p_.syntaxTree_.node(var).count == 1 && (form == p_.varForms_.end() || form->second < 2));
     return l.staticRead >= 0 && p_.syntaxTree_.node(var).count == 1 && l.type->isInteger() && !l.type->isBool() &&
            (form == p_.varForms_.end() || form->second < 2) && readStatics_[static_cast<std::size_t>(l.staticRead)].object.init.size() == 1;
 }
@@ -6632,7 +6670,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (deferred) continue;
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty() &&
-            (p_.declaredLocals_.at(id.v).staticRead < 0 || p_.dependentType(p_.declaredLocals_.at(id.v).type) ||
+            (p_.declaredLocals_.at(id.v).staticRead < 0 ||
+             (p_.dependentType(p_.declaredLocals_.at(id.v).type) && staticTyped(s, p_.declaredLocals_.at(id.v)) == nullptr) ||
              (staticWaits(id) && !staticValued(id))))
             return "a static local over the parameters, built at run time, thread_local or whose data names another object";     // [stmt.dcl]/4
         if (n.count != 0 && (n.kind == Kind::Var || n.kind == Kind::Assign) && !localEnumTaken(id, s, *calls, *members))
@@ -15991,8 +16030,14 @@ std::vector<Templates::StaticRead> Templates::staticsMade(const std::string &bin
         const std::unordered_map<std::uint32_t, sema::Local>::const_iterator l = p_.declaredLocals_.find(id.v);
         if (l == p_.declaredLocals_.end() || l->second.staticRead < 0) continue;
         out.push_back(readStatics_[static_cast<std::size_t>(l->second.staticRead)]);
+        const Type *const over = p_.dependentType(l->second.type) ? staticTyped(b->second.s, l->second) : nullptr;     // cx-m87br: its own type's
+        if (over != nullptr) out.back().object.type = over->id();
         const std::map<std::uint32_t, std::size_t>::const_iterator v = b->second.values.find(id.v);     // `static const int K = N * 2;`: casesUnder's
-        if (v != b->second.values.end()) out.back().object.init[0].value = foldedOf(v->second);
+        if (v == b->second.values.end()) continue;
+        std::vector<GlobalPiece> &laid = out.back().object.init;
+        if (over == nullptr) laid[0].value = foldedOf(v->second);
+        else if (laid.clear(), over->isFloating()) p_.floatingPieces(over, static_cast<long double>(foldedOf(v->second)), 0, laid);
+        else laid.push_back(GlobalPiece{ 0, over->size(p_.target_), foldedOf(v->second), std::string() });
     }
     if (out.empty()) return out;
     bool internal = binding.find("_GLOBAL__N_1") != std::string::npos || binding.find("?A0x") != std::string::npos;
