@@ -7107,10 +7107,22 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         // cx-m87ar: `T::s`, the bound class's own public static object of a scalar, named where it is evaluated: the made class's
         bool object = named == Parser::PendingBody::npos() && sm != nullptr && !sm->folded && staticsHeld_ != nullptr && sm->access == Access::Public &&
                       !sm->isThreadLocal && !sm->isVolatile && sm->type != nullptr && !sm->type->isReference() && !sm->type->isConst() && sm->type->isScalar();
-        for (std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = up.find(id.v); object && u != up.end(); u = up.find(u->second.v))
-            object = p_.syntaxTree_.node(u->second).kind != Kind::Sizeof;
+        // cx-m87av: `B<T>::m`, `C::m`, a data member through `this`: neither `&B<T>::m` nor one called
+        const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator above = up.find(id.v);
+        const Kind user = above != up.end() ? p_.syntaxTree_.node(above->second).kind : Kind::Paren;
+        ThroughThis reached;
+        bool through = named == Parser::PendingBody::npos() && in != nullptr && sm == nullptr && throughHeld_ != nullptr &&
+                       !(user == Kind::Unary && p_.syntaxTree_.text(above->second) == "&") &&
+                       !(user == Kind::Call && p_.syntaxTree_.child(above->second, 0).v == id.v) &&
+                       memberThrough(in->unqualified(), scope->second.second, initClass, &reached);
+        for (std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator u = above; (object || through) && u != up.end(); u = up.find(u->second.v))
+            if (p_.syntaxTree_.node(u->second).kind == Kind::Sizeof) object = through = false;
         if (object) {
             (*staticsHeld_)[id.v] = *sm;
+            continue;
+        }
+        if (through) {
+            (*throughHeld_)[id.v] = reached;
             continue;
         }
         if (named != Parser::PendingBody::npos()) {
@@ -12685,6 +12697,21 @@ void Templates::closureDeclared(const Type *read, Type *made, std::size_t at, st
     p_.premadeClosures_[made->localOwner() + " " + std::to_string(at)] = made;
 }
 
+// cx-m87av: `B<T>::m` or `C::m` in a member of `mine`: a public scalar data member of it or of its base `cls` at its start, reached
+// through `this` as Parser::qualifiedMemberThroughThis reaches it. Anything else replays.
+bool Templates::memberThrough(const Type *cls, const std::string &name, const Type *mine, ThroughThis *out) const {
+    if (mine == nullptr || bodyThis_ < 0 || shapedClosure_ != nullptr || !cls->isStructOrUnion() || !cls->isComplete() || p_.dependentType(cls)) return false;
+    const Member *m = cls->findMember(name);
+    mine = mine->unqualified();
+    if (m == nullptr || m->inVirtualBase != nullptr || m->ambiguous || m->anonUnion != nullptr || m->isBitField() || m->isVolatile ||
+        m->access != Access::Public || !m->type->isScalar()) return false;
+    const int base = mine == cls ? 0 : publicBaseOffset(mine, cls);
+    out->type = bodyThis_ == 1 && !m->isMutable ? p_.types_.withConst(m->type) : m->type;
+    out->owner = cls;
+    out->offset = base + m->offset;
+    return base == 0;     // at an offset the replay steps to the base through a slot the read never laid
+}
+
 // A type naming, through cv, pointers, references and arrays, a read's local class `s` has made for its instance.
 bool Templates::readLocalMade(const Substituted &s, const Type *t) const {
     while (t->unqualified() != t || t->isPointer() || t->isReference() || t->isArray())
@@ -15143,6 +15170,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     returnsConverted_ = &made->converts, arrowsHeld_ = &made->arrows, enumeratorsHeld_ = &made->enumerators, plainsHeld_ = &made->plains;
     std::map<std::uint32_t, Type::StaticMember> *const outerStatics = staticsHeld_;
     staticsHeld_ = &made->statics;
+    struct ThroughBack { std::map<std::uint32_t, ThroughThis> *&at, *was; ~ThroughBack() { at = was; } } throughBack = { throughHeld_, throughHeld_ };
+    throughHeld_ = &made->through;
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const Type *const ownClass = p_.lookup_.findTypedef(body.tag), *const outerNested = bodyNested_;     // a nested class's member: its own made class
