@@ -1227,9 +1227,10 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     std::vector<std::pair<std::string, std::size_t> > shaped, *const usesOuter = p_.usesSeen_;
     p_.usesSeen_ = &shaped;
     const Type *const outerNested = bodyNested_;     // a function's body is no nested class's member
-    bodyNested_ = nullptr;
+    const std::string outerFriend = bodyFriend_;
+    bodyNested_ = nullptr, bodyFriend_ = sp.symbol;
     const std::string shape = substShape(read->second, made.s, &made.calls, &made.members, &made.assigns, &requests, &made.deletes, &made.addresses);
-    bodyNested_ = outerNested;
+    bodyNested_ = outerNested, bodyFriend_ = outerFriend;
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made.shapeUses.push_back(u.second);
@@ -5758,7 +5759,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
         if (!p_.lookup_.functions_[others[k]].constThis) return "a member call on a bound class whose const and non-const candidates differ in parameters";
     Member asked = Member();     // R5 (m8r5k1): S8b's question of the made class, as a data member's
     asked.name = name, asked.access = f.access, asked.declaredIn = owner != plain ? owner : nullptr;
-    if (!p_.accessibleIn(madeIn(s.from, s.to), std::string(), plain, asked)) return "a bound class's member function other than public, whose access the replay checks";
+    if (!p_.accessibleIn(madeIn(s.from, s.to), bodyFriend_, plain, asked)) return "a bound class's member function other than public, whose access the replay checks";
     if (f.isStaticMember) {     // [expr.ref]/4.3.1: the object evaluated, f called with no `this` (the lowering's staticThrough): no full type
         *full = nullptr, *chosen = picked;
         return std::string();
@@ -6737,7 +6738,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const Member &m = *c->unqualified()->findMember(name);
                 const Type *e = m.type;
                 while (e != nullptr && e->isArray()) e = e->pointee();
-                if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, std::string(), c, m) &&     // S8b: asked of the made class
+                if (m.access != Access::Public && self == nullptr && !p_.accessibleIn(madeClass, bodyFriend_, c, m) &&     // S8b: asked of the made class
                     (bodyNested_ == nullptr || !p_.accessibleIn(bodyNested_, std::string(), c, m)))     // cx-m87ax: or of its nested class, whose member this is
                     return std::string("a bound class's member other than public, whose access the replay checks; ") + accessShape(m, c, madeClass);
                 std::uint32_t index = 0;
@@ -15571,8 +15572,10 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     p_.usesSeen_ = &shaped;
     const Type *const ownClass = p_.lookup_.findTypedef(body.tag), *const outerNested = bodyNested_;     // a nested class's member: its own made class
     bodyNested_ = ownClass != nullptr && ownClass->isStructOrUnion() && ownClass->enclosing() != nullptr && ownClass != madeIn(s.from, s.to) ? ownClass : nullptr;
+    const std::string outerFriend = bodyFriend_;
+    bodyFriend_.clear();
     const std::string shape = substShape(read->second, s, &made->calls, &made->members, &made->assigns, &requests, &made->deletes, &made->addresses);
-    bodyNested_ = outerNested;
+    bodyNested_ = outerNested, bodyFriend_ = outerFriend;
     p_.usesSeen_ = usesOuter;
     if (usesOuter != nullptr) usesOuter->insert(usesOuter->end(), shaped.begin(), shaped.end());
     for (const std::pair<std::string, std::size_t> &u : shaped) made->shapeUses.push_back(u.second);

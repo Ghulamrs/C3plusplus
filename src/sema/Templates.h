@@ -527,6 +527,7 @@ public:
     bool bodyConstructs_ = false;     // and whether it is a constructor, which builds an array member in slots the read has none for
     const Type *bodyOwner_ = nullptr;     // an ordinary class whose member template's body is made (madeMemberTemplate)
     const Type *bodyNested_ = nullptr;     // the made nested class whose member's body memberShape makes (cx-m86z)
+    std::string bodyFriend_;     // a function template's specialization whose body is made, by its symbol: S8b's friend (cx-m87bn)
     const std::vector<TemplateParam> *ownParams_ = nullptr;     // its own parameters, for memberShape's values (cx-m86r)
     std::string valueCast(syntax::NodeId id, const Substituted &s,
                           const std::map<std::uint32_t, std::size_t> *calls = nullptr);     // why a cast to no reference replays, or empty
