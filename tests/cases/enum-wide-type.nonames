@@ -1,0 +1,2 @@
+x86_64-linux  `fixed`, an internal constant every use of which folds: cxx1 lays it, clang drops it - emission, not spelling (tests/open/names-register.txt, "Emission, not names") (tools/mangled-names, cxx3 on Linux beside Apple clang, cx-m87bd, 2026-12-25)
+arm64-darwin  `fixed`, an internal constant every use of which folds: cxx1 lays it, clang drops it - emission, not spelling (tests/open/names-register.txt, "Emission, not names") (tools/mangled-names, cxx3 on Linux beside Apple clang, cx-m87bd, 2026-12-25)
