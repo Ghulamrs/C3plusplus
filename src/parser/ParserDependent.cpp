@@ -303,14 +303,16 @@ const Type *Parser::bracesLaid(const Init &in, const Type *t, std::size_t level,
     const Type *const of = t->pointee(), *const elem = of->unqualified();
     if (least->size() <= level) least->resize(level + 1, 0);
     if ((*least)[level] < static_cast<long long>(in.items.size())) (*least)[level] = static_cast<long long>(in.items.size());
-    if (!of->isArray() && (!elem->isScalar() || dependentType(elem))) return nullptr;
+    const bool own = elem->kind() == Kind::TemplateParam;     // cx-m87at: `const T a[sizeof(T) + 1] = { T(1), T(2) }`, each a T as it is
+    if (!of->isArray() && !own && (!elem->isScalar() || dependentType(elem))) return nullptr;
     for (const Init &item : in.items) {
         if (of->isArray()) {
             if (bracesLaid(item, of, level + 1, least) == nullptr) return nullptr;
             continue;
         }
         const Type *const given = item.isList || !item.value ? nullptr : item.value->type();
-        if (given == nullptr || dependentType(given) || (given->isArray() && !elem->isPointer())) return nullptr;
+        if (own && given != nullptr && given->unqualified() == elem) continue;
+        if (own || given == nullptr || dependentType(given) || (given->isArray() && !elem->isPointer())) return nullptr;
         if (valueDependentRead(syn(item.value)) && given->unqualified() != elem) return nullptr;     // the binding's value may narrow
     }
     if (level != 0) return t;
