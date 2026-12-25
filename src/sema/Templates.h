@@ -845,7 +845,7 @@ public:
     std::size_t lastReadEnd_ = 0;
     const std::vector<MemberRecord> &orderOf(std::size_t start) const;
     bool ownNested(std::size_t start, const Type *t) const;     // cx-m87k: the read's nested classes, asked, held and declared ahead
-    std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const;
+    std::string nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer, const std::vector<const Type *> *wanted) const;
     bool namedOwn(std::size_t start, const Type *t) const;     // `typename Queue<T>::Node`, its own nested class
     bool friendsPlain(std::size_t start) const;     // each friend the same under every binding
     void friendsFromRead(std::size_t start, const std::string &tag);

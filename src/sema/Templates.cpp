@@ -13799,7 +13799,29 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
                 return "replayed: a member function's signature over a type the binding does not carry: " + uncarriedKind(e, read);
         }
     }
-    return nestedWhy(start, *s, Substituted());
+    // cx-m87bf: a nested class's data member of an id over the parameters (`struct In { Tree<K> held; };`), carried or made first
+    // as the class's own is, after the ids its data members and signatures name.
+    std::vector<std::pair<std::size_t, std::size_t> > nested = nestedByPath(start);
+    for (std::size_t i = 0; i < nested.size(); i++) {
+        const std::size_t at = nested[i].first;
+        const std::vector<std::pair<std::size_t, std::size_t> > below = nestedByPath(at);
+        nested.insert(nested.end(), below.begin(), below.end());
+        const std::map<std::size_t, const Type *>::const_iterator in = readClass_.find(at);
+        for (std::size_t q = 0; in != readClass_.end() && q < in->second->members().size(); q++) {
+            const Type *u = in->second->members()[q].type;
+            while (u->unqualified() != u || u->isPointer() || u->isReference() || u->isArray())
+                u = u->unqualified() != u ? u->unqualified() : u->isReference() ? u->referent() : u->pointee();
+            if (u == read || !u->isStructOrUnion() || (readIds_.count(u) == 0 && !overParameters(u->tag())) || !readId(u, nullptr, nullptr) ||
+                substitute(*s, u).type != u || (wanted != nullptr && std::find(wanted->begin(), wanted->end(), u) != wanted->end())) continue;
+            argsCarried(s, u, read, early);
+            const Type *real = carriedId(*s, u, early);
+            std::string name;
+            std::vector<TemplateArg> args;
+            if (real != nullptr) s->from.push_back(u), s->to.push_back(real);
+            else if (wanted != nullptr && earlyArgs(*s, u, read, &name, &args, false, wanted, false, true)) wanted->push_back(u);
+        }
+    }
+    return nestedWhy(start, *s, Substituted(), wanted);
 }
 
 // cx-m87v: why a class whose one base over the parameters is polymorphic under the binding replays: the read knew no table, so each
@@ -15604,7 +15626,7 @@ bool Templates::namedOwn(std::size_t start, const Type *t) const {
 
 // cx-m87k: why a nested class of the read, or one nested in it, is not laid from the read under `s`, or empty: each data member a type
 // the binding carries whole, a pointer to a class of its own chain, or such a class by value. `outer`: readStands' of the classes around.
-std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer) const {
+std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const Substituted &outer, const std::vector<const Type *> *wanted) const {
     Substituted own = outer;
     readStands(start, nullptr, &own);
     for (const std::pair<std::size_t, std::size_t> &n : nestedByPath(start)) {
@@ -15631,11 +15653,12 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
             if (!m.type->isReference() && e->isReference()) return "replayed: a nested class's data member the binding makes a reference";
             while (e->isPointer() || e->isReference() || e->unqualified() != e || e->isArray())
                 e = e->unqualified() != e ? e->unqualified() : e->isReference() ? e->referent() : e->pointee();
+            if (wanted != nullptr && std::find(wanted->begin(), wanted->end(), e) != wanted->end()) continue;     // made first
             if (p_.dependentType(t) || readIds_.count(e) != 0 || ((e->isStructOrUnion() || e->isEnumeration()) && overParameters(e->tag())))
                 return "replayed: a nested class's data member of a type the binding does not carry";
             if (!t->isReference() && !t->isComplete()) return "replayed: a nested class's data member of an incomplete type";
         }
-        const std::string in2 = nestedWhy(n.first, s, own);
+        const std::string in2 = nestedWhy(n.first, s, own, wanted);
         if (!in2.empty()) return in2;
     }
     return std::string();
