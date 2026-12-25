@@ -3525,6 +3525,14 @@ const Type *Templates::boundObjectType(syntax::NodeId id, const Substituted &s, 
     }
     if (deref && classBound) {
         const Type *e = pointedThrough(named, s);
+    if (deref && st.node(named).kind != syntax::Kind::Name) {     // `m_[i][j]`, `o.m_[i][j]`, `r.a[i]` over an array member
+        bool constant = false;
+        const Type *a = arrayUnder(named, s, &constant), *e = a != nullptr ? a->pointee() : nullptr;
+        if (e != nullptr && !e->isArray() && e->isScalar()) return nullptr;
+        // built there: replayed (arrayElement)
+        if (e != nullptr && classBound && !bodyConstructs_ && e->unqualified()->isStructOrUnion() && e->unqualified()->isComplete())
+            return constant ? p_.types_.withConst(e) : e;
+    }
         if (e != nullptr && e->isPointer() && e->pointee()->unqualified()->isStructOrUnion()) return e->pointee();
         if (e != nullptr && e->isPointer() && e->pointee()->isScalar()) return nullptr;     // deque<int>'s `map_[b][i]`: a scalar element
     }
@@ -3543,6 +3551,40 @@ const Type *Templates::pointedThrough(syntax::NodeId id, const Substituted &s) c
     while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
     const syntax::Node n = st.node(id);
     if (!((n.kind == syntax::Kind::Unary && st.text(id) == "*" && n.count == 1) || (n.kind == syntax::Kind::Subscript && n.count == 2))) return nullptr;
+// The type of an lvalue of array type under the binding - a local or a data member by name, `o.m` or `this->m`, or an element of such an
+// array - `*constant` set where its object is const ([class.this]/1, [expr.ref]/4.2); else null. The walk asks a member's access.
+const Type *Templates::arrayUnder(syntax::NodeId id, const Substituted &s, bool *constant) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const syntax::Node n = st.node(id);
+    const Type *t = nullptr;
+    if (n.kind == syntax::Kind::Subscript && n.count == 2) {
+        const Type *a = arrayUnder(st.child(id, 0), s, constant);
+        t = a != nullptr ? a->pointee() : nullptr;
+    } else if (n.kind == syntax::Kind::Name) {
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+        if (r == p_.resolutions_.end() || r->second.type == nullptr ||
+            (r->second.what != Parser::Resolved::Local && r->second.what != Parser::Resolved::Member))
+            return nullptr;
+        t = need(s, r->second.type).type;
+        if (t != nullptr && t->isReference()) t = t->referent();
+        *constant = r->second.what == Parser::Resolved::Member && bodyThis_ == 1;
+    } else if (n.kind == syntax::Kind::Member && p_.resolutions_.count(id.v) == 0) {
+        const Type *c = boundObjectClass(id, s);
+        if (c == nullptr) c = thisObjectClass(id, s);
+        if (c == nullptr) c = namedObjectClass(id, s);
+        const std::string &text = st.text(id);
+        const std::string name = text.substr(text.compare(0, 2, "->") == 0 ? 2 : 1);
+        const Member *m = c != nullptr && !name.empty() && name.find_first_of(":~< ") == std::string::npos ? c->unqualified()->findMember(name) : nullptr;
+        if (m == nullptr || m->type == nullptr || m->inVirtualBase != nullptr || m->anonUnion != nullptr || m->ambiguous || m->isVolatile) return nullptr;
+        t = m->type;
+        *constant = c->isConst() && !m->isMutable;
+    }
+    if (t == nullptr || p_.dependentType(t) || !t->isArray()) return nullptr;
+    *constant = *constant || t->isConst();
+    return t;
+}
+
     syntax::NodeId o = st.child(id, 0);
     while (st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
     const Type *t = pointedThrough(o, s);
