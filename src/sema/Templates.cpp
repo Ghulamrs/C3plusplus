@@ -3687,6 +3687,10 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
                            tr->second.what == Parser::Resolved::Temporary && tr->second.type != nullptr && !p_.dependentType(tr->second.type) &&
                            tr->second.type->unqualified() == to->unqualified();     // `cur = Block();`: a prvalue its move assignment takes
     if (valueInit) from = tr->second.type->unqualified(), moved = true;
+    // `held = T();`: the value-initialised temporary the walk builds (valueInitClass), a prvalue its move or copy assignment takes
+    const Type *zero = from == nullptr && to != nullptr && v.valid() && st.node(v).kind == syntax::Kind::Cast && st.node(v).count == 0 &&
+                       p_.refCastTypes_.count(v.v) == 0 && p_.castTypes_.count(v.v) != 0 ? need(s, p_.castTypes_.at(v.v)).type : nullptr;
+    if (zero != nullptr && zero->unqualified() == to->unqualified()) from = zero->unqualified(), moved = true;
     const bool dependentCall = from == nullptr && to != nullptr && byCall != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count != 0 &&
                                st.node(st.child(v, 0)).kind == syntax::Kind::Name &&
                                ((st.node(st.child(v, 0)).marks & syntax::DependentName) != 0 || functorCallee(st.child(v, 0), s));     // `effects[k] = effectsOf(e.ins)`
