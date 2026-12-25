@@ -4872,6 +4872,8 @@ std::string Templates::resultMemberCall(syntax::NodeId call, syntax::NodeId inne
     if (obj == nullptr && t.compare(0, 2, "->") == 0 && (obj = resultClass(callee, inner, s, *calls, *members, &temporary, false)) != nullptr)
         obj = temporary ? nullptr : arrowAnswer(obj, p_.syntaxTree_.child(callee, 0));     // `a[i]->f()`: the lvalue's own operator->
     const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
+    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes, as a cast's
+        p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
                           : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                            : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
