@@ -265,6 +265,12 @@ Resolution Typer::boundCall(syntax::NodeId id) const {
         out.what = Resolution::Enumerator, out.type = TypeTable::id(e->second.second), out.value = e->second.first;
         return out;
     }
+    const auto through = p_.tmpl_.bound_.at(binding_).through.find(id.v);     // cx-m87av: `B<T>::m`, as qualifiedMemberThroughThis records it
+    if (through != p_.tmpl_.bound_.at(binding_).through.end()) {
+        const std::string &text = p_.syntaxTree_.text(id);
+        return copied(Parser::resolvedAs(Parser::Resolved::Member, through->second.type, text.substr(text.rfind(':') + 1), through->second.offset, 0,
+                                         through->second.owner));
+    }
     const auto sm = p_.tmpl_.bound_.at(binding_).statics.find(id.v);     // cx-m87ar: `T::s`, which the read left with no record
     const auto in = p_.scopedStatics_.find(id.v);
     if (sm != p_.tmpl_.bound_.at(binding_).statics.end() && in != p_.scopedStatics_.end() && p_.resolutions_.count(id.v) == 0) {
@@ -962,6 +968,11 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
         const auto &e = p.tmpl_.bound_.at(binding).enumerators.at(id);
         return n.resolved != 0 && tree.resolution(t).what == Resolution::Enumerator && tree.resolution(t).value == e.first &&
                tree.resolution(t).type == TypeTable::id(e.second) ? std::string() : "the enumerator the instantiation named";
+    }
+    if (!binding.empty() && p.tmpl_.bound_.at(binding).through.count(id) != 0) {     // cx-m87av: `B<T>::m`, boundCall's
+        const Templates::ThroughThis &m = p.tmpl_.bound_.at(binding).through.at(id);
+        return n.resolved != 0 && tree.resolution(t).what == Resolution::Member && tree.resolution(t).serial == m.offset &&
+               p.types_.type(tree.resolution(t).type) == m.type && p.types_.type(tree.resolution(t).owner) == m.owner ? std::string() : "the member the instantiation named";
     }
     if (!binding.empty() && pr == p.resolutions_.end() && p.tmpl_.bound_.at(binding).statics.count(id) != 0) {     // cx-m87ar: `T::s`, boundCall's
         const Type::StaticMember &sm = p.tmpl_.bound_.at(binding).statics.at(id);

@@ -2826,8 +2826,10 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             syntax::NodeId node;
             const long long n = constantExpression("an array length", nullptr, &node, types_.intType());
             const DepExpr *const e = depFromSyntax(node, true);
-            if (e == nullptr && over) throw SubstitutionFailure("an array whose bound depends on a template parameter");
-            if (e != nullptr) valueUse_ = use;
+            // cx-m87av: `[sizeof...(Ns) + 1]` in a read for the pack's length is that length's own bound, no stand-in
+            const bool counted = e == nullptr && over && n > 0 && patternBody_ && !valueWaits(node);
+            if (e == nullptr && over && !counted) throw SubstitutionFailure("an array whose bound depends on a template parameter");
+            if (e != nullptr || counted) valueUse_ = use;
             else standInLost_ = true;
             if (e == nullptr && n <= 0)
                 src_.fail(dpos, "an array length must be positive, not " + std::to_string(n));

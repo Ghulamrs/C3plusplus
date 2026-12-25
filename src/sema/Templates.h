@@ -223,6 +223,7 @@ public:
     bool madeSteps(const MadeCtor &c, const std::vector<ConstexprSlot> *frame) const;     // null frame: the shape's question
     bool madeConstructs(const std::string &symbol, const std::vector<ConstexprSlot> &frame) const;     // true for one not made
     void aheadShaped(const Specialization &sp, const PendingBody &body);     // R5: a constexpr-ahead body typed as the batch types it
+    std::string aheadWhy_;     // why aheadShaped left the body to its replay, for countAhead
     std::string trialShape(const TemplateDecl &decl, bool defaulted) const;
     std::set<std::size_t> memberTemplateRead_;                         // a member template's body the read read, by `afterParams`
     std::string memberTemplateWhy_;     // why madeMemberTemplate replays it, the door's count
@@ -529,6 +530,9 @@ public:
     std::map<std::uint32_t, std::pair<std::size_t, const Type *> > *arrowsHeld_ = nullptr;     // the function door's Bound::arrows
     std::map<std::uint32_t, std::pair<long long, const Type *> > *enumeratorsHeld_ = nullptr;     // and its Bound::enumerators
     std::map<std::uint32_t, Type::StaticMember> *staticsHeld_ = nullptr;     // cx-m87ar: and its Bound::statics, for `T::s`
+    struct ThroughThis { const Type *type = nullptr, *owner = nullptr; int offset = 0; };     // cx-m87av: `B<T>::m` through `this`
+    bool memberThrough(const Type *cls, const std::string &name, const Type *mine, ThroughThis *out) const;
+    std::map<std::uint32_t, ThroughThis> *throughHeld_ = nullptr;     // the member door's Bound::through
     std::map<std::uint32_t, const Type *> *plainsHeld_ = nullptr;     // and its Bound::plains
     Copies *initsHeld_ = nullptr;     // and its Bound::inits
     static bool itself(const std::pair<std::size_t, const Type *> &i) { return i.first == static_cast<std::size_t>(-1); }     // no constructor: elided
@@ -787,6 +791,7 @@ public:
                    Copies inits;
                    std::vector<std::size_t> shapeUses;     // what substShape itself marked used (an exception object's copy, a temporary's destructor)
                    std::map<std::uint32_t, Type::StaticMember> statics;     // m8r5e14: a static member of its own class, the made class's
+                   std::map<std::uint32_t, ThroughThis> through;     // cx-m87av: a data member named through its class, by the name
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > converts;     // m8r5k29: a cast's class operand's conversion
                    std::map<std::uint32_t, std::pair<std::size_t, const Type *> > arrows;     // `it->m`: the operand's operator->
                    std::map<std::uint32_t, std::pair<long long, const Type *> > enumerators;     // `T::e`: an enumerator of the bound class

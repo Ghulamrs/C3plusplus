@@ -112,7 +112,7 @@ other row below is refused as written.
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
 | `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2406` |
-| `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:269` |
+| `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:283` |
 | `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3138`, `src/parser/ParserTopLevel.cpp:824` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:516` |
@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:12278`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:12306`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:14567`
+  `src/sema/Templates.cpp:14611`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14242`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14286`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1284`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -265,7 +265,7 @@ is left:
 
 ## Conversion functions and operators
 
-- **`operator->*`** - `src/parser/ParserType.cpp:2938`
+- **`operator->*`** - `src/parser/ParserType.cpp:2940`
 - **an operator that can be named but not reached** - `operator&&`,
   `operator||` and `operator,`: refused at the declaration, because a function
   that links and can never be called is the half-built thing this project
@@ -273,7 +273,7 @@ is left:
   expression, asked of a one-line program each: `+ - * / % & | ^ << >> == != <
   <= > >=` binary, `+ - * & ! ~ ++ --` unary, `() [] = ->`, the ten compound
   assignments, and `operator new`, `operator delete` and the placement forms.
-  `src/parser/ParserType.cpp:3107`
+  `src/parser/ParserType.cpp:3109`
 
 ## Initialisation, and braces
 
@@ -323,7 +323,7 @@ many, or has no object of its own:
   `src/parser/ParserExpr.cpp:1683`
 - **an overloaded function's name passed where a template deduces from it** - [temp.deduct.call]/6
   would try each function of the set; a parameter of a known type picks one ([over.over]), a
-  deduced one does not - `src/sema/Templates.cpp:11565`
+  deduced one does not - `src/sema/Templates.cpp:11593`
 - **an overloaded function's name as an argument on a call road that resolves without asking
   its parameter's type** - the roads through `resolveOverload` and a known callee pick one; this
   is the backstop for any other - `src/parser/ParserExpr.cpp:883`
@@ -429,7 +429,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
 
 - **naming a capture after a default one** — `[=]` and `[&]` on their own take
   everything the body reads, `this` included where the body names a member.
-  `src/parser/ParserExprLambda.cpp:236`
+  `src/parser/ParserExprLambda.cpp:250`
 
 ## `volatile`, which is read and dropped
 
@@ -487,7 +487,7 @@ between the two lists.**
 - **a pointer to a member of an incomplete class, on x86_64-windows** - the
   Microsoft ABI sizes one by the class's inheritance model, and an incomplete
   class takes cl's widest form. A class being defined with no base is single
-  and is taken (M1 L13). `src/parser/ParserType.cpp:3358`
+  and is taken (M1 L13). `src/parser/ParserType.cpp:3360`
 - **a `volatile` object with external linkage, on x86_64-windows** - cl
   decorates its name with the qualifier, `?g3HC` for `?g3HA`.
   `src/parser/ParserType.cpp:2354`
@@ -533,7 +533,7 @@ judgement in a program. They are named here instead:
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
-- `src/sema/Templates.cpp:11513` - a template instantiating itself past
+- `src/sema/Templates.cpp:11541` - a template instantiating itself past
   the nesting limit. An implementation limit ([implimits] recommends 1024
   recursive instantiations, and this stops at 2048), not a construct refused.
 
