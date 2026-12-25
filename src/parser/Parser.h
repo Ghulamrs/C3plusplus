@@ -2738,6 +2738,9 @@ private:
     // The classes befriended by each class, by tag - [class.friend]/2.
     std::map<std::string, std::vector<std::string> > friendClasses_;
     void befriendClass(const std::string &owner, bool keyed);
+    // `template <class U> friend ...;`, [temp.friend]/1: every specialization is the friend, kept as "template " and its name.
+    bool befriendTemplate(const std::string &owner, const Type *type);
+    std::map<std::string, std::string> specializationOf_;     // a free specialization's symbol to that key
     bool isFriendClassOf(const Type *cls) const;
     // ---- end WS-C1 ----
     // Set by exceptionSpecification() at each place a parameter list can be closed, read and cleared by whichever declare* call follows.

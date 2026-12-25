@@ -158,6 +158,42 @@ void Parser::befriendClass(const std::string &owner, bool keyed) {
     expect(";");
 }
 
+// `template <class U> friend class Peer;` and `template <class U> friend int peek(Q<U> &);` at `template`: false when not a friend.
+bool Parser::befriendTemplate(const std::string &owner, const Type *type) {
+    std::size_t k = at_ + 1;
+    if (!tokens_[k].is("<")) return false;
+    for (int angles = 0; k < tokens_.size() && tokens_[k].kind != TokenKind::End; k++) {
+        angles += tokens_[k].is("<") ? 1 : tokens_[k].is(">") ? -1 : tokens_[k].is(">>") ? -2 : 0;
+        if (angles <= 0) break;
+    }
+    if (k + 1 >= tokens_.size() || !tokens_[k + 1].is("friend")) return false;
+    if (logging_ != nullptr) logging_->kind = MemberRecord::Friend;
+    const std::string ns = type != nullptr && type->isSpecialization() ? type->templateNamespace() : namespacePrefix();
+    at_ = k + 2;
+    const std::size_t fpos = peek().pos;
+    if (peek().is("class") || peek().is("struct") || peek().is("union")) {
+        at_++;
+        const std::string name = expectIdent("the class template to befriend");
+        if (!peek().is(";"))
+            src_.fail(fpos, "a friend class template named with a qualifier or with arguments is not supported yet");
+        friendClasses_[owner].push_back("template " + ns + name);
+        at_++;
+        return true;
+    }
+    std::string name;
+    for (int round = 0; !peek().is(";"); at_++) {
+        if (peek().kind == TokenKind::End) src_.fail(fpos, "this friend declaration has no end");
+        if (round == 0 && (peek().is("{") || peek().is("operator") || peek().is("::")))
+            src_.fail(fpos, "a friend function template that is defined in its class, an operator or named with a qualifier is not supported yet");
+        if (round == 0 && name.empty() && peek().is("(") && tokens_[at_ - 1].kind == TokenKind::Ident) name = tokens_[at_ - 1].text;
+        round += peek().is("(") ? 1 : peek().is(")") ? -1 : 0;
+    }
+    if (name.empty()) src_.fail(fpos, "a friend template declares a class or a function, and this names neither");
+    friends_[owner].push_back("template " + ns + name);
+    at_++;
+    return true;
+}
+
 // Is the code being read inside a member of a class `cls` befriended - or of a class nested in one?
 bool Parser::isFriendClassOf(const Type *cls) const {
     if (cls == nullptr) return false;
@@ -170,7 +206,8 @@ bool Parser::isFriendClassOf(const Type *cls) const {
         for (const Type *l = h; l != nullptr;) {
             for (const Type *c = l; c != nullptr; c = c->enclosing())
                 for (std::size_t i = 0; i < it->second.size(); i++)
-                    if (c->unqualified()->tag() == it->second[i]) return true;
+                    if (c->unqualified()->tag() == it->second[i] ||
+                        (c->isSpecialization() && "template " + c->templateNamespace() + c->templateName() == it->second[i])) return true;
             std::map<std::string, const Type *>::const_iterator in = localClassOuter_.find(l->unqualified()->tag());
             l = in != localClassOuter_.end() ? in->second : nullptr;
         }

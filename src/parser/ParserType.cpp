@@ -762,6 +762,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
         if (peek().is("template")) {
             if (tag.empty())
                 src_.fail(peek().pos, "a member template needs a named class");
+            if (befriendTemplate(tag, type)) continue;
             if (logging_ != nullptr) logging_->kind = MemberRecord::Template;
             memberTemplate(tag, local, access);
             continue;
