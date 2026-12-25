@@ -28,8 +28,13 @@ bool Parser::endsInEmptyCall() const {
 
 // Answers with at_ where it was. A refusal that names a feature is an answer and is
 // reported; any other failure only says this parenthesis does not hold a type-id.
-bool Parser::parenHoldsTypeId() {
+bool Parser::parenHoldsTypeId(bool sized) {
     const std::size_t save = at_;
+    // cx-m87ap: read again after, so what a body's read notes of a bound here is put back; a `sizeof`'s bound over a parameter is one.
+    struct Noted { Parser *p; bool here, lost; unsigned use; std::size_t bounds;
+                   ~Noted() { p->boundsHere_ = here, p->standInLost_ = lost, p->valueUse_ = use, p->blockBounds_.resize(bounds); } }
+        noted = { this, boundsHere_, standInLost_, valueUse_, blockBounds_.size() };
+    boundsHere_ = sized && patternBody_ && !currentFunction_.empty() && !readLayout_;
     at_++;
     bool typeId = false;
     if (atTypeName()) {

@@ -3805,11 +3805,15 @@ ExprPtr Parser::unaryNode() {
         at_++;
         const Type *measured = nullptr;
         // [expr.sizeof]/1 with [dcl.ambig.res]/2: `sizeof(S::m)` is a type-id only if it can be one.
-        if (peek().is("(") && parenHoldsTypeId()) {
+        if (peek().is("(") && parenHoldsTypeId(true)) {
             at_++;
             StorageClass sc;
             measured = specifiers(&sc);
-            measured = declarator(measured, true).type;
+            {     // cx-m87ap: `sizeof(char[E + 2])` in a body's read: the bound kept as its expression, as a block declaration's is
+                struct Here { bool *at, was; ~Here() { *at = was; } } here = { &boundsHere_, boundsHere_ };
+                boundsHere_ = patternBody_ && !currentFunction_.empty() && !readLayout_;
+                measured = declarator(measured, true).type;
+            }
             expect(")");
         } else {
             // Unevaluated: [expr.sizeof]/1. A call in here registers a result
