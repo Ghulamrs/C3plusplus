@@ -58,3 +58,9 @@ arm64-apple-macos (.nonames rows; the Mac's clang compares them).
    template-subst-local-aggregate-push   x86_64-linux, arm64-darwin   < ...5buildI3OddEEvRKSt6vectorIS0_ET_RKS4_I6RegionEE5Throw...
                                                                      > ...5buildI3OddEEvRKS_IS1_ET_RKS_I6RegionEE5Throw...
                                          x86_64-windows               < and > differ in the back-references after Throw@?1???$build@
+
+9. A function template specialization's parameter that is a pointer const at its top level, `const P p` or `T A::*const p`: cxx1
+   spells it P, clang targeting the Microsoft ABI Q, as both write a plain function's `int *const p` (cx-m87ay, 2026-12-25; cl not asked).
+   Smallest: `template <class P> int tptr(const P p) { return *p; }` over `int *`, ??$tptr@PEAH@@YAHPEAH@Z against ??$tptr@PEAH@@YAHQEAH@Z.
+   template-subst-member-pointer-bound   x86_64-windows   < ??$allConst@UA@@PEQ1@H@@YAHPEAUA@@HPEQ0@H@Z
+                                                          > ??$allConst@UA@@PEQ1@H@@YAHPEAUA@@HQEQ0@H@Z
