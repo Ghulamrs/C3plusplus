@@ -2498,7 +2498,11 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
     // A copy, since applyDefaults and completeCall read it while the arguments
     // can grow lookup_.functions_ out from under a reference.
     const Signature chosen = *sig;
-    applyDefaults(chosen, callArgs, pos);
+    if (callArgs.size() < chosen.params.size()) {     // a default may name the template's own parameters ([temp.inst]/13)
+        BoundParams bound(this);
+        tmpl_.bindTemplateParameters(mt.params, binding, values, packs, &bound.undo);
+        applyDefaults(chosen, callArgs, pos);
+    }
 
     // A static member template takes no `this`; an object it was named through is still evaluated.
     if (chosen.isStaticMember) {
