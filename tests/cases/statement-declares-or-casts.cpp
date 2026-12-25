@@ -23,8 +23,10 @@ namespace shop {
 template <int N> struct Sel {
     typedef Mark type;
     struct Deep { typedef shop::Item item; };
+    static int start;
     static int add(int k) { sum += N + k; return k; }
 };
+template <int N> int Sel<N>::start = N;
 static int twice(int k) { return 2 * k; }
 
 static void show(const char *what) {
@@ -55,8 +57,11 @@ static void expressions() {
     int(3.5);
     int{7};
     void(twice(k));
+    Sel<3>::start = 4;
+    Sel<3>::start * k;
+    Sel<3>::type *none = 0;
     int(k), (s) += 4;
-    std::printf("k %d s %d\n", k, s);
+    std::printf("k %d s %d %d %d\n", k, s, Sel<3>::start, none == 0);
 }
 
 static void declarations() {

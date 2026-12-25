@@ -372,7 +372,7 @@ const DepExpr *TypeTable::intern(DepExpr e) {
 
 std::string TypeTable::patternKey(const Type *t) {
     if (t == nullptr) return "?";
-    if (t->isConst()) return "const " + patternKey(t->unqualified());
+    if (t->isConst() && t->unqualified() != t) return "const " + patternKey(t->unqualified());     // an array is const by its elements
     switch (t->kind()) {
     case Kind::TemplateParam:   return "$T" + std::to_string(t->length());
     case Kind::DependentExpr:   return (t->length() == 1 ? "$Dt" : "$DT") + t->dependentExpr()->key;

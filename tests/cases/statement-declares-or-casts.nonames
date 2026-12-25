@@ -1,0 +1,2 @@
+x86_64-linux  the inline C1 forms cxx1 defines beside C2, which clang's -O0 calls straight, and the file-local 'sum': emission, not spelling; no clang name missing (cx-m87bm, clang on the Mac over include/, 2026-12-26)
+x86_64-windows  the file-local 'sum' alone, which clang names in no label: no clang name missing (cx-m87bm, clang on the Mac over include/, 2026-12-26)

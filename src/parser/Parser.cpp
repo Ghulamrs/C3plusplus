@@ -485,7 +485,8 @@ bool Parser::atDeclarationStart() const {
     const std::size_t past = own ? pastAngles(1) : chain ? qualifiedTypeEndPastArgs() : 0;
     if (past != 0 && peekAt(past).is("::") && peekAt(past + 1).kind == TokenKind::Ident) {
         const Token &next = peekAt(past + 2);
-        if (next.kind != TokenKind::Ident && !next.is("*") && !next.is("&") && !next.is("&&") && !next.is("::") && !next.is("<"))
+        const bool either = next.is("*") || next.is("&") || next.is("&&");     // `Sel<1>::type *p;` or `Sel<1>::v * k;`
+        if (either ? !patternBody_ && memberTypeEnd(own ? 1 : qualifiedTypeEnd(), past) == 0 : next.kind != TokenKind::Ident && !next.is("::") && !next.is("<"))
             return false;
     }
 

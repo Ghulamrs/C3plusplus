@@ -1,0 +1,1 @@
+x86_64-linux  the inline C1 form cxx1 defines beside Whole's C2, which clang's -O0 calls straight: emission, not spelling; no clang name missing (cx-m87bm, clang on the Mac over include/, 2026-12-26)

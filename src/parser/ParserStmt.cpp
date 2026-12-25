@@ -170,6 +170,7 @@ Kept Parser::declarationBody() {
     do {
         const std::size_t varMark = syntaxTree_.size(), varLo = peek().pos;
         Declared d = blockDeclarator(base, sc != StorageStatic);
+        if (!d.qualifier.empty()) src_.fail(d.pos, "a name declared inside a function is written without its scope, [dcl.meaning]/1");
         VarNote var(*this, varMark, varLo);     // after d, so that it is destroyed - and reads d - first
         var.d = &d;
         var.isVolatile = quals.isVolatile;
