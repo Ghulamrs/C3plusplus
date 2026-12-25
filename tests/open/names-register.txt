@@ -65,3 +65,8 @@ arm64-apple-macos (.nonames rows; the Mac's clang compares them).
    parameter's const into the reference, cxx1 does not; the Microsoft name agrees. No case holds either; cl not asked.
    packc(&k, 1)   x86_64-windows   < ??$packc@PEAHH@@YAHPEAHH@Z            > ??$packc@PEAHH@@YAHQEAHH@Z
    trail(&k)      Itanium          < _Z5trailIPiEDTpldefp_Li0EET_          > _Z5trailIPiEDTpldefpK_Li0EET_
+
+10. An array's const deduced twice through a pack (cx-m87bl, 2026-12-26; on the base 7a282748 too).
+   `template <class... A> int f(const A &... a)` called f("b"): A is `char[2]`, its const the parameter's ([temp.deduct.call]/3), as
+   cxx1 has it for a parameter that is no pack; over a pack it keeps `const char[2]`. Case: template-pack-trailing-return (firstOf).
+   f("b")         Itanium          < _Z1fIJA2_KcEEiDpRKT_                 > _Z1fIJA2_cEEiDpRKT_
