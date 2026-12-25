@@ -667,10 +667,16 @@ std::vector<std::string> Lookup::associatedPrefixes(const std::vector<const Type
         // around it - a class-scoped one's is its class's - so that `N::A | N::B` reaches N's
         // operator| and not the built-in (1.27, review item 3; the enumeration case was missing).
         std::string prefix;
-        if (t->isStructOrUnion() && t->inNamespace()) {
+        if (t->isStructOrUnion() && (t->inNamespace() || t->enclosing() != nullptr)) {
             const std::size_t cut = t->tag().rfind("::");
             if (cut == std::string::npos) continue;
             prefix = t->tag().substr(0, cut);
+            // a member class's is its outermost class's: `n::C::In` reaches n, never a scope `n::C::`
+            for (const Type *c = t->enclosing(); c != nullptr && !prefix.empty(); c = c->enclosing()) {
+                const std::size_t up = prefix.rfind("::");
+                prefix = up == std::string::npos || prefix.find('<') != std::string::npos ? std::string() : prefix.substr(0, up);
+            }
+            if (prefix.empty()) continue;
         } else if (t->isEnumeration()) {
             prefix = t->tag();
             for (;;) {

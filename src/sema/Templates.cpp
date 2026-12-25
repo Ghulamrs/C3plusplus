@@ -10188,7 +10188,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
             p_.memberDefaults_[sp.symbol + "|^$new:" + std::to_string(p_.syntaxTree_.node(syntax::NodeId(n->first)).loc)] = defaultsRead_.at(n->second.defaulted).group;
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
-    if (member != nullptr && !member->freeFunction) memberNamed(*member, &own.back());     // cx-m87bi: a friend's body is no member
+    if (member != nullptr) memberNamed(*member, &own.back());
     if (guarded || guardLaid_ || wraps) own.back().setHasLandingPads(true);     // step 31b: also a guarded placement new's newStorage pad
     if (member != nullptr && own.back().hasLandingPads()) p_.mayThrow_++;     // step 33: its pads' call, which the replay counted
     if (wraps) p_.typeIndexFor(std::string()), p_.noexceptWraps_.insert(sp.symbol), p_.wrappedBodies_.insert(sp.symbol);
@@ -10823,8 +10823,11 @@ std::string Templates::builtApart(const std::string &symbol, const Built &own) c
 }
 
 // A covered member's display name under its class's whole name; a constructor's or destructor's C2 or D2 alias on Itanium, as the
-// replay's definition path names it (a covered class has no base, so no virtual base splits it).
+// replay's definition path names it (a covered class has no base, so no virtual base splits it). A friend's body is no member and
+// is given none; a member template's body defined out of its class is a freeFunction too, with an owner, and is named.
 void Templates::memberNamed(const PendingBody &body, Function *g) const {
+    if (body.freeFunction &&
+        (body.which >= p_.lookup_.functions_.size() || p_.lookup_.functions_[body.which].owner.empty())) return;
     const bool own = body.which < p_.lookup_.functions_.size() && p_.lookup_.functions_[body.which].fromTemplate;     // a member template's: `add<int>`
     const std::string tag = own && body.tag.empty() ? p_.lookup_.functions_[body.which].owner : body.tag;     // one defined out of its class
     const Type *const cls = p_.lookup_.findTypedef(tag);
