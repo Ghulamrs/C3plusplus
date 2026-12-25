@@ -1081,7 +1081,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
     inTemplateArgs_ = true;
     if (packs != nullptr) packs->assign(decl.params.size(),
                                         std::vector<const Type *>());
-    bool deduceRest = false;
+    bool deduceRest = false, standsIn = false;
     // **Defaults are replayed with the earlier parameters bound.**
     std::vector<Shadow> undo;
     struct Unbind {
@@ -1329,6 +1329,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
                 const long long v = constantExpression("a template argument", nullptr, decl.isClass || keepingList_ ? &read : nullptr, pt);
                 const DepExpr *const kept = decl.isClass || keepingList_ ? argumentKept(read, pt) : nullptr;     // cx-m87o: `Tag<k>`
                 if (kept == nullptr) tmpl_.checkNonTypeArgument(pt, v, argPos);
+                standsIn = standsIn || (kept == nullptr && (valueWaits(read) || foldedInRead(read)));
                 binding->push_back(pt);
                 values->push_back(kept != nullptr ? 0 : v);
                 a.isType = false;
@@ -1359,6 +1360,7 @@ void Parser::templateArguments(const TemplateDecl &decl,
         src_.fail(peek().pos, "'" + decl.name + "' has a parameter after the pack '" +
                               decl.params[binding->size() - 1].name + "', and deducing it from the "
                               "call once the pack's arguments are written is not supported yet");
+    if (standsIn) tmpl_.standInId(*args);
     takeClosingAngle();
     inTemplateArgs_ = wasInArgs;
     if (argumentsOverValues(argMark)) noteValueUse(ValueFolded);
@@ -2206,6 +2208,11 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     at_++;
     std::vector<ExprPtr> callArgs;
     parseArguments(callArgs);
+    // cx-m87at: `f<T>()`, `f<T>(3)`: a call over its list alone, its arguments of no class, is the binding's to make too ([temp.dep.expr]/3).
+    bool overList = patternBody_ && !argsDependent_ && !written.empty() && dependentArgs(written);
+    for (std::size_t i = 0; overList && i < callArgs.size(); i++)
+        overList = callArgs[i] != nullptr && callArgs[i]->type() != nullptr && callArgs[i]->type()->unqualified()->isArithmetic();
+    argsDependent_ = argsDependent_ || overList;
     if (patternBody_ && argsDependent_) {
         if (!written.empty()) explicitAt_[listAt] = written;     // the read's record for the call, made at the instantiation
         return zeroOf(dependentResult());
@@ -2586,6 +2593,7 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
                 return memberCallWith(std::move(obj), objType, member, mpos, std::move(callArgs), cls);
             }
         }
+        if (lookup_.overloadsOf(key) == nullptr) refuseHeldClass(cls);
         if (lookup_.overloadsOf(key) == nullptr)
             src_.fail(mpos, "'" + cls->describe() + "' has no static "
                             "member function '" + member + "' - only "

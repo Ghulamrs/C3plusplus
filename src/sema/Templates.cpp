@@ -817,7 +817,9 @@ static bool writtenValue(const TemplateArg &a) {
 bool Templates::argsUnder(const Substituted &s, const Type *o, const std::string &name, std::vector<TemplateArg> *args, Templates *maker,
                           std::size_t pos) const {
     std::string written;
-    const bool bound = (readId(o, &written, nullptr) && written != name) || (maker != nullptr && maker->recordWritten_ && readPartials_.count(o) == 0);
+    const bool kept = s.written && standInIds_.count(specializationKey(std::string(), *args)) == 0;     // `Arr<T, 4> a;` in a body
+    const bool bound = (readId(o, &written, nullptr) && written != name) ||
+                       ((kept || (maker != nullptr && maker->recordWritten_)) && readPartials_.count(o) == 0);
     for (std::size_t k = 0; k < args->size(); k++)
         if (!argUnder(s, &(*args)[k], bound, maker, pos)) return false;
     return true;
@@ -1133,6 +1135,7 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
     needing_ = &needing;
+    made.s.written = standInRead_.count(at) == 0;
     signatureNeeded(read->second, &made.s);
     idsFolded(read->second, sp.params, sp.binding, &made.s);
     made.s.needed = needing.made;     // the classes the signature named, the map's from here
@@ -3233,7 +3236,7 @@ const Type *Templates::chosenType(const std::string &binding, std::uint32_t id) 
 }
 
 // What the replay's resolution of each call in `body` marks used ([basic.def.odr]/3), made for a body built from the read.
-void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls) {
+void Templates::callsUsed(const std::string &made, syntax::NodeId body, const std::map<std::uint32_t, std::size_t> &calls) {
     for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
         const syntax::NodeId id = work.back();
         work.pop_back();
@@ -3255,7 +3258,7 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         if (local != p_.declaredLocals_.end() && local->second.staticName.empty() && local->second.type != nullptr && !p_.dependentType(local->second.type)) {
             // a class local the read built: the constructor it chose and the destructor its scope's end calls
             const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator built = p_.localBuilt_.find(id.v);
-            if (built != p_.localBuilt_.end() && !built->second.symbol.empty()) symbolUsed(built->second.symbol);
+            if (built != p_.localBuilt_.end() && !built->second.symbol.empty()) symbolUsed(built->second.symbol, made);
             const Type *cls = local->second.type->unqualified();
             while (cls->isArray()) cls = cls->pointee()->unqualified();
             const Signature *d = cls->isStructOrUnion() ? p_.destructorOf(cls) : nullptr;
@@ -3267,15 +3270,15 @@ void Templates::callsUsed(syntax::NodeId body, const std::map<std::uint32_t, std
         if (k == syntax::Kind::For && range != p_.rangeCalls_.end()) {     // [stmt.ranged]/1: the read's begin, end and iterator operators
             const std::uint32_t used[5] = { range->second.begin, range->second.end, range->second.ne, range->second.deref, range->second.inc };
             for (std::uint32_t u : used)
-                if (u != 0 && u < p_.resolvedTable_.size() && p_.resolvedTable_[u].what == Parser::Resolved::Call) symbolUsed(p_.resolvedTable_[u].symbol);
+                if (u != 0 && u < p_.resolvedTable_.size() && p_.resolvedTable_[u].what == Parser::Resolved::Call) symbolUsed(p_.resolvedTable_[u].symbol, made);
             continue;
         }
         const std::unordered_map<std::uint32_t, Parser::ReturnBuilt>::const_iterator ret = k == syntax::Kind::Return ? p_.returnBuilt_.find(id.v) : p_.returnBuilt_.end();
-        if (ret != p_.returnBuilt_.end() && !ret->second.symbol.empty()) symbolUsed(ret->second.symbol);     // `return r;`: the constructor buildReturned chose
-        for (const std::string &read : readChosen(id)) symbolUsed(read);
+        if (ret != p_.returnBuilt_.end() && !ret->second.symbol.empty()) symbolUsed(ret->second.symbol, made);     // `return r;`: the constructor buildReturned chose
+        for (const std::string &read : readChosen(id)) symbolUsed(read, made);
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         if (k != syntax::Kind::Call || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Call) continue;
-        symbolUsed(r->second.symbol);
+        symbolUsed(r->second.symbol, made);
     }
 }
 
@@ -3299,7 +3302,7 @@ std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
 
 void Templates::madeUses(const std::string &symbol) {
     const Bound &b = bound_.at(symbol);
-    callsUsed(b.read, b.calls);
+    callsUsed(symbol, b.read, b.calls);
     for (const std::pair<const std::uint32_t, std::size_t> &a : b.addresses) p_.noteUsed(a.second);
     for (const std::pair<const std::uint32_t, Type::StaticMember> &m : b.statics)     // [temp.inst]/3: defined where it is named
         if (!m.second.folded) p_.usedStaticMembers_.insert(m.second.symbol);
@@ -3372,15 +3375,15 @@ void Templates::settleApart() {
     apart_.clear();
 }
 
-std::size_t Templates::functionOf(const std::string &read) const {
-    const std::string symbol = symbolUnder(read);
+std::size_t Templates::functionOf(const std::string &read, const std::string &made) const {
+    const std::string symbol = symbolUnder(read, made);
     std::size_t q = 0;
     while (q < p_.lookup_.functions_.size() && p_.lookup_.functions_[q].symbol != symbol) q++;
     return q;
 }
 
-void Templates::symbolUsed(const std::string &read) {
-    const std::size_t q = functionOf(read);
+void Templates::symbolUsed(const std::string &read, const std::string &made) {
+    const std::size_t q = functionOf(read, made);
     if (q < p_.lookup_.functions_.size()) p_.noteUsed(q);
 }
 
@@ -6235,6 +6238,17 @@ const Type *Templates::operandUnder(syntax::NodeId o, const Type *own, const Sub
         const Type *const index = star ? nullptr : armUnder(st.child(o, 1), s, calls, members, &lvalue);
         if (whole != nullptr && whole->isArray() && (star || (index != nullptr && index->isInteger() && !index->isScopedEnumeration())))
             return whole->pointee();
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator l = p_.resolutions_.find(of.v);     // `a[0]`, a an `int a[N][M * 2]`
+        const Type *const row = s.written && l != p_.resolutions_.end() && l->second.what == Parser::Resolved::Local && l->second.type != nullptr &&
+                                l->second.type->isArray() && (star || (index != nullptr && index->isInteger() && !index->isScopedEnumeration())) ? l->second.type->pointee() : nullptr;
+        if (row != nullptr && row->isArray()) return need(s, row).carried() ? need(s, row).type : nullptr;
+    }
+    const std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> >::const_iterator scope =     // `X<T>::value`: as its class declares it
+        r == p_.resolutions_.end() ? p_.scopedStatics_.find(o.v) : p_.scopedStatics_.end();
+    if (scope != p_.scopedStatics_.end()) {
+        const Type *const of = scope->second.first != nullptr ? need(s, scope->second.first).type : nullptr;
+        const Type::StaticMember *const m = of != nullptr && of->unqualified()->isStructOrUnion() ? of->unqualified()->findStaticMember(scope->second.second) : nullptr;
+        return m != nullptr && m->access == Access::Public ? m->type : nullptr;
     }
     if (access) {     // `r.a`, `p->a`: of the object's class
         in = armUnder(st.child(o, 0), s, calls, members, &lvalue);
@@ -6385,7 +6399,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if (appliedHeld_ != nullptr && appliedHeld_->count(id.v) != 0) continue;     // its operands walked as any value
         if (pass == 1 && (n.marks & (syntax::TypeDependent | syntax::DependentName)) == 0)
             for (const std::string &read : readChosen(id))
-                if (functionOf(read) == p_.lookup_.functions_.size()) return "a construct the read bound to a specialization not made, which the replay asks for";
+                if (functionOf(read, std::string()) == p_.lookup_.functions_.size()) return "a construct the read bound to a specialization not made, which the replay asks for";
         if (pass == 1) {
             // A bound class is reached, never copied: no operator, assignment or return over its object, no local of a class by value.
             const bool op = n.kind == Kind::Binary || n.kind == Kind::Assign || n.kind == Kind::Postfix || n.kind == Kind::Return ||
@@ -10218,7 +10232,7 @@ std::string Templates::foldsHeld(const std::string &symbol, std::vector<std::str
             if (en.kind == syntax::Kind::Call) {
                 const std::map<std::uint32_t, std::size_t>::const_iterator k = b.calls.find(e.v);
                 if (k != b.calls.end()) callees.insert(p_.lookup_.functions_[k->second].symbol);
-                else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol));
+                else if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Call) callees.insert(symbolUnder(r->second.symbol, symbol));
             }
             for (std::uint32_t c = 0; c < en.count; c++)
                 if (!reach(st.child(e, c))) return false;
@@ -14965,6 +14979,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
+    s.written = true;
     bool lengthRead = false;     // cx-m87ap: the class's value pack at its length's read, each member a stand-in valueShape values
     for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);
     if (lengthRead && (valueUses_[readOf(body)] & Parser::ValueFolded) != 0)
@@ -15041,7 +15056,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
                                 (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Enumerator &&
                                  (n.kind != syntax::Kind::Name || (n.marks & syntax::ValueDependent) == 0)) ||     // a marked name's is folded below
                                 (l != p_.declaredLocals_.end() && l->second.type != nullptr && l->second.type->unqualified()->isArray() && !boundsRead(id, l->second, true)) ||
-                                (!own && names(p_.syntaxTree_.text(id)));
+                                (!own && p_.scopedStatics_.count(id.v) == 0 && names(p_.syntaxTree_.text(id)));     // `Tag<N>::v`: its class the binding's
             if (folded) return "replayed: a constant the read folded, in a class whose folded static the binding gives another value";
         }
         valued = valued || (n.marks & syntax::ValueDependent) != 0;
@@ -15427,9 +15442,18 @@ bool Templates::overRead(const Substituted &s, const Type *t) const {
     return t != nullptr && t->isStructOrUnion() && substitute(s, t).type == t && t->tag().find('<') != std::string::npos;
 }
 
-const std::string &Templates::symbolUnder(const std::string &symbol) const {
+// cx-m87at: a read's value parameter stands as 0, so its member is spelled as `Flag<0>`'s own: only a body of the made class means the read's.
+const std::string &Templates::symbolUnder(const std::string &symbol, const std::string &made) const {
     const std::map<std::string, std::string>::const_iterator m = readSymbol_.find(symbol);
-    return m == readSymbol_.end() ? symbol : m->second;
+    if (m == readSymbol_.end() || m->second == symbol) return symbol;
+    std::string within, to;
+    bool own = false;
+    for (const Signature &f : p_.lookup_.functions_) {
+        if (f.symbol == made) within = f.owner;
+        if (f.symbol == m->second) to = f.owner;
+        own = own || (f.symbol == symbol && !f.owner.empty() && f.owner.find("$read") == std::string::npos);
+    }
+    return own && within.compare(0, to.size(), to) != 0 ? symbol : m->second;
 }
 
 int Templates::keepStatic(const Global &object, const std::string &name, int block) {

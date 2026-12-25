@@ -3836,6 +3836,7 @@ ExprPtr Parser::unaryNode() {
                              measured->kind() == Kind::DependentMember))
             src_.fail(pos, "'sizeof' of a template parameter is not supported yet in this place "
                            "of a signature - in a template argument or a 'decltype' it is read");
+        if (!measured->isComplete()) refuseHeldClass(measured);
         if (!measured->isComplete())
             src_.fail(pos, "sizeof needs a complete type");
         ExprPtr n(new Num(static_cast<long long>(measured->size(target_))));
