@@ -2362,6 +2362,10 @@ static bool bindsAsItIs(const Signature &f, const std::vector<const Type *> &arg
         if (to != nullptr && !f.params[k]->isRValueReference() && argTypes[k]->isReference() && scalarArray(to) && scalarArray(given) &&
             to->length() == given->length() && to->pointee()->unqualified() == given->pointee()->unqualified() && to->pointee()->isConst())
             continue;
+        // cx-m87aw: `g(t)` to a base's `B &` ([dcl.init.ref]/5.1.1): the lvalue's one public, non-virtual subobject, the lowering's step
+        if (to != nullptr && !f.params[k]->isRValueReference() && argTypes[k]->isReference() && to != given && to->isStructOrUnion() &&
+            given->isStructOrUnion() && given->isComplete() && oneBase(given, to))
+            continue;
         if (f.params[k]->isReference() ? !argTypes[k]->isReference() || f.params[k]->referent()->unqualified() != given ||
                                              (!given->isScalar() && f.params[k]->isRValueReference())
                                        : !f.params[k]->isScalar()) return false;
@@ -2595,6 +2599,10 @@ std::string Templates::rankedBest(const std::vector<std::size_t> &set, const std
             const Type *c = (f.params[q]->isReference() ? f.params[q]->referent() : f.params[q])->unqualified();
             if (!c->isStructOrUnion() || c == given[q]->unqualified() ||
                 (f.params[q]->isReference() && !f.params[q]->isRValueReference() && !f.params[q]->referent()->isConst()))
+                continue;
+            // cx-m87aw: a derived lvalue binds a base's `const B &` as it is ([dcl.init.ref]/5.1.1): no temporary to ask for
+            if (f.params[q]->isReference() && !f.params[q]->isRValueReference() && argTypes[q]->isReference() &&
+                given[q]->unqualified()->isStructOrUnion() && given[q]->unqualified()->isComplete() && oneBase(given[q], c))
                 continue;
             if (given[q]->unqualified()->isStructOrUnion() && noConversion(given[q], c)) { unviable = true; break; }
             // `insert(value_type(a, b))` beside `insert(const pair<K, V> &)`: reached by a constructor alone, its templates made in a door's walk
