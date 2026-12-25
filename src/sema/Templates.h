@@ -434,7 +434,7 @@ public:
     const Type *fixedLvalueClass(syntax::NodeId id);     // an lvalue of a class no binding changes, its type
     const Type *fixedObjectClass(syntax::NodeId member) const;     // `o.m`'s class where no binding changes `o`'s type
     std::size_t thrownCopy(syntax::NodeId id) const;
-    std::string thrownInfo(syntax::NodeId id);     // Microsoft's ThrowInfo for a made throw, finished in the unit; what keeps it, or nothing     // a throw's copy, the read's: its constructor; npos - 1 bytes; npos none
+    std::string thrownInfo(syntax::NodeId id, const Type *scalar);     // Microsoft's ThrowInfo for a made throw, finished in the unit; what keeps it, or nothing     // a throw's copy, the read's: its constructor; npos - 1 bytes; npos none
     std::size_t fixedTemporary(syntax::NodeId call) const;     // `E(a)`, E no binding changes: the read's constructor
     std::size_t fixedStaticCall(syntax::NodeId call) const;     // `C::f(a)`, C no binding changes: the read's function
     const Type *overReadObject(syntax::NodeId member, const Substituted &s);     // `a.m`'s, `a` of a class read over the parameters

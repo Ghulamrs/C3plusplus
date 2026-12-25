@@ -3193,6 +3193,8 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     } else if (a.valid() && plainsHeld_ != nullptr && plainsHeld_->count(a.v) != 0 && plainsHeld_->at(a.v)->unqualified() == cls &&
                !p_.hasConstructors(cls->tag()) && p_.destructorOf(cls) == nullptr && !cls->nonTrivialCopy() && !cls->polymorphic() && !cls->hasVirtualBase()) {
         // `V<N + K> r = V<N + K>();`, a class no constructor builds: the zeroed object's bytes
+    } else if (a.valid() && valueInitCopied(a, s, cls) && p_.destructorOf(cls) == nullptr && !cls->nonTrivialCopy() && !cls->polymorphic() && !cls->hasVirtualBase()) {
+        // `T x = T();` of a trivially copied class: the value-initialised temporary's bytes, its copy asked and elided ([class.copy]/31)
     } else {
         if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
         const std::vector<bool> zeros = zeroLiterals(p_.syntaxTree_, var, 0);
@@ -3685,6 +3687,10 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
                            tr->second.what == Parser::Resolved::Temporary && tr->second.type != nullptr && !p_.dependentType(tr->second.type) &&
                            tr->second.type->unqualified() == to->unqualified();     // `cur = Block();`: a prvalue its move assignment takes
     if (valueInit) from = tr->second.type->unqualified(), moved = true;
+    // `held = T();`: the value-initialised temporary the walk builds (valueInitClass), a prvalue its move or copy assignment takes
+    const Type *zero = from == nullptr && to != nullptr && v.valid() && st.node(v).kind == syntax::Kind::Cast && st.node(v).count == 0 &&
+                       p_.refCastTypes_.count(v.v) == 0 && p_.castTypes_.count(v.v) != 0 ? need(s, p_.castTypes_.at(v.v)).type : nullptr;
+    if (zero != nullptr && zero->unqualified() == to->unqualified()) from = zero->unqualified(), moved = true;
     const bool dependentCall = from == nullptr && to != nullptr && byCall != nullptr && st.node(v).kind == syntax::Kind::Call && st.node(v).count != 0 &&
                                st.node(st.child(v, 0)).kind == syntax::Kind::Name &&
                                ((st.node(st.child(v, 0)).marks & syntax::DependentName) != 0 || functorCallee(st.child(v, 0), s));     // `effects[k] = effectsOf(e.ins)`
@@ -4186,10 +4192,10 @@ std::size_t Templates::thrownCopy(syntax::NodeId id) const {
 
 // Microsoft's ThrowInfo for a made body's throw, which the replay's read finishes in the unit (Parser::microsoftThrow); what keeps it
 // from one, or nothing.
-std::string Templates::thrownInfo(syntax::NodeId id) {
+std::string Templates::thrownInfo(syntax::NodeId id, const Type *scalar) {
     if (!p_.target_.microsoftNames()) return std::string();
     const auto r = p_.resolutions_.find(p_.syntaxTree_.child(id, 0).v);
-    const Type *t = r != p_.resolutions_.end() ? r->second.type : nullptr;
+    const Type *t = scalar != nullptr ? scalar : r != p_.resolutions_.end() ? r->second.type : nullptr;     // `throw 7;`: the walk's type
     if (t == nullptr || t->isReference() || t->isArray() || t->isFunction()) return "its operand's type not the read's own";
     MicrosoftThrow names;
     std::string why;
@@ -4866,6 +4872,8 @@ std::string Templates::resultMemberCall(syntax::NodeId call, syntax::NodeId inne
     if (obj == nullptr && t.compare(0, 2, "->") == 0 && (obj = resultClass(callee, inner, s, *calls, *members, &temporary, false)) != nullptr)
         obj = temporary ? nullptr : arrowAnswer(obj, p_.syntaxTree_.child(callee, 0));     // `a[i]->f()`: the lvalue's own operator->
     const Signature *d = obj != nullptr && temporary ? p_.destructorOf(obj->unqualified()) : nullptr;     // memberTypeTemporary's rule
+    if (d != nullptr && !d->used && d->access == Access::Public && !d->deleted)     // the use the replay's temporary makes, as a cast's
+        p_.noteUsed(static_cast<std::size_t>(d - &p_.lookup_.functions_[0]));
     const std::string why = obj == nullptr ? std::string("a member call on a call's result the binding gives no complete class")
                           : d != nullptr && (!d->used || d->access != Access::Public || d->deleted) ? std::string("a member call on a call's class temporary whose destructor is not public or not used yet")
                                            : memberCallOn(call, s, *calls, obj, t.substr(t.compare(0, 2, "->") == 0 ? 2 : 1), &chosen, &full);
@@ -6964,9 +6972,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::Throw:     // `throw E(a)` of a class no binding changes: the read's copy into the exception object (Typer::memberBuilt)
                 if (n.count == 1 && (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) {
                     const std::size_t copy = thrownCopy(id);
-                    if (copy == Parser::PendingBody::npos()) return std::string("a 'throw' in the body; its copy not one the read recorded");
-                    if (copy != Parser::PendingBody::npos() - 1) p_.noteUsed(copy);     // the exception object's copy, which the replay's read marks
-                    const std::string info = thrownInfo(id);
+                    bool thrownLvalue = false;     // `throw 7;`, `throw e + 1;`: a scalar the built-in rules type, no copy to record
+                    const Type *scalar = copy == Parser::PendingBody::npos() ? armUnder(p_.syntaxTree_.child(id, 0), s, *calls, *members, &thrownLvalue) : nullptr;
+                    if (scalar != nullptr) scalar = scalar->isArithmetic() || scalar->isPointer() ? scalar->unqualified() : nullptr;
+                    if (copy == Parser::PendingBody::npos() && scalar == nullptr) return std::string("a 'throw' in the body; its copy not one the read recorded");
+                    if (scalar == nullptr && copy != Parser::PendingBody::npos() - 1) p_.noteUsed(copy);     // the exception object's copy, which the replay's read marks
+                    const std::string info = thrownInfo(id, scalar);
                     if (!info.empty()) return std::string("a 'throw' in the body; ") + info;
                     continue;
                 }
