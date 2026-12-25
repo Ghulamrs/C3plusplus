@@ -374,6 +374,21 @@ Templates::Substitutions Templates::need(const Substituted &s, const std::vector
     return substitute(s, params, At{p_.at_});
 }
 
+static bool derivesFromClass(const Type *cls, const Type *want);
+
+// cx-m87bd: `C<T>::m`, m the nested class `m`: whether what `s` binds - the class made, one around it, for a protected one a class
+// derived from it - may name it. Elsewhere the replay asks [class.access] where it stands.
+static bool nestedReached(const std::vector<const Type *> &from, const std::vector<const Type *> &to, const std::string &name, const Type *m) {
+    const Type *const in = m->enclosing();
+    if (in == nullptr || m->nestedAccess() == Access::Public || m->localName() != name) return true;
+    for (std::size_t k = 0; k < from.size() && k < to.size(); k++) {
+        if (!from[k]->isStructOrUnion() || to[k] == nullptr) continue;     // a parameter's argument names nothing
+        for (const Type *c = to[k]->unqualified(); c != nullptr; c = c->enclosing())
+            if (c->unqualified() == in->unqualified() || (m->nestedAccess() == Access::Protected && derivesFromClass(c, in->unqualified()))) return true;
+    }
+    return false;
+}
+
 // The kernel's one recursion: each of `from` is `to` under any declarator, a member type through its class, a function's
 // parameters through the list form (a pack one per member); a leaf over the parameters `s` does not map is the failure named.
 // Made is carried under every declarator and asks the map first, as Mapped does; the cv is stripped before either.
@@ -448,7 +463,8 @@ Templates::Substitution Templates::substituteIn(const Substituted &s, const Type
             return Substitution{ p_.types_.dependentMember(k.type, t->tag()), nullptr, nullptr };
         const Type *m = (id && !o.carried()) || o.type == nullptr || p_.dependentType(o.type) || !o.type->isStructOrUnion()
                         ? nullptr : p_.lookup_.lookupInClass(o.type, t->tag());
-        if (m != nullptr) r.type = m;
+        if (m != nullptr && !nestedReached(s.from, s.to, t->tag(), m)) r.why = "a private or protected nested class named from outside", r.at = m;
+        else if (m != nullptr) r.type = m;
         else r.why = o.type != nullptr && o.type->isStructOrUnion() && !p_.dependentType(o.type) && (!id || o.carried())
                      ? "a member type its class lacks" : "a member type whose class the binding does not carry";
         if (m == nullptr) r.at = t;
@@ -654,13 +670,40 @@ Templates::Substitutions Templates::substituteList(const Substituted &s, const s
 std::vector<const Type *> Templates::writtenUnder(const Substituted &s, const Signature &a) const {
     const std::vector<const Type *> &written = a.written.empty() ? a.params : a.written;
     const std::vector<const Type *> under = substitute(s, a.params).types;
-    std::vector<const Type *> out = substitute(s, written).types;
-    for (std::size_t k = 0; out.size() == written.size() && k < out.size(); k++) {
-        const Type *const as = written[k]->kind() == Kind::PackExpansion ? nullptr : substitute(s, written[k]).type;
-        if (as != nullptr && out[k] != nullptr) out[k] = p_.linkage_.parameterAsWritten(as, out[k]);
+    std::vector<const Type *> out;
+    for (const Type *w : written) {
+        const bool pack = w->kind() == Kind::PackExpansion;
+        const std::size_t members = pack ? substitute(s, std::vector<const Type *>(1, w)).types.size() : 1;
+        const Type *const as = pack ? nullptr : substitute(s, w).type;
+        for (std::size_t m = 0; m < members && out.size() < under.size(); m++) {
+            const Type *const t = under[out.size()];
+            out.push_back(as != nullptr && t != nullptr ? p_.linkage_.parameterAsWritten(as, t) : t);
+        }
     }
     if (out == under) out.clear();
     return out;
+}
+
+void Templates::writtenFormed(const TemplateDecl &decl, const Type *formed, const std::vector<const Type *> &binding) {
+    p_.writtenParams_.clear();     // a list read before this one's is not its
+    p_.writtenFor_.clear();
+    if (!p_.target_.microsoftNames() || decl.pattern == nullptr || decl.pattern->kind() != Kind::Function) return;
+    const std::vector<const Type *> &read = decl.pattern->params(), &made = formed->params();
+    std::vector<const Type *> written;
+    for (std::size_t i = 0; i < read.size(); i++) {
+        const bool pack = read[i]->kind() == Kind::PackExpansion;
+        const std::size_t members = !pack ? 1 : made.size() + 1 > read.size() ? made.size() + 1 - read.size() : 0;
+        const std::size_t at = read[i]->kind() == Kind::TemplateParam ? static_cast<std::size_t>(read[i]->length()) : binding.size();
+        const bool constant = (i < decl.patternTopConst.size() && decl.patternTopConst[i]) ||
+                              (at < binding.size() && binding[at] != nullptr && binding[at]->isConst());     // `T p`, T `int *const`
+        for (std::size_t m = 0; m < members && written.size() < made.size(); m++) {
+            const Type *const t = made[written.size()];
+            written.push_back(constant && !pack ? p_.linkage_.parameterAsWritten(p_.types_.withConst(t), t) : t);
+        }
+    }
+    if (written.size() != made.size() || written == made) return;
+    p_.writtenParams_ = written;
+    p_.writtenFor_ = made;
 }
 
 // Slice 3g: the read laid `T a[N + 1]` with no bound; classShape folded it into `s.bounds`.
@@ -15623,6 +15666,14 @@ std::string Templates::localUnder(const std::string &binding, const std::string 
 // A data member of the read class, named `m`, `.m` or `->m`, at its offset in the class `s` puts in its place; else `offset`.
 // Named alone, its record has no owner: its own class, the read class last in a covered class's map.
 int Templates::offsetUnder(const Substituted &s, const Type *owner, const std::string &spelled, int offset) const {
+    const std::string::size_type cut = spelled.compare(0, 1, ".") == 0 || spelled.compare(0, 2, "->") == 0 ? std::string::npos : spelled.rfind("::");
+    if (cut != std::string::npos && owner != nullptr && !s.from.empty() && s.from.back()->isStructOrUnion() && s.to.back() != nullptr) {
+        // cx-m87bd: `D<T>::m`, `Left::tag`: the class named laid out under the binding, at its place in `this`'s made class
+        const Type *const mine = s.to.back()->unqualified(), *const named = substitute(s, owner->unqualified()).type->unqualified();
+        const Member *const m = named->isStructOrUnion() ? named->findMember(spelled.substr(cut + 2)) : nullptr;
+        const int base = m == nullptr ? -1 : named == mine ? 0 : publicBaseOffset(mine, named);
+        return base < 0 ? offset : base + m->offset;
+    }
     if (owner == nullptr && !s.from.empty() && s.from.back()->isStructOrUnion()) owner = s.from.back();
     const Type *to = owner != nullptr ? substitute(s, owner->unqualified()).type->unqualified() : nullptr;
     const std::string name = spelled.substr(spelled.compare(0, 2, "->") == 0 ? 2 : spelled.compare(0, 1, ".") == 0 ? 1 : 0);
@@ -15889,6 +15940,7 @@ const Signature *Templates::declareFormedMember(const TemplateDecl &mt, const Ow
     p_.memberTemplatePattern_ = mt.pattern;
     p_.pendingDefaults_.clear();
     const std::size_t at = p_.lookup_.functions_.size();
+    writtenFormed(mt, formed, w.binding);
     p_.declareMemberSpecialization(mt.ownerTag, owner, mt.name, formed->returns(), formed->params(), formed->isVariadicFn(),
                                    mt.patternConst, mt.patternRef, mt.staticMember, w.pos);
     memberTemplateMade_[made] = at;

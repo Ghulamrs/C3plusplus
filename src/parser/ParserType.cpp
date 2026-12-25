@@ -46,6 +46,7 @@ const Type *Parser::memberTypeWalk(const Type *t) {
         if (found == nullptr)
             src_.fail(peekAt(1).pos, "'" + t->tag() + "' has no member type "
                                      "called '" + member + "'");
+        checkNestedAccess(t, member, found, 2, peekAt(1).pos);
         at_ += 2;
         t = found;
     }
@@ -144,6 +145,7 @@ void Parser::memberTemplate(const std::string &tag, const std::string &local, Ac
     std::string patternName;
     patternQuals_ = PatternQuals();
     mt.pattern = readTemplateDeclaration(mt, self, std::vector<long long>(self.size(), 0), &patternName);
+    mt.patternTopConst = writtenConst(mt.pattern);
     mt.patternConst = patternQuals_.isConst;
     mt.patternRef = patternQuals_.ref;
     mt.patternPlain = !patternQuals_.other;     // [temp.mem]/2: no local class has one

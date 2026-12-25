@@ -20,6 +20,7 @@ int alignTo(int n, int a);
 
 // Where `base`'s subobject sits inside `derived`, or -1 if it is not a public base of it at all.
 int publicBaseOffset(const Type *derived, const Type *base);
+bool derivesFrom(const Type *cls, const Type *want);     // whatever the access
 
 // [conv.qual]: whether a pointer (or an array of them) converts to `to` by adding cv-qualification alone.
 bool qualificationConvertible(const Type *from, const Type *to);

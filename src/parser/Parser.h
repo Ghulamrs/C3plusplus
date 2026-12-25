@@ -1814,7 +1814,11 @@ private:
     // Whether the class being parsed, or the one whose member function is being parsed, is this class or something derived from it.
     bool insideClass(const Type *cls) const;
     // **[class.access]/6**.
-    bool definesMemberOf(const Type *cls, std::size_t from) const;
+    bool definesMemberOf(const Type *cls, std::size_t from, bool derived = false) const;     // `derived`: or of a class derived from it
+    // cx-m87bd: `C::member` found the nested class `found`: refused where [class.access]/1 lets nothing here name it.
+    void checkNestedAccess(const Type *cls, const std::string &member, const Type *found, std::size_t consumed, std::size_t pos) const;
+    // The declaration being read is an explicit instantiation or specialization, whose names no access checks ([temp.explicit]/12).
+    bool explicitDeclaration() const;
     // `Point::Point(` and `Outer::Inner::~Inner(` have no type before the
     // name and the name IS a type, so the specifier list has to decline them.
     bool atUntypedMemberDefinition() const;
@@ -2301,6 +2305,8 @@ private:
     ExprPtr runtimeCall(const char *symbol, const Type *returns,
                         std::vector<ExprPtr> args);
     const Signature *classAllocator(const Type *made, const char *which);
+    // cx-m87bd: a new- or delete-expression names the class's own allocation function, [class.access]; one of a set is not asked.
+    void checkAllocatorAccess(const Type *made, const char *which, std::size_t pos);
     ExprPtr typeidExpression(std::size_t pos);
     ExprPtr deallocate(const Type *pointee, ExprPtr raw, std::size_t pos);
     ExprPtr deallocateArray(const Type *pointee, ExprPtr raw, std::size_t pos);
@@ -2372,6 +2378,7 @@ private:
     void parameterTypes(std::vector<const Type *> &params, bool &variadic);
     std::vector<const Type *> writtenParams_;
     std::vector<const Type *> writtenFor_;
+    std::vector<bool> writtenConst(const Type *fn) const;
 
     // **A default argument is kept as a place in the token stream, not as a parsed
     // expression**: [dcl.fct.default] evaluates it afresh at every call that leaves it
