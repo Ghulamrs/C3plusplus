@@ -1,0 +1,1 @@
+x86_64-windows  OPEN, owed: a real difference, tests/open/names-register.txt #9 - a function template specialization's parameter of a pointer type const at its top level is spelled P, where clang writes Q (cx-m87ay, 2026-12-25)

@@ -29,7 +29,7 @@ int main() {
     Link link = { 0, 8 }; Short brief = { 1 };
     link.next = &link;
     printf("%d %d\n", static_cast<int>(call(leaf, 0)), static_cast<int>(call(other, 0)));
-    printf("%d\n", static_cast<int>(made(needs, 0)));
+    printf("%d %d\n", static_cast<int>(made(leaf, 0)), static_cast<int>(made(needs, 0)));
     item(leaf, 0) = 7;
     const int &r = item(fixed, 0);
     printf("%d %d %d %d\n", leaf.arr[1], r, &r == &fixed.arr[1], static_cast<int>(item(other, 0)));

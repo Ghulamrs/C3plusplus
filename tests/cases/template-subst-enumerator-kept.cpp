@@ -21,10 +21,9 @@ template <class T> struct M {
     template <class U> int i(U) { enum { E = sizeof(U) + sizeof(T) }; return E; }
 };
 #define THREE(f) printf(#f " %d %d %d\n", f('a'), f(1), f(1.5))
-#define ONE(f) printf(#f " %d\n", f(1))
 int main() {
-    THREE(plain); THREE(looped); THREE(label); THREE(braced); THREE(pointed); THREE(wide);
-    ONE(argument); ONE(bound); ONE(constant); ONE(still); ONE(second); ONE(chosen); ONE(asserted); ONE(inner);
+    THREE(plain); THREE(looped); THREE(label); THREE(argument); THREE(bound); THREE(constant); THREE(still);
+    THREE(second); THREE(braced); THREE(pointed); THREE(wide); THREE(chosen); THREE(asserted); THREE(inner);
     M<char> x; M<int> y;
     printf("%d %d %d %d\n", x.h(), y.h(), x.i(1.5), y.i('a'));
     return 0;

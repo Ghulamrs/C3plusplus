@@ -1,0 +1,1 @@
+x86_64-linux  the inline C1/D1 forms of Map's constructor and destructor beside the C2/D2: emission, not spelling (as template-subst-outofline-id-member.nonames); no clang name missing (tools/mangled-names, Apple clang, 2026-12-25)

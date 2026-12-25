@@ -55,6 +55,7 @@ int main() {
     SHOW(D);
     SHOW(C);
     SHOW(U);
+    printf("%d %g\n", I::fixed, D::fixed);
     typedef Two<char, short, 3> R;
     printf("%d %d %d %d %d\n", R::first, R::second, R::row[0], R::row[1], R::row[2]);
     printf("%d %d %g\n", Outer<int>::In::Deep::count, Outer<short>::In::Deep::size, Outer<double>::In::Deep::count);

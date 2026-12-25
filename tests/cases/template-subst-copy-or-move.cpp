@@ -27,6 +27,12 @@ template <class T> int thrown(T *p) {
     T b(*p);
     return b.v;
 }
+template <class T> int thrownValue(T *p) {
+    T a(*p);
+    if (a.v > 0) throw a.v;
+    T b(*p);
+    return b.v;
+}
 
 int main() {
     lfWatch();
@@ -44,6 +50,11 @@ int main() {
         printf("%d\n", x.m.v);
         try {
             printf("%d\n", thrown(&m));
+        } catch (int e) {
+            printf("caught %d\n", e);
+        }
+        try {
+            printf("%d\n", thrownValue(&m));
         } catch (int e) {
             printf("caught %d\n", e);
         }
