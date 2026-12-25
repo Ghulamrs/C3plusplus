@@ -1407,18 +1407,17 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
     for (const std::pair<const std::string, int> &q : params)
         if (typed.count(q.first) == 0 && (key.empty() || (p_.lookup_.enumIndex_.count(key + "::" + q.first) == 0 && p_.lookup_.enumIndex_.count(of + "::" + q.first) == 0)))
             plain.insert(q);
-    for (const std::uint32_t init : inits) {
-        long long worth = 0;
-        if (st.holds(syntax::NodeId(init), syntax::ValueDependent) && !foldUnder(syntax::NodeId(init), plain, none, 0, &worth))
-            return "a value-dependent name the binding does not fold, bound by name";
-    }
     std::map<std::string, int> consts;        // a const local's initialiser, by its node
     std::map<std::string, int> declared;
     std::vector<syntax::NodeId> marked;
     std::set<std::uint32_t> operands;     // an operator's, through parentheses and a conditional's arms
-    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+    std::vector<syntax::NodeId> work(1, body);     // cx-m87ap: and each local enumerator's `= e`, whose names casesUnder folds it by
+    for (const std::uint32_t init : inits) work.push_back(syntax::NodeId(init));
+    std::set<std::uint32_t> walked;
+    while (!work.empty()) {
         const syntax::NodeId id = work.back();
         work.pop_back();
+        if (!walked.insert(id.v).second) continue;
         const syntax::Node n = st.node(id);
         const bool within = (n.kind == syntax::Kind::Paren || n.kind == syntax::Kind::Conditional) && operands.count(id.v) != 0;
         for (std::uint32_t c = 0; c < n.count; c++) {
@@ -1462,15 +1461,18 @@ std::string Templates::valueShape(syntax::NodeId body, const Specialization &sp,
             (*values)[marked[k].v] = foldedAs(v);
             continue;
         }
+        if (p_.blockValues_.count(marked[k].v) != 0) continue;     // over a `sizeof` or a constant of the class: casesUnder's, or the replay's
         std::size_t own = 0;     // cx-m87l: the class's own enumerator beside its non-type parameters, as enumeratorsUnder's
         if (!key.empty() && declared[name] == 0 && params.count(name) == 0 && enumeratorUnder(marked[k], key, of, from, &own).empty()) {
             (*values)[marked[k].v] = own;
             continue;
         }
+        // cx-m87ap: `const int twice = B::k * 2;` read from its slot, its initialiser's own names each asked here
+        const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator slot = p_.resolutions_.find(marked[k].v);
+        if (st.node(marked[k]).kind == syntax::Kind::Name && slot != p_.resolutions_.end() && slot->second.what == Parser::Resolved::Local) continue;
         if (st.node(marked[k]).kind != syntax::Kind::Name || declared[name] > 1 || (declared[name] != 0 && params.count(name) != 0) ||
             !foldUnder(marked[k], params, consts, 0, &v))
             return "a value-dependent name the binding does not fold, bound by name";
-        if (p_.resolutions_.at(marked[k].v).what == Parser::Resolved::Local) continue;     // read as the replay reads it, from its slot
         (*values)[marked[k].v] = foldedAs(declared[name] == 0 && whole.count(name) != 0 ? whole.at(name) : v);     // foldUnder's is int
         if (typed.count(name) == 0) continue;
         const std::string other = valueTyped(marked[k], p_.resolutions_.at(marked[k].v).type, typed.at(name), operands.count(marked[k].v) != 0, types);
@@ -1489,7 +1491,7 @@ std::string Templates::enumeratorsUnder(syntax::NodeId body, const std::string &
         work.pop_back();
         const syntax::Node n = st.node(id);
         for (std::uint32_t c = 0; c < n.count; c++) work.push_back(st.child(id, c));
-        if ((n.marks & syntax::ValueDependent) == 0) continue;
+        if ((n.marks & syntax::ValueDependent) == 0 || p_.blockValues_.count(id.v) != 0) continue;     // a local enumerator's: casesUnder's
         const std::string why = enumeratorUnder(id, key, of, from, &(*values)[id.v]);
         if (!why.empty()) return why;
     }
@@ -1548,7 +1550,11 @@ bool Templates::blockUnder(const Substituted &s, std::uint32_t init, long long p
         const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
         const std::unordered_map<std::uint32_t, std::pair<std::uint32_t, long long> >::const_iterator b = p_.blockValues_.find(id.v);
         long long v = 0;     // an enumerator before this one is marked where its own `= e` waits: worth its value here
-        if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end() || (b == p_.blockValues_.end() && (n.marks & syntax::ValueDependent) != 0)) return false;
+        if (n.kind != syntax::Kind::Name || r == p_.resolutions_.end()) return false;
+        if (b == p_.blockValues_.end() && (n.marks & syntax::ValueDependent) != 0 && r->second.what != Parser::Resolved::Local) {     // valueShape's, or enumeratorsUnder's
+            if (made->values.count(id.v) == 0) return false;
+            continue;
+        }
         if (r->second.what == Parser::Resolved::Local && locals != nullptr) {
             if (!constantWorth(id, s, *locals, depth + 1, &v)) return false;
             held[id.v] = foldedAs(v);
@@ -1656,10 +1662,14 @@ std::string Templates::casesUnder(syntax::NodeId body, std::size_t readAt, Bound
     struct Under { std::map<std::string, Bound> *all; ~Under() { all->erase(" case"); } } under = { &bound_ };
     const char *const changed = "a local enumerator whose value the read folded and a binding may change";
     const std::vector<EnumFit> &fits = readFits_[readAt];
-    if (!named.empty() || !fits.empty()) bound_[" case"] = *made, bound_[" case"].folds = true;     // constantWorth's, for a const local's value
+    if (!named.empty() || !fits.empty() || !readInits_[readAt].empty()) bound_[" case"] = *made, bound_[" case"].folds = true;     // constantWorth's, for a const local's value
     for (const EnumFit &f : fits) {     // [dcl.enum]/5 under the binding, the enumerator named or not
         long long v = 0;
         if (!blockUnder(made->s, f.init, f.past, made, 0, &v, &locals) || (f.base != nullptr && p_.constant_.narrowTo(v, f.base) != v)) return changed;
+    }
+    for (const std::uint32_t init : readInits_[readAt]) {     // cx-m87ap: one over the parameters too, named or not
+        long long v = 0;
+        if (st.holds(syntax::NodeId(init), syntax::ValueDependent) && !blockUnder(made->s, init, 0, made, 0, &v, &locals)) return changed;
     }
     for (const syntax::NodeId id : named) {
         const std::pair<std::uint32_t, long long> &own = p_.blockValues_.at(id.v);
@@ -14955,7 +14965,9 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     std::string from;     // cx-m87m: the tag the read declared the class's enumerators under, for `B::k`
     for (std::size_t q = 0; q < s.from.size() && q < s.to.size(); q++)
         if (s.to[q] != nullptr && s.to[q]->isStructOrUnion() && s.to[q]->tag() == cls.key) from = s.from[q]->tag();
-    const std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, in, cls.key, from, &made->values) : std::string();
+    std::string enums = valued && nonType == 0 ? enumeratorsUnder(read->second, in, cls.key, from, &made->values) : std::string();
+    for (const std::uint32_t init : readInits_[readOf(body)])
+        if (valued && nonType == 0 && enums.empty()) enums = enumeratorsUnder(syntax::NodeId(init), in, cls.key, from, &made->values);
     if (!enums.empty()) return "replayed: " + enums;
     if (valued && nonType != 0 && (ints == 0 || ints != nonType || s.values.size() != held.params.size()))
         return "replayed: a non-type parameter's value, which the read held as its stand-in";
