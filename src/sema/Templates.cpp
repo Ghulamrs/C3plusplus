@@ -13666,7 +13666,11 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (m.isBitField() || m.anonUnion != nullptr) return "replayed: a bit-field or an anonymous union";
         const Type *t = dataUnder(*s, m), *e = t;
         if (pointsAtOwn(m.type)) continue;     // `__hash_node *next`: a pointer, the made class once readStands maps it
-        if (ownEnum(m.type->unqualified())) continue;     // slice 3r: `Kind kind`, likewise
+        const Type *mine = t;     // slice 3r: `Kind kind`, likewise; cx-m87bf: under pointers and laid bounds, `Mode list[2]`, `Entry all_[4]`
+        bool laid = true;
+        for (; mine->unqualified() != mine || mine->isPointer() || mine->isArray(); mine = mine->unqualified() != mine ? mine->unqualified() : mine->pointee())
+            laid = laid && (mine->unqualified() != mine || !mine->isArray() || mine->length() > 0);
+        if (laid && (ownEnum(mine) || namedOwn(start, mine))) continue;
         const Type *owner = m.type->unqualified()->kind() == Kind::DependentMember ? m.type->unqualified()->pointee()->unqualified() : nullptr;
         std::string on;     // 3s: `typename C<T>::type t`, its class made first, as the replay makes it reading the member
         std::vector<TemplateArg> oa;
@@ -14993,7 +14997,7 @@ std::string Templates::beyondInOrder(std::size_t start) const {
     if (other) return "replayed: a member enumeration with a base or a declarator, or a named one not ended by its braces";
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
     for (const MemberRecord &r : order)     // cx-m86c: a named one is made beside member functions (cx-m87k: whose signatures may name it)
-        if (r.enumPlain && r.enumNamed && (own == readMembers_.end() || !templatesOf(own->second.first).empty()))
+        if (r.enumPlain && r.enumNamed && own == readMembers_.end())
             return "replayed: a member enumeration with a name, beside a member function";
     const std::vector<std::pair<std::size_t, std::size_t> > nested = nestedByPath(start);
     for (const MemberRecord &r : order)     // a static_assert is classShape's: kept when its condition folds true under the values
