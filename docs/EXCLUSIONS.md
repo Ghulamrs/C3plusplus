@@ -111,9 +111,9 @@ other row below is refused as written.
 | `1'000`, a digit separator | C++14 | `src/Lexer.cpp:358` |
 | `0b101`, a binary literal | C++14 | `src/Lexer.cpp:527` |
 | `u8'x'`, a `u8` character literal | C++17 | `src/Lexer.cpp:621` |
-| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2416` |
+| `decltype(auto)` | C++14 | `src/parser/ParserExpr.cpp:2419` |
 | `[n = k]`, an init-capture | C++14 | `src/parser/ParserExprLambda.cpp:283` |
-| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3160`, `src/parser/ParserTopLevel.cpp:824` |
+| `auto` as a parameter type | C++14 | `src/parser/ParserClass.cpp:3164`, `src/parser/ParserTopLevel.cpp:824` |
 | `auto` as a return type | C++14 | `src/parser/ParserTopLevel.cpp:747` |
 | a variable template | C++14 | `src/parser/ParserTemplate.cpp:527` |
 | `template <template <class> typename C>`, `typename` after a template template parameter's list | C++17 | `src/parser/ParserTemplate.cpp:52` |
@@ -166,14 +166,14 @@ is left:
   `tests/cases/nontype-pack-explicit-then-deduce-refused.cpp`
 - **a pack expanded inside a nested template-id of a partial specialization's
   arguments**, `K<B<R...> >` - the pattern would bind R to the whole of B's
-  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:12501`,
+  list; `R...` as an argument of its own matches. `src/sema/Templates.cpp:12506`,
   `tests/cases/nontype-pack-nested-partial-refused.cpp`
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:14887`
+  `src/sema/Templates.cpp:14892`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14539`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:14544`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1296`
 - **a non-type template parameter whose type is built from an earlier one**,
@@ -184,7 +184,7 @@ is left:
 - **a template that is neither a class nor a function** -
   `src/parser/ParserTemplate.cpp:400`
 - **explicit instantiation**, `template struct Box<int>;` -
-  `src/parser/ParserTemplate.cpp:483`, `src/parser/ParserTemplate.cpp:2742`; **inside a class** -
+  `src/parser/ParserTemplate.cpp:483`, `src/parser/ParserTemplate.cpp:2751`; **inside a class** -
   `src/parser/ParserType.cpp:64`. The **declaration**, `extern template`, is
   read and suppresses nothing - `docs/CONFORMANCE.md` says what that costs.
 - **two class templates of one name** - that is partial specialization and is
@@ -208,10 +208,10 @@ is left:
   `src/parser/ParserType.cpp:134`; and of a class template's member template, **one not
   written `C<T>::name(` over the primary's parameters** (a partial specialization's, a nested
   class's, an operator) and **one naming the class's parameters otherwise than its class
-  does** - `src/parser/ParserTemplate.cpp:2770`, `src/parser/ParserTemplate.cpp:2806`
+  does** - `src/parser/ParserTemplate.cpp:2779`, `src/parser/ParserTemplate.cpp:2815`
 - **`sizeof` of a template parameter in a signature outside a template argument
   or a `decltype`** - an array bound, `void f(T, int (*)[sizeof(T)])`, whose
-  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3847`
+  Itanium spelling was not measured. `src/parser/ParserExpr.cpp:3850`
 
 ## Classes, members and friends
 
@@ -226,7 +226,7 @@ is left:
   has no body. `src/parser/ParserType.cpp:1468`
 - **a delegating constructor of a class with a virtual base** - the target
   would have to be told whether the object is the most derived one.
-  `src/parser/ParserTopLevel.cpp:2615`
+  `src/parser/ParserTopLevel.cpp:2639`
 - **a mem-initialiser that would run a constructor once per element of an
   array member** - `src/parser/ParserTopLevel.cpp:1305`
 - **a virtual base initialised with an argument that needs a temporary** - the
@@ -254,7 +254,7 @@ is left:
   members are names of the scope, and a bit-field would be a name with no
   object to be a field of. `src/parser/ParserType.cpp:2751`
 - **one name holding both a static and a non-static member**, where overload
-  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2109`
+  resolution picks the non-static one - `src/parser/ParserExpr.cpp:2112`
 - **a covariant return that moves the result** - an override may return a
   pointer or reference to a class derived from the base's, and does when that
   base sits at offset 0; where it sits at an offset the result would need a
@@ -400,7 +400,7 @@ and `typeid` work (`tests/cases/typeid.cpp`). What is left:
   `catch` handler, on x86_64-windows** - the cleanup would be a funclet inside
   the handler's funclet. `src/parser/ParserStmt.cpp:1071`
 - **a trailing return type that is itself deduced**, `auto f() -> auto` -
-  C++14. `src/parser/ParserTopLevel.cpp:2528`
+  C++14. `src/parser/ParserTopLevel.cpp:2552`
 - **an expression form the Itanium name was not measured for, over a template's
   parameters in a function template's signature** - a postfix `++` or `--`, a
   lambda, `new`, `throw`, `typeid`, `noexcept`, a C-style cast to a reference
@@ -499,7 +499,7 @@ between the two lists.**
   the C6000 has no thread storage to put one in (measured 2026-10-20).
   `src/parser/ParserType.cpp:2462`, `tests/cases/thread-local.notarget`
 - **`alignas` past the stack's 8 on a local, on tms6747** - the C6000 backend
-  builds no realigning prologue; the hosts' do. `src/parser/Parser.cpp:928`,
+  builds no realigning prologue; the hosts' do. `src/parser/Parser.cpp:976`,
   `tests/cases/alignas-local.notarget`
 - **an over-aligned local in a function with a `try` or a local with a
   destructor, on x86_64-windows** - a funclet reaches the frame through the
@@ -533,7 +533,7 @@ judgement in a program. They are named here instead:
 - `src/parser/ParserType.cpp:552` - a base class that is not yet defined. An
   ordinary error: a derived object contains its base, so the base has to be
   complete.
-- `src/Mangle.cpp:897`, `src/Mangle.cpp:1536` - a type with no Itanium or
+- `src/Mangle.cpp:919`, `src/Mangle.cpp:1558` - a type with no Itanium or
   Microsoft linkage name. Internal: reaching either means a type was built that
   the mangler was never taught, which is a bug in this compiler and not a
   statement about the language.
