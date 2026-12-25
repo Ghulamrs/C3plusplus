@@ -3458,6 +3458,13 @@ Parser::Declared Parser::declarator(const Type *base, bool nameOptional,
         t = arraySuffix(base, pos);
     }
     skipAttributes();
+    // [dcl.fct]/5: `int f(int)`, a parameter of function type its list adjusts to a pointer - a name where one is optional is a parameter's.
+    if (nameOptional && !insideParens && !name.empty() && qualifier.empty() && t == base && peek().is("(")) {
+        std::vector<const Type *> params;
+        bool variadic = false;
+        parameterTypes(params, variadic);
+        t = types_.functionType(base, std::move(params), variadic);
+    }
 
     std::size_t paramsAt = 0;
     if (insideParens && peek().is("(")) {
