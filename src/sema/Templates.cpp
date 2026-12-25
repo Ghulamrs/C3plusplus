@@ -8523,6 +8523,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     else if (substitute_ && outermost) { readFrames_[bodies[b].start].clear(); p_.bodyFrames_ = &readFrames_; }
                     const std::size_t fnsHad = pattern.functions.size();
                     if (outermost) p_.standInLost_ = false, p_.blockInits_.clear(), p_.blockBounds_.clear(), p_.blockFits_.clear();
+                    struct UseBack { unsigned &use, was; ~UseBack() { use = was; } } useBack = { p_.valueUse_, p_.valueUse_ };
+                    p_.valueUse_ = 0;
                     try {
                         Parser::Trial one(&p_);
                         p_.replayInlineBodies(std::vector<Parser::PendingBody>(1, bodies[b]));
@@ -8532,6 +8534,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                         if (f.lookup && !raise.lookup) raise = f;
                     }
                     p_.current_ = &pattern;
+                    if (outermost && door != ReadOutOfLine) valueUses_[bodies[b].start + readShift_] = p_.valueUse_;     // coveredFor's, memberShape's
                     if (readShift_ != 0) readFrames_[bodies[b].start + readShift_].swap(shifted[bodies[b].start]);
                     tallyRead(door, from, refused, true, bodies[b].start + readShift_);
                 }
@@ -8663,7 +8666,7 @@ std::size_t Templates::classArity(const TemplateDecl &decl, bool partial, std::s
     std::size_t pack = params.size();
     for (std::size_t i = 0; i < params.size(); i++)
         if (params[i].isPack) {
-            if (pack != params.size() || params[i].type != nullptr || params[i].isTemplate || i >= packs.size()) return 0;
+            if (pack != params.size() || params[i].isTemplate || i >= packs.size() || (params[i].type != nullptr && packs[i].values.size() != packs[i].size())) return 0;
             pack = i;
         }
     const std::size_t start = partial ? decl.partials[which].bodyAt : decl.afterParams;
@@ -8672,7 +8675,10 @@ std::size_t Templates::classArity(const TemplateDecl &decl, bool partial, std::s
     if (readClass_.count(key) != 0) return key;
     if (!arityTried_.insert(key).second) return 0;
     Packs members(params.size());
-    for (std::size_t m = 0; m < packs[pack].size(); m++) members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+    for (std::size_t m = 0; m < packs[pack].size(); m++) {
+        members[pack].push_back(p_.types_.packMember(static_cast<int>(pack), m));
+        if (params[pack].type != nullptr) members[pack].values.push_back(static_cast<long long>(m));     // cx-m87ap: the stand-in, as readArity's
+    }
     std::vector<std::vector<syntax::NodeId> > hadRead;
     std::vector<long> hadTally;
     std::vector<std::map<std::string, int> > hadUnread;
@@ -8705,14 +8711,22 @@ const Templates::Substituted &Templates::coveredFor(const Specialization &cls, c
     const std::map<std::string, TemplateDecl>::const_iterator decl = templates_.find(cls.name);
     const Type *made = s.to.empty() ? nullptr : s.to.back();
     std::size_t key = 0;
-    if (pick != coveredPick_.end() && decl != templates_.end() && made != nullptr && substitute_)
+    // cx-m87ap: a value pack's length is read only for a body held in the class that expands it, as a function's is.
+    bool wants = true;
+    for (std::size_t q = 0; q < cls.params.size(); q++) wants = wants && !(cls.params[q].isPack && cls.params[q].type != nullptr);
+    if (!wants && pick != coveredPick_.end() && decl != templates_.end())
+        for (const std::pair<PendingBody, std::string> &b : readBodies_[pick->second.partial ? decl->second.partials[pick->second.which].bodyAt : decl->second.afterParams]) {
+            const std::map<std::size_t, unsigned>::const_iterator use = valueUses_.find(b.first.start);
+            wants = wants || (use != valueUses_.end() && (use->second & Parser::ValueExpanded) != 0);
+        }
+    if (wants && pick != coveredPick_.end() && decl != templates_.end() && made != nullptr && substitute_)
         key = classArity(decl->second, pick->second.partial, pick->second.which, cls.params, cls.packs);
     Substituted &mine = arityCovered_[cls.key];
     mine = s;
     if (key == 0) return mine;
     Substituted bare = s;
     for (std::size_t q = 0; q < cls.params.size() && q < cls.packs.size(); q++)
-        for (std::size_t m = 0; cls.params[q].isPack && m < cls.packs[q].size(); m++)
+        for (std::size_t m = 0; cls.params[q].isPack && cls.params[q].type == nullptr && m < cls.packs[q].size(); m++)
             bare.from.push_back(p_.types_.packMember(static_cast<int>(q), m)), bare.to.push_back(cls.packs[q][m]);
     std::map<std::string, std::string> symbols;
     if (classMembers(key, bare, made, cls.key, pick->second.fnFrom, &symbols, pick->second.fnTo) != "equal") return mine;
@@ -14888,6 +14902,10 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
+    bool lengthRead = false;     // cx-m87ap: the class's value pack at its length's read, each member a stand-in valueShape values
+    for (std::size_t q = 0; q < cls.params.size(); q++) lengthRead = lengthRead || (s.readShift != 0 && cls.params[q].isPack && cls.params[q].type != nullptr);
+    if (lengthRead && (valueUses_[readOf(body)] & Parser::ValueFolded) != 0)
+        return "replayed: a value pack's stand-in folded into a template argument or a bound of its length's read";
     if (body.freeFunction) return "replayed: a friend defined in its class";
     if (body.which >= p_.lookup_.functions_.size()) return "replayed: no overload of its own to key the binding by";
     if (replayed_.count(p_.lookup_.functions_[body.which].symbol) != 0)
@@ -14980,6 +14998,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     // cx-m86g: a value-dependent name the function door's way (valueShape), its class's non-type parameters each an integer or
     // an enumeration, the value typed as declared; a member template's own after the class's, each of a written type.
     Specialization held = cls;
+    if (lengthRead) held.symbol = "class " + cls.key, valueArity_.insert(held.symbol);     // no function's symbol: valueShape's mark alone
     bool written = ownList != nullptr && s.values.size() == cls.params.size() + ownList->size() && cls.values.size() == cls.params.size();
     for (std::size_t q = 0; written && q < ownList->size(); q++) written = (*ownList)[q].typeOf < 0 && !(*ownList)[q].isPack;
     if (written) held.params.insert(held.params.end(), ownList->begin(), ownList->end()), held.values = s.values;
