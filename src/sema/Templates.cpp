@@ -10082,6 +10082,7 @@ bool Templates::madeMember(const PendingBody &body) {
         p_.mayThrow_ = 0;
         if (!madeMember(c)) why = "a lambda whose call operator the read cannot carry";
         memberMade_.erase(c.start);
+        if (why.empty()) p_.replayInlineBodies(p_.takeConversion(c.tag));     // the parser's own two bodies, after it as the replay's
     }
     p_.mayThrow_ = mayThrow, p_.frameAlign_ = startAlign;
     const bool memberTemplate = p_.lookup_.functions_[body.which].fromTemplate;     // madeMemberTemplate's, its door's count
@@ -12640,7 +12641,7 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         const Type *const call = closure ? substitute(*s, lam->second.call).type : nullptr;
         if (closure && p_.dependentType(call)) return "a lambda whose call operator's type the binding does not carry";
         if (closure && (r->nonTrivialCopy() || r->hasDestructor())) return "a lambda whose closure has a copy constructor or a destructor of its own";
-        if (!closure && r->localName().compare(0, 2, "$_") == 0) return "a lambda with no capture, or one whose call operator the read did not keep";
+        if (!closure && r->localName().compare(0, 2, "$_") == 0) return "a lambda whose call operator the read did not keep";
         if (!closure && p_.plainLocals_.count(r->tag()) == 0) return "a local class with a member function, a nested type or a braced member of its own";
         const std::map<std::string, const Type *>::const_iterator had = localsMade_.find(owner + " " + r->tag());
         if (had != localsMade_.end()) {
@@ -12710,6 +12711,7 @@ void Templates::closureDeclared(const Type *read, Type *made, std::size_t at, st
     d.pos = pos;
     p_.declareMember(tag, d, constThis, RefQual::None, Access::Public, false, false);
     p_.premadeClosures_[made->localOwner() + " " + std::to_string(at)] = made;
+    if (made->members().empty()) p_.captureFreeConversion(tag, made->localName(), call->returns(), call->params(), pos, p_.conversionsHeld_[tag]);
 }
 
 // cx-m87av: `B<T>::m` or `C::m` in a member of `mine`: a public scalar data member of it or of its base `cls` at its start, reached

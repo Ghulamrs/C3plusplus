@@ -1871,10 +1871,12 @@ private:
     std::vector<Local> constantLocals() const;
     // Each closure's call-operator tokens, as appended for its replay: where its captures are its names.
     std::map<std::string, std::pair<std::size_t, std::size_t> > closureTokens_;
-    // A read's capturing closure, kept by its tag for a made body's own: its `[`, its call operator's first token,
+    // A read's closure, kept by its tag for a made body's own: its `[`, its call operator's first token,
     // type and constness.
     struct ClosureRead { std::size_t at = 0, start = 0, pos = 0; const Type *call = nullptr; bool constThis = true; };
     std::map<std::string, ClosureRead> closureRead_;
+    std::map<std::string, std::vector<PendingBody> > conversionsHeld_;     // a made captureless closure's captureFreeConversion bodies, by tag
+    std::vector<PendingBody> takeConversion(const std::string &tag);
     std::map<std::string, Type *> premadeClosures_;     // a made body's closure, by owner and the place it is written
     bool hasOrdinaryMember(const Type *cls, const std::string &name);
     // Does this type mention a template parameter - the one test the pattern read's stand-ins ask.

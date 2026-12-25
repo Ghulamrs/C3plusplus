@@ -9,6 +9,20 @@
 #include <climits>
 #include <cstring>
 
+// Where the first function's steps end in a nested parse's from `at`: at the next one's 'z', or the 'q' that closes them.
+static std::size_t firstFrameEnd(const std::vector<sema::FrameEvent> &log, std::size_t at) {
+    int depth = 0;
+    std::size_t k = at;
+    for (; k + 1 < log.size() && !(k != at && depth == 0 && log[k].kind == 'z'); k++)
+        depth += log[k].kind == 'p' || log[k].kind == 's' ? 1 : log[k].kind == 'q' ? -1 : 0;
+    return k;
+}
+
+std::vector<Parser::PendingBody> Parser::takeConversion(const std::string &tag) {
+    std::vector<PendingBody> held;
+    held.swap(conversionsHeld_[tag]);
+    return held;
+}
 
 // `[](int a) { return a * 2; }` - rung 7.6. **A closure is a class with a call
 // operator**: the object lives in the enclosing frame, the body is replayed as a
@@ -494,14 +508,17 @@ ExprPtr Parser::lambdaExpression() {
     if (declared == nullptr || !lookup_.functions_[(*declared)[0]].defined)
         mine.push_back(PendingBody{ tag, start, local, tag + "::operator()",
                                     PendingBody::npos() });
-    if (capNames.empty()) captureFreeConversion(tag, local, returns, params, pos, mine);
+    // cx-m87av: a premade closure's conversion was declared with it (closureDeclared), its bodies held till one of the two lays them.
+    const std::vector<PendingBody> held = premade ? takeConversion(tag) : std::vector<PendingBody>();
+    mine.insert(mine.end(), held.begin(), held.end());
+    if (capNames.empty() && !premade) captureFreeConversion(tag, local, returns, params, pos, mine);
     // The in-place readings of the body are not the tree's; the replayed call operator, recorded next, is (M2.15).
     syntaxTree_.kill(bodySyntax);
     reviveDefinedBodies(bodySyntax);
     const std::size_t bodiesFrom = syntaxTree_.size();
-    // A logged read's capturing closure: its call operator's frame steps and function kept, as a member's are.
-    const bool kept = patternBody_ && !deducing && frameLog_ != nullptr && !capNames.empty() && tmpl_.keepsClosures();
-    const std::size_t fnsHad = current_->functions.size(), stepsHad = frameLog_ != nullptr ? frameLog_->size() : 0;
+    // A logged read's closure: its call operator's frame steps and function kept, as a member's are.
+    const bool kept = patternBody_ && !deducing && frameLog_ != nullptr && tmpl_.keepsClosures();
+    const std::size_t fnsHad = current_->functions.size(), stepsHad = frameLog_ != nullptr ? frameLog_->size() : 0, laidBodies = mine.size();
     replayInlineBodies(std::move(mine));
 
     // The object itself: a slot in this frame, and the expression is its name.
@@ -509,12 +526,13 @@ ExprPtr Parser::lambdaExpression() {
     for (std::uint32_t i = static_cast<std::uint32_t>(bodiesFrom) + 1; i <= syntaxTree_.size(); i++)
         if (syntaxTree_.node(syntax::NodeId(i)).kind == syntax::Kind::Function && !syntaxTree_.node(syntax::NodeId(i)).hasParent)
             record.bodies.push_back(syntax::NodeId(i));
-    if (kept && current_->functions.size() == fnsHad + 1 && record.bodies.size() == 1 && frameLog_->size() >= stepsHad + 2) {
+    if (kept && current_->functions.size() == fnsHad + laidBodies && record.bodies.size() == laidBodies && frameLog_->size() >= stepsHad + 2) {
         ClosureRead &read = closureRead_[tag];
         read.at = lamAt, read.start = start, read.pos = pos, read.call = d.type, read.constThis = !isMutable;
-        // Its steps stand in the enclosing log between the nested function's 'p' and 'q'.
-        tmpl_.keepClosure(start, current_->functions.back(), record.bodies[0],
-                          std::vector<FrameEvent>(frameLog_->begin() + static_cast<std::ptrdiff_t>(stepsHad) + 1, frameLog_->end() - 1));
+        // Its steps stand in the enclosing log between the nested function's 'p' and 'q', the conversion's two bodies' after them.
+        tmpl_.keepClosure(start, current_->functions[fnsHad], record.bodies[0],
+                          std::vector<FrameEvent>(frameLog_->begin() + static_cast<std::ptrdiff_t>(stepsHad) + 1,
+                                                  frameLog_->begin() + static_cast<std::ptrdiff_t>(laidBodies == 1 ? frameLog_->size() - 1 : firstFrameEnd(*frameLog_, stepsHad + 1))));
     }
     lambdaBodies_ = record.bodies;
     record.type = closure;
