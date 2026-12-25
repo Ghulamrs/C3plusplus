@@ -8647,6 +8647,10 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     held.clear();
                     for (const Parser::PendingBody &b : bodies)
                         held.push_back(std::make_pair(b, b.which < p_.lookup_.functions_.size() ? p_.lookup_.functions_[b.which].symbol : std::string()));
+                    std::map<std::size_t, Signature> &defined = readDefined_[key];     // cx-m87bh: each friend defined in it, by its body
+                    defined.clear();
+                    for (const Parser::PendingBody &b : bodies)
+                        if (b.freeFunction && b.which < p_.lookup_.functions_.size()) defined.insert(std::make_pair(b.start, p_.lookup_.functions_[b.which]));
                     readTypedefs_[key] = memberTypedefs(readTag, decl.name, layer.sizes.typedefs);
                     keepNested(order, readTag, nestedOrder, held, layer.sizes.functions, layer.sizes.typedefs);
                     readOrder_[key].swap(order);
@@ -14028,7 +14032,7 @@ std::string Templates::fromReadWhyNot(std::size_t start) const {
         written[f.symbol] = !f.implicit;
     }
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start))     // a nested class's: its own path's (3v)
-        if (!written[h.second] && !nestedAt(nestedByPath(start), h.first.start, true)) return "replayed: a held body of no written member";
+        if (!written[h.second] && !h.first.freeFunction && !nestedAt(nestedByPath(start), h.first.start, true)) return "replayed: a held body of no written member";
     if (head.alignasRead) return "replayed: alignas";
     if (read->isFinal()) return "replayed: a final class";
     return std::string();
@@ -14661,10 +14665,32 @@ void Templates::membersFromRead(std::size_t start, const std::string &tag, Subst
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start)) {
         if (nestedAt(nestedByPath(start), h.first.start, true)) continue;     // staticsFromRead's, by the nested class's path
         bodies->push_back(h.first);
-        bodies->back().key = bodyKey(start, h, tag, s);
         bodies->back().tag = retagged(h.first.tag, r.first, tag);
+        if (h.first.freeFunction) { bodies->back().which = friendFromRead(readDefined_.at(start).at(h.first.start), tag, s); continue; }
+        bodies->back().key = bodyKey(start, h, tag, s);
         bodies->back().which = at.at(h.second);
     }
+}
+
+// cx-m87bh: a friend the read's class defined, declared under the binding as the replay's class body declares it ([temp.friend]/4:
+// one function a specialization, in the template's namespace) and granted the made class; its function's place.
+std::size_t Templates::friendFromRead(const Signature &a, const std::string &tag, const Substituted &s) {
+    Signature f = a;
+    f.returns = need(s, a.returns).type;
+    f.params = need(s, a.params).types;
+    f.written = writtenUnder(s, a);
+    f.symbol = p_.linkage_.functionSymbol(a.name, f.returns, f.params, f.variadic, false, a.pos);
+    f.defined = f.used = false;
+    p_.friends_[tag].push_back(f.symbol);
+    if (p_.defaultArgs_.count(a.symbol) != 0)     // its defaults' tokens, as a member's
+        p_.defaultArgs_[f.symbol] = p_.defaultArgs_.at(a.symbol), p_.defaultArgNamespace_[f.symbol] = p_.defaultArgNamespace_[a.symbol];
+    std::vector<std::size_t> &set = p_.lookup_.functionIndex_[a.name];
+    for (std::size_t i = 0; i < set.size(); i++)
+        if (p_.lookup_.functions_[set[i]].symbol == f.symbol) return set[i];
+    set.push_back(p_.lookup_.functions_.size());
+    p_.lookup_.functions_.push_back(f);
+    p_.lookup_.aliasFunctionKey(a.name, p_.lookup_.functions_.size() - 1);
+    return p_.lookup_.functions_.size() - 1;
 }
 
 // The member templates the body of class `tag` declared at its own level, in the body's order (each one's `template`).
@@ -14970,7 +14996,8 @@ bool Templates::friendsPlain(std::size_t start) const {
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
     const std::map<std::size_t, std::vector<std::pair<Parser::PendingBody, std::string> > >::const_iterator held = readBodies_.find(start);
     if (own == readMembers_.end() || held == readBodies_.end()) return false;
-    for (const std::pair<Parser::PendingBody, std::string> &b : held->second) if (b.first.freeFunction) return false;
+    for (const std::pair<Parser::PendingBody, std::string> &b : held->second)     // cx-m87bh: a friend defined here is membersFromRead's
+        if (b.first.freeFunction && !friendDefined(start, b.second)) return false;
     std::size_t written = 0;     // a friend template is recorded by neither list
     for (const MemberRecord &r : orderOf(start)) written += r.kind == MemberRecord::Friend;
     const std::map<std::string, std::vector<std::string> >::const_iterator c = p_.friendClasses_.find(own->second.first), f = p_.friends_.find(own->second.first);
@@ -14980,6 +15007,10 @@ bool Templates::friendsPlain(std::size_t start) const {
     if (f != p_.friends_.end() && (kept == readFriends_.end() || kept->second.size() != f->second.size())) return false;
     for (std::size_t i = 0; f != p_.friends_.end() && i < kept->second.size(); i++) {
         const Signature &g = kept->second[i];
+        if (friendDefined(start, g.symbol)) {
+            if (g.fromTemplate || g.variadic) return false;
+            continue;
+        }
         if (g.fromTemplate || g.isNoexcept || g.spec.written || overParameterTypes(g.returns)) return false;
         for (const Type *q : g.params) if (overParameterTypes(q)) return false;
     }
@@ -14991,8 +15022,9 @@ void Templates::friendsFromRead(std::size_t start, const std::string &tag) {
     const std::string &readTag = readMembers_.at(start).first;
     if (p_.friendClasses_.count(readTag) != 0) p_.friendClasses_[tag] = p_.friendClasses_[readTag];
     if (p_.friends_.count(readTag) == 0 || readFriends_.count(start) == 0) return;
-    p_.friends_[tag] = p_.friends_[readTag];
     for (const Signature &kept : readFriends_[start]) {
+        if (friendDefined(start, kept.symbol)) continue;     // cx-m87bh: granted where it is declared, under the binding
+        p_.friends_[tag].push_back(kept.symbol);
         Signature f = kept;
         bool declared = false;
         for (const Signature &g : p_.lookup_.functions_) declared = declared || g.symbol == f.symbol;
@@ -15021,6 +15053,16 @@ std::string Templates::beyondInOrder(std::size_t start) const {
         else if (r.kind == MemberRecord::Friend && !friendsPlain(start)) return "replayed: a friend";
         else if (r.classKeyAt != static_cast<std::size_t>(-1) && !nestedAt(nested, r.classKeyAt)) return "replayed: a nested or elaborated class";
     return std::string();
+}
+
+// cx-m87bh: `symbol` is a friend the class read at `start` defines in its braces: a held body of no member, which membersFromRead
+// declares and grants under the binding, one function a specialization.
+bool Templates::friendDefined(std::size_t start, const std::string &symbol) const {
+    const std::map<std::size_t, std::map<std::size_t, Signature> >::const_iterator r = readDefined_.find(start);
+    if (r == readDefined_.end()) return false;
+    for (std::map<std::size_t, Signature>::const_iterator f = r->second.begin(); f != r->second.end(); ++f)
+        if (f->second.symbol == symbol) return true;
+    return false;
 }
 
 // Slice 3m: each `enum { a = 15, b = is_same<T, int>::value };` (3r: or `enum E { ... };`) in the class's braces, by its `enum`, which
@@ -15148,9 +15190,12 @@ std::string Templates::classSkip(std::size_t start, const std::string &tag, cons
     if (reads.size() != replays.size()) return "differ: the number of held member bodies";
     for (std::size_t i = 0; i < replays.size(); i++) {
         const Parser::PendingBody &a = reads[i].first, &b = replays[i];
-        const std::string key = bodyKey(start, reads[i], tag, coveredClass_.at(tag)), owner = retagged(a.tag, m->second.first, tag);
+        const std::string key = a.freeFunction ? a.key : bodyKey(start, reads[i], tag, coveredClass_.at(tag)), owner = retagged(a.tag, m->second.first, tag);
         if (a.start != b.start || a.freeFunction != b.freeFunction || key != b.key || owner != b.tag || a.local != b.local)
             return "differ: a held member body's place, key, class or name";
+        const std::vector<std::string> &granted = p_.friends_[tag];     // a friend's: the function membersFromRead granted
+        if (a.freeFunction && b.which < p_.lookup_.functions_.size() &&
+            std::find(granted.begin(), granted.end(), p_.lookup_.functions_[b.which].symbol) != granted.end()) continue;
         const std::map<std::string, std::string>::const_iterator f = readSymbol_.find(reads[i].second);
         if (b.which >= p_.lookup_.functions_.size() || f == readSymbol_.end() || f->second != p_.lookup_.functions_[b.which].symbol)
             return "differ: a held member body's function";
