@@ -14889,7 +14889,7 @@ std::vector<std::size_t> Templates::enumsInOrder(std::size_t start, bool *other)
 }
 
 // Slice 3v: each `struct N { ... };` staticsFromRead reads by the class body's path, as the replay reads it, by its key and `}`: in a struct
-// with no access label before it and no member template after it, no template in it (cx-m87k: N named anywhere, declareAhead; 3ac: its members defined
+// at any access, a member template after it or none (cx-m87bc), no template in it (cx-m87k: N named anywhere, declareAhead; 3ac: its members defined
 // out of line, its static data members and enumerations are the same path's).
 std::vector<std::pair<std::size_t, std::size_t> > Templates::nestedByPath(std::size_t start) const {
     std::vector<std::pair<std::size_t, std::size_t> > at;     // R3 3R-c: as the read's order record took them (Parser::logNested)
