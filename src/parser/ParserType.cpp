@@ -28,6 +28,7 @@ const Type *Parser::memberTypeWalk(const Type *t) {
         }
         if (!t->isStructOrUnion()) break;
         const Type *found = lookup_.lookupInClass(t, member);
+        if (found == nullptr) refuseHeldClass(t, nullptr);     // cx-m87at: `Sel<int>::type`, Sel<int> made below the read, which is made again
         // A member that exists and is not a type reads differently from a name the class lacks.
         // Inside sizeof or decltype this only tells parenHoldsTypeId the operand is an expression.
         if (found == nullptr && t->findMember(member) != nullptr)

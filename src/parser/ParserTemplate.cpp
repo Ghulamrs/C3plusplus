@@ -2588,6 +2588,7 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
                 return memberCallWith(std::move(obj), objType, member, mpos, std::move(callArgs), cls);
             }
         }
+        if (lookup_.overloadsOf(key) == nullptr) refuseHeldClass(cls);
         if (lookup_.overloadsOf(key) == nullptr)
             src_.fail(mpos, "'" + cls->describe() + "' has no static "
                             "member function '" + member + "' - only "
