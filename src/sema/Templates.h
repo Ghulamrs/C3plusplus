@@ -346,6 +346,8 @@ public:
     // 4e: a function template's types-alone signature under the deduced binding through the kernel: the replay's words where a
     // complete class it carries lacks the member type named or a qualifier is no class (the candidate drops), else empty; `sfinaeReport_`.
     // `formed`: the whole signature substituted where it forms (the candidate declared from it), else null.
+    bool fitFails(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                  const Packs &packs, std::size_t pos);
     std::string sfinaeSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                                   const Packs &packs, std::size_t pos, const Type **formed);
     const char *formedWhy(const TemplateDecl &decl, const Type *fn) const;     // why a formed one is still read again, or null

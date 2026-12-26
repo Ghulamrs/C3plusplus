@@ -2483,6 +2483,15 @@ ExprPtr Parser::memberTemplateCall(ExprPtr object, const Type *obj,
         if (fits.empty())
             src_.fail(pos, "'" + plain->describe() + "::" + name + "' is a "
                            "member function template and " + why);
+        std::vector<Fit> formed;     // [temp.deduct]/8: those whose signature the binding forms; none of them, and the best is refused below
+        for (std::size_t x = 0; fits.size() > 1 && x < fits.size(); x++)
+            try {
+                Trial trial(this);
+                if (!tmpl_.fitFails(templates[fits[x].t], fits[x].binding, fits[x].values, fits[x].packs, pos)) formed.push_back(fits[x]);
+            } catch (const SubstitutionFailure &f) {
+                if (f.unsupported) formed.push_back(fits[x]);     // a fact about the compiler, not about this template
+            }
+        if (!formed.empty()) fits.swap(formed);
         // [over.match.best]: a fit no worse for every argument and better for one ([over.ics.rank]/3.2.6, the less const
         // reference binding) beats another; level ones by [temp.func.order], as a free call (moreSpecializedFunction).
         std::vector<std::vector<int> > ics(fits.size(), std::vector<int>(fits.size(), 0));     // 1 better, -1 worse, 2 mixed

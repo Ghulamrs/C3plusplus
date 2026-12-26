@@ -17468,6 +17468,28 @@ void Templates::instantiateViableMemberTemplate(const TemplateDecl &mt,
     p_.memberTemplateBody_ = wasBody;
 }
 
+// [temp.deduct]/8: whether a member template's signature fails under what a call deduced, so that the call's other templates stand alone;
+// a shape the substitution does not judge fails nothing here. The trials' counts are left as they were.
+bool Templates::fitFails(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                         const Packs &packs, std::size_t pos) {
+    if (mt.layered || mt.pattern == nullptr) return false;
+    for (const Type *b : binding)
+        if (b != nullptr && p_.dependentType(b)) return false;
+    for (std::size_t k = 0; k < mt.classBinding.size(); k++)
+        if (mt.classBinding[k] == nullptr || p_.dependentType(mt.classBinding[k])) return false;
+    struct Counts {
+        Templates *t; std::map<std::string, long> trials, folds;
+        explicit Counts(Templates *of) : t(of), trials(of->sfinaeReport_), folds(of->valueReport_) {}
+        ~Counts() { t->sfinaeReport_ = trials; t->valueReport_ = folds; }
+    } counts(this);
+    const std::string shape = trialShape(mt, false);
+    std::vector<std::string> folded;
+    if (shape == "a value over the parameters") valueTrial(mt, binding, values, packs, pos, &folded, true);
+    if (shape != "types alone" && folded.empty()) return false;
+    const Type *formed = nullptr;
+    return !sfinaeSubstituted(mt, binding, values, packs, pos, &formed).empty();
+}
+
 // R5-e: the class a bound call's chosen function constructs (memberTypeTemporary), or null - Typer::boundCall's and temporaryBuilt's.
 const Type *Templates::boundTemporary(std::size_t f) const {
     const Signature &s = p_.lookup_.functions_[f];
