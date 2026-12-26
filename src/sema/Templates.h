@@ -29,6 +29,12 @@ class Templates {
 public:
     explicit Templates(Parser &p) : p_(p) {}
 
+    // cx-m87cf: a default argument under a call's callee, its parts operands first: the literal's node the read wrote, the value
+    // folded and its type, or (`op` not 0) an operator over the parts before it, `-` of `unary` over one.
+    struct DefaultPart { syntax::NodeId literal; long long value; const Type *type; char op; bool unary;
+                         DefaultPart() : value(0), type(nullptr), op(0), unary(false) {} };
+    bool defaultFromRead(const Signature &f, const Type *param, std::size_t at, std::vector<DefaultPart> *out, std::string *why);
+
     // Every overload that deduces against these argument types is instantiated, a substitution failure dropping it;
     // `written` an explicit list's types ([temp.arg.explicit]/3), `made` each specialization's symbol.
     void instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
@@ -1047,6 +1053,12 @@ public:
     void implicitBodies(const std::string &readTag, const std::string &name, std::vector<PendingBody> *bodies);
     void implicitKept(const PendingBody &body, std::size_t mark, const std::string &refused);
     bool implicitFromRead(std::size_t which, const Type *type);
+    // cx-m87cf: each default argument of a read class's member functions, by its first token: its node, or why a call reads it again.
+    std::map<std::size_t, std::pair<syntax::NodeId, std::string> > argumentRead_;
+    std::map<std::size_t, std::size_t> argumentTo_;     // each one's end, by its first token
+    std::string defaultPart(syntax::NodeId id, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at, std::vector<DefaultPart> *out);
+    void argumentsRead(const std::string &readTag, std::size_t from);
+    void argumentRead(const Type *cls, const std::vector<std::size_t> &starts);
     void defaultsNoted(const std::string &symbol, std::size_t readAt);     // each temporary's defaults, for the lowering's construct
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol
     bool madeMember(const PendingBody &body);           // in replayInlineBodies, in place of its topLevel: false replays it
