@@ -14064,6 +14064,16 @@ static bool membersAlike(const Templates &t, const std::vector<Signature> &membe
     return false;
 }
 
+// Whether a member writes `const T a` with T an array: the const is its elements', which the read's signature dropped.
+static bool constArrayWritten(const Templates &t, const std::vector<Signature> &members, const Templates::Substituted &s) {
+    for (const Signature &f : members)
+        for (const Type *w : f.written) {
+            const Type *const of = w->isConst() && w->unqualified()->kind() == Kind::TemplateParam ? t.substitute(s, w->unqualified()).type : nullptr;
+            if (of != nullptr && of->isArray()) return true;
+        }
+    return false;
+}
+
 // cx-m87bv: `s` for the class `local` nested in the one classShape folded: its `Cell::v` bounds as `v`, none of the class's own.
 static Templates::Substituted boundsWithin(const Templates::Substituted &s, const std::string &local) {
     Templates::Substituted in = s;
@@ -14559,6 +14569,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
                 return "replayed: a member function's signature over a type the binding does not carry: " + uncarriedKind(e, read);
         }
     }
+    if (constArrayWritten(*this, k->second.second, *s)) return "replayed: a member's `const T` parameter the binding makes an array";
     // [class.mem]/1: `f(T *)` beside `f(int *)`, or `f(T)` with T an array, under the binding one member declared twice.
     if (membersAlike(*this, k->second.second, *s)) return "replayed: two members the binding declares alike, which the replay refuses";
     // cx-m87bf: a nested class's data member of an id over the parameters (`struct In { Tree<K> held; };`), carried or made first
