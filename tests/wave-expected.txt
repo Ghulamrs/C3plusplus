@@ -1,48 +1,465 @@
-namespace-unnamed-nested x86_64-linux 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested x86_64-linux 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested x86_64-linux 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested x86_64-windows 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested x86_64-windows 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested x86_64-windows 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested tms6747 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested tms6747 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested tms6747 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested arm64-darwin 0 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested arm64-darwin 1 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-namespace-unnamed-nested arm64-darwin 2 new case, wrong or refused before w120: the unnamed namespace's names hide the outer namespace's; the output is clang's
-using-directive-level x86_64-linux 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level x86_64-linux 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level x86_64-linux 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level x86_64-windows 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level x86_64-windows 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level x86_64-windows 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level tms6747 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level tms6747 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level tms6747 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level arm64-darwin 0 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level arm64-darwin 1 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-level arm64-darwin 2 new case, wrong or refused before w120: a directive's names count at their own level; the output is clang's
-using-directive-overloads x86_64-linux 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads x86_64-linux 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads x86_64-linux 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads x86_64-windows 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads x86_64-windows 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads x86_64-windows 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads tms6747 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads tms6747 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads tms6747 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads arm64-darwin 0 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads arm64-darwin 1 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-using-directive-overloads arm64-darwin 2 new case, wrong or refused before w120: a directive's namespace joins its level's overload set, and ends with the namespace it stands in; the output is clang's
-function-template-namespaces-body x86_64-linux 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body x86_64-linux 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body x86_64-linux 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body x86_64-windows 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body x86_64-windows 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body x86_64-windows 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body tms6747 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body tms6747 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body tms6747 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body arm64-darwin 0 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body arm64-darwin 1 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
-function-template-namespaces-body arm64-darwin 2 new case, wrong or refused before w120: a specialization's body is read in its own template's namespace; the output is clang's
+cast-statement-not-declaration arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-not-declaration x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+cast-statement-temporaries x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-destructor-only x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-array-of-plain-class x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+constructor-vexing arm64-darwin 0 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing arm64-darwin 1 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing arm64-darwin 2 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing tms6747 0 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing tms6747 1 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing tms6747 2 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing x86_64-linux 0 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing x86_64-linux 1 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing x86_64-linux 2 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing x86_64-windows 0 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing x86_64-windows 1 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+constructor-vexing x86_64-windows 2 the case was given a definition of p() and a printf, so that its program runs; refused before w122
+converting-constructor-table-grows tms6747 0 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows tms6747 1 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows tms6747 2 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows x86_64-linux 0 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows x86_64-linux 1 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows x86_64-linux 2 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows x86_64-windows 0 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows x86_64-windows 1 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+converting-constructor-table-grows x86_64-windows 2 new case: before w122 the table of functions grew under a held record, and the compiler read freed memory
+enum-unnamed-wider arm64-darwin 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider arm64-darwin 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider arm64-darwin 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider tms6747 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider tms6747 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider tms6747 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider x86_64-linux 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider x86_64-linux 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-unnamed-wider x86_64-linux 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-cut-to-int arm64-darwin 0 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int arm64-darwin 1 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int arm64-darwin 2 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int tms6747 0 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int tms6747 1 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int tms6747 2 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int x86_64-linux 0 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int x86_64-linux 1 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-cut-to-int x86_64-linux 2 new case for Microsoft's ABI alone (.notarget here): the enumeration is wide on this target and the call ambiguous, as clang says
+enum-value-past-int arm64-darwin 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int arm64-darwin 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int arm64-darwin 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int tms6747 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int tms6747 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int tms6747 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int x86_64-linux 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int x86_64-linux 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-value-past-int x86_64-linux 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type arm64-darwin 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type arm64-darwin 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type arm64-darwin 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type tms6747 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type tms6747 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type tms6747 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type x86_64-linux 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type x86_64-linux 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-type x86_64-linux 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+enum-wide-uses arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+enum-wide-uses x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-hidden-lookup x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+friend-nested-namespace-adl x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+function-type-parameter x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+functional-cast-statement-of-call x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+member-initialiser-template-functional-cast x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+pointer-plus-zero x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+ssa-array-member arm64-darwin 0 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member arm64-darwin 1 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member arm64-darwin 2 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member tms6747 0 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member tms6747 1 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member tms6747 2 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member x86_64-linux 0 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member x86_64-linux 1 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member x86_64-linux 2 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member x86_64-windows 0 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member x86_64-windows 1 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+ssa-array-member x86_64-windows 2 mended at 61f83e4a: a member array of a class with a destructor and no constructor is destroyed where the constructor throws ([except.ctor]/2)
+statement-declares-or-casts arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-declares-or-casts x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+statement-forms-label-void-function x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+static-member-through-derived x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-const-array-reference-parameter x86_64-windows 0 new case, misnamed before w122: an array const by its elements is spelled as cl spells it
+template-const-array-reference-parameter x86_64-windows 1 new case, misnamed before w122: an array const by its elements is spelled as cl spells it
+template-const-array-reference-parameter x86_64-windows 2 new case, misnamed before w122: an array const by its elements is spelled as cl spells it
+template-const-pointer-parameter x86_64-windows 0 new case, misnamed before w122: a parameter const at its top level is spelled as cl spells it
+template-const-pointer-parameter x86_64-windows 1 new case, misnamed before w122: a parameter const at its top level is spelled as cl spells it
+template-const-pointer-parameter x86_64-windows 2 new case, misnamed before w122: a parameter const at its top level is spelled as cl spells it
+template-default-argument-names-parameter arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-default-argument-names-parameter x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-enable-if-member-value x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-defined-namespace-adl x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-overloads x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spelled-types x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-friend-template-spellings x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-implicit x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-member-initialiser-parameter x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-access arm64-darwin 0 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access arm64-darwin 1 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access arm64-darwin 2 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access tms6747 0 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access tms6747 1 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access tms6747 2 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access x86_64-linux 0 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access x86_64-linux 1 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access x86_64-linux 2 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access x86_64-windows 0 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access x86_64-windows 1 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-access x86_64-windows 2 new case, wrong before w122: a trial from outside named a class's private nested class and was taken ([temp.deduct]/8)
+template-nested-class-returned arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-nested-class-returned x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-pack-trailing-return x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-parameter-not-deduced x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-call-statement x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-static-local-dependent x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-array-delete x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call arm64-darwin 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call arm64-darwin 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call arm64-darwin 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call tms6747 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call tms6747 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call tms6747 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call x86_64-linux 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call x86_64-linux 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call x86_64-linux 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call x86_64-windows 0 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call x86_64-windows 1 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-assign-member-call x86_64-windows 2 new case, refused before w122: the program is valid C++ and the output is clang's
+template-subst-enum-wide arm64-darwin 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide arm64-darwin 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide arm64-darwin 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide tms6747 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide tms6747 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide tms6747 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide x86_64-linux 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide x86_64-linux 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide x86_64-linux 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members arm64-darwin 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members arm64-darwin 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members arm64-darwin 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members tms6747 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members tms6747 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members tms6747 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members x86_64-linux 0 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members x86_64-linux 1 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-enum-wide-members x86_64-linux 2 new case, wrong before w122: an enumeration takes the integer its values ask for ([dcl.enum]/6)
+template-subst-member-pointer-bound x86_64-windows 0 two lines were added to the case: a const pointer to member as a parameter, its Microsoft name cl's
+template-subst-member-pointer-bound x86_64-windows 1 two lines were added to the case: a const pointer to member as a parameter, its Microsoft name cl's
+template-subst-member-pointer-bound x86_64-windows 2 two lines were added to the case: a const pointer to member as a parameter, its Microsoft name cl's

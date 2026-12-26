@@ -2281,7 +2281,33 @@ const Type::StaticMember *Templates::scopedStatic(syntax::NodeId a, const Substi
     if (sm == nullptr || sm->access != Access::Public || sm->type == nullptr || sm->isThreadLocal || sm->isVolatile || sm->type->isReference()) return nullptr;
     const Type *u = sm->type->unqualified();
     if (u->isEnumeration()) return nullptr;
+    if (u->isArray()) return staticElements(u) ? sm : nullptr;     // cx-m87cg: `X::list[0]`
     return sm->folded ? (u->isInteger() ? sm : nullptr) : !sm->type->isConst() && u->isScalar() ? sm : nullptr;
+}
+
+// cx-m87cg: a static array of scalars that are not const, its bounds known.
+bool Templates::staticElements(const Type *t) const {
+    if (t->isConst() || !t->isArray()) return false;
+    for (; t->isArray(); t = t->pointee()) if (t->length() <= 0) return false;
+    return !t->isConst() && t->isScalar();
+}
+
+// cx-m87cg: what the walk will hold for the names of `e` through a bound class (`X::list[0]`, `static_cast<int>(X::typed)`), noted
+// in `under` for an expression typed before the walk reaches them: scopedStatic's, and an enumerator as Parser::enumeratorValue has it.
+void Templates::scopedUnder(syntax::NodeId e, const Substituted &s, Bound *under) {
+    for (std::vector<syntax::NodeId> work(1, e); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        if (const Type::StaticMember *sm = scopedStatic(id, s)) { under->statics[id.v] = *sm; continue; }
+        const std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> >::const_iterator scope =
+            p_.syntaxTree_.node(id).kind == syntax::Kind::Name && p_.resolutions_.count(id.v) == 0 ? p_.scopedStatics_.find(id.v) : p_.scopedStatics_.end();
+        if (scope == p_.scopedStatics_.end() || scope->second.first == nullptr || enumeratorsHeld_ == nullptr) continue;
+        const Type *in = need(s, scope->second.first).type;
+        if (in == nullptr || p_.dependentType(in) || !in->unqualified()->isStructOrUnion()) continue;
+        const EnumConst *c = p_.lookup_.enumInClass(in->unqualified(), scope->second.second);
+        if (c != nullptr && !c->valueDependent) under->enumerators[id.v] = std::make_pair(c->value, c->type != nullptr ? c->type : p_.types_.intType());
+    }
 }
 
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
@@ -2373,7 +2399,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             under.s = s;
             if (overChosen) under.calls = *calls;
             if (arrowsHeld_ != nullptr) under.arrows = *arrowsHeld_;     // `pad->second * k`: the body's operator-> its walk chose
-            if (scoped && scopedStatic(a, s) != nullptr) under.statics[a.v] = *scopedStatic(a, s);     // an lvalue of its declared type
+            if (scoped) scopedUnder(a, s, &under);     // `X::plain` an lvalue of its declared type
             const ValueCategory is = categoryUnder(p_, bound_, a, under, &t);
             if (is != ValueCategory::Lvalue && is != ValueCategory::Prvalue)     // an xvalue, or what the typed tree does not say: replayed
                 return std::string("a call a function template may answer over an argument whose value category the read does not decide here: a ") +
@@ -4338,6 +4364,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     if (calls != nullptr) under.calls = *calls;
     if (enumeratorsHeld_ != nullptr) under.enumerators = *enumeratorsHeld_;
     if (appliedHeld_ != nullptr) under.applied = *appliedHeld_;
+    scopedUnder(st.child(id, 0), s, &under);
     bound_[" operand"] = under;
     const Type *v = p_.types_.type(Typer(p_).typeUnder(st.child(id, 0), " operand"));
     bound_.erase(" operand");
@@ -7411,8 +7438,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
             case Kind::Typedef: continue;     // `typedef typename D::rep rep;`: its uses carry the read's type, the lowering lays nothing
             case Kind::Throw:     // `throw E(a)` of a class no binding changes: the read's copy into the exception object (Typer::memberBuilt)
-                if (n.count == 1 && (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) {
-                    const std::size_t copy = thrownCopy(id);
+                if (n.count == 1) {     // cx-m87ci: an operand that waits for the binding is a scalar under it (armUnder), or the replay's
+                    const bool operandWaits = (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
+                    const std::size_t copy = operandWaits ? Parser::PendingBody::npos() : thrownCopy(id);
                     bool thrownLvalue = false;     // `throw 7;`, `throw e + 1;`: a scalar the built-in rules type, no copy to record
                     const Type *scalar = copy == Parser::PendingBody::npos() ? armUnder(p_.syntaxTree_.child(id, 0), s, *calls, *members, &thrownLvalue) : nullptr;
                     if (scalar != nullptr) scalar = scalar->isArithmetic() || scalar->isPointer() ? scalar->unqualified() : nullptr;
@@ -7527,16 +7555,18 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         }
         const Type::StaticMember *sm = in != nullptr && enumeratorsHeld_ != nullptr && !p_.dependentType(in) && in->unqualified()->isStructOrUnion()
                                        ? in->unqualified()->findStaticMember(scope->second.second) : nullptr;
-        if (named == Parser::PendingBody::npos() && sm != nullptr && sm->folded && sm->type != nullptr && sm->type->isInteger()) {     // `R::num`: its class's folded constant
+        // `R::num`: its class's folded constant; one not public is a free template's to name only as a friend, which the replay asks
+        if (named == Parser::PendingBody::npos() && sm != nullptr && sm->folded && sm->type != nullptr && sm->type->isInteger() && (sm->access == Access::Public || madeClass != nullptr)) {
             (*enumeratorsHeld_)[id.v] = std::make_pair(sm->value, sm->type->unqualified());
             continue;
         }
         // cx-m87ar: `T::s`, the bound class's own public static object of a scalar, named where it is evaluated: the made class's
         bool object = named == Parser::PendingBody::npos() && sm != nullptr && !sm->folded && staticsHeld_ != nullptr && sm->access == Access::Public &&
-                      !sm->isThreadLocal && !sm->isVolatile && sm->type != nullptr && !sm->type->isReference() && !sm->type->isConst() && sm->type->isScalar();
+                      !sm->isThreadLocal && !sm->isVolatile && sm->type != nullptr && !sm->type->isReference() && !sm->type->isConst() && (sm->type->isScalar() || staticElements(sm->type));
         // cx-m87av: `B<T>::m`, `C::m`, a data member through `this`: neither `&B<T>::m` nor one called
         const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator above = up.find(id.v);
         const Kind user = above != up.end() ? p_.syntaxTree_.node(above->second).kind : Kind::Paren;
+        if (object && sm->type->isArray()) object = above != up.end() && p_.syntaxTree_.child(above->second, 0).v == id.v ? user == Kind::Subscript : user == Kind::Call;     // an element, or passed
         ThroughThis reached;
         bool through = named == Parser::PendingBody::npos() && in != nullptr && sm == nullptr && throughHeld_ != nullptr &&
                        !(user == Kind::Unary && p_.syntaxTree_.text(above->second) == "&") &&
@@ -10775,6 +10805,7 @@ std::string Templates::shellApart(const Function &g, const Function &f) const {
             a[q].staticName != b[q].staticName) return "a local";
         if (a[q].scope != b[q].scope) return "a local's block";
         if (a[q].align != b[q].align || a[q].declared != b[q].declared) return "a local's alignment or declared type";
+        if (!a[q].staticName.empty() && a[q].serial == b[q].serial) continue;     // a static one is its symbol, held equal above
         if (!serials.insert(std::make_pair(b[q].serial, a[q].serial)).second || !back.insert(std::make_pair(a[q].serial, b[q].serial)).second)
             return "a local's serial, not one for one with the replay's";
     }

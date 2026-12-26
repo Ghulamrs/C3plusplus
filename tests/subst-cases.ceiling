@@ -65,25 +65,67 @@
 # raised 2026-12-25: class-members | '' is full, and there are 1 more initialiser(s) after this one: none -> 1 | template-subst-braced-fits alone: C<T>{a} over the shallow C<T> of the read, refused by the read and replayed, owed a mend
 # raised 2026-12-25: | '' is full, and there are 1 more initialiser(s) after this one: none -> 1 | template-subst-braced-fits alone: C<T>{a} over the shallow C<T> of the read, refused by the read and replayed, owed a mend
 # raised 2026-12-25: door class-members shape: 4 -> 8 | template-subst-class-value-pack alone: its class over a value pack read at length 0 gives four bodies no shape there, in w118 too; every body of it is made (falling back 8 -> 0)
+# raised 2026-12-26: class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is: 1 -> 3 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: class-members | the size of a dependent type: 1 -> 2 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: | a throw of a value whose type waits for the arguments: 1 -> 3 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: door aliases unread: 0 -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: door class-members unread: 7 -> 15 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: door class-members shape: 8 -> 10 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: door functions unread: 11 -> 20 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: door functions shape: 77 -> 88 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: aliases | an array whose bound depends on a template parameter: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: class-members | '' has no member '': none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: class-members | sizeof needs a complete type: none -> 3 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: class-members | the class: division by zero in a constant expression: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: | '' from '' to '' - the two classes are unrelated and '' has no conversion function to '', so there i: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: | '' has no length and no initialiser to take one from: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: | '' names a member of a class whose arguments depend on '', and whether that is a type depends on the: none -> 5 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: | a static constant of a dependent type: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: | expected '': none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape pack-expansion-greater.cpp:17:26: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape pack-expansion-greater.cpp:21:26: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-const-array-reference-parameter.cpp:22:5: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-default-argument-names-parameter.cpp:15:5: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-default-argument-names-parameter.cpp:34:3: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-friend-template-spellings.cpp:30:31: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-array-own-list.cpp:6:31: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-array-own-list.cpp:7:29: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-packlists.cpp:32:26: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-packlists.cpp:34:33: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-packlists.cpp:35:27: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-packlists.cpp:36:33: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-qualified-variadic.cpp:16:6: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-sizeof-measured.cpp:15:31: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-trial-nearest.cpp:16:25: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+# raised 2026-12-26: shape template-subst-variadic-by-argument.cpp:6:32: none -> 1 | w122: the cases of w120 alone fell, 394 -> 359 bodies and 200 -> 189 reasons on each target; the rise is the cases written since w120 as the programs a user writes, and shapes added to seven older files, whose old text gives the old counts
+1 aliases | an array whose bound depends on a template parameter
+1 class-members | '' has no member ''
 1 class-members | '' is full, and there are 1 more initialiser(s) after this one
 1 class-members | a braced list is given where this call has no parameter to take it
-1 class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is
+3 class-members | sizeof needs a complete type
+3 class-members | the class: '' has no length, and a static member cannot take one from its definition - the class is
+1 class-members | the class: division by zero in a constant expression
 1 class-members | the class: expected a constant, and this is not an integer constant expression
 2 class-members | the class: expected a static member's value, and this is not an integer constant expression
-1 class-members | the size of a dependent type
+2 class-members | the size of a dependent type
 1 member-templates | a cast from '' to '' - the two classes are unrelated and '' has no conversion function to '', so the
 1 | '' casts to a pointer to a class or to '', and '' is neither
+1 | '' from '' to '' - the two classes are unrelated and '' has no conversion function to '', so there i
+1 | '' has no length and no initialiser to take one from
 1 | '' is full, and there are 1 more initialiser(s) after this one
+5 | '' names a member of a class whose arguments depend on '', and whether that is a type depends on the
 2 | a range-based '' needs an array or a class with '' and '', and this is ''
-1 | a throw of a value whose type waits for the arguments
+1 | a static constant of a dependent type
+3 | a throw of a value whose type waits for the arguments
 3 | an array whose bound depends on a template parameter
-3 | the size of a dependent type
-door aliases bodies=24 read=24 unread=0 shape=0
-door class-members bodies=47661 read=47654 unread=7 shape=8
-door functions bodies=13367 read=13356 unread=11 shape=77
-door member-templates bodies=2059 read=2058 unread=1 shape=0
-door out-of-line bodies=112 read=112 unread=0 shape=1
-door partial-members bodies=2648 read=2648 unread=0 shape=0
+1 | expected ''
+1 | the size of a dependent type
+door aliases bodies=25 read=24 unread=1 shape=0
+door class-members bodies=48490 read=48475 unread=15 shape=10
+door functions bodies=13638 read=13618 unread=20 shape=88
+door member-templates bodies=2091 read=2090 unread=1 shape=0
+door out-of-line bodies=127 read=127 unread=0 shape=1
+door partial-members bodies=2664 read=2664 unread=0 shape=0
 shape cast-decltype-operand.cpp:10:26
 shape cast-decltype-operand.cpp:11:26
 shape nontype-pack-deduction.cpp:13:26
@@ -111,9 +153,9 @@ shape pack-expansion-count.cpp:24:26
 shape pack-expansion-count.cpp:25:26
 shape pack-expansion-count.cpp:26:26
 shape pack-expansion-count.cpp:27:28
-shape pack-expansion-greater.cpp:15:26
 shape pack-expansion-greater.cpp:16:26
-shape pack-expansion-greater.cpp:20:26
+shape pack-expansion-greater.cpp:17:26
+shape pack-expansion-greater.cpp:21:26
 shape pack-expansion-operators.cpp:10:26
 shape pack-expansion-operators.cpp:11:26
 shape pack-expansion-operators.cpp:12:26
@@ -121,6 +163,10 @@ shape pack-expansion-operators.cpp:13:26
 shape pack-expansion-operators.cpp:8:26
 shape pack-expansion-operators.cpp:9:26
 shape string-literal-array-reference.cpp:10:42
+shape template-const-array-reference-parameter.cpp:22:5
+shape template-default-argument-names-parameter.cpp:15:5
+shape template-default-argument-names-parameter.cpp:34:3
+shape template-friend-template-spellings.cpp:30:31
 shape template-sfinae-misc.cpp:16:32
 shape template-sfinae-misc.cpp:17:32
 shape template-sfinae-misc.cpp:24:25
@@ -137,12 +183,15 @@ shape template-sfinae-unresolved.cpp:8:34
 shape template-sfinae-unresolved.cpp:9:34
 shape template-subst-array-lvalue.cpp:4:31
 shape template-subst-array-lvalue.cpp:5:29
+shape template-subst-array-own-list.cpp:6:31
+shape template-subst-array-own-list.cpp:7:29
 shape template-subst-default-rival.cpp:12:33
 shape template-subst-default-rival.cpp:19:33
 shape template-subst-expression-bound.cpp:5:31
-shape template-subst-packlists.cpp:33:33
-shape template-subst-packlists.cpp:34:27
-shape template-subst-packlists.cpp:35:33
+shape template-subst-packlists.cpp:32:26
+shape template-subst-packlists.cpp:34:33
+shape template-subst-packlists.cpp:35:27
+shape template-subst-packlists.cpp:36:33
 shape template-subst-packtypes.cpp:20:27
 shape template-subst-packtypes.cpp:21:27
 shape template-subst-packtypes.cpp:22:28
@@ -154,9 +203,13 @@ shape template-subst-packtypes.cpp:28:29
 shape template-subst-packtypes.cpp:30:33
 shape template-subst-packtypes.cpp:31:33
 shape template-subst-packtypes.cpp:34:33
+shape template-subst-qualified-variadic.cpp:16:6
+shape template-subst-sizeof-measured.cpp:15:31
 shape template-subst-sizeof.cpp:8:31
+shape template-subst-trial-nearest.cpp:16:25
 shape template-subst-valuearray.cpp:5:22
 shape template-subst-valuearray.cpp:7:26
+shape template-subst-variadic-by-argument.cpp:6:32
 shape trailing-return-template-decltype.cpp:16:25
 shape trailing-return-template-decltype.cpp:17:25
 shape trailing-return-template-decltype.cpp:29:25
