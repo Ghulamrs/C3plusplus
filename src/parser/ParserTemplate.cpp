@@ -2604,11 +2604,18 @@ ExprPtr Parser::templateIdMember(const Type *cls, std::size_t pos) {
     // `Tree<int>::It::Deep::twice(2)`: a nested class is a scope of its own, walked a name at a time.
     while (peek().is("::") && peekAt(1).kind == TokenKind::Ident) {
         const Type *nested = lookup_.lookupInClass(cls, member);
-        if (nested == nullptr || !nested->isStructOrUnion()) break;
+        const bool waits = nested == nullptr && patternBody_ && dependentType(cls);
+        if (waits) nested = types_.dependentMember(cls, member);     // `B<N>::In::own`: the binding's class
+        if (nested == nullptr || !(waits || nested->isStructOrUnion())) break;
         at_++;
         cls = nested;
         mpos = peek().pos;
         member = declaredName("a member name");
+    }
+    if (cls->kind() == Kind::DependentMember) {
+        if (peek().is("(") || peek().is("{") || peek().is("<") || peek().is("::")) throw SubstitutionFailure("a call through a dependent class's nested class");
+        dependentScopeEnd_ = at_, pendingScoped_ = std::make_pair(cls, member);
+        return zeroOf(dependentResult());
     }
     // [class.qual]/2: `Tree::Tree` and `Tree<int>::Tree` name the constructor, not a type.
     if (cls->isSpecialization() && member == cls->templateName())
