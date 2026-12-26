@@ -1083,6 +1083,14 @@ std::string Typer::specFilter(const std::string &symbol) const {
     return s == p_.specFilters_.end() ? std::string() : s->second;
 }
 int Typer::dynamicCast(syntax::NodeId cast, std::string &src, std::string &dst) const {
+    const std::string &under = binding_.empty() ? lowered_ : binding_;
+    const auto b = under.empty() ? p_.tmpl_.bound_.end() : p_.tmpl_.bound_.find(under);
+    if (b != p_.tmpl_.bound_.end() && p_.dynCastWaits_.count(cast.v) != 0) {
+        Templates::DynCast facts = Templates::DynCast();
+        const std::string why = p_.tmpl_.dynCastUnder(cast, b->second.s, b->second.calls, b->second.members, &facts);
+        src = facts.src, dst = facts.dst;
+        return why.empty() ? facts.kind : 0;
+    }
     const auto d = p_.dynCastFacts_.find(cast.v);
     if (d == p_.dynCastFacts_.end()) return 0;
     src = d->second.src;

@@ -447,6 +447,9 @@ public:
     const Type *autoLocalType(syntax::NodeId name, const Substituted &s, bool classBound);     // an `auto` local's, by its initialiser
     const Type *autoVarType(syntax::NodeId var, const Substituted &s, bool classBound);     // the same at its `var` (m8r5k47)
     const Type *elementVarType(const Type *declared, syntax::NodeId range, const Substituted &s);     // a range-for's `auto` variable's
+    struct DynCast { std::string src, dst; int kind; };     // Parser::DynCastFacts
+    std::string dynCastUnder(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                             const std::map<std::uint32_t, const Type *> &members, DynCast *out);
     const Type *returnedByFixed(syntax::NodeId call, const Substituted &s);     // `m.find(k)`'s, decayed, `m` of a class no binding changes
     const Type *autoFrameType(const FrameEvent &d, const Substituted &s);     // the same at a read frame's 'd'
     std::string boundAssign(syntax::NodeId id, const Substituted &s, bool classBound,

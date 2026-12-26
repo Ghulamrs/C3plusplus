@@ -4360,6 +4360,28 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     return requested && *member ? "a binary operator over a class's object a template deduces for whose member operator answers" : std::string();
 }
 
+// [expr.dynamic.cast]: `dynamic_cast<T *>(p)` of a read under `s`, as Parser::dynamicCastFrom forms it: a class to itself or to
+// its one public base at its start (2), or a polymorphic class asked at run time (1); else why the replay takes it.
+std::string Templates::dynCastUnder(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
+                                    const std::map<std::uint32_t, const Type *> &members, DynCast *out) {
+    bool lvalue = false;
+    const Type *to = need(s, p_.dynCastWaits_.at(id.v)).type;
+    const Type *from = p_.syntaxTree_.node(id).count == 1 ? armUnder(p_.syntaxTree_.child(id, 0), s, calls, members, &lvalue) : nullptr;
+    if (to == nullptr || from == nullptr || p_.dependentType(to) || p_.dependentType(from) || !to->isPointer() || !from->isPointer())
+        return "a dynamic_cast whose operand or target the binding gives no pointer type here";
+    const Type *target = to->pointee()->unqualified(), *source = from->pointee()->unqualified();
+    if (!target->isStructOrUnion() || !target->isComplete() || !source->isStructOrUnion() || !source->isComplete() ||
+        (from->pointee()->isConst() && !to->pointee()->isConst()))
+        return "a dynamic_cast other than between pointers to complete classes, no const cast away";
+    if (source == target || (oneBase(source, target) && publicBaseOffset(source, target) == 0)) return out->kind = 2, std::string();
+    if (derivesFromClass(source, target)) return "a dynamic_cast to a base other than one public subobject at its class's start";
+    if (!source->polymorphic()) return "a dynamic_cast from a class with no virtual function";
+    out->src = p_.classInfoSymbol(source, p_.syntaxTree_.node(id).loc);
+    out->dst = p_.classInfoSymbol(target, p_.syntaxTree_.node(id).loc);
+    out->kind = 1;
+    return out->src.empty() || out->dst.empty() ? "a dynamic_cast between classes whose RTTI the replay refuses" : std::string();
+}
+
 // `(T)e`, `T(e)` or a named cast but dynamic_cast to an arithmetic type, void or a pointer, its record the read's under the
 // binding (castRecord), over an operand typed to match: the conversion the lowering makes of any cast ([expr.cast]/4).
 std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls) {
@@ -7351,6 +7373,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::Cast: {
+                if (p_.dynCastWaits_.count(id.v) != 0) {
+                    DynCast facts = DynCast();
+                    const std::string why = dynCastUnder(id, s, *calls, *members, &facts);
+                    if (!why.empty()) return why;
+                    continue;
+                }
                 // A static_cast to a reference names its operand (Parser::staticCast): a name of the referent's type, as std::forward's.
                 const std::unordered_map<std::uint32_t, std::pair<const Type *, bool> >::const_iterator c = p_.refCastTypes_.find(id.v);
                 const syntax::NodeId o = n.count == 1 ? p_.syntaxTree_.child(id, 0) : syntax::NodeId();
@@ -9957,6 +9985,14 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
         }
         bool flagged = false;
         std::vector<const Type *> bound;     // a 'T' temporary's scalar prvalue arguments its constructor binds by reference
+        if (r.kind == 'a' && r.node != 0 && r.name == ".dyn") {     // a dynamic_cast's operand held, where the runtime is asked
+            DynCast facts = DynCast();
+            const std::string why = dynCastUnder(syntax::NodeId(r.node), s, b != nullptr ? b->calls : std::map<std::uint32_t, std::size_t>(),
+                                                 b != nullptr ? b->members : std::map<std::uint32_t, const Type *>(), &facts);
+            if (!why.empty()) return why;
+            if (facts.kind != 1) continue;
+            r.node = 0;
+        }
         if (r.kind == 'a' && castAt + 1 != k) castOf = nullptr;
         if (r.kind == 'a' && r.node != 0 && b != nullptr && r.argument) {     // a class argument the bound callee takes by reference
             if (boundByReference(syntax::NodeId(r.node), *b)) continue;

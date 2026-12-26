@@ -868,6 +868,9 @@ private:
     struct DynCastFacts { std::string src, dst; int kind; };
     std::unordered_map<std::uint32_t, DynCastFacts> dynCastFacts_;
     DynCastFacts pendingDynCast_ = DynCastFacts();
+    std::unordered_map<std::uint32_t, const Type *> dynCastWaits_;     // a read's over a dependent type: its target (Templates::dynCastUnder)
+    const Type *pendingDynTo_ = nullptr;
+    std::string classInfoSymbol(const Type *cls, std::size_t pos);     // the object that describes a class, on either ABI; empty where none does
     // A typeid, for the SSA lowering (M3b.2): the type_info's symbol, or none where a polymorphic glvalue's is read at run time.
     std::unordered_map<std::uint32_t, std::string> typeidFacts_;
     std::string pendingTypeid_;

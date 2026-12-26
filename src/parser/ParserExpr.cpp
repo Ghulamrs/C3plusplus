@@ -3470,6 +3470,11 @@ ExprPtr Parser::noteKeywordForm(syntax::Kind kind, KeywordForm f) {
     if (kind == syntax::Kind::Cast && text.compare(0, 12, "dynamic_cast") == 0) {
         if (pendingDynCast_.kind != 0) dynCastFacts_[f.e->syntax().v] = pendingDynCast_;
         pendingDynCast_ = DynCastFacts{ std::string(), std::string(), 0 };
+        if (pendingDynTo_ != nullptr) {
+            dynCastWaits_[f.e->syntax().v] = pendingDynTo_;
+            if (frameLog_ != nullptr && !frameLog_->empty() && frameLog_->back().name == ".dyn") frameLog_->back().node = f.e->syntax().v;
+        }
+        pendingDynTo_ = nullptr;
     }
     if (kind == syntax::Kind::New || kind == syntax::Kind::Delete) {
         if (pendingNew_.guardMark >= 0 && frameLog_ != nullptr && static_cast<std::size_t>(pendingNew_.guardMark) < frameLog_->size())

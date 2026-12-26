@@ -1142,6 +1142,14 @@ ExprPtr Parser::dynamicCast(std::size_t pos) {
     ExprPtr v = expr();
     expect(")");
 
+    if (patternBody_ && to->isPointer() && (dependentType(to) || dependentOperand(v->type()))) {
+        const std::string held = ".dyn";
+        logFrame('a', types_.pointerTo(types_.get(Kind::Void)), 0, frameSize_, 0, &held);     // the slot below, where the binding asks the runtime
+        pendingDynTo_ = to;
+        v = zeroOf(to);
+        v->setType(to);
+        return v;
+    }
     if (to->isReference()) return dynamicCastReference(std::move(v), to, pos);
     return dynamicCastFrom(std::move(v), to, pos);
 }
@@ -1193,6 +1201,13 @@ ExprPtr Parser::dynamicCastReference(ExprPtr v, const Type *to, std::size_t pos)
     return obj;
 }
 
+std::string Parser::classInfoSymbol(const Type *cls, std::size_t pos) {
+    if (!target_.microsoftNames()) return classes_.emitClassTypeInfo(cls, cls->tag(), pos);
+    MicrosoftRtti names;
+    std::string why;
+    return cls->bases().size() <= 1 && microsoftClassRttiNames(cls, &names, &why) ? names.descriptor : std::string();
+}
+
 ExprPtr Parser::dynamicCastFrom(ExprPtr v, const Type *to, std::size_t pos) {
     // **[expr.dynamic.cast]/7: `void *` is the other target, and it asks a different question.**
     const bool toVoid = to->isPointer() && to->pointee()->unqualified()->isVoid();
@@ -1240,16 +1255,7 @@ ExprPtr Parser::dynamicCastFrom(ExprPtr v, const Type *to, std::size_t pos) {
 
     // **The name of the object that describes a class, on whichever ABI.**
     auto describe = [&](const Type *cls) {
-        std::string sym;
-        if (ms) {
-            MicrosoftRtti names;
-            std::string why;
-            if (cls->bases().size() <= 1 &&
-                microsoftClassRttiNames(cls, &names, &why))
-                sym = names.descriptor;
-        } else {
-            sym = classes_.emitClassTypeInfo(cls, cls->tag(), pos);
-        }
+        const std::string sym = classInfoSymbol(cls, pos);
         // Itanium writes __vmi_class_type_info for any class; Microsoft's hierarchy is one base deep here.
         if (sym.empty())
             src_.fail(pos, "'dynamic_cast' with '" + cls->describe() + "', which has more than "
