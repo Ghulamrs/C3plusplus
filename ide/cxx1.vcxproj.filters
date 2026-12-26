@@ -96,6 +96,7 @@
     <ClCompile Include="..\src\sema\Lookup.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Overload.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\SemaC.cpp"><Filter>Source Files\sema</Filter></ClCompile>
+    <ClCompile Include="..\src\sema\SignatureTable.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Templates.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\sema\Typing.cpp"><Filter>Source Files\sema</Filter></ClCompile>
     <ClCompile Include="..\src\syntax\Syntax.cpp"><Filter>Source Files\syntax</Filter></ClCompile>
@@ -190,6 +191,7 @@
     <ClInclude Include="..\src\sema\Lookup.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Overload.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\SemaC.h"><Filter>Header Files\sema</Filter></ClInclude>
+    <ClInclude Include="..\src\sema\SignatureTable.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Templates.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\sema\Typing.h"><Filter>Header Files\sema</Filter></ClInclude>
     <ClInclude Include="..\src\syntax\Syntax.h"><Filter>Header Files\syntax</Filter></ClInclude>
