@@ -4381,12 +4381,12 @@ std::string Templates::dynCastUnder(syntax::NodeId id, const Substituted &s, con
     if (!target->isStructOrUnion() || !target->isComplete() || !source->isStructOrUnion() || !source->isComplete() ||
         (from->pointee()->isConst() && !to->pointee()->isConst()))
         return "a dynamic_cast other than between pointers to complete classes, no const cast away";
-    if (source == target || (oneBase(source, target) && publicBaseOffset(source, target) == 0)) return out->kind = 2, std::string();
+    out->kind = source == target || (oneBase(source, target) && publicBaseOffset(source, target) == 0) ? 2 : 1;
+    if (out->kind == 2) return std::string();
     if (derivesFromClass(source, target)) return "a dynamic_cast to a base other than one public subobject at its class's start";
     if (!source->polymorphic()) return "a dynamic_cast from a class with no virtual function";
     out->src = p_.classInfoSymbol(source, p_.syntaxTree_.node(id).loc);
     out->dst = p_.classInfoSymbol(target, p_.syntaxTree_.node(id).loc);
-    out->kind = 1;
     return out->src.empty() || out->dst.empty() ? "a dynamic_cast between classes whose RTTI the replay refuses" : std::string();
 }
 
