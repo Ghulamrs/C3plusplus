@@ -1943,7 +1943,8 @@ void Parser::declareStaticMember(const std::string &cls, Type *owner,
         }
         if (logging_ != nullptr && !logging_->placed.empty() && logging_->placed.back().name == d.name)
             logging_->placed.back().init = init.v, logging_->placed.back().end = at_;     // R3 3R-d: the read's node, and its end
-    } else if (d.type->isArray() && d.type->length() < 0) {
+    } else if (d.type->isArray() && d.type->length() < 0 &&     // cx-m87ck: `static T all[N]` in a class read: the binding's length
+               !(readLayout_ && (d.type->length() < -1 || (logging_ != nullptr && !logging_->bounds.empty() && logging_->bounds.back().name == d.name)))) {
         src_.fail(d.pos, "'" + cls + "::" + d.name + "' has no length, and a "
                          "static member cannot take one from its definition - "
                          "the class is what says how big it is");

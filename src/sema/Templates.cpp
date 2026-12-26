@@ -715,6 +715,13 @@ const Type *Templates::dataUnder(const Substituted &s, const Member &m) const {
     return p_.types_.arrayOf(substitute(s, m.type->pointee()).type, b->second);
 }
 
+// cx-m87ck: the same of a static data member, `static T all[N + 1];`.
+const Type *Templates::staticUnder(const Substituted &s, const Type::StaticMember &m) const {
+    const std::map<std::string, long long>::const_iterator b = s.bounds.find(m.name);
+    if (b == s.bounds.end() || !m.type->isArray() || m.type->length() != -1) return m.type;
+    return p_.types_.arrayOf(m.type->pointee(), b->second);
+}
+
 // Slice 3g: a bound's tokens folded as int under the class's values - its non-type parameters, int literals, + - * / % and
 // parentheses (`level` 0 additive, 1 multiplicative, 2 unary); false at any other token or past int.
 static bool foldBound(const std::vector<Token> &k, std::size_t *t, std::size_t end, const std::vector<TemplateParam> &params,
@@ -11951,7 +11958,9 @@ bool Templates::dataSized(const DataScope &d, const Type *t, DataValue *out) con
 }
 
 std::string Templates::dataOperator(const std::string &code) const {
-    const char *const spelt[][2] = { { "pl", "+" }, { "mi", "-" }, { "ml", "*" }, { "dv", "/" }, { "rm", "%" }, { "ng", "-" }, { "ps", "+" } };
+    const char *const spelt[][2] = { { "pl", "+" }, { "mi", "-" }, { "ml", "*" }, { "dv", "/" }, { "rm", "%" }, { "ng", "-" }, { "ps", "+" },
+                                      { "lt", "<" }, { "gt", ">" }, { "le", "<=" }, { "ge", ">=" }, { "eq", "==" }, { "ne", "!=" }, { "aa", "&&" },
+                                      { "oo", "||" }, { "nt", "!" }, { "ls", "<<" }, { "rs", ">>" }, { "an", "&" }, { "or", "|" }, { "eo", "^" }, { "co", "~" } };
     std::string name;
     for (const auto &s : spelt) if (code == s[0]) name = std::string("operator") + s[1];
     const auto ends = [&](const std::string &f) { return f.size() >= name.size() && f.compare(f.size() - name.size(), name.size(), name) == 0; };
@@ -11996,6 +12005,12 @@ bool Templates::dataFold(const DataScope &d, const DepExpr *e, DataValue *out) c
         const Type *const t = is.named != nullptr ? is.named : is.v.type;
         return t != nullptr && dataSized(d, t, out);
     }
+    if (e->op == DepExpr::Operator && e->code == "qu" && e->kids.size() == 3) {     // cx-m87ck: [expr.cond], between two values of one type
+        DataValue c, arm[2];
+        if (!dataFold(d, e->kids[0], &c) || !dataFold(d, e->kids[1], &arm[0]) || !dataFold(d, e->kids[2], &arm[1])) return false;
+        if (c.type->isFloating() || c.type->isScopedEnumeration() || arm[0].type != arm[1].type) return false;
+        return *out = arm[c.v != 0 ? 0 : 1], true;
+    }
     if (e->kids.size() > 2) return false;
     DataValue k[2];
     DataName written;
@@ -12023,8 +12038,30 @@ bool Templates::dataFold(const DataScope &d, const DepExpr *e, DataValue *out) c
         if (k[i].type->isScopedEnumeration() || dataOperator(e->code).empty()) return false;
         k[i].type = p_.promote(k[i].type);
     }
+    const std::string &code = e->code;
+    const bool compares = code == "lt" || code == "gt" || code == "le" || code == "ge" || code == "eq" || code == "ne";
+    if (code == "aa" || code == "oo" || code == "nt") {     // cx-m87ck: of integers, as bools
+        if (k[0].type->isFloating() || (two && k[1].type->isFloating())) return false;
+        const bool x = k[0].v != 0, y = two && k[1].v != 0;
+        return out->type = p_.types_.get(Kind::Bool), out->v = code == "nt" ? !x : code == "aa" ? x && y : x || y, true;
+    }
     out->type = dataMeets(k[0].type, two ? k[1].type : k[0].type, plain, p_.target_);
     if (out->type == nullptr) return false;
+    if (compares || code == "ls" || code == "rs" || code == "an" || code == "or" || code == "eo" || code == "co") {     // cx-m87ck
+        const long long x = k[0].v, y = k[1].v;
+        if (out->type->isFloating() || x < INT_MIN || x > INT_MAX || y < INT_MIN || y > INT_MAX) return false;
+        if ((x < 0 || y < 0) && !out->type->isSigned(p_.target_)) return false;     // it wraps first
+        if (compares) {
+            out->v = code == "lt" ? x < y : code == "gt" ? x > y : code == "le" ? x <= y : code == "ge" ? x >= y : code == "eq" ? x == y : x != y;
+            return out->type = p_.types_.get(Kind::Bool), true;
+        }
+        if (code == "co") return out->v = -x - 1, out->type->isSigned(p_.target_);
+        if (x < 0 || y < 0) return false;
+        if (code == "an" || code == "or" || code == "eo") return out->v = code == "an" ? x & y : code == "or" ? x | y : x ^ y, true;
+        if (y > 30 || (code == "ls" && x > (INT_MAX >> y))) return false;
+        out->type = dataMeets(k[0].type, k[0].type, plain, p_.target_);     // [expr.shift]/1: the left operand's alone, promoted
+        return out->v = code == "ls" ? x << y : x >> y, true;
+    }
     if (out->type->isFloating()) {
         for (std::size_t i = 0; i < 2; i++) {
             if (k[i].type != nullptr && !k[i].type->isFloating() && (k[i].v < -most || k[i].v > most)) return false;
@@ -12054,6 +12091,35 @@ bool Templates::dataFold(const DataScope &d, const DepExpr *e, DataValue *out) c
     return out->v >= INT_MIN && out->v <= INT_MAX && (!negative || out->type->isSigned(p_.target_));
 }
 
+// cx-m87ck: whether a list of lists or strings, `o.shape`, is one the made definition takes for a `t`: a string where a `const char *`
+// or an array of char it fits stands, no value but a `0` where a pointer does, and beside a string no braces left out ([dcl.init.aggr]/11).
+bool Templates::dataListed(const TemplateDecl::OutOfLine &o, const Type *t) const {
+    std::vector<std::pair<const Type *, std::size_t> > open(1, std::make_pair(t, std::size_t(0)));
+    std::size_t value = 0, text = 0;
+    for (const char c : o.shape) {
+        if (c == 'e') return true;
+        if (c == '}') { open.pop_back(); continue; }
+        const Type *const in = open.back().first == nullptr ? nullptr : open.back().first->unqualified();
+        const std::size_t at = open.back().second++;
+        const Type *item = nullptr;
+        if (in != nullptr && in->isArray()) item = in->pointee();
+        else if (in != nullptr && in->kind() == Kind::Struct && in->isComplete() && in->bases().empty() && !p_.hasConstructors(in->tag()) && at < in->members().size() &&
+                 !in->members()[at].isBitField() && in->members()[at].anonUnion == nullptr) item = in->members()[at].type;
+        if (c == '{') { open.push_back(std::make_pair(item, std::size_t(0))); continue; }
+        if (c == 's') {
+            long long units = 1;
+            for (const Token &piece : o.texts[text++]) units += static_cast<long long>(piece.text.size());
+            const Type *const of = item != nullptr && (item->isPointer() || item->isArray()) ? item->pointee() : nullptr;
+            if (of == nullptr || of->unqualified()->kind() != Kind::Char || (item->isPointer() ? !of->isConst() : item->length() < units)) return false;
+            continue;
+        }
+        const DepExpr *const e = o.init[value++];
+        if (item == nullptr || item->unqualified()->isArray() || item->unqualified()->isStructOrUnion()) { if (!o.texts.empty()) return false; continue; }
+        if (item->unqualified()->isPointer() && (e->op != DepExpr::Literal || e->value != 0 || e->type->kind() != Kind::Int)) return false;
+    }
+    return true;
+}
+
 // A definition's initialiser in its scope, for a member of type `t`: every value it lists folded, or none.
 bool Templates::dataFolded(const DataScope &d, const Type *t, std::vector<DataValue> *out) const {
     const TemplateDecl::OutOfLine &o = *d.o;
@@ -12065,6 +12131,7 @@ bool Templates::dataFolded(const DataScope &d, const Type *t, std::vector<DataVa
         return true;
     }
     const Type *const item = o.braced && t->isArray() ? t->innermostElement()->unqualified() : t->unqualified();
+    if (!o.shape.empty() && !dataListed(o, t)) return false;
     for (std::size_t k = 0; k < o.init.size(); k++) {
         DataValue v;
         if (!dataFold(d, o.init[k], &v)) return false;
@@ -12073,7 +12140,7 @@ bool Templates::dataFolded(const DataScope &d, const Type *t, std::vector<DataVa
         if (v.type->isEnumeration() && v.type != item && (o.braced || v.type->isScopedEnumeration() || t->unqualified()->isEnumeration())) return false;
         out->push_back(v);
     }
-    if (o.braced) return !out->empty();
+    if (o.braced) return !out->empty() || !o.shape.empty();
     if (out->size() != 1) return false;
     const DataValue &v = out->front();
     if (t->unqualified()->isPointer()) return o.init[0]->op == DepExpr::Literal && v.v == 0 && v.type->kind() == Kind::Int;
@@ -12198,10 +12265,25 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
             return "a bound the class does not fold";
         written = p_.types_.arrayOf(written->pointee(), is.v.v);
     }
-    if (substitute(s, written).type != sm->type && substitute(s, written, Declared).type != sm->type)     // cx-m87bv: `Only<T> Only<T>::one;`
+    if (!o.bounds.empty()) {     // cx-m87ck: its read passed them over, `[Rows][3]`, leaving the element's type
+        while (written->isArray()) written = written->pointee();
+        for (std::size_t k = o.bounds.size(); k-- > 0; ) {
+            DepExpr e;
+            e.op = o.bounds[k].kind == TokenKind::Num ? DepExpr::Literal : DepExpr::UnresolvedName;
+            e.type = p_.types_.get(Kind::Int), e.value = o.bounds[k].value, e.name = o.bounds[k].text;
+            for (std::size_t q = 0; e.op == DepExpr::UnresolvedName && q < o.outer.size(); q++)
+                if (o.outer[q].name == e.name) e.op = DepExpr::TemplateParam, e.index = static_cast<int>(q);
+            DataValue v;
+            if (o.bounds[k].isFloat || !dataFold(dataScope(sp, o, owner), &e, &v) || v.type->isFloating() || v.type->isScopedEnumeration() || v.v <= 0) return "a bound the class does not fold";
+            written = p_.types_.arrayOf(written, v.v);
+        }
+    }
+    const Type *declared = substitute(s, written->unqualified(), Declared).type;     // cx-m87ck: `const Cell<T> Row<T>::origin;`, its const put back
+    if (written->isConst()) declared = p_.types_.withConst(declared);
+    if (substitute(s, written).type != sm->type && substitute(s, written, Declared).type != sm->type && declared != sm->type)     // cx-m87bv: `Only<T> Only<T>::one;`
         return "a written type the binding does not make the member's";
     if (!o.hasInit) return std::string();
-    return o.init.empty() && !o.build.read && o.text.empty() ? "an initialiser the declaration's read does not hold" : std::string();
+    return o.init.empty() && !o.build.read && o.text.empty() && o.shape.empty() ? "an initialiser the declaration's read does not hold" : std::string();
 }
 
 // What a made static data definition holds apart from the replay's, "" if nothing.
@@ -12495,19 +12577,38 @@ void Templates::instantiatePending() {
                         const std::map<std::size_t, std::vector<DataValue> >::const_iterator folded = madeValue.find(outsideNow[k]);
                         Init values;     // each value a number of its own type, as the replay's reading folds to
                         values.pos = o.pos, values.isList = o.braced;
-                        for (std::size_t q = 0; folded != madeValue.end() && q < folded->second.size(); q++) {
-                            const DataValue &v = folded->second[q];
-                            Init one;
-                            one.pos = o.pos;
-                            if (v.type->isFloating()) one.value = make_owned<Num>(v.d); else one.value = make_owned<Num>(v.v);
-                            one.value->setType(v.type);
-                            if (o.braced) values.items.push_back(std::move(one));
-                            else values.value = std::move(one.value);
-                        }
                         std::vector<StringLit> &strings = p_.current_->module.data.strings;
                         const std::size_t stringsHad = strings.size();
                         const int labelsHad = p_.strings_;
                         if (checkBodies_) p_.strings_ = labelled;
+                        std::vector<Init *> lists(1, &values);     // cx-m87ck: the inner list being filled, by TemplateDecl::OutOfLine::shape
+                        std::size_t q = 0, textAt = 0;
+                        const std::string shape = o.shape.empty() && folded != madeValue.end() ? std::string(folded->second.size(), 'v') : o.shape;
+                        for (std::size_t at = 0; folded != madeValue.end() && at < shape.size(); at++) {
+                            Init one;
+                            one.pos = o.pos;
+                            if (shape[at] == 'e') break;
+                            if (shape[at] == '}') { lists.pop_back(); continue; }
+                            if (shape[at] == '{') {
+                                one.isList = true;
+                                lists.back()->items.push_back(std::move(one));
+                                Init *const opened = &lists.back()->items.back();
+                                lists.push_back(opened);
+                                continue;
+                            }
+                            if (shape[at] == 's') {
+                                const std::vector<Token> &pieces = o.texts[textAt++];
+                                one.value = p_.noteString(p_.stringLiteral(p_.current_, pieces), pieces[0], pieces.size() == 1);
+                                lists.back()->items.push_back(std::move(one));
+                                continue;
+                            }
+                            const DataValue &v = folded->second[q++];
+                            one.pos = o.pos;
+                            if (v.type->isFloating()) one.value = make_owned<Num>(v.d); else one.value = make_owned<Num>(v.v);
+                            one.value->setType(v.type);
+                            if (o.braced) lists.back()->items.push_back(std::move(one));
+                            else values.value = std::move(one.value);
+                        }
                         if (!o.text.empty()) values.value = p_.noteString(p_.stringLiteral(p_.current_, o.text), o.text[0], o.text.size() == 1);
                         const auto define = [&]() { p_.defineStaticMember(declared, *p_.current_, false, folded != madeValue.end() || values.value ? &values : nullptr, false); };
                         std::string apart;
@@ -14423,6 +14524,21 @@ static Templates::Substituted boundsWithin(const Templates::Substituted &s, cons
     return in;
 }
 
+// The data member `name` of `read`, static or not, its read laid with no bound: that type, else null.
+static const Type *boundOpen(const Type *read, const std::string &name) {
+    const Member *const m = read->findMember(name);
+    const Type::StaticMember *const fixed = m == nullptr ? read->findStaticMember(name) : nullptr;
+    const Type *const t = m != nullptr ? m->type : fixed != nullptr ? fixed->type : nullptr;
+    return t != nullptr && t->isArray() && t->length() == -1 ? t : nullptr;
+}
+
+// [dcl.array]/1: an array of references, of void or of functions, which the binding may make of `static T all[N];` - the replay refuses it.
+static bool noSuchArray(const Type *t) {
+    if (!t->isArray()) return false;
+    while (t->isArray()) t = t->pointee();
+    return t->isReference() || t->unqualified()->kind() == Kind::Void || t->unqualified()->kind() == Kind::Function;
+}
+
 // Slice 3a's shape: type parameters bound to scalars, to a class (boundClass's) or to a reference to either, and a read
 // class of data members alone, each of a scalar type or a class the read did not name over its parameters.
 std::string Templates::classShape(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
@@ -14497,7 +14613,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         return ok;
     };
     // cx-m87bv: a nested class's data member's bound, `struct Cell { T v[N + 1]; };`, kept as `Cell::v`: folded over the parameters
-    // and that class's own statics, never by a name of the class around it, which one of its own may hide.
+    // and that class's own statics; cx-m87ck: and by an enumerator of the class around it, where neither it nor one between declares the name.
     const std::map<std::string, long long> valued = named;
     std::vector<std::pair<std::size_t, std::size_t> > laidWithin;
     const auto foldNested = [&]() {
@@ -14508,35 +14624,51 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (in == readClass_.end()) continue;
             for (const std::pair<std::size_t, std::size_t> &n : nestedByPath(at.first))
                 if (readClass_.count(n.first) != 0) classes.push_back(std::make_pair(n.first, at.second + readClass_.at(n.first)->localName() + "::"));
+            std::map<std::string, long long> seen = valued;
+            for (const std::pair<const std::string, long long> &e : named) {
+                const std::string first = e.first.substr(0, e.first.find("::"));
+                bool hidden = i == 0 || valued.count(e.first) != 0;
+                for (const Type *c = in->second; !hidden && c != nullptr && c != readAt->second; c = c->enclosing())
+                    hidden = c->localName() == first || p_.declaresMember(c->unqualified(), first, true);
+                if (!hidden) seen[e.first] = e.second;
+            }
             for (const MemberRecord &r : orderOf(at.first))
                 for (const BoundPlace &b : r.bounds) {
-                    const Member *m = i != 0 && b.node != 0 ? in->second->findMember(b.name) : nullptr;
-                    if (m == nullptr || !m->type->isArray() || m->type->length() != -1 || s->bounds.count(at.second + b.name) != 0) continue;
+                    const Type *const m = i != 0 && b.node != 0 ? boundOpen(in->second, b.name) : nullptr;
+                    if (m == nullptr || s->bounds.count(at.second + b.name) != 0) continue;
                     std::map<std::string, std::size_t> whys;
                     whys.swap(staticWhy_);
                     long long v = 0;
-                    if (staticFolded(syntax::NodeId(b.node), in->second, *s, params, valued, in->second->tag() + "::", &v) && v > 0)
+                    if (staticFolded(syntax::NodeId(b.node), in->second, *s, params, seen, in->second->tag() + "::", &v) && v > 0)
                         s->bounds[at.second + b.name] = v, laidWithin.push_back(std::make_pair(b.open, b.close));
                     whys.swap(staticWhy_);
                 }
         }
     };
-    foldNested();
     // cx-m87bf: a bound over the class's own enumerator (`enum { k = N }; int held[B::k];`): each enumeration's values folded in order
     // before the bounds are, where int holds them all (a wider one is typed by its enumeration, the replay's).
-    bool bounded = false;
+    bool bounded = !nestedByPath(start).empty();
     for (const MemberRecord &r : orderOf(start)) bounded = bounded || !r.bounds.empty();
-    for (const MemberRecord &r : orderOf(start)) {
-        if (!bounded || !r.enumPlain) continue;
-        const std::map<std::string, long long> kept = named;
-        long long next = 0;
-        for (const std::pair<std::string, std::uint32_t> &e : r.listed) {
-            if ((e.second != 0 && !foldNode(e.second, &next)) || next < INT_MIN || next > INT_MAX) { named = kept; break; }
-            named[e.first] = next;
-            if (!r.enumTag.empty()) named[r.enumTag + "::" + e.first] = next;
-            next++;
+    const auto foldEnums = [&]() {
+        for (const MemberRecord &r : orderOf(start)) {
+            if (!bounded || !r.enumPlain) continue;
+            const std::map<std::string, long long> kept = named;
+            long long next = 0;
+            std::set<std::string> wide;     // cx-m87ck: of sizeof's type in its own braces, where `- 8` wraps and an int's does not
+            for (const std::pair<std::string, std::uint32_t> &e : r.listed) {
+                const bool sized = e.second != 0 ? p_.sizedOver(syntax::NodeId(e.second), wide) : !wide.empty();
+                bool wraps = sized && e.second != 0 && p_.mayWrap(syntax::NodeId(e.second));
+                for (std::size_t q = 0; sized && q < s->values.size(); q++) wraps = wraps || s->values[q] < 0;
+                if (wraps || (e.second != 0 && !foldNode(e.second, &next)) || next < INT_MIN || next > INT_MAX) { named = kept; break; }
+                named[e.first] = next;
+                if (!r.enumTag.empty()) named[r.enumTag + "::" + e.first] = next;
+                if (sized) wide.insert(e.first), wide.insert(r.enumTag + "::" + e.first);
+                next++;
+            }
         }
-    }
+    };
+    foldEnums();
+    foldNested();
     const auto boundAt = [&](std::size_t t) {
         for (const MemberRecord &r : orderOf(start))
             for (const BoundPlace &b : r.bounds) {
@@ -14706,18 +14838,18 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
-    foldNested();     // those over the types, `sizeof(T)`, now mapped
+    foldEnums();      // those over the types, `sizeof(T)`, now mapped; cx-m87ck: and `enum { per = sizeof(T), many = 16 / per };`
+    foldNested();
     for (const MemberRecord &rec : orderOf(start))     // a bound over no value parameter, `unsigned char raw[sizeof(T)]`, folded under the types
         for (const BoundPlace &b : rec.bounds) {     // (not beside alignas, which the read lays as nothing)
-            const Member *m = read->findMember(b.name);
             long long v = 0;
-            if (!readHead->second.alignasRead && s->bounds.count(b.name) == 0 && m != nullptr && m->type->isArray() && m->type->length() == -1 && foldNode(b.node, &v) && v > 0)
+            if (!readHead->second.alignasRead && s->bounds.count(b.name) == 0 && boundOpen(read, b.name) != nullptr && foldNode(b.node, &v) && v > 0)
                 s->bounds[b.name] = v;
         }
     for (const MemberRecord &rec : orderOf(start))     // 3R-d: a static staticsFromRead defines from no node goes to the replay here
         for (const StaticPlace &p : rec.placed) {
             const Type::StaticMember *m = read->findStaticMember(p.name);
-            const Type *t = m != nullptr ? substitute(*s, m->type).type : nullptr;
+            const Type *t = m != nullptr ? substitute(*s, staticUnder(*s, *m)).type : nullptr;
             if (t == nullptr || p_.dependentType(t)) continue;     // staticShape names it
             if (p.cx && p.init == 0) return "replayed: a constexpr static data member whose initialiser keeps no node (a braced list)";
             if (p.init != 0 && !p.cx && !t->isInteger()) return "replayed: a static const data member initialised in its class, of no integer type";
@@ -14840,9 +14972,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     }
     for (const std::pair<const std::string, long long> &b : s->bounds) {     // each folded bound a data member's the read left open
         if (b.first.find("::") != std::string::npos) continue;     // foldNested's
-        bool open = false;
-        for (const Member &m : read->members()) open = open || (m.name == b.first && m.type->isArray() && m.type->length() == -1);
-        if (!open) return "replayed: a non-type parameter named outside its member bodies";
+        if (boundOpen(read, b.first) == nullptr) return "replayed: a non-type parameter named outside its member bodies";
     }
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator k = readMembers_.find(start);
     if (k == readMembers_.end()) return "replayed: no member functions kept from the read";
@@ -15391,6 +15521,14 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
     return ok;
 }
 
+// cx-m87ck: a static data member's type that is the class read at `start`, one nested in it or its enumeration, under pointers and arrays.
+bool Templates::ownStatic(std::size_t start, const Type *t) const {
+    while (t->unqualified() != t || t->isPointer() || (t->isArray() && t->length() != -1)) t = t->unqualified() != t ? t->unqualified() : t->pointee();
+    Substituted mapped;
+    readStands(start, nullptr, &mapped);
+    return std::find(mapped.from.begin(), mapped.from.end(), t) != mapped.from.end();
+}
+
 // Work (1): what keeps a read static data member from being declared by staticsFromRead under `s`, by name; empty when nothing.
 std::string Templates::staticShape(std::size_t start, const Substituted &s) const {
     const Type *read = readClass_.at(start);
@@ -15442,8 +15580,14 @@ std::string Templates::staticShape(std::size_t start, const Substituted &s) cons
         std::size_t name = 0, k = 0;
         const std::size_t at = staticAt(start, m.name, &cx, &name, nullptr, &k);
         if (at == 0) return "replayed: a static data member its class's braces do not declare by name";
-        const Type *t = substitute(s, m.type).type, *e = t;
+        std::uint32_t init = 0;
+        staticAt(start, m.name, &cx, &name, &init);
+        const Type *const laid = staticUnder(s, m);
+        if (laid->isArray() && laid->length() == -1) return "replayed: a static data member of a bound the binding does not fold";
+        if (init == 0 && !cx && ownStatic(start, laid)) continue;     // cx-m87ck: `static Only one;`, `static Node *head;`
+        const Type *t = substitute(s, laid).type, *e = t;
         if (p_.dependentType(t)) return "replayed: a static data member of a type the binding does not carry";
+        if (noSuchArray(t)) return "replayed: a static data member the binding makes an array of no objects";
         while (e->isPointer() || e->isReference() || e->isArray()) e = e->isReference() ? e->referent() : e->pointee();
         e = e->unqualified();
         if (e == read || overParameters(e->tag()) || readIds_.count(e) != 0)
@@ -15607,7 +15751,14 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
         std::size_t name = 0;
         std::uint32_t init = 0;
         const std::size_t after = staticAt(start, m.name, &cx, &name, &init);
-        const Type *type = need(s, m.type).type;
+        const Type *type = nullptr, *const laid = staticUnder(s, m);
+        if (init == 0 && !cx && ownStatic(start, laid)) {     // cx-m87ck: the made class's own, or one nested in it
+            Substituted own = s;
+            readStands(start, scope, &own);
+            type = substitute(own, laid).type;
+        } else {
+            type = need(s, laid).type;
+        }
         const std::string enumsAt = tag + (enumScope != scope ? "::$held::" : "::");
         long long v = 0;     // 3R-d: a `static const` integer its record folds is declared with that value, no re-read
         long double dv = 0;     // and a floating constexpr one by the typed fold (eighth lane), held against the replay's under the check
@@ -16882,6 +17033,11 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
             if (p_.dependentType(t) || readIds_.count(e) != 0 || ((e->isStructOrUnion() || e->isEnumeration()) && overParameters(e->tag())))
                 return "replayed: a nested class's data member of a type the binding does not carry";
             if (!t->isReference() && !t->isComplete()) return "replayed: a nested class's data member of an incomplete type";
+        }
+        for (const Type::StaticMember &m : read->staticMembers()) {
+            const Type *const t = staticUnder(bounded, m);
+            if (t->isArray() && t->length() == -1) return "replayed: a nested class's static data member of a bound the binding does not fold";
+            if (noSuchArray(substitute(bounded, t).type)) return "replayed: a nested class's static data member the binding makes an array of no objects";
         }
         const std::string in2 = nestedWhy(n.first, bounded, own, wanted);
         if (!in2.empty()) return in2;

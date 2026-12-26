@@ -1914,10 +1914,32 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
     const bool braced = tokens_[eq + 1].is("{") && tokens_[end - 2].is("}");
     const std::size_t first = eq + (braced ? 2 : 1), last = end - (braced ? 2 : 1);
     std::map<std::string, TemplateDecl::OutOfLine::Outside> outside;
-    std::vector<std::size_t> ends;    // where each value stops: a comma of the list's own, or the end
+    std::vector<std::pair<std::size_t, std::size_t> > values;     // each value's tokens: up to a comma of its list's own, or the end
+    std::string shape;
+    std::vector<std::vector<Token> > texts;
+    std::size_t from1 = first;     // where the value being read begins
+    bool listed = false;     // an inner list or a string among them
+    const auto value = [&](std::size_t upTo) { if (from1 < upTo) values.push_back(std::make_pair(from1, upTo)), shape += 'v'; };
     int depth = 0;
     for (std::size_t k = first; k < last; k++) {
         const Token &t = tokens_[k];
+        const bool whole = braced && depth == 0 && from1 == k;     // an item begins here, or one that is no expression ended
+        const bool ended = k > first && (tokens_[k - 1].is("}") || tokens_[k - 1].kind == TokenKind::Str);
+        if (t.is("{") || (t.kind == TokenKind::Str && whole)) {     // cx-m87ck
+            if (!whole || ended) return;
+            listed = true;
+            if (t.is("{")) { shape += '{', from1 = k + 1; continue; }
+            std::vector<Token> pieces;
+            for (; k < last && tokens_[k].kind == TokenKind::Str && tokens_[k].udSuffix.empty() && !tokens_[k].wide && tokens_[k].prefix == 0; k++) pieces.push_back(tokens_[k]);
+            if (pieces.empty() || (k < last && !tokens_[k].is(",") && !tokens_[k].is("}"))) return;
+            texts.push_back(pieces), shape += 's', from1 = k--;
+            continue;
+        }
+        if (t.is("}") && braced && depth == 0) {
+            value(k), shape += '}', from1 = k + 1;
+            continue;
+        }
+        if (whole && ended && !t.is(",")) return;
         if (t.is("::") || (t.kind == TokenKind::Ident && tokens_[k + 1].is("::"))) {     // cx-m87ag: `B::k`, no type's name (dataQualified)
             const bool rooted = t.is("::");
             std::size_t j = rooted ? k + 1 : k;
@@ -1933,12 +1955,21 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
         for (std::size_t i = 0; i < params.size(); i++)
             param = param || (t.kind == TokenKind::Ident && params[i].name == t.text &&
                               (params[i].type != nullptr ? params[i].typeOf < 0 : tokens_[k + 1].is("(") || (tokens_[k - 1].is("(") && tokens_[k - 2].is("sizeof"))));
-        const char *const ops[] = { "+", "-", "*", "/", "%", "(", ")", "sizeof" };
+        const char *const ops[] = { "+", "-", "*", "/", "%", "(", ")", "sizeof", ">", "<=", ">=", "==", "!=", "&&", "||", "!", "?", ":",
+                                    "<<", ">>", "&", "|", "^", "~", "true", "false" };
         bool op = false;
         for (std::size_t i = 0; i < sizeof ops / sizeof ops[0]; i++) op = op || t.is(ops[i]);
+        if (t.is("<")) {     // cx-m87ck: less-than after a number, a value or `)`; after any other name it may open a template's arguments
+            op = k > first && (tokens_[k - 1].kind == TokenKind::Num || tokens_[k - 1].is(")"));
+            for (std::size_t i = 0; k > first && i < params.size(); i++) op = op || (params[i].type != nullptr && params[i].name == tokens_[k - 1].text);
+        }
+        if (t.is("&") && (k == first || !(tokens_[k - 1].kind == TokenKind::Num || tokens_[k - 1].kind == TokenKind::Ident || tokens_[k - 1].is(")")))) return;
         depth += t.is("(") ? 1 : t.is(")") ? -1 : 0;
         const bool comma = braced && depth == 0 && t.is(",");
-        if (comma) ends.push_back(k);
+        if (comma) {
+            if (whole && !ended) return;     // no item before it
+            value(k), from1 = k + 1;
+        }
         const bool sized = tokens_[k - 1].is("(") && tokens_[k - 2].is("sizeof") && tokens_[k + 1].is(")");
         bool own = false;     // any parameter's name, a type's or a template's too: no name of the class's
         for (std::size_t i = 0; i < params.size(); i++) own = own || params[i].name == t.text;
@@ -1951,19 +1982,22 @@ void Parser::dataInitRead(const std::vector<TemplateParam> &params, std::size_t 
     }
     for (std::size_t i = 0; i < params.size(); i++)
         if (params[i].isPack) return;
-    if (ends.empty() || ends.back() + 1 < last) ends.push_back(last);
+    value(last);
+    if (first == last && braced) shape = "e", listed = true;
+    if (values.empty() && !listed) return;
     std::vector<const DepExpr *> read;
-    for (std::size_t i = 0, at = first; i < ends.size(); at = ends[i++] + 1) {
+    for (std::size_t i = 0; i < values.size(); i++) {
         TemplateParam v;
         v.type = types_.intType();
-        v.defBegin = at, v.defEnd = ends[i];
+        v.defBegin = values[i].first, v.defEnd = values[i].second;
         long long ignored = 0;
         struct NamesBack { Parser *p; ~NamesBack() { p->dataNames_ = nullptr; } } namesBack{ this };
         dataNames_ = &outside;
-        if (at >= ends[i] || defaultReadAs(params, v, true, &ignored, nullptr, true) == nullptr) return;
+        if (defaultReadAs(params, v, true, &ignored, nullptr, true) == nullptr) return;
         read.push_back(v.defExpr);
     }
     o->init = read, o->braced = braced, o->outside = outside;
+    if (listed) o->shape = shape, o->texts = texts;
 }
 
 // Slice 4c: value or template default `p`, just skipped, read once - a constant folded here, a value over the values before it

@@ -278,11 +278,12 @@ bool Constexpr::fold(const Expr &e, long long *out, std::size_t pos) const {
             if (uns) *out = narrowTo(*out, b->type());
             return !(signedType(b->type()) && signedOverflow(arithOf(b->op()), l, r, *out, b->type()->size(p_.target_)));
         case ArithFault::DivZero:
-            if (faultsRun_) return false;
-            p_.src_.fail(pos, "division by zero in a constant expression");
         case ArithFault::Shift:
             if (faultsRun_) return false;
-            p_.src_.fail(pos, "shift count out of range in a constant expression");
+            // cx-m87ck: a read's stand-in as the operand (`16 / N`, `1 << (N - 1)`): a stand-in too, the binding's value the one asked
+            if (standIn_ && p_.patternBody_) return *out = 1, true;
+            p_.src_.fail(pos, integerArith(arithOf(b->op()), l, r, uns, out) == ArithFault::DivZero ? "division by zero in a constant expression"
+                                                                                                 : "shift count out of range in a constant expression");
         case ArithFault::NotArith: break;
         }
         return false;

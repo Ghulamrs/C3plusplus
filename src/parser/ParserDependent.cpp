@@ -441,6 +441,15 @@ void Parser::dataBuildRead(const std::vector<TemplateParam> &params, std::size_t
     };
     if (tokens_[k + 1].is("[")) {
         const Token &bound = tokens_[k + 2];
+        std::vector<Token> bounds;
+        std::size_t j = k + 1;
+        for (; tokens_[j].is("[") && (tokens_[j + 1].kind == TokenKind::Num || tokens_[j + 1].kind == TokenKind::Ident) && tokens_[j + 2].is("]"); j += 3)
+            bounds.push_back(tokens_[j + 1]);
+        if (bounds.size() > 1 && !tokens_[j].is("[")) {
+            o->bounds = bounds;
+            for (const Token &b : bounds) if (b.kind == TokenKind::Ident && !parameter(b.text)) noteOutside(b.text, &o->outside);
+            return;
+        }
         if (bound.kind != TokenKind::Ident || !tokens_[k + 3].is("]") || tokens_[k + 4].is("[") || parameter(bound.text)) return;
         o->boundNamed = bound.text;
         noteOutside(bound.text, &o->outside);

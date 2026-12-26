@@ -2908,11 +2908,13 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             const syntax::NodeId node = syn(decay(conditional()));     // decay keeps the written node
             dims.push_back(-1);
             expect("]");
-            bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",")) && tokens_[open - 1].kind == TokenKind::Ident;
-            for (std::size_t b = open - 1, parens = 0; member && b > 0; b--) {     // inside no `(`, no typedef, no static
+            // cx-m87ck: or its first bound, those after it over nothing (`T v[N * 2][3]`; one of them over the parameters is refused below)
+            bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",") || (peek().is("[") && !peekAt(1).is("["))) &&
+                          tokens_[open - 1].kind == TokenKind::Ident;
+            for (std::size_t b = open - 1, parens = 0; member && b > 0; b--) {     // inside no `(`, no typedef
                 const Token &x = tokens_[b];
                 if (x.is(";") || x.is("{") || x.is("}")) break;
-                member = !(x.is("typedef") || x.is("static") || (x.is("(") && parens == 0));
+                member = !(x.is("typedef") || (x.is("(") && parens == 0));
                 parens += x.is(")"), parens -= x.is("(");
             }
             if (member) logging_->bounds.push_back(sema::BoundPlace{ tokens_[open - 1].text, open, at_ - 1, node.v });

@@ -364,6 +364,10 @@ struct TemplateDecl {
         std::vector<const DepExpr *> init;
         bool braced = false;
         std::vector<Token> text;   // cx-m87ag: one narrow string literal, its pieces, where that is the initialiser
+        // cx-m87ck: a list of lists or of strings, in order: '{' and '}' of an inner list, 'v' the next of `init`, 's' the next of `texts`;
+        // 'e' alone, `= {}`. Empty where `init` is the whole of it.
+        std::string shape;
+        std::vector<std::vector<Token> > texts;
         // cx-m87p: what each plain name in it means outside the class, where no member hides it: a type, or an enumerator's type and value.
         struct Outside { bool isType; const Type *type; long long value; };
         std::map<std::string, Outside> outside;
@@ -382,6 +386,7 @@ struct TemplateDecl {
             std::vector<Token> args;
         } build;
         std::string boundNamed;    // cx-m87w: the plain name an array member's one bound is written as, `arr[Count]`
+        std::vector<Token> bounds; // cx-m87ck: two bounds or more, each one number or name, `grid[Rows][3]`; else none
         // [temp.class.spec.mfunc]: the partial specialization its qualifier names, by its place in `partials`; -1: the primary.
         int partial = -1;
         std::size_t pos = 0;       // its first token's place, for a made definition's diagnostics
