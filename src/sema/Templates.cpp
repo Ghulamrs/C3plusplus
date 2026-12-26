@@ -11494,7 +11494,8 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
             return "a bound the class does not fold";
         written = p_.types_.arrayOf(written->pointee(), is.v.v);
     }
-    if (substitute(s, written).type != sm->type) return "a written type the binding does not make the member's";
+    if (substitute(s, written).type != sm->type && substitute(s, written, Declared).type != sm->type)     // cx-m87bv: `Only<T> Only<T>::one;`
+        return "a written type the binding does not make the member's";
     if (!o.hasInit) return std::string();
     return o.init.empty() && !o.build.read && o.text.empty() ? "an initialiser the declaration's read does not hold" : std::string();
 }
