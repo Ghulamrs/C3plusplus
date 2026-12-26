@@ -695,6 +695,13 @@ ExprPtr Parser::functionalCast(const Type *to, std::size_t pos) {
     std::vector<syntax::NodeId> more;
     bool empty = false;
     ExprPtr r = [&]() -> ExprPtr {
+        if (listWaits(to) && peek().is("{")) {     // a read's `C<T>{a, b}` (templateCall), noted as `C<T>(a, b)`
+            Init in = parseInitialiser();
+            const auto values = bracedInitArguments(to, in, pos);
+            for (std::size_t i = 1; i < values.size(); i++) more.push_back(syn(values[i]));
+            operand = syn(values[0]);
+            return zeroOf(to);
+        }
         expect("(");
         if (consume(")")) {
             empty = true;

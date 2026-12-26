@@ -1193,6 +1193,8 @@ void Parser::topLevel(Program &program) {
                         target = b.type;
                 if (target == nullptr)
                     if (const Member *m = memberOf->findMember(entry)) target = m->type;
+                if (target == nullptr && leftOutBase(memberOf) && templateBase != nullptr && listWaits(templateBase) && !peekAt(1).is("}"))
+                    target = templateBase;      // kept on its entry, as `: B<T>(x)` is
                 if (target == nullptr && leftOutBase(memberOf)) {      // a read's `: B<T>{x}`, its base left out
                     parseInitialiser();
                     if (!consume(",")) break;

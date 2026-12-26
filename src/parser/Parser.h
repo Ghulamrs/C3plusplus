@@ -2961,6 +2961,7 @@ private:
     ExprPtr listTemporary(const Type *to, std::size_t pos);
     // A list-initialised temporary of `to` from an already-read list, as an xvalue.
     ExprPtr listTemporaryFrom(const Type *to, Init &in, bool copyList, std::size_t pos);
+    bool listWaits(const Type *cls) const { return patternBody_ && cls->isStructOrUnion() && !cls->isComplete() && dependentType(cls); }
     std::vector<ExprPtr> bracedInitArguments(const Type *to, Init &in, std::size_t pos, const Type **chosen = nullptr);
     // An aggregate built in a hidden local of this frame from its braced list.
     ExprPtr aggregateTemporary(const Type *plain, Init &in, std::size_t pos);

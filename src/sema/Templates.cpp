@@ -1802,6 +1802,7 @@ std::string Templates::casesUnder(syntax::NodeId body, std::size_t readAt, Bound
         const Type *from = typer.tree().node(typer.typedUnder(id, " case")).type;
         if (from != nullptr && from->isReference()) from = from->referent();
         bool known = to != nullptr && from != nullptr && !p_.dependentType(to) && !p_.dependentType(from);
+        if (known && to->isStructOrUnion() && p_.dependentType(p_.narrowWaits_.at(id.v)) && listConstructed(to)) known = false;
         if (known && to->isStructOrUnion() && from->isArithmetic()) {     // a constructor's argument: against every one of the class
             const std::string key = Parser::constructorKey(to->unqualified()->tag());
             const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(key);
@@ -13491,6 +13492,17 @@ std::string Templates::functionLocals(syntax::NodeId body, const std::string &sy
     for (std::size_t q = p_.lookup_.functions_.size(); steps != readFrames_.end() && q-- > 0; )
         if (p_.lookup_.functions_[q].symbol == symbol) return localClassesMade(body, q, steps->second, s, &closures);
     return std::string();
+}
+
+// [over.match.list]: whether braces may go to a constructor taking a std::initializer_list, or to one a template makes.
+bool Templates::listConstructed(const Type *cls) const {
+    const std::string key = Parser::constructorKey(cls->unqualified()->tag());
+    const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(key);
+    bool lists = memberTemplates_.count(key) != 0;
+    for (std::size_t k = 0; set != nullptr && k < set->size(); k++)
+        for (const Type *q : p_.lookup_.functions_[(*set)[k]].params)
+            lists = lists || p_.isInitializerListType((q->isReference() ? q->referent() : q)->unqualified());
+    return lists;
 }
 
 // [class.local]: each local class the read body declares a variable of, made for the instance `which` as the replay names it.

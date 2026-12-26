@@ -2160,6 +2160,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
                 at_++;
                 return classTemporary(cls, pos);
             }
+            if (cls != nullptr && peek().is("{") && listWaits(cls)) return functionalCast(cls, pos);     // a read's `C<T>{a}`
             if (cls != nullptr && cls->isStructOrUnion() && peek().is("{"))
                 return listTemporary(cls, pos);
             // **`CNeeds<(N == 3)>::check()` - a static member through a

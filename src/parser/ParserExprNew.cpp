@@ -431,6 +431,16 @@ ExprPtr Parser::listTemporaryFrom(const Type *to, Init &in, bool copyList, std::
 std::vector<ExprPtr> Parser::bracedInitArguments(const Type *to, Init &in, std::size_t pos, const Type **chosen) {
     std::vector<ExprPtr> args;
     const Type *plain = to->unqualified();
+    if (listWaits(plain)) {     // the binding chooses its constructor and checks each value (Templates::casesUnder)
+        for (Init &item : in.items) {
+            const bool one = !item.isList && static_cast<bool>(item.value);
+            if (one) args.push_back(decay(std::move(item.value)));
+            if (!one || !args.back()->syntax().valid()) throw SubstitutionFailure("a braced list in the braces of a class over the parameters");
+            narrowWaits_[args.back()->syntax().v] = plain;
+        }
+        if (args.empty()) throw SubstitutionFailure("empty braces of a class over the parameters");
+        return args;
+    }
     if (plain->isStructOrUnion() && !plain->tag().empty() && hasConstructors(plain->tag()) &&
         !(isAggregateClass(plain) && !in.items.empty())) {
         const Type *ilType = nullptr;
