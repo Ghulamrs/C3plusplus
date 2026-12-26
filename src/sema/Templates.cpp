@@ -10487,6 +10487,8 @@ bool Templates::madeMember(const PendingBody &body) {
     if (why.empty()) why = wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s, &pads);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
+        if (built[q].first.find("|~[]") != std::string::npos)     // an array member's loop, made before the body as the replay's pad makes it
+            p_.vectorDestructor(built[q].second.signature->params()[0]->pointee()->unqualified(), p_.tokens_[body.start].pos);
         p_.noteChosen(built[q].second.symbol);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, built[q].second.defaulted, built[q].second.zeroed });
     }
@@ -10729,8 +10731,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         // destructor one by one under their guards, to sixteen - past that the replay's loop is the pad's (guardElements).
         long long elems = 1;
         for (const Type *a = m.type->unqualified(); a->isArray() && elems > 0; a = a->pointee()->unqualified()) elems = a->length() > 0 ? elems * a->length() : 0;
-        if (cls->kind() == Kind::Union || m.anonUnion != nullptr || elems == 0 || (m.type->isArray() && p_.destructorOf(mc) != nullptr && elems > 16) ||
-            p_.memberInit_.count(body.tag + "::" + m.name) != 0)
+        if (cls->kind() == Kind::Union || m.anonUnion != nullptr || elems == 0 || p_.memberInit_.count(body.tag + "::" + m.name) != 0)
             return "a class-typed member in a union or an array, or with an initialiser of its own";
         const std::map<std::string, syntax::NodeId>::const_iterator e = named.find(m.name);
         const Signature *c = e != named.end() ? nullptr : p_.classes_.defaultConstructorOf(mc);
@@ -10753,6 +10754,11 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (guardOwed(mc, had != nullptr ? had->type : nullptr)) guards->push_back(d->symbol);
         if (d != nullptr && pads != nullptr) pads->push_back(d->symbol);
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
+        if (d != nullptr && m.type->isArray() && elems > 16) {     // cx-m87bw: past sixteen the pad's is the class's loop (guardElements's record)
+            const std::vector<const Type *> two{ ps[0], p_.types_.get(p_.target_.sizeType()) };
+            const BuiltBy loop = { p_.vectorLoopName("del", mc, p_.tokens_[body.start].pos), p_.types_.functionType(p_.types_.get(Kind::Void), two, false), false, false };
+            out->push_back(std::make_pair(symbol + "|~[]" + m.name + "|0", loop));
+        }
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
             out->push_back(std::make_pair(key, BuiltBy{ "$bytes", m.type, false, false }));
             continue;
