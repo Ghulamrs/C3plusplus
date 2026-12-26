@@ -327,7 +327,12 @@ private:
                                  std::size_t pos,
                                  const Packs &packs =
                                      Packs(),
-                                 const Type *formed = nullptr);     // 4e: the signature substituted, not read again
+                                 const Type *formed = nullptr,     // 4e: the signature substituted, not read again
+                                 const char *asker = "a candidate's trial");     // cx-m87cb: who asks, for the gauge
+    // cx-m87cb: the specialization a written list asks for, by its symbol: its signature substituted, or read from the tokens where
+    // that forms none and, with `words`, for the diagnostic of a call nothing answered.
+    std::string listedSpecialization(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                     const std::vector<TemplateArg> &args, std::size_t pos, const Packs &packs, const char *asker, bool words);
     // The template's declaration re-read with `binding` in force. Answers its
     // function type and, through `name`, the name it declares.
     const Type *readTemplateDeclaration(const TemplateDecl &decl,
