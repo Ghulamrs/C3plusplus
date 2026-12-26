@@ -1,0 +1,1 @@
+x86_64-windows	the Microsoft ABI keeps such an enumeration int, its values cut, and cl prints that (measured 2026-12-26); clang widens it inside a template: enum-value-cut-to-int
