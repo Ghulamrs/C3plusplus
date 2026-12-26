@@ -13647,6 +13647,15 @@ static bool cvOverReference(const Templates::Substituted &s, const Type *t) {
     return cvOverReference(s, t->returns());
 }
 
+// cx-m87bv: `s` for the class `local` nested in the one classShape folded: its `Cell::v` bounds as `v`, none of the class's own.
+static Templates::Substituted boundsWithin(const Templates::Substituted &s, const std::string &local) {
+    Templates::Substituted in = s;
+    in.bounds.clear();
+    for (const std::pair<const std::string, long long> &b : s.bounds)
+        if (b.first.compare(0, local.size() + 2, local + "::") == 0) in.bounds[b.first.substr(local.size() + 2)] = b.second;
+    return in;
+}
+
 // Slice 3a's shape: type parameters bound to scalars, to a class (boundClass's) or to a reference to either, and a read
 // class of data members alone, each of a scalar type or a class the read did not name over its parameters.
 std::string Templates::classShape(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
@@ -13720,6 +13729,32 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         whys.swap(staticWhy_);
         return ok;
     };
+    // cx-m87bv: a nested class's data member's bound, `struct Cell { T v[N + 1]; };`, kept as `Cell::v`: folded over the parameters
+    // and that class's own statics, never by a name of the class around it, which one of its own may hide.
+    const std::map<std::string, long long> valued = named;
+    std::vector<std::pair<std::size_t, std::size_t> > laidWithin;
+    const auto foldNested = [&]() {
+        std::vector<std::pair<std::size_t, std::string> > classes(1, std::make_pair(start, std::string()));
+        for (std::size_t i = 0; i < classes.size(); i++) {
+            const std::pair<std::size_t, std::string> at = classes[i];
+            const std::map<std::size_t, const Type *>::const_iterator in = readClass_.find(at.first);
+            if (in == readClass_.end()) continue;
+            for (const std::pair<std::size_t, std::size_t> &n : nestedByPath(at.first))
+                if (readClass_.count(n.first) != 0) classes.push_back(std::make_pair(n.first, at.second + readClass_.at(n.first)->localName() + "::"));
+            for (const MemberRecord &r : orderOf(at.first))
+                for (const BoundPlace &b : r.bounds) {
+                    const Member *m = i != 0 && b.node != 0 ? in->second->findMember(b.name) : nullptr;
+                    if (m == nullptr || !m->type->isArray() || m->type->length() != -1 || s->bounds.count(at.second + b.name) != 0) continue;
+                    std::map<std::string, std::size_t> whys;
+                    whys.swap(staticWhy_);
+                    long long v = 0;
+                    if (staticFolded(syntax::NodeId(b.node), in->second, *s, params, valued, in->second->tag() + "::", &v) && v > 0)
+                        s->bounds[at.second + b.name] = v, laidWithin.push_back(std::make_pair(b.open, b.close));
+                    whys.swap(staticWhy_);
+                }
+        }
+    };
+    foldNested();
     // cx-m87bf: a bound over the class's own enumerator (`enum { k = N }; int held[B::k];`): each enumeration's values folded in order
     // before the bounds are, where int holds them all (a wider one is typed by its enumeration, the replay's).
     bool bounded = false;
@@ -13778,6 +13813,8 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
     // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made;
     // cx-m87bv: or in a member function's body there, held as this class's own are (memberShape folds it)
     const auto inNested = [&](std::size_t t) {
+        for (const std::pair<std::size_t, std::size_t> &b : laidWithin)
+            if (t > b.first && t < b.second) return true;
         std::vector<std::pair<std::size_t, std::size_t> > in = nestedByPath(start);
         for (std::size_t i = 0; i < in.size(); i++) {
             const std::pair<std::size_t, std::size_t> at = in[i];
@@ -13896,6 +13933,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
+    foldNested();     // those over the types, `sizeof(T)`, now mapped
     for (const MemberRecord &rec : orderOf(start))     // a bound over no value parameter, `unsigned char raw[sizeof(T)]`, folded under the types
         for (const BoundPlace &b : rec.bounds) {     // (not beside alignas, which the read lays as nothing)
             const Member *m = read->findMember(b.name);
@@ -14028,6 +14066,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             return "replayed: alignas";     // [dcl.align]/5: one weaker than its member's the replay refuses
     }
     for (const std::pair<const std::string, long long> &b : s->bounds) {     // each folded bound a data member's the read left open
+        if (b.first.find("::") != std::string::npos) continue;     // foldNested's
         bool open = false;
         for (const Member &m : read->members()) open = open || (m.name == b.first && m.type->isArray() && m.type->length() == -1);
         if (!open) return "replayed: a non-type parameter named outside its member bodies";
@@ -14725,7 +14764,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
                 for (std::size_t i = 0; i < r.nested.size() && i < r.nestedNames.size(); i++) if (r.nested[i].first == o.first) pos = r.nestedNames[i].second;
             if (read == readClass_.end()) p_.src_.fail(pos, "a nested class of a class template, its read keeping no record of it, is not supported yet");
             std::vector<Parser::PendingBody> mine;
-            Substituted inner = s;     // cx-m87k: the class around it and those nested beside it, which it may name
+            Substituted inner = boundsWithin(s, read->second->localName());     // cx-m87k: the class around it and those nested beside it, which it may name
             readStands(start, owner, &inner);
             classFromRead(decl, tag + "::" + read->second->localName(), false, o.first, std::vector<TemplateArg>(), inner, pos, &mine,
                           params, binding, values, owner);
@@ -15995,13 +16034,14 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
         if (in == readClass_.end() || readMembers_.count(n.first) == 0) return "replayed: a nested class the read keeps no record of";
         const Type *read = in->second;
         Substituted within = own;     // its own enumerations and nested classes too
+        const Substituted bounded = boundsWithin(s, read->localName());
         readStands(n.first, nullptr, &within);
         if (read->dependentBase()) return "replayed: a nested class of a base over the parameters";
         for (const Type::BaseSpec &b : read->bases())
             if (overParameters(b.type->tag()) || readIds_.count(b.type) != 0) return "replayed: a nested class of a base over the parameters";
         for (const Member &m : read->members()) {
             if (m.isBitField() || m.anonUnion != nullptr) return "replayed: a nested class's bit-field or anonymous union";
-            const Type *w = m.type->unqualified(), *t = substitute(s, m.type).type, *e = t;
+            const Type *w = m.type->unqualified(), *t = dataUnder(bounded, m), *e = t;
             bool pointer = false, array = false;
             for (; w->isPointer() || (w->isArray() && w->length() > 0); w = w->pointee()->unqualified()) pointer = pointer || w->isPointer(), array = array || w->isArray();
             const bool mine = std::find(within.from.begin(), within.from.end(), w) != within.from.end() || (pointer && namedOwn(start, w));
@@ -16018,7 +16058,7 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
                 return "replayed: a nested class's data member of a type the binding does not carry";
             if (!t->isReference() && !t->isComplete()) return "replayed: a nested class's data member of an incomplete type";
         }
-        const std::string in2 = nestedWhy(n.first, s, own, wanted);
+        const std::string in2 = nestedWhy(n.first, bounded, own, wanted);
         if (!in2.empty()) return in2;
     }
     return std::string();
