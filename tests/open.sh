@@ -90,7 +90,10 @@ for src in "$DIR"/*.cpp "$DIR"/*.c; do
             state="OPEN   compiles, and its link fails"
         fi
     else
-        if [ "$verdict" = "REFUSE" ]; then
+        rc=$?     # the second compile's: past 128, a signal's end is no refusal
+        if [ $rc -gt 128 ]; then
+            state="OPEN   ends on a signal, no refusal"
+        elif [ "$verdict" = "REFUSE" ]; then
             state="closed"
         else
             state="OPEN   refuses what clang compiles"
