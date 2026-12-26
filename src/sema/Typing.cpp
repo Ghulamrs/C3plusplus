@@ -794,11 +794,26 @@ TypeId Typer::boundMeasured(const Parser &p, const std::string &binding, TypeId 
     return TypeTable::id(h.isReference() ? h.referent() : &h);
 }
 
+// A member's type under the binding, an array's by its elements; one over nothing is itself.
+TypeId Typer::boundLocalMember(const Parser &p, const std::string &binding, const Type &t) {
+    if (!p.dependentType(&t)) return TypeTable::id(&t);
+    if (!t.isArray()) return boundHeld(p, binding, t);
+    const TypeId of = boundLocalMember(p, binding, *t.pointee());
+    return of.valid() && t.length() >= 0 ? TypeTable::id(p.types_.arrayOf(p.types_.type(of), t.length())) : TypeId();
+}
+
 // `t` rewritten by the binding's pairs, a class template-id over the parameters found by the key its measured arguments spell.
 TypeId Typer::boundHeld(const Parser &p, const std::string &binding, const Type &t) {
     const Templates::Substituted &pairs = p.tmpl_.bound_.at(binding).s;
     for (std::size_t i = 0; i < pairs.from.size(); i++)
         if (pairs.from[i] == &t) return TypeTable::id(pairs.to[i]);
+    if (p.plainLocals_.count(t.tag()) != 0)     // a local class: the made one, held to its members' own types under the binding
+        for (const auto &made : pairs.needed)
+            if (made.first == &t) {
+                bool same = made.second != nullptr && made.second->members().size() == t.members().size();
+                for (std::size_t i = 0; same && i < t.members().size(); i++) same = boundLocalMember(p, binding, *t.members()[i].type) == TypeTable::id(made.second->members()[i].type);
+                return same ? TypeTable::id(made.second) : TypeId();
+            }
     if (t.unqualified() != &t || t.isPointer()) {
         const TypeId in = boundHeld(p, binding, t.unqualified() != &t ? *t.unqualified() : *t.pointee());
         if (!in.valid()) return in;
