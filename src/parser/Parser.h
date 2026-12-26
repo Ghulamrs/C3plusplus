@@ -327,7 +327,8 @@ private:
                                  std::size_t pos,
                                  const Packs &packs =
                                      Packs(),
-                                 const Type *formed = nullptr);     // 4e: the signature substituted, not read again
+                                 const Type *formed = nullptr,     // 4e: the signature substituted, not read again
+                                 const char *asker = "a candidate's trial");     // cx-m87cb: who asks, for the gauge
     // The template's declaration re-read with `binding` in force. Answers its
     // function type and, through `name`, the name it declares.
     const Type *readTemplateDeclaration(const TemplateDecl &decl,

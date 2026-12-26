@@ -252,6 +252,17 @@ public:
     mutable std::map<std::string, long> readAgain_;
     bool madeClass(const Type *cls) const;
     void readsAgain(const std::string &why) const;
+    // cx-m87cb: a function template's specialization already made, found by its template, its pattern and its arguments: no signature is
+    // read to spell its key. Each index is `signatureKeys_`'s; `signatureKnown_` counts what it answered, by who asked.
+    typedef std::pair<std::pair<std::size_t, std::vector<const Type *> >, std::vector<long long> > TrialKey;
+    Trials signatureAt_;
+    std::vector<std::string> signatureKeys_;
+    std::map<std::string, long> signatureKnown_;
+    TrialKey signatureAsked(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values, const Packs &packs) const;
+    const Signature *signatureKnown(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                    const Packs &packs, std::size_t pos, const char *asker);
+    void signatureMade(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                       const Packs &packs, const std::string &key);
     // **-check=templates** (M8.1): each body a door replays after node `mark`, held against the first read; the read itself is always made.
     bool checkBodies_ = false;
     void holdBodies(std::size_t mark);

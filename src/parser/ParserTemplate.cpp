@@ -898,7 +898,7 @@ bool Parser::functionExplicitSpecialization(std::size_t pos) {
         if (!best) continue;
         const Match &m = matches[c];
         const std::size_t before = lookup_.functions_.size();
-        instantiate(overloads[m.which], m.binding, m.values, m.args, pos, m.packs);
+        instantiate(overloads[m.which], m.binding, m.values, m.args, pos, m.packs, nullptr, "an explicit specialization");
         if (lookup_.functions_.size() == before)
             src_.fail(pos, "'" + tmpl_.specializationKey(name, m.args) + "' has already been used further up, "
                            "so specializing it here is too late - the specialization goes before the first use");
@@ -1384,7 +1384,7 @@ Parser::instantiate(const TemplateDecl &decl,
                     const std::vector<const Type *> &binding,
                     const std::vector<long long> &values,
                     const std::vector<TemplateArg> &args, std::size_t pos,
-                    const Packs &packs, const Type *formed) {
+                    const Packs &packs, const Type *formed, const char *asker) {
     if (!decl.defined)
         src_.fail(pos, "'" + decl.name + "' is declared but never defined, so "
                        "there is nothing to instantiate");
@@ -1393,8 +1393,11 @@ Parser::instantiate(const TemplateDecl &decl,
         if (binding[i] != nullptr && dependentType(binding[i]))
             throw SubstitutionFailure("a call with a dependent argument, which would instantiate its callee");
 
+    const bool own = !dependentArgs(args);     // a read's `f<N>` is bound to N's stand-in value, which its key alone tells from it
+    if (formed == nullptr && own)
+        if (const Signature *had = tmpl_.signatureKnown(decl, binding, values, packs, pos, asker)) return *had;
     std::string name;     // 4e: `formed` stands for the read, with what it leaves - the pattern's defaults (if any) and bare `noexcept`
-    if (formed == nullptr) tmpl_.readsAgain("a function template's signature, formed from its tokens");
+    if (formed == nullptr) tmpl_.readsAgain(std::string("a function template's signature, formed from its tokens, for ") + asker);
     const Type *fn = formed != nullptr ? formed : readTemplateDeclaration(decl, binding, values, &name, nullptr, &packs);
     if (formed != nullptr) { if (!decl.patternDefaults.empty()) pendingDefaults_ = decl.patternDefaults; patternNoexcept_ = decl.patternNoexcept; }
     if (formed != nullptr) tmpl_.writtenFormed(decl, formed, binding);
@@ -1409,6 +1412,7 @@ Parser::instantiate(const TemplateDecl &decl,
     // And which template: two differing only in `decltype(...)` returns were one key, the first.
     key += "@" + std::to_string(decl.afterParams);
 
+    if (own) tmpl_.signatureMade(decl, binding, values, packs, key);     // found by it only while the specialization below stands
     if (const std::vector<std::size_t> *had = lookup_.overloadsOf(key)) {
         const std::size_t first = (*had)[0];
         tmpl_.asked(key, pos);
@@ -2233,6 +2237,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     std::vector<const Type *> argTypes;
     for (std::size_t i = 0; i < callArgs.size(); i++) argTypes.push_back(tmpl_.deductionArgType(*callArgs[i]));
     // One overload's list, then what the call deduces of the rest; false with a reason where it cannot.
+    bool words = false;     // read for its own diagnostic, outside a trial
     auto specialize = [&](const TemplateDecl &t, std::string *why) -> std::string {
         std::vector<const Type *> binding;
         std::vector<long long> values;
@@ -2240,6 +2245,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
         Packs packs;
         at_ = listAt;
         templateArguments(t, &binding, &values, &args, &packs);
+        const std::size_t listed = binding.size();
         if (binding.size() < t.params.size()) {
             const std::size_t written = binding.size();
             binding.resize(t.params.size(), nullptr);
@@ -2247,7 +2253,8 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
             if (!tmpl_.deduceTemplateArguments(t, argTypes, &binding, &values, &packs, why, written)) return std::string();
             args = tmpl_.argumentsFromBinding(t.params, binding, values, packs);
         }
-        return instantiate(t, binding, values, args, pos, packs).symbol;
+        return instantiate(t, binding, values, args, pos, packs, nullptr, words ? "a call nothing answered" :
+                           listed < t.params.size() ? "a call with a list, the rest deduced" : "a call with its whole list").symbol;
     };
     std::vector<std::size_t> made;
     (void)program;
@@ -2270,6 +2277,7 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
     // Nothing applied: read the one template outside the trial, so its own diagnostic is printed.
     if (made.empty()) {
         std::string why;
+        words = true;
         if (specialize(decl, &why).empty())
             src_.fail(pos, "'" + name + "' is a function template and " + why);
         src_.fail(pos, "'" + name + "' has no specialization for these template arguments");

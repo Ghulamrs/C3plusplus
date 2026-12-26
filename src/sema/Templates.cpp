@@ -7809,6 +7809,45 @@ void Templates::readsAgain(const std::string &why) const {
     if (substitute_) readAgain_[why + (p_.patternUses_ ? ", asked by a read" : "")]++;
 }
 
+// The pattern beside the template's place: a class's friend template is one text and, under each of the class's bindings, another signature.
+Templates::TrialKey Templates::signatureAsked(const TemplateDecl &decl, const std::vector<const Type *> &binding,
+                                              const std::vector<long long> &values, const Packs &packs) const {
+    std::vector<const Type *> types = binding;
+    std::vector<long long> numbers = values;
+    types.push_back(decl.pattern);
+    numbers.push_back(static_cast<long long>(values.size()));
+    for (std::size_t i = 0; i < packs.size(); i++) {
+        numbers.push_back(static_cast<long long>(packs[i].size()));
+        for (std::size_t m = 0; m < packs[i].size(); m++) types.push_back(packs[i][m]);
+        for (std::size_t m = 0; m < packs[i].values.size(); m++) numbers.push_back(packs[i].values[m]);
+    }
+    return std::make_pair(std::make_pair(decl.afterParams, types), numbers);
+}
+
+const Signature *Templates::signatureKnown(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                           const Packs &packs, std::size_t pos, const char *asker) {
+    if (!substitute_ || checkBodies_ || decl.pattern == nullptr) return nullptr;
+    const Trials::const_iterator at = signatureAt_.find(signatureAsked(decl, binding, values, packs));
+    if (at == signatureAt_.end()) return nullptr;
+    const std::string key = signatureKeys_[static_cast<std::size_t>(at->second)];
+    const std::vector<std::size_t> *const had = p_.lookup_.overloadsOf(key);     // none where what made it was put back
+    if (had == nullptr) return nullptr;
+    const std::size_t first = (*had)[0];
+    signatureKnown_[std::string(asker) + (p_.patternUses_ ? ", asked by a read" : "")]++;
+    asked(key, pos);
+    return &p_.lookup_.functions_[first];
+}
+
+void Templates::signatureMade(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                              const Packs &packs, const std::string &key) {
+    if (!substitute_ || checkBodies_ || decl.pattern == nullptr) return;
+    const TrialKey ask = signatureAsked(decl, binding, values, packs);
+    const Trials::const_iterator at = signatureAt_.find(ask);
+    if (at != signatureAt_.end() && signatureKeys_[static_cast<std::size_t>(at->second)] == key) return;
+    signatureAt_[ask] = static_cast<int>(signatureKeys_.size());
+    signatureKeys_.push_back(key);
+}
+
 void Templates::countDefault(const TemplateParam &p, bool deduced) const {
     if (p.defBegin == 0) return;
     deducedDefaults_ += deduced ? 1 : 0;
@@ -11302,6 +11341,8 @@ std::string Templates::builtReport() const {
         again += i->second;
     }
     out += "-check=templates reading again=" + std::to_string(again) + "\n";
+    for (std::map<std::string, long>::const_iterator i = signatureKnown_.begin(); i != signatureKnown_.end(); ++i)
+        out += "-check=templates signature known by its arguments (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, long>::const_iterator i = implicitWhy_.begin(); i != implicitWhy_.end(); ++i)
         out += "-check=templates implicit constructor (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, long>::const_iterator i = bodyKinds.begin(); i != bodyKinds.end(); ++i) {     // R5-a
