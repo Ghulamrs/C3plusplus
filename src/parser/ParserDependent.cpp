@@ -795,11 +795,14 @@ const DepExpr *Parser::depPrimary(bool angle) {
         }
         at_ = from;
     }
-    // A read's `is_integral<T>::value`: a dependent class's member named as a value, held as an unresolved name.
-    if (patternBody_ && tok.kind == TokenKind::Ident && peekAt(1).is("<") && findTemplate(tok.text) != tmpl_.templates_.end()) {
+    // A read's `is_integral<T>::value`, `ns::Same<A, B>::value`, `IsPtr<T>::type::value`: a dependent class's member
+    // named as a value, held as an unresolved name.
+    if (patternBody_ && tok.kind == TokenKind::Ident && peekAt(q + 1).is("<") &&
+        (q == 0 ? findTemplate(tok.text) != tmpl_.templates_.end() : isClassTemplate(qn))) {
         const std::size_t from = at_, split = angleSplit_;
-        at_++;
+        at_ += q + 1;
         skipTemplateArguments();
+        while (angleSplit_ == split && peek().is("::") && peekAt(1).kind == TokenKind::Ident && peekAt(2).is("::")) at_ += 2;
         if (angleSplit_ == split && peek().is("::") && peekAt(1).kind == TokenKind::Ident &&
             !peekAt(2).is("<") && !peekAt(2).is("::") && !peekAt(2).is("(")) {
             at_ += 2;
