@@ -2256,10 +2256,18 @@ std::string Templates::conditionalArgument(syntax::NodeId a, const Substituted &
     return std::string();
 }
 
+// cx-m87bv: `o.substr(p, n)` passed: a class prvalue with a destructor or its own copy, in the slot layFrame's 'M' lays for a
+// member call the walk chose, ended with its full expression by the lowering.
+bool Templates::ownedResult(syntax::NodeId a, const Type *t, const std::map<std::uint32_t, std::size_t> &calls) const {
+    const syntax::Tree &st = p_.syntaxTree_;
+    return st.node(a).kind == syntax::Kind::Call && st.node(st.child(a, 0)).kind == syntax::Kind::Member && calls.count(a.v) != 0 && t->isStructOrUnion() &&
+           t->isComplete() && t->unqualified()->kind() != Kind::Union && (t->hasDestructor() || t->nonTrivialCopy()) && !t->polymorphic() && !t->hasVirtualBase();
+}
+
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries, std::vector<std::size_t> *xvalues) {
+                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries, std::vector<std::size_t> *xvalues, bool results) {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::uint32_t c = first; c < st.node(call).count; c++) {
         const syntax::NodeId a = st.child(call, c);
@@ -2360,7 +2368,8 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
         const bool returned = temporaries && calls != nullptr && st.node(a).kind == syntax::Kind::Call && u->isStructOrUnion() && u->isComplete() &&
                               !u->hasDestructor() && !u->nonTrivialCopy() && !u->polymorphic() && !u->hasVirtualBase();     // `P(f(v), true)`: a trivial class f returns
         const bool elements = temporaries && u->isArray() && u->pointee()->unqualified()->isStructOrUnion() && u->pointee()->unqualified()->isComplete();     // `iterator(items_)`: decays
-        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !((scalarArray(u) || elements) && t->isReference() && !t->isRValueReference()) && !valueInit && !converted && !xvalue && !returned)
+        if (!u->isScalar() && !(u->isStructOrUnion() && t->isReference()) && !((scalarArray(u) || elements) && t->isReference() && !t->isRValueReference()) && !valueInit && !converted && !xvalue && !returned &&
+            !(results && calls != nullptr && ownedResult(a, t, *calls)))
             return "a call a function template may answer over an array or a class prvalue, which a temporary or a decay would answer";
         argTypes->push_back(t);
     }
@@ -4313,7 +4322,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     // `(void)T(a);`: the temporary's object made and left ([expr.static.cast]/6), its constructor asked at its own node
     if (to->isVoid() && v != nullptr && v->isStructOrUnion() && st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0) return std::string();
     if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
-    if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
+    if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0, t.compare(0, 17, "reinterpret_cast<") == 0);
     // `(void)t`, t a local or a parameter of a class: a discarded lvalue ([expr.static.cast]/6), nothing read and nothing converted;
     // the C-style form and `static_cast<void>(t)`, which the read records void as written (Parser::staticCast).
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator local = p_.resolutions_.find(o.v);
@@ -4374,7 +4383,8 @@ std::string Templates::notConverted(syntax::NodeId id, const Substituted &s) {
 
 // R5-h: a cast to a pointer from a pointer, neither pointee a class or both one class - the same address, which the
 // lowering's convert makes; and a static_cast from a base to its class, which toBase steps back by the base's offset.
-std::string Templates::pointerCast(const Type *v, const Type *to, bool stat) const {
+// cx-m87bv: `again`, a reinterpret_cast, between classes apart too: the same address ([expr.reinterpret.cast]/7), no const taken off.
+std::string Templates::pointerCast(const Type *v, const Type *to, bool stat, bool again) const {
     if (v == nullptr || !v->isPointer())
         return "a cast to a pointer from what the typed tree does not type a pointer, which the replay converts";
     const Type *a = v->pointee()->unqualified(), *b = to->pointee()->unqualified();
@@ -4385,7 +4395,7 @@ std::string Templates::pointerCast(const Type *v, const Type *to, bool stat) con
         return std::string();
     }
     if (viaVirtual) return "a static_cast down from a virtual base, which the replay refuses";
-    if ((a->isStructOrUnion() || b->isStructOrUnion()) && a != b && !a->isVoid() && !b->isVoid())
+    if ((a->isStructOrUnion() || b->isStructOrUnion()) && a != b && !a->isVoid() && !b->isVoid() && !(again && (to->pointee()->isConst() || !v->pointee()->isConst())))
         return "a cast between pointers to classes apart, which the replay steps to a base or back";
     if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
@@ -5840,7 +5850,7 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
     }
     std::vector<const Type *> argTypes, given;
     std::vector<std::size_t> moved;
-    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true, &moved);
+    const std::string why = callArgTypes(call, s, &calls, &argTypes, 1, true, &moved, true);
     if (!why.empty()) return "a member call on a bound class over an argument the read does not type here (" + why + ")";
     bool refs = false;     // R5-c step 28: a class lvalue (callArgTypes refuses a prvalue) or a reference parameter - rankedBest's, bindsAsItIs
     for (std::size_t q = 0; q < argTypes.size(); q++) {
@@ -5863,6 +5873,10 @@ std::string Templates::memberCallOn(syntax::NodeId call, const Substituted &s, c
                       (f.params[q]->isStructOrUnion() && ((!f.params[q]->nonTrivialCopy() && p_.destructorOf(f.params[q]) == nullptr) ||
                                                           (q < argTypes.size() && !argTypes[q]->isReference() && f.params[q]->nonTrivialCopy())));     // or a class copied as bytes, or built by its constructor
             refs = refs || !f.params[q]->isScalar();
+            if (q < argTypes.size() && ownedResult(p_.syntaxTree_.child(call, static_cast<std::uint32_t>(q + 1)), argTypes[q], calls) &&
+                std::find(moved.begin(), moved.end(), q) == moved.end() &&
+                (f.params[q]->isStructOrUnion() || (to != nullptr && to->isStructOrUnion() && to != argTypes[q]->unqualified())))
+                return "a member call on a bound class over a call's class prvalue with a destructor, taken other than by a reference to its class";
             if (f.params[q]->isStructOrUnion() && q < argTypes.size() && !argTypes[q]->isReference() &&
                 std::find(moved.begin(), moved.end(), q) == moved.end() && !f.params[q]->nonTrivialCopy() && !copied)
                 return "a member call on a bound class over a class's prvalue copied by value, whose temporary the replay lays first";
@@ -6842,7 +6856,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // R5-e: one over the parameters (`T x(a)`, `Vec<T> out;`) is built by the constructor the binding chooses (ownedLocal, below).
             if (readElided) {
                 elided.push_back(id.v);
-            } else if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second))) {
+            } else if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second) ||
+                       (n.kind == Kind::Var && v->second->unqualified()->isStructOrUnion() && by->unqualified() != v->second->unqualified()))) {     // cx-m87bv: a nested class's
                 const auto dl = p_.declaredLocals_.find(id.v);
                 const bool param = dl != p_.declaredLocals_.end() && dl->second.isParameter;
                 const std::string why = dl == p_.declaredLocals_.end() ? std::string("a declarator the read recorded no local for")
@@ -7327,12 +7342,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool zeroedClass = u != nullptr && n.count == 0 && u->isStructOrUnion() && p_.constructedClass(*m) == nullptr;
                 const bool scalar = built || copied || fromMember || bound || baseEntry || zeroedClass ||
                                     (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
-                bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
-                for (std::size_t q = 0; scalar && q < initClass->members().size(); q++)
-                    own = own || p_.memberInit_.count(initClass->tag() + "::" + initClass->members()[q].name) != 0;
-                if (baseEntry && !own) continue;
-                if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
-                return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (own ? ", beside a member's own initialiser" : "");
+                // cx-m87bv: a member's own initialiser is this constructor's entry in the read too; a braced one may narrow under the binding
+                const std::map<std::string, std::size_t>::const_iterator own = m != nullptr ? p_.memberInit_.find(initClass->tag() + "::" + m->name) : p_.memberInit_.end();
+                const bool braces = own != p_.memberInit_.end() && p_.tokens_[own->second].is("{");
+                if (baseEntry) continue;
+                if (scalar && !braces && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
+                return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (braces ? ", a member's own initialiser in braces" : "");
             }
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
             case Kind::Typedef: continue;     // `typedef typename D::rep rep;`: its uses carry the read's type, the lowering lays nothing
@@ -11522,7 +11537,8 @@ std::string Templates::staticDataShape(const Specialization &sp, const TemplateD
             return "a bound the class does not fold";
         written = p_.types_.arrayOf(written->pointee(), is.v.v);
     }
-    if (substitute(s, written).type != sm->type) return "a written type the binding does not make the member's";
+    if (substitute(s, written).type != sm->type && substitute(s, written, Declared).type != sm->type)     // cx-m87bv: `Only<T> Only<T>::one;`
+        return "a written type the binding does not make the member's";
     if (!o.hasInit) return std::string();
     return o.init.empty() && !o.build.read && o.text.empty() ? "an initialiser the declaration's read does not hold" : std::string();
 }
@@ -13674,6 +13690,15 @@ static bool cvOverReference(const Templates::Substituted &s, const Type *t) {
     return cvOverReference(s, t->returns());
 }
 
+// cx-m87bv: `s` for the class `local` nested in the one classShape folded: its `Cell::v` bounds as `v`, none of the class's own.
+static Templates::Substituted boundsWithin(const Templates::Substituted &s, const std::string &local) {
+    Templates::Substituted in = s;
+    in.bounds.clear();
+    for (const std::pair<const std::string, long long> &b : s.bounds)
+        if (b.first.compare(0, local.size() + 2, local + "::") == 0) in.bounds[b.first.substr(local.size() + 2)] = b.second;
+    return in;
+}
+
 // Slice 3a's shape: type parameters bound to scalars, to a class (boundClass's) or to a reference to either, and a read
 // class of data members alone, each of a scalar type or a class the read did not name over its parameters.
 std::string Templates::classShape(std::size_t start, const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, Substituted *s,
@@ -13747,6 +13772,32 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         whys.swap(staticWhy_);
         return ok;
     };
+    // cx-m87bv: a nested class's data member's bound, `struct Cell { T v[N + 1]; };`, kept as `Cell::v`: folded over the parameters
+    // and that class's own statics, never by a name of the class around it, which one of its own may hide.
+    const std::map<std::string, long long> valued = named;
+    std::vector<std::pair<std::size_t, std::size_t> > laidWithin;
+    const auto foldNested = [&]() {
+        std::vector<std::pair<std::size_t, std::string> > classes(1, std::make_pair(start, std::string()));
+        for (std::size_t i = 0; i < classes.size(); i++) {
+            const std::pair<std::size_t, std::string> at = classes[i];
+            const std::map<std::size_t, const Type *>::const_iterator in = readClass_.find(at.first);
+            if (in == readClass_.end()) continue;
+            for (const std::pair<std::size_t, std::size_t> &n : nestedByPath(at.first))
+                if (readClass_.count(n.first) != 0) classes.push_back(std::make_pair(n.first, at.second + readClass_.at(n.first)->localName() + "::"));
+            for (const MemberRecord &r : orderOf(at.first))
+                for (const BoundPlace &b : r.bounds) {
+                    const Member *m = i != 0 && b.node != 0 ? in->second->findMember(b.name) : nullptr;
+                    if (m == nullptr || !m->type->isArray() || m->type->length() != -1 || s->bounds.count(at.second + b.name) != 0) continue;
+                    std::map<std::string, std::size_t> whys;
+                    whys.swap(staticWhy_);
+                    long long v = 0;
+                    if (staticFolded(syntax::NodeId(b.node), in->second, *s, params, valued, in->second->tag() + "::", &v) && v > 0)
+                        s->bounds[at.second + b.name] = v, laidWithin.push_back(std::make_pair(b.open, b.close));
+                    whys.swap(staticWhy_);
+                }
+        }
+    };
+    foldNested();
     // cx-m87bf: a bound over the class's own enumerator (`enum { k = N }; int held[B::k];`): each enumeration's values folded in order
     // before the bounds are, where int holds them all (a wider one is typed by its enumeration, the replay's).
     bool bounded = false;
@@ -13802,18 +13853,27 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
         return false;
     };
-    // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made
+    // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made;
+    // cx-m87bv: or in a member function's body there, held as this class's own are (memberShape folds it)
     const auto inNested = [&](std::size_t t) {
+        for (const std::pair<std::size_t, std::size_t> &b : laidWithin)
+            if (t > b.first && t < b.second) return true;
         std::vector<std::pair<std::size_t, std::size_t> > in = nestedByPath(start);
         for (std::size_t i = 0; i < in.size(); i++) {
             const std::pair<std::size_t, std::size_t> at = in[i];
             if (t <= at.first || t >= at.second) continue;
             for (const MemberRecord &r : orderOf(at.first))
-                if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
+                if ((r.enumPlain && t > r.enumAt && t < r.enumEnd) || (t >= r.bodyFrom && t < r.bodyTo)) return true;
             const std::vector<std::pair<std::size_t, std::size_t> > below = nestedByPath(at.first);
             in.insert(in.end(), below.begin(), below.end());
         }
         return false;
+    };
+    const auto inInit = [&](std::size_t t) {     // cx-m87bv: a member's own initialiser, `int w = N;`, which each constructor reads
+        std::map<std::size_t, std::size_t>::const_iterator i = p_.memberInitTo_.upper_bound(t);
+        if (i == p_.memberInitTo_.begin()) return false;
+        --i;
+        return i->first > start && t < i->second;
     };
     // Slice 3n: in a class of no member function an enumerator over a parameter is read under the binding, and nothing reads the read's;
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
@@ -13856,7 +13916,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (inEnum(t)) continue;
         for (std::size_t q = 0; q < params.size() && ident; q++)
             if (params[q].type != nullptr && !params[q].name.empty() && k->text == params[q].name &&
-                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
+                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) && !inInit(t) &&
                 !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)) && !(depth > 1 && inNested(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
@@ -13916,6 +13976,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         s->from.push_back(p_.types_.templateParam(static_cast<int>(q)));
         s->to.push_back(binding[q]);
     }
+    foldNested();     // those over the types, `sizeof(T)`, now mapped
     for (const MemberRecord &rec : orderOf(start))     // a bound over no value parameter, `unsigned char raw[sizeof(T)]`, folded under the types
         for (const BoundPlace &b : rec.bounds) {     // (not beside alignas, which the read lays as nothing)
             const Member *m = read->findMember(b.name);
@@ -14048,6 +14109,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             return "replayed: alignas";     // [dcl.align]/5: one weaker than its member's the replay refuses
     }
     for (const std::pair<const std::string, long long> &b : s->bounds) {     // each folded bound a data member's the read left open
+        if (b.first.find("::") != std::string::npos) continue;     // foldNested's
         bool open = false;
         for (const Member &m : read->members()) open = open || (m.name == b.first && m.type->isArray() && m.type->length() == -1);
         if (!open) return "replayed: a non-type parameter named outside its member bodies";
@@ -14320,12 +14382,6 @@ std::string Templates::fromReadWhyNot(std::size_t start) const {
     const ReadHead &head = readHeads_.at(start);     // R3 3R-j: each answer as the read kept it
     if (head.pack != 0) return "replayed: under '#pragma pack'";
     const std::string &readTag = readMembers_.at(start).first;
-    const Type *read = readClass_.at(start);
-    for (const Member &m : read->members()) {     // slice 3q: one naming no parameter, read where the replay's is
-        if (p_.memberInit_.count(readTag + "::" + m.name) == 0) continue;
-        if (p_.hasConstructors(readTag)) return "replayed: a member initialiser beside a written constructor";
-        if (p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0) return "replayed: a member initialiser naming a template parameter";
-    }
     // A defaulted special is kept by the read's tag; each held body is a written member's.
     if (p_.defaulted_.count(readTag) != 0) return "replayed: a defaulted special member";
     std::map<std::string, bool> written;
@@ -14335,7 +14391,7 @@ std::string Templates::fromReadWhyNot(std::size_t start) const {
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start))     // a nested class's: its own path's (3v)
         if (!written[h.second] && !h.first.freeFunction && !nestedAt(nestedByPath(start), h.first.start, true)) return "replayed: a held body of no written member";
     if (head.alignasRead) return "replayed: alignas";
-    if (read->isFinal()) return "replayed: a final class";
+    if (readClass_.at(start)->isFinal()) return "replayed: a final class";
     return std::string();
 }
 
@@ -14363,10 +14419,12 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     type->setDeclaredClass(enclosing != nullptr ? read->declaredClass() : partial ? partialClassKey(decl, start) : decl.classKey);
     type->setBeingDefined();
     const std::string &readTag = readMembers_.at(start).first;
+    bool overParam = false;
     for (const Member &m : read->members()) {     // slice 3q: its initialiser's tokens, read where the replay records them
         const std::map<std::string, std::size_t>::const_iterator init = p_.memberInit_.find(readTag + "::" + m.name);
         if (init != p_.memberInit_.end()) p_.memberInit_[tag + "::" + m.name] = init->second;
         if (p_.memberInitCopy_.count(readTag + "::" + m.name) != 0) p_.memberInitCopy_.insert(tag + "::" + m.name);
+        overParam = overParam || p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0;
     }
     Parser::BasesLaid laidBases;
     for (const Type::BaseSpec &b : basesUnder(read, s, &laidBases, tag)) type->addBase(b.type, b.offset, b.access, b.isVirtual, b.direct, b.written);
@@ -14401,6 +14459,8 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     p_.classStack_.pop_back();
     // The class's name, where its implicit members stand for -g, as the replay's; a nested class's is `pos` already.
     const std::size_t named = partial ? start : start + 1;     // a partial specialization's stand at its `{`
+    Parser::BoundParams names(&p_);     // cx-m87bv: `T t = T(kEq);`, read by its implicit constructor under the class's binding
+    if (overParam && enclosing == nullptr) bindTemplateParameters(params, binding, values, s.packs.size() == params.size() ? s.packs : Packs(params.size()), &names.undo);
     const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && named < p_.tokens_.size() ? p_.tokens_[named].pos : pos);
     p_.namespaceStack_ = outerStack;
     p_.heldForSpecialization_.clear();
@@ -14747,7 +14807,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
                 for (std::size_t i = 0; i < r.nested.size() && i < r.nestedNames.size(); i++) if (r.nested[i].first == o.first) pos = r.nestedNames[i].second;
             if (read == readClass_.end()) p_.src_.fail(pos, "a nested class of a class template, its read keeping no record of it, is not supported yet");
             std::vector<Parser::PendingBody> mine;
-            Substituted inner = s;     // cx-m87k: the class around it and those nested beside it, which it may name
+            Substituted inner = boundsWithin(s, read->second->localName());     // cx-m87k: the class around it and those nested beside it, which it may name
             readStands(start, owner, &inner);
             classFromRead(decl, tag + "::" + read->second->localName(), false, o.first, std::vector<TemplateArg>(), inner, pos, &mine,
                           params, binding, values, owner);
@@ -15742,6 +15802,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     needing_ = outerNeeding;
     made->read = read->second;
     made->s = s;
+    for (std::size_t q = 0; body.tag != cls.key && q < s.to.size(); q++)
+        if (s.to[q] != nullptr && s.from[q]->isStructOrUnion() && s.to[q]->isStructOrUnion() && s.to[q]->tag() == body.tag) made->self = s.from[q];
     std::vector<syntax::NodeId> requests;
     readReturns_ = p_.lookup_.functions_[body.which].returns;
     bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
@@ -16017,14 +16079,14 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
         if (in == readClass_.end() || readMembers_.count(n.first) == 0) return "replayed: a nested class the read keeps no record of";
         const Type *read = in->second;
         Substituted within = own;     // its own enumerations and nested classes too
+        const Substituted bounded = boundsWithin(s, read->localName());
         readStands(n.first, nullptr, &within);
         if (read->dependentBase()) return "replayed: a nested class of a base over the parameters";
         for (const Type::BaseSpec &b : read->bases())
             if (overParameters(b.type->tag()) || readIds_.count(b.type) != 0) return "replayed: a nested class of a base over the parameters";
         for (const Member &m : read->members()) {
             if (m.isBitField() || m.anonUnion != nullptr) return "replayed: a nested class's bit-field or anonymous union";
-            if (p_.memberInitNamesParam_.count(read->tag() + "::" + m.name) != 0) return "replayed: a nested class's member initialiser naming a template parameter";
-            const Type *w = m.type->unqualified(), *t = substitute(s, m.type).type, *e = t;
+            const Type *w = m.type->unqualified(), *t = dataUnder(bounded, m), *e = t;
             bool pointer = false, array = false;
             for (; w->isPointer() || (w->isArray() && w->length() > 0); w = w->pointee()->unqualified()) pointer = pointer || w->isPointer(), array = array || w->isArray();
             const bool mine = std::find(within.from.begin(), within.from.end(), w) != within.from.end() || (pointer && namedOwn(start, w));
@@ -16041,7 +16103,7 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
                 return "replayed: a nested class's data member of a type the binding does not carry";
             if (!t->isReference() && !t->isComplete()) return "replayed: a nested class's data member of an incomplete type";
         }
-        const std::string in2 = nestedWhy(n.first, s, own, wanted);
+        const std::string in2 = nestedWhy(n.first, bounded, own, wanted);
         if (!in2.empty()) return in2;
     }
     return std::string();
@@ -16147,6 +16209,15 @@ std::string Templates::localUnder(const std::string &binding, const std::string 
     if (!symbol.empty() && !binding.empty())
         for (const StaticRead &r : staticsMade(binding)) if (r.object.name == symbol) return r.object.symbol;
     return symbol;
+}
+
+// cx-m87bv: the owner of a read member the parser named none for: in a nested class's body that class, which stands before the
+// one around it in the binding; of `o.m`, where the class around it has no such member.
+const Type *Templates::memberOwner(const Bound &b, const Type *owner, const std::string &spelled) const {
+    if (owner != nullptr || b.self == nullptr || spelled.find("::") != std::string::npos) return owner;
+    const std::string name = spelled.substr(spelled.compare(0, 2, "->") == 0 ? 2 : spelled.compare(0, 1, ".") == 0 ? 1 : 0);
+    const bool around = name != spelled && !b.s.from.empty() && b.s.from.back()->isStructOrUnion() && b.s.from.back()->findMember(name) != nullptr;
+    return around || b.self->findMember(name) == nullptr ? owner : b.self;
 }
 
 // A data member of the read class, named `m`, `.m` or `->m`, at its offset in the class `s` puts in its place; else `offset`.

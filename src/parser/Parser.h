@@ -2143,7 +2143,7 @@ private:
     typedef sema::StaticPlace StaticPlace;
     typedef sema::TypedefPlace TypedefPlace;
     void logStatic(const std::string &name, bool cx);     // R3 3R-b: into `logging_`, at the read
-    void logBody(std::size_t from, std::size_t to) { if (logging_ != nullptr && !nestedLogging_) logging_->bodyFrom = from, logging_->bodyTo = to; }
+    void logBody(std::size_t from, std::size_t to) { if (logging_ != nullptr) logging_->bodyFrom = from, logging_->bodyTo = to; }
     void skipHeldBody() { const std::size_t from = at_; skipBracedBlock(); logBody(from, at_); }     // 3R-k: a member function's, logged
     void logTypedef();
     void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
@@ -2478,6 +2478,7 @@ private:
     const Type *qualifiedTypeAt(std::size_t end) const;
 
     std::map<std::string, std::size_t> memberInit_;
+    std::map<std::size_t, std::size_t> memberInitTo_;     // cx-m87bv: each one's `,` or `;`, by its first token
     std::set<std::string> memberInitNamesParam_;     // R3 3R-j: one whose tokens name a parameter the read binds (3q)
     // The members whose initialiser is written `= {...}`, copy-list rather than direct (M1 L4).
     std::set<std::string> memberInitCopy_;

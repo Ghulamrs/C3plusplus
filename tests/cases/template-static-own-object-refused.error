@@ -1,0 +1,1 @@
+'Only<int>::one' was declared 'struct Only<int>' and this defines it as 'struct Only<int *>'

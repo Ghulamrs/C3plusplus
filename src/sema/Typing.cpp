@@ -363,7 +363,8 @@ void Typer::record(syntax::NodeId id, TypedId t) {
             out.symbol = sm.symbol, out.serial = sm.folded ? 1 : -1, out.value = sm.value;
         }
         if (!binding_.empty() && r->second.what == Parser::Resolved::Member)      // the offset the program's class lays it at
-            out.serial = p_.tmpl_.offsetUnder(p_.tmpl_.bound_.at(binding_).s, r->second.owner, p_.syntaxTree_.text(id), out.serial);
+            out.serial = p_.tmpl_.offsetUnder(p_.tmpl_.bound_.at(binding_).s, p_.tmpl_.memberOwner(p_.tmpl_.bound_.at(binding_), r->second.owner, p_.syntaxTree_.text(id)),
+                                               p_.syntaxTree_.text(id), out.serial);
         if (!binding_.empty() && p_.tmpl_.bound_.at(binding_).values.count(id.v) != 0)
             out.value = Templates::foldedOf(p_.tmpl_.bound_.at(binding_).values.at(id.v));     // slice 2f: the replay's value
         tree_.setResolution(t, out);
@@ -567,7 +568,7 @@ const Type *Typer::named(syntax::NodeId id, syntax::NodeId *decl) {
     if (t == nullptr && (t = p_.types_.type(bound(TypeTable::id(resolvedType(id, syntax::Kind::Name))))) != nullptr) source_[id.v] = 'e';
     const auto r = binding_.empty() ? p_.resolutions_.end() : p_.resolutions_.find(id.v);
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Member)     // `bytes[sizeof(T)]`: the made class's bound
-        t = p_.tmpl_.boundUnder(p_.tmpl_.bound_.at(binding_).s, r->second.owner, name, t);
+        t = p_.tmpl_.boundUnder(p_.tmpl_.bound_.at(binding_).s, p_.tmpl_.memberOwner(p_.tmpl_.bound_.at(binding_), r->second.owner, name), name, t);
     if (t != nullptr && source_[id.v] == 'e' && p_.dependentType(t) && autoType(p_, binding_, id) != nullptr) t = autoType(p_, binding_, id);     // `pad->second * k`
     if (t != nullptr && source_[id.v] == 'e') t = p_.types_.type(madeValueType(p_, binding_, id.v, TypeTable::id(t)));     // valueShape's `types`
     return t;
@@ -1029,7 +1030,8 @@ std::string Typer::recordDiffers(const Parser &p, const TypedTree &tree, TypedId
             r.symbol != (st ? sm.symbol : binding.empty() ? pr->second.symbol : pr->second.what == Parser::Resolved::Local ? p.tmpl_.localUnder(binding, pr->second.symbol)
                                              : p.tmpl_.symbolUnder(pr->second.symbol, binding)) ||
             r.serial != (st ? (sm.folded ? 1 : -1) : binding.empty() || pr->second.what != Parser::Resolved::Member ? pr->second.serial
-                         : p.tmpl_.offsetUnder(p.tmpl_.bound_.at(binding).s, pr->second.owner, p.syntaxTree_.text(n.syntax), pr->second.serial)) ||
+                         : p.tmpl_.offsetUnder(p.tmpl_.bound_.at(binding).s, p.tmpl_.memberOwner(p.tmpl_.bound_.at(binding), pr->second.owner, p.syntaxTree_.text(n.syntax)),
+                                               p.syntaxTree_.text(n.syntax), pr->second.serial)) ||
             r.value != (st ? sm.value : folded ? Templates::foldedOf(p.tmpl_.bound_.at(binding).values.at(id)) : pr->second.value) || r.isConst != pr->second.isConst || r.isThreadLocal != pr->second.isThreadLocal ||
             r.viaWrapper != pr->second.viaWrapper || r.isVolatile != pr->second.isVolatile ||
             r.hasThis != pr->second.hasThis || r.indirect != pr->second.indirect || r.vslot != pr->second.vslot || r.name != pr->second.name)
