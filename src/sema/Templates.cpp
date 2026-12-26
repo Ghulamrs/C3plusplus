@@ -15129,6 +15129,44 @@ bool Templates::staticBefore(std::uint32_t init, const Type *owner, const Substi
     return ok;
 }
 
+// cx-m87ch: `sizeof(test(static_cast<U *>(0)))`, `test` the static member functions of `owner` declared before it: the size of what
+// the overload chosen under `s` returns, [expr.sizeof]/1 evaluating nothing. False for any other operand.
+bool Templates::measuredCall(syntax::NodeId id, const Type *owner, const Substituted &s, std::size_t *size) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    const std::uint32_t at = st.node(id).loc;
+    if (owner == nullptr || st.node(id).count != 1) return false;
+    syntax::NodeId call = st.child(id, 0);
+    while (st.node(call).kind == syntax::Kind::Paren && st.node(call).count == 1) call = st.child(call, 0);
+    if (st.node(call).kind != syntax::Kind::Call || st.node(call).count < 1 || st.node(st.child(call, 0)).kind != syntax::Kind::Name) return false;
+    const std::string name = st.text(st.child(call, 0)), key = owner->tag() + "::" + name;
+    const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(key);
+    if (set == nullptr || p_.isMemberTemplate(owner, name)) return false;
+    for (const std::size_t i : *set) {
+        const Signature &f = p_.lookup_.functions_[i];
+        if (!f.isStaticMember || f.fromTemplate || f.pos > at) return false;
+    }
+    std::vector<ExprPtr> args;
+    for (std::uint32_t i = 1; i < st.node(call).count; i++) {     // each a cast of an integer literal to a scalar
+        const syntax::NodeId arg = st.child(call, i);
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator to = p_.castTypes_.find(arg.v);
+        if (st.node(arg).kind != syntax::Kind::Cast || st.node(arg).count != 1 || to == p_.castTypes_.end()) return false;
+        const std::unordered_map<std::uint32_t, Parser::LiteralRead>::const_iterator n = p_.literalTokens_.find(st.child(arg, 0).v);
+        const Type *const t = substitute(s, to->second).type;
+        if (st.node(st.child(arg, 0)).kind != syntax::Kind::IntLit || n == p_.literalTokens_.end() || t == nullptr || p_.dependentType(t) || !t->isScalar()) return false;
+        args.push_back(p_.convert(typedAs(make_owned<Num>(n->second.token.value), p_.literalType(n->second.token)), t, true));
+        args.back()->setDeclCategory(Expr::Category::Prvalue);
+    }
+    struct ClassBack { Parser *p; const Type *was; ~ClassBack() { p->currentClass_ = was; } } classBack = { &p_, p_.currentClass_ };
+    p_.currentClass_ = owner;
+    const Parser::Discarded held(&p_);
+    const Parser::Unevaluated unevaluated(&p_);
+    const Type *made = p_.overload_.resolveOverload(key, args, at).returns;
+    if (made->isReference()) made = made->referent();
+    if (p_.dependentType(made) || !made->isComplete() || made->isVoid()) return false;
+    *size = static_cast<std::size_t>(made->size(p_.target_));
+    return true;
+}
+
 // 3R-d: a static's initialiser by the constant evaluator over its read node typed under `s`, each value-dependent name of a
 // non-type parameter at `named`'s value; false at any other dependent leaf (a `sizeof` of a parameter, another class's static).
 bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
@@ -15185,6 +15223,11 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
         const Type *sized = z != p_.sizeofTypes_.end() ? substitute(s, z->second).type : nullptr;
         if (sized != nullptr && !p_.dependentType(sized) && sized->isComplete()) {     // `sizeof(T)` at T's size under `s`
             under.values[id.v] = static_cast<std::size_t>(sized->size(p_.target_) + 2147483648LL);
+            continue;
+        }
+        std::size_t measured = 0;
+        if (sizeOf && measuredCall(id, owner, s, &measured)) {
+            under.values[id.v] = static_cast<std::size_t>(static_cast<long long>(measured) + 2147483648LL);
             continue;
         }
         const std::unordered_map<std::string, std::size_t>::const_iterator en =
@@ -15441,7 +15484,12 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
         long long v = 0;     // 3R-d: a `static const` integer its record folds is declared with that value, no re-read
         long double dv = 0;     // and a floating constexpr one by the typed fold (eighth lane), held against the replay's under the check
         ConstObject ov;
-        if (init != 0 && type->isConst() && type->isInteger() && staticBefore(init, owner, s, params, values, enumsAt, &v, after)) {
+        const auto inClass = [&]() {     // cx-m87ch: `B::k`, B the class's own name: the made class's, declared before it in the walk's order
+            Substituted own = s;
+            readStands(start, scope, &own);
+            return staticBefore(init, owner, own, params, values, enumsAt, &v, after);
+        };
+        if (init != 0 && type->isConst() && type->isInteger() && (staticBefore(init, owner, s, params, values, enumsAt, &v, after) || inClass())) {
             p_.declareStaticMember(tag, owner, Parser::Declared(m.name, type, name), m.access, m.isVolatile, m.isThreadLocal, cx, &v);
         } else if (init == 0 && !cx) {     // no `=` in the read: nothing to re-read
             p_.declareStaticMember(tag, owner, Parser::Declared(m.name, type, name), m.access, m.isVolatile, m.isThreadLocal, cx, nullptr, true);

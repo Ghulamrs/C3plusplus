@@ -171,9 +171,9 @@ is left:
 - **a member template of a class made from a template whose declaration its read
   record cannot carry under the class's binding** - the class body is not read
   again; no case of the suite or the self-host reaches it (R3 3R-h).
-  `src/sema/Templates.cpp:15770`
+  `src/sema/Templates.cpp:15818`
 - **a nested class of a class template whose read kept no record of it** - the class body is not
-  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:15410`
+  read again; no case of the suite reaches it (R3 3R-g). `src/sema/Templates.cpp:15453`
 - **a non-type template parameter that is not an integer type** -
   `src/parser/ParserTemplate.cpp:1307`
 - **a non-type template parameter whose type is built from an earlier one**,

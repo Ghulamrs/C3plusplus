@@ -933,6 +933,7 @@ public:
                          std::size_t *initTo = nullptr) const;     // a static member's declarator
     void staticAgainst(std::uint32_t init, const Type *owner, const std::string &n, const Substituted &s, const std::vector<TemplateParam> &params,
                        const std::vector<long long> &values, const std::string &enums);     // 3R-d's census: the read's node folded
+    bool measuredCall(syntax::NodeId id, const Type *owner, const Substituted &s, std::size_t *size);     // cx-m87ch
     bool staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
                       const std::map<std::string, long long> &named, const std::string &enums, long long *out, std::size_t makeAt = 0,
                       long double *dout = nullptr, ConstObject *oout = nullptr, const Type **typed = nullptr);
