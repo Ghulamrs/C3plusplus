@@ -1,0 +1,3 @@
+x86_64-linux  Emission only: the constructor and `Box<int>::as<char>`, which clang folds and never emits; every name clang writes is written alike.
+x86_64-windows  the same constructor and `as<char>`; the other 28 names agree.
+arm64-darwin  the same.

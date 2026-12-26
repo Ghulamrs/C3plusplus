@@ -997,6 +997,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                 src_.fail(fpos, "a friend declaration takes no storage class - "
                                 "the function it names is somebody else's");
             Declared fd = declarator(fbase);
+            fd.type = constexprReturn(fd.type, fbase, fquals);
             if (!fd.qualifier.empty())
                 src_.fail(fd.pos, "befriending one member function of another "
                                   "class is not supported yet - '" +
@@ -1256,7 +1257,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             // is defined through that path - so without this the two disagree.
             if (mquals.isConstexpr && memberIsFunction &&
                 !d.type->isFunction())
-                d.type = types_.withoutConst(d.type);
+                d.type = constexprReturn(d.type, base, mquals);
 
             // [class.union]/2: a union holds no reference, clang's words at the name.
             if (kind == Kind::Union && !memberIsFunction && d.type->isReference())
@@ -2341,12 +2342,27 @@ const Type *Parser::specifiers(StorageClass *storage, Qualifiers *quals) {
     const Type *t = unqualifiedSpecifiers(storage, quals);
     // [dcl.type]/1: a cv-qualifier may follow the type it qualifies - `L const *p`, `S const &s`.
     for (;;) {
-        if (consume("const")) quals->isConst = true;
+        if (consume("const")) quals->isConst = quals->constWritten = true;
         else if (consume("volatile")) quals->isVolatile = sawVolatile();
         else break;
     }
     if (quals->isVolatile) refuseVolatileUnderADeclarator(*storage);
+    if (quals->isConstexpr && !quals->constWritten) quals->withoutConstexpr = tmpl_.mentionsDeduced(t) ? types_.withoutConst(t) : t;
     return quals->isConst ? types_.withConst(t) : t;
+}
+
+// [dcl.constexpr]: a constexpr function returns the type its declaration writes, no const added at the base under its `*` and `&`.
+const Type *Parser::constexprReturn(const Type *t, const Type *base, const Qualifiers &quals) const {
+    if (quals.withoutConstexpr == nullptr || base == quals.withoutConstexpr) return t;
+    if (t == base) return quals.withoutConstexpr;
+    const bool lowered = t->isPointer() || t->isReference() || t->isArray() || t->isFunction() || t->isMemberPointer();
+    const Type *const in = !lowered ? nullptr : t->isReference() ? t->referent() : t->isFunction() ? t->returns() : t->pointee();
+    const Type *const to = in == nullptr ? nullptr : constexprReturn(in, base, quals);
+    if (to == in) return t;
+    const Type *out = t->isRValueReference() ? types_.rvalueReferenceTo(to) : t->isReference() ? types_.referenceTo(to)
+                    : t->isArray() ? types_.arrayOf(to, t->length()) : t->isFunction() ? types_.functionType(to, t->params(), t->isVariadicFn())
+                    : t->isMemberPointer() ? types_.memberPointerTo(t->enclosing(), to) : types_.pointerTo(to);
+    return t->isConst() && !t->isArray() ? types_.withConst(out) : out;
 }
 
 // Marks the file as one the optimizer must leave alone, and keeps where the first `volatile` was (the
@@ -2467,7 +2483,7 @@ const Type *Parser::unqualifiedSpecifiers(StorageClass *storage, Qualifiers *qua
             continue;
         }
         if (consume("typedef")) { *storage = StorageTypedef; continue; }
-        if (consume("const"))    { quals->isConst = true; continue; }
+        if (consume("const"))    { quals->isConst = quals->constWritten = true; continue; }
         // **`constexpr` on an object is `const` plus a demand.** [dcl.constexpr]
         // makes the object const and the rest of the compiler wants to know nothing
         // else, which is why almost nothing downstream mentions constexpr at all.
@@ -2626,7 +2642,7 @@ const Type *Parser::unqualifiedSpecifiers(StorageClass *storage, Qualifiers *qua
         // below consumes one, so without this the loop spins forever on
         // `typedef long T;`. Inherited from Compiler-C, where it hangs too.
         if (peek().kind == TokenKind::Ident) break;
-        if (consume("const"))         { quals->isConst = true; continue; }
+        if (consume("const"))         { quals->isConst = quals->constWritten = true; continue; }
         if (consume("constexpr")) {
             quals->isConst = true;
             quals->isConstexpr = true;

@@ -297,7 +297,7 @@ void Parser::topLevel(Program &program) {
     // than reasoned: cl and clang both spell `constexpr int sq(int)` as ?sq@@YAHH@Z.
     // The keyword sets isConst because on an *object* that is exactly what it means.
     if (constexprFunction && !d.type->isFunction())
-        d.type = types_.withoutConst(d.type);
+        d.type = constexprReturn(d.type, base, quals);
 
     // **`int ns::f(int)` defines the `f` declared in namespace `ns`**: a
     // qualifier that names a namespace is folded into the name, which is how
@@ -927,7 +927,7 @@ void Parser::topLevel(Program &program) {
     if (resumeAt == 0 && memberOf != nullptr && consume("const")) constThis = true;
     // The same C++11 rule the class body applies, to every member function but a constructor - and
     // a static one, which has no `this` to be const: the lookup below lets that one match without.
-    const bool impliedConst = memberOf != nullptr && constexprFunction && !constThis &&
+    const bool impliedConst = memberOf != nullptr && constexprFunction && !constThis && sc != StorageStatic &&
                               d.name != localOf(d.qualifier);
     if (impliedConst) constThis = true;
     // [dcl.fct]/6: a ref-qualifier is a non-static member's, so `int f() &` at namespace scope is ill-formed.
