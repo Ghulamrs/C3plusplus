@@ -8239,7 +8239,11 @@ void Templates::sizesUnder(syntax::NodeId body, const Type *own, Substituted *s)
         syntax::NodeId o = n.count == 1 ? st.child(id, 0) : syntax::NodeId();
         while (o.valid() && st.node(o).kind == syntax::Kind::Paren && st.node(o).count == 1) o = st.child(o, 0);
         std::vector<long long> bounds;
-        if (array && sizeBounds(id, t, *s, &bounds)) {
+        if (array && TypeTable::overBound(t)) {     // cx-m87cl: `sizeof(char[E + 2])`, held to be an array by boundsUnder
+            s->leaf = nullptr;
+            t = need(*s, t).type;
+            s->leaf = &leaf;
+        } else if (array && sizeBounds(id, t, *s, &bounds)) {
             t = need(*s, t->innermostElement()).type;
             for (std::size_t k = bounds.size(); t != nullptr && k > 0; k--) t = p_.types_.arrayOf(t, bounds[k - 1]);
         } else if (array || t == p_.dependentResult()) {

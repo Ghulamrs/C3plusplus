@@ -757,6 +757,7 @@ private:
     std::pair<std::uint32_t, long long> pendingBlock_;     // `S::a`'s own `init` and `past`, of the enumerator last read
     // cx-m87u: while a block declaration's declarator is read, its bounds are kept as expressions; and every array type so made.
     bool boundsHere_ = false;
+    bool sizedHere_ = false;     // cx-m87cl: and in a body's `sizeof(char[E + 2])`, E a local constant of the body's
     std::vector<const Type *> blockBounds_;
     // cx-m87m: a read's `B::k`, k a value-dependent enumerator, by the name's node: k's whole name, "-" for a local enumeration's.
     std::unordered_map<std::uint32_t, std::string> qualifiedConstants_;

@@ -2868,7 +2868,7 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
         if (consume("]")) { dims.push_back(-1); skipAttributes(); continue; }
         std::size_t dpos = peek().pos;
         // cx-m87u: a block declaration's bound over the parameters is kept as its expression, which the binding folds.
-        if (boundsHere_ && !readLayout_ && boundAhead()) {
+        if ((boundsHere_ || (sizedHere_ && !dependentAhead(false))) && !readLayout_ && boundAhead()) {
             const bool over = dependentAhead(false);
             const unsigned use = valueUse_;
             syntax::NodeId node;
@@ -2951,7 +2951,7 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
                            "2147483647 an object here is measured in");
         base = types_.arrayOf(base, dims[i]);
     }
-    if (boundsHere_ && types_.overBound(base)) blockBounds_.push_back(base);
+    if ((boundsHere_ || sizedHere_) && types_.overBound(base)) blockBounds_.push_back(base);
     return base;
 }
 

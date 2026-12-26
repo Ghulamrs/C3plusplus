@@ -3827,7 +3827,12 @@ ExprPtr Parser::unaryNode() {
         at_++;
         const Type *measured = nullptr;
         // [expr.sizeof]/1 with [dcl.ambig.res]/2: `sizeof(S::m)` is a type-id only if it can be one.
-        if (peek().is("(") && parenHoldsTypeId()) {
+        struct Here { bool *at, was; ~Here() { *at = was; } } here = { &sizedHere_, sizedHere_ };
+        sizedHere_ = patternBody_ && !currentFunction_.empty();     // `T[E]` is a type-id though E's stand-in is 0
+        const std::size_t bounds = blockBounds_.size();
+        const bool typeId = peek().is("(") && parenHoldsTypeId();
+        blockBounds_.resize(bounds);
+        if (typeId) {
             at_++;
             StorageClass sc;
             measured = specifiers(&sc);
@@ -3836,6 +3841,7 @@ ExprPtr Parser::unaryNode() {
         } else {
             // Unevaluated: [expr.sizeof]/1. A call in here registers a result
             // slot for destruction and no object is ever built in it.
+            sizedHere_ = here.was;
             Discarded held(this);
             Unevaluated unevaluated(this);
             ExprPtr operand = unary();
@@ -3847,7 +3853,7 @@ ExprPtr Parser::unaryNode() {
             measured = operand->type();
         }
         // A read's body holds a dependent `sizeof` as a dependent value: its number is substitution's.
-        if (patternBody_ && dependentType(measured)) {
+        if (patternBody_ && (dependentType(measured) || types_.overBound(measured))) {
             pendingSizeof_ = measured;
             return zeroOf(dependentResult());
         }
