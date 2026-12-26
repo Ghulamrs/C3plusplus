@@ -817,7 +817,13 @@ const Type *Parser::classRangeEnds(ExprPtr range, std::size_t rpos,
 
 // R5: a read's range over a dependent object - the replay's `.rr`, `.rb` and `.re`, the ends by the range's node for layFrame
 // to type under the binding (Templates::rangeEnds) - then its variable and body; no begin or end is chosen here.
-Kept Parser::dependentRangeFor(const Declared &d, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos) {
+Kept Parser::dependentRangeFor(const Declared &written, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos) {
+    Declared d = written;
+    const bool deduced = tmpl_.mentionsDeduced(d.type);     // `auto`, waiting as the element does; `auto &&` binds the lvalue `*it`
+    if (deduced) {
+        d.type = tmpl_.substituteDeduced(d.type, dependentResult());
+        if (d.type->isReference()) d.type = types_.referenceTo(d.type->referent());
+    }
     const Type *held = types_.pointerTo(range->isReference() ? range->referent() : range);
     refTemps_++;
     for (int k = 0; k < 3; k++) {
@@ -829,6 +835,7 @@ Kept Parser::dependentRangeFor(const Declared &d, const Qualifiers &quals, const
     declare(d.name, d.type, d.pos, quals.alignAs);
     const syntax::NodeId loopVar = noteParts(syntax::Kind::Var, d.type->describe() + " " + d.name, d.pos, syntaxTree_.size(), d.pos);
     declaredTypes_[loopVar.v] = d.type;
+    if (deduced) rangeVars_[loopVar.v] = node.v;
     noteDeclaredLocal(loopVar, d.name);
     std::vector<Kept> body;
     loopDepth_++;
@@ -914,7 +921,8 @@ Kept Parser::rangeForStatement() {
     const syntax::NodeId rs = range->syntax();     // `r.v`, `p->v` over a dependent object: a named object's member, an lvalue
     const bool namedMember = rs.valid() && syntaxTree_.node(rs).kind == syntax::Kind::Member && syntaxTree_.node(rs).count > 0 &&
                              (syntaxTree_.text(rs) == "->" || syntaxTree_.node(syntaxTree_.child(rs, 0)).kind == syntax::Kind::Name);
-    if (patternBody_ && !braced && dependentType(rt) && !rt->isArray() && (isGlvalue(*range) || namedMember) && !tmpl_.mentionsDeduced(d.type))
+    if (patternBody_ && !braced && dependentType(rt) && !rt->isArray() && (isGlvalue(*range) || namedMember) &&
+        (!tmpl_.mentionsDeduced(d.type) || (d.type->isReference() ? d.type->referent() : d.type)->unqualified()->kind() == Kind::Deduced))
         return dependentRangeFor(d, quals, rt, range->syntax(), rpos);
     // `auto &&` deduces `T &` from the lvalue `*__b`; a `T &&` written out cannot bind one.
     if (d.type->kind() == Kind::RValueRef && !tmpl_.mentionsDeduced(d.type))

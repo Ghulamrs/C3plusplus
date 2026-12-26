@@ -664,6 +664,7 @@ private:
     }
     // The type each `var` node declares, by node - what Sema's typing reads a name's type from (M2.10).
     std::unordered_map<std::uint32_t, const Type *> declaredTypes_;
+    std::unordered_map<std::uint32_t, std::uint32_t> rangeVars_;     // a read's `for (auto x : r)` over a waiting r: r's node by x's `var`
     // **What a name, a member, a call or an operator resolved to, recorded where the parser resolved it** (M2.16).
     // The kinds are sema::ResolutionKind's, shared with the typed tree's copy (sema::Resolution, M3b.0).
     struct Resolved : sema::ResolutionKind {
@@ -1849,7 +1850,7 @@ private:
     const Type *specifiers(StorageClass *storage, Qualifiers *quals = nullptr);
     const Type *unqualifiedSpecifiers(StorageClass *storage, Qualifiers *quals);
 
-    Kept dependentRangeFor(const Declared &d, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos);
+    Kept dependentRangeFor(const Declared &written, const Qualifiers &quals, const Type *range, syntax::NodeId node, std::size_t rpos);
     Declared declarator(const Type *base, bool nameOptional = false,
                         bool insideParens = false);
     // `operator+` where a declarator wants a name: the whole of it is the name, so every

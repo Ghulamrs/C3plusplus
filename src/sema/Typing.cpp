@@ -570,6 +570,7 @@ const Type *Typer::named(syntax::NodeId id, syntax::NodeId *decl) {
     if (r != p_.resolutions_.end() && r->second.what == Parser::Resolved::Member)     // `bytes[sizeof(T)]`: the made class's bound
         t = p_.tmpl_.boundUnder(p_.tmpl_.bound_.at(binding_).s, p_.tmpl_.memberOwner(p_.tmpl_.bound_.at(binding_), r->second.owner, name), name, t);
     if (t != nullptr && source_[id.v] == 'e' && p_.dependentType(t) && autoType(p_, binding_, id) != nullptr) t = autoType(p_, binding_, id);     // `pad->second * k`
+    if (t != nullptr && t->isReference()) t = t->referent();
     if (t != nullptr && source_[id.v] == 'e') t = p_.types_.type(madeValueType(p_, binding_, id.v, TypeTable::id(t)));     // valueShape's `types`
     return t;
 }

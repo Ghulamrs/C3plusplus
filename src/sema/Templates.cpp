@@ -3834,7 +3834,7 @@ const Type *Templates::autoLocalType(syntax::NodeId name, const Substituted &s, 
     while (st.node(name).kind == syntax::Kind::Paren && st.node(name).count == 1) name = st.child(name, 0);
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(name.v);
     if (st.node(name).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Local ||
-        r->second.type == nullptr || !p_.dependentType(r->second.type) || r->second.type->isReference())
+        r->second.type == nullptr || !p_.dependentType(r->second.type))
         return nullptr;
     for (std::uint32_t k = name.v; k-- > 1; ) {
         const auto dl = p_.declaredLocals_.find(k);
@@ -3845,9 +3845,22 @@ const Type *Templates::autoLocalType(syntax::NodeId name, const Substituted &s, 
     return nullptr;
 }
 
+// `for (auto x : r)`, `auto &`, `const auto &` over a dependent `r`: what `*it` gives where its ends are pointers (rangeEnds), else null.
+const Type *Templates::elementVarType(const Type *declared, syntax::NodeId range, const Substituted &s) {
+    RangeMade m;
+    if (!rangeEnds(range, s, &m).empty()) return nullptr;
+    const Type *elem = m.iter->pointee();
+    const Type *bare = elem->unqualified();
+    if (!(bare->isScalar() && !bare->isMemberPointer()) && !(bare->isStructOrUnion() && bare->isComplete())) return nullptr;
+    if (declared->isReference()) return p_.types_.referenceTo(declared->referent()->isConst() ? p_.types_.withConst(elem) : elem);
+    return declared->isConst() ? p_.types_.withConst(bare) : bare;
+}
+
 const Type *Templates::autoVarType(syntax::NodeId var, const Substituted &s, bool classBound) {
     const syntax::Tree &st = p_.syntaxTree_;
     const auto dt = p_.declaredTypes_.find(var.v);
+    const auto over = p_.rangeVars_.find(var.v);
+    if (over != p_.rangeVars_.end() && dt != p_.declaredTypes_.end()) return elementVarType(dt->second, syntax::NodeId(over->second), s);
     if (st.node(var).kind != syntax::Kind::Var || st.node(var).count != 1 || dt == p_.declaredTypes_.end() || p_.declaredLocals_.count(var.v) == 0 ||
         !p_.dependentType(dt->second) || dt->second->isReference())
         return nullptr;
@@ -3973,6 +3986,7 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
     if (to == nullptr && st.node(id).count == 2) to = arrayElement(st.child(id, 0), s);     // `items[0] = std::move(items[1])`
     if (from == nullptr && v.valid()) from = arrayElement(moved ? st.child(v, 1) : v, s);
     if (from == nullptr && v.valid()) from = autoLocalType(moved ? st.child(v, 1) : v, s, classBound);     // `*b = std::move(held)`
+    if (from != nullptr && from->isReference()) from = from->referent();
     const bool ownTo = to != nullptr;     // a bound class's lvalue, none the read fixed
     if (to == nullptr && st.node(id).count == 2) to = fixedLvalueClass(st.child(id, 0));     // [temp.nondep]: `blk.out = live`
     if (from == nullptr && v.valid() && !moved) from = fixedLvalueClass(v);
@@ -5848,6 +5862,7 @@ std::string Templates::rangeEnds(syntax::NodeId range, const Substituted &s, Ran
     if (c == nullptr && (p_.syntaxTree_.node(range).kind != syntax::Kind::Name || r == p_.resolutions_.end() || r->second.type == nullptr))
         return "a range-based 'for' over a dependent range other than a name or a bound class's member";
     if (c == nullptr) c = need(s, r->second.type).type;
+    if (c == nullptr || p_.dependentType(c)) c = autoLocalType(range, s, false);     // `for (auto &row : m) for (auto x : row)`
     if (c != nullptr && c->isReference()) c = c->referent();
     if (c == nullptr || p_.dependentType(c) || !c->unqualified()->isStructOrUnion() || !c->unqualified()->isComplete())
         return "a range-based 'for' over a dependent range the binding makes no complete class";
@@ -5884,7 +5899,8 @@ std::string Templates::rangesMade(syntax::NodeId body, const Substituted &s, Bou
         const std::string why = rangeEnds(range, s, &m);
         if (!why.empty()) return why;
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator v = p_.declaredTypes_.find(st.child(id, 1).v);
-        const Type *vt = v != p_.declaredTypes_.end() ? substitute(s, v->second).type : nullptr;
+        const Type *vt = p_.rangeVars_.count(st.child(id, 1).v) != 0 ? autoVarType(st.child(id, 1), s, false)
+                       : v != p_.declaredTypes_.end() ? substitute(s, v->second).type : nullptr;
         const Type *elem = m.iter->pointee();
         const bool bound = vt != nullptr && vt->isReference() && vt->referent()->unqualified() == elem->unqualified() &&
                            (vt->referent()->isConst() || !elem->isConst());
@@ -6479,6 +6495,7 @@ const Type *Templates::armUnder(syntax::NodeId arm, const Substituted &s, const 
         if (read == nullptr || !(r->second.what == R::Local || r->second.what == R::Global || r->second.what == R::Member ||
                                  r->second.what == R::StaticMember || r->second.what == R::Enumerator || r->second.what == R::This)) return nullptr;
         const Type *t = need(s, read).type;
+        if (r->second.what == R::Local && (t == nullptr || p_.dependentType(t)) && autoLocalType(arm, s, false) != nullptr) t = autoLocalType(arm, s, false);
         *lvalue = r->second.what != R::Enumerator && r->second.what != R::This;
         return t != nullptr && t->isReference() ? (*lvalue = true, t->referent()) : t;
     }
