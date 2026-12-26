@@ -3,14 +3,15 @@
 # read silently by a plain build until one program has one name too many (Lookup's functions, 2026-12-26).
 #
 #   tools/asan-sweep build                     src/ into $ASAN_DIR (obj-asan), resumable
-#   tools/asan-sweep run <arch> <mode> [set]   mode: default or subst; set: cases (default) or src (the compiler's own)
+#   tools/asan-sweep run <arch> <mode> [set]   set: cases (default), or src (the compiler's own src/parser and src/sema)
+#       mode: default, subst (-templates=subst), O2, or object (-c -O2, which is x86_64-windows's encoder)
 #   tools/asan-sweep report                    one line per distinct first frame in src/: count, kind, frame, one case
 #
 # **The vectors grow by one record until they hold 256** (libstdc++'s stl_vector.h, copied with _M_check_len changed),
-# so every push_back moves the table and a held reference is caught in a small case, not only at a power of two. A file
-# that is the same in both modes is not compiled twice. No report is suppressed. A run stops starting jobs after
-# $BUDGET seconds (1080) and the same command goes on from there; it says how many are left. JOBS (2) at once; one
-# compile is ended at $CAP seconds (300) and listed as unfinished. `report` exits 1 when there is any line.
+# so every push_back moves the table and a held reference is caught in a small case, not only at a power of two. A case
+# with no template and no header is left out of subst, which changes nothing in it. No report is suppressed. A run stops
+# starting jobs after $BUDGET seconds (1080) and the same command goes on from there; it says how many are left. JOBS (2)
+# at once; one compile is ended at $CAP seconds (300) and listed as unfinished. `report` exits 1 when there is any line.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT" || exit 2
@@ -29,13 +30,14 @@ case "${1:-}" in
     [ "$(date +%s)" -lt "$ASAN_END" ] || exit 0
     b=$(echo "$4" | tr / _); out=$D/log/$2.$3; log=$out/$b.log
     flags=""; f=${4%.cpp}.flags; [ -f "$f" ] && flags=$(cat "$f")
-    [ "$3" = subst ] && flags="$flags -templates=subst"
+    how=-S
+    case "$3" in subst) flags="$flags -templates=subst" ;; O2) flags="$flags -O2" ;; object) flags="$flags -O2" how=-c ;; esac
     [ "$2" = x86_64-windows ] && [ -f "${4%.cpp}.nomasm" ] && flags="$flags -masm=gnu"
     case "$4" in src/*) flags="$flags -I src -DCXX1_INCLUDE_DIR=\"x\" -DCXX1_CXX_INCLUDE_DIR=\"y\"" ;; esac
     ulimit -s unlimited 2>/dev/null
     ASAN_OPTIONS=detect_leaks=0:halt_on_error=0:handle_abort=1:detect_stack_use_after_return=0 \
         UBSAN_OPTIONS=print_stacktrace=1 \
-        timeout "$CAP" "$D/cxx3.exe" -nologo -arch "$2" $flags -S "$4" -o "$out/$b.s" > "$out/$b.part" 2>&1
+        timeout "$CAP" "$D/cxx3.exe" -nologo -arch "$2" $flags $how "$4" -o "$out/$b.s" > "$out/$b.part" 2>&1
     rc=$?; rm -f "${out:?}/$b.s"
     [ $rc -gt 1 ] && echo "asan-sweep: exit $rc" >> "$out/$b.part"
     mv "$out/$b.part" "$log" ;;
@@ -55,7 +57,7 @@ build)
     find src -name '*.cpp' | sort | xargs -P "$JOBS" -n 1 sh "$ROOT/tools/asan-sweep" --object || { echo "asan-sweep: did not build"; exit 1; }
     "$CXX" $ASAN_FLAGS -Wl,-rpath,"$D/lib" "$D"/o/*.o -o "$D/cxx3.exe" && echo "asan-sweep: built $D/cxx3.exe" ;;
 run)
-    arch=${2:?arch}; mode=${3:?default or subst}; set=${4:-cases}; out=$D/log/$arch.$mode; mkdir -p "$out"
+    arch=${2:?arch}; mode=${3:?default, subst, O2 or object}; set=${4:-cases}; out=$D/log/$arch.$mode; mkdir -p "$out"
     if [ "$set" = src ]; then find ${ASAN_SRC:-src/parser src/sema} -name '*.cpp' | sort > "$out/$set.list"
     else
         for c in tests/cases/*.cpp; do
@@ -72,15 +74,16 @@ run)
     echo "asan-sweep: $arch $mode $set: $((n - left)) of $n compiled, $left left" ;;
 report)
     [ -n "$(find "$D/log" -name '*.log' 2>/dev/null | head -1)" ] || { echo "asan-sweep: nothing has been run"; exit 2; }
-    find "$D/log" -name '*.log' | sort | xargs awk '
+    find "$D/log" -name '*.log' | sort | xargs grep -lE 'AddressSanitizer|runtime error: |^asan-sweep: exit' | xargs -r awk '
         function put(kind, frame) { k = kind " " frame; if (!(k in n)) { order[++m] = k; first[k] = FILENAME } if (last[k] != FILENAME) n[k]++; last[k] = FILENAME }
-        FNR == 1 { want = "" }
-        /ERROR: AddressSanitizer:/ { if (want != "") put(want, "(no frame in src/)"); want = $3; next }
-        /: runtime error: / { split($0, a, ": runtime error: "); if (a[1] ~ /^src\//) { put("ubsan", a[1] " " a[2]); want = "" } else want = "ubsan " a[2]; next }
+        function flush() { if (want != "") put(want, "(no frame in src/)"); want = "" }
+        FNR == 1 { here = FILENAME; FILENAME = before; flush(); FILENAME = here; before = here }
+        /ERROR: AddressSanitizer:/ { flush(); want = $3; next }
+        /: runtime error: / { flush(); split($0, a, ": runtime error: "); if (a[1] ~ /^src\//) { put("ubsan", a[1] " " a[2]); want = "" } else want = "ubsan " a[2]; next }
         want != "" && /^ *#[0-9]+ / && / src\// { sub(/^ *#[0-9]+ 0x[0-9a-f]+ in /, ""); put(want, $0); want = "" }
         /^asan-sweep: exit/ { put($0 == "asan-sweep: exit 124" ? "unfinished at the cap" : $0, "") }
-        END { for (i = 1; i <= m; i++) { f = first[order[i]]; sub(/.*\/log\//, "", f); printf "%6d  %s  [%s]\n", n[order[i]], order[i], f } }' > "$D/report.txt"
+        END { flush(); for (i = 1; i <= m; i++) { f = first[order[i]]; sub(/.*\/log\//, "", f); printf "%6d  %s  [%s]\n", n[order[i]], order[i], f } }' > "$D/report.txt"
     sort -rn "$D/report.txt"; echo "asan-sweep: $(wc -l < "$D/report.txt" | tr -d ' ') distinct, over $(find "$D/log" -name '*.log' | wc -l | tr -d ' ') compiles"
     [ ! -s "$D/report.txt" ] ;;
-*) sed -n '2,15p' "$0"; exit 2 ;;
+*) sed -n '2,17p' "$0"; exit 2 ;;
 esac
