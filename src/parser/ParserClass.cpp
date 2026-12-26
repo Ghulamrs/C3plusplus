@@ -2840,6 +2840,7 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     outer.swap(locals_);
     // `this` stays: [class.mem]/4 lets the initialiser name another member, read through the object.
     for (const Local &l : outer) if (l.name == "this") locals_.push_back(l);
+    if (locals_.empty()) locals_.push_back(Local("this", thisSlot, types_.pointerTo(type)));     // the constructor nobody wrote declares none
     const Type *outerClass = currentClass_;
     currentClass_ = type;
     struct RestoreClass {
