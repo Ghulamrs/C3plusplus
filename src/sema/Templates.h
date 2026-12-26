@@ -794,7 +794,8 @@ public:
     struct RangeMade { std::size_t begin = 0, end = 0; const Type *beginType = nullptr, *endType = nullptr, *iter = nullptr; };     // R5: rangeEnds'
     const Type *boundMemberRange(syntax::NodeId range, const Substituted &s) const;
     std::string rangeEnds(syntax::NodeId range, const Substituted &s, RangeMade *out);
-    struct Bound { syntax::NodeId read; Substituted s; std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
+    struct Bound { syntax::NodeId read; Substituted s; const Type *self = nullptr;     // cx-m87bv: the read's nested class a body is a member of
+                   std::map<std::uint32_t, std::size_t> calls, values; std::map<std::uint32_t, const Type *> members;
                    std::map<std::uint32_t, std::pair<std::string, const Type *> > assigns; bool folds = false, throws = false;
                    std::map<std::uint32_t, Deleted> deletes;     // deletes: `delete p` of a class, by its node
                    // cx-m87z: how an object of class type is initialised, by node - its constructor and class: an argument by value's
@@ -842,6 +843,7 @@ public:
     std::map<std::string, Substituted> coveredClass_;      // slice 3b, step 2: a covered class's binding, by its tag
     // While the function door asks a body's shape: its binding, and each id the id step made over it at first need (R1, m8r1k).
     struct Needing { const Substituted *s; std::vector<std::pair<const Type *, const Type *> > made; };
+    const Type *memberOwner(const Bound &b, const Type *owner, const std::string &spelled) const;     // `n` of a nested class's body: that class
     Needing *needing_ = nullptr;
     // Step 4: the read's held member bodies with each one's symbol, by start; a class's door reason, by tag.
     std::map<std::size_t, std::vector<std::pair<PendingBody, std::string> > > readBodies_;

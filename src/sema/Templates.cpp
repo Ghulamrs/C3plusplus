@@ -6851,7 +6851,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             // R5-e: one over the parameters (`T x(a)`, `Vec<T> out;`) is built by the constructor the binding chooses (ownedLocal, below).
             if (readElided) {
                 elided.push_back(id.v);
-            } else if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second))) {
+            } else if (by != nullptr && by->unqualified()->isStructOrUnion() && (overRead(v->second) || overRead(s, v->second) ||
+                       (n.kind == Kind::Var && v->second->unqualified()->isStructOrUnion() && by->unqualified() != v->second->unqualified()))) {     // cx-m87bv: a nested class's
                 const auto dl = p_.declaredLocals_.find(id.v);
                 const bool param = dl != p_.declaredLocals_.end() && dl->second.isParameter;
                 const std::string why = dl == p_.declaredLocals_.end() ? std::string("a declarator the read recorded no local for")
@@ -15773,6 +15774,8 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     needing_ = outerNeeding;
     made->read = read->second;
     made->s = s;
+    for (std::size_t q = 0; body.tag != cls.key && q < s.to.size(); q++)
+        if (s.to[q] != nullptr && s.from[q]->isStructOrUnion() && s.to[q]->isStructOrUnion() && s.to[q]->tag() == body.tag) made->self = s.from[q];
     std::vector<syntax::NodeId> requests;
     readReturns_ = p_.lookup_.functions_[body.which].returns;
     bodyReturns_ = readReturns_ != nullptr ? substitute(s, readReturns_).type : nullptr;
@@ -16178,6 +16181,15 @@ std::string Templates::localUnder(const std::string &binding, const std::string 
     if (!symbol.empty() && !binding.empty())
         for (const StaticRead &r : staticsMade(binding)) if (r.object.name == symbol) return r.object.symbol;
     return symbol;
+}
+
+// cx-m87bv: the owner of a read member the parser named none for: in a nested class's body that class, which stands before the
+// one around it in the binding; of `o.m`, where the class around it has no such member.
+const Type *Templates::memberOwner(const Bound &b, const Type *owner, const std::string &spelled) const {
+    if (owner != nullptr || b.self == nullptr || spelled.find("::") != std::string::npos) return owner;
+    const std::string name = spelled.substr(spelled.compare(0, 2, "->") == 0 ? 2 : spelled.compare(0, 1, ".") == 0 ? 1 : 0);
+    const bool around = name != spelled && !b.s.from.empty() && b.s.from.back()->isStructOrUnion() && b.s.from.back()->findMember(name) != nullptr;
+    return around || b.self->findMember(name) == nullptr ? owner : b.self;
 }
 
 // A data member of the read class, named `m`, `.m` or `->m`, at its offset in the class `s` puts in its place; else `offset`.

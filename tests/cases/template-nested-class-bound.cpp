@@ -3,7 +3,7 @@
 extern "C" int printf(const char *, ...);
 
 template <class T, int N> struct Grid {
-    struct Cell { T v[N + 1]; T last() const { return v[N]; } int room() const { return N + 1; } };
+    struct Cell { T v[N + 1]; T last() const { return v[N]; } int room() const { return (int)(sizeof(v) / sizeof(T)); } };
     struct Raw { unsigned char bytes[sizeof(T) * 2]; int at; };
     struct Deep {
         struct Pair { T v[N * 2][3]; int tail; };
