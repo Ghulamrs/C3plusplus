@@ -4308,7 +4308,7 @@ std::string Templates::valueCast(syntax::NodeId id, const Substituted &s, const 
     // `(void)T(a);`: the temporary's object made and left ([expr.static.cast]/6), its constructor asked at its own node
     if (to->isVoid() && v != nullptr && v->isStructOrUnion() && st.node(o).kind == syntax::Kind::Cast && p_.refCastTypes_.count(o.v) == 0) return std::string();
     if (pointer && recordsOperand(id, v, to) && !to->pointee()->unqualified()->isFunction()) return std::string();
-    if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0);
+    if (pointer) return pointerCast(v, to, t.compare(0, 12, "static_cast<") == 0, t.compare(0, 17, "reinterpret_cast<") == 0);
     // `(void)t`, t a local or a parameter of a class: a discarded lvalue ([expr.static.cast]/6), nothing read and nothing converted;
     // the C-style form and `static_cast<void>(t)`, which the read records void as written (Parser::staticCast).
     const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator local = p_.resolutions_.find(o.v);
@@ -4369,7 +4369,8 @@ std::string Templates::notConverted(syntax::NodeId id, const Substituted &s) {
 
 // R5-h: a cast to a pointer from a pointer, neither pointee a class or both one class - the same address, which the
 // lowering's convert makes; and a static_cast from a base to its class, which toBase steps back by the base's offset.
-std::string Templates::pointerCast(const Type *v, const Type *to, bool stat) const {
+// cx-m87bv: `again`, a reinterpret_cast, between classes apart too: the same address ([expr.reinterpret.cast]/7), no const taken off.
+std::string Templates::pointerCast(const Type *v, const Type *to, bool stat, bool again) const {
     if (v == nullptr || !v->isPointer())
         return "a cast to a pointer from what the typed tree does not type a pointer, which the replay converts";
     const Type *a = v->pointee()->unqualified(), *b = to->pointee()->unqualified();
@@ -4380,7 +4381,7 @@ std::string Templates::pointerCast(const Type *v, const Type *to, bool stat) con
         return std::string();
     }
     if (viaVirtual) return "a static_cast down from a virtual base, which the replay refuses";
-    if ((a->isStructOrUnion() || b->isStructOrUnion()) && a != b && !a->isVoid() && !b->isVoid())
+    if ((a->isStructOrUnion() || b->isStructOrUnion()) && a != b && !a->isVoid() && !b->isVoid() && !(again && (to->pointee()->isConst() || !v->pointee()->isConst())))
         return "a cast between pointers to classes apart, which the replay steps to a base or back";
     if (v->unqualified() == to->unqualified())
         return "a cast to its operand's own type, which the replay records as its operand";
