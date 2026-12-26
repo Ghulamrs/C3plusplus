@@ -686,6 +686,43 @@ void Parser::bindClassParams(const Type *cls, std::vector<Shadow> *undo) {
     }
 }
 
+// cx-m87cf: the default argument at `start`, read once as a pattern in its declaration's scope - class `cls`, or none - with nothing
+// of its frame kept; no node, and `why`, where it is left to each call.
+syntax::NodeId Parser::defaultArgumentRead(const Type *cls, std::size_t start, std::size_t *end, std::string *why) {
+    const Trial one(this);
+    at_ = start;
+    skipDefaultArgument();
+    *end = at_;
+    for (std::size_t k = start; k < *end && why->empty(); k++) {
+        const Token &t = tokens_[k];
+        if (t.kind == TokenKind::Str) *why = "a string";
+        else if (t.is("{") || t.is("[")) *why = "a braced list, a subscript or a lambda";
+        else if (t.is("<")) *why = "a template's arguments";
+        else if (t.is("new") || t.is("throw")) *why = "a new or a throw";
+    }
+    if (!why->empty()) return syntax::NodeId();
+    std::vector<FrameEvent> *const wasLog = frameLog_;
+    const bool wasLost = standInLost_;
+    const unsigned wasUse = valueUse_;
+    frameLog_ = nullptr;
+    const FunctionState outer = captureFunctionState();
+    clearFunctionState();
+    currentClass_ = cls;
+    at_ = start;
+    syntax::NodeId read;
+    try {
+        read = assign()->syntax();
+        if (!read.valid() || at_ != *end) *why = "a form the read has no node for";
+    } catch (const SubstitutionFailure &) {
+        *why = "the read refused it";
+    }
+    restoreFunctionState(outer);
+    frameLog_ = wasLog;
+    standInLost_ = wasLost;
+    valueUse_ = wasUse;
+    return why->empty() ? read : syntax::NodeId();
+}
+
 // **Each default is read again, here, at the call that left it out** -
 // [dcl.fct.default]/9 evaluates it afresh every time. The caller's locals are put
 // aside, the declaration's scope being what it is read in and not the call's.
@@ -726,13 +763,46 @@ void Parser::applyDefaults(Signature f, std::vector<ExprPtr> &args,
     }
     BoundParams bound(this);
     bindCalleeParams(f, &bound.undo);
-    if (f.fromTemplate) tmpl_.readsAgain("a function template's default argument, at a call");
-    else if (!f.owner.empty() && tmpl_.madeClass(lookup_.findTypedef(f.owner))) tmpl_.readsAgain("a made class's member's default argument, at a call");
+    std::string again = !f.fromTemplate && !f.owner.empty() && tmpl_.madeClass(lookup_.findTypedef(f.owner)) ? "a made class's member's default argument, at a call: "
+                      : f.fromTemplate ? "a function template's default argument, at a call: " : "";     // counted once a call
+    const bool ofTemplate = !again.empty();
     std::vector<syntax::NodeId> made;
     for (std::size_t i = args.size(); i < f.params.size(); i++) {
         if (i >= it->second.size() || it->second[i] == 0)
             src_.fail(pos, "'" + f.name + "' has no default for parameter " +
                            std::to_string(i + 1));
+        if (ofTemplate) {     // cx-m87cf: from the declaration's read, under the callee's binding
+            std::vector<sema::Templates::DefaultPart> value;
+            std::string why;
+            if (tmpl_.defaultFromRead(f, f.params[i], it->second[i], &value, &why)) {
+                for (const sema::Templates::DefaultPart &v : value) {     // its operands kept in `args`, an operator taking the last
+                    const syntax::NodeId last = v.op != 0 ? syn(args.back()) : v.literal;
+                    if (v.op != 0 && v.unary) {
+                        const Type *t = promote(args.back()->type());
+                        args.back() = note(typedAs(make_owned<Unary>('-', convert(std::move(args.back()), t)), t), syntax::Kind::Unary, "-", pos, {last});
+                    } else if (v.op != 0) {
+                        const std::size_t l = args.size() - 2;
+                        const syntax::NodeId left = syn(args[l]);
+                        const BinOp op = v.op == '+' ? BinOp::Add : v.op == '-' ? BinOp::Sub : v.op == '*' ? BinOp::Mul : v.op == '/' ? BinOp::Div : BinOp::Mod;
+                        args[l] = note(arithmetic(op, std::move(args[l]), std::move(args[l + 1]), pos), syntax::Kind::Binary, binOpSpelling(op), pos, {left, last});
+                        args.pop_back();
+                    } else if (literalTokens_.count(last.v) != 0) {
+                        const Token token = literalTokens_.find(last.v)->second.token;
+                        args.push_back(madeNumber(token));
+                    } else {     // `true`, `nullptr`, or a value under the callee's binding, a constant of its type as an enumerator is
+                        const std::string word = last.valid() ? syntaxTree_.text(last) : std::string("$default"), pending = pendingConstant_;
+                        const Type *t = !last.valid() ? v.type : types_.get(word == "nullptr" ? Kind::NullPtr : Kind::Bool);
+                        args.push_back(note(enumeratorValue(EnumConst{ word, last.valid() ? word == "true" : v.value, t }),
+                                            last.valid() ? syntax::Kind::WordLit : syntax::Kind::Name, word, pos));
+                        pendingConstant_ = pending;
+                    }
+                }
+                made.push_back(args.back()->syntax());
+                continue;
+            }
+            if (!again.empty()) tmpl_.readsAgain(again + why);
+            again.clear();
+        }
         at_ = it->second[i];
         // [dcl.fct.default]/1 takes a brace-or-equal-initializer: `= {}` and `= {1, 2}` copy-list-initialise
         // the parameter - a reference's referent through a temporary (M1 L3).

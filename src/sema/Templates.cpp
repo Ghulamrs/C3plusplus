@@ -9049,6 +9049,111 @@ bool Templates::implicitFromRead(std::size_t which, const Type *type) {
     return true;
 }
 
+// cx-m87cf: the default arguments of the class read as `readTag`, and of those nested in it, each in its complete class ([basic.scope.class]/1).
+void Templates::argumentsRead(const std::string &readTag, std::size_t from) {
+    for (std::size_t f = from; f < p_.lookup_.functions_.size(); f++) {
+        const std::string owner = p_.lookup_.functions_[f].owner;
+        if (p_.lookup_.functions_[f].fromTemplate || (owner != readTag && owner.compare(0, readTag.size() + 2, readTag + "::") != 0)) continue;
+        const std::map<std::string, std::vector<std::size_t> >::const_iterator d = p_.defaultArgs_.find(p_.lookup_.functions_[f].symbol);
+        const Type *const cls = p_.lookup_.findTypedef(owner);
+        if (d != p_.defaultArgs_.end() && cls != nullptr) argumentRead(cls, std::vector<std::size_t>(d->second));
+    }
+}
+
+void Templates::argumentRead(const Type *cls, const std::vector<std::size_t> &starts) {
+    for (const std::size_t at : starts) {
+        if (at == 0) continue;
+        std::string why;
+        const syntax::NodeId read = p_.defaultArgumentRead(cls, at, &argumentTo_[at], &why);
+        argumentRead_[at] = std::make_pair(read, why);
+    }
+}
+
+// cx-m87cf, [dcl.fct.default]/5 and [temp.inst]/12: parameter type `param`'s default at `at`, from its declaration's read under the
+// binding of `f`, where it is literals, integer constants and arithmetic on them; false, and `why`, leaves it to the tokens.
+bool Templates::defaultFromRead(const Signature &f, const Type *param, std::size_t at, std::vector<DefaultPart> *out, std::string *why) {
+    if (!substitute_) return false;
+    const std::map<std::size_t, std::pair<syntax::NodeId, std::string> >::const_iterator read = argumentRead_.find(at);
+    *why = read == argumentRead_.end() ? std::string("not read at its declaration") : read->second.second;
+    if (!why->empty()) return false;
+    const syntax::Tree &st = p_.syntaxTree_;
+    syntax::NodeId id = read->second.first;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const syntax::Kind kind = st.node(id).kind;
+    const Type *const to = param->isReference() ? param->referent()->unqualified() : param->unqualified();
+    const bool literal = kind == syntax::Kind::IntLit || kind == syntax::Kind::CharLit || kind == syntax::Kind::FloatLit || kind == syntax::Kind::WordLit;
+    if (!literal && !to->isArithmetic()) return *why = "for a parameter of no arithmetic type", false;
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (kind == syntax::Kind::Name && param->isReference() && (r == p_.resolutions_.end() || r->second.what != Parser::Resolved::Enumerator))
+        return *why = "a name bound by a reference", false;     // an object's: its own address
+    std::size_t of = specializations_.size();
+    for (std::size_t i = 0; i < specializations_.size(); i++) {     // the function's own, the class's, or the one its class is nested in
+        const Specialization &sp = specializations_[i];
+        if (f.fromTemplate ? !sp.isClass && sp.symbol == f.symbol
+                           : sp.isClass && (f.owner == sp.key || f.owner.compare(0, sp.key.size() + 2, sp.key + "::") == 0) &&
+                             (of == specializations_.size() || sp.key.size() > specializations_[of].key.size())) of = i;
+    }
+    if (of == specializations_.size()) return *why = "no specialization of its own", false;
+    const Specialization sp = specializations_[of];
+    const std::map<std::string, Substituted>::const_iterator covered = f.fromTemplate ? coveredClass_.end() : coveredClass_.find(sp.key);
+    if (!f.fromTemplate && covered == coveredClass_.end()) return *why = "its class not covered", false;
+    const Substituted s = f.fromTemplate ? dataBinding(sp) : coveredFor(sp, covered->second);
+    *why = defaultPart(id, f, sp, s, at, out);
+    return why->empty();
+}
+
+// Node `id` of a default's read put in `out` under `s`, its operands first; or why not. An operator but these, a cast and a call
+// are left to the call, whose code they are.
+std::string Templates::defaultPart(syntax::NodeId id, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at,
+                                   std::vector<DefaultPart> *out) {
+    const syntax::Tree &st = p_.syntaxTree_;
+    while (st.node(id).kind == syntax::Kind::Paren && st.node(id).count == 1) id = st.child(id, 0);
+    const syntax::Node n = st.node(id);
+    const std::string text = st.text(id);
+    DefaultPart part;
+    if (n.kind == syntax::Kind::IntLit || n.kind == syntax::Kind::CharLit || n.kind == syntax::Kind::FloatLit || n.kind == syntax::Kind::WordLit) {
+        part.literal = id;
+        out->push_back(part);
+        return std::string();
+    }
+    if ((n.kind == syntax::Kind::Binary && n.count == 2 && text.size() == 1 && std::string("+-*/%").find(text) != std::string::npos) ||
+        (n.kind == syntax::Kind::Unary && n.count == 1 && text == "-")) {
+        const std::string first = defaultPart(st.child(id, 0), f, sp, s, at, out);
+        const std::string second = first.empty() && n.count == 2 ? defaultPart(st.child(id, 1), f, sp, s, at, out) : first;
+        part.op = text[0], part.unary = n.count == 1;
+        out->push_back(part);
+        return second;
+    }
+    if (n.kind == syntax::Kind::Cast && n.count == 0) {     // `T()`, [dcl.init]/8: zero
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator t = p_.castTypes_.find(id.v);
+        const Type *const zero = t != p_.castTypes_.end() ? substitute(s, t->second).type : nullptr;
+        if (zero == nullptr || p_.dependentType(zero) || !zero->isInteger()) return "a `T()` of no integer type";
+        part.type = zero->unqualified();
+        out->push_back(part);
+        return std::string();
+    }
+    if (n.kind == syntax::Kind::Call) return "a call, or a temporary";
+    if (n.kind == syntax::Kind::Cast) return "a cast";
+    if (n.kind != syntax::Kind::Name && n.kind != syntax::Kind::Sizeof) return std::string("a form of another kind: ") + syntax::kindName(n.kind);
+    const std::unordered_map<std::uint32_t, Parser::Resolved>::const_iterator r = p_.resolutions_.find(id.v);
+    if (n.kind == syntax::Kind::Name && r != p_.resolutions_.end() && r->second.what != Parser::Resolved::Enumerator &&
+        r->second.what != Parser::Resolved::StaticMember && r->second.what != Parser::Resolved::Value) return "a name of no constant";
+    std::map<std::string, long long> named;
+    for (std::size_t q = 0; q < sp.params.size() && q < sp.values.size(); q++)
+        if (sp.params[q].type != nullptr) named[sp.params[q].name] = sp.values[q];
+    std::map<std::string, std::size_t> whys;
+    whys.swap(staticWhy_);
+    const Type *const owner = f.owner.empty() ? nullptr : p_.lookup_.findTypedef(f.owner);
+    const Type *typed = nullptr;
+    const bool ok = staticFolded(id, owner, s, sp.params, named, f.owner + "::", &part.value, at, nullptr, nullptr, &typed);
+    whys.swap(staticWhy_);
+    if (!ok) return "no constant: " + (whys.empty() ? std::string("unsaid") : whys.begin()->first);
+    if (typed == nullptr || p_.dependentType(typed) || !typed->isInteger()) return "a value of no integer type";
+    part.type = typed->unqualified();
+    out->push_back(part);
+    return std::string();
+}
+
 // Where plainBases_ keeps a class template's bases, or those of its partial specialization at that place (Specialization::partial).
 static std::string basesKey(const std::string &name, int partial) { return partial < 0 ? name : name + "/" + std::to_string(partial); }
 
@@ -9348,6 +9453,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     if (b < heldBodies) tallyRead(door, from, refused, true, bodies[b].start + readShift_);
                     else implicitKept(bodies[b], from, refused);
                 }
+                if (door != ReadOutOfLine && substitute_ && outermost && arity_ == nullptr && readShift_ == 0) argumentsRead(readTag, layer.sizes.functions);
                 if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, (substitute_ || checkBodies_) && outermost && arity_ == nullptr);
                 tallied = door != ReadOutOfLine || ownTally;
             }
@@ -14277,6 +14383,12 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         --i;
         return i->first > start && t < i->second;
     };
+    const auto inDefault = [&](std::size_t t) {     // cx-m87cf: a default argument, `int a = N`, read by argumentsRead and bound at each call
+        std::map<std::size_t, std::size_t>::const_iterator i = argumentTo_.upper_bound(t);
+        if (i == argumentTo_.begin()) return false;
+        --i;
+        return i->first > start && t < i->second;
+    };
     // Slice 3n: in a class of no member function an enumerator over a parameter is read under the binding, and nothing reads the read's;
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
@@ -14318,7 +14430,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (inEnum(t)) continue;
         for (std::size_t q = 0; q < params.size() && ident; q++)
             if (params[q].type != nullptr && !params[q].name.empty() && k->text == params[q].name &&
-                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) && !inInit(t) &&
+                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) && !inInit(t) && !inDefault(t) &&
                 !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)) && !(depth > 1 && inNested(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
@@ -14958,7 +15070,7 @@ bool Templates::staticFolded(syntax::NodeId init, const Type *owner, const Subst
         const bool member = res != p_.resolutions_.end() && res->second.what == Parser::Resolved::StaticMember;     // unmarked: `size * 2`
         const bool marked = (n.marks & (syntax::ValueDependent | syntax::TypeDependent | syntax::DependentName | syntax::Unfound)) != 0;
         if (!sizeOf && !(n.kind == syntax::Kind::Name && member) && (!marked || (through && n.count != 0))) continue;
-        const Type::StaticMember *own = n.kind == syntax::Kind::Name ? owner->findStaticMember(text) : nullptr;
+        const Type::StaticMember *own = n.kind == syntax::Kind::Name && owner != nullptr ? owner->findStaticMember(text) : nullptr;
         if (own != nullptr && own->folded) {     // one of the class's own, declared before this one in the walk's order
             under.values[id.v] = static_cast<std::size_t>(own->value + 2147483648LL);
             continue;
