@@ -1,0 +1,6 @@
+amounts 19 29 41 63 blend 20
+sum past the limit: 1304
+product past the limit: -2000
+blend past the limit: -5000
+grid past the limit: 1200
+LEDGER balanced=1 live=0 double=0 phantom=0 over=0 lost=0

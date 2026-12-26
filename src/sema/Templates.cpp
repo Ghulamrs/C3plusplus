@@ -4247,7 +4247,8 @@ std::string Templates::operatorChosen(const std::string &name, const Type *l, co
     *member = choice == OperatorChoice::Member;
     bool exact = f.params.size() == (*member ? 1u : 2u) && !f.variadic && !f.deleted && (requested || !f.fromTemplate) &&
                  (f.returns->isVoid() || f.returns->isScalar() ||
-                  ((classResult || (requested && !*member)) && f.returns->isStructOrUnion() && !f.returns->hasDestructor() && !f.returns->nonTrivialCopy()) ||     // its slot layFrame's 'O'
+                  ((classResult || (requested && !*member)) && f.returns->isStructOrUnion() && f.returns->isComplete() &&     // its slot layFrame's 'O'
+                   (classResult || (!f.returns->hasDestructor() && !f.returns->nonTrivialCopy()))) ||     // cx-m87bs: destroyed at the full end
                   (selfRef && *member && f.returns->isReference() && !f.returns->isRValueReference() && f.returns->referent()->unqualified() == l->unqualified()));
     for (std::size_t q = 0; exact && q < f.params.size(); q++) {
         const Type *o = *member ? r : q == 0 ? l : r;
@@ -9706,6 +9707,7 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 if (!p_.target_.microsoftNames()) bound.push_back(p_.types_.pointerTo(p_.types_.get(Kind::Char)));
             } else if (b == nullptr || c == b->calls.end() || !p_.lookup_.functions_[c->second].returns->isStructOrUnion()) continue;
             else r.type = p_.lookup_.functions_[c->second].returns->unqualified();
+            if (pair == nullptr && p_.destructorOf(r.type) != nullptr) tempPending.back() = true;     // cx-m87bs: its full expression's 'Y' owes the pad
             r.kind = 'a', r.serial = 0, castOf = nullptr;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
