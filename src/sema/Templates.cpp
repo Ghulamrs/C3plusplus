@@ -10581,6 +10581,7 @@ std::string Templates::shellApart(const Function &g, const Function &f) const {
             a[q].staticName != b[q].staticName) return "a local";
         if (a[q].scope != b[q].scope) return "a local's block";
         if (a[q].align != b[q].align || a[q].declared != b[q].declared) return "a local's alignment or declared type";
+        if (!a[q].staticName.empty() && a[q].serial == b[q].serial) continue;     // a static one is its symbol, held equal above
         if (!serials.insert(std::make_pair(b[q].serial, a[q].serial)).second || !back.insert(std::make_pair(a[q].serial, b[q].serial)).second)
             return "a local's serial, not one for one with the replay's";
     }
