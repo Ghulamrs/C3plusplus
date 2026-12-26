@@ -2139,7 +2139,7 @@ std::string Templates::dependentCall(syntax::NodeId call, const Substituted &s, 
     if (set.empty()) return adlOnlyCall(call, s, calls, chosen);
     std::vector<const Type *> given;
     std::vector<const Type *> argTypes;     // each typed as a call's argument; a pointer to a fundamental type has no namespace either
-    const std::string typed = callArgTypes(call, s, &calls, &argTypes);
+    const std::string typed = callArgTypes(call, s, &calls, &argTypes, 1, false, nullptr, false, true);
     if (!typed.empty()) return "a dependent-name call over an argument the instantiation does not type here: " + typed;
     bool searched = false;     // `lfBuilt(this, "C")`: a pointer to a class, whose namespaces ADL searches (asked below)
     for (const Type *&a : argTypes) {
@@ -2264,10 +2264,27 @@ bool Templates::ownedResult(syntax::NodeId a, const Type *t, const std::map<std:
            t->isComplete() && t->unqualified()->kind() != Kind::Union && (t->hasDestructor() || t->nonTrivialCopy()) && !t->polymorphic() && !t->hasVirtualBase();
 }
 
+// cx-m87ce: `X::plain` as an argument, X a class the binding makes: its public static object of a scalar or its folded constant,
+// which the body's walk holds where it is evaluated (staticsHeld_, enumeratorsHeld_); an enumerator and any other form are null.
+const Type::StaticMember *Templates::scopedStatic(syntax::NodeId a, const Substituted &s) {
+    const std::unordered_map<std::uint32_t, std::pair<const Type *, std::string> >::const_iterator scope =
+        p_.syntaxTree_.node(a).kind == syntax::Kind::Name && p_.resolutions_.count(a.v) == 0 ? p_.scopedStatics_.find(a.v) : p_.scopedStatics_.end();
+    if (scope == p_.scopedStatics_.end() || scope->second.first == nullptr || staticsHeld_ == nullptr || enumeratorsHeld_ == nullptr) return nullptr;
+    const Type *in = need(s, scope->second.first).type;
+    if (in == nullptr || p_.dependentType(in) || !in->unqualified()->isStructOrUnion()) return nullptr;
+    if (p_.lookup_.enumInClass(in->unqualified(), scope->second.second) != nullptr) return nullptr;
+    const Type::StaticMember *sm = in->unqualified()->findStaticMember(scope->second.second);
+    if (sm == nullptr || sm->access != Access::Public || sm->type == nullptr || sm->isThreadLocal || sm->isVolatile || sm->type->isReference()) return nullptr;
+    const Type *u = sm->type->unqualified();
+    if (u->isEnumeration()) return nullptr;
+    return sm->folded ? (u->isInteger() ? sm : nullptr) : !sm->type->isConst() && u->isScalar() ? sm : nullptr;
+}
+
 // A call's arguments as deductionArgType gives them, typed under the binding: an lvalue as a reference to its type, a prvalue
 // as its type - a local by its record, any other form the typed tree's (Typer::typeUnder); else why not.
 std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
-                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries, std::vector<std::size_t> *xvalues, bool results) {
+                                    std::vector<const Type *> *argTypes, std::uint32_t first, bool temporaries, std::vector<std::size_t> *xvalues, bool results,
+                                    bool scoped) {
     const syntax::Tree &st = p_.syntaxTree_;
     for (std::uint32_t c = first; c < st.node(call).count; c++) {
         const syntax::NodeId a = st.child(call, c);
@@ -2352,6 +2369,7 @@ std::string Templates::callArgTypes(syntax::NodeId call, const Substituted &s, c
             under.s = s;
             if (overChosen) under.calls = *calls;
             if (arrowsHeld_ != nullptr) under.arrows = *arrowsHeld_;     // `pad->second * k`: the body's operator-> its walk chose
+            if (scoped && scopedStatic(a, s) != nullptr) under.statics[a.v] = *scopedStatic(a, s);     // an lvalue of its declared type
             const ValueCategory is = categoryUnder(p_, bound_, a, under, &t);
             if (is != ValueCategory::Lvalue && is != ValueCategory::Prvalue)     // an xvalue, or what the typed tree does not say: replayed
                 return std::string("a call a function template may answer over an argument whose value category the read does not decide here: a ") +
