@@ -10,13 +10,26 @@
 // **Whether the operand ahead mentions a parameter of the pattern being read**, scanning to the
 // first `,` `>` `>>` (with `angle`) or unbalanced `)` at depth 0: clang's "instantiation-dependent".
 bool Parser::dependentAhead(bool angle) const {
+    std::size_t lists = 0;     // the template argument lists open here: the ',' of `Same<int, U>::value` ends no argument around it
+    std::string named;
     for (std::size_t k = 0, depth = 0; peekAt(k).kind != TokenKind::End; k++) {
         const Token &t = peekAt(k);
+        if (angle && depth == 0 && t.is("<") && (lists > 0 || findTemplate(named) != tmpl_.templates_.end() || isClassTemplate(named))) {
+            lists++;
+            named.clear();
+            continue;
+        }
+        if (depth == 0 && ((lists > 0 && t.is(">")) || (lists > 1 && t.is(">>")))) {
+            lists -= t.is(">") ? 1 : 2;
+            continue;
+        }
+        if (t.kind == TokenKind::Ident) named = k > 1 && !named.empty() ? named + "::" + t.text : t.text;
+        else if (!t.is("::")) named.clear();
         if (t.is("(") || t.is("[") || t.is("{")) depth++;
         else if (t.is(")") || t.is("]") || t.is("}")) {
             if (depth == 0) return false;
             depth--;
-        } else if (depth == 0 && (t.is(";") || (angle && (t.is(",") || t.is(">") || t.is(">>")))))
+        } else if (depth == 0 && (t.is(";") || (lists == 1 && t.is(">>")) || (angle && lists == 0 && (t.is(",") || t.is(">") || t.is(">>")))))
             return false;
         else if (t.kind == TokenKind::Ident) {
             if (k > 0 && (peekAt(k - 1).is(".") || peekAt(k - 1).is("->"))) continue;
