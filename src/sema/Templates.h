@@ -398,7 +398,6 @@ public:
     bool readAggregate(syntax::NodeId call, const Type *cls, const Type *made);
     bool listConstructed(const Type *cls) const;
     bool plainUnder(const Substituted &s, const Member &m) const;
-    std::string functionLocals(syntax::NodeId body, const std::string &symbol, std::size_t at, Substituted *s);
     std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
                                  std::vector<PendingBody> *closures);
     bool patternArgs(const Substituted &s, std::vector<TemplateArg> *args, std::size_t pos) const;     // a member template's own, renumbered
@@ -557,6 +556,7 @@ public:
                              const Type *obj, const std::string &name, std::size_t *chosen, const Type **full, bool copies = false);     // boundMemberCall's ranking
     std::string functorCall(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             std::size_t *chosen, const Type **full);     // why `m(x)` of a bound class object replays, or empty
+    const Type *functorObject(syntax::NodeId callee, const Substituted &s) const;
     bool functorCallee(syntax::NodeId callee, const Substituted &s) const;     // a data member or local of a class under the binding
     const Type *resultClass(syntax::NodeId member, syntax::NodeId inner, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                             const std::map<std::uint32_t, const Type *> &members, bool *temporary, bool through = true) const;     // `f().m`'s class (R5-c step 25)
@@ -863,6 +863,11 @@ public:
                    std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a value's declared type other than int
                    std::map<std::string, std::size_t> ownPacks;     // a member template's own value packs, by name: Typer::boundCount's lengths
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
+    std::string functionLocals(syntax::NodeId body, const Specialization &sp, std::size_t at, Substituted *s, Bound *made);
+    std::string closuresShaped(const Specialization &cls, const Substituted &s, Bound *made);
+    std::string closuresMade(const std::string &body);
+    const Type *closureReturns(std::size_t start, const Type *f, const Substituted &s);
+    bool staticAround(syntax::NodeId body) const;
     void scopedUnder(syntax::NodeId e, const Substituted &s, Bound *under);     // cx-m87cg: each `X::plain` of `e` (scopedStatic), and an enumerator
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made, std::size_t open);     // open: the body's `{`
     syntax::NodeId namedReturn(syntax::NodeId body, syntax::NodeId name, const Type *cls, const Bound &made, std::size_t open) const;

@@ -757,6 +757,7 @@ private:
     std::pair<std::uint32_t, long long> pendingBlock_;     // `S::a`'s own `init` and `past`, of the enumerator last read
     // cx-m87u: while a block declaration's declarator is read, its bounds are kept as expressions; and every array type so made.
     bool boundsHere_ = false;
+    bool sizedHere_ = false;     // cx-m87cl: and in a body's `sizeof(char[E + 2])`, E a local constant of the body's
     std::vector<const Type *> blockBounds_;
     // cx-m87m: a read's `B::k`, k a value-dependent enumerator, by the name's node: k's whole name, "-" for a local enumeration's.
     std::unordered_map<std::uint32_t, std::string> qualifiedConstants_;
@@ -1893,7 +1894,7 @@ private:
     std::map<std::string, std::pair<std::size_t, std::size_t> > closureTokens_;
     // A read's closure, kept by its tag for a made body's own: its `[`, its call operator's first token,
     // type and constness.
-    struct ClosureRead { std::size_t at = 0, start = 0, pos = 0; const Type *call = nullptr; bool constThis = true; };
+    struct ClosureRead { std::size_t at = 0, start = 0, pos = 0; const Type *call = nullptr; bool constThis = true, deduced = false; };
     std::map<std::string, ClosureRead> closureRead_;
     std::map<std::string, std::vector<PendingBody> > conversionsHeld_;     // a made captureless closure's captureFreeConversion bodies, by tag
     std::vector<PendingBody> takeConversion(const std::string &tag);

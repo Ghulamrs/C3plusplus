@@ -1569,7 +1569,9 @@ const Type *Parser::deduceAuto(const Type *declared, const std::string &name,
         Discarded held(this);
         ExprPtr init = assign();
         from = tmpl_.deductionArgType(*init);
-        if (patternBody_ && namesUnnamedEnum(resume)) standInLost_ = true;     // the read's int, another integer under a binding
+        // the read's int, another integer under a binding; a closure's type is its own whatever its body names
+        const bool closure = from != nullptr && from->isStructOrUnion() && closureConstants_.count(from->tag()) != 0;
+        if (patternBody_ && !closure && namesUnnamedEnum(resume)) standInLost_ = true;
     }
     at_ = resume;
 

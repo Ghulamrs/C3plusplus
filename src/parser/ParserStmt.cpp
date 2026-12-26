@@ -629,6 +629,7 @@ Kept Parser::declarationBody() {
         locals_[mine].valueDependent = hasInit && locals_[mine].isConst && valueDependentRead(syn(in.value));
         const syntax::NodeId given = in.isList && in.items.size() == 1 ? syn(in.items[0].value) : syn(in.value);     // `const int k{sizeof(T)};` too
         locals_[mine].waits = hasInit && locals_[mine].isConst && valueWaits(given);
+        if (patternBody_ && hasInit && locals_[mine].isConst && (locals_[mine].waits || foldedInRead(given))) locals_[mine].init = given.v;
         // An initialiser to skip, or a destructor that would run on what was
         // never built: either makes this a declaration no jump may land past.
         locals_[mine].guardsJump = hasInit || destructorOf(d.type) != nullptr;
