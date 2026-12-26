@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 emits the C1 and D1 forms of inline constructors and destructors beside the C2 and D2, where clang emits those it calls: the difference implicit-move.nonames records; 11 names, `_ZN6ColourC1Eiii` ...; no clang name missing (cx-m87bx, cxx3 on Linux beside clang on the Mac, 2026-12-26)

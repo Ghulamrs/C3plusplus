@@ -1,0 +1,1 @@
+x86_64-linux  cxx1 guards `static T v = x;` of first<int> and first<double> with the abort region of its guard, where clang drops one nothing in it can throw from and names no personality routine, as destructor-jump.nonames: pruning, not a name; 1 name, `DW.ref.__gxx_personality_v0`; no clang name missing (cx-m87bx, cxx3 on Linux beside clang on the Mac, 2026-12-26)
