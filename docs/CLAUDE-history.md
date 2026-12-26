@@ -15720,3 +15720,13 @@ and the case prints that nothing was built. `void()` is a value of no type, `T :
 parameters of one name in one list are refused in a declaration too. In a made body `T(a, b);`, `(void)T(a);` and `T(a), T(b);`
 build their temporaries from the read. An unnamed member enumeration that is another integer under a binding (`enum { Most = N }`)
 gives each name of a made body that integer; under a call's argument, a `sizeof` or a cast to the read's int the body still replays.
+
+## The compiler under AddressSanitizer over the suite: tools/asan-sweep, 2026-12-26
+
+`tools/asan-sweep` builds src/ with g++'s ASan and UBSan and compiles every case. Its libstdc++ `std::vector` grows by one record
+until it holds 256, so a reference held into a table is caught at the next push_back, not only where a power of two falls. At
+567fdf89: x86_64-linux default 2,200 of 2,200, `-O2` 2,200 of 2,200, `-templates=subst` 1,402 of 1,402 (the cases with a template
+or a header), x86_64-windows subst 119 of 1,379: no report. **It fails when it should**: `reserve(block)` taken out of
+SignatureTable.cpp, so the functions' records move again, gives heap-use-after-free in Overload::resolveOverload (Overload.cpp:862),
+in converting-constructor-table-grows alone of the first 226 cases. Not run: the rest of x86_64-windows, tms6747, and the compiler's
+own sources: Parser.cpp and ParserClass.cpp were stopped after about two and a half minutes each under subst, unfinished.
