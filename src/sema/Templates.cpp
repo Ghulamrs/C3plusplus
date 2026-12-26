@@ -9154,7 +9154,7 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     }
                 }
                 // Each held member body is a read of its own: one refused leaves the others read.
-                const std::size_t written = bodies.size();
+                const std::size_t heldBodies = bodies.size();
                 if (door != ReadOutOfLine && substitute_ && outermost && arity_ == nullptr && readShift_ == 0) implicitBodies(readTag, decl.name, &bodies);
                 for (std::size_t b = 0; door != ReadOutOfLine && b < bodies.size(); b++) {
                     const std::size_t from = p_.syntaxTree_.size();
@@ -9174,12 +9174,12 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                         if (substitute_ && outermost && pattern.functions.size() > fnsHad) keepRead(bodies[b].start + readShift_, writtenLast(pattern.functions));
                     } catch (const SubstitutionFailure &f) {
                         refused = f.why;
-                        if (f.lookup && !raise.lookup && b < written) raise = f;
+                        if (f.lookup && !raise.lookup && b < heldBodies) raise = f;
                     }
                     p_.current_ = &pattern;
                     if (outermost && door != ReadOutOfLine) valueUses_[bodies[b].start + readShift_] = p_.valueUse_;     // coveredFor's, memberShape's
                     if (readShift_ != 0) readFrames_[bodies[b].start + readShift_].swap(shifted[bodies[b].start]);
-                    if (b < written) tallyRead(door, from, refused, true, bodies[b].start + readShift_);
+                    if (b < heldBodies) tallyRead(door, from, refused, true, bodies[b].start + readShift_);
                     else implicitKept(bodies[b], from, refused);
                 }
                 if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, (substitute_ || checkBodies_) && outermost && arity_ == nullptr);
