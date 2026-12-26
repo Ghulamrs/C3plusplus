@@ -1,5 +1,5 @@
-// [temp.deduct]/8 on member templates: two overloads whose return types are enable_if's opposite halves. The half a call does not take
-// is refused ("'enable_if<0,int>' has no member type called 'type'") where a free function template's is dropped.
+// [temp.deduct]/8 on member templates: two overloads whose return types are enable_if's opposite halves, and the half a call does not
+// take is dropped from the set, as a free function template's is.
 #include <cstdio>
 template <bool B, class T = void> struct enable_if {};
 template <class T> struct enable_if<true, T> { typedef T type; };
