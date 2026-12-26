@@ -7344,7 +7344,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                                     (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
                 // cx-m87bv: a member's own initialiser is this constructor's entry in the read too; a braced one may narrow under the binding
                 const std::map<std::string, std::size_t>::const_iterator own = m != nullptr ? p_.memberInit_.find(initClass->tag() + "::" + m->name) : p_.memberInit_.end();
-                const bool braces = own != p_.memberInit_.end() && p_.tokens_[own->second].is("{");
+                const bool braces = own != p_.memberInit_.end() && p_.memberInitBraced_.count(own->second) != 0;
                 if (baseEntry) continue;
                 if (scalar && !braces && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (braces ? ", a member's own initialiser in braces" : "");
@@ -14419,12 +14419,10 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     type->setDeclaredClass(enclosing != nullptr ? read->declaredClass() : partial ? partialClassKey(decl, start) : decl.classKey);
     type->setBeingDefined();
     const std::string &readTag = readMembers_.at(start).first;
-    bool overParam = false;
     for (const Member &m : read->members()) {     // slice 3q: its initialiser's tokens, read where the replay records them
         const std::map<std::string, std::size_t>::const_iterator init = p_.memberInit_.find(readTag + "::" + m.name);
         if (init != p_.memberInit_.end()) p_.memberInit_[tag + "::" + m.name] = init->second;
         if (p_.memberInitCopy_.count(readTag + "::" + m.name) != 0) p_.memberInitCopy_.insert(tag + "::" + m.name);
-        overParam = overParam || p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0;
     }
     Parser::BasesLaid laidBases;
     for (const Type::BaseSpec &b : basesUnder(read, s, &laidBases, tag)) type->addBase(b.type, b.offset, b.access, b.isVirtual, b.direct, b.written);
@@ -14459,8 +14457,6 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     p_.classStack_.pop_back();
     // The class's name, where its implicit members stand for -g, as the replay's; a nested class's is `pos` already.
     const std::size_t named = partial ? start : start + 1;     // a partial specialization's stand at its `{`
-    Parser::BoundParams names(&p_);     // cx-m87bv: `T t = T(kEq);`, read by its implicit constructor under the class's binding
-    if (overParam && enclosing == nullptr) bindTemplateParameters(params, binding, values, s.packs.size() == params.size() ? s.packs : Packs(params.size()), &names.undo);
     const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && named < p_.tokens_.size() ? p_.tokens_[named].pos : pos);
     p_.namespaceStack_ = outerStack;
     p_.heldForSpecialization_.clear();
