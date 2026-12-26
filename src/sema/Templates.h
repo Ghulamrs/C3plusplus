@@ -699,6 +699,7 @@ public:
                              std::vector<const Type *> *argTypes, std::uint32_t first = 1, bool temporaries = false,
                              std::vector<std::size_t> *xvalues = nullptr, bool results = false, bool scoped = false);     // `xvalues`: a class's `std::move(v)`, by its index
     const Type::StaticMember *scopedStatic(syntax::NodeId a, const Substituted &s);     // cx-m87ce: `X::plain`, X a bound class
+    bool staticElements(const Type *t) const;     // cx-m87cg: an array of scalars not const
     bool ownedResult(syntax::NodeId a, const Type *t, const std::map<std::uint32_t, std::size_t> &calls) const;     // cx-m87bv: `o.substr(p, n)`'s
     std::string chosenReturn(syntax::NodeId a, const std::map<std::uint32_t, std::size_t> *calls, const Type **t);     // a passed call's
     std::string conditionalArgument(syntax::NodeId a, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
@@ -843,6 +844,7 @@ public:
                    std::map<std::uint32_t, const Type *> valueTypes;     // valueShape's `types`: a value's declared type other than int
                    std::map<std::string, std::size_t> ownPacks;     // a member template's own value packs, by name: Typer::boundCount's lengths
                    std::vector<PendingBody> closures; };     // each lambda's call operator, made before the body (madeMember)
+    void scopedUnder(syntax::NodeId e, const Substituted &s, Bound *under);     // cx-m87cg: each `X::plain` of `e` (scopedStatic), and an enumerator
     std::string inPlaceReturns(syntax::NodeId body, const Substituted &s, Bound *made, std::size_t open);     // open: the body's `{`
     syntax::NodeId namedReturn(syntax::NodeId body, syntax::NodeId name, const Type *cls, const Bound &made, std::size_t open) const;
     std::size_t bodyBrace(std::size_t start) const;     // the `{` (or `;`) after a function's parameters, where nrvoNamed reads from
