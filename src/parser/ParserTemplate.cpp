@@ -1394,6 +1394,7 @@ Parser::instantiate(const TemplateDecl &decl,
             throw SubstitutionFailure("a call with a dependent argument, which would instantiate its callee");
 
     std::string name;     // 4e: `formed` stands for the read, with what it leaves - the pattern's defaults (if any) and bare `noexcept`
+    if (formed == nullptr) tmpl_.readsAgain("a function template's signature, formed from its tokens");
     const Type *fn = formed != nullptr ? formed : readTemplateDeclaration(decl, binding, values, &name, nullptr, &packs);
     if (formed != nullptr) { if (!decl.patternDefaults.empty()) pendingDefaults_ = decl.patternDefaults; patternNoexcept_ = decl.patternNoexcept; }
     if (formed != nullptr) tmpl_.writtenFormed(decl, formed, binding);

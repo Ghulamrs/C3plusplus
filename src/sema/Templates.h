@@ -246,6 +246,12 @@ public:
     mutable std::map<std::string, long> reentries_;
     mutable std::map<std::size_t, std::set<std::string> > reenteredAt_;
     void reentered(const char *what, bool standIn = false, std::size_t site = static_cast<std::size_t>(-1)) const;
+    // cx-m87bz: the classes made from their read, nested ones too, and each time the parser is sent back into a template's tokens
+    // for a part of one (or of a function template's specialization), by why: a count of its own, no part of falling back.
+    std::set<std::string> fromReadTags_;
+    mutable std::map<std::string, long> readAgain_;
+    bool madeClass(const Type *cls) const;
+    void readsAgain(const std::string &why) const;
     // **-check=templates** (M8.1): each body a door replays after node `mark`, held against the first read; the read itself is always made.
     bool checkBodies_ = false;
     void holdBodies(std::size_t mark);
@@ -1008,6 +1014,18 @@ public:
     long long constantOf(const Bound *b, syntax::NodeId id, bool *has) const;
     bool madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member = nullptr,
                            const std::vector<std::string> *guards = nullptr);
+    // cx-m87bz: a class's implicit constructor, its member initialisers read as a written `C() {}`'s, by the first one's token.
+    std::map<std::size_t, std::size_t> implicitRead_;       // where that read's body is kept
+    std::map<std::size_t, std::string> implicitUnread_;     // and why there is none
+    std::set<std::string> implicitMade_;                    // by symbol: its initialisers from the read, for the Typer
+    std::map<std::string, long> implicitWhy_;               // why an implicit constructor's go back to the tokens
+    bool implicitShape_ = false;                            // memberShape's, of one: its bases are Classes' to build
+    std::size_t firstInit(const std::string &tag) const;
+    bool scalarList(syntax::NodeId init, const Type *t) const;     // `{1, 2}` over an array of numbers that holds them
+    void implicitBodies(const std::string &readTag, const std::string &name, std::vector<PendingBody> *bodies);
+    void implicitKept(const PendingBody &body, std::size_t mark, const std::string &refused);
+    bool implicitFromRead(std::size_t which, const Type *type);
+    void defaultsNoted(const std::string &symbol, std::size_t readAt);     // each temporary's defaults, for the lowering's construct
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol
     bool madeMember(const PendingBody &body);           // in replayInlineBodies, in place of its topLevel: false replays it
     std::string foldsHeld(const std::string &symbol, std::vector<std::string> *held = nullptr) const;     // why a fold makes a held body ahead

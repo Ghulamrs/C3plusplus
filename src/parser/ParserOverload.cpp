@@ -726,6 +726,8 @@ void Parser::applyDefaults(Signature f, std::vector<ExprPtr> &args,
     }
     BoundParams bound(this);
     bindCalleeParams(f, &bound.undo);
+    if (f.fromTemplate) tmpl_.readsAgain("a function template's default argument, at a call");
+    else if (!f.owner.empty() && tmpl_.madeClass(lookup_.findTypedef(f.owner))) tmpl_.readsAgain("a made class's member's default argument, at a call");
     std::vector<syntax::NodeId> made;
     for (std::size_t i = args.size(); i < f.params.size(); i++) {
         if (i >= it->second.size() || it->second[i] == 0)

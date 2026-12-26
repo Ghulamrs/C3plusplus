@@ -544,6 +544,8 @@ suite)
         reasons=$(cat "$OUT/suite-$arch"/*.census | tr -d '\r' |
                   sed -n 's/^-check=templates falling back ([0-9]*): //p; s/^-check=templates replay ([0-9]*): \(.*replayed: .*\)$/\1/p' | LC_ALL=C sort -u | wc -l | tr -d ' ')
         echo "subst.sh suite $arch: $back bodies made by replay, under $reasons reasons"
+        cat "$OUT/suite-$arch"/*.census | tr -d '\r' | sed -n 's/^-check=templates reading again (\([0-9]*\)): /\1 /p' |     # no part of $back
+            awk '{n = $1; sub(/^[0-9]+ /, ""); s[$0] += n; all += n} END {for (w in s) printf "    %d: %s\n", s[w], w; printf "    '"$arch"' reading again=%d\n", all}'
         echo "$arch $back $reasons" >> "$OUT/suite.now"
         for f in $(grep -LE '^-check=templates (falling back=|unit: replayed whole)' "$OUT/suite-$arch"/*.census); do c=$(basename "$f" .census)
             grep -qs "^$arch\b" "tests/cases/$c.notarget" || echo "    no count: $c ($arch)"; done > "$OUT/suite.lost"

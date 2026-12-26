@@ -2062,16 +2062,22 @@ void Classes::synthesizeDefaultCtor(std::size_t which) {
     // initialiser the class wrote on it, or else its own default constructor. **One
     // walk, not two** - `M m = M(2);` used to be stored and then built over.
     const std::vector<Member> &ms = type->members();
+    const bool fromRead = p_.tmpl_.implicitFromRead(which, type);     // cx-m87bz: a made class's initialisers, from the template's read
     for (std::size_t i = 0; i < ms.size(); i++) {
         // **A base's members are this class's list too**, the layout having
         // copied them down - and the base's own constructor has already built
         // them by the time this body runs.
         if (memberFromBase(type, ms[i])) continue;
-        p_.memberDefaultFor_ = symbol;      // the initialiser's syntax recorded under this constructor (M3b.3)
+        const bool recorded = fromRead && p_.memberInit_.count(cls + "::" + ms[i].name) != 0;     // no step of the Ast's
         std::vector<Effect> laid;
         Kept one;
         std::vector<ExprPtr> none;
-        if (p_.memberInitialiser(cls, type, ms[i], thisSlot, pos, laid)) {
+        struct Back { bool &f; ~Back() { f = false; } } back = { p_.implicitCtor_ };
+        p_.implicitCtor_ = true;
+        if (!recorded) p_.memberDefaultFor_ = symbol;      // the initialiser's syntax recorded under this constructor (M3b.3)
+        if (recorded) {
+            one = p_.oneStatement({});
+        } else if (p_.memberInitialiser(cls, type, ms[i], thisSlot, pos, laid)) {
             std::vector<Kept> made;
             p_.appendEffects(laid, made);
             one = p_.oneStatement(std::move(made));

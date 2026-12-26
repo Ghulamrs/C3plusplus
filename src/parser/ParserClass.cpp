@@ -2795,6 +2795,7 @@ bool Parser::memberDefault(const Type *type, const Member &m, std::vector<Init> 
     namespaceStack_ = lookup_.classNamespacePath(type);
     BoundParams bound(this);
     bindClassParams(type, &bound.undo);
+    if (tmpl_.madeClass(type)) tmpl_.readsAgain("a made aggregate's member's initialiser, left out of a list");
     at_ = it->second;
     kept.clear();
     const std::size_t mark = syntaxTree_.size(), lo = peek().pos;
@@ -2827,6 +2828,8 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     // The written constructor this replay is for, if any: a nested replay is another constructor's.
     const std::string forCtor = memberDefaultFor_;
     memberDefaultFor_.clear();
+    const bool implicit = implicitCtor_;
+    implicitCtor_ = false;
     if (it == memberInit_.end()) return false;
 
     // Read where it was written, with the constructor's locals put aside and
@@ -2837,6 +2840,7 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     outer.swap(locals_);
     // `this` stays: [class.mem]/4 lets the initialiser name another member, read through the object.
     for (const Local &l : outer) if (l.name == "this") locals_.push_back(l);
+    if (locals_.empty()) locals_.push_back(Local("this", thisSlot, types_.pointerTo(type)));     // the constructor nobody wrote declares none
     const Type *outerClass = currentClass_;
     currentClass_ = type;
     struct RestoreClass {
@@ -2851,6 +2855,9 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     namespaceStack_ = lookup_.classNamespacePath(type);
     BoundParams bound(this);     // `T t = T(3);` in a class template: T as this specialization has it
     bindClassParams(type, &bound.undo);
+    if (tmpl_.madeClass(type))
+        tmpl_.readsAgain(implicit ? "a made class's member's initialiser, in its implicit constructor"
+                                  : "a made class's member's initialiser, in a constructor that replays");
     at_ = it->second;
 
     // `{v}` on a scalar: the value, which may not narrow - [dcl.init.list]/7.
@@ -2873,7 +2880,7 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
         ExprPtr zero(new Num(0LL));
         zero->setType(types_.intType());
         args.push_back(std::move(zero));
-        ExprPtr n(new Num(static_cast<long long>(m.type->size(target_))));
+        ExprPtr n(new Num(slotless(m.type) ? 0LL : static_cast<long long>(m.type->size(target_))));
         n->setType(types_.get(target_.sizeType()));
         args.push_back(std::move(n));
         std::vector<int> argSlots(args.size(), 0);
@@ -2982,6 +2989,21 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     out.push_back(std::move(made));
     temporaryEffects(out);
     return true;
+}
+
+// The tokens of `name() {}` after the unit's, for a class template's read to take a constructor nobody wrote as it takes a written one.
+std::size_t Parser::unwrittenConstructor(const std::string &name, std::size_t pos) {
+    const std::size_t start = tokens_.size();
+    Token t;
+    t.pos = pos;
+    t.kind = TokenKind::Ident, t.text = name;
+    tokens_.push_back(t);
+    t.kind = TokenKind::Punct;
+    static const char *const rest[] = { "(", ")", "{", "}" };
+    for (const char *piece : rest) { t.text = piece; tokens_.push_back(t); }
+    t.kind = TokenKind::End, t.text.clear();
+    tokens_.push_back(t);
+    return start;
 }
 
 // Statements as one: the statement itself where there is one, a block of them otherwise.
