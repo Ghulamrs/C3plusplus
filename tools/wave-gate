@@ -420,6 +420,12 @@ windows_step() { s=$1; LN=${2:-${WINLANES:-10}}; L="$OUT/$s.log"; W="$ROOT/tools
         sh "$W/self-host-stages.sh" "$N" "$f" > "$L" 2>&1
         a=$(grep -a 'the same object from stages 0, 1 and 2' "$L" | tail -1); b=$(grep -a 'the same object from stages 2 and 3' "$L" | tail -1)
         n=$(echo "$a" | sed -n 's/.* \([0-9]*\) of \([0-9]*\) sources.*/\1 \2/p'); m=$(echo "$b" | sed -n 's/.* \([0-9]*\) of \([0-9]*\) sources.*/\1 \2/p')
+        # each leg begun owes both comparisons whole: a leg the box cut short leaves the lines of the one before it
+        legs=$(tr -d '\r' < "$L" | awk '/== .* stages 0 1 [0-9][0-9]:/ { legs++; a = b = 0 }
+            /^self-host.cmd: [0-9]+ of [0-9]+ sources the same object from stages 0, 1 and 2/ { a = $2 == $4 }
+            /^self-host.cmd: [0-9]+ of [0-9]+ sources the same object from stages 2 and 3/ { b = $2 == $4 }
+            /== .* self-host done/ { whole += a && b; a = b = 0 } END { print whole + 0 " of " legs + 0 " legs whole" }')
+        [ "${legs%% of*}" = "$(echo "$legs" | sed 's/.* of \([0-9]*\) .*/\1/')" ] || b="$b; $legs" m=
         if [ -n "$n" ] && [ -n "$m" ] && [ "${n% *}" = "${n#* }" ] && [ "${m% *}" = "${m#* }" ]
         then wverdict "$s" PASS "${f:--O0} masm: $a; $b"; else verdict "$s" FAIL "${f:--O0}: ${a:-stages 0-2 not compared}; ${b:-stages 2-3 not compared}; $L" windows; fi ;;
     *)  # the C6000 and the -S comparisons, by this file's --box side in the built tree (it checks the disk itself)
