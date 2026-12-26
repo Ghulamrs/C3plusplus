@@ -1045,6 +1045,7 @@ public:
     const Signature *constCopy(const Type *cls, const std::vector<const Type *> &argTypes) const;     // `C(c)`, c a const C lvalue
     bool templateDeduces(const std::string &key, const std::vector<const Type *> &argTypes);     // a constructor template a candidate
     std::vector<FrameEvent> guardedFrame(const std::vector<FrameEvent> &read, std::size_t guards) const;     // with the guards' slots
+    std::vector<FrameEvent> indexedFrame(const std::vector<FrameEvent> &read, const PendingBody &body, const Substituted &s) const;
     bool throwsWrapped(const Bound &b, std::size_t start, bool guarded) const;     // m8r5e11: Bound::throws's wrap, after layFrame
     void vectorLoopsMade(const Bound &b);     // the array destructor loops its deletes call
     std::string builtApart(const std::string &symbol, const Built &own) const;

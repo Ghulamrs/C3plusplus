@@ -1,0 +1,62 @@
+matrix of 2 rows: 0 1 2 / 3 4 5
+money 7.50 and 7.50
+fused 3: 6 7 8
+  cell 8 gone
+  cell 7 gone
+  cell 6 gone
+  cell 5 gone
+  cell 4 gone
+  cell 3 gone
+  cell 2 gone
+  cell 1 gone
+  cell 0 gone
+  cell 12 gone
+  cell 11 gone
+  cell 10 gone
+  cell 9 gone
+element 13 threw
+  cell 15 gone
+  cell 14 gone
+  cell 13 gone
+the fuse threw -1
+big of 5 rows: 16 to 35
+  cell 35 gone
+  cell 34 gone
+  cell 33 gone
+  cell 32 gone
+  cell 31 gone
+  cell 30 gone
+  cell 29 gone
+  cell 28 gone
+  cell 27 gone
+  cell 26 gone
+  cell 25 gone
+  cell 24 gone
+  cell 23 gone
+  cell 22 gone
+  cell 21 gone
+  cell 20 gone
+  cell 19 gone
+  cell 18 gone
+  cell 17 gone
+  cell 16 gone
+  cell 53 gone
+  cell 52 gone
+  cell 51 gone
+  cell 50 gone
+  cell 49 gone
+  cell 48 gone
+  cell 47 gone
+  cell 46 gone
+  cell 45 gone
+  cell 44 gone
+  cell 43 gone
+  cell 42 gone
+  cell 41 gone
+  cell 40 gone
+  cell 39 gone
+  cell 38 gone
+  cell 37 gone
+  cell 36 gone
+element 54 of the big one threw
+LEDGER built=55 gone=55 live=0 double=0 phantom=0 over=0 lost=0
