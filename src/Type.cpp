@@ -24,6 +24,7 @@ const Type *TypeTable::get(Kind k) const {
 Type *TypeTable::adopt(Type *t) {
     t->id_ = static_cast<std::uint32_t>(types_.size() + derived_.size() + 1);
     derived_.push_back(t);
+    over_[t->const_ ? t->unqual_ : t->pointee()].push_back(t);
     return t;
 }
 
@@ -203,7 +204,7 @@ std::string Type::displaySpelling(const std::string &key) {
 const Type *TypeTable::functionType(const Type *returns,
                                     std::vector<const Type *> params,
                                     bool variadic, RefQual ref, bool constThis) {
-    for (Type *d : derived_)
+    for (Type *d : over_[returns])
         if (!d->isConst() && d->kind() == Kind::Function && d->pointee() == returns &&
             d->variadic_ == variadic && d->params_ == params && d->refQual_ == ref && d->constThis_ == constThis)
             return d;
@@ -228,7 +229,7 @@ const Type *TypeTable::withConst(const Type *t) {
     // A function type cannot be const-qualified.
     if (t->isFunction()) return t;
 
-    for (Type *d : derived_)
+    for (Type *d : over_[t])
         if (d->const_ && d->unqual_ == t) return d;
 
     Type *c = new Type(*t);
@@ -245,7 +246,7 @@ const Type *TypeTable::withoutConst(const Type *t) {
 }
 
 const Type *TypeTable::pointerTo(const Type *t) {
-    for (Type *d : derived_)
+    for (Type *d : over_[t])
         if (!d->isConst() && d->kind() == Kind::Pointer && d->pointee() == t)
             return d;
     adopt(new Type(Kind::Pointer, t, -1));
@@ -255,7 +256,7 @@ const Type *TypeTable::pointerTo(const Type *t) {
 // Interned on the pair, so two mentions of `int S::*` are one Type and every
 // table keyed by pointer sees the repeat they are.
 const Type *TypeTable::memberPointerTo(const Type *cls, const Type *member) {
-    for (Type *d : derived_)
+    for (Type *d : over_[member])
         if (!d->isConst() && d->pointee() == member && d->enclosing() == cls &&
             (d->kind() == Kind::MemberPointer || d->isMemberFunctionPointer()))
             return d;
@@ -276,7 +277,7 @@ const Type *TypeTable::memberFunctionPointerTo(const Type *cls, const Type *fn,
     const bool microsoft = t.microsoftNames();
     const int word = t.sizeOf(Kind::Pointer);
     const int model = microsoft ? cls->microsoftInheritanceModel() : 0;
-    for (Type *d : derived_)
+    for (Type *d : over_[fn])
         if (!d->isConst() && d->isMemberFunctionPointer() &&
             d->pointee() == fn && d->enclosing() == cls)
             return d;
@@ -299,7 +300,7 @@ const Type *TypeTable::memberFunctionPointerTo(const Type *cls, const Type *fn,
 }
 
 const Type *TypeTable::referenceTo(const Type *t) {
-    for (Type *d : derived_)
+    for (Type *d : over_[t])
         if (!d->isConst() && d->kind() == Kind::LValueRef && d->pointee() == t)
             return d;
     adopt(new Type(Kind::LValueRef, t, -1));
@@ -335,7 +336,7 @@ const Type *TypeTable::templateParam(int index) {
 // which a dependent member uses for anything else.
 const Type *TypeTable::dependentMember(const Type *owner,
                                        const std::string &name) {
-    for (Type *d : derived_)
+    for (Type *d : over_[owner])
         if (!d->isConst() && d->kind() == Kind::DependentMember &&
             d->pointee() == owner && d->tag() == name)
             return d;
@@ -392,7 +393,7 @@ std::string TypeTable::patternKey(const Type *t) {
 }
 
 const Type *TypeTable::packExpansion(const Type *of) {
-    for (Type *d : derived_)
+    for (Type *d : over_[of])
         if (!d->isConst() && d->kind() == Kind::PackExpansion && d->pointee() == of)
             return d;
     adopt(new Type(Kind::PackExpansion, of, -1));
@@ -407,7 +408,7 @@ const Type *TypeTable::deducedType() {
 }
 
 const Type *TypeTable::rvalueReferenceTo(const Type *t) {
-    for (Type *d : derived_)
+    for (Type *d : over_[t])
         if (!d->isConst() && d->kind() == Kind::RValueRef && d->pointee() == t)
             return d;
     adopt(new Type(Kind::RValueRef, t, -1));
@@ -415,7 +416,7 @@ const Type *TypeTable::rvalueReferenceTo(const Type *t) {
 }
 
 const Type *TypeTable::arrayOf(const Type *t, long long length) {
-    for (Type *d : derived_)
+    for (Type *d : over_[t])
         if (!d->const_ && d->kind() == Kind::Array && d->pointee() == t &&
             d->length() == length)
             return d;

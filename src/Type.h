@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <map>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -739,6 +740,7 @@ private:
     Type *adopt(Type *t);
     std::vector<Type> types_;
     std::vector<Type *> derived_;
+    std::unordered_map<const Type *, std::vector<Type *> > over_;     // those of derived_ by the type each is made from, in its order
     std::map<std::pair<int, std::size_t>, const Type *> packMembers_;
     std::vector<DepExpr *> exprs_;
     std::vector<const DepExpr *> bounds_;
