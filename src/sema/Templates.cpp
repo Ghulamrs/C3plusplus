@@ -357,6 +357,7 @@ bool Templates::memberIsUsed(const std::string &key) const {
 }
 
 static bool overParameters(const std::string &tag);
+static const char AdjustedParam[] = "a parameter whose type the binding makes an array or a function, which [dcl.fct]/5 adjusts and its body's T does not";
 
 Templates::Substitution Templates::substitute(const Substituted &s, const Type *t, Ids ids) const {
     return substituteIn(s, t, ids == Made ? Declared : ids, nullptr, static_cast<std::size_t>(-1));
@@ -649,7 +650,7 @@ Templates::Substitutions Templates::substituteList(const Substituted &s, const s
             q = q->unqualified() != q ? q->unqualified() : q->isReference() ? q->referent() : q->pointee();
         if (q == nullptr || q->kind() != Kind::TemplateParam || static_cast<std::size_t>(q->length()) >= s.packs.size()) {
             r = substituteIn(s, t, ids, maker, pos);
-            out.push_back(r.type == nullptr ? nullptr : p_.types_.withoutConst(r.type));     // [dcl.fct]/5: `T p`, T `int *const`
+            out.push_back(r.type == nullptr ? nullptr : p_.types_.withoutConst(p_.decayedType(r.type)));     // [dcl.fct]/5: `T p`, T `int *const` or `int[3]`
             if (list.why == nullptr) list.why = r.why, list.at = r.at;
             continue;
         }
@@ -658,7 +659,7 @@ Templates::Substitutions Templates::substituteList(const Substituted &s, const s
             Substituted one = s;
             one.from.insert(one.from.begin(), q), one.to.insert(one.to.begin(), members[k]);
             r = substituteIn(one, t->pointee(), ids, maker, pos);
-            out.push_back(p_.types_.withoutConst(r.type));
+            out.push_back(p_.types_.withoutConst(p_.decayedType(r.type)));
             if (list.why == nullptr) list.why = r.why, list.at = r.at;
         }
     }
@@ -695,7 +696,8 @@ void Templates::writtenFormed(const TemplateDecl &decl, const Type *formed, cons
         const std::size_t members = !pack ? 1 : made.size() + 1 > read.size() ? made.size() + 1 - read.size() : 0;
         const std::size_t at = read[i]->kind() == Kind::TemplateParam ? static_cast<std::size_t>(read[i]->length()) : binding.size();
         const bool constant = (i < decl.patternTopConst.size() && decl.patternTopConst[i]) ||
-                              (at < binding.size() && binding[at] != nullptr && binding[at]->isConst());     // `T p`, T `int *const`
+                              (at < binding.size() && binding[at] != nullptr &&
+                               (binding[at]->isConst() || binding[at]->unqualified()->isArray()));     // `T p`, T `int *const` or `int[3]`
         for (std::size_t m = 0; m < members && written.size() < made.size(); m++) {
             const Type *const t = made[written.size()];
             written.push_back(constant && !pack ? p_.linkage_.parameterAsWritten(p_.types_.withConst(t), t) : t);
@@ -1174,6 +1176,8 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     }
     made.s.templates = boundTemplates;
     if (sp.values.size() == sp.params.size()) made.s.values = sp.values;     // `const char (&)[N]`, `V<N>`
+    const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator declared = readFrames_.find(at);
+    if (declared != readFrames_.end() && paramAdjusted(declared->second, made.s)) return *why = std::string("replayed: ") + AdjustedParam, false;
     std::vector<syntax::NodeId> requests;
     Needing needing = { &made.s, std::vector<std::pair<const Type *, const Type *> >() };
     Needing *const outerNeeding = needing_;
@@ -8731,6 +8735,21 @@ const char *Templates::memberDeclared(const Type *cls, const std::string &name, 
     return nullptr;
 }
 
+// `const T a` with T an array: the const is its elements' ([basic.type.qualifier]/3), `const int *`, which the pattern's own list dropped.
+Templates::Substitution Templates::constArrays(const Substituted &s, const TemplateDecl &decl, Substitution r) const {
+    if (!r.carried() || r.type == nullptr || !r.type->isFunction() || decl.patternTopConst.size() != decl.pattern->params().size()) return r;
+    const std::vector<const Type *> &read = decl.pattern->params();
+    std::vector<const Type *> made = r.type->params();
+    bool pack = false;
+    for (std::size_t i = 0; i < read.size(); i++) {
+        pack = pack || read[i]->kind() == Kind::PackExpansion;
+        const Type *const of = decl.patternTopConst[i] && read[i]->kind() == Kind::TemplateParam ? substitute(s, read[i]).type : nullptr;
+        if (of != nullptr && of->isArray()) made[pack ? made.size() - (read.size() - i) : i] = p_.decayedType(p_.types_.withConst(of));
+    }
+    if (made != r.type->params()) r.type = p_.types_.functionType(r.type->returns(), made, r.type->isVariadicFn());
+    return r;
+}
+
 // The kept pattern signature under `s`. A qualifier's class not yet made, or an id under a declarator (Declared lays the
 // outermost only), is made at the use, as the replay makes it reading the id.
 Templates::Substitution Templates::signatureUnder(Substituted *s, const TemplateDecl &decl, std::size_t pos) {
@@ -8744,8 +8763,8 @@ Templates::Substitution Templates::signatureUnder(Substituted *s, const Template
     const Substitution r = substitute(*s, decl.pattern, Declared);
     if (!r.carried() && (std::string(r.why) == "a member type whose class the binding does not carry" ||
                          (std::string(r.why) == "a type over the parameters the binding does not carry" && madeAtUse(r.at))))
-        return substitute(*s, decl.pattern, At{ pos });
-    return r;
+        return constArrays(*s, decl, substitute(*s, decl.pattern, At{ pos }));
+    return constArrays(*s, decl, r);
 }
 
 std::string Templates::sfinaeSubstituted(const TemplateDecl &decl, const std::vector<const Type *> &binding,
@@ -9805,6 +9824,17 @@ static std::size_t pastRun(const std::vector<FrameEvent> &log, std::size_t from)
     int depth = 0;
     do depth += log[from].kind == 'p' || log[from].kind == 's' ? 1 : log[from].kind == 'q' ? -1 : 0; while (++from < log.size() && depth > 0);
     return from;
+}
+
+// [dcl.fct]/5 adjusts the parameter alone: T stays the array or the function through the body, which the read typed by T both ways.
+bool Templates::paramAdjusted(const std::vector<FrameEvent> &steps, const Substituted &s) const {
+    for (const FrameEvent &r : steps) {
+        const Type *t = r.kind == 'd' && r.param ? substitute(s, r.type).type : nullptr;
+        if (t == nullptr) continue;
+        t = t->unqualified();
+        if (t->isArray() || t->isFunction()) return true;
+    }
+    return false;
 }
 
 // R5 (m8r5e80): the parser's `held` (ParserTopLevel.cpp's parameter list) - a class whose copy is a call arrives by address.
@@ -14020,6 +14050,30 @@ static bool cvOverReference(const Templates::Substituted &s, const Type *t) {
     return cvOverReference(s, t->returns());
 }
 
+// Whether two of a class's member functions, apart in the read, have one name, one parameter list and one qualification under `s`.
+static bool membersAlike(const Templates &t, const std::vector<Signature> &members, const Templates::Substituted &s) {
+    std::vector<Templates::Substitutions> under;
+    for (const Signature &f : members) under.push_back(t.substitute(s, f.params));
+    for (std::size_t i = 0; i < members.size(); i++)
+        for (std::size_t j = 0; j < i; j++)
+            if (!members[i].implicit && !members[j].implicit && members[i].name == members[j].name && members[i].params != members[j].params &&
+                under[i].why == nullptr && under[j].why == nullptr &&
+                under[i].types == under[j].types && members[i].constThis == members[j].constThis && members[i].refThis == members[j].refThis &&
+                members[i].variadic == members[j].variadic)
+                return true;
+    return false;
+}
+
+// Whether a member writes `const T a` with T an array: the const is its elements', which the read's signature dropped.
+static bool constArrayWritten(const Templates &t, const std::vector<Signature> &members, const Templates::Substituted &s) {
+    for (const Signature &f : members)
+        for (const Type *w : f.written) {
+            const Type *const of = w->isConst() && w->unqualified()->kind() == Kind::TemplateParam ? t.substitute(s, w->unqualified()).type : nullptr;
+            if (of != nullptr && of->isArray()) return true;
+        }
+    return false;
+}
+
 // cx-m87bv: `s` for the class `local` nested in the one classShape folded: its `Cell::v` bounds as `v`, none of the class's own.
 static Templates::Substituted boundsWithin(const Templates::Substituted &s, const std::string &local) {
     Templates::Substituted in = s;
@@ -14515,6 +14569,9 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
                 return "replayed: a member function's signature over a type the binding does not carry: " + uncarriedKind(e, read);
         }
     }
+    if (constArrayWritten(*this, k->second.second, *s)) return "replayed: a member's `const T` parameter the binding makes an array";
+    // [class.mem]/1: `f(T *)` beside `f(int *)`, or `f(T)` with T an array, under the binding one member declared twice.
+    if (membersAlike(*this, k->second.second, *s)) return "replayed: two members the binding declares alike, which the replay refuses";
     // cx-m87bf: a nested class's data member of an id over the parameters (`struct In { Tree<K> held; };`), carried or made first
     // as the class's own is, after the ids its data members and signatures name.
     std::vector<std::pair<std::size_t, std::size_t> > nested = nestedByPath(start);
@@ -15977,6 +16034,7 @@ std::string Templates::memberShape(Specialization cls, const PendingBody &body, 
     const std::map<std::size_t, syntax::NodeId>::const_iterator read = readBody_.find(readOf(body));
     if (read == readBody_.end()) return body.which == PendingBody::npos() ? "replayed: a member defined out of line" : "replayed: no body read at the declaration";
     if (standInRead_.count(readOf(body)) != 0) return "replayed: a value the read folded into a type, a stand-in's";
+    if (paramAdjusted(readFrames_[readOf(body)], s)) return std::string("replayed: ") + AdjustedParam;
     bool apartEnum = false;
     for (const std::string &tag : enumApart_)     // [dcl.enum]/6: its own or a nested class's
         apartEnum = apartEnum || tag == cls.key || tag == body.tag || tag.compare(0, cls.key.size() + 2, cls.key + "::") == 0;

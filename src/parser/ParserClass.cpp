@@ -2625,7 +2625,10 @@ bool Parser::packParameter(std::vector<const Type *> *types,
     const bool pattern = pk->second.standsForItself();
     packExpanded_.insert(at_ + nameAt);
     at_ += n;
-    for (std::size_t i = 0; i < members.size(); i++) members[i] = wrapPackMember(members[i], wrap);
+    for (std::size_t i = 0; i < members.size(); i++) {
+        members[i] = wrapPackMember(members[i], wrap);
+        if (!pattern) members[i] = decayedType(members[i]);     // [dcl.fct]/5, a member that is an array or a function
+    }
     std::string base;
     if (peek().kind == TokenKind::Ident) { base = peek().text; at_++; }
 

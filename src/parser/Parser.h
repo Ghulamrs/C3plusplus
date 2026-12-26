@@ -576,6 +576,8 @@ private:
         bool isVolatile = false;
         // `constexpr` implies const on an object, so isConst is set with it and almost everything downstream needs to know nothing more.
         bool isConstexpr = false;
+        bool constWritten = false;                      // `const` itself among the specifiers
+        const Type *withoutConstexpr = nullptr;         // the specifiers' type with no const that `constexpr` alone added: a function returns it
         // `inline` on a function: its definition may appear in several
         // translation units, so it is emitted as a weak/COMDAT definition the
         // linker folds - the same treatment a template specialization gets.
@@ -2806,6 +2808,7 @@ private:
     bool foldAddress(const Expr &e, std::string *sym, long long *off) const;
     bool addressConstant(const Type *t, const Init &in);
     const Type *constexprObject(const Type *t);
+    const Type *constexprReturn(const Type *t, const Type *base, const Qualifiers &quals) const;
     // A namespace-scope constexpr pointer's address constant, by its key, for one defined from it.
     std::map<std::string, std::pair<std::string, long long> > constAddresses_;
     bool addressOfObject(const Expr &e, std::string *sym, long long *off) const;

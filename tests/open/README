@@ -24,6 +24,10 @@ A `<name>.target` beside a program names the one target that still answers it
 wrongly (the walker-* entries: the C6000's walker, since M5.3 removed arm64's);
 open.sh counts it open on that target and does not run it on the host.
 
+A `<name>.flags` holds, on its first line, the flags of the mode a program is
+wrong in (`-templates=subst`): open.sh compiles it with them and says so on its
+line. Without one, a case wrong under the switch alone would be called closed.
+
 A case is closed when cxx1 agrees with that file, and open.sh says so by name.
 **A closed case does not belong here.** Move it to tests/cases with its
 .expected or .error, where the suites will hold it from then on, and delete it

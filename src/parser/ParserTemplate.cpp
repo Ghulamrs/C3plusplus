@@ -362,6 +362,7 @@ const Type *Parser::readTemplateDeclaration(const TemplateDecl &decl,
         std::vector<const Type *> params;
         bool variadic = false;
         const std::size_t paramsOpen = at_;
+        d.type = constexprReturn(d.type, base, quals);     // as ParserTopLevel's, which its body's definition is read by
         const Type *written = d.type;
         parameterTypes(params, variadic);
         d.type = types_.functionType(d.type, std::move(params), variadic);

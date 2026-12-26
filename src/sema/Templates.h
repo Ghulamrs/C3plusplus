@@ -1001,6 +1001,7 @@ public:
     bool argumentSlotRead(syntax::NodeId a) const;     // completeCall laid argument a's own slot in a read
     bool copiesRead(syntax::NodeId call) const;     // a read logged the call's copies by value (its 'I')
     const Type *paramHeld(const FrameEvent &r, const Type *t) const;     // R5 (m8r5e80): a 'd' parameter Itanium passes by address, as its reference
+    bool paramAdjusted(const std::vector<FrameEvent> &steps, const Substituted &s) const;     // cx-m87cd: a parameter of type T, T an array or a function
     // Step 2: a Function's shell, from the laid `d`, `S`, `V` and `e` steps - held against the replay's function.
     std::map<std::string, int> shellCensus_;
     std::string shellApart(const Function &g, const Function &f) const;
@@ -1124,6 +1125,7 @@ private:
     struct OwedFormed { TemplateDecl mt; Owed w; std::size_t at; std::string made; };
     std::vector<OwedFormed> owedFormed_;
     const Signature *declareFormedMember(const TemplateDecl &mt, const Owed &w, const Type *formed, bool owe = true);
+    Substitution constArrays(const Substituted &s, const TemplateDecl &decl, Substitution r) const;
     Substitution signatureUnder(Substituted *s, const TemplateDecl &decl, std::size_t pos);     // the kept pattern's, a class it needs made at the use
     const Type *formedMember(const TemplateDecl &mt, const std::vector<const Type *> &binding, const std::vector<long long> &values, const Packs &packs, std::size_t pos);
 public:

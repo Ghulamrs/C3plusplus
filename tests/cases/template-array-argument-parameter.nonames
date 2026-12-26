@@ -1,0 +1,3 @@
+x86_64-linux  Emission only: the C1 forms of the constructors, which clang emits as aliases of the C2; every name clang writes is written alike.
+arm64-darwin  the same C1 forms.
+x86_64-windows  An array argument that reaches a parameter through a pack (`packed<int[3], int>`) or inside a function pointer's list (`handed`, `int (*)(T)`): clang keeps the array's const pointer (QEAH), cxx3 writes PEAH; the other 31 names agree.
