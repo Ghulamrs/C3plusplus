@@ -246,6 +246,12 @@ public:
     mutable std::map<std::string, long> reentries_;
     mutable std::map<std::size_t, std::set<std::string> > reenteredAt_;
     void reentered(const char *what, bool standIn = false, std::size_t site = static_cast<std::size_t>(-1)) const;
+    // cx-m87bz: the classes made from their read, nested ones too, and each time the parser is sent back into a template's tokens
+    // for a part of one (or of a function template's specialization), by why: a count of its own, no part of falling back.
+    std::set<std::string> fromReadTags_;
+    mutable std::map<std::string, long> readAgain_;
+    bool madeClass(const Type *cls) const;
+    void readsAgain(const std::string &why) const;
     // **-check=templates** (M8.1): each body a door replays after node `mark`, held against the first read; the read itself is always made.
     bool checkBodies_ = false;
     void holdBodies(std::size_t mark);

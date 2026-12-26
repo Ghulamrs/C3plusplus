@@ -2795,6 +2795,7 @@ bool Parser::memberDefault(const Type *type, const Member &m, std::vector<Init> 
     namespaceStack_ = lookup_.classNamespacePath(type);
     BoundParams bound(this);
     bindClassParams(type, &bound.undo);
+    if (tmpl_.madeClass(type)) tmpl_.readsAgain("a made aggregate's member's initialiser, left out of a list");
     at_ = it->second;
     kept.clear();
     const std::size_t mark = syntaxTree_.size(), lo = peek().pos;
@@ -2827,6 +2828,8 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     // The written constructor this replay is for, if any: a nested replay is another constructor's.
     const std::string forCtor = memberDefaultFor_;
     memberDefaultFor_.clear();
+    const bool implicit = implicitCtor_;
+    implicitCtor_ = false;
     if (it == memberInit_.end()) return false;
 
     // Read where it was written, with the constructor's locals put aside and
@@ -2851,6 +2854,9 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     namespaceStack_ = lookup_.classNamespacePath(type);
     BoundParams bound(this);     // `T t = T(3);` in a class template: T as this specialization has it
     bindClassParams(type, &bound.undo);
+    if (tmpl_.madeClass(type))
+        tmpl_.readsAgain(implicit ? "a made class's member's initialiser, in its implicit constructor"
+                                  : "a made class's member's initialiser, in a constructor that replays");
     at_ = it->second;
 
     // `{v}` on a scalar: the value, which may not narrow - [dcl.init.list]/7.

@@ -15,6 +15,10 @@ find src -name '*.cpp' | sort | xargs -P "${JOBS:-4}" -I{} sh -c 'b=$(echo {} | 
     CXX1_TEMPLATE_CENSUS=1 timeout 600 "$EXE" -nologo -arch "$ARCH" -S -templates=subst -I src -DCXX1_INCLUDE_DIR="\"x\"" \
         -DCXX1_CXX_INCLUDE_DIR="\"y\"" {} -o "${OUT:?}/$b.s" > "$OUT/$b.log" 2>&1; echo $? > "$OUT/$b.rc"; find "${OUT:?}" -maxdepth 1 -name "$b.s" -delete'
 failed=$(grep -L '^0$' "$OUT"/*.rc | wc -l | tr -d ' ')
+# The parts of a class or function made from the read whose tokens the parser was sent back to all the same: no part of back=,
+# which would be 0 with these left. Each reason, then their sum; the figure to bring to 0 before the token replay can go.
+cat "$OUT"/*.log | tr -d '\r' | sed -n 's/^-check=templates reading again (\([0-9]*\)): /\1 /p' |
+    awk '{n = $1; sub(/^[0-9]+ /, ""); s[$0] += n; all += n} END {for (w in s) printf "census: again %d: %s\n", s[w], w; printf "census: again=%d\n", all}' | LC_ALL=C sort -r
 grep -h 'falling back=' "$OUT"/*.log | awk -v failed="$failed" '{for (i = 2; i <= NF; i++) {split($i, a, "="); s[a[1]] += a[2]}}
     END {printf "census:"; n = split("back classes functions members member-templates sfinae-trials constexpr-ahead aliases defaults", k, " ")
          for (i = 1; i <= n; i++) printf " %s=%d", k[i], s[k[i]]; printf " failed=%d\n", failed}'

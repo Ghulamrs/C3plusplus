@@ -1021,6 +1021,7 @@ private:
     // by "constructor|class::member" (M3b.2); memberDefaultFor_ names the constructor while memberInitialiser runs for it.
     std::map<std::string, syntax::NodeId> memberDefaults_;
     std::string memberDefaultFor_;
+    bool implicitCtor_ = false;      // and whether nobody wrote that constructor
     // The operator-> calls `->` on a class made, [over.ref]'s hops in order, by the node of the operand they were asked of (M3b.2).
     std::unordered_map<std::uint32_t, std::vector<std::uint32_t> > arrowCalls_;
     // The conversion function a class value was converted by, [class.conv.fct]: the call's record, by the value's node (M3b.2).

@@ -7781,6 +7781,18 @@ void Templates::reentered(const char *what, bool standIn, std::size_t site) cons
     if (!read && bind && site != static_cast<std::size_t>(-1)) reenteredAt_[site].insert(door);
 }
 
+// Whether `cls` was made from its class template's read, or is a local class of a function made from its own.
+bool Templates::madeClass(const Type *cls) const {
+    if (cls == nullptr) return false;
+    const std::string &tag = cls->unqualified()->tag();
+    const std::map<std::string, std::string>::const_iterator local = p_.localClassOwner_.find(tag);
+    return fromReadTags_.count(tag) != 0 || (local != p_.localClassOwner_.end() && unreplayed_.count(local->second) != 0);
+}
+
+void Templates::readsAgain(const std::string &why) const {
+    if (substitute_) readAgain_[why + (p_.patternUses_ ? ", asked by a read" : "")]++;
+}
+
 void Templates::countDefault(const TemplateParam &p, bool deduced) const {
     if (p.defBegin == 0) return;
     deducedDefaults_ += deduced ? 1 : 0;
@@ -11137,6 +11149,12 @@ std::string Templates::builtReport() const {
     long all = 0;
     for (std::size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) all += parts[i], sum += std::string(" ") + partNames[i] + "=" + std::to_string(parts[i]);
     out += "-check=templates falling back=" + std::to_string(all) + sum + "\n";
+    long again = 0;     // cx-m87bz: the re-reads no door's fallback counts, a line of their own beside it
+    for (std::map<std::string, long>::const_iterator i = readAgain_.begin(); i != readAgain_.end(); ++i) {
+        out += "-check=templates reading again (" + std::to_string(i->second) + "): " + i->first + "\n";
+        again += i->second;
+    }
+    out += "-check=templates reading again=" + std::to_string(again) + "\n";
     for (std::map<std::string, long>::const_iterator i = bodyKinds.begin(); i != bodyKinds.end(); ++i) {     // R5-a
         const std::string::size_type bar = i->first.find('|');
         out += "-check=templates body " + i->first.substr(0, bar) + " (" + std::to_string(i->second) + "): " + i->first.substr(bar + 1) + "\n";
@@ -14442,6 +14460,7 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
                                      const std::vector<TemplateParam> &params, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                                      const Type *enclosing) {
     const DoorAt madeDoor(this, "made class");     // D1: a class made from the read, and what it reads again
+    fromReadTags_.insert(tag);
     const Type *read = readClass_.at(start);
     const Kind kind = partial ? Kind::Struct : read->kind();
     Type *type = p_.types_.structType(kind, tag);
@@ -14896,6 +14915,7 @@ void Templates::staticsFromRead(std::size_t start, const TemplateDecl &decl, con
             astDefined_ += cx;
             p_.at_ = after;
             reentered("jump: a static data member");
+            if (madeClass(owner)) readsAgain("a made class's static data member's initialiser");
             p_.declareStaticMember(tag, owner, Parser::Declared(m.name, type, name), m.access, m.isVolatile, m.isThreadLocal, cx);
         }
         staticAgainst(init, owner, m.name, s, params, values, enumsAt);

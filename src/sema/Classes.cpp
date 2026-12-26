@@ -2071,6 +2071,8 @@ void Classes::synthesizeDefaultCtor(std::size_t which) {
         std::vector<Effect> laid;
         Kept one;
         std::vector<ExprPtr> none;
+        struct Back { bool &f; ~Back() { f = false; } } back = { p_.implicitCtor_ };
+        p_.implicitCtor_ = true;
         if (p_.memberInitialiser(cls, type, ms[i], thisSlot, pos, laid)) {
             std::vector<Kept> made;
             p_.appendEffects(laid, made);
