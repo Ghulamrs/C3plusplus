@@ -29,6 +29,7 @@ template-id-qualified-and-deduced | at -O2 only: the same functions, optimized a
 template-subst-throw-scalar | for Windows only: the same lines in another order - checked<T>'s ThrowInfo records (int, double, char, bool) are finished as the made body's walk meets its throws, the replay's as the source writes them
 template-subst-valueinit-class | discard<Tracked>, `T();`: the same calls in the same order; the replay lays one slot more and an unwind table with no landing pad in it, the made body neither, as clang
 template-subst-data-constants | the numbers of the string labels alone: the replay reads its literals again and numbers the copies, a made body names the read's
+template-subst-static-argument | the numbers of the string labels alone, as template-subst-data-constants: its cast, element and enumerator bodies replay and read their literals again
 template-subst-variadic-by-argument | the numbers of the string labels alone: the replay reads its literals again and numbers the copies, a made body names the read's
 template-subst-classlocal | Box<K>::three, `h.t.v`: a frame 16 to 32 bytes smaller and no exception table, the replay's naming no landing pad; the same loads and calls, right
 cast-statement-not-declaration | run<Log>, `T(k + 1);`: the same calls in the same order; the replay emits an unwind table whose one region with a pad is empty, the made body none, and at -O2 keeps in a larger frame what the made body keeps in saved registers; a throw at each constructor in turn runs as clang's under the ledger in both modes, right
