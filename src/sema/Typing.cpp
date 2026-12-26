@@ -1284,10 +1284,16 @@ bool Typer::defaultInit(TypeId cls, const std::string &member) const {
 
 void Typer::typeMemberDefaults(const std::string &ctor) {
     const std::string from = ctor + "|";
+    // cx-m87bz: an implicit constructor's initialisers made from the read are typed, and lowered, under its class's binding.
+    const bool made = p_.tmpl_.implicitMade_.count(ctor) != 0;
+    if (made) lowered_ = ctor;
+    else if (p_.tmpl_.implicitMade_.count(lowered_) != 0) lowered_.clear();
     for (std::map<std::string, syntax::NodeId>::const_iterator i = p_.memberDefaults_.lower_bound(from);
          i != p_.memberDefaults_.end() && i->first.compare(0, from.size(), from) == 0; ++i) {
         scopes_.assign(1, std::unordered_map<std::string, Declared>());
+        if (made && i->first[from.size()] != '^') binding_ = ctor;
         memberDefaults_[i->first] = node(i->second);
+        binding_.clear();
     }
     scopes_.clear();
 }

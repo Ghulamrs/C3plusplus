@@ -2072,6 +2072,7 @@ private:
     const Signature *copyAssignFor(const Type *cls, bool wantMove) const;      // the operator= `a = v` calls, or null
     const Type *assignCallType(const Type *cls, const Signature &op);         // its call's function type, `this` first
     Kept oneStatement(std::vector<Kept> all);
+    std::size_t unwrittenConstructor(const std::string &name, std::size_t pos);     // the tokens of a `C() {}` nobody wrote; where they begin
     ExprPtr zeroOf(const Type *to);
     ExprPtr enumeratorValue(const EnumConst &e);
     ExprPtr thisObject();

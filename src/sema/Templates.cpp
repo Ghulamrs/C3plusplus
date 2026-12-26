@@ -7306,7 +7306,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 continue;
             }
             case Kind::MemInit: {     // R5-m: a scalar member's `: m(v)` or `: m()`, stored by the lowering's memberInits as the replay's
-                if (bodyNested_ != nullptr && (!bodyNested_->bases().empty() || bodyNested_->hasVptr()))     // basesBuilt reads the enclosing class
+                if (bodyNested_ != nullptr && !implicitShape_ && (!bodyNested_->bases().empty() || bodyNested_->hasVptr()))     // basesBuilt reads the enclosing class
                     return std::string("a 'meminit' in the body; of a nested class with a base or a vptr");
                 const Member *m =initClass != nullptr && initClass->isStructOrUnion() ? initClass->findMember(p_.syntaxTree_.text(id)) : nullptr;
                 const Type *u = m != nullptr ? m->type->unqualified() : nullptr;
@@ -7367,6 +7367,10 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const std::map<std::string, std::size_t>::const_iterator own = m != nullptr ? p_.memberInit_.find(initClass->tag() + "::" + m->name) : p_.memberInit_.end();
                 const bool braces = own != p_.memberInit_.end() && p_.memberInitBraced_.count(own->second) != 0;
                 if (baseEntry) continue;
+                // cx-m87bz: a scalar's braces are casesUnder's to check (Parser::narrowWaits_), and an array of scalars' list its elements
+                const bool number = u != nullptr && (u->isArithmetic() || u->isPointer());
+                if (number && braces && n.count <= 1 && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
+                if (own != p_.memberInit_.end() && m->declaredIn == nullptr && m->anonUnion == nullptr && scalarList(id, u)) continue;
                 if (scalar && !braces && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
                 return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (braces ? ", a member's own initialiser in braces" : "");
             }
@@ -8756,6 +8760,129 @@ void Templates::tallyRead(ReadDoor door, std::size_t mark, std::string why, bool
     else declTally_[door][0]++;
 }
 
+// The token of the first member initialiser class `tag` wrote, by which the read of its implicit constructor is kept.
+std::size_t Templates::firstInit(const std::string &tag) const {
+    std::size_t first = PendingBody::npos();
+    for (const Member &m : p_.lookup_.findTypedef(tag)->members()) {
+        const std::map<std::string, std::size_t>::const_iterator i = p_.memberInit_.find(tag + "::" + m.name);
+        if (m.declaredIn == nullptr && i != p_.memberInit_.end()) first = std::min(first, i->second);
+    }
+    return first;
+}
+
+// A mem-initialiser of a member of array type `t` over numbers, each written value one element's, no more than it holds, and no string.
+bool Templates::scalarList(syntax::NodeId init, const Type *t) const {
+    if (t == nullptr || !t->isArray() || !(t->pointee()->unqualified()->isArithmetic() || t->pointee()->unqualified()->isPointer())) return false;
+    const syntax::Tree &st = p_.syntaxTree_;
+    if (t->length() <= 0 || st.node(init).count > static_cast<std::uint32_t>(t->length())) return false;
+    for (std::uint32_t c = 0; c < st.node(init).count; c++) {
+        const syntax::Kind k = st.node(st.child(init, c)).kind;
+        if (k == syntax::Kind::StringLit || k == syntax::Kind::Other || k == syntax::Kind::MemInit) return false;
+    }
+    return true;
+}
+
+// cx-m87bz: the constructor nobody wrote of the class read as `readTag`, and of each nested in it, as a body to read beside the held
+// ones: a written `C() {}`'s, for its member initialisers. One the read refuses leaves them to memberInitialiser.
+void Templates::implicitBodies(const std::string &readTag, const std::string &name, std::vector<PendingBody> *bodies) {
+    std::set<std::string> tags;
+    const std::string under = readTag + "::";
+    for (std::map<std::string, std::size_t>::const_iterator i = p_.memberInit_.lower_bound(under);
+         i != p_.memberInit_.end() && i->first.compare(0, under.size(), under) == 0; ++i)
+        tags.insert(i->first.substr(0, i->first.rfind("::")));
+    for (const std::string &tag : tags) {
+        const Type *const cls = p_.lookup_.findTypedef(tag);
+        if (cls == nullptr || !cls->isStructOrUnion() || cls->kind() == Kind::Union || firstInit(tag) == PendingBody::npos()) continue;
+        const std::vector<std::size_t> *const set = p_.lookup_.overloadsOf(Parser::constructorKey(tag));
+        std::size_t which = PendingBody::npos();
+        for (std::size_t k = 0; set != nullptr && k < set->size(); k++)
+            if (p_.lookup_.functions_[(*set)[k]].implicit && p_.lookup_.functions_[(*set)[k]].params.empty()) which = (*set)[k];
+        if (which == PendingBody::npos()) continue;     // one is written: its own body reads them
+        const std::string local = tag == readTag ? name : cls->localName();
+        bodies->push_back(PendingBody(tag, p_.unwrittenConstructor(local, p_.lookup_.functions_[which].pos), local, Parser::constructorKey(tag), which));
+    }
+}
+
+// That read's body kept, by the class's first initialiser, or why there is none; no door's tally counts it.
+void Templates::implicitKept(const PendingBody &body, std::size_t mark, const std::string &refused) {
+    for (std::size_t i = p_.syntaxTree_.size(); refused.empty() && i > mark; i--) {
+        const syntax::NodeId id(static_cast<std::uint32_t>(i));
+        bool block = false;
+        for (std::uint32_t c = 0; p_.syntaxTree_.node(id).kind == syntax::Kind::Function && c < p_.syntaxTree_.node(id).count; c++)
+            block = block || p_.syntaxTree_.node(p_.syntaxTree_.child(id, c)).kind == syntax::Kind::Block;
+        if (!block) continue;
+        readBody_[body.start] = id;
+        implicitRead_[firstInit(body.tag)] = body.start;
+        return;
+    }
+    implicitUnread_[firstInit(body.tag)] = refused.empty() ? std::string("no function with a block") : refused;
+}
+
+// The implicit constructor `which` of the made class `type`: its member initialisers from that read under the class's binding, recorded
+// for the lowering as memberInitialiser records them. False leaves every one to it, `why` counted.
+bool Templates::implicitFromRead(std::size_t which, const Type *type) {
+    const std::string tag = type->tag();
+    if (!substitute_ || fromReadTags_.count(tag) == 0 || firstInit(tag) == PendingBody::npos()) return false;
+    const std::map<std::size_t, std::size_t>::const_iterator read = implicitRead_.find(firstInit(tag));
+    const std::map<std::size_t, std::string>::const_iterator unread = implicitUnread_.find(firstInit(tag));
+    std::string why = checkBodies_ ? "under -check=templates" : type->kind() == Kind::Union ? "a union"
+                    : unread != implicitUnread_.end() ? "the read refused it: " + unread->second : read == implicitRead_.end() ? "not read" : "";
+    std::size_t of = PendingBody::npos();
+    for (std::size_t i = 0; i < specializations_.size(); i++)     // the class's own, or the one it is nested in
+        if (specializations_[i].isClass && (tag == specializations_[i].key || tag.compare(0, specializations_[i].key.size() + 2, specializations_[i].key + "::") == 0) &&
+            (of == PendingBody::npos() || specializations_[i].key.size() > specializations_[of].key.size())) of = i;
+    const std::map<std::string, Substituted>::const_iterator c = of != PendingBody::npos() ? coveredClass_.find(specializations_[of].key) : coveredClass_.end();
+    if (why.empty() && c == coveredClass_.end()) why = "its class not covered";
+    if (!why.empty()) return implicitWhy_[why]++, false;
+    const Specialization sp = specializations_[of];
+    const std::string symbol = p_.lookup_.functions_[which].symbol;
+    Bound made;
+    const Substituted &s = coveredFor(sp, c->second);
+    {
+        struct Shaping { bool &f; ~Shaping() { f = false; } } shaping = { implicitShape_ };
+        implicitShape_ = true;
+        why = memberShape(sp, PendingBody(tag, read->second, type->localName(), Parser::constructorKey(tag), which), s, &made);
+    }
+    if (why.compare(0, 8, "covered:") == 0) why.clear();
+    if (why.empty() && !made.closures.empty()) why = "a lambda in an initialiser";
+    for (const FrameEvent &f : readFrames_[read->second]) {     // a temporary to destroy, whose pads the replay's effects lay
+        const Type *t = why.empty() && f.type != nullptr ? need(made.s, f.type).type->unqualified() : nullptr;
+        while (t != nullptr && t->isArray()) t = t->pointee()->unqualified();
+        if (t != nullptr && t->isStructOrUnion() && p_.destructorOf(t) != nullptr) why = "a temporary with a destructor";
+    }
+    Built built;
+    const syntax::Tree &st = p_.syntaxTree_;
+    for (std::uint32_t q = 0; why.empty() && q < st.node(made.read).count; q++) {     // each class member's constructor, as constructMember's
+        const syntax::NodeId e = st.child(made.read, q);
+        const Member *m = st.node(e).kind == syntax::Kind::MemInit ? type->findMember(st.text(e)) : nullptr;
+        const Type *const mc = m != nullptr ? p_.constructedClass(*m) : nullptr;
+        if (mc == nullptr) continue;
+        const Signature *f = nullptr;
+        why = m->type->isArray() || st.node(e).count == 0 ? std::string("an array of a class, or a class value-initialised") : memberConstructor(e, mc, made.s, made, &f);
+        if (!why.empty()) break;
+        std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
+        if (f != nullptr) ps.insert(ps.end(), f->params.begin(), f->params.end());
+        built.push_back(std::make_pair(symbol + "|" + m->name + "|" + std::to_string(st.node(e).loc),
+                                       f == nullptr ? BuiltBy{ "$bytes", m->type, false, false }
+                                                    : BuiltBy{ f->symbol, p_.types_.functionType(p_.types_.get(Kind::Void), ps, false), false, false }));
+    }
+    if (!why.empty()) return implicitWhy_[why]++, false;
+    bound_[symbol] = made;
+    implicitMade_.insert(symbol);
+    for (const std::pair<std::string, BuiltBy> &b : built) {
+        if (b.second.symbol != "$bytes") p_.noteChosen(b.second.symbol);
+        p_.keepMemberBuilt(b.first, Parser::MemberBuilt{ b.second.symbol, b.second.signature, b.second.defaulted, b.second.zeroed });
+    }
+    for (std::uint32_t q = 0; q < st.node(made.read).count; q++) {
+        const syntax::NodeId e = st.child(made.read, q);
+        if (st.node(e).kind == syntax::Kind::MemInit) p_.memberDefaults_[symbol + "|" + tag + "::" + st.text(e)] = e;
+    }
+    defaultsNoted(symbol, read->second);
+    vectorLoopsMade(made);
+    madeUses(symbol);
+    return true;
+}
+
 // Where plainBases_ keeps a class template's bases, or those of its partial specialization at that place (Specialization::partial).
 static std::string basesKey(const std::string &name, int partial) { return partial < 0 ? name : name + "/" + std::to_string(partial); }
 
@@ -9027,6 +9154,8 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                     }
                 }
                 // Each held member body is a read of its own: one refused leaves the others read.
+                const std::size_t written = bodies.size();
+                if (door != ReadOutOfLine && substitute_ && outermost && arity_ == nullptr && readShift_ == 0) implicitBodies(readTag, decl.name, &bodies);
                 for (std::size_t b = 0; door != ReadOutOfLine && b < bodies.size(); b++) {
                     const std::size_t from = p_.syntaxTree_.size();
                     std::string refused;
@@ -9045,12 +9174,13 @@ void Templates::readDeclaration(const TemplateDecl &decl, ReadDoor door, std::si
                         if (substitute_ && outermost && pattern.functions.size() > fnsHad) keepRead(bodies[b].start + readShift_, writtenLast(pattern.functions));
                     } catch (const SubstitutionFailure &f) {
                         refused = f.why;
-                        if (f.lookup && !raise.lookup) raise = f;
+                        if (f.lookup && !raise.lookup && b < written) raise = f;
                     }
                     p_.current_ = &pattern;
                     if (outermost && door != ReadOutOfLine) valueUses_[bodies[b].start + readShift_] = p_.valueUse_;     // coveredFor's, memberShape's
                     if (readShift_ != 0) readFrames_[bodies[b].start + readShift_].swap(shifted[bodies[b].start]);
-                    tallyRead(door, from, refused, true, bodies[b].start + readShift_);
+                    if (b < written) tallyRead(door, from, refused, true, bodies[b].start + readShift_);
+                    else implicitKept(bodies[b], from, refused);
                 }
                 if (door != ReadOutOfLine) readMemberTemplates(readTag, params.size(), &pattern, (substitute_ || checkBodies_) && outermost && arity_ == nullptr);
                 tallied = door != ReadOutOfLine || ownTally;
@@ -10366,6 +10496,32 @@ const Type *Templates::instanceReturns(const std::string &symbol) const {
     return nullptr;
 }
 
+void Templates::defaultsNoted(const std::string &symbol, std::size_t readAt) {
+    const std::map<std::string, Bound>::const_iterator b = bound_.find(symbol);
+    for (std::map<std::uint32_t, std::size_t>::const_iterator c = b != bound_.end() ? b->second.calls.begin() : std::map<std::uint32_t, std::size_t>::const_iterator();
+         b != bound_.end() && c != b->second.calls.end(); ++c) {     // a `T()`'s defaults, for the lowering's construct (Typer::memberDefault)
+        const std::map<std::size_t, DefaultsRead>::const_iterator d = defaultsRead_.find(c->second);
+        if (d != defaultsRead_.end() && d->second.group.valid() && p_.syntaxTree_.node(syntax::NodeId(c->first)).kind == syntax::Kind::Cast)
+            p_.memberDefaults_[symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group, defaultsWithin(d->second, symbol);
+    }
+    // `id_ = Id(n);`, a prvalue the read built whole: its defaults the read's, and those of a temporary within them.
+    const std::map<std::size_t, syntax::NodeId>::const_iterator body = readBody_.find(readAt);
+    std::vector<syntax::NodeId> within;
+    if (body != readBody_.end()) within.push_back(body->second);
+    while (!within.empty()) {
+        const syntax::NodeId n = within.back();
+        within.pop_back();
+        const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator g = p_.temporaryGroups_.find(n.v);
+        if (g != p_.temporaryGroups_.end() && p_.memberDefaults_.insert(std::make_pair(symbol + "|^$tmp:" + std::to_string(n.v), g->second)).second)
+            within.push_back(g->second);
+        for (std::uint32_t i = 0; i < p_.syntaxTree_.node(n).count; i++) within.push_back(p_.syntaxTree_.child(n, i));
+    }
+    for (std::map<std::uint32_t, Deleted>::const_iterator n = b != bound_.end() ? b->second.deletes.begin() : std::map<std::uint32_t, Deleted>::const_iterator();
+         b != bound_.end() && n != b->second.deletes.end(); ++n)     // a value-initialised placement new's defaults (Lowering::newExpression)
+        if (n->second.defaulted != static_cast<std::size_t>(-1))
+            p_.memberDefaults_[symbol + "|^$new:" + std::to_string(p_.syntaxTree_.node(syntax::NodeId(n->first)).loc)] = defaultsRead_.at(n->second.defaulted).group;
+}
+
 // Step 2's end: the function, its frame's alignment and the unit's records the replay's definition path leaves, made from the
 // read alone; false - and replayed - where the read leaves what the made function does not carry.
 bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s, int startAlign, int alignHad, std::string *why, const PendingBody *member,
@@ -10391,28 +10547,7 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     const bool wraps = member != nullptr && b != bound_.end() && throwsWrapped(b->second, readAt(sp), guarded);
     if (wraps && !(*why = layFrame(frame = guardedFrame(frame, 1), std::vector<FrameEvent>(), s, startAlign, &raised, &laid, &b->second)).empty())
         return *why = "the frame: " + *why, false;
-    for (std::map<std::uint32_t, std::size_t>::const_iterator c = b != bound_.end() ? b->second.calls.begin() : std::map<std::uint32_t, std::size_t>::const_iterator();
-         b != bound_.end() && c != b->second.calls.end(); ++c) {     // a `T()`'s defaults, for the lowering's construct (Typer::memberDefault)
-        const std::map<std::size_t, DefaultsRead>::const_iterator d = defaultsRead_.find(c->second);
-        if (d != defaultsRead_.end() && d->second.group.valid() && p_.syntaxTree_.node(syntax::NodeId(c->first)).kind == syntax::Kind::Cast)
-            p_.memberDefaults_[sp.symbol + "|^$tmp:" + std::to_string(c->first)] = d->second.group, defaultsWithin(d->second, sp.symbol);
-    }
-    // `id_ = Id(n);`, a prvalue the read built whole: its defaults the read's, and those of a temporary within them.
-    const std::map<std::size_t, syntax::NodeId>::const_iterator body = readBody_.find(readAt(sp));
-    std::vector<syntax::NodeId> within;
-    if (body != readBody_.end()) within.push_back(body->second);
-    while (!within.empty()) {
-        const syntax::NodeId n = within.back();
-        within.pop_back();
-        const std::unordered_map<std::uint32_t, syntax::NodeId>::const_iterator g = p_.temporaryGroups_.find(n.v);
-        if (g != p_.temporaryGroups_.end() && p_.memberDefaults_.insert(std::make_pair(sp.symbol + "|^$tmp:" + std::to_string(n.v), g->second)).second)
-            within.push_back(g->second);
-        for (std::uint32_t i = 0; i < p_.syntaxTree_.node(n).count; i++) within.push_back(p_.syntaxTree_.child(n, i));
-    }
-    for (std::map<std::uint32_t, Deleted>::const_iterator n = b != bound_.end() ? b->second.deletes.begin() : std::map<std::uint32_t, Deleted>::const_iterator();
-         b != bound_.end() && n != b->second.deletes.end(); ++n)     // a value-initialised placement new's defaults (Lowering::newExpression)
-        if (n->second.defaulted != static_cast<std::size_t>(-1))
-            p_.memberDefaults_[sp.symbol + "|^$new:" + std::to_string(p_.syntaxTree_.node(syntax::NodeId(n->first)).loc)] = defaultsRead_.at(n->second.defaulted).group;
+    defaultsNoted(sp.symbol, readAt(sp));
     std::vector<Function> own;
     if (!(*why = madeFromRead(sp, s, frame, laid, &own)).empty()) return false;
     if (member != nullptr) memberNamed(*member, &own.back());
@@ -11155,6 +11290,8 @@ std::string Templates::builtReport() const {
         again += i->second;
     }
     out += "-check=templates reading again=" + std::to_string(again) + "\n";
+    for (std::map<std::string, long>::const_iterator i = implicitWhy_.begin(); i != implicitWhy_.end(); ++i)
+        out += "-check=templates implicit constructor (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, long>::const_iterator i = bodyKinds.begin(); i != bodyKinds.end(); ++i) {     // R5-a
         const std::string::size_type bar = i->first.find('|');
         out += "-check=templates body " + i->first.substr(0, bar) + " (" + std::to_string(i->second) + "): " + i->first.substr(bar + 1) + "\n";

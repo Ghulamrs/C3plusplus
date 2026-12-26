@@ -2880,7 +2880,7 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
         ExprPtr zero(new Num(0LL));
         zero->setType(types_.intType());
         args.push_back(std::move(zero));
-        ExprPtr n(new Num(static_cast<long long>(m.type->size(target_))));
+        ExprPtr n(new Num(slotless(m.type) ? 0LL : static_cast<long long>(m.type->size(target_))));
         n->setType(types_.get(target_.sizeType()));
         args.push_back(std::move(n));
         std::vector<int> argSlots(args.size(), 0);
@@ -2989,6 +2989,21 @@ bool Parser::memberInitialiser(const std::string &tag, const Type *type,
     out.push_back(std::move(made));
     temporaryEffects(out);
     return true;
+}
+
+// The tokens of `name() {}` after the unit's, for a class template's read to take a constructor nobody wrote as it takes a written one.
+std::size_t Parser::unwrittenConstructor(const std::string &name, std::size_t pos) {
+    const std::size_t start = tokens_.size();
+    Token t;
+    t.pos = pos;
+    t.kind = TokenKind::Ident, t.text = name;
+    tokens_.push_back(t);
+    t.kind = TokenKind::Punct;
+    static const char *const rest[] = { "(", ")", "{", "}" };
+    for (const char *piece : rest) { t.text = piece; tokens_.push_back(t); }
+    t.kind = TokenKind::End, t.text.clear();
+    tokens_.push_back(t);
+    return start;
 }
 
 // Statements as one: the statement itself where there is one, a block of them otherwise.
