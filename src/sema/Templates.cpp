@@ -10515,7 +10515,7 @@ bool Templates::madeMember(const PendingBody &body) {
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s, &pads);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
         if (built[q].first.find("|~[]") != std::string::npos)     // an array member's loop, made before the body as the replay's pad makes it
-            p_.vectorDestructor(built[q].second.signature->params()[0]->pointee()->unqualified(), p_.tokens_[body.start].pos);
+            p_.vectorDestructor(built[q].second.signature->params()[0]->pointee()->unqualified(), p_.lookup_.functions_[body.which].pos);
         p_.noteChosen(built[q].second.symbol);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, built[q].second.defaulted, built[q].second.zeroed });
     }
@@ -10783,7 +10783,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
         if (d != nullptr && m.type->isArray() && elems > 16) {     // cx-m87bw: past sixteen the pad's is the class's loop (guardElements's record)
             const std::vector<const Type *> two{ ps[0], p_.types_.get(p_.target_.sizeType()) };
-            const BuiltBy loop = { p_.vectorLoopName("del", mc, p_.tokens_[body.start].pos), p_.types_.functionType(p_.types_.get(Kind::Void), two, false), false, false };
+            const BuiltBy loop = { p_.vectorLoopName("del", mc, p_.lookup_.functions_[body.which].pos), p_.types_.functionType(p_.types_.get(Kind::Void), two, false), false, false };
             out->push_back(std::make_pair(symbol + "|~[]" + m.name + "|0", loop));
         }
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
