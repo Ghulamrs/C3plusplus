@@ -661,7 +661,10 @@ Kept Parser::declarationBody() {
         if (destructorOf(d.type) != nullptr)
             alive_.push_back(Alive{ d.name, off, d.type->unqualified() });
 
-        if (hasInit) {
+        // cx-m87by: a read's braces over a class its binding makes are bound to that class's members there (Templates::ownedLocal).
+        const bool heldList = patternBody_ && hasInit && in.isList && !parenInit && d.type->unqualified()->isStructOrUnion() &&
+                              dependentType(d.type) && d.type->unqualified()->members().empty() && !quals.isConstexpr;
+        if (hasInit && !heldList) {
             std::vector<InitStep> path;
             // An aggregate whose members' classes have constructors: what built each, for the SSA lowering (M3b.2).
             const bool outerZero = blockZero_;

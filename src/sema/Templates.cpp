@@ -3317,7 +3317,7 @@ std::string Templates::ownedShape(syntax::NodeId var, const Type *cls, bool arra
     if (d != nullptr && (d->access != Access::Public || d->deleted)) return "a class whose destructor is not public";
     if (param) return std::string();     // R5 (m8r5e80): Itanium's caller destroys it, Microsoft's callee as a local
     const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
-    if (form != p_.varForms_.end() && form->second >= 2) return "a braced initialiser";
+    if (form != p_.varForms_.end() && form->second >= 2 && !plainTemporaryClass(cls)) return "a braced initialiser";     // else ownedLocal's
     const std::unordered_map<std::uint32_t, Parser::LocalBuilt>::const_iterator l = p_.localBuilt_.find(var.v);
     return l != p_.localBuilt_.end() && l->second.defaulted ? "the read's constructor with default arguments" : std::string();
 }
@@ -3345,6 +3345,18 @@ std::string Templates::ownedLocal(syntax::NodeId var, const Substituted &s, cons
     const Type *r = k != calls.end() ? p_.lookup_.functions_[k->second].returns : nullptr;
     const Signature *f = nullptr;
     std::string why;
+    const std::unordered_map<std::uint32_t, int>::const_iterator form = p_.varForms_.find(var.v);
+    // cx-m87by: `From<N> f = { 1 };`, [dcl.init.aggr]: an aggregate of scalars, each clause its member's own type, the rest zeroed
+    if (form != p_.varForms_.end() && form->second >= 2) {
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(var).count; c++)
+            if (p_.syntaxTree_.text(p_.syntaxTree_.child(var, c)) == "{}") return "a braced initialiser";
+        if (!(why = callArgTypes(var, s, &calls, &argTypes, 0)).empty()) return why;
+        if (!plainTemporaryClass(cls) || !listedExactly(cls, argTypes)) return "a braced initialiser";
+        for (const Member &m : cls->members())     // [dcl.init.aggr]/1: no private or protected member
+            if (m.access != Access::Public) return "a braced initialiser";
+        *chosen = static_cast<std::size_t>(-1);
+        return std::string();
+    }
     // `T x(std::move(v))`: an xvalue of its own class, built as memberConstructor's moved member ([over.ics.rank]/3.2.3)
     if (r != nullptr && r->isRValueReference() && r->referent()->unqualified() == cls) {
         if (!(why = movedConstructor(cls, &f)).empty()) return why;
