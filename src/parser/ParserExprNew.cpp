@@ -1460,8 +1460,12 @@ Kept Parser::throwStatement(ExprPtr value, std::size_t pos) {
 }
 
 std::vector<Parser::Effect> Parser::throwEffects(ExprPtr value, std::size_t pos) {
-    if (patternBody_ && dependentOperand(value->type()))   // a read's: the type_info and the size are the arguments' to give
-        throw SubstitutionFailure("a throw of a value whose type waits for the arguments");
+    if (patternBody_ && dependentOperand(value->type())) {     // a read's: the made body forms the throw under its binding (Templates::substShape)
+        std::vector<Effect> waitingThrow;
+        waitingThrow.push_back(Effect{ typedAs(make_owned<Cast>(types_.get(Kind::Void), std::move(value)), types_.get(Kind::Void)), 0 });
+        temporaryEffects(waitingThrow);
+        return waitingThrow;
+    }
     const Type *thrown = value->type()->unqualified();
     if (target_.microsoftNames()) return microsoftThrow(std::move(value), pos);
 
