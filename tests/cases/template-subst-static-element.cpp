@@ -47,7 +47,7 @@ template <class T, int N> void show() {
     printf("%d %d %s\n", X::grid[0][1], Meter<T, N>::grid[1][2], X::names[N > 2]);
     printf("%d %d %d\n", (int)X::cells[N - 1], static_cast<int>(X::level) + 1, int(X::ready));
     printf("%d %d %d\n", X::Low, X::High - X::Low, -X::High * X::Rows);
-    printf("%.1f %.1f\n", static_cast<double>(X::High) / 4, (double)X::cells[0] / X::step);
+    printf("%.2f %.2f\n", static_cast<double>(X::High) / 4, (double)X::cells[0] / X::step);
 }
 template <class T, int N> void kinds() {
     typedef Meter<T, N> X;
