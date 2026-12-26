@@ -9707,7 +9707,6 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 if (!p_.target_.microsoftNames()) bound.push_back(p_.types_.pointerTo(p_.types_.get(Kind::Char)));
             } else if (b == nullptr || c == b->calls.end() || !p_.lookup_.functions_[c->second].returns->isStructOrUnion()) continue;
             else r.type = p_.lookup_.functions_[c->second].returns->unqualified();
-            if (pair == nullptr && p_.destructorOf(r.type) != nullptr) tempPending.back() = true;     // cx-m87bs: its full expression's 'Y' owes the pad
             r.kind = 'a', r.serial = 0, castOf = nullptr;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
