@@ -7848,6 +7848,84 @@ void Templates::signatureMade(const TemplateDecl &decl, const std::vector<const 
     signatureKeys_.push_back(key);
 }
 
+const char *Templates::declaratorsOwn(const Type *t, bool member) {
+    for (int depth = 0; t != nullptr && depth < 64; depth++) {
+        t = t->unqualified();
+        if (t->kind() == Kind::Function) {
+            const Type *const back = t->returns()->unqualified();
+            if (back->isArray() || back->isFunction()) return "a function returning an array or a function";
+            if (back->isStructOrUnion() && back->abstract()) return "an abstract class returned";
+            for (const Type *q : t->params()) {
+                const Type *const u = q->unqualified();
+                if (u->isArray() || u->isFunction()) return "an array or a function for a parameter, which the declarator adjusts";
+                if (u->isVoid()) return "a parameter of type void";
+                if (u->isStructOrUnion() && u->abstract()) return "a parameter of an abstract class";
+                if (const char *const why = declaratorsOwn(q)) return why;
+            }
+            t = back;
+            continue;
+        }
+        const bool to = t->isPointer() || t->isReference() || t->isArray();
+        if (!to && !t->isMemberPointer()) return nullptr;
+        const Type *const of = (t->isReference() ? t->referent() : t->pointee())->unqualified();
+        if (of->isReference()) return "a pointer, a reference or an array over a reference";
+        if (of->isVoid() && !t->isPointer()) return "a reference to void, or an array of it";
+        if (t->isArray() && (t->length() <= 0 || of->isFunction() || (of->isStructOrUnion() && of->abstract()))) return "an array of no bound, of functions or of an abstract class";
+        if (member && t->isMemberPointer()) return "a pointer to member under another";
+        member = member || t->isMemberPointer();
+        t = of;
+    }
+    return nullptr;
+}
+
+const Type *Templates::calledSignature(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                       const Packs &packs, std::size_t pos, std::string *failed) {
+    calledWhy_.clear();
+    if (!substitute_) return nullptr;
+    if (signatureAt_.count(signatureAsked(decl, binding, values, packs)) != 0) {     // instantiate finds it, or reads it once put back
+        calledWhy_ = "made before";
+        return nullptr;
+    }
+    bool open = false;
+    for (const Type *b : binding) open = open || (b != nullptr && p_.dependentType(b));
+    for (std::size_t i = 0; i < packs.size(); i++)
+        for (std::size_t m = 0; m < packs[i].size(); m++) open = open || packs[i][m] == nullptr || p_.dependentType(packs[i][m]);
+    if (open) {
+        calledWhy_ = "an argument over a pattern's own parameters";
+        return nullptr;
+    }
+    // The trials' counts are the trials': this call's go to `calledWhy_`, put back however it is left.
+    struct Counts {
+        Templates *t; std::map<std::string, long> trials, folds;
+        explicit Counts(Templates *of) : t(of), trials(of->sfinaeReport_), folds(of->valueReport_) {}
+        ~Counts() { t->sfinaeReport_ = trials; t->valueReport_ = folds; }
+    } counts(this);
+    sfinaeReport_.clear();
+    const std::string shape = trialShape(decl, false);
+    std::vector<std::string> folded;
+    if (shape == "a value over the parameters") valueTrial(decl, binding, values, packs, pos, &folded);
+    if (decl.pattern == nullptr || (shape == "a value over the parameters" && folded.empty())) {
+        calledWhy_ = shape;
+        return nullptr;
+    }
+    const Type *formed = nullptr;
+    *failed = sfinaeSubstituted(decl, binding, values, packs, pos, &formed);
+    if (formed == nullptr) calledWhy_ = failed->empty() && !sfinaeReport_.empty() ? sfinaeReport_.begin()->first : "a failed substitution";
+    const char *const own = formed != nullptr ? declaratorsOwn(formed) : nullptr;
+    if (own != nullptr) calledWhy_ = own;
+    return own == nullptr ? formed : nullptr;
+}
+
+void Templates::calledHeld(const TemplateDecl &decl, const Type *formed, const std::string &failed, const Signature *read, const std::string &why) {
+    if (formed == nullptr && failed.empty()) return;
+    std::string said = "held: failed as the tokens' read failed";
+    if (formed != nullptr && read != nullptr) said = formedHeld(decl, formed, *read);
+    else if (formed != nullptr) said = "held: differ: formed, the tokens' read failed: " + why;
+    else if (read != nullptr) said = "held: differ: failed '" + failed + "', the tokens' read formed it";
+    else if (why != failed) said = "held: both failed, in other words: '" + failed + "' and '" + why + "'";
+    calledReport_[said]++;
+}
+
 void Templates::countDefault(const TemplateParam &p, bool deduced) const {
     if (p.defBegin == 0) return;
     deducedDefaults_ += deduced ? 1 : 0;
@@ -11343,6 +11421,9 @@ std::string Templates::builtReport() const {
     out += "-check=templates reading again=" + std::to_string(again) + "\n";
     for (std::map<std::string, long>::const_iterator i = signatureKnown_.begin(); i != signatureKnown_.end(); ++i)
         out += "-check=templates signature known by its arguments (" + std::to_string(i->second) + "): " + i->first + "\n";
+    for (std::map<std::string, long>::const_iterator i = calledReport_.begin(); i != calledReport_.end(); ++i)     // `made (`: subst.sh check holds one that differs
+        out += std::string("-check=templates ") + (i->first.find("differ") != std::string::npos ? "made" : "signature") + " (" + std::to_string(i->second) +
+               "): a called template's signature: " + i->first + "\n";
     for (std::map<std::string, long>::const_iterator i = implicitWhy_.begin(); i != implicitWhy_.end(); ++i)
         out += "-check=templates implicit constructor (" + std::to_string(i->second) + "): " + i->first + "\n";
     for (std::map<std::string, long>::const_iterator i = bodyKinds.begin(); i != bodyKinds.end(); ++i) {     // R5-a

@@ -1,0 +1,1 @@
+x86_64-linux  a definition cxx1 emits and clang emits only for a use - the inline C1 forms beside C2: emission, not spelling (as template-subst-mapindex.nonames); no clang name missing (compared on the Linux box, clang from the Mac, 2026-12-26)

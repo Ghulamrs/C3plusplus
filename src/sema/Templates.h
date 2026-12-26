@@ -263,6 +263,16 @@ public:
                                     const Packs &packs, std::size_t pos, const char *asker);
     void signatureMade(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
                        const Packs &packs, const std::string &key);
+    // cx-m87cb: the signature a call's written list or an explicit specialization asks for, substituted from the pattern as a
+    // trial's is; null where the tokens are read, `calledWhy_` saying why. `failed`: [temp.deduct]/8, the trial's words.
+    const Type *calledSignature(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                const Packs &packs, std::size_t pos, std::string *failed);
+    std::string calledWhy_;
+    // Under -check=templates the tokens are read all the same: what they gave (`read`, or null and the failure's words) beside it.
+    void calledHeld(const TemplateDecl &decl, const Type *formed, const std::string &failed, const Signature *read, const std::string &why);
+    std::map<std::string, long> calledReport_;
+    // [dcl.fct]/5, [dcl.ref]/5, [dcl.ptr]/4, [dcl.array]/1: what the declarator adjusts or refuses in a type substitution put together.
+    static const char *declaratorsOwn(const Type *t, bool member = false);
     // **-check=templates** (M8.1): each body a door replays after node `mark`, held against the first read; the read itself is always made.
     bool checkBodies_ = false;
     void holdBodies(std::size_t mark);

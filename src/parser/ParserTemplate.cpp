@@ -847,36 +847,50 @@ bool Parser::functionExplicitSpecialization(std::size_t pos) {
         std::vector<long long> values;
         Packs packs;
         std::vector<TemplateArg> args;
-        const Type *pattern;
+        const Type *pattern, *made;
     };
-    std::vector<Match> matches;
+    std::vector<Match> matches, unformed;     // [temp.deduct]/8: an overload with no such signature is none this specializes
     const std::vector<TemplateDecl> overloads = tmpl_.fnTemplates_[name];
     for (std::size_t k = 0; k < overloads.size(); k++) {
         const TemplateDecl &decl = overloads[k];
         Match m;
         m.which = k;
-        std::string why;
-        if (argsEnd != nameAt + 1) {
-            at_ = nameAt + 1;
-            try {
-                Trial trial(this);
-                templateArguments(decl, &m.binding, &m.values, &m.args, &m.packs);
-            } catch (const SubstitutionFailure &f) {
-                if (f.unsupported) src_.fail(f.pos, f.why);
-                continue;
-            }
-        } else {
+        std::string why, failed;
+        const bool listed = argsEnd != nameAt + 1;
+        if (!listed) {
             if (!tmpl_.deduceTemplateArguments(decl, wanted->params(), &m.binding, &m.values, &m.packs, &why))
                 continue;
             m.args = tmpl_.argumentsFromBinding(decl.params, m.binding, m.values, m.packs);
         }
-        const Type *made = readTemplateDeclaration(decl, m.binding, m.values, &ignored, nullptr, &m.packs);
-        if (made->describe() != wanted->describe()) continue;
-        std::vector<const Type *> self(decl.params.size());
-        for (std::size_t i = 0; i < self.size(); i++) self[i] = types_.templateParam(static_cast<int>(i));
-        m.pattern = readTemplateDeclaration(decl, self, m.values, &ignored);
+        at_ = nameAt + 1;
+        bool bound = !listed;
+        try {
+            Trial trial(this);
+            if (listed) templateArguments(decl, &m.binding, &m.values, &m.args, &m.packs);
+            bound = true;
+            m.made = tmpl_.calledSignature(decl, m.binding, m.values, m.packs, pos, &failed);
+            if (failed.empty() && (m.made == nullptr || tmpl_.checkBodies_)) {
+                tmpl_.readsAgain("an explicit specialization's match, read from the tokens: " + tmpl_.calledWhy_);
+                const Type *const read = readTemplateDeclaration(decl, m.binding, m.values, &ignored, nullptr, &m.packs);
+                if (m.made != nullptr) tmpl_.calledReport_[m.made->describe() == read->describe() ? "held: formed as the replay read it" : "held: differ: an explicit specialization's match"]++;
+                m.made = read;
+            }
+        } catch (const SubstitutionFailure &f) {
+            if (f.unsupported) src_.fail(f.pos, f.why);
+            if (bound) unformed.push_back(m);
+            continue;
+        }
+        if (!failed.empty()) {
+            unformed.push_back(m);
+            continue;
+        }
+        if (m.made->describe() != wanted->describe()) continue;
+        m.pattern = decl.pattern;     // every parameter a reference to itself, as its declaration was read
+        if (m.pattern == nullptr) src_.fail(pos, "'" + decl.name + "' has no pattern signature kept at its declaration");
         matches.push_back(m);
     }
+    if (matches.empty() && overloads.size() == 1 && unformed.size() == 1)     // the one template's own diagnostic, outside a trial
+        readTemplateDeclaration(overloads[0], unformed[0].binding, unformed[0].values, &ignored, nullptr, &unformed[0].packs);
     // [temp.expl.spec]/12 with [temp.func.order]: of the primaries it fits, the most specialized.
     struct Order {
         static bool atLeast(const Parser &p, const Type *a, const Type *b) {
@@ -898,7 +912,7 @@ bool Parser::functionExplicitSpecialization(std::size_t pos) {
         if (!best) continue;
         const Match &m = matches[c];
         const std::size_t before = lookup_.functions_.size();
-        instantiate(overloads[m.which], m.binding, m.values, m.args, pos, m.packs, nullptr, "an explicit specialization");
+        instantiate(overloads[m.which], m.binding, m.values, m.args, pos, m.packs, m.made);
         if (lookup_.functions_.size() == before)
             src_.fail(pos, "'" + tmpl_.specializationKey(name, m.args) + "' has already been used further up, "
                            "so specializing it here is too late - the specialization goes before the first use");
@@ -1401,6 +1415,8 @@ Parser::instantiate(const TemplateDecl &decl,
     const Type *fn = formed != nullptr ? formed : readTemplateDeclaration(decl, binding, values, &name, nullptr, &packs);
     if (formed != nullptr) { if (!decl.patternDefaults.empty()) pendingDefaults_ = decl.patternDefaults; patternNoexcept_ = decl.patternNoexcept; }
     if (formed != nullptr) tmpl_.writtenFormed(decl, formed, binding);
+    // The list just read left its own, none for `()`; a formed one has its pattern's, not what an earlier list left.
+    const std::vector<std::size_t> defaults = formed != nullptr ? decl.patternDefaults : pendingDefaults_;
 
     // **Two function-template overloads can share a name and arguments and differ only in
     // signature** - operator*(V<N>, double) and operator*(double, V<N>) both key operator*<3>
@@ -1478,11 +1494,35 @@ Parser::instantiate(const TemplateDecl &decl,
     lookup_.functions_.back().pattern = patternFn;
     lookup_.functions_.back().isNoexcept = patternNoexcept_;   // the pattern's bare `noexcept`, read above (1.27)
     // **The defaults the pattern's parameter list just read.**
-    if (!pendingDefaults_.empty()) {
-        defaultArgs_[symbol] = pendingDefaults_;
+    if (!defaults.empty()) {
+        defaultArgs_[symbol] = defaults;
         defaultArgNamespace_[symbol] = namespaceStack_;
     }
     return lookup_.functions_.back();
+}
+
+std::string Parser::listedSpecialization(const TemplateDecl &decl, const std::vector<const Type *> &binding, const std::vector<long long> &values,
+                                         const std::vector<TemplateArg> &args, std::size_t pos, const Packs &packs, const char *asker, bool words) {
+    std::string failed, who = asker;
+    const Type *formed = nullptr;
+    if (!words && !dependentArgs(args)) {
+        formed = tmpl_.calledSignature(decl, binding, values, packs, pos, &failed);
+        if (!tmpl_.calledWhy_.empty()) who += ": " + tmpl_.calledWhy_;
+    } else if (!words) {
+        who += ": an argument over a pattern's own parameters";
+    }
+    if (!tmpl_.checkBodies_ || words) {
+        if (!failed.empty()) throw SubstitutionFailure(failed);     // [temp.deduct]/8, in the caller's trial
+        return instantiate(decl, binding, values, args, pos, packs, formed, who.c_str()).symbol;
+    }
+    try {
+        const Signature read = instantiate(decl, binding, values, args, pos, packs, nullptr, who.c_str());
+        tmpl_.calledHeld(decl, formed, failed, &read, std::string());
+        return read.symbol;
+    } catch (const SubstitutionFailure &f) {
+        tmpl_.calledHeld(decl, formed, failed, nullptr, f.why);
+        throw;
+    }
 }
 
 // **The initialiser is read twice: once to learn its type, once to build it.** The
@@ -2253,8 +2293,8 @@ ExprPtr Parser::templateCall(Program *program, const std::string &scope) {
             if (!tmpl_.deduceTemplateArguments(t, argTypes, &binding, &values, &packs, why, written)) return std::string();
             args = tmpl_.argumentsFromBinding(t.params, binding, values, packs);
         }
-        return instantiate(t, binding, values, args, pos, packs, nullptr, words ? "a call nothing answered" :
-                           listed < t.params.size() ? "a call with a list, the rest deduced" : "a call with its whole list").symbol;
+        return listedSpecialization(t, binding, values, args, pos, packs, words ? "a call nothing answered" :
+                                    listed < t.params.size() ? "a call with a list, the rest deduced" : "a call with its whole list", words);
     };
     std::vector<std::size_t> made;
     (void)program;
