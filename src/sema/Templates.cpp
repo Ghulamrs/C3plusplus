@@ -7554,7 +7554,8 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         }
         const Type::StaticMember *sm = in != nullptr && enumeratorsHeld_ != nullptr && !p_.dependentType(in) && in->unqualified()->isStructOrUnion()
                                        ? in->unqualified()->findStaticMember(scope->second.second) : nullptr;
-        if (named == Parser::PendingBody::npos() && sm != nullptr && sm->folded && sm->type != nullptr && sm->type->isInteger()) {     // `R::num`: its class's folded constant
+        // `R::num`: its class's folded constant; one not public is a free template's to name only as a friend, which the replay asks
+        if (named == Parser::PendingBody::npos() && sm != nullptr && sm->folded && sm->type != nullptr && sm->type->isInteger() && (sm->access == Access::Public || madeClass != nullptr)) {
             (*enumeratorsHeld_)[id.v] = std::make_pair(sm->value, sm->type->unqualified());
             continue;
         }
