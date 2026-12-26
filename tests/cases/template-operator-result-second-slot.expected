@@ -1,0 +1,13 @@
+Counted local 3
+Counted reference 14
+Counted element 16
+Counted looped 23
+Counted pointer 6
+Counted twice 8
+Plain local 3
+Plain reference 14
+Plain element 16
+Plain looped 23
+Plain pointer 6
+Plain twice 8
+LEDGER built=17 gone=17 live=0 double=0 phantom=0 over=0 lost=0

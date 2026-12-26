@@ -41,14 +41,16 @@ only="$1"
 open_count=0; closed=0; elsewhere=0
 # A `.c` program is the C90 dialect's (M7): compiled with -std=c90, its oracle
 # recorded from `clang -std=c89 -pedantic-errors -w` the way a .cpp's is from clang++.
-for src in tests/open/*.cpp tests/open/*.c; do
+# OPEN_DIR: another register's directory (tests/open-check.sh's two programs and its stand-in compiler).
+DIR="${OPEN_DIR:-tests/open}"
+for src in "$DIR"/*.cpp "$DIR"/*.c; do
     [ -f "$src" ] || continue
     case "$src" in
         *.cpp) base=$(basename "$src" .cpp); std="" ;;
         *)     base=$(basename "$src" .c); std="-std=c90" ;;
     esac
     [ -n "$only" ] && [ "$only" != "$base" ] && continue
-    want="tests/open/$base.clang"
+    want="$DIR/$base.clang"
     if [ ! -f "$want" ]; then
         echo "  $base: no .clang beside it - the oracle's answer is what makes it a case"
         continue
@@ -56,9 +58,9 @@ for src in tests/open/*.cpp tests/open/*.c; do
     verdict=$(head -1 "$want")
     # A `.target` names the one target whose code generator still answers so - the C6000's walker since M5.3 took
     # arm64's away: counted as open there, not run on this host, whose own answer the case in tests/cases holds.
-    if [ -f "tests/open/$base.target" ]; then
+    if [ -f "$DIR/$base.target" ]; then
         open_count=$((open_count + 1)); elsewhere=$((elsewhere + 1))
-        printf '  %-34s %s\n' "$base" "OPEN   on $(head -1 "tests/open/$base.target") only - not run here"
+        printf '  %-34s %s\n' "$base" "OPEN   on $(head -1 "$DIR/$base.target") only - not run here"
         continue
     fi
 
@@ -73,6 +75,13 @@ for src in tests/open/*.cpp tests/open/*.c; do
             else
                 state="OPEN   compiles, and prints something else"
             fi
+        fi
+    elif cxx1 $std -S "$src" -o "$OUT/$base.s" > "$OUT/$base.serr" 2>&1; then
+        # Compiled, and the link failed: no refusal - an accepted program whose link lacks a function is open either way.
+        if [ "$verdict" = "REFUSE" ]; then
+            state="OPEN   over-accepts what clang refuses, and its link fails"
+        else
+            state="OPEN   compiles, and its link fails"
         fi
     else
         if [ "$verdict" = "REFUSE" ]; then

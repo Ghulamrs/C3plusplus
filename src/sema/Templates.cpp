@@ -9902,6 +9902,8 @@ std::string Templates::layFrame(const std::vector<FrameEvent> &read, const std::
                 if (!p_.target_.microsoftNames()) bound.push_back(p_.types_.pointerTo(p_.types_.get(Kind::Char)));
             } else if (b == nullptr || c == b->calls.end() || !p_.lookup_.functions_[c->second].returns->isStructOrUnion()) continue;
             else r.type = p_.lookup_.functions_[c->second].returns->unqualified();
+            // cx-m87ca: a result with a destructor that an operator= takes (`assigns`, by the value's node): the replay's second slot of it
+            if (pair == nullptr && b->assigns.count(static_cast<std::uint32_t>(r.serial)) != 0 && p_.destructorOf(r.type) != nullptr) bound.push_back(r.type);
             r.kind = 'a', r.serial = 0, castOf = nullptr;
         }
         if (r.kind == 'M') {     // a read's `o.f()` over a dependent `o`: completeCall's result slot where the bound call returns a class
