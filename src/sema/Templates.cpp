@@ -3467,10 +3467,14 @@ std::vector<std::string> Templates::readChosen(syntax::NodeId id) const {
     return chosen;
 }
 
-// The loop each `delete[] p` of a made body calls, `__cxx1_vec_del_<class>`: made before the body, as the replay's stands.
+// The loop each `delete[] p` or `new T[n]` of a made body calls, `__cxx1_vec_del_<class>` or `_new_`: made before the body.
 void Templates::vectorLoopsMade(const Bound &b) {
-    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d)
-        if (!d->second.vectorLoop.empty()) p_.vectorDestructor(d->second.made->unqualified(), p_.syntaxTree_.node(syntax::NodeId(d->first)).loc);
+    for (std::map<std::uint32_t, Deleted>::const_iterator d = b.deletes.begin(); d != b.deletes.end(); ++d) {
+        const syntax::Node at = p_.syntaxTree_.node(syntax::NodeId(d->first));
+        if (d->second.vectorLoop.empty()) continue;
+        if (at.kind == syntax::Kind::New) p_.vectorConstructor(d->second.made->unqualified(), at.loc);
+        else p_.vectorDestructor(d->second.made->unqualified(), at.loc);
+    }
 }
 
 void Templates::madeUses(const std::string &symbol) {
@@ -4919,6 +4923,23 @@ bool Templates::boundNew(syntax::NodeId id, const Substituted &s, std::map<std::
     const bool plain = u != nullptr && n.kind == syntax::Kind::New && f.array && f.init == 0 && !placed && f.userArgs == 0 && u->isStructOrUnion() &&
                        u->isComplete() && !u->hasDestructor() && p_.destructorOf(u) == nullptr && !u->hasVptr() && !u->hasVirtualBase() &&
                        !p_.hasConstructors(u->tag()) && p_.classAllocator(u, "operatornew[]") == nullptr && p_.unsetWithin(u, &unset) == nullptr;
+    // cx-m87bw: `new T[n]`, `new T[n]()` of a class with constructors - each element by its public default constructor taking
+    // nothing, in the class's loop (vectorLoopsMade); a destructor's cookie; the storage freed if one throws (the lowering's guard).
+    const bool looped = u != nullptr && n.kind == syntax::Kind::New && n.count == 1 && f.array && !placed && f.userArgs == 0 && !f.nothrow && f.init <= 1 &&
+                        f.why.empty() && !f.symbol.empty() && f.ctor.empty() && f.vectorLoop.empty() && f.release.empty() && f.cookie == 0 &&
+                        p_.dependentType(f.made) && !p_.dependentType(m) && u->isStructOrUnion() && u->kind() != Kind::Union && u->isComplete() &&
+                        !u->abstract() && !u->hasVirtualBase() && !u->tag().empty() && p_.hasConstructors(u->tag()) &&
+                        p_.classAllocator(u, "operatornew[]") == nullptr && p_.classAllocator(u, "operatordelete[]") == nullptr &&
+                        (f.init == 1 || p_.unsetWithin(u, &unset) == nullptr);
+    const Signature *each = looped ? p_.classes_.defaultConstructorOf(u) : nullptr, *ends = looped ? p_.destructorOf(u) : nullptr;
+    if (each != nullptr && !each->deleted && each->access == Access::Public && each->params.empty() && !each->fromTemplate &&
+        (ends == nullptr || (!ends->deleted && ends->access == Access::Public))) {
+        Deleted d;
+        d.made = m, d.ctor = each->symbol, d.cookie = p_.arrayCookie(m), d.vectorLoop = p_.vectorLoopName("new", u, n.loc);
+        d.ctorSig = p_.types_.functionType(p_.types_.get(Kind::Void), std::vector<const Type *>(1, p_.types_.pointerTo(u)), false);
+        (*deletes)[id.v] = d;
+        return true;
+    }
     if (m == nullptr || p_.dependentType(m) || (!u->isScalar() && !bare && !freed && !plain) || !f.why.empty() || f.symbol.empty() || f.nothrow ||
         (f.userArgs != 0 && !placed) || !f.ctor.empty() || !f.dtor.empty() || f.dslot >= 0 || !f.vectorLoop.empty() || !f.release.empty() || f.init == 3)
         return false;
@@ -10413,6 +10434,7 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     std::size_t end = out.size();
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || p_.target_.microsoftNames()) return out;
+    while (end > 0 && out[end - 1].kind == 'a' && out[end - 1].offset == -1) end--;     // before an array member's last count (indexedFrame)
     const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
     return out;
@@ -10427,10 +10449,21 @@ std::vector<FrameEvent> Templates::indexedFrame(const std::vector<FrameEvent> &r
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || cls == nullptr || body.key != Parser::constructorKey(body.tag)) return out;
     const FrameEvent slot = { 'a', p_.types_.intType(), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    const FrameEvent pad = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    const FrameEvent last = { 'a', p_.types_.intType(), 0, -1, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    const bool ms = p_.target_.microsoftNames();
+    std::size_t front = 0;
+    while (front < end && (out[front].kind == 'z' || out[front].kind == 'd')) front++;
     for (const Member &m : cls->members()) {
         const Member *had = was != nullptr ? was->findMember(m.name) : nullptr;
-        if (m.declaredIn == nullptr && m.type->isArray() && p_.constructedClass(m) != nullptr && (had == nullptr || p_.constructedClass(*had) == nullptr))
-            out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
+        if (m.declaredIn != nullptr || !m.type->isArray() || p_.constructedClass(m) == nullptr || (had != nullptr && p_.constructedClass(*had) != nullptr)) continue;
+        // cx-m87bw: with a destructor the replay guards the elements where it builds them - their count, then the pad's slot - and
+        // lays the member's own guard last with a count of its own (offset -1: guardedFrame's slots go before it).
+        const bool guarded = p_.destructorOf(p_.constructedClass(m)) != nullptr;
+        if (guarded && !ms) out.insert(out.begin() + static_cast<std::ptrdiff_t>(front), pad);
+        if (guarded) out.insert(out.begin() + static_cast<std::ptrdiff_t>(front), slot);
+        if (guarded) end += ms ? 1 : 2, front += ms ? 1 : 2;
+        out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), guarded ? last : slot);
     }
     return out;
 }
@@ -10481,6 +10514,8 @@ bool Templates::madeMember(const PendingBody &body) {
     if (why.empty()) why = wrapInherited(body) ? "a noexcept body wrapped by the calls of the bodies before it" : foldsHeld(sp.symbol);
     if (why.empty()) why = membersBuilt(body, sp.symbol, &built, &guards, s, &pads);
     for (std::size_t q = 0; why.empty() && q < built.size(); q++) {
+        if (built[q].first.find("|~[]") != std::string::npos)     // an array member's loop, made before the body as the replay's pad makes it
+            p_.vectorDestructor(built[q].second.signature->params()[0]->pointee()->unqualified(), p_.tokens_[body.start].pos);
         p_.noteChosen(built[q].second.symbol);
         p_.keepMemberBuilt(built[q].first, Parser::MemberBuilt{ built[q].second.symbol, built[q].second.signature, built[q].second.defaulted, built[q].second.zeroed });
     }
@@ -10723,8 +10758,7 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         // destructor one by one under their guards, to sixteen - past that the replay's loop is the pad's (guardElements).
         long long elems = 1;
         for (const Type *a = m.type->unqualified(); a->isArray() && elems > 0; a = a->pointee()->unqualified()) elems = a->length() > 0 ? elems * a->length() : 0;
-        if (cls->kind() == Kind::Union || m.anonUnion != nullptr || elems == 0 || (m.type->isArray() && p_.destructorOf(mc) != nullptr && elems > 16) ||
-            p_.memberInit_.count(body.tag + "::" + m.name) != 0)
+        if (cls->kind() == Kind::Union || m.anonUnion != nullptr || elems == 0 || p_.memberInit_.count(body.tag + "::" + m.name) != 0)
             return "a class-typed member in a union or an array, or with an initialiser of its own";
         const std::map<std::string, syntax::NodeId>::const_iterator e = named.find(m.name);
         const Signature *c = e != named.end() ? nullptr : p_.classes_.defaultConstructorOf(mc);
@@ -10747,6 +10781,11 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
         if (guardOwed(mc, had != nullptr ? had->type : nullptr)) guards->push_back(d->symbol);
         if (d != nullptr && pads != nullptr) pads->push_back(d->symbol);
         std::vector<const Type *> ps(1, p_.types_.pointerTo(mc));
+        if (d != nullptr && m.type->isArray() && elems > 16) {     // cx-m87bw: past sixteen the pad's is the class's loop (guardElements's record)
+            const std::vector<const Type *> two{ ps[0], p_.types_.get(p_.target_.sizeType()) };
+            const BuiltBy loop = { p_.vectorLoopName("del", mc, p_.tokens_[body.start].pos), p_.types_.functionType(p_.types_.get(Kind::Void), two, false), false, false };
+            out->push_back(std::make_pair(symbol + "|~[]" + m.name + "|0", loop));
+        }
         if (c == nullptr) {     // copied as its bytes (constructMember's `$bytes`), its signature the member's type
             out->push_back(std::make_pair(key, BuiltBy{ "$bytes", m.type, false, false }));
             continue;
