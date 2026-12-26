@@ -3926,9 +3926,14 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
         return std::string();
     }
     // cx-m87bq: `r(i, j) = s`, `r(i, j) = a + b`: the lvalue r's operator() gives, assigned as a named one is
-    const bool taken = (from != nullptr && !moved) || (v.valid() && st.node(v).kind == syntax::Kind::Binary);
+    // cx-m87bu: `g(i, j) = T(n)`: the prvalue the cast builds (castsAfter), its class the one g's operator() gives an lvalue of
+    const Type *castClass = from == nullptr && to == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Cast && st.node(v).count != 0 &&
+                            p_.refCastTypes_.count(v.v) == 0 && p_.castTypes_.count(v.v) != 0 ? need(s, p_.castTypes_.at(v.v)).type : nullptr;
+    if (castClass != nullptr) castClass = p_.dependentType(castClass) || !castClass->unqualified()->isStructOrUnion() ? nullptr : castClass->unqualified();
+    const bool taken = (from != nullptr && !moved) || (v.valid() && st.node(v).kind == syntax::Kind::Binary) || castClass != nullptr;
     const Type *const called = to == nullptr && taken && st.node(id).count == 2 ? pointedClass(st.child(id, 0), s) : nullptr;
     if (called != nullptr) to = called;
+    if (called != nullptr && castClass != nullptr && castClass == called->unqualified()) from = castClass, moved = true;
     // cx-m87bp: `c = a + b`: the operator boundOperator chooses, its class by value in the read's 'O' slot, assigned as a call's result
     if (from == nullptr && (ownTo || called != nullptr) && byCall != nullptr && st.node(v).kind == syntax::Kind::Binary && st.node(v).count == 2 && st.text(id) == "=" &&
         (boundObject(st.child(v, 0), s, classBound) || boundObject(st.child(v, 1), s, classBound)) && !to->isConst() && to->unqualified()->isComplete()) {

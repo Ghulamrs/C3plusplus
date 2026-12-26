@@ -77,10 +77,11 @@ T blend(const T &a, const T &b, const T &w) {
     return c;
 }
 
-static void fill(Grid<Amount, 2> &g, int base, int step) {
+template <class T>
+void fill(Grid<T, 2> &g, int base, int step) {
     for (int i = 0; i < 2; ++i)
         for (int j = 0; j < 2; ++j)
-            g(i, j) = Amount(base + step * (i * 2 + j));
+            g(i, j) = T(base + step * (i * 2 + j));
 }
 
 int main() {
