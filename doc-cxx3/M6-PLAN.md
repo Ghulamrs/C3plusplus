@@ -6517,3 +6517,26 @@ The review of rounds 19-69 stands against this number: about twenty commits narr
 written by the rounds that lower it. Owed before the count is taken as the end's measure: those shapes restored, and a corpus the
 rounds did not write.
 Owed: w114's list, but for what is mended here.
+
+**2026-12-26 - cx/w120 landed (cx stream): M8.6 rounds 66-69, and two wrong answers of name lookup; suite bodies replayed under
+-templates=subst 438 -> 394 on x86_64-windows, 437 -> 394 on x86_64-linux and tms6747; reasons 206 -> 200**
+
+Wrong in main until now, both modes, neither of them refused: (1) a name in an unnamed namespace of a nested namespace, or in one a
+using-directive opened there, lost to the outer namespace's, since opened namespaces were asked after every enclosing one. Each directive
+now records its level and where it stands ([namespace.udir]/2) and every walk asks it there; it also ends with its namespace. Found by
+cppparse's frontend/SemaExpr.cpp. (2) Function templates of one name in several namespaces: each body was read in the first one's
+namespace, 11 11 11 for 11 22 33. A specialization's template is found by its place now. Cases: namespace-unnamed-nested,
+using-directive-level, using-directive-overloads, function-template-namespaces-body; they alone differ from main.
+
+cxw120g at 63d679ad, base 408a0866: every step passed as a test, two of them on a second run. subst's census step was judged by counts
+recorded before the merge; d49f7b85 records them (tests/subst.sh and tests/subst-made.list alone) and the step ran whole on it, 0 failed.
+subst2 was cut at its 25-minute cap while other jobs held the box and ran again alone, 0 failed, back=0 on both hosts. The four Windows
+steps ran twice, the first time with that box's disk at 86%, over the limit of 85, and again with room: stage 0 by cl, the -O2 masm
+pass (1,596 same, 0 differ), cdb 5 + 5 and stage 0 over the 105 sources.
+Four cases differ from main, all four new and named in tests/wave-expected.txt beforehand. names 1,648 passed, 0 failed; overload 46, 0;
+win-structure 1,596 layouts beside clang's, 0 differ, 0 unwind faults; tms6747 1,591 at each level. -O0 and -O1 in both spellings, and
+-O2 in gnu, ran under Wine on Linux; the nine cases it cannot judge ran on Windows at the three levels in both spellings, 9 of 9.
+**w119's entry above says the same of -O1 in gnu; that spelling had not been run at -O1 then. It is run from this wave.**
+Found after this gate, in main as well: a table of functions grew while an overload was being resolved, and pointers into it went stale;
+one source of the later tree crashed the compiler. Mended in cx/w122.
+Owed: w114's list, but for what is mended here.
