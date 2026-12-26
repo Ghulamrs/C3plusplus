@@ -29,6 +29,13 @@ class Templates {
 public:
     explicit Templates(Parser &p) : p_(p) {}
 
+    // cx-m87cf: a default argument under a call's callee, its parts operands first: the literal's node the read wrote, the value
+    // folded and its type, or (`op` not 0) an operator over the parts before it: `-` of `unary` over one, `(` a cast to `type`,
+    // `@` a call of the symbol `called` over the last `value`, `literal` its name; `#` a temporary of class `type` over them.
+    struct DefaultPart { syntax::NodeId literal; long long value; const Type *type; char op; bool unary; std::string called; std::size_t at;     // `at`: where it is written
+                         DefaultPart() : value(0), type(nullptr), op(0), unary(false), at(0) {} };
+    bool defaultFromRead(const Signature &f, const Type *param, std::size_t at, std::vector<DefaultPart> *out, std::string *why);
+
     // Every overload that deduces against these argument types is instantiated, a substitution failure dropping it;
     // `written` an explicit list's types ([temp.arg.explicit]/3), `made` each specialization's symbol.
     void instantiateViableTemplates(const std::vector<TemplateDecl> &overloads,
@@ -937,6 +944,7 @@ public:
                          std::size_t *initTo = nullptr) const;     // a static member's declarator
     void staticAgainst(std::uint32_t init, const Type *owner, const std::string &n, const Substituted &s, const std::vector<TemplateParam> &params,
                        const std::vector<long long> &values, const std::string &enums);     // 3R-d's census: the read's node folded
+    bool measuredCall(syntax::NodeId id, const Type *owner, const Substituted &s, std::size_t *size);     // cx-m87ch
     bool staticFolded(syntax::NodeId init, const Type *owner, const Substituted &s, const std::vector<TemplateParam> &params,
                       const std::map<std::string, long long> &named, const std::string &enums, long long *out, std::size_t makeAt = 0,
                       long double *dout = nullptr, ConstObject *oout = nullptr, const Type **typed = nullptr);
@@ -1059,6 +1067,16 @@ public:
     void implicitBodies(const std::string &readTag, const std::string &name, std::vector<PendingBody> *bodies);
     void implicitKept(const PendingBody &body, std::size_t mark, const std::string &refused);
     bool implicitFromRead(std::size_t which, const Type *type);
+    // cx-m87cf: each default argument of a read class's member functions, by its first token: its node, or why a call reads it again.
+    std::map<std::size_t, std::pair<syntax::NodeId, std::string> > argumentRead_;
+    std::map<std::size_t, std::size_t> argumentTo_;     // each one's end, by its first token
+    std::string defaultPart(syntax::NodeId id, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at, std::vector<DefaultPart> *out);
+    std::string defaultObject(syntax::NodeId id, const Type *type, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at,
+                              std::vector<DefaultPart> *out);
+    std::string defaultCall(syntax::NodeId id, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at, std::vector<DefaultPart> *out);
+    void argumentsRead(const std::string &readTag, std::size_t from);
+    void templateArgumentsRead(const std::string &owner, std::size_t from);
+    void argumentRead(const Type *cls, const std::vector<std::size_t> &starts);
     void defaultsNoted(const std::string &symbol, std::size_t readAt);     // each temporary's defaults, for the lowering's construct
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol
     bool madeMember(const PendingBody &body);           // in replayInlineBodies, in place of its topLevel: false replays it

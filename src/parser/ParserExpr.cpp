@@ -1538,18 +1538,14 @@ ExprPtr Parser::primaryNode(Program *program) {
                              "number. It is refused rather than "
                              "approximated: write it as a 'double', or as a "
                              "hexadecimal float once those arrive");
-        ExprPtr n(new Num(t.dvalue));
-        n->setType(literalType(t));
         at_++;
-        return n;
+        return typedAs(make_owned<Num>(t.dvalue), literalType(t));
     }
 
     if (peek().kind == TokenKind::Num) {
         const Token &t = peek();
-        ExprPtr n(new Num(t.value));
-        n->setType(literalType(t));
         at_++;
-        return n;
+        return typedAs(make_owned<Num>(t.value), literalType(t));
     }
 
     // The qualified shapes an expression can open with, each told from the next by
@@ -3800,9 +3796,7 @@ ExprPtr Parser::unaryNode() {
         }
         mayThrow_ = outer;
         expect(")");
-        ExprPtr n(new Num(static_cast<long long>(quiet ? 1 : 0)));
-        n->setType(types_.get(Kind::Bool));
-        return n;
+        return typedAs(make_owned<Num>(static_cast<long long>(quiet ? 1 : 0)), types_.get(Kind::Bool));
     }
 
     // `alignof(T)` - [expr.alignof] takes a type-id and nothing else; the
@@ -3821,9 +3815,7 @@ ExprPtr Parser::unaryNode() {
         }
         if (!measured->isComplete())
             src_.fail(pos, "alignof needs a complete type");
-        ExprPtr n(new Num(static_cast<long long>(measured->align(target_))));
-        n->setType(types_.get(target_.sizeType()));
-        return n;
+        return typedAs(make_owned<Num>(static_cast<long long>(measured->align(target_))), types_.get(target_.sizeType()));
     }
     if (peek().is("sizeof")) {
         at_++;
@@ -3862,9 +3854,7 @@ ExprPtr Parser::unaryNode() {
         if (!measured->isComplete()) refuseHeldClass(measured);
         if (!measured->isComplete())
             src_.fail(pos, "sizeof needs a complete type");
-        ExprPtr n(new Num(static_cast<long long>(measured->size(target_))));
-        n->setType(types_.get(target_.sizeType()));
-        return n;
+        return typedAs(make_owned<Num>(static_cast<long long>(measured->size(target_))), types_.get(target_.sizeType()));
     }
     return postfix();
 }
