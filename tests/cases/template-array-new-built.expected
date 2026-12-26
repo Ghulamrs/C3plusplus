@@ -1,0 +1,24 @@
+ring of 3: 0 1 2
+  slot 2 gone
+  slot 1 gone
+  slot 0 gone
+resized to 2: 3 4
+money 7.50 and 7.50
+money of 4: 7.50
+ints 4 9
+ints of 3: 0 0 0
+  slot 4 gone
+  slot 3 gone
+spare 5 6
+  slot 6 gone
+  slot 5 gone
+spare money 7.50
+  slot 8 gone
+  slot 7 gone
+element 9 threw
+  slot 11 gone
+element 12 threw in resize, ring of 2: 9 10
+  slot 10 gone
+  slot 9 gone
+element 12 threw in spare
+LEDGER built=12 gone=12 live=0 double=0 phantom=0 over=0 lost=0
