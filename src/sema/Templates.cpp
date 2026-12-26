@@ -6768,7 +6768,7 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
         if ((n.marks & syntax::Unfound) != 0) return "a name no scope declares";
         if (n.kind == Kind::Var && p_.declaredLocals_.count(id.v) != 0 && !p_.declaredLocals_.at(id.v).staticName.empty() &&
             (p_.declaredLocals_.at(id.v).staticRead < 0 ||
-             (p_.dependentType(p_.declaredLocals_.at(id.v).type) && staticTyped(s, p_.declaredLocals_.at(id.v)) == nullptr) ||
+             ((p_.dependentType(p_.declaredLocals_.at(id.v).type) || TypeTable::overBound(p_.declaredLocals_.at(id.v).type)) && staticTyped(s, p_.declaredLocals_.at(id.v)) == nullptr) ||
              (staticWaits(id) && !staticValued(id))))
             return "a static local over the parameters, built at run time, thread_local or whose data names another object";     // [stmt.dcl]/4
         if (n.count != 0 && (n.kind == Kind::Var || n.kind == Kind::Assign) && !localEnumTaken(id, s, *calls, *members))
@@ -16384,7 +16384,7 @@ std::vector<Templates::StaticRead> Templates::staticsMade(const std::string &bin
         const std::unordered_map<std::uint32_t, sema::Local>::const_iterator l = p_.declaredLocals_.find(id.v);
         if (l == p_.declaredLocals_.end() || l->second.staticRead < 0) continue;
         out.push_back(readStatics_[static_cast<std::size_t>(l->second.staticRead)]);
-        const Type *const over = p_.dependentType(l->second.type) ? staticTyped(b->second.s, l->second) : nullptr;     // cx-m87br: its own type's
+        const Type *const over = p_.dependentType(l->second.type) || TypeTable::overBound(l->second.type) ? staticTyped(b->second.s, l->second) : nullptr;     // its own type's, its own bound's
         if (over != nullptr) out.back().object.type = over->id();
         const std::map<std::uint32_t, std::size_t>::const_iterator v = b->second.values.find(id.v);     // `static const int K = N * 2;`: casesUnder's
         if (v == b->second.values.end()) continue;
