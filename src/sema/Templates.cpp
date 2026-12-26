@@ -1190,6 +1190,10 @@ bool Templates::instantiate(std::size_t i, const Binding &b, std::string *why) {
     const std::string bounded = lengths == readBounds_.end() ? std::string() : boundsUnder(read->second, lengths->second, sp.params, sp.binding, made.s);
     if (!bounded.empty()) return needing_ = outerNeeding, *why = "replayed: " + bounded, false;
     sizesUnder(read->second, nullptr, &made.s);
+    const std::string locals = functionLocals(read->second, sp.symbol, at, &made.s);
+    if (!locals.empty()) return needing_ = outerNeeding, *why = "replayed: " + locals, false;
+    if (made.s.needed.size() != needing.made.size()) sizesUnder(read->second, nullptr, &made.s);     // `sizeof(Slot)`, Slot made just now
+    needing.made = made.s.needed;
     const std::unordered_map<std::uint32_t, const Type *>::const_iterator written = p_.declaredReturns_.find(read->second.v);
     readReturns_ = written != p_.declaredReturns_.end() && written->second != nullptr ? written->second     // `const T &min(...)`: as written, not its emitted pointer
                  : fn != readFnAt_.end() ? readFns_[fn->second].returns() : nullptr;
@@ -13429,6 +13433,30 @@ const Type *Templates::readClassBody(const TemplateDecl &decl, const std::string
     return made;
 }
 
+// `T m;` of a read's local class: under `s` a scalar or a class (or an array of one) that no function builds, copies or destroys.
+bool Templates::plainUnder(const Substituted &s, const Member &m) const {
+    if (m.isBitField() || p_.dependentType(dataUnder(s, m))) return false;
+    const Type *t = dataUnder(s, m)->innermostElement();
+    if (t->isScalar()) return !t->isConst() && !t->isMemberPointer();
+    return t->unqualified() == t && t->isStructOrUnion() && t->isComplete() && !t->polymorphic() && !t->nonTrivialCopy() && !t->hasDestructor() &&
+           !t->tag().empty() && !p_.hasConstructors(t->tag());
+}
+
+// A free function's local classes, made for the instance as a member's are; a body with a lambda keeps to the replay's way.
+std::string Templates::functionLocals(syntax::NodeId body, const std::string &symbol, std::size_t at, Substituted *s) {
+    for (std::vector<syntax::NodeId> work(1, body); !work.empty(); ) {
+        const syntax::NodeId id = work.back();
+        work.pop_back();
+        if (p_.syntaxTree_.node(id).kind == syntax::Kind::Lambda) return std::string();
+        for (std::uint32_t c = 0; c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+    }
+    const std::map<std::size_t, std::vector<FrameEvent> >::const_iterator steps = readFrames_.find(at);
+    std::vector<PendingBody> closures;
+    for (std::size_t q = p_.lookup_.functions_.size(); steps != readFrames_.end() && q-- > 0; )
+        if (p_.lookup_.functions_[q].symbol == symbol) return localClassesMade(body, q, steps->second, s, &closures);
+    return std::string();
+}
+
 // [class.local]: each local class the read body declares a variable of, made for the instance `which` as the replay names it.
 std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
                                         std::vector<PendingBody> *closures) {
@@ -13442,6 +13470,8 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         const bool lambda = p_.syntaxTree_.node(id).kind == syntax::Kind::Lambda;     // its call operator is a body of its own
         if (lambda && p_.lambdaFacts_.count(id.v) == 0) return "a lambda whose captures the read did not record whole";
         for (std::uint32_t c = 0; !lambda && c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
+        const std::unordered_map<std::uint32_t, const Type *>::const_iterator sized = p_.sizeofTypes_.find(id.v);     // `sizeof(Slot)`, no variable of it
+        if (sized != p_.sizeofTypes_.end() && p_.dependentType(sized->second)) dig.push_back(sized->second);
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Var) continue;
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(id.v);
         if (d != p_.declaredTypes_.end()) dig.push_back(d->second);
@@ -13490,7 +13520,7 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
                 t = t->unqualified() != t ? t->unqualified() : t->isReference() ? t->referent() : t->pointee();
             // A closure's capture over the parameters is laid under the binding: `this`, or a reference.
             const bool over = closure && (m.type->isPointer() || m.type->isReference()) ? p_.dependentType(substitute(*s, m.type).type) : p_.dependentType(m.type);
-            if (over || (t->isStructOrUnion() && Parser::underRead(t->tag())) || p_.memberInit_.count(r->tag() + "::" + m.name) != 0)
+            if ((over && (closure || !plainUnder(*s, m))) || (t->isStructOrUnion() && Parser::underRead(t->tag())) || p_.memberInit_.count(r->tag() + "::" + m.name) != 0)
                 return "a local class whose member is over the parameters, a local class, or has an initialiser";
         }
         const Type *const call = closure ? substitute(*s, lam->second.call).type : nullptr;

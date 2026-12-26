@@ -387,6 +387,8 @@ public:
     const Type *nestedMade(const Substituted &s, const Type *read) const;     // a read's nested class, as its made enclosing names it
     bool listedExactly(const Type *cls, const std::vector<const Type *> &argTypes) const;
     bool readAggregate(syntax::NodeId call, const Type *cls, const Type *made);
+    bool plainUnder(const Substituted &s, const Member &m) const;
+    std::string functionLocals(syntax::NodeId body, const std::string &symbol, std::size_t at, Substituted *s);
     std::string localClassesMade(syntax::NodeId body, std::size_t which, const std::vector<FrameEvent> &steps, Substituted *s,
                                  std::vector<PendingBody> *closures);
     bool patternArgs(const Substituted &s, std::vector<TemplateArg> *args, std::size_t pos) const;     // a member template's own, renumbered

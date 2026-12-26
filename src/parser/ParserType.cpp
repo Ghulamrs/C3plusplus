@@ -1495,7 +1495,7 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
             // declared type stays the reference, which makes every read dereference.
             const Type *slot = d.type->isReference()
                              ? types_.pointerTo(d.type->referent()) : d.type;
-            const Type::DependentLayout laid(readLayout_);
+            const Type::DependentLayout laid(readLayout_ || plainLocals_.count(tag) != 0);     // or a read's local class of data members alone
             if (ownHead != nullptr && mquals.alignOver != nullptr)     // laid under the binding (Templates::laidFromRead)
                 memberAligned_[tag + "::" + d.name] = mquals.alignOver, alignasLaid += mquals.alignsRead, mquals.alignsRead = 0;
             int a = Packed::to(slot->align(target_), pack);
