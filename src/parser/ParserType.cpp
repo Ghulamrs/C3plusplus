@@ -256,8 +256,8 @@ void Parser::logNested(std::vector<MemberRecord> &log, std::size_t start) const 
         bool plain = close + 1 < end && tokens_[close + 1].is(";");
         for (std::size_t i = t + 3; i < close && plain; i++) {
             const Token &n = tokens_[i];
-            plain = !(n.is("template") || n.is("friend") || n.is("virtual") || n.is("union") || n.is("using") || n.is("default") ||
-                      n.is("delete") || n.is("constexpr") ||
+            plain = !(n.is("template") || n.is("friend") || n.is("virtual") || n.is("union") || n.is("using") || n.is("constexpr") ||
+                      ((n.is("default") || n.is("delete")) && tokens_[i - 1].is("=")) ||     // no `default:`, no `delete p;` of a body
                       ((n.is("struct") || n.is("class")) && !(tokens_[i + 1].kind == TokenKind::Ident && tokens_[i + 2].is("{"))));
         }
         MemberRecord *on = nullptr;

@@ -13775,14 +13775,15 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
             if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
         return false;
     };
-    // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made
+    // cx-m87o: the same in a class nested here at any depth, by its own records, which are read when that class is made;
+    // cx-m87bv: or in a member function's body there, held as this class's own are (memberShape folds it)
     const auto inNested = [&](std::size_t t) {
         std::vector<std::pair<std::size_t, std::size_t> > in = nestedByPath(start);
         for (std::size_t i = 0; i < in.size(); i++) {
             const std::pair<std::size_t, std::size_t> at = in[i];
             if (t <= at.first || t >= at.second) continue;
             for (const MemberRecord &r : orderOf(at.first))
-                if (r.enumPlain && t > r.enumAt && t < r.enumEnd) return true;
+                if ((r.enumPlain && t > r.enumAt && t < r.enumEnd) || (t >= r.bodyFrom && t < r.bodyTo)) return true;
             const std::vector<std::pair<std::size_t, std::size_t> > below = nestedByPath(at.first);
             in.insert(in.end(), below.begin(), below.end());
         }

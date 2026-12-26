@@ -2143,7 +2143,7 @@ private:
     typedef sema::StaticPlace StaticPlace;
     typedef sema::TypedefPlace TypedefPlace;
     void logStatic(const std::string &name, bool cx);     // R3 3R-b: into `logging_`, at the read
-    void logBody(std::size_t from, std::size_t to) { if (logging_ != nullptr && !nestedLogging_) logging_->bodyFrom = from, logging_->bodyTo = to; }
+    void logBody(std::size_t from, std::size_t to) { if (logging_ != nullptr) logging_->bodyFrom = from, logging_->bodyTo = to; }
     void skipHeldBody() { const std::size_t from = at_; skipBracedBlock(); logBody(from, at_); }     // 3R-k: a member function's, logged
     void logTypedef();
     void logNested(std::vector<MemberRecord> &log, std::size_t start) const;     // 3R-c, at the read's `}`
