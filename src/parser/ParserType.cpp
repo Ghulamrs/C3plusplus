@@ -1552,8 +1552,10 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                               "'= {0}' zero an array, and a class or an "
                                               "array of scalars takes a list");
                 }
-                memberInit_[tag + "::" + d.name] = at_;
-                if (skipMemberInitialiser()) memberInitNamesParam_.insert(tag + "::" + d.name);
+                const std::size_t initFrom = memberInit_[tag + "::" + d.name] = at_;
+                const bool overParam = skipMemberInitialiser();
+                memberInitTo_[initFrom] = at_;
+                if (overParam) memberInitNamesParam_.insert(tag + "::" + d.name);
                 else memberInitNamesParam_.erase(tag + "::" + d.name);
             }
             long long endBits = (at + slot->size(target_)) * 8;

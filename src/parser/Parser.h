@@ -2478,6 +2478,7 @@ private:
     const Type *qualifiedTypeAt(std::size_t end) const;
 
     std::map<std::string, std::size_t> memberInit_;
+    std::map<std::size_t, std::size_t> memberInitTo_;     // cx-m87bv: each one's `,` or `;`, by its first token
     std::set<std::string> memberInitNamesParam_;     // R3 3R-j: one whose tokens name a parameter the read binds (3q)
     // The members whose initialiser is written `= {...}`, copy-list rather than direct (M1 L4).
     std::set<std::string> memberInitCopy_;

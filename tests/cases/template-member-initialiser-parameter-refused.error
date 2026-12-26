@@ -1,0 +1,1 @@
+'at' is 'int *' and this is 'int' - only the constant 0 becomes a pointer on its own

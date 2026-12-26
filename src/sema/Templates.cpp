@@ -7322,12 +7322,12 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
                 const bool zeroedClass = u != nullptr && n.count == 0 && u->isStructOrUnion() && p_.constructedClass(*m) == nullptr;
                 const bool scalar = built || copied || fromMember || bound || baseEntry || zeroedClass ||
                                     (u != nullptr && (u->isArithmetic() || u->isPointer() || u->isMemberPointer()) && n.count <= 1);
-                bool own = false;     // a member's own initialiser, which the replay makes this constructor's entry (memberDefaults_)
-                for (std::size_t q = 0; scalar && q < initClass->members().size(); q++)
-                    own = own || p_.memberInit_.count(initClass->tag() + "::" + initClass->members()[q].name) != 0;
-                if (baseEntry && !own) continue;
-                if (scalar && !own && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
-                return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (own ? ", beside a member's own initialiser" : "");
+                // cx-m87bv: a member's own initialiser is this constructor's entry in the read too; a braced one may narrow under the binding
+                const std::map<std::string, std::size_t>::const_iterator own = m != nullptr ? p_.memberInit_.find(initClass->tag() + "::" + m->name) : p_.memberInit_.end();
+                const bool braces = own != p_.memberInit_.end() && p_.tokens_[own->second].is("{");
+                if (baseEntry) continue;
+                if (scalar && !braces && m->declaredIn == nullptr && m->anonUnion == nullptr && m->inVirtualBase == nullptr) continue;
+                return std::string("a 'meminit' in the body; ") + memInitShape(id, initClass) + (braces ? ", a member's own initialiser in braces" : "");
             }
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
             case Kind::Typedef: continue;     // `typedef typename D::rep rep;`: its uses carry the read's type, the lowering lays nothing
@@ -13789,6 +13789,12 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         }
         return false;
     };
+    const auto inInit = [&](std::size_t t) {     // cx-m87bv: a member's own initialiser, `int w = N;`, which each constructor reads
+        std::map<std::size_t, std::size_t>::const_iterator i = p_.memberInitTo_.upper_bound(t);
+        if (i == p_.memberInitTo_.begin()) return false;
+        --i;
+        return i->first > start && t < i->second;
+    };
     // Slice 3n: in a class of no member function an enumerator over a parameter is read under the binding, and nothing reads the read's;
     // 3z: beside one, over a non-type parameter, which marks a body's read of it value-dependent (memberShape replays it); 3aa: a type one too.
     const std::map<std::size_t, std::pair<std::string, std::vector<Signature> > >::const_iterator own = readMembers_.find(start);
@@ -13830,7 +13836,7 @@ std::string Templates::classShape(std::size_t start, const std::vector<TemplateP
         if (inEnum(t)) continue;
         for (std::size_t q = 0; q < params.size() && ident; q++)
             if (params[q].type != nullptr && !params[q].name.empty() && k->text == params[q].name &&
-                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) &&
+                !(k->boxed && q < s->values.size() && s->values[q] > 0) && !idArg(t) && !inInit(t) &&
                 !(depth == 1 && boundAt(t)) && !staticInit(t, depth) && !(depth == 1 && assertAt(t)) && !(depth > 1 && inNested(t)))
                 return "replayed: a non-type parameter named outside its member bodies";
     }
@@ -14294,12 +14300,6 @@ std::string Templates::fromReadWhyNot(std::size_t start) const {
     const ReadHead &head = readHeads_.at(start);     // R3 3R-j: each answer as the read kept it
     if (head.pack != 0) return "replayed: under '#pragma pack'";
     const std::string &readTag = readMembers_.at(start).first;
-    const Type *read = readClass_.at(start);
-    for (const Member &m : read->members()) {     // slice 3q: one naming no parameter, read where the replay's is
-        if (p_.memberInit_.count(readTag + "::" + m.name) == 0) continue;
-        if (p_.hasConstructors(readTag)) return "replayed: a member initialiser beside a written constructor";
-        if (p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0) return "replayed: a member initialiser naming a template parameter";
-    }
     // A defaulted special is kept by the read's tag; each held body is a written member's.
     if (p_.defaulted_.count(readTag) != 0) return "replayed: a defaulted special member";
     std::map<std::string, bool> written;
@@ -14309,7 +14309,7 @@ std::string Templates::fromReadWhyNot(std::size_t start) const {
     for (const std::pair<Parser::PendingBody, std::string> &h : readBodies_.at(start))     // a nested class's: its own path's (3v)
         if (!written[h.second] && !h.first.freeFunction && !nestedAt(nestedByPath(start), h.first.start, true)) return "replayed: a held body of no written member";
     if (head.alignasRead) return "replayed: alignas";
-    if (read->isFinal()) return "replayed: a final class";
+    if (readClass_.at(start)->isFinal()) return "replayed: a final class";
     return std::string();
 }
 
@@ -14337,10 +14337,12 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     type->setDeclaredClass(enclosing != nullptr ? read->declaredClass() : partial ? partialClassKey(decl, start) : decl.classKey);
     type->setBeingDefined();
     const std::string &readTag = readMembers_.at(start).first;
+    bool overParam = false;
     for (const Member &m : read->members()) {     // slice 3q: its initialiser's tokens, read where the replay records them
         const std::map<std::string, std::size_t>::const_iterator init = p_.memberInit_.find(readTag + "::" + m.name);
         if (init != p_.memberInit_.end()) p_.memberInit_[tag + "::" + m.name] = init->second;
         if (p_.memberInitCopy_.count(readTag + "::" + m.name) != 0) p_.memberInitCopy_.insert(tag + "::" + m.name);
+        overParam = overParam || p_.memberInitNamesParam_.count(readTag + "::" + m.name) != 0;
     }
     Parser::BasesLaid laidBases;
     for (const Type::BaseSpec &b : basesUnder(read, s, &laidBases, tag)) type->addBase(b.type, b.offset, b.access, b.isVirtual, b.direct, b.written);
@@ -14375,6 +14377,8 @@ const Type *Templates::classFromRead(const TemplateDecl &decl, const std::string
     p_.classStack_.pop_back();
     // The class's name, where its implicit members stand for -g, as the replay's; a nested class's is `pos` already.
     const std::size_t named = partial ? start : start + 1;     // a partial specialization's stand at its `{`
+    Parser::BoundParams names(&p_);     // cx-m87bv: `T t = T(kEq);`, read by its implicit constructor under the class's binding
+    if (overParam && enclosing == nullptr) bindTemplateParameters(params, binding, values, s.packs.size() == params.size() ? s.packs : Packs(params.size()), &names.undo);
     const Type *made = p_.completeClass(type, tag, true, laid, enclosing == nullptr && named < p_.tokens_.size() ? p_.tokens_[named].pos : pos);
     p_.namespaceStack_ = outerStack;
     p_.heldForSpecialization_.clear();
@@ -15997,7 +16001,6 @@ std::string Templates::nestedWhy(std::size_t start, const Substituted &s, const 
             if (overParameters(b.type->tag()) || readIds_.count(b.type) != 0) return "replayed: a nested class of a base over the parameters";
         for (const Member &m : read->members()) {
             if (m.isBitField() || m.anonUnion != nullptr) return "replayed: a nested class's bit-field or anonymous union";
-            if (p_.memberInitNamesParam_.count(read->tag() + "::" + m.name) != 0) return "replayed: a nested class's member initialiser naming a template parameter";
             const Type *w = m.type->unqualified(), *t = substitute(s, m.type).type, *e = t;
             bool pointer = false, array = false;
             for (; w->isPointer() || (w->isArray() && w->length() > 0); w = w->pointee()->unqualified()) pointer = pointer || w->isPointer(), array = array || w->isArray();
