@@ -349,6 +349,8 @@ const DepExpr *Parser::depFromSyntax(syntax::NodeId id, bool bound) {
     std::vector<const DepExpr *> kids;
     if (bound && s.kind == syntax::Kind::Sizeof) return boundLeaf(id);
     if (bound && s.kind == syntax::Kind::Name) {
+        const Local *const outer = lookup_.findLocal(text);     // in a lambda, its function's constant
+        if (outer != nullptr && outer->constantOnly && outer->init != 0) return outer->worth;
         if (blockValues_.count(id.v) != 0 || scopedStatics_.count(id.v) != 0) return boundLeaf(id);
         const std::unordered_map<std::uint32_t, Resolved>::const_iterator r = resolutions_.find(id.v);
         if (r == resolutions_.end()) return nullptr;

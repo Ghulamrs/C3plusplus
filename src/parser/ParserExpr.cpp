@@ -1202,6 +1202,12 @@ ExprPtr Parser::primary(Program *program) {
     if (blockOwn != nullptr && blockOwn->init != 0) blockValues_[syn(r).v] = std::make_pair(blockOwn->init, blockOwn->past);
     if (blockOwn == nullptr && patternBody_ && pendingBlock_.first != 0 && name.find("::") != std::string::npos) blockValues_[syn(r).v] = pendingBlock_;
     pendingBlock_.first = 0;
+    // cx-m87cl: in a lambda, its function's `const int k = sizeof(T);` is that initialiser under the binding; one of another type is lost
+    const Local *const outer = patternBody_ ? lookup_.findLocal(name) : nullptr;
+    if (outer != nullptr && outer->constantOnly && (outer->init != 0 || dependentType(outer->type))) {
+        if (outer->type->unqualified() == types_.get(Kind::Int)) blockValues_[syn(r).v] = std::make_pair(outer->init, 0LL);
+        else standInLost_ = true;
+    }
     if (patternBody_ && dependentScopeEnd_ == at_ && pendingScoped_.first != nullptr && syn(r).valid()) scopedStatics_[syn(r).v] = pendingScoped_;
     const auto waited = patternBody_ && k < tokens_.size() && tokens_[k].is("(") ? waitedScope_.find(k - 1) : waitedScope_.end();
     if (waited != waitedScope_.end() && syn(r).valid()) scopedCallees_[syn(r).v] = waited->second;     // the postfix call's callee

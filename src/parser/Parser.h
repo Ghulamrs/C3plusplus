@@ -1893,7 +1893,7 @@ private:
     std::map<std::string, std::pair<std::size_t, std::size_t> > closureTokens_;
     // A read's closure, kept by its tag for a made body's own: its `[`, its call operator's first token,
     // type and constness.
-    struct ClosureRead { std::size_t at = 0, start = 0, pos = 0; const Type *call = nullptr; bool constThis = true; };
+    struct ClosureRead { std::size_t at = 0, start = 0, pos = 0; const Type *call = nullptr; bool constThis = true, deduced = false; };
     std::map<std::string, ClosureRead> closureRead_;
     std::map<std::string, std::vector<PendingBody> > conversionsHeld_;     // a made captureless closure's captureFreeConversion bodies, by tag
     std::vector<PendingBody> takeConversion(const std::string &tag);

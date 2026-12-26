@@ -392,7 +392,8 @@ ExprPtr Parser::lambdaExpression() {
 
     // The body is recorded as the lambda's text and no deeper yet: what reading it notes is dropped (M2.10).
     const std::size_t bodySyntax = syntaxTree_.size();
-    if (returns == nullptr) {
+    const bool deduced = returns == nullptr;
+    if (deduced) {
         returns = deduceLambdaReturn(paramsFrom, paramsTo, bodyFrom, bodyTo,
                                      capNames, capTypes);
         // [expr.prim.lambda]/4 deduces after the lvalue-to-rvalue conversion, which drops a scalar's cv.
@@ -528,7 +529,7 @@ ExprPtr Parser::lambdaExpression() {
             record.bodies.push_back(syntax::NodeId(i));
     if (kept && current_->functions.size() == fnsHad + laidBodies && record.bodies.size() == laidBodies && frameLog_->size() >= stepsHad + 2) {
         ClosureRead &read = closureRead_[tag];
-        read.at = lamAt, read.start = start, read.pos = pos, read.call = d.type, read.constThis = !isMutable;
+        read.at = lamAt, read.start = start, read.pos = pos, read.call = d.type, read.constThis = !isMutable, read.deduced = deduced;
         // Its steps stand in the enclosing log between the nested function's 'p' and 'q', the conversion's two bodies' after them.
         tmpl_.keepClosure(start, current_->functions[fnsHad], record.bodies[0],
                           std::vector<FrameEvent>(frameLog_->begin() + static_cast<std::ptrdiff_t>(stepsHad) + 1,

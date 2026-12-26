@@ -37,6 +37,7 @@ struct Local {
     // A template's read: initialised from a value-dependent name, its constant the read's stand-in alone (M8rev L2).
     bool valueDependent = false;
     bool waits = false;     // and from anything value-dependent, marked or not (Parser::valueWaits)
+    std::uint32_t init = 0;     // cx-m87cl: a read's const local's initialiser, where a binding may change its value: a lambda in it folds it
     // **[class.copy]/31 elides a `return` copy, and excludes a parameter.**
     bool isParameter = false;
     // A by-value class parameter that arrived by address is lowered to a reference, so by its slot alone it looks like `T &t`.
