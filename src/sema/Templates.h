@@ -793,6 +793,7 @@ public:
     void putEntries(const ReadEntries &e);
     std::size_t outOfLineWhich(const Specialization &sp, std::size_t start, const std::string &tag, const std::string &key);
     // cx-m86p: why an out-of-line static data member's definition is not made from the class door, "" if it is.
+    bool ownStatic(std::size_t start, const Type *t) const;
     std::string staticDataShape(const Specialization &sp, const TemplateDecl::OutOfLine &o, const std::string &tag) const;
     Substituted dataBinding(const Specialization &sp) const;     // cx-m87e: sp's binding by position, as its data definitions are read
     // cx-m87e: a value of a definition's initialiser under that binding, typed: `v` an integer's, `d` a floating one's.

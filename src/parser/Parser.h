@@ -2153,6 +2153,8 @@ private:
         else logging_->enumsOther = true;
     }
     bool plainEnum(std::size_t at) const;
+    bool sizedOver(syntax::NodeId id, const std::set<std::string> &wide) const;     // cx-m87ck
+    bool mayWrap(syntax::NodeId id) const;
     typedef sema::StaticPlace StaticPlace;
     typedef sema::TypedefPlace TypedefPlace;
     void logStatic(const std::string &name, bool cx);     // R3 3R-b: into `logging_`, at the read

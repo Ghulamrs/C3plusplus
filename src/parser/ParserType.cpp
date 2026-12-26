@@ -2908,7 +2908,9 @@ const Type *Parser::arraySuffix(const Type *base, std::size_t pos) {
             const syntax::NodeId node = syn(decay(conditional()));     // decay keeps the written node
             dims.push_back(-1);
             expect("]");
-            bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",")) && tokens_[open - 1].kind == TokenKind::Ident;
+            // cx-m87ck: or its first bound, those after it over nothing (`T v[N * 2][3]`; one of them over the parameters is refused below)
+            bool member = dims.size() == 1 && logging_ != nullptr && (peek().is(";") || peek().is(",") || (peek().is("[") && !peekAt(1).is("["))) &&
+                          tokens_[open - 1].kind == TokenKind::Ident;
             for (std::size_t b = open - 1, parens = 0; member && b > 0; b--) {     // inside no `(`, no typedef, no static
                 const Token &x = tokens_[b];
                 if (x.is(";") || x.is("{") || x.is("}")) break;

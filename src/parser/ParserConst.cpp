@@ -567,6 +567,23 @@ bool Parser::valueWaits(syntax::NodeId id) const {
     return waits;
 }
 
+// cx-m87ck: whether an enumerator's value takes sizeof's type: a `sizeof` in it, or one of `wide`, its enumeration's own of that type.
+bool Parser::sizedOver(syntax::NodeId id, const std::set<std::string> &wide) const {
+    const syntax::Node n = syntaxTree_.node(id);
+    bool sized = n.kind == syntax::Kind::Sizeof || (n.kind == syntax::Kind::Name && wide.count(syntaxTree_.text(id)) != 0);
+    for (std::uint32_t c = 0; !sized && c < n.count; c++) sized = sizedOver(syntaxTree_.child(id, c), wide);
+    return sized;
+}
+
+// And an operator in it that an unsigned operand makes another value than an int's.
+bool Parser::mayWrap(syntax::NodeId id) const {
+    const syntax::Node n = syntaxTree_.node(id);
+    const std::string &text = syntaxTree_.text(id);
+    bool wraps = (n.kind == syntax::Kind::Unary || n.kind == syntax::Kind::Binary) && (text == "-" || text == "~");
+    for (std::uint32_t c = 0; !wraps && c < n.count; c++) wraps = mayWrap(syntaxTree_.child(id, c));
+    return wraps;
+}
+
 // The same types, in any order and however often each is written.
 bool sema::DynamicSpec::sameSet(const DynamicSpec &o) const {
     auto within = [](const std::vector<const Type *> &a, const std::vector<const Type *> &b) {
