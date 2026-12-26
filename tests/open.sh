@@ -63,8 +63,14 @@ for src in "$DIR"/*.cpp "$DIR"/*.c; do
         printf '  %-34s %s\n' "$base" "OPEN   on $(head -1 "$DIR/$base.target") only - not run here"
         continue
     fi
+    # A `.flags` is the mode a program is wrong in (`-templates=subst`), its first line: compiled so, and closed only when that agrees.
+    flags=""; under=""
+    if [ -f "$DIR/$base.flags" ]; then
+        flags=$(head -1 "$DIR/$base.flags" | tr -d '\r')
+        under="   (under $flags)"
+    fi
 
-    if cxx1 $std "$src" -o "$OUT/$base.exe" > "$OUT/$base.err" 2>&1; then
+    if cxx1 $std $flags "$src" -o "$OUT/$base.exe" > "$OUT/$base.err" 2>&1; then
         ( ulimit -t 10; "$OUT/$base.exe" ) > "$OUT/$base.out" 2>/dev/null || true
         if [ "$verdict" = "REFUSE" ]; then
             state="OPEN   over-accepts what clang refuses"
@@ -76,7 +82,7 @@ for src in "$DIR"/*.cpp "$DIR"/*.c; do
                 state="OPEN   compiles, and prints something else"
             fi
         fi
-    elif cxx1 $std -S "$src" -o "$OUT/$base.s" > "$OUT/$base.serr" 2>&1; then
+    elif cxx1 $std $flags -S "$src" -o "$OUT/$base.s" > "$OUT/$base.serr" 2>&1; then
         # Compiled, and the link failed: no refusal - an accepted program whose link lacks a function is open either way.
         if [ "$verdict" = "REFUSE" ]; then
             state="OPEN   over-accepts what clang refuses, and its link fails"
@@ -93,10 +99,10 @@ for src in "$DIR"/*.cpp "$DIR"/*.c; do
 
     if [ "$state" = "closed" ]; then
         closed=$((closed + 1))
-        echo "  closed $base - move it to tests/cases and delete it from here"
+        echo "  closed $base - move it to tests/cases and delete it from here$under"
     else
         open_count=$((open_count + 1))
-        printf '  %-34s %s\n' "$base" "$state"
+        printf '  %-34s %s\n' "$base" "$state$under"
         if [ -n "$only" ]; then
             echo "    clang:"; sed 's/^/      /' "$want"
             echo "    cxx1:"; head -3 "$OUT/$base.err" "$OUT/$base.out" 2>/dev/null | sed 's/^/      /'
