@@ -670,7 +670,8 @@ public:
     // `calls` the body's records so far, null before any is asked: an argument that is a call then waits for its request.
     std::string callArgTypes(syntax::NodeId call, const Substituted &s, const std::map<std::uint32_t, std::size_t> *calls,
                              std::vector<const Type *> *argTypes, std::uint32_t first = 1, bool temporaries = false,
-                             std::vector<std::size_t> *xvalues = nullptr);     // `xvalues`: a class's `std::move(v)`, by its index
+                             std::vector<std::size_t> *xvalues = nullptr, bool results = false);     // `xvalues`: a class's `std::move(v)`, by its index
+    bool ownedResult(syntax::NodeId a, const Type *t, const std::map<std::uint32_t, std::size_t> &calls) const;     // cx-m87bv: `o.substr(p, n)`'s
     std::string chosenReturn(syntax::NodeId a, const std::map<std::uint32_t, std::size_t> *calls, const Type **t);     // a passed call's
     std::string conditionalArgument(syntax::NodeId a, const Substituted &s, const std::map<std::uint32_t, std::size_t> &calls,
                                     const Type **t);     // `c ? x : y` passed (R5-d step 8)
