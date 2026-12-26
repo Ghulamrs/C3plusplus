@@ -2547,6 +2547,7 @@ private:
                        std::size_t pos);
     void bindCalleeParams(const Signature &f, std::vector<Shadow> *undo);
     syntax::NodeId defaultArgumentRead(const Type *cls, std::size_t start, std::size_t *end, std::string *why);     // cx-m87cf: once, at the declaration
+    void defaultCalled(const sema::Templates::DefaultPart &v, std::vector<ExprPtr> *args);
     void bindClassParams(const Type *cls, std::vector<Shadow> *undo);
     void blockFunctionDeclaration(const Declared &d);
 

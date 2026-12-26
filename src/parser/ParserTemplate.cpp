@@ -1497,7 +1497,7 @@ Parser::instantiate(const TemplateDecl &decl,
     // **The defaults the pattern's parameter list just read.**
     if (!defaults.empty()) {
         defaultArgs_[symbol] = defaults;
-        defaultArgNamespace_[symbol] = namespaceStack_;
+        defaultArgNamespace_[symbol] = namespacePathStack(decl.ns);     // [dcl.fct.default]/5: the declaration's, not the call's
     }
     return lookup_.functions_.back();
 }

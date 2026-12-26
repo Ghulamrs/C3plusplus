@@ -30,9 +30,10 @@ public:
     explicit Templates(Parser &p) : p_(p) {}
 
     // cx-m87cf: a default argument under a call's callee, its parts operands first: the literal's node the read wrote, the value
-    // folded and its type, or (`op` not 0) an operator over the parts before it, `-` of `unary` over one.
-    struct DefaultPart { syntax::NodeId literal; long long value; const Type *type; char op; bool unary;
-                         DefaultPart() : value(0), type(nullptr), op(0), unary(false) {} };
+    // folded and its type, or (`op` not 0) an operator over the parts before it: `-` of `unary` over one, `(` a cast to `type`,
+    // `@` a call of the symbol `called` over the last `value`, `literal` its name; `#` a temporary of class `type` over them.
+    struct DefaultPart { syntax::NodeId literal; long long value; const Type *type; char op; bool unary; std::string called; std::size_t at;     // `at`: where it is written
+                         DefaultPart() : value(0), type(nullptr), op(0), unary(false), at(0) {} };
     bool defaultFromRead(const Signature &f, const Type *param, std::size_t at, std::vector<DefaultPart> *out, std::string *why);
 
     // Every overload that deduces against these argument types is instantiated, a substitution failure dropping it;
@@ -1058,7 +1059,11 @@ public:
     std::map<std::size_t, std::pair<syntax::NodeId, std::string> > argumentRead_;
     std::map<std::size_t, std::size_t> argumentTo_;     // each one's end, by its first token
     std::string defaultPart(syntax::NodeId id, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at, std::vector<DefaultPart> *out);
+    std::string defaultObject(syntax::NodeId id, const Type *type, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at,
+                              std::vector<DefaultPart> *out);
+    std::string defaultCall(syntax::NodeId id, const Signature &f, const Specialization &sp, const Substituted &s, std::size_t at, std::vector<DefaultPart> *out);
     void argumentsRead(const std::string &readTag, std::size_t from);
+    void templateArgumentsRead(const std::string &owner, std::size_t from);
     void argumentRead(const Type *cls, const std::vector<std::size_t> &starts);
     void defaultsNoted(const std::string &symbol, std::size_t readAt);     // each temporary's defaults, for the lowering's construct
     std::map<std::size_t, std::pair<std::string, Substituted> > memberMade_;     // by start: a covered member body owed no replay, its symbol

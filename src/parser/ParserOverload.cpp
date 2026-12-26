@@ -695,9 +695,9 @@ syntax::NodeId Parser::defaultArgumentRead(const Type *cls, std::size_t start, s
     *end = at_;
     for (std::size_t k = start; k < *end && why->empty(); k++) {
         const Token &t = tokens_[k];
-        if (t.kind == TokenKind::Str) *why = "a string";
+        if (t.kind == TokenKind::Str && (!t.udSuffix.empty() || tokens_[k + 1].kind == TokenKind::Str)) *why = "a string of several pieces, or a user-defined literal";
         else if (t.is("{") || t.is("[")) *why = "a braced list, a subscript or a lambda";
-        else if (t.is("<")) *why = "a template's arguments";
+        else if (t.is("<") && !(k > start && tokens_[k - 1].is("static_cast"))) *why = "a template's arguments";
         else if (t.is("new") || t.is("throw")) *why = "a new or a throw";
     }
     if (!why->empty()) return syntax::NodeId();
@@ -721,6 +721,32 @@ syntax::NodeId Parser::defaultArgumentRead(const Type *cls, std::size_t start, s
     standInLost_ = wasLost;
     valueUse_ = wasUse;
     return why->empty() ? read : syntax::NodeId();
+}
+
+// The call or the class temporary `v` of a default bound from its read, in the place of its arguments, the last of `args`;
+// noted where the default is written, as reading it there would.
+void Parser::defaultCalled(const sema::Templates::DefaultPart &v, std::vector<ExprPtr> *args) {
+    const std::size_t at = syntaxTree_.node(v.literal).loc, first = args->size() - static_cast<std::size_t>(v.value);
+    const std::string word = v.op == '#' ? v.type->describe() : syntaxTree_.text(v.literal);
+    std::vector<ExprPtr> given;
+    std::vector<syntax::NodeId> parts(1, syntaxTree_.add(syntax::Kind::Name, word, at));
+    for (std::size_t i = first; i < args->size(); i++) {
+        parts.push_back(syn((*args)[i]));
+        given.push_back(std::move((*args)[i]));
+    }
+    args->resize(first);
+    if (v.op == '#') args->push_back(classTemporaryOf(v.type, std::move(given), at));
+    else {
+        const Signature *found = nullptr;
+        for (const Signature &f : lookup_.functions_)
+            if (found == nullptr && f.symbol == v.called) found = &f;
+        const Signature sig = *found;
+        markUsed(found);
+        const std::string key = sig.owner.empty() ? sig.name : sig.owner + "::" + sig.name;
+        args->push_back(completeCall(key, sig.symbol, nullptr, sig.returns, sig.params, sig.variadic, at, std::move(given), false));
+    }
+    noteCallee(parts[0], args->back().get());
+    args->back() = note(std::move(args->back()), syntax::Kind::Call, "", at, parts);
 }
 
 // **Each default is read again, here, at the call that left it out** -
@@ -776,24 +802,33 @@ void Parser::applyDefaults(Signature f, std::vector<ExprPtr> &args,
             std::string why;
             if (tmpl_.defaultFromRead(f, f.params[i], it->second[i], &value, &why)) {
                 for (const sema::Templates::DefaultPart &v : value) {     // its operands kept in `args`, an operator taking the last
+                    if (v.op == '@' || v.op == '#') {
+                        defaultCalled(v, &args);
+                        continue;
+                    }
                     const syntax::NodeId last = v.op != 0 ? syn(args.back()) : v.literal;
-                    if (v.op != 0 && v.unary) {
+                    if (v.op == '(') {
+                        args.back() = convert(decay(std::move(args.back())), v.type, true);
+                        args.back()->setDeclCategory(Expr::Category::Prvalue);
+                        args.back() = noteCast(std::move(args.back()), v.type, v.type->describe(), v.at, last);
+                    } else if (v.op != 0 && v.unary) {
                         const Type *t = promote(args.back()->type());
-                        args.back() = note(typedAs(make_owned<Unary>('-', convert(std::move(args.back()), t)), t), syntax::Kind::Unary, "-", pos, {last});
+                        args.back() = note(typedAs(make_owned<Unary>('-', convert(std::move(args.back()), t)), t), syntax::Kind::Unary, "-", v.at, {last});
                     } else if (v.op != 0) {
                         const std::size_t l = args.size() - 2;
                         const syntax::NodeId left = syn(args[l]);
                         const BinOp op = v.op == '+' ? BinOp::Add : v.op == '-' ? BinOp::Sub : v.op == '*' ? BinOp::Mul : v.op == '/' ? BinOp::Div : BinOp::Mod;
-                        args[l] = note(arithmetic(op, std::move(args[l]), std::move(args[l + 1]), pos), syntax::Kind::Binary, binOpSpelling(op), pos, {left, last});
+                        args[l] = note(arithmetic(op, std::move(args[l]), std::move(args[l + 1]), v.at), syntax::Kind::Binary, binOpSpelling(op), v.at, {left, last});
                         args.pop_back();
                     } else if (literalTokens_.count(last.v) != 0) {
                         const Token token = literalTokens_.find(last.v)->second.token;
-                        args.push_back(madeNumber(token));
+                        args.push_back(token.kind == TokenKind::Str ? noteString(stringLiteral(current_, std::vector<Token>(1, token)), token, true)
+                                                                    : madeNumber(token));
                     } else {     // `true`, `nullptr`, or a value under the callee's binding, a constant of its type as an enumerator is
                         const std::string word = last.valid() ? syntaxTree_.text(last) : std::string("$default"), pending = pendingConstant_;
                         const Type *t = !last.valid() ? v.type : types_.get(word == "nullptr" ? Kind::NullPtr : Kind::Bool);
                         args.push_back(note(enumeratorValue(EnumConst{ word, last.valid() ? word == "true" : v.value, t }),
-                                            last.valid() ? syntax::Kind::WordLit : syntax::Kind::Name, word, pos));
+                                            last.valid() ? syntax::Kind::WordLit : syntax::Kind::Name, word, v.at));
                         pendingConstant_ = pending;
                     }
                 }
