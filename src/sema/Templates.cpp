@@ -7438,8 +7438,9 @@ std::string Templates::substShape(syntax::NodeId body, const Substituted &s, std
             case Kind::StringLit: continue;     // the read's array of char, which no binding changes
             case Kind::Typedef: continue;     // `typedef typename D::rep rep;`: its uses carry the read's type, the lowering lays nothing
             case Kind::Throw:     // `throw E(a)` of a class no binding changes: the read's copy into the exception object (Typer::memberBuilt)
-                if (n.count == 1 && (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) == 0) {
-                    const std::size_t copy = thrownCopy(id);
+                if (n.count == 1) {     // cx-m87ci: an operand that waits for the binding is a scalar under it (armUnder), or the replay's
+                    const bool operandWaits = (p_.syntaxTree_.node(p_.syntaxTree_.child(id, 0)).marks & (syntax::TypeDependent | syntax::DependentName)) != 0;
+                    const std::size_t copy = operandWaits ? Parser::PendingBody::npos() : thrownCopy(id);
                     bool thrownLvalue = false;     // `throw 7;`, `throw e + 1;`: a scalar the built-in rules type, no copy to record
                     const Type *scalar = copy == Parser::PendingBody::npos() ? armUnder(p_.syntaxTree_.child(id, 0), s, *calls, *members, &thrownLvalue) : nullptr;
                     if (scalar != nullptr) scalar = scalar->isArithmetic() || scalar->isPointer() ? scalar->unqualified() : nullptr;
