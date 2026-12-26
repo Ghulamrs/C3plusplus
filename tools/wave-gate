@@ -219,8 +219,8 @@ if [ "${1:-}" = --box ]; then
         identwin) ident identwin x86_64-windows ;;   identa64) ident identa64 arm64-darwin ;;
         emit) b=$T-base     # N5: the golden is the base's, recorded in this run; no golden is a FAIL
             if [ ! -x "$b/cxx3.exe" ]; then verdict emit FAIL "no base build at $b (-w <commit>): no golden to compare against"
-            else (cd "$b" && job 1500 sh tests/emit.sh --o2 --record) > "$LOG-emit-base.log" 2>&1
-                rm -rf tests/out-emit-O2.golden; cp -R "$b/tests/out-emit-O2.golden" tests/ 2>/dev/null
+            else rm -rf tests/out-emit-O2.golden     # the base's compiler over this tree's cases: a case whose text the wave edits is no difference
+                (CXX1="$b/cxx3.exe"; export CXX1; job 1500 sh tests/emit.sh --o2 --record) > "$LOG-emit-base.log" 2>&1
                 if [ ! -f tests/out-emit-O2.golden/RECORDED ]; then verdict emit FAIL "the base recorded no golden; $LOG-emit-base.log"
                 else job 1500 sh tests/emit.sh --o2 > "$LOG-emit.log" 2>&1; rc=$?; l=$(grep -a '^emit.sh: golden - ' "$LOG-emit.log" | tail -1)
                     for f in tests/out-emit-O2/*.tms6747.s; do g=tests/out-emit-O2.golden/${f##*/}; [ -f "$g" ] && ! cmp -s "$f" "$g" &&
