@@ -13519,7 +13519,9 @@ std::string Templates::localClassesMade(syntax::NodeId body, std::size_t which, 
         if (lambda && p_.lambdaFacts_.count(id.v) == 0) return "a lambda whose captures the read did not record whole";
         for (std::uint32_t c = 0; !lambda && c < p_.syntaxTree_.node(id).count; c++) work.push_back(p_.syntaxTree_.child(id, c));
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator sized = p_.sizeofTypes_.find(id.v);     // `sizeof(Slot)`, no variable of it
-        if (sized != p_.sizeofTypes_.end() && p_.dependentType(sized->second)) dig.push_back(sized->second);
+        if (sized != p_.sizeofTypes_.end() && sized->second->isStructOrUnion() && p_.dependentType(sized->second) &&
+            p_.plainLocals_.count(sized->second->unqualified()->tag()) != 0)
+            dig.push_back(sized->second);
         if (p_.syntaxTree_.node(id).kind != syntax::Kind::Var) continue;
         const std::unordered_map<std::uint32_t, const Type *>::const_iterator d = p_.declaredTypes_.find(id.v);
         if (d != p_.declaredTypes_.end()) dig.push_back(d->second);
