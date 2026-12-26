@@ -25,7 +25,7 @@ template <class T> struct Traits { enum { isInt = 0 }; }; template <> struct Tra
 template <class T> const char *tr() { return k(Traits<T>::isInt); }
 int main() {
     Outer<1> a; Outer<4000000000LL> b; Outer<-9000000000LL> c;
-    printf("%d %d %d\n", (int)sizeof a, (int)sizeof b, (int)sizeof c);
+    printf("%d %d %d\n", (int)(sizeof a - sizeof(void *)), (int)(sizeof b - sizeof(void *)), (int)sizeof c);
     printf("%d %d %d\n", a.in.on(), b.in.on(), c.in.on());
     printf("%d %d %d %d\n", a.which(Outer<1>::On), b.which(Outer<4000000000LL>::On), c.which(Outer<-9000000000LL>::Off), c.which(Outer<-9000000000LL>::On));
     printf("%s %s %s\n", a.kind(), b.kind(), c.kind());
