@@ -10419,6 +10419,7 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     std::size_t end = out.size();
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || p_.target_.microsoftNames()) return out;
+    while (end > 0 && out[end - 1].kind == 'a' && out[end - 1].offset == -1) end--;     // before an array member's last count (indexedFrame)
     const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
     return out;
@@ -10433,10 +10434,21 @@ std::vector<FrameEvent> Templates::indexedFrame(const std::vector<FrameEvent> &r
     while (end-- > 0 && out[end].kind != 'e') {}
     if (end >= out.size() || cls == nullptr || body.key != Parser::constructorKey(body.tag)) return out;
     const FrameEvent slot = { 'a', p_.types_.intType(), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    const FrameEvent pad = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    const FrameEvent last = { 'a', p_.types_.intType(), 0, -1, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    const bool ms = p_.target_.microsoftNames();
+    std::size_t front = 0;
+    while (front < end && (out[front].kind == 'z' || out[front].kind == 'd')) front++;
     for (const Member &m : cls->members()) {
         const Member *had = was != nullptr ? was->findMember(m.name) : nullptr;
-        if (m.declaredIn == nullptr && m.type->isArray() && p_.constructedClass(m) != nullptr && (had == nullptr || p_.constructedClass(*had) == nullptr))
-            out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
+        if (m.declaredIn != nullptr || !m.type->isArray() || p_.constructedClass(m) == nullptr || (had != nullptr && p_.constructedClass(*had) != nullptr)) continue;
+        // cx-m87bw: with a destructor the replay guards the elements where it builds them - their count, then the pad's slot - and
+        // lays the member's own guard last with a count of its own (offset -1: guardedFrame's slots go before it).
+        const bool guarded = p_.destructorOf(p_.constructedClass(m)) != nullptr;
+        if (guarded && !ms) out.insert(out.begin() + static_cast<std::ptrdiff_t>(front), pad);
+        if (guarded) out.insert(out.begin() + static_cast<std::ptrdiff_t>(front), slot);
+        if (guarded) end += ms ? 1 : 2, front += ms ? 1 : 2;
+        out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), guarded ? last : slot);
     }
     return out;
 }
