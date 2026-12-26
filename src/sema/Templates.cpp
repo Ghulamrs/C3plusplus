@@ -3926,9 +3926,14 @@ std::string Templates::boundAssign(syntax::NodeId id, const Substituted &s, bool
         return std::string();
     }
     // cx-m87bq: `r(i, j) = s`, `r(i, j) = a + b`: the lvalue r's operator() gives, assigned as a named one is
-    const bool taken = (from != nullptr && !moved) || (v.valid() && st.node(v).kind == syntax::Kind::Binary);
+    // cx-m87bu: `g(i, j) = T(n)`: the prvalue the cast builds (castsAfter), its class the one g's operator() gives an lvalue of
+    const Type *castClass = from == nullptr && to == nullptr && v.valid() && st.node(v).kind == syntax::Kind::Cast && st.node(v).count != 0 &&
+                            p_.refCastTypes_.count(v.v) == 0 && p_.castTypes_.count(v.v) != 0 ? need(s, p_.castTypes_.at(v.v)).type : nullptr;
+    if (castClass != nullptr) castClass = p_.dependentType(castClass) || !castClass->unqualified()->isStructOrUnion() ? nullptr : castClass->unqualified();
+    const bool taken = (from != nullptr && !moved) || (v.valid() && st.node(v).kind == syntax::Kind::Binary) || castClass != nullptr;
     const Type *const called = to == nullptr && taken && st.node(id).count == 2 ? pointedClass(st.child(id, 0), s) : nullptr;
     if (called != nullptr) to = called;
+    if (called != nullptr && castClass != nullptr && castClass == called->unqualified()) from = castClass, moved = true;
     // cx-m87bp: `c = a + b`: the operator boundOperator chooses, its class by value in the read's 'O' slot, assigned as a call's result
     if (from == nullptr && (ownTo || called != nullptr) && byCall != nullptr && st.node(v).kind == syntax::Kind::Binary && st.node(v).count == 2 && st.text(id) == "=" &&
         (boundObject(st.child(v, 0), s, classBound) || boundObject(st.child(v, 1), s, classBound)) && !to->isConst() && to->unqualified()->isComplete()) {
@@ -10043,7 +10048,7 @@ void Templates::memberFrame(const PendingBody &body, const Substituted &given, c
     constantsHeld(symbol, root < p_.definedBodies_.size() ? p_.definedBodies_[root] : syntax::NodeId(), readOf(body));
     // Where membersBuilt stopped, the body replays and its read is only held: with every guard's slot the replay lays.
     const std::size_t owed = guardsOwed(body, s);
-    std::vector<FrameEvent> read = guardedFrame(readFrames_[readOf(body)], stops.empty() ? guards.size() : owed);
+    std::vector<FrameEvent> read = guardedFrame(indexedFrame(readFrames_[readOf(body)], body, s), stops.empty() ? guards.size() : owed);
     if (read.empty() || replayed.empty()) { frameCensus_["member: no steps logged"]++; return; }
     if (stops.empty() && owed != guards.size()) frameCensus_["member: a guard membersBuilt did not ask (its list empty, a base's)"]++;
     if (wrapInherited(body)) { frameCensus_["member: replayed: a noexcept body wrapped by the calls of the bodies before it"]++; return; }
@@ -10326,7 +10331,8 @@ bool Templates::madeWithoutReplay(const Specialization &sp, const Substituted &s
     int raised = 0;
     std::vector<int> laid;
     const bool guarded = guards != nullptr && !guards->empty();
-    std::vector<FrameEvent> frame = guarded ? guardedFrame(readFrames_[readAt(sp)], guards->size()) : readFrames_[readAt(sp)];
+    std::vector<FrameEvent> frame = member != nullptr ? indexedFrame(readFrames_[readAt(sp)], *member, s) : readFrames_[readAt(sp)];
+    if (guarded) frame = guardedFrame(frame, guards->size());
     const std::map<std::string, Bound>::const_iterator b = bound_.find(sp.symbol);
     // cx-m86g: a function's return type the read leaves dependent (a trailing decltype, `enable_if<..>::type`) is its instance's.
     struct ReturnsBack { const Type **at, *was; ~ReturnsBack() { *at = was; } } returnsBack = { &frameReturns_, frameReturns_ };
@@ -10394,6 +10400,23 @@ std::vector<FrameEvent> Templates::guardedFrame(const std::vector<FrameEvent> &r
     if (end >= out.size() || p_.target_.microsoftNames()) return out;
     const FrameEvent slot = { 'a', p_.types_.pointerTo(p_.types_.get(Kind::Void)), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
     for (std::size_t q = 0; q < guards; q++) out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
+    return out;
+}
+
+// cx-m87bu: a constructor's frame with the `int` slot the replay's constructMember counts each array member's elements in, where
+// the member's class has a constructor - after the body's steps, before the guards' slots; the read laid its own where it had one.
+std::vector<FrameEvent> Templates::indexedFrame(const std::vector<FrameEvent> &read, const PendingBody &body, const Substituted &s) const {
+    std::vector<FrameEvent> out = read;
+    const Type *const cls = p_.lookup_.findTypedef(body.tag), *const was = !s.from.empty() && s.from.back()->isStructOrUnion() ? s.from.back() : nullptr;
+    std::size_t end = out.size();
+    while (end-- > 0 && out[end].kind != 'e') {}
+    if (end >= out.size() || cls == nullptr || body.key != Parser::constructorKey(body.tag)) return out;
+    const FrameEvent slot = { 'a', p_.types_.intType(), 0, 0, 0, std::string(), false, 0, nullptr, 0, false, 0 };
+    for (const Member &m : cls->members()) {
+        const Member *had = was != nullptr ? was->findMember(m.name) : nullptr;
+        if (m.declaredIn == nullptr && m.type->isArray() && p_.constructedClass(m) != nullptr && (had == nullptr || p_.constructedClass(*had) == nullptr))
+            out.insert(out.begin() + static_cast<std::ptrdiff_t>(end), slot);
+    }
     return out;
 }
 
@@ -10681,7 +10704,12 @@ std::string Templates::membersBuilt(const PendingBody &body, const std::string &
             p_.memberInit_.count(body.tag + "::" + m.name) == 0 && !m.type->isReference() && p_.unsetWithin(m.type, &held) != nullptr)
             return "a member of a class with a const or reference member nothing sets, which the replay refuses";
         if (mc == nullptr) continue;
-        if (cls->kind() == Kind::Union || m.anonUnion != nullptr || m.type->isArray() || p_.memberInit_.count(body.tag + "::" + m.name) != 0)
+        // cx-m87bu: an array member's elements, each by its default constructor in order (the lowering's buildElements); those with a
+        // destructor one by one under their guards, to sixteen - past that the replay's loop is the pad's (guardElements).
+        long long elems = 1;
+        for (const Type *a = m.type->unqualified(); a->isArray() && elems > 0; a = a->pointee()->unqualified()) elems = a->length() > 0 ? elems * a->length() : 0;
+        if (cls->kind() == Kind::Union || m.anonUnion != nullptr || elems == 0 || (m.type->isArray() && p_.destructorOf(mc) != nullptr && elems > 16) ||
+            p_.memberInit_.count(body.tag + "::" + m.name) != 0)
             return "a class-typed member in a union or an array, or with an initialiser of its own";
         const std::map<std::string, syntax::NodeId>::const_iterator e = named.find(m.name);
         const Signature *c = e != named.end() ? nullptr : p_.classes_.defaultConstructorOf(mc);
@@ -10822,7 +10850,7 @@ std::size_t Templates::guardsOwed(const PendingBody &body, const Substituted &s)
     for (std::size_t q = 0; q < cls->bases().size(); q++)
         owed += !cls->bases()[q].isVirtual && guardOwed(cls->bases()[q].type, baseAsRead(read, cls, q));
     for (const Member &m : cls->members()) {
-        const Type *mc = m.declaredIn == nullptr && !m.type->isArray() ? p_.constructedClass(m) : nullptr;
+        const Type *mc = m.declaredIn == nullptr ? p_.constructedClass(m) : nullptr;
         const Member *had = read != nullptr ? read->findMember(m.name) : nullptr;
         owed += mc != nullptr && guardOwed(mc, had != nullptr ? had->type : nullptr);
     }
