@@ -254,6 +254,13 @@ void Parser::logNested(std::vector<MemberRecord> &log, std::size_t start) const 
         for (int inner = 0; close < end; close++)
             if ((inner += tokens_[close].is("{") ? 1 : tokens_[close].is("}") ? -1 : 0) == 0) break;
         bool plain = close + 1 < end && tokens_[close + 1].is(";");
+        // cx-m87cg: `struct N { ... } a, *b, c[2];`, nothing before the key: its data members are the class's own records
+        if (!plain && (tokens_[t - 1].is("{") || tokens_[t - 1].is("}") || tokens_[t - 1].is(";") || tokens_[t - 1].is(":"))) {
+            std::size_t d = close + 1;
+            for (int bound = 0; d < end && (bound != 0 || tokens_[d].kind == TokenKind::Ident || tokens_[d].is("*") || tokens_[d].is(",") || tokens_[d].is("[")); d++)
+                bound += tokens_[d].is("[") ? 1 : tokens_[d].is("]") ? -1 : 0;
+            plain = d < end && tokens_[d].is(";");
+        }
         for (std::size_t i = t + 3; i < close && plain; i++) {
             const Token &n = tokens_[i];
             plain = !(n.is("template") || n.is("friend") || n.is("virtual") || n.is("union") || n.is("using") || n.is("constexpr") ||
