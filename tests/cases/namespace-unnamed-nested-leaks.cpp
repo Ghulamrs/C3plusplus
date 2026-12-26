@@ -1,5 +1,5 @@
 // An unnamed namespace inside `n` is n's by its using-directive, not the file's: the global `f` is a function of its
-// own. cxx1 keeps the directive for the rest of the file at every scope and takes the global definition for n's.
+// own, though it is declared after the unnamed namespace.
 #include <cstdio>
 namespace n {
 namespace {

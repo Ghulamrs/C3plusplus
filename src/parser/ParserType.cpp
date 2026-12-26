@@ -1130,7 +1130,6 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                     if (init != memberInit_.end()) {
                         memberInit_[tag + "::" + inner[i].name] = init->second;
                         memberInit_.erase(init);
-                        if (memberInitNamesParam_.erase("::" + inner[i].name) != 0) memberInitNamesParam_.insert(tag + "::" + inner[i].name);
                     }
                 }
                 const long long endBits = (at + u->size(target_)) * 8;
@@ -1553,10 +1552,9 @@ const Type *Parser::structOrUnionSpecifier(Kind kind, bool isClass) {
                                               "array of scalars takes a list");
                 }
                 const std::size_t initFrom = memberInit_[tag + "::" + d.name] = at_;
-                const bool overParam = skipMemberInitialiser();
+                if (peek().is("{")) memberInitBraced_.insert(initFrom);
+                skipMemberInitialiser();
                 memberInitTo_[initFrom] = at_;
-                if (overParam) memberInitNamesParam_.insert(tag + "::" + d.name);
-                else memberInitNamesParam_.erase(tag + "::" + d.name);
             }
             long long endBits = (at + slot->size(target_)) * 8;
             if (kind == Kind::Union) { if (endBits > widestBits) widestBits = endBits; }

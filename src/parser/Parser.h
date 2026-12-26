@@ -2479,7 +2479,7 @@ private:
 
     std::map<std::string, std::size_t> memberInit_;
     std::map<std::size_t, std::size_t> memberInitTo_;     // cx-m87bv: each one's `,` or `;`, by its first token
-    std::set<std::string> memberInitNamesParam_;     // R3 3R-j: one whose tokens name a parameter the read binds (3q)
+    std::set<std::size_t> memberInitBraced_;              // and those written in braces, by the same
     // The members whose initialiser is written `= {...}`, copy-list rather than direct (M1 L4).
     std::set<std::string> memberInitCopy_;
     // While a member's braced initialiser is laid down by emitInit: the member, reached through `this`.
@@ -2504,7 +2504,7 @@ private:
     void refuseDeletedDefaultInit(const Type *t, const std::string &name,
                                   std::size_t pos);
     // To the ',' or ';' that ends one, counting brackets.
-    bool skipMemberInitialiser();
+    void skipMemberInitialiser();
     // The statements a constructor of this class needs for the members it did
     // not initialise itself - [class.base.init]/9, where an initialiser the
     // class wrote stands in for a mem-initialiser nobody wrote.
